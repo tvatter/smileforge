@@ -1,0 +1,10 @@
+# Local-only material: references, preliminary drafts, raw outputs
+private/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+.ruff_cache/
