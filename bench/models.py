@@ -94,9 +94,9 @@ def refine(surface, m):
 
     Inserts m slices in each gap between fitted expiries, with ATM total
     variance a^2 linear in time and shape coefficients linear in time, and
-    certifies the refined surface as a whole. The two outermost shape
-    coefficients are then corrected so that the outward wing slopes in k move
-    linearly between the fitted ones: with a = sqrt(a^2) concave in time, plain
+    certifies the refined surface as a whole. The shape is then corrected,
+    with the least weighted change of f on the knot range, so that the outward
+    wing slopes in k move linearly between the fitted ones: with a = sqrt(a^2) concave in time, plain
     linear shapes bulge past tied neighbouring slopes and fail tail order. Normalized calls are then blended
     only across the short sub-gaps, which reduces the fat-tail bias of blending
     two distant expiries. If the refined surface is rejected, each gap is checked
@@ -112,7 +112,13 @@ def refine(surface, m):
     # Outward wing slopes in z are linear in the shape coefficients; in k they
     # are a times those. Tail order needs them nondecreasing in time.
     G = np.array([B(g[0]-1)-B(g[0]), B(g[-1]+1)-B(g[-1])])
-    E = G[:, [0, -1]]                   # correction through the outermost coefficients
+    # Slope correction that disturbs the smile least where it matters: minimum
+    # change of f on the knot range, weighted towards the centre, subject to
+    # the two slope targets (coefficients are template weights, not knot values).
+    z = np.linspace(g[0], g[-1], 81)
+    H = basis(g).at(z)[0]*np.sqrt(np.exp(-.5*(z/1.5)**2)+1e-3)[:, None]
+    Mi = np.linalg.inv(H.T@H+1e-10*np.eye(H.shape[1]))
+    K = Mi@G.T@np.linalg.inv(G@Mi@G.T)
 
     def inserted(i):
         u = np.arange(1, m+1)/(m+1)
@@ -120,8 +126,7 @@ def refine(surface, m):
         shape = (1-u)[:, None]*P[i, 1:]+u[:, None]*P[i+1, 1:]
         # Make the outward slopes in k linear in u, as the endpoints are ordered.
         target = ((1-u)[:, None]*P[i, 0]*(G@P[i, 1:])+u[:, None]*P[i+1, 0]*(G@P[i+1, 1:]))/a[:, None]
-        delta = np.linalg.solve(E, (target-shape@G.T).T).T
-        shape[:, [0, -1]] += delta
+        shape += (target-shape@G.T)@K.T
         return t[i]+u*(t[i+1]-t[i]), np.c_[a, shape]
 
     def build(gaps):
