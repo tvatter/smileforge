@@ -130,6 +130,12 @@ def main(results):
                fmt(pd.DataFrame(tj["queries"]).groupby(["model", "where"]).ms.median().unstack()), "\n"]
         md += ["## External audit cost (ms)\n",
                fmt(pd.DataFrame(tj["audits"]).groupby("model").audit_ms.median().to_frame()), "\n"]
+        if tj.get("certify"):
+            cert = pd.DataFrame(tj["certify"]).merge(lat, on=["input", "model"])
+            cert["share"] = cert.certify_ms/cert["median"]
+            cert.to_csv(DEST/"certificate_cost.csv", index=False)
+            md += ["## Certificate cost inside the volfit fit (median ms, share of median fit)\n",
+                   fmt(cert.pivot(index="model", columns="input", values="share")), "\n"]
         if tj.get("first"):
             md += ["## First call in a fresh process (ms)\n", fmt(pd.DataFrame(tj["first"]).set_index(["input", "model"])), "\n"]
         seq = pd.DataFrame(tj["sequential"])
@@ -199,16 +205,19 @@ def plot(summary, lat):
     for ax, label in zip(axes[0], panels):
         acc = summary[label]
         l = lat[lat.input.str.contains(pick[label], regex=False)].groupby("model")[["median", "p95"]].median()
+        metric = "truth_rmse_bp" if "truth_rmse_bp" in acc else "dist_mean"
         for m in acc.index:
             if m not in l.index:
                 continue
             c = colors["volfit" if m.startswith("volfit") else m.split("-")[0]]
-            x, y = l.loc[m, "median"], acc.loc[m, "dist_mean"]
+            x, y = l.loc[m, "median"], acc.loc[m, metric]
             ax.errorbar(x, y, xerr=[[0], [l.loc[m, "p95"]-x]], fmt="o", color=c, ms=5, capsize=2)
             ax.annotate(m.replace("volfit-", ""), (x, y), fontsize=7, xytext=(3, 3), textcoords="offset points")
         ax.set_xscale("log")
         ax.set_xlabel("fit latency, ms (median, bar to p95)")
-        ax.set_ylabel("held-out distance outside spread\n(mean, half-spreads)")
+        ax.set_ylabel("held-out IV RMSE vs truth, bp" if metric == "truth_rmse_bp"
+                      else "held-out distance outside spread\n(mean, half-spreads)")
+        ax.set_yscale("log")
         ax.set_title(label)
         ax.grid(alpha=.3)
     fig.tight_layout()

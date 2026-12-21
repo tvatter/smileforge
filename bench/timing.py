@@ -70,7 +70,7 @@ def main(out, reps=15):
     root = Path(out).parent
     keys, load = _inputs(root)
     models = build_models("default")
-    rows, audits, queries, firsts = [], [], [], []
+    rows, audits, queries, firsts, certs = [], [], [], [], []
     rng = random.Random(0)
     for key in keys:
         market = load(key)
@@ -113,6 +113,18 @@ def main(out, reps=15):
                     ts.append(1e3*(time.perf_counter()-t1))
                 queries.append(dict(input=key, model=name, where=where, n=len(k),
                                     ms=float(np.median(ts))))
+        for name, f in fitted.items():         # certificate share of the volfit fit
+            if isinstance(f, Exception) or not name.startswith("volfit"):
+                continue
+            from volfit.exact import certify
+            sf = f.status["surface"]
+            ts = []
+            for _ in range(reps):
+                t1 = time.perf_counter()
+                certify(sf.grid, sf.parameters)
+                ts.append(1e3*(time.perf_counter()-t1))
+            certs.append(dict(input=key, model=name, certify_ms=float(np.median(ts)),
+                              expiries=len(sf.times)))
         if key == keys[0] or "BTC_ome-cache_20250701" in key:
             for m in models:
                 try:
@@ -121,7 +133,7 @@ def main(out, reps=15):
                     firsts.append(dict(input=key, model=m.name, error=repr(exc)[:200]))
         print(f"timed {key}", flush=True)
     seq = sequential()
-    res = dict(cpu=cpu_info(), fits=rows, audits=audits, queries=queries, first=firsts,
+    res = dict(cpu=cpu_info(), fits=rows, audits=audits, queries=queries, first=firsts, certify=certs,
                sequential=seq)
     (Path(out)/"timing.json").write_text(json.dumps(res, default=float))
 
