@@ -152,6 +152,14 @@ class Numerics(unittest.TestCase):
                                xtol=1e-18, rtol=1e-15)
                 self.assertAlmostEqual(np.sqrt(w/t)/vv, 1., delta=1e-12)
 
+    def test_times_next_to_an_expiry(self):
+        # One ulp beyond an expiry the weight rounds to 0 or 1: price that slice.
+        s = fit(to_iv(bars()), term_sd=.15).surface
+        k = np.linspace(-.25, .25, 11)
+        for T in s.times[1:-1]:
+            for t in (np.nextafter(T, 0), np.nextafter(T, 2*T)):
+                np.testing.assert_allclose(s.iv(t, k), s.iv(T, k), rtol=1e-9)
+
     def test_far_wings_stay_in_bounds(self):
         # Log-space time values keep far wings finite, positive and below bounds.
         s = Surface((.01,), [[.01]+[0.]*7])
