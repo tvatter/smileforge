@@ -109,6 +109,16 @@ class Surface:
         w,_,tv = self._slice(t,k)
         return intrinsic+np.exp(tv if tv is not None else _log_time_value(k,w))
 
+    def otm(self,t,k):
+        """Out-of-the-money normalized price: P / (discount * forward) for k < 0,
+        C / (discount * forward) for k >= 0. Computed in log space, so it keeps
+        its relative precision in the wings, where call minus intrinsic cancels."""
+        k = np.asarray(k,dtype=float)
+        if t==0:
+            return np.zeros_like(k)
+        w,_,tv = self._slice(t,k)
+        return np.exp(tv if tv is not None else _log_time_value(k,w))
+
     def iv(self,t,k):
         """Black IV, in decimals. Between maturities invert the normalized call."""
         k = np.asarray(k,dtype=float)

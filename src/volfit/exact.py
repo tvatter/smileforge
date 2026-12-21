@@ -2,7 +2,10 @@
 
 Integers in the inner loops are Python arbitrary-precision integers. The
 small linear system for a new knot grid is solved once over the rationals.
-A failed sufficient test rejects a candidate. It does not prove arbitrage.
+Every obligation ends in one of three outcomes. A proof accepts it. An exact
+witness, a point where the polynomial in question is negative, raises
+Violation. Exhausting the subdivision budget without either raises
+Inconclusive. Both are Rejected, and neither may publish a surface.
 """
 from bisect import bisect_right
 from fractions import Fraction as F
@@ -14,7 +17,21 @@ G5 = (-1.25, -.5, 0., .5, 1.25)
 
 
 class Rejected(ValueError):
-    """A proof obligation failed."""
+    """A proof obligation failed. Attributes locate it: check names the
+    obligation, slice the expiry (or the later one of a pair) and k a witness
+    log-forward strike when one is known."""
+
+    def __init__(self, message, check="input", slice=None, k=None):
+        super().__init__(message)
+        self.check, self.slice, self.k = check, slice, k
+
+
+class Violation(Rejected):
+    """The exact spline violates the obligation at the reported point."""
+
+
+class Inconclusive(Rejected):
+    """The sufficient test ran out of subdivisions without a witness."""
 
 
 def validate_grid(grid):
@@ -92,26 +109,58 @@ def _weights(n):
                  for i in range(n+1))
 
 
-def _positive(b, strict=False, depth=9):
-    # At most 2^depth leaves. No rounding or acceptance on timeout.
+def _scan(b, strict=False, depth=9, lo=F(0), width=F(1)):
+    """Bernstein ordinates b on [lo, lo+width] of [0,1]. Returns (status, t).
+
+    The end ordinates equal the polynomial values, so a negative one (zero
+    for strict) is an exact witness. At most 2^depth leaves; no rounding."""
     bound = 1 if strict else 0
     if min(b) >= bound:
-        return True
-    if not depth or b[0] < bound or b[-1] < bound:
-        return False
+        return True, None
+    if b[0] < bound:
+        return False, lo
+    if b[-1] < bound:
+        return False, lo+width
+    if not depth:
+        return None, lo+width/2
     # De Casteljau subdivision at 1/2. Multiply all child ordinates by 2^n.
     left, right = [], []
     while b:
         left.append(b[0] << (len(b)-1))
         right.append(b[-1] << (len(b)-1))
         b = [x+y for x,y in zip(b,b[1:])]
-    return (_positive(left,strict,depth-1) and
-            _positive(right[::-1],strict,depth-1))
+    half = width/2
+    first = _scan(left,strict,depth-1,lo,half)
+    if first[0] is False:
+        return first
+    second = _scan(right[::-1],strict,depth-1,lo+half,half)
+    if second[0] is False or first[0] is True:
+        return second
+    return first
+
+
+def _positive(b, strict=False, depth=9):
+    """True if proven, False on a witness, None if unresolved."""
+    return _scan(b, strict, depth)[0]
+
+
+def _cubic(c):
+    a,b,d,e = c
+    return (3*a,3*a+b,3*a+2*b+d,3*(a+b+d+e))
 
 
 def _bern3(c, strict=False):
-    a,b,d,e = c
-    return _positive((3*a,3*a+b,3*a+2*b+d,3*(a+b+d+e)),strict)
+    return _positive(_cubic(c),strict)
+
+
+def _require(scan, check, message, slice, at):
+    status, t = scan
+    if status is True:
+        return
+    kind = Violation if status is False else Inconclusive
+    word = "violated" if status is False else "unresolved"
+    k = at(t)
+    raise kind(f"{message} {word} on slice {slice} near k={k:.6g}", check, slice, k)
 
 
 def _mul(a,b):
@@ -186,7 +235,9 @@ def certify(grid, parameters):
 
     Each row is [level, skew, curv, put1, call1, ...]. The left and right wings may
     have different lengths. The same grid applies to all maturities.
-    Raises Rejected on a failed certificate. Caller supplies expiry order.
+    Raises Violation on an exact counterexample, Inconclusive when a
+    sufficient test is unresolved, and Rejected on invalid input. All three
+    are Rejected. Caller supplies expiry order.
     """
     grid = validate_grid(grid)
     rows = tuple(tuple(map(float,r)) for r in parameters)
@@ -203,34 +254,40 @@ def certify(grid, parameters):
         b = packed[n*i:n*(i+1)]
         values = [sum(x*y for x,y in zip(t,b)) for t in mat]
         pieces = []
+        level = F(a,ad)
         for j in range(n):
             p = values[4*j:4*j+4]
             p[0] += den
             pieces.append(p)
-            if not _bern3(p,strict=True):
-                raise Rejected(f"Nonpositive or unresolved variance on slice {i}, interval {j}")
+            at = lambda t,j=j: float(level*(ticks[j]+(ticks[j+1]-ticks[j])*t)/g)
+            _require(_scan(_cubic(p),strict=True),"positivity",
+                     f"Positive variance on interval {j}:",i,at)
             q = _density(p,ticks[j],ticks[j+1]-ticks[j],g,den,a,ad)
             bern = [sum(x*y for x,y in zip(q,t)) for t in _weights(10)]
-            if not _positive(bern):
-                raise Rejected(f"Butterfly condition unresolved on slice {i}, interval {j}")
+            _require(_scan(bern),"butterfly",f"Butterfly condition on interval {j}:",i,at)
         left, right = pieces[0],pieces[-1]
         slopes = []
-        for v,dp,h,tick in [(left[0],-left[1],ticks[1]-ticks[0],-ticks[0]),
-                (sum(right),right[1]+2*right[2]+3*right[3],ticks[-1]-ticks[-2],ticks[-1])]:
+        for side,v,dp,h,tick in [("put",left[0],-left[1],ticks[1]-ticks[0],-ticks[0]),
+                ("call",sum(right),right[1]+2*right[2]+3*right[3],ticks[-1]-ticks[-2],ticks[-1])]:
+            # Exact: the tail density is a quadratic along the ray. No bisection.
             if not _tail(v,dp,h,tick,g,den,a,ad):
-                raise Rejected(f"Invalid affine wing on slice {i}")
+                edge = float(level*(tick if side=="call" else -tick)/g)
+                raise Violation(f"Invalid affine {side} wing on slice {i} beyond k={edge:.6g}",
+                                "wing",i,edge)
             slopes.append(a*dp)  # common positive grid and denominator factors cancel
         knots = [a*z for z in ticks]
         if prev is not None:
             old,pp,aa,oldslopes = prev
             if any(v<u for u,v in zip(oldslopes,slopes)):
-                raise Rejected(f"Unordered tail slopes at pair {i-1}, {i}")
+                raise Violation(f"Unordered tail slopes at pair {i-1}, {i}","tail order",i,
+                                float("-inf") if slopes[0]<oldslopes[0] else float("inf"))
             union = sorted(set(old+knots))
             for l,r in zip(union,union[1:]):
                 u,du,au = _segment(old,pp,aa,l,r)
                 v,dv,av = _segment(knots,pieces,a,l,r)
                 diff = [av*du*y-au*dv*x for x,y in zip(u,v)]
-                if not _bern3(diff):
-                    raise Rejected(f"Calendar condition unresolved at pair {i-1}, {i}")
+                at = lambda t,l=l,r=r: float((l+(r-l)*t)/(ad*g))
+                _require(_scan(_cubic(diff)),"calendar",
+                         f"Calendar condition at pair {i-1}, {i}:",i,at)
         prev = knots,pieces,a,slopes
     return True

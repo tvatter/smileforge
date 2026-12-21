@@ -85,12 +85,29 @@ def _term_step(x,h,g,weight):
     return L,cho_solve_banded((L,True),g.ravel()).reshape(n,d)
 
 
+def _matched(source, grid, times):
+    """Controls of a Surface or (terms, knots) array, as [log(level), shape]."""
+    if isinstance(source, Surface):
+        if source.grid!=grid or source.times!=tuple(times):
+            raise ValueError("Warm start requires matching maturities and grid")
+        source = source.parameters
+    x = np.array(source, dtype=float)
+    if x.shape!=(len(times),len(grid)) or not np.isfinite(x).all() or (x[:,0]<=0).any():
+        raise ValueError("Expected one finite control row per maturity with positive level")
+    x[:,0] = np.log(x[:,0])
+    return x
+
+
 def fit(quotes, grid=G8, previous=None, prior_sd=None, max_steps=6, huber=3.,
-        term_sd=None):
+        term_sd=None, start=None, prior_center=None):
     """Fit rows [time in years, log(K/F), Black IV, one-sigma IV error].
 
     All vols are absolute decimals. The optional previous surface, with identical
-    expiries and grid, supplies the initial controls and prior center. prior_sd
+    expiries and grid, supplies the initial controls and prior center. To separate
+    the two effects pass start (numerical initialization only) or prior_center
+    (prior only) instead; each is a matched Surface or a control array. The
+    default for either is the data-based start: interpolated central total
+    variance and a flat shape. prior_sd
     broadcasts to (terms, knots) in [log(level), skew, curv, ...] coordinates.
     term_sd optionally penalizes adjacent changes in shape only. It broadcasts
     to (terms-1, knots-1). Set an entry to +inf to allow an event discontinuity.
@@ -108,16 +125,18 @@ def fit(quotes, grid=G8, previous=None, prior_sd=None, max_steps=6, huber=3.,
     idx = idx.reshape(-1)
     n,m = len(times),len(grid)
     w,err = t*iv**2, 2*t*iv*e
+    if previous is not None and (start is not None or prior_center is not None):
+        raise ValueError("Pass previous, or start and prior_center, not both")
     if previous is None:
         x = np.zeros((n,m))
         for j,(lo,hi) in enumerate(zip(split,np.r_[split[1:],len(t)])):
             x[j,0] = .5*np.log(np.interp(0.,k[lo:hi],w[lo:hi]))
+        prior = x.copy() if prior_center is None else _matched(prior_center,grid,times)
+        if start is not None:
+            x = _matched(start,grid,times)
     else:
-        if previous.grid!=grid or previous.times!=tuple(times):
-            raise ValueError("Warm start requires matching maturities and grid")
-        x = np.array(previous.parameters)
-        x[:,0] = np.log(x[:,0])
-    prior = x.copy()
+        x = _matched(previous,grid,times)
+        prior = x.copy()
     sd = np.broadcast_to([.15]+[.5]*(m-1) if prior_sd is None else prior_sd,x.shape)
     if not np.isfinite(sd).all() or (sd<=0).any():
         raise ValueError("Expected positive, finite prior scales")
