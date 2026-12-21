@@ -1,0 +1,123 @@
+"""Natural spline evaluation and continuous-time interpolation of normalized calls."""
+from dataclasses import dataclass
+from functools import lru_cache
+from math import isfinite
+
+import numpy as np
+from scipy.special import log_ndtr
+from .exact import G8, certify, templates, validate_grid
+
+
+class Basis:
+    def __init__(self, grid):
+        self.z = np.asarray(grid)
+        _, _, den, rows = templates(grid)
+        n = len(grid)-1
+        p = np.array([[x/den for x in row] for row in rows]).reshape(n,4,n)
+        # Add a linear exterior polynomial on each side, relative to its endpoint.
+        coeff = np.zeros((n+2,4,n))
+        coeff[1:-1] = p
+        coeff[0,:2] = p[0,:2]
+        coeff[-1,0] = p[-1].sum(0)
+        coeff[-1,1] = np.array([0,1,2,3])@p[-1]
+        self.base = np.r_[self.z[0],self.z]
+        self.inv = 1/np.pad(np.diff(self.z),1,mode="edge")
+        self.c = coeff
+
+    def at(self, z, second=False):
+        i = np.searchsorted(self.z,z,side="right")
+        v = self.inv[i][...,None]
+        t = (z-self.base[i])[...,None]*v
+        a,b,c,d = np.moveaxis(self.c[i],-2,0)
+        value = ((d*t+c)*t+b)*t+a
+        deriv = ((3*d*t+2*c)*t+b)*v
+        if second:
+            return value,deriv,(6*d*t+2*c)*v*v
+        return value,deriv
+
+
+@lru_cache(maxsize=32)
+def basis(grid):
+    return Basis(grid)
+
+
+def _log_time_value(k,w):
+    """Log Black price of OTM side in forward units, including put-call symmetry."""
+    if np.any(w<=0) or not np.all(np.isfinite(w)):
+        raise FloatingPointError("Unrepresentable total variance")
+    x = np.abs(k)
+    v = np.sqrt(w)
+    hi = log_ndtr(-x/v+v/2)
+    lo = x+log_ndtr(-x/v-v/2)
+    if not np.all(lo<hi):
+        raise FloatingPointError("Black time value lost to cancellation")
+    return np.minimum(k,0)+hi+np.log(-np.expm1(lo-hi))
+
+
+@dataclass(frozen=True, slots=True)
+class Surface:
+    """Only certified parameter tuples can construct an instance.
+
+    Normalized prices are in units of discounted forward. Supported terms
+    start at zero and end at the final knot. No extrapolation after that.
+    """
+    times: tuple
+    parameters: tuple
+    grid: tuple = G8
+
+    def __post_init__(self):
+        grid = validate_grid(self.grid)
+        times = tuple(map(float,self.times))
+        p = tuple(tuple(map(float,r)) for r in self.parameters)
+        if (not times or len(p)!=len(times) or not all(isfinite(t) and t>0 for t in times)
+                or any(l>=r for l,r in zip(times,times[1:]))):
+            raise ValueError("Expected one row per positive, strictly increasing maturity")
+        certify(grid,p)
+        object.__setattr__(self,"grid",grid)
+        object.__setattr__(self,"times",times)
+        object.__setattr__(self,"parameters",p)
+
+    def _at(self,i,k):
+        a,*b = self.parameters[i]
+        return a*a*(1+basis(self.grid).at(k/a)[0]@b)
+
+    def _slice(self,t,k):
+        if not 0<t<=self.times[-1] or not np.isfinite(k).all():
+            raise ValueError("Use finite k and 0 < T <= last expiry")
+        i = int(np.searchsorted(self.times,t))
+        right = self._at(i,k)
+        if t==self.times[i]:
+            return right,None,None
+        if i==0:
+            return right*(t/self.times[0]),None,None
+        left = self._at(i-1,k)
+        alpha = (t-self.times[i-1])/(self.times[i]-self.times[i-1])
+        if not 0<alpha<1:
+            raise FloatingPointError("Time outside representable interpolation range")
+        tv = np.logaddexp(np.log1p(-alpha)+_log_time_value(k,left),
+                          np.log(alpha)+_log_time_value(k,right))
+        return left,right,tv
+
+    def call(self,t,k):
+        """C / (discount * forward), with k = log(K/F(T))."""
+        k = np.asarray(k,dtype=float)
+        if not np.isfinite(k).all():
+            raise ValueError("Expected finite log-forward strikes")
+        intrinsic = -np.expm1(np.minimum(k,0))
+        if t==0:
+            return intrinsic
+        w,_,tv = self._slice(t,k)
+        return intrinsic+np.exp(tv if tv is not None else _log_time_value(k,w))
+
+    def iv(self,t,k):
+        """Black IV, in decimals. Between maturities invert the normalized call."""
+        k = np.asarray(k,dtype=float)
+        lo,hi,tv = self._slice(t,k)
+        if hi is not None:
+            for _ in range(52):
+                mid = .5*(lo+hi)
+                under = _log_time_value(k,mid)<tv
+                lo,hi = np.where(under,mid,lo),np.where(under,hi,mid)
+        if not np.all(np.isfinite(lo)) or np.any(lo<=0):
+            raise FloatingPointError("Cannot represent total variance at this point")
+        return np.sqrt(lo/t)

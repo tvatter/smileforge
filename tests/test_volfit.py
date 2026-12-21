@@ -1,0 +1,182 @@
+import unittest
+from fractions import Fraction as F
+import numpy as np
+from scipy.interpolate import CubicSpline
+from scipy.special import ndtr
+from volfit import Surface, certify, controls, G8, G5, Rejected, project, fit
+from volfit.surface import basis
+from volfit.exact import _density, _segment, _tail, _positive
+from volfit.fit import _term_step
+from benchmark import DATA, G7, G10, bars, to_iv
+from demo import synthetic
+
+
+def replay(panel="b"):
+    return np.loadtxt(DATA/f"replay_controls_{panel}.csv",delimiter=",")
+
+
+class Proof(unittest.TestCase):
+    def test_density_integer_identity(self):
+        rng=np.random.default_rng(6)
+        for _ in range(100):
+            h,g,D,a,ad = map(int,rng.integers(1,100,5))
+            p = list(map(int,rng.integers(-100,101,4)))
+            L = int(rng.integers(-80,50))
+            t = F(3,7)
+            Q = _density(p,L,h,g,D,a,ad)
+            z = (L+h*t)/g
+            f = sum(x*t**i for i,x in enumerate(p))/D
+            d = (p[1]+2*p[2]*t+3*p[3]*t*t)*g/(D*h)
+            dd = (2*p[2]+6*p[3]*t)*g*g/(D*h*h)
+            expected = 4*(2*f-z*d)**2-(4*f+F(a,ad)**2*f*f)*d*d+8*f*f*dd
+            self.assertEqual(sum(x*t**i for i,x in enumerate(Q)),expected*h*h*D**4*ad**2)
+
+    def test_calendar_transform_exact(self):
+        for l,r in [(-8,-4),(-3,1),(4,7)]:
+            knots = [-4,4]
+            pc=[[3,2,-1,4]]
+            a=17
+            num,den,fac=_segment(knots,pc,a,l,r)
+            for t in (F(0),F(1),F(9,31)):
+                s=(l+(r-l)*t+4)/8
+                if s<0:
+                    v=3+2*s
+                elif s>1:
+                    v=8+12*(s-1)
+                else:
+                    v=3+2*s-s*s+4*s**3
+                self.assertEqual(sum(u*t**i for i,u in enumerate(num))*fac/den,a*a*v)
+
+    def test_ray_identity(self):
+        rng=np.random.default_rng(35)
+        for _ in range(500):
+            v,dp,h,z,g,den,a,ad = map(int,rng.integers(1,40,8))
+            f,s,u,A = F(v,den),F(g*dp,h*den),F(z,g),F(a,ad)
+            c = 4*(2*f-u*s)**2-(4*f+A*A*f*f)*s*s
+            if c<0:  # Interior certificate already rejects this endpoint.
+                continue
+            b = 8*(2*f-u*s)-(4+2*A*A*f)*s*s
+            ok = 0<=s*A<2 and (b>=0 or 4*(4-A*A*s*s)*c>=b*b)
+            self.assertEqual(_tail(v,dp,h,z,g,den,a,ad),ok)
+
+    def test_between_knots(self):
+        first = [.2]+[0]*7
+        later = [.2]+[0]*5+[.08,.08]
+        s = Surface((1,),[later])
+        self.assertGreaterEqual(s.iv(1,.2*np.array(G8)).min(),.2-1e-15)
+        self.assertLess(s.iv(1,-.376),.2)
+        with self.assertRaisesRegex(Rejected,"Calendar"):
+            Surface((1,2),[first,later])
+
+    def test_bernstein(self):
+        self.assertTrue(_positive([2,-1,2]))
+        self.assertFalse(_positive([1,-3,1]))
+        self.assertFalse(_positive([0,2,1],strict=True))
+        self.assertTrue(_positive([0,2,1]))
+
+    def test_one_ulp(self):
+        rows = [[.2]+[0.]*7,[np.nextafter(.2,0.)]+[0.]*7]
+        with self.assertRaises(Rejected):
+            Surface((.1,.2),rows)
+        self.assertTrue(certify(G8,rows[::-1]))
+
+    def test_modes(self):
+        self.assertTrue(certify(G8,replay()))
+        with self.assertRaisesRegex(Rejected,"tail slopes"):
+            certify(G8,replay("a"))
+        with self.assertRaisesRegex(Rejected,"Butterfly"):
+            certify(G8,replay("d"))
+        for pg in "abcd":
+            p=replay(pg)
+            s,_=project(np.arange(len(p))+1,p)
+            self.assertTrue(certify(G8,s.parameters))
+
+
+class Engine(unittest.TestCase):
+    def test_basis_vs_independent_scipy(self):
+        rng=np.random.default_rng(31)
+        for grid in (G5,G7,G8,G10,(-2.,-.6,0.,.6,1.7,4.)):
+            beta=rng.normal(size=len(grid)-1)
+            z=np.array(grid)
+            j=grid.index(0)
+            # Recover the slopes independently from the control definitions.
+            s,c=beta[:2]
+            h=z[j+1]
+            put,call=[],[]
+            for name,b in zip(controls(grid)[3:],beta[2:]):
+                (put if name.startswith('put') else call).append(b)
+            d=np.array([-x for x in put[::-1]]+[s-h*c/2,s+h*c/2]+call)
+            y=np.r_[0.,np.cumsum(d*np.diff(z))]
+            cs=CubicSpline(z,y-y[j],bc_type="natural")
+            k=np.linspace(-6,6,237)
+            inside=k.clip(z[0],z[-1])
+            val,der=basis(grid).at(k)
+            np.testing.assert_allclose(val@beta,cs(inside)+(k-inside)*cs(inside,1),atol=2e-13)
+            np.testing.assert_allclose(der@beta,cs(inside,1),atol=2e-13)
+
+    def test_banded(self):
+        rng=np.random.default_rng(48)
+        n,d=7,8
+        r=rng.normal(size=(n,d,d))
+        h=r@r.transpose(0,2,1)+np.eye(d)
+        x,g=rng.normal(size=(2,n,d))
+        w=rng.uniform(1,6,(n-1,d))
+        w[:,0]=0
+        _,step=_term_step(x,h.copy(),g.copy(),w)
+        D=np.kron(np.diff(np.eye(n),axis=0),np.eye(d))
+        R=D.T@(w.ravel()[:,None]*D)
+        H=np.zeros_like(R)
+        for j in range(n):
+            H[j*d:(j+1)*d,j*d:(j+1)*d]=h[j]
+        np.testing.assert_allclose(step.ravel(),np.linalg.solve(H+R,g.ravel()+R@x.ravel()),atol=1e-12)
+
+    def test_time_interpolation(self):
+        s=Surface(range(1,12),replay())
+        k=np.log(np.linspace(.70,1.30,1401))
+        prev=s.call(0,k)
+        for t in np.linspace(.05,11,33):
+            c=s.call(t,k)
+            self.assertGreaterEqual(np.min(c-prev),-5e-13)
+            self.assertGreaterEqual(np.min(np.diff(c,2)),-5e-13)
+            self.assertLessEqual(np.max(np.diff(c)),5e-13)
+            self.assertGreaterEqual(np.min(c),-1e-15)
+            self.assertLessEqual(np.max(c),1.)
+            prev=c
+        for t in (.4,2.,3.5,7.96,11):
+            kk=np.linspace(-.18,.21,26)
+            v=np.sqrt(t)*s.iv(t,kk)
+            dp=-kk/v+v/2
+            np.testing.assert_allclose(s.call(t,kk),ndtr(dp)-np.exp(kk)*ndtr(dp-v),atol=1e-13)
+        with self.assertRaises(ValueError):
+            s.iv(12.,0.)
+
+    def test_immutable_snapshot(self):
+        p=replay()
+        s=Surface(range(1,12),p)
+        p[:]=0
+        self.assertGreater(s.parameters[0][0],0.)
+        with self.assertRaises(AttributeError):
+            s.parameters=()
+
+    def test_fits_and_warm_start(self):
+        for grid in (G5,G7,G8,G10):
+            q=to_iv(bars())
+            r=fit(q,grid=grid,term_sd=.15)
+            self.assertTrue(certify(grid,r.surface.parameters))
+        for k in ("smooth","event","sparse","outliers"):
+            _,q,_=synthetic(k)
+            r=fit(q,term_sd=.15)
+            s=fit(q,previous=r.surface,term_sd=.15).surface
+            self.assertTrue(certify(G8,s.parameters))
+
+    def test_invalid_data(self):
+        for q in ([[1.,0.,0.,.1]],[[.1,0.,.2,0.]],[[.1,np.nan,.2,.1]],[]):
+            with self.assertRaises(ValueError):fit(q)
+        with self.assertRaises(ValueError):
+            Surface((.2,.1),replay()[:2])
+        with self.assertRaises(Rejected):
+            Surface((.2,),[[.4]+[np.nan]*7])
+
+
+if __name__=="__main__":
+    unittest.main()
