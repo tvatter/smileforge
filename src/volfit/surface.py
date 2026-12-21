@@ -92,8 +92,13 @@ class Surface:
             return right*(t/self.times[0]),None,None
         left = self._at(i-1,k)
         alpha = self.weight(t,i)
-        if not 0<alpha<1:
+        if not np.isfinite(alpha):
             raise FloatingPointError("Time outside representable interpolation range")
+        # Within rounding of an expiry the weight saturates: use that slice.
+        if alpha<=0:
+            return left,None,None
+        if alpha>=1:
+            return right,None,None
         tv = np.logaddexp(np.log1p(-alpha)+_log_time_value(k,left),
                           np.log(alpha)+_log_time_value(k,right))
         return left,right,tv
