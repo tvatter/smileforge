@@ -135,7 +135,8 @@ def main(results):
         md += ["## External audit cost (ms)\n",
                fmt(pd.DataFrame(tj["audits"]).groupby("model").audit_ms.median().to_frame()), "\n"]
         if tj.get("certify"):
-            cert = pd.DataFrame(tj["certify"]).merge(lat, on=["input", "model"])
+            cert = pd.DataFrame(tj["certify"])          # base surface; -r4 certifies more slices
+            cert = cert[~cert.model.str.endswith("-r4")].merge(lat, on=["input", "model"])
             cert["share"] = cert.certify_ms/cert["median"]
             cert.to_csv(DEST/"certificate_cost.csv", index=False)
             md += ["## Certificate cost inside the volfit fit (median ms, share of median fit)\n",
