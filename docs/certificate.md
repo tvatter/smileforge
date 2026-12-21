@@ -55,8 +55,8 @@ Obligation 3 covers the conditions as $k\to\pm\infty$:
 ## Between and before expiries (no extra obligation)
 
 **Between expiries.** For $T_i<t<T_{i+1}$ the surface uses
-$$c(t,x)=(1-\alpha)\,c(T_i,x)+\alpha\,c(T_{i+1},x),\qquad \alpha=\frac{t-T_i}{T_{i+1}-T_i}.$$
-The weight does not depend on the strike.
+$$c(t,x)=(1-\alpha)\,c(T_i,x)+\alpha\,c(T_{i+1},x).$$
+The weight $\alpha(t)$ does not depend on the strike. It follows GJ Section 5: $\alpha$ is chosen so that the ATM call equals the Black ATM price $\operatorname{erf}(\sqrt{\theta(t)/8})$ at the ATM total variance $\theta(t)$ interpolated linearly in $t$ between $a_i^2$ and $a_{i+1}^2$. If $a_{i+1}=a_i$, the weight falls back to linear in time. Any weight that increases from 0 to 1 would keep the guarantee. This one keeps ATM total variance exactly linear in time. A weight linear in $t$ would bias interpolated ATM vols low, because the ATM call grows like $\sqrt{t}$.
 
 - A convex combination keeps every strike condition.
 - Obligation 4 gives $c(T_i,\cdot)\le c(T_{i+1},\cdot)$, so $c$ is nondecreasing in $t$.

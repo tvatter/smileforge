@@ -1,7 +1,7 @@
 """Natural spline evaluation and continuous-time interpolation of normalized calls."""
 from dataclasses import dataclass
 from functools import lru_cache
-from math import isfinite
+from math import erf, isfinite, sqrt
 
 import numpy as np
 from scipy.special import log_ndtr
@@ -91,12 +91,28 @@ class Surface:
         if i==0:
             return right*(t/self.times[0]),None,None
         left = self._at(i-1,k)
-        alpha = (t-self.times[i-1])/(self.times[i]-self.times[i-1])
+        alpha = self.weight(t,i)
         if not 0<alpha<1:
             raise FloatingPointError("Time outside representable interpolation range")
         tv = np.logaddexp(np.log1p(-alpha)+_log_time_value(k,left),
                           np.log(alpha)+_log_time_value(k,right))
         return left,right,tv
+
+    def weight(self,t,i):
+        """Strike-independent weight of expiry i at T_{i-1} < t < T_i.
+
+        Gatheral-Jacquier (2014, Section 5): blend normalized calls so that the
+        ATM total variance a^2 is linear in t, i.e. alpha matches the ATM call
+        c(theta) = erf(sqrt(theta/8)) at theta(t). Any weight increasing from 0
+        to 1 in t keeps the surface arbitrage-free; this one keeps ATM exact
+        for total variance linear in time. Equal ATM variances fall back to
+        linear time weights."""
+        u = (t-self.times[i-1])/(self.times[i]-self.times[i-1])
+        lo,hi = self.parameters[i-1][0]**2,self.parameters[i][0]**2
+        c = lambda theta: erf(sqrt(theta/8))
+        if not hi>lo or not c(hi)>c(lo):
+            return u
+        return (c(lo+u*(hi-lo))-c(lo))/(c(hi)-c(lo))
 
     def call(self,t,k):
         """C / (discount * forward), with k = log(K/F(T))."""
