@@ -99,6 +99,10 @@ The criterion follows Gatheral and Jacquier, [Arbitrage-free SVI volatility surf
 - `demo.py`: controlled synthetic markets.
 - `benchmark.py` and `measured.json`: the regression benchmark.
 - `research/legacy_projection.py`: an earlier SLSQP projection, kept for comparison.
+- `collect/`: snapshot collectors (SPX from Yahoo, Deribit public API, frozen quote caches). The package never imports them.
+- `bench/`: the comparison harness against CVI and fast-vollib, with its own pinned environment (`bench/README.md`).
+- `research/NOTE.md`: benchmark findings and the recommended configuration. `research/results/` holds the generated tables and figures.
+- `data/manifest.csv`: the frozen snapshots used by the benchmark, with SHA-256 hashes. The snapshots themselves are stored outside the repository.
 
 ## Regression fixtures
 
