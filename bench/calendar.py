@@ -41,13 +41,20 @@ def run(seeds=range(10), mu=.3, kind="event", b=.15):
             mk = build_market(df, truth=truth)
             prep = prepare(mk, np.ones(len(mk.groups), bool))
             for model in (CVI(), CVI("CVI (fixed-k patch)", fixed_k=True), Volfit()):
-                f = model.fit(prep)
+                try:
+                    f = model.fit(prep)
+                    if not f.ok:
+                        raise RuntimeError(str(f.status))
+                except Exception as exc:     # a failed fit is recorded, never replaced
+                    rows.append(dict(seed=seed, case=case, model=model.name, failed=1,
+                                     status=f"{type(exc).__name__}: {exc}"[:80]))
+                    continue
                 t = prep.t
                 err = np.concatenate([f.iv(prep.T[e], g.k.to_numpy())-truth.iv(prep.T[e], g.k.to_numpy())
                                       for e, g in t.groupby("e")])
                 n_cross, worst = pillar_gaps(f, prep)
                 a = audit(f, prep.sigma_star)
-                rows.append(dict(seed=seed, case=case, model=model.name,
+                rows.append(dict(seed=seed, case=case, model=model.name, failed=0,
                                  rmse_bp=1e4*np.sqrt(np.nanmean(err**2)),
                                  pillar_crossings=n_cross, worst_crossing=worst,
                                  audit_calendar=a["calendar"]["count"],
