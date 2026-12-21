@@ -116,6 +116,22 @@ class Harness(unittest.TestCase):
         sa, sb = Volfit().fit(pa).status["surface"], Volfit().fit(pb).status["surface"]
         np.testing.assert_allclose(sa.parameters, sb.parameters, rtol=1e-7)
 
+    def test_refinement_is_certified_and_reduces_blend_bias(self):
+        df, tr = market("smooth", seed=2)
+        mk = build_market(df, truth=tr)
+        g = mk.groups
+        prep = prepare(mk, np.ones(len(g), bool))
+        plain, fine = Volfit().fit(prep), Volfit(refine=4).fit(prep)
+        s = plain.status["surface"]
+        self.assertEqual(fine.status["refine_rejected"], 0)
+        k = np.linspace(-.4, .4, 41)
+        for j in range(len(s.times)):                  # pillars unchanged
+            np.testing.assert_array_equal(plain.iv(s.times[j], k), fine.iv(s.times[j], k))
+        t = .5*(s.times[3]+s.times[4])
+        truth = tr.iv(t, k)
+        err = lambda f: np.sqrt(np.mean((f.iv(t, k)-truth)**2))
+        self.assertLess(err(fine), .5*err(plain))
+
 
 if __name__ == "__main__":
     unittest.main()

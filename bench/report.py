@@ -9,21 +9,23 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-RUNS = {"synthetic": "synthetic-default", "crypto-live": "crypto-live-default",
-        "crypto-dev": "crypto-dev-tuning", "crypto-test": "crypto-test-default",
-        "crypto-test-tuned": "crypto-test-tuned", "spx": "spx-default"}
+RUNS = {"synthetic": ["synthetic-default", "synthetic-refined"],
+        "crypto-live": ["crypto-live-default", "crypto-live-refined"],
+        "crypto-dev": ["crypto-dev-tuning"],
+        "crypto-test": ["crypto-test-default", "crypto-test-refined"],
+        "crypto-test-tuned": ["crypto-test-tuned"], "spx": ["spx-default", "spx-refined"]}
 REPO = Path(__file__).resolve().parents[1]
 DEST = REPO/"research"/"results"
-ORDER = ["volfit-G8", "volfit-G8-smooth", "volfit-G7", "volfit-G7-smooth", "volfit-G5",
+ORDER = ["volfit-G8", "volfit-G8-smooth", "volfit-G8-r4", "volfit-G8-smooth-r4",
+         "volfit-G7", "volfit-G7-smooth", "volfit-G5",
          "CVI", "SVI", "SSVI", "Spline"]
 
 
 def load(results, run):
-    d = Path(results)/run
-    if not d.exists():
-        return None, None
-    t = [pd.read_parquet(p) for p in sorted(d.glob("*.targets.parquet"))]
-    f = [pd.read_parquet(p) for p in sorted(d.glob("*.fits.parquet"))]
+    runs = [run] if isinstance(run, str) else run
+    ds = [Path(results)/r for r in runs if (Path(results)/r).exists()]
+    t = [pd.read_parquet(p) for d in ds for p in sorted(d.glob("*.targets.parquet"))]
+    f = [pd.read_parquet(p) for d in ds for p in sorted(d.glob("*.fits.parquet"))]
     if not f:
         return None, None
     return (pd.concat(t, ignore_index=True) if t else pd.DataFrame()), pd.concat(f, ignore_index=True)
@@ -58,6 +60,7 @@ def reliability(f):
                              or (isinstance(d.get("status"), int) and d.get("status") <= 0)
                              or (isinstance(d.get("status"), list) and min(d.get("status")) <= 0))
     f["unavailable"] = f.n_test-f.n_pred
+    f["refine_rejected"] = st.map(lambda d: d.get("refine_rejected", 0))
     for c in ("error_class",):
         if c not in f:
             f[c] = None
@@ -69,6 +72,7 @@ def reliability(f):
         "other_error": g.apply(lambda x: int(((~x.ok.astype(bool)) & ~x.error_class.isin(
             ["Violation", "Inconclusive"])).sum()), include_groups=False),
         "nonconverged": g.nonconverged.sum(), "solver_flag": g.solver_bad.sum(),
+        "refine_gaps_rejected": g.refine_rejected.sum(),
         "unavailable_targets": g.unavailable.sum(), "test_targets": g.n_test.sum(),
         "fit_ms_median": g.fit_ms.median(), "fit_ms_p95": g.fit_ms.quantile(.95),
     })

@@ -65,10 +65,11 @@ def _train(prep, min_per_expiry=5):
 class Volfit:
     family, guarantee, time_interp = "volfit", "continuous certificate", "native"
 
-    def __init__(self, name="volfit-G8", grid=None, term_sd=None, prior_sd=None, max_steps=6):
+    def __init__(self, name="volfit-G8", grid=None, term_sd=None, prior_sd=None, max_steps=6, refine=0):
         from volfit import G8
         self.name, self.grid = name, G8 if grid is None else tuple(grid)
         self.term_sd, self.prior_sd, self.max_steps = term_sd, prior_sd, max_steps
+        self.refine = refine
 
     def fit(self, prep, start=None, prior_center=None, previous=None):
         from volfit import fit
@@ -79,9 +80,57 @@ class Volfit:
                 previous=previous)
         s = r.surface
         p = np.array(s.times)
+        status = dict(steps=r.steps, repairs=r.repairs, surface=s)
+        q = s
+        if self.refine:
+            q, status["refine_rejected"] = refine(s, self.refine)
         return Fitted(self.name, True, p, lambda j, k: s.iv(p[j], k),
-                      lambda T, k: s.iv(T, k) if p[0] < T < p[-1] else np.full(np.shape(k), np.nan),
-                      dict(steps=r.steps, repairs=r.repairs, surface=s))
+                      lambda T, k: q.iv(T, k) if p[0] < T < p[-1] else np.full(np.shape(k), np.nan),
+                      status)
+
+
+def refine(surface, m):
+    """Certified refinement in time (benchmark variant, labelled separately).
+
+    Inserts m slices in each gap between fitted expiries, with ATM total
+    variance a^2 linear in time and shape coefficients linear in time, and
+    certifies the refined surface as a whole. Normalized calls are then blended
+    only across the short sub-gaps, which reduces the fat-tail bias of blending
+    two distant expiries. If the refined surface is rejected, gaps are refined
+    one by one and the gaps whose insertion fails keep the plain blend; the
+    number of rejected gaps is returned."""
+    from volfit import Surface
+    from volfit.exact import Rejected
+    t, P = np.array(surface.times), np.array(surface.parameters)
+
+    def inserted(i):
+        u = np.arange(1, m+1)/(m+1)
+        a2 = (1-u)*P[i, 0]**2+u*P[i+1, 0]**2
+        shape = (1-u)[:, None]*P[i, 1:]+u[:, None]*P[i+1, 1:]
+        return t[i]+u*(t[i+1]-t[i]), np.c_[np.sqrt(a2), shape]
+
+    def build(gaps):
+        T, Q = [t[:1]], [P[:1]]
+        for i in range(len(t)-1):
+            if i in gaps:
+                ti, qi = inserted(i)
+                T.append(ti), Q.append(qi)
+            T.append(t[i+1:i+2]), Q.append(P[i+1:i+2])
+        return Surface(tuple(np.concatenate(T)), tuple(map(tuple, np.concatenate(Q))), surface.grid)
+
+    gaps = set(range(len(t)-1))
+    try:
+        return build(gaps), 0
+    except Rejected:
+        pass
+    ok = set()
+    for i in sorted(gaps):
+        try:
+            build(ok | {i})
+            ok.add(i)
+        except Rejected:
+            pass
+    return build(ok), len(gaps)-len(ok)
 
 
 def cvi_knots(n=20, lo=-6., hi=6.):
@@ -237,6 +286,11 @@ def default_models():
             Volfit("volfit-G5", G5), CVI(), SVI(), SSVI(), Spline()]
 
 
+def refined_models():
+    """Volfit with certified time refinement (separately labelled variant)."""
+    return [Volfit("volfit-G8-r4", refine=4), Volfit("volfit-G8-smooth-r4", term_sd=.15, refine=4)]
+
+
 WIDE = (-6., -3.5, -2.25, -1.25, -.5, 0., .5, 1.25, 2.25, 3.5)
 
 
@@ -266,5 +320,7 @@ def build_models(spec="default"):
         return [m for m in default_models() if m.family != "SVI"]
     if spec == "tuning":
         return tuning_models()
-    pool = {m.name: m for m in default_models()+tuning_models()}
+    if spec == "refined":
+        return refined_models()
+    pool = {m.name: m for m in default_models()+tuning_models()+refined_models()}
     return [pool[n] for n in spec.split(",")]

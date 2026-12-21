@@ -69,7 +69,7 @@ def first_call(key, model):
 def main(out, reps=15):
     root = Path(out).parent
     keys, load = _inputs(root)
-    models = build_models("default")
+    models = build_models("default")+build_models("refined")
     rows, audits, queries, firsts, certs = [], [], [], [], []
     rng = random.Random(0)
     for key in keys:
