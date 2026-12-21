@@ -94,20 +94,35 @@ def refine(surface, m):
 
     Inserts m slices in each gap between fitted expiries, with ATM total
     variance a^2 linear in time and shape coefficients linear in time, and
-    certifies the refined surface as a whole. Normalized calls are then blended
+    certifies the refined surface as a whole. The two outermost shape
+    coefficients are then corrected so that the outward wing slopes in k move
+    linearly between the fitted ones: with a = sqrt(a^2) concave in time, plain
+    linear shapes bulge past tied neighbouring slopes and fail tail order. Normalized calls are then blended
     only across the short sub-gaps, which reduces the fat-tail bias of blending
-    two distant expiries. If the refined surface is rejected, gaps are refined
-    one by one and the gaps whose insertion fails keep the plain blend; the
+    two distant expiries. If the refined surface is rejected, each gap is checked
+    on its own (its slices and adjacent pairs), the gaps that fail keep the
+    plain blend, and the result is certified again; the
     number of rejected gaps is returned."""
     from volfit import Surface
     from volfit.exact import Rejected
+    from volfit.surface import basis
     t, P = np.array(surface.times), np.array(surface.parameters)
+    g = surface.grid
+    B = lambda z: basis(g).at(np.array([float(z)]))[0][0]
+    # Outward wing slopes in z are linear in the shape coefficients; in k they
+    # are a times those. Tail order needs them nondecreasing in time.
+    G = np.array([B(g[0]-1)-B(g[0]), B(g[-1]+1)-B(g[-1])])
+    E = G[:, [0, -1]]                   # correction through the outermost coefficients
 
     def inserted(i):
         u = np.arange(1, m+1)/(m+1)
-        a2 = (1-u)*P[i, 0]**2+u*P[i+1, 0]**2
+        a = np.sqrt((1-u)*P[i, 0]**2+u*P[i+1, 0]**2)
         shape = (1-u)[:, None]*P[i, 1:]+u[:, None]*P[i+1, 1:]
-        return t[i]+u*(t[i+1]-t[i]), np.c_[np.sqrt(a2), shape]
+        # Make the outward slopes in k linear in u, as the endpoints are ordered.
+        target = ((1-u)[:, None]*P[i, 0]*(G@P[i, 1:])+u[:, None]*P[i+1, 0]*(G@P[i+1, 1:]))/a[:, None]
+        delta = np.linalg.solve(E, (target-shape@G.T).T).T
+        shape[:, [0, -1]] += delta
+        return t[i]+u*(t[i+1]-t[i]), np.c_[a, shape]
 
     def build(gaps):
         T, Q = [t[:1]], [P[:1]]
@@ -124,9 +139,10 @@ def refine(surface, m):
     except Rejected:
         pass
     ok = set()
-    for i in sorted(gaps):
+    for i in sorted(gaps):         # local check: slices and pairs inside gap i only
+        ti, qi = inserted(i)
         try:
-            build(ok | {i})
+            Surface((t[i], *ti, t[i+1]), tuple(map(tuple, np.r_[P[i:i+1], qi, P[i+1:i+2]])), surface.grid)
             ok.add(i)
         except Rejected:
             pass
