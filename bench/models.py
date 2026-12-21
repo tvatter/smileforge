@@ -312,6 +312,11 @@ def refined_models():
     return [Volfit("volfit-G8-r4", refine=4), Volfit("volfit-G8-smooth-r4", term_sd=.15, refine=4)]
 
 
+def wide_models():
+    """Wider knot range (diagnostic for far equity put wings)."""
+    return [Volfit("volfit-W10", WIDE), Volfit("volfit-W10-smooth-r4", WIDE, term_sd=.15, refine=4)]
+
+
 WIDE = (-6., -3.5, -2.25, -1.25, -.5, 0., .5, 1.25, 2.25, 3.5)
 
 
@@ -343,5 +348,7 @@ def build_models(spec="default"):
         return tuning_models()
     if spec == "refined":
         return refined_models()
-    pool = {m.name: m for m in default_models()+tuning_models()+refined_models()}
+    if spec == "wide":
+        return wide_models()
+    pool = {m.name: m for m in default_models()+tuning_models()+refined_models()+wide_models()}
     return [pool[n] for n in spec.split(",")]

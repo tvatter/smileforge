@@ -13,11 +13,12 @@ RUNS = {"synthetic": ["synthetic-default", "synthetic-refined"],
         "crypto-live": ["crypto-live-default", "crypto-live-refined"],
         "crypto-dev": ["crypto-dev-tuning"],
         "crypto-test": ["crypto-test-default", "crypto-test-refined"],
-        "crypto-test-tuned": ["crypto-test-tuned"], "spx": ["spx-default", "spx-refined"]}
+        "crypto-test-tuned": ["crypto-test-tuned"],
+        "spx": ["spx-default", "spx-refined", "spx-wide"]}
 REPO = Path(__file__).resolve().parents[1]
 DEST = REPO/"research"/"results"
 ORDER = ["volfit-G8", "volfit-G8-smooth", "volfit-G8-r4", "volfit-G8-smooth-r4",
-         "volfit-G7", "volfit-G7-smooth", "volfit-G5",
+         "volfit-W10", "volfit-W10-smooth-r4", "volfit-G7", "volfit-G7-smooth", "volfit-G5",
          "CVI", "SVI", "SSVI", "Spline"]
 
 
