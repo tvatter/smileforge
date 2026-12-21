@@ -103,6 +103,36 @@ def per_snapshot(t, base="volfit-G8"):
     return s, p.sub(p[base], axis=0) if base in p else p
 
 
+BASE = "volfit-G8-smooth-r4"
+
+
+def paired(h, label, base=BASE):
+    """Per-snapshot mean distance on common support, model minus base, with a
+    weekly block bootstrap; overall and stratified by split, maturity and region."""
+    h = h.assign(zone=h.region.str.split("-").str[1])
+    rows = []
+    for by in (None, "split", "maturity", "zone"):
+        groups = [("all", h)] if by is None else list(h.groupby(by))
+        for name, g in groups:
+            p = g.groupby(["snapshot", "model"]).dist.mean().unstack()
+            if base not in p:
+                continue
+            d = p.sub(p[base], axis=0)
+            weeks = pd.to_datetime(d.index.str.extract(r"_(\d{8})T")[0].to_numpy()).isocalendar().week.to_numpy()
+            for m in d:
+                if m != base:
+                    rows.append(dict(stratum=by or "all", level=name, model=m,
+                                     **dict(zip(["mean", "lo95", "hi95"], block_ci(d[m].to_numpy(), weeks)))))
+    ci = pd.DataFrame(rows)
+    ci.to_csv(DEST/f"{label}_paired_vs_{base}.csv", index=False)
+    show = ci[ci.model.isin(["volfit-G8", "volfit-G8-smooth", "volfit-G7-smooth", "CVI", "SSVI", "Spline"])]
+    show = show.assign(ci=show.apply(lambda r: f"{r['mean']:+.3f} [{r.lo95:+.3f}, {r.hi95:+.3f}]", axis=1))
+    return [f"### Paired difference in mean distance, model minus {base}\n",
+            "Common support, per snapshot; 95% interval from a weekly block bootstrap. "
+            "Negative means the model is closer to the spread.\n",
+            fmt(show.pivot(index=["stratum", "level"], columns="model", values="ci")), "\n"]
+
+
 def block_ci(diff, blocks, n=2000, seed=0):
     """Mean and 95% CI by resampling whole blocks (e.g. ISO weeks)."""
     rng = np.random.default_rng(seed)
@@ -126,6 +156,11 @@ def main(results):
     lat = None
     if timing.exists():
         tj = json.loads(timing.read_text())
+        for extra in sorted(Path(results).glob("timing-*.json")):   # models the main run lacks
+            ej = json.loads(extra.read_text())
+            have = {r["model"] for r in tj["fits"]}
+            for part in ("fits", "audits", "queries", "certify"):
+                tj[part] += [r for r in ej.get(part, []) if r["model"] not in have]
         tf = pd.DataFrame(tj["fits"])
         lat = tf.groupby(["input", "model"]).ms.agg(median="median", p95=lambda x: x.quantile(.95)).reset_index()
         lat.to_csv(DEST/"latency.csv", index=False)
@@ -156,6 +191,10 @@ def main(results):
         acc = accuracy(held).reindex([m for m in ORDER if m in held.model.unique()] +
                                      sorted(set(held.model)-set(ORDER)))
         acc.to_csv(DEST/f"{label}_accuracy.csv")
+        key = ["snapshot", "split", "fold", "e", "k"]
+        ok = held.assign(a=np.isfinite(held.pred_iv)).groupby(key).a.transform("all")
+        common = accuracy(held[ok.to_numpy()]).reindex(acc.index)
+        common.to_csv(DEST/f"{label}_accuracy_common.csv")
         accuracy(held, ("split", "model")).to_csv(DEST/f"{label}_accuracy_by_split.csv")
         accuracy(held, ("maturity", "region", "model")).to_csv(DEST/f"{label}_accuracy_by_stratum.csv")
         rel = reliability(f)
@@ -166,17 +205,14 @@ def main(results):
         snap.to_csv(DEST/f"{label}_per_snapshot.csv", index=False)
         summary[label] = acc
         md += [f"## {label}: {t.snapshot.nunique()} snapshots, {len(held)} held-out target predictions\n",
-               fmt(acc), "\n", "### By split\n",
+               fmt(acc), "\n",
+               f"### Common support ({int(ok.sum()/held.model.nunique())} targets priced by every model)\n",
+               fmt(common.drop(columns=["coverage", "inside_priced"])), "\n", "### By split\n",
                fmt(accuracy(held, ("split", "model"))[["inside_all", "dist_mean", "iv_mad_bp"]
                                                      + (["truth_rmse_bp"] if "true_iv" in held else [])].unstack(0)), "\n",
                "### Reliability\n", fmt(rel), "\n", "### External audit (full fits)\n", fmt(aud), "\n"]
-        if label.startswith("crypto-test") and "volfit-G8" in diff:
-            weeks = pd.to_datetime(diff.index.str.extract(r"_(\d{8})T")[0].to_numpy()).isocalendar().week.to_numpy()
-            ci = {m: block_ci(diff[m].to_numpy(), weeks) for m in diff if m != "volfit-G8"}
-            ci = pd.DataFrame(ci, index=["mean", "lo95", "hi95"]).T
-            ci.to_csv(DEST/f"{label}_paired_vs_volfit-G8.csv")
-            md += ["### Paired difference in mean distance (model - volfit-G8), weekly block bootstrap\n",
-                   fmt(ci), "\n"]
+        if label == "crypto-test":
+            md += paired(held[ok.to_numpy()], label)
         if label == "crypto-dev":
             md += tuning(held)
     (DEST/"RESULTS.md").write_text("\n".join(md))

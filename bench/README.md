@@ -32,6 +32,8 @@ python -m bench calendar                        # CVI calendar-convention check
 python -m bench run synthetic                   # also: spx, crypto-live, crypto-test
 python -m bench run crypto-dev --models tuning  # equal-budget tuning on development dates
 python -m bench run crypto-test --models <frozen choice> --name crypto-test-tuned
+python -m bench run DATASET --models refined --name DATASET-refined   # certified time refinement
+python -m bench run spx --models wide --name spx-wide                 # wider knot range
 taskset -c 2 python -m bench timing             # latency on one performance core
 python -m bench report                          # tables and figures in research/results
 ```

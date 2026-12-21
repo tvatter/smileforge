@@ -3,7 +3,7 @@
     python -m bench controls                     # Section-3 controls
     python -m bench calendar                     # CVI calendar-convention check
     python -m bench run DATASET [--models SPEC] [--workers N] [--name NAME]
-    python -m bench timing [--reps N]
+    python -m bench timing [--reps N] [--models SPEC --match KEY --name NAME]
     python -m bench report
 
 DATASET: synthetic, spx, crypto-live, crypto-dev, crypto-test. Snapshots are
@@ -69,6 +69,9 @@ def main(argv=None):
     r.add_argument("--limit", type=int)
     t = sub.add_parser("timing")
     t.add_argument("--reps", type=int, default=15)
+    t.add_argument("--models", help="extra run: build_models spec")
+    t.add_argument("--match", help="extra run: only inputs whose key contains this")
+    t.add_argument("--name", default="timing")
     sub.add_parser("report")
     a = ap.parse_args(argv)
     out = ROOT/"results"
@@ -102,7 +105,7 @@ def main(argv=None):
             print(f"{key}: {n} target rows" + (f"\n{err}" if err else ""), flush=True)
     elif a.cmd == "timing":
         from .timing import main as timing
-        timing(out, a.reps)
+        timing(out, a.reps, a.models, a.match, a.name)
     elif a.cmd == "report":
         from .report import main as report
         report(out)

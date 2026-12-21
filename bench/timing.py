@@ -66,10 +66,15 @@ def first_call(key, model):
     return dict(import_and_prep_ms=a, first_fit_ms=b)
 
 
-def main(out, reps=15):
+def main(out, reps=15, models=None, match=None, name="timing"):
+    """Full run by default. With models (a build_models spec) and match (a
+    substring of the input key), an extra run saved as NAME.json; the report
+    adds its rows for models the main run lacks."""
     root = Path(out).parent
     keys, load = _inputs(root)
-    models = build_models("default")+build_models("refined")
+    keys = [k for k in keys if match is None or match in k]
+    extra = models is not None
+    models = build_models("default")+build_models("refined") if models is None else build_models(models)
     rows, audits, queries, firsts, certs = [], [], [], [], []
     rng = random.Random(0)
     for key in keys:
@@ -125,17 +130,17 @@ def main(out, reps=15):
                 ts.append(1e3*(time.perf_counter()-t1))
             certs.append(dict(input=key, model=name, certify_ms=float(np.median(ts)),
                               expiries=len(sf.times)))
-        if key == keys[0] or "BTC_ome-cache_20250701" in key:
+        if not extra and (key == keys[0] or "BTC_ome-cache_20250701" in key):
             for m in models:
                 try:
                     firsts.append(dict(input=key, model=m.name, **first_call(key, m.name)))
                 except Exception as exc:
                     firsts.append(dict(input=key, model=m.name, error=repr(exc)[:200]))
         print(f"timed {key}", flush=True)
-    seq = sequential()
+    seq = [] if extra else sequential()
     res = dict(cpu=cpu_info(), fits=rows, audits=audits, queries=queries, first=firsts, certify=certs,
                sequential=seq)
-    (Path(out)/"timing.json").write_text(json.dumps(res, default=float))
+    (Path(out)/f"{name}.json").write_text(json.dumps(res, default=float))
 
 
 def sequential(n=12, reps=3):
