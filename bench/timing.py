@@ -66,9 +66,9 @@ def first_call(key, model):
     return dict(import_and_prep_ms=a, first_fit_ms=b)
 
 
-def main(out, reps=15, models=None, match=None, name="timing"):
+def main(out, reps=15, models=None, match=None, tag="timing"):
     """Full run by default. With models (a build_models spec) and match (a
-    substring of the input key), an extra run saved as NAME.json; the report
+    substring of the input key), an extra run saved as TAG.json; the report
     adds its rows for models the main run lacks."""
     root = Path(out).parent
     keys, load = _inputs(root)
@@ -140,7 +140,7 @@ def main(out, reps=15, models=None, match=None, name="timing"):
     seq = [] if extra else sequential()
     res = dict(cpu=cpu_info(), fits=rows, audits=audits, queries=queries, first=firsts, certify=certs,
                sequential=seq)
-    (Path(out)/f"{name}.json").write_text(json.dumps(res, default=float))
+    (Path(out)/f"{tag}.json").write_text(json.dumps(res, default=float))
 
 
 def sequential(n=12, reps=3):
