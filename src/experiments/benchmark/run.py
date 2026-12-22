@@ -1,4 +1,5 @@
-"""Run every model on every split of a snapshot; record per-target and per-fit rows.
+"""Run every model on every split of a snapshot; record per-target and per-fit
+rows.
 
 A failed fit (exception or Fitted.ok False) yields no predictions: its test
 targets count as unavailable, never as predictions from another surface.
@@ -6,6 +7,7 @@ targets count as unavailable, never as predictions from another surface.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import time
@@ -88,11 +90,8 @@ def run_snapshot(market, models, snapshot_id, splits=None, do_audit=True):
         t = prep.t.iloc[idx]
         for e in np.unique(t.e):
           m = (t.e == e).to_numpy()
-          with np.errstate(all="ignore"):
-            try:
-              iv[m] = fitted.iv(prep.T[e], t.k.to_numpy()[m])
-            except Exception:
-              pass
+          with np.errstate(all="ignore"), contextlib.suppress(Exception):
+            iv[m] = fitted.iv(prep.T[e], t.k.to_numpy()[m])
       rec["n_pred"] = int(np.isfinite(iv).sum())
       if name == "full" and do_audit and rec["ok"]:
         t2 = time.perf_counter()

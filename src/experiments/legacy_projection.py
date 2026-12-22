@@ -1,4 +1,6 @@
-"""Earlier SLSQP projection, used only as a benchmark. Run python -m experiments.replay."""
+"""Earlier SLSQP projection, used only as a benchmark.
+
+Run python -m experiments.replay."""
 
 from math import comb
 
@@ -44,7 +46,8 @@ to_coeff = np.linalg.solve(bernstein, np.eye(11)).T
 
 
 def cubic_controls(x, v, d):
-  """Exact Bernstein ordinates on each [x_j, x_{j+1}] given value and derivative."""
+  """Exact Bernstein ordinates on each [x_j, x_{j+1}] given value and
+  derivative."""
   h = np.diff(x, axis=-1) / 3
   return np.stack(
     [v[:, :-1], v[:, :-1] + h * d[:, :-1], v[:, 1:] - h * d[:, 1:], v[:, 1:]],

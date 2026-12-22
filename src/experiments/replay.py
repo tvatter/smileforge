@@ -27,7 +27,8 @@ def bars():
 
 def to_iv(data):
   # Only total variances are identified. Use ranks for T, with corresponding
-  # synthetic IVs and errors, so the objective is exactly in total-variance units.
+  # synthetic IVs and errors, so the objective is exactly in total-variance
+  # units.
   rank, k, w, error = data.T
   return np.c_[rank, k, np.sqrt(w / rank), error / (2 * np.sqrt(rank * w))]
 
@@ -107,8 +108,13 @@ def timing():
   s = fit(q, term_sd=0.15).surface
   p = np.loadtxt(DATA / "replay_controls_a.csv", delimiter=",")
   dates = np.arange(1, len(p) + 1)
-  fast = lambda: project(dates, p)[0]
-  slow = lambda: Surface(dates, legacy_projection.project(p))
+
+  def fast():
+    return project(dates, p)[0]
+
+  def slow():
+    return Surface(dates, legacy_projection.project(p))
+
   a, b = fast(), slow()
   out = {
     "projection_fast": elapsed(fast),
@@ -125,7 +131,7 @@ def timing():
     ("smooth", 24),
   ):
     _, quotes, _ = synthetic(case, n=n)
-    out[case + str(n)] = elapsed(lambda: fit(quotes, term_sd=0.15))
+    out[case + str(n)] = elapsed(lambda q=quotes: fit(q, term_sd=0.15))
   return out
 
 

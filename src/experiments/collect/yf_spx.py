@@ -24,7 +24,8 @@ import yfinance as yf
 from .common import DATA_ROOT, frame, save, utcnow
 
 NY = ZoneInfo("America/New_York")
-# CBOE SPX tick sizes: 0.05 below 3.00, 0.10 otherwise (series quoted in USD per index point).
+# CBOE SPX tick sizes: 0.05 below 3.00, 0.10 otherwise (series quoted in USD
+# per index point).
 TICKS = (0.05, 0.10, 3.0)
 
 
@@ -93,7 +94,8 @@ def main():
   path = save(df, "yfinance", "SPX", start, args.out)
   two = df.bid.notna() & df.ask.notna()
   print(
-    f"{path}: {len(df)} rows, {two.sum()} two-sided, {df.expiry_utc.nunique()} expiries"
+    f"{path}: {len(df)} rows, {two.sum()} two-sided, "
+    f"{df.expiry_utc.nunique()} expiries"
   )
 
 

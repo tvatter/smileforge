@@ -1,7 +1,7 @@
 """Common external audit of fitted surfaces in normalized calls.
 
-For any Fitted (experiments.benchmark.models), evaluate c(T, x) = C/(D F) on one independent
-grid and test, at every grid time,
+For any Fitted (experiments.benchmark.models), evaluate c(T, x) = C/(D F) on
+one independent grid and test, at every grid time,
 - bounds: (1 - x)^+ <= c <= 1,
 - slope in x within [-1, 0],
 - convexity in x (nondecreasing slopes),

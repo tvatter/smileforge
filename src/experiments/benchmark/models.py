@@ -18,8 +18,12 @@ import numpy as np
 from . import black
 
 GUARANTEE = {
-  "continuous certificate": "exact proof for all strikes and times through the last expiry",
-  "analytic sufficient": "parameter restrictions sufficient for some conditions",
+  "continuous certificate": (
+    "exact proof for all strikes and times through the last expiry"
+  ),
+  "analytic sufficient": (
+    "parameter restrictions sufficient for some conditions"
+  ),
   "finite grid": "constraints imposed on a finite set of points",
   "none": "no arbitrage constraint",
 }
@@ -52,7 +56,10 @@ class Fitted:
     th = [
       p[j] * float(self.iv_pillar(j, np.zeros(1))[0]) ** 2 for j in (i - 1, i)
     ]
-    atm = lambda th: black.call(0.0, th)
+
+    def atm(th):
+      return black.call(0.0, th)
+
     a = (
       u
       if not th[1] > th[0]
@@ -151,9 +158,12 @@ class CVI:
       k = g.k.to_numpy()
       vb, va = g.iv_bid.to_numpy() ** 2, g.iv_ask.to_numpy() ** 2
       hb, ha = np.isfinite(vb), np.isfinite(va)
-      vega = lambda v: (
-        F * black.vega(k, T * np.where(np.isfinite(v), v, g.mid_iv**2), T)
-      )
+
+      def vega(v, F=F, T=T, k=k, g=g):
+        return F * black.vega(
+          k, T * np.where(np.isfinite(v), v, g.mid_iv**2), T
+        )
+
       # The fixed-k variant gives every slice the same forward. CVI uses F
       # only in its calendar mapping, so this removes the strike shift.
       out.append(
@@ -404,7 +414,8 @@ def tuning_models():
 
 
 def build_models(spec="default"):
-  """default, fast (no SVI), tuning, or a comma list of names from tuning/default."""
+  """default, fast (no SVI), tuning, or a comma list of names from
+  tuning/default."""
   if spec == "default":
     return default_models()
   if spec == "fast":

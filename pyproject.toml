@@ -124,3 +124,7 @@ ignore = [
   # a behavior change; length agreement is checked where it matters.
   "B905",
 ]
+
+[tool.ruff.lint.flake8-comprehensions]
+# dict(key=value, ...) reads better than a literal for record rows.
+allow-dict-calls-with-keyword-arguments = true

@@ -1,14 +1,15 @@
-"""Freeze daily Deribit BTC or ETH option snapshots from an OME 5-minute quote cache.
+"""Freeze daily Deribit BTC or ETH option snapshots from an OME 5-minute quote
+cache.
 
 Reads the grid quote caches of the sibling options-market-exploration (OME)
 repository (5-minute last-observation-carried-forward grids of Deribit's
 best bid / offer, 2022-2025) and writes one frozen snapshot per calendar day
-at a fixed UTC time, in the schema of `experiments.collect.common`. Run with OME's
-interpreter, which has the `ome` package:
+at a fixed UTC time, in the schema of `experiments.collect.common`. Run with
+OME's interpreter, which has the `ome` package:
 
     OME=../options-market-exploration
-    PYTHONPATH=src $OME/.venv/bin/python -m experiments.collect.ome_export --asset BTC \
-        --start 2025-01-01 --end 2025-12-31 --time 12:00
+    PYTHONPATH=src $OME/.venv/bin/python -m experiments.collect.ome_export \
+        --asset BTC --start 2025-01-01 --end 2025-12-31 --time 12:00
 
 Conventions (same as `experiments.collect.deribit_public`):
 
@@ -138,11 +139,17 @@ def snapshot(store, asset, stamp, max_age=timedelta(hours=1)):
     expiry = opt.expiry
     if expiry not in forwards:
       forwards[expiry] = fresh_mid(
-        lambda: store.forward_quote(ts=ts, symbol=sym), max_age_us
+        lambda ts=ts, sym=sym: store.forward_quote(ts=ts, symbol=sym),
+        max_age_us,
       )
     fresh = grid_ts - last < max_age_us
-    side = lambda ch: float(cell[ch]) if fresh and cell[ch] > 0 else np.nan
-    size = lambda ch, px: float(cell[ch]) if np.isfinite(px) else np.nan
+
+    def side(ch, cell=cell, fresh=fresh):
+      return float(cell[ch]) if fresh and cell[ch] > 0 else np.nan
+
+    def size(ch, px, cell=cell):
+      return float(cell[ch]) if np.isfinite(px) else np.nan
+
     bid, ask = side(BID), side(ASK)
     rows.append(
       dict(
@@ -209,7 +216,8 @@ def main():
       continue
     two = df.bid.notna() & df.ask.notna()
     line = (
-      f"{len(df)} rows, {two.sum()} two-sided, {df.expiry_utc.nunique()} expiries, "
+      f"{len(df)} rows, {two.sum()} two-sided, "
+      f"{df.expiry_utc.nunique()} expiries, "
       f"{df.groupby('expiry_utc').future.first().notna().sum()} with a future, "
       f"spot {df.spot.iloc[0]:.2f}"
     )

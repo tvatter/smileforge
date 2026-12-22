@@ -19,7 +19,8 @@ from .surface import Surface, basis
 class Refined:
   surface: Surface  # certified, with the inserted slices
   expiries: tuple  # the fitted expiries, unchanged
-  rejected: tuple  # gaps i, between expiries[i] and expiries[i+1], left on the plain blend
+  # Gaps i, between expiries[i] and expiries[i+1], left on the plain blend.
+  rejected: tuple
 
 
 def refine(surface, slices=4):
@@ -44,7 +45,10 @@ def refine(surface, slices=4):
   if slices == 0 or len(t) < 2:
     return Refined(surface, surface.times, ())
   B = basis(g)
-  at = lambda z: B.at(np.array([float(z)]))[0][0]
+
+  def at(z):
+    return B.at(np.array([float(z)]))[0][0]
+
   # Outward wing slopes of f in z, linear in the shape coefficients; in k they
   # are these divided by a. Tail order needs them nondecreasing in time.
   G = np.array([at(g[0] - 1) - at(g[0]), at(g[-1] + 1) - at(g[-1])])

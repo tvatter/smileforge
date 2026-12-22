@@ -49,11 +49,12 @@ def _inputs(root):
 def cpu_info():
   info = dict(python=platform.python_version(), machine=platform.machine())
   try:
-    info["cpu"] = next(
-      l.split(":", 1)[1].strip()
-      for l in open("/proc/cpuinfo")
-      if l.startswith("model name")
-    )
+    with open("/proc/cpuinfo") as cpuinfo:
+      info["cpu"] = next(
+        l.split(":", 1)[1].strip()
+        for l in cpuinfo
+        if l.startswith("model name")
+      )
     info["governor"] = (
       Path("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor")
       .read_text()
@@ -73,7 +74,9 @@ def cpu_info():
 
 def first_call(key, model):
   code = (
-    "import time;t=time.perf_counter();import experiments.benchmark.models as M, experiments.benchmark.__main__ as B;"
+    "import time;t=time.perf_counter();"
+    "import experiments.benchmark.models as M, "
+    "experiments.benchmark.__main__ as B;"
     "from experiments.benchmark.prep import prepare;import numpy as np;"
     f"m=[x for x in M.build_models('{model}')][0];mk=B.load('{key}');"
     "p=prepare(mk,np.ones(len(mk.groups),bool));t1=time.perf_counter();m.fit(p);"
@@ -210,7 +213,8 @@ def main(out, reps=15, models=None, match=None, tag="timing"):
 
 
 def sequential(n=12, reps=3):
-  """Successive noisy markets with fixed expiries; volfit warm-start variants."""
+  """Successive noisy markets with fixed expiries; volfit warm-start
+  variants."""
   from .synthetic import market
 
   rows = []

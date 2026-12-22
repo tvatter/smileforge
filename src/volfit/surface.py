@@ -1,7 +1,9 @@
-"""Natural spline evaluation and continuous-time interpolation of normalized calls."""
+"""Natural spline evaluation and continuous-time interpolation of normalized
+calls."""
 
 from dataclasses import dataclass
 from functools import lru_cache
+from itertools import pairwise
 from math import erf, isfinite, sqrt
 
 import numpy as np
@@ -44,7 +46,7 @@ def basis(grid):
 
 
 def _log_time_value(k, w):
-  """Log Black price of OTM side in forward units, including put-call symmetry."""
+  """Log Black price of the OTM side in forward units, by put-call symmetry."""
   if np.any(w <= 0) or not np.all(np.isfinite(w)):
     raise FloatingPointError("Unrepresentable total variance")
   x = np.abs(k)
@@ -76,7 +78,7 @@ class Surface:
       not times
       or len(p) != len(times)
       or not all(isfinite(t) and t > 0 for t in times)
-      or any(l >= r for l, r in zip(times, times[1:]))
+      or any(l >= r for l, r in pairwise(times))
     ):
       raise ValueError(
         "Expected one row per positive, strictly increasing maturity"
@@ -125,7 +127,10 @@ class Surface:
     linear time weights."""
     u = (t - self.times[i - 1]) / (self.times[i] - self.times[i - 1])
     lo, hi = self.parameters[i - 1][0] ** 2, self.parameters[i][0] ** 2
-    c = lambda theta: erf(sqrt(theta / 8))
+
+    def c(theta):
+      return erf(sqrt(theta / 8))
+
     if not hi > lo or not c(hi) > c(lo):
       return u
     return (c(lo + u * (hi - lo)) - c(lo)) / (c(hi) - c(lo))

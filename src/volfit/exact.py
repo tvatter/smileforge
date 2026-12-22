@@ -1,4 +1,4 @@
-"""Independent all-strike proof for the real spline specified by binary64 inputs.
+"""Independent all-strike proof for the real spline given by binary64 inputs.
 
 Integers in the inner loops are Python arbitrary-precision integers. The
 small linear system for a new knot grid is solved once over the rationals.
@@ -11,6 +11,7 @@ Inconclusive. Both are Rejected, and neither may publish a surface.
 from bisect import bisect_right
 from fractions import Fraction as F
 from functools import lru_cache
+from itertools import pairwise
 from math import comb, isfinite, lcm
 
 G8 = (-3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25)
@@ -40,7 +41,7 @@ def validate_grid(grid):
   if (
     not all(map(isfinite, z))
     or 0 not in z
-    or any(a >= b for a, b in zip(z, z[1:]))
+    or any(a >= b for a, b in pairwise(z))
   ):
     raise ValueError("Grid must increase strictly and contain zero")
   i = z.index(0)
@@ -51,11 +52,16 @@ def validate_grid(grid):
 
 def controls(grid):
   i = grid.index(0)
-  return ("level", "skew", "curv") + tuple(
-    side + str(j)
-    for j in range(1, len(grid))
-    for side, count in (("put", i), ("call", len(grid) - 1 - i))
-    if j < count
+  return (
+    "level",
+    "skew",
+    "curv",
+    *(
+      side + str(j)
+      for j in range(1, len(grid))
+      for side, count in (("put", i), ("call", len(grid) - 1 - i))
+      if j < count
+    ),
   )
 
 
@@ -63,7 +69,7 @@ def _pieces(z, col):
   # Coefficients in t=(z-z_i)/h_i, for one unit shape control.
   n = len(z)
   i = z.index(0)
-  h = [r - l for l, r in zip(z, z[1:])]
+  h = [r - l for l, r in pairwise(z)]
   slope = [F(0)] * (n - 1)
   if col == "skew":
     slope[i - 1] = slope[i] = F(1)
@@ -137,7 +143,7 @@ def _scan(b, strict=False, depth=9, lo=F(0), width=F(1)):
   while b:
     left.append(b[0] << (len(b) - 1))
     right.append(b[-1] << (len(b) - 1))
-    b = [x + y for x, y in zip(b, b[1:])]
+    b = [x + y for x, y in pairwise(b)]
   half = width / 2
   first = _scan(left, strict, depth - 1, lo, half)
   if first[0] is False:
@@ -244,8 +250,8 @@ def _segment(ks, coeff, a, l, r):
 def certify(grid, parameters):
   """Validate the exact natural spline for the specified binary64 numbers.
 
-  Each row is [level, skew, curv, put1, call1, ...]. The left and right wings may
-  have different lengths. The same grid applies to all maturities.
+  Each row is [level, skew, curv, put1, call1, ...]. The left and right wings
+  may have different lengths. The same grid applies to all maturities.
   Raises Violation on an exact counterexample, Inconclusive when a
   sufficient test is unresolved, and Rejected on invalid input. All three
   are Rejected. Caller supplies expiry order.
@@ -271,9 +277,10 @@ def certify(grid, parameters):
       p = values[4 * j : 4 * j + 4]
       p[0] += den
       pieces.append(p)
-      at = lambda t, j=j: float(
-        level * (ticks[j] + (ticks[j + 1] - ticks[j]) * t) / g
-      )
+
+      def at(t, j=j, level=level):
+        return float(level * (ticks[j] + (ticks[j + 1] - ticks[j]) * t) / g)
+
       _require(
         _scan(_cubic(p), strict=True),
         "positivity",
@@ -307,9 +314,8 @@ def certify(grid, parameters):
           i,
           edge,
         )
-      slopes.append(
-        a * dp
-      )  # common positive grid and denominator factors cancel
+      # Common positive grid and denominator factors cancel.
+      slopes.append(a * dp)
     knots = [a * z for z in ticks]
     if prev is not None:
       old, pp, aa, oldslopes = prev
@@ -321,11 +327,14 @@ def certify(grid, parameters):
           float("-inf") if slopes[0] < oldslopes[0] else float("inf"),
         )
       union = sorted(set(old + knots))
-      for l, r in zip(union, union[1:]):
+      for l, r in pairwise(union):
         u, du, au = _segment(old, pp, aa, l, r)
         v, dv, av = _segment(knots, pieces, a, l, r)
         diff = [av * du * y - au * dv * x for x, y in zip(u, v)]
-        at = lambda t, l=l, r=r: float((l + (r - l) * t) / (ad * g))
+
+        def at(t, l=l, r=r):
+          return float((l + (r - l) * t) / (ad * g))
+
         _require(
           _scan(_cubic(diff)),
           "calendar",

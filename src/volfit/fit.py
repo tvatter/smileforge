@@ -1,4 +1,4 @@
-"""Robust direct fit in normalized smile controls with final exact verification."""
+"""Robust direct fit in normalized smile controls, with exact final checks."""
 
 from dataclasses import dataclass
 
@@ -193,7 +193,7 @@ def fit(
   else:
     wt = None
   with np.errstate(over="raise", invalid="raise", divide="raise"):
-    for iteration in range(1, int(max_steps) + 1):
+    for iteration in range(1, int(max_steps) + 1):  # noqa: B007 (read after the loop)
       h, g = _loss(grid, x, idx, k, w, err, split, prior, sd, huber)
       if wt is not None:
         h, step = _term_step(x, h, g, wt)

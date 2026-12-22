@@ -1,8 +1,9 @@
 """Frozen snapshot schema shared by all collectors. Never imported by volfit.
 
 One parquet file per snapshot. One row per listed option. Prices are left in
-the venue's premium units; conversion to normalized calls happens in experiments.benchmark.prep
-from training rows only. Collectors never fit, filter or fill quotes.
+the venue's premium units; conversion to normalized calls happens in
+experiments.benchmark.prep from training rows only. Collectors never fit,
+filter or fill quotes.
 """
 
 from __future__ import annotations
@@ -35,7 +36,8 @@ SCHEMA = {
   "venue_iv": "float64",  # venue IV in decimals, informational only
   "premium_unit": "string",  # USD, BTC, ETH
   "spot": "float64",  # index level in USD at quote time
-  "future": "float64",  # contemporaneous quoted forward/future for this expiry, if any
+  # Contemporaneous quoted forward/future for this expiry, if any.
+  "future": "float64",
   "tick_small": "float64",  # tick size for premiums up to tick_switch
   "tick_large": "float64",  # tick size above tick_switch
   "tick_switch": "float64",

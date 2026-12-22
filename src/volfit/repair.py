@@ -39,7 +39,9 @@ def _system(grid):
 
 
 def _cuts(grid, x, pad, history=None):
-  """Rows of linearized inequalities in (log a, beta). Include local cuts and their active history."""
+  """Rows of linearized inequalities in (log a, beta).
+
+  Include local cuts and their active history."""
   B, V, M, C, z, T, H, J, K = _system(grid)
   n, dim = x.shape
   a, b = np.exp(x[:, 0]), x[:, 1:]
@@ -143,7 +145,7 @@ def _cuts(grid, x, pad, history=None):
     i, j = active("cal", vals < pad * norm[:, None])
     if i.size:
       # Include the movement of breakpoints when either log a changes.
-      dk = np.empty(k.shape + (2,))
+      dk = np.empty((*k.shape, 2))
       dk[:, ::2, 0] = (order < dim) * ks
       dk[:, ::2, 1] = (order >= dim) * ks
       dk[:, 1::2] = (dk[:, :-1:2] + dk[:, 2::2]) * 0.5

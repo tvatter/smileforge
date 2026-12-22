@@ -1,9 +1,11 @@
-"""Benchmark CLI. Run with the benchmark environment and src on the path.
+"""Benchmark CLI. Run in the project environment (`uv run`).
 
-    python -m experiments.benchmark controls                   # Section-3 controls
-    python -m experiments.benchmark calendar                   # CVI calendar-convention check
-    python -m experiments.benchmark run DATASET [--models SPEC] [--workers N] [--name NAME]
-    python -m experiments.benchmark timing [--reps N] [--models SPEC --match KEY --name NAME]
+    python -m experiments.benchmark controls  # Section-3 controls
+    python -m experiments.benchmark calendar  # CVI calendar convention
+    python -m experiments.benchmark run DATASET [--models SPEC] [--workers N]
+        [--name NAME]
+    python -m experiments.benchmark timing [--reps N] [--models SPEC
+        --match KEY --name NAME]
     python -m experiments.benchmark report
 
 DATASET: synthetic, spx, crypto-live, crypto-dev, crypto-test. Snapshots are
@@ -24,10 +26,11 @@ for _v in (
 ):
   os.environ.setdefault(_v, "1")
 
-import numpy as np
-import pandas as pd
+# Thread caps must precede the NumPy import.
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
 
-from .. import DATA as ROOT
+from .. import DATA as ROOT  # noqa: E402
 
 KINDS = ("smooth", "skew", "event")
 MODES = ("base", "sparse", "outliers", "no_call_wing")
@@ -49,7 +52,10 @@ def keys(dataset):
   if dataset == "synthetic":
     return [f"syn/{k}/{m}/{s}" for k in KINDS for m in MODES for s in range(5)]
   snap = ROOT / "snapshots"
-  rel = lambda ps: sorted(str(p.relative_to(ROOT)) for p in ps)
+
+  def rel(ps):
+    return sorted(str(p.relative_to(ROOT)) for p in ps)
+
   if dataset == "spx":
     return rel((snap / "spx").glob("*.parquet"))
   if dataset == "crypto-live":
@@ -60,7 +66,10 @@ def keys(dataset):
   files = list((snap / "btc").glob("*ome-cache_2025*")) + list(
     (snap / "eth").glob("*ome-cache_2025*")
   )
-  day = lambda p: pd.Timestamp(p.stem.split("_")[-1])
+
+  def day(p):
+    return pd.Timestamp(p.stem.split("_")[-1])
+
   if dataset == "crypto-dev":  # January to June, every 14th day
     return rel(
       p for p in files if day(p).month <= 6 and (day(p).dayofyear - 1) % 14 == 0

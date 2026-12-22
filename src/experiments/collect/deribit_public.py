@@ -1,4 +1,5 @@
-"""Snapshot Deribit BTC or ETH options from the public REST API (no authentication).
+"""Snapshot Deribit BTC or ETH options from the public REST API (no
+authentication).
 
 Deribit options are European, cash settled at 08:00 UTC and quoted in coin
 (inverse). One book-summary request returns the whole currency at once, so the
@@ -22,7 +23,8 @@ import numpy as np
 from .common import DATA_ROOT, frame, save, utcnow
 
 API = "https://www.deribit.com/api/v2/public"
-# Deribit tick sizes for BTC and ETH options: 0.0001 coin up to 0.005, 0.0005 above.
+# Deribit tick sizes for BTC and ETH options: 0.0001 coin up to 0.005, 0.0005
+# above.
 TICKS = (0.0001, 0.0005, 0.005)
 
 
@@ -52,7 +54,10 @@ def snapshot(currency="BTC"):
     inst = instruments.get(b["instrument_name"])
     if inst is None:
       continue
-    num = lambda key: float(b[key]) if b.get(key) is not None else np.nan
+
+    def num(key, b=b):
+      return float(b[key]) if b.get(key) is not None else np.nan
+
     bid, ask = num("bid_price"), num("ask_price")
     rows.append(
       dict(
@@ -93,7 +98,8 @@ def main():
   path = save(df, "deribit-public", args.currency, start, args.out)
   two = df.bid.notna() & df.ask.notna()
   print(
-    f"{path}: {len(df)} rows, {two.sum()} two-sided, {df.expiry_utc.nunique()} expiries"
+    f"{path}: {len(df)} rows, {two.sum()} two-sided, "
+    f"{df.expiry_utc.nunique()} expiries"
   )
 
 

@@ -1,4 +1,4 @@
-"""From a frozen snapshot to model inputs, estimating everything from training rows.
+"""From a frozen snapshot to model inputs, estimated from training rows only.
 
 Targets. One target per (expiry, strike) group: the option that is out of the
 money against the contemporaneous spot (put if K < S, else call). Spot is an
@@ -8,11 +8,13 @@ puts at the same strike stay in one group and are always held out together.
 
 Forward and discount, from training groups only (`prepare`):
 - premium in currency (SPX, USD): robust weighted regression of the parity
-  C - P = D F - D K on near-the-money training pairs; D = -slope, F = intercept/D.
-- premium in forward units (Deribit coin premiums, synthetic): D = 1 by the venue
-  convention (premium = Black price with the venue forward / forward). F is the
-  quoted future when one exists (an independent contemporaneous observation,
-  shared by all splits), otherwise parity C - P = 1 - K/F on training pairs.
+  C - P = D F - D K on near-the-money training pairs; D = -slope,
+  F = intercept/D.
+- premium in forward units (Deribit coin premiums, synthetic): D = 1 by the
+  venue convention (premium = Black price with the venue forward / forward).
+  F is the quoted future when one exists (an independent contemporaneous
+  observation, shared by all splits), otherwise parity C - P = 1 - K/F on
+  training pairs.
 - expiries without usable training pairs (held-out expiries) interpolate
   log F and log D linearly in T between estimated neighbours (D(0) = 1).
 
@@ -212,7 +214,10 @@ def prepare(market, train, iv_floor=1e-4):
   intrinsic_of_side = np.where(
     call_side, np.maximum(-np.expm1(k), 0), np.maximum(np.expm1(k), 0)
   )
-  to_otm = lambda p: p / s - intrinsic_of_side
+
+  def to_otm(p):
+    return p / s - intrinsic_of_side
+
   mid = (g.bid + g.ask).to_numpy() / 2
   half = np.maximum((g.ask - g.bid).to_numpy() / 2, g.tick.to_numpy() / 2)
   w_mid = black.implied_w(k, to_otm(mid))
@@ -237,7 +242,8 @@ def prepare(market, train, iv_floor=1e-4):
       iv_ask=iv_ask,
     )
   )
-  # Anchor: training mid IV interpolated at k = 0 (nearest point for one-sided data).
+  # Anchor: training mid IV interpolated at k = 0 (nearest point for one-sided
+  # data).
   sig = np.full(n, np.nan)
   for j in range(n):
     m = train & (e == j) & np.isfinite(iv)
@@ -265,7 +271,7 @@ def from_iv(T, k, iv, err, F=None):
 
   T, k, iv and err are per quote; bid and ask IVs are iv -/+ err. F defaults
   to 1 for every expiry; sigma_star interpolates the quotes at k = 0."""
-  T, k, iv, err = map(lambda a: np.asarray(a, float), (T, k, iv, err))
+  T, k, iv, err = (np.asarray(a, float) for a in (T, k, iv, err))
   times, e = np.unique(T, return_inverse=True)
   F = np.ones(len(times)) if F is None else np.asarray(F, float)
   sig = np.array(
