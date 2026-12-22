@@ -255,14 +255,20 @@ $q_1^2\le4q_2q_0$. Unlike the sign test on Bernstein coefficients, this
 check is exact. Deschâtres (2026) imposes the wing quadratic only at the edge knot,
 as $q_0\ge0$; Lemma~\ref{lem:wing} requires it on the whole half-line.
 
-The knot cells and the wings cover the $k$-axis, hence:
-
 \begin{proposition}\label{prop:smile}
 The smile \eqref{eq:slice} has $w>0$ and is free of butterfly arbitrage,
 with no mass at zero, if and only if (a) every knot cell satisfies the
 conditions of Lemma~\ref{lem:cell}, and (b) both wings satisfy those of
 Lemma~\ref{lem:wing}.
 \end{proposition}
+
+\begin{proof}
+The smile is of class $C^2$, so the conditions (i) and (ii) apply. The
+knot cells and the two wings cover the $k$-axis: $w>0$ and (i) hold
+everywhere if and only if they hold on each cell and each wing, and (ii)
+concerns only the wings. Lemmas~\ref{lem:cell} and~\ref{lem:wing} give
+the result.
+\end{proof}
 
 \section{From Smiles to Surface}
 
