@@ -48,7 +48,7 @@ imposes linearized butterfly and calendar conditions at a finite set of
 strikes. Nothing is enforced between and beyond those points, and small
 violations do survive there. Parametric families such as SVI and SSVI
 (Gatheral 2004; Gatheral and Jacquier 2014) come with analytic sufficient
-conditions, but cannot represent every market shape: a smile that is
+conditions, but cannot represent every market shape: a slice that is
 non-convex in log-strike before an event is out of reach.
 
 This note reduces the conditions for the absence of static arbitrage, at
@@ -62,7 +62,7 @@ rounding, of a repair that has not converged and of the fitting code. A
 surface is published only when the certificate succeeds; on failure,
 nothing is.
 
-The model follows CVI in its form: each smile is a natural cubic spline in
+The model follows CVI in its form: each slice is a natural cubic spline in
 normalized log-moneyness with affine wings, and, as in WSVI (Clevenger and
 Wan 2026), total variance factors into a level and a dimensionless shape,
 $w=a^2f(k/a)$. The contribution is on the verification side:
@@ -88,7 +88,7 @@ points, linearizes them, or guarantees them by construction in price or
 density space (Fengler 2009; Fengler and Hin 2015; Monteiro, Tütüncü and
 Vicente 2008); we are not aware of an exact certificate for a fitted
 implied-variance surface. Between expiries, the surface interpolates level
-and shape at a few inserted smiles, certified like the fitted ones, and
+and shape at a few inserted slices, certified like the fitted ones, and
 blends calls between them, which preserves the guarantee with no further
 check.
 
@@ -103,7 +103,7 @@ Black price $c=\Phi(d_1)-x\,\Phi(d_2)$.
 
 \section{Level, Skew, Curvature, Wings}
 
-A smile, the total variance at one expiry, is written as
+A slice, the total variance at one expiry, is written as
 \begin{equation}\label{eq:slice}
   w(k)=a^2\,f(k/a),\qquad f(0)=1,
 \end{equation}
@@ -140,7 +140,7 @@ Each basis function vanishes at zero, so $f(0)=1$. Skew and curvature are
 the mean and the scaled difference of the slopes of the two cells next to
 the money; each wing parameter is the outward slope of one outer cell.
 Together with $a$, these $n:=p+q$ shape parameters, one per knot other than
-zero, fully characterize the smile. Where the kind does not matter, we
+zero, fully characterize the slice. Where the kind does not matter, we
 write them $\beta_1,\dots,\beta_n$, with basis functions
 $\varphi_1,\dots,\varphi_n$.
 
@@ -160,13 +160,13 @@ left and calls on the right.}
 \label{fig:basis}
 \end{figure}
 
-\section{Arbitrage-Free Smiles}
+\section{Arbitrage-Free Slices}
 
-A smile is free of butterfly arbitrage (Carr and Madan 2005; Roper 2010) if
+A slice is free of butterfly arbitrage (Carr and Madan 2005; Roper 2010) if
 $x\mapsto c(T,x)$ is convex, with slope in $[-1,0]$, $(1-x)^+\le c\le1$ and
 $c\to0$ as $x\to\infty$.
 % TODO(lit): check the theorem numbers of Roper (2010) (2.1 and 2.9 were
-% cited for the whole surface; for one smile perhaps only one applies) and
+% cited for the whole surface; for one slice perhaps only one applies) and
 % the lemma numbers of the published Gatheral and Jacquier (2014).
 In total variance, for $w>0$ of class $C^2$, this holds with no mass at zero
 if and only if (i) $g(k)\ge0$ at every $k$, where
@@ -178,7 +178,7 @@ and (ii) $d_1(k)\to-\infty$ as $k\to\infty$ and $d_2(k)\to+\infty$ as
 $k\to-\infty$. Up to the positive factor $e^{-d_2^2/2}/\sqrt{2\pi w}$, $g$
 is the risk-neutral density of $k$ (Gatheral and Jacquier 2014,
 Lemma~2.2).
-For our spline, the smile \eqref{eq:slice} is of class $C^2$, and its knots
+For our spline, the slice \eqref{eq:slice} is of class $C^2$, and its knots
 $az_j$ split the $k$-axis into closed intervals, the \emph{knot cells}, and
 two half-lines beyond the end knots, the \emph{wings}. This section reduces
 $w>0$, (i) and (ii) to finitely many sign tests on polynomials on each knot
@@ -253,48 +253,50 @@ and either its vertex lies at $y\le0$, that is $q_1\ge0$, or its
 discriminant is nonpositive, $q_1^2\le4q_2q_0$.
 \end{proof}
 
-In Proposition~\ref{prop:smile} below, $v>0$ and $q_0=Q(\hat z)\ge0$
+In Proposition~\ref{prop:slice} below, $v>0$ and $q_0=Q(\hat z)\ge0$
 already follow from Lemma~\ref{lem:cell} on the outermost cell, so each
 wing adds only the slope bound and the condition on $q_1$, both exact and
 in closed form. Deschâtres (2026) imposes only $q_0\ge0$, the density
 condition at the edge knot; Lemma~\ref{lem:wing} shows that the whole wing
 also needs the condition on $q_1$.
 
-\begin{proposition}\label{prop:smile}
-The smile \eqref{eq:slice} has $w>0$ and is free of butterfly arbitrage,
+\begin{proposition}\label{prop:slice}
+The slice \eqref{eq:slice} has $w>0$ and is free of butterfly arbitrage,
 with no mass at zero, if and only if (a) every knot cell satisfies the
 conditions of Lemma~\ref{lem:cell}, and (b) both wings satisfy those of
 Lemma~\ref{lem:wing}.
 \end{proposition}
 
 \begin{proof}
-The smile is of class $C^2$, so the conditions (i) and (ii) apply. The
+The slice is of class $C^2$, so the conditions (i) and (ii) apply. The
 knot cells and the two wings cover the $k$-axis: $w>0$ and (i) hold
 everywhere if and only if they hold on each cell and each wing, and (ii)
 concerns only the wings. Lemmas~\ref{lem:cell} and~\ref{lem:wing} give
 the result.
 \end{proof}
 
-\section{From Smiles to Surface}
+\section{From Slices to Surface}
 
 A surface is free of static arbitrage (Carr and Madan 2005; Roper 2010,
-Theorems~2.1 and~2.9) if, for every $T>0$, the smile $c(T,\cdot)$ is free
+Theorems~2.1 and~2.9) if, for every $T>0$, the slice $c(T,\cdot)$ is free
 of butterfly arbitrage and, for every $x>0$, $T\mapsto c(T,x)$ is
 nondecreasing: there is no calendar arbitrage. Our surface is built from
-finitely many smiles, its \emph{nodes}; this section defines it, then
-reduces the definition to conditions on the nodes.
+finitely many slices: the fitted expiries and slices inserted between
+them. This section defines it, then reduces the definition to conditions
+on these slices.
 
-\paragraph{Nodes} The nodes are smiles $w_i(k)=a_i^2f_i(k/a_i)$ at times
+\paragraph{Slices} The slices are $w_i(k)=a_i^2f_i(k/a_i)$ at times
 $T_1<T_2<\cdots$, with parameters $(a_i,\beta_i)$. Their outward wing
 slopes in $k$ are $s_{\pm,i}:=a_im$, with $m$ as in Lemma~\ref{lem:wing}
-on the right ($+$) and left ($-$) wings of $f_i$. In this section, $i$ runs over the fitted expiries
-and the $S$ nodes inserted in each gap between them (four by default). All
-nodes share one grid, hence one basis, so their $\beta$ are coordinates in
+on the right ($+$) and left ($-$) wings of $f_i$. In this section, $i$
+runs over the fitted expiries and the $S$ slices inserted in each gap
+between them (four by default). All
+slices share one grid, hence one basis, so their $\beta$ are coordinates in
 the same functions: the fit can penalize their differences across
-expiries, and inserted nodes can interpolate them.
+expiries, and inserted slices can interpolate them.
 
-\paragraph{In time} The nodes are joined in time by scaling and blending.
-For $0<t<T_1$, the first node is scaled: $w(k,t)=\lambda w_1(k)$ with
+\paragraph{In time} The slices are joined in time by scaling and blending.
+For $0<t<T_1$, the first slice is scaled: $w(k,t)=\lambda w_1(k)$ with
 $\lambda=t/T_1$. For $T_i<t<T_{i+1}$, normalized calls are blended at fixed
 $x$ with a weight that does not depend on the strike,
 \begin{equation}\label{eq:blend}
@@ -313,10 +315,10 @@ $t$ lies between $w_i(k)$ and $w_{i+1}(k)$ and is found by Newton steps on
 the log price from the lower end, kept inside this bracket. A blend mixes
 two terminal laws: between distant expiries, the mixture has fatter wings
 than either, by 100--500\,bp in implied volatility on held-out expiries.
-Nodes are inserted to keep each blend short.
+Slices are inserted to keep each blend short.
 
-\paragraph{Inserted nodes} Between consecutive fitted expiries, nodes $i$
-and $i'=i+S+1$, the inserted nodes interpolate level and shape. They sit
+\paragraph{Inserted slices} Between consecutive fitted expiries, slices $i$
+and $i'=i+S+1$, the inserted slices interpolate level and shape. They sit
 at $u_s=s/(S+1)$, $s=1,\dots,S$, where $u=(t-T_i)/(T_{i'}-T_i)$, with
 \begin{align*}
   a(u)^2&=(1-u)\,a_i^2+u\,a_{i'}^2,\\
@@ -325,24 +327,24 @@ at $u_s=s/(S+1)$, $s=1,\dots,S$, where $u=(t-T_i)/(T_{i'}-T_i)$, with
 Linear shapes alone do not suffice: since $a(u)$ is concave in $u$, a wing
 slope $s_\pm(u)$ in $k$ can rise and then fall within a gap.
 It is then not monotone in time, and the outward slopes of some
-consecutive nodes are out of order, which calendar order forbids below.
+consecutive slices are out of order, which calendar order forbids below.
 The correction $\delta(u)$ is the smallest change of $f$ in the weighted
 norm $\sum_z\omega(z)\bigl(\sum_r\delta_r\varphi_r(z)\bigr)^2$, over 81
 points of $[z_{-p},z_q]$ with $\omega(z)=e^{-z^2/4.5}+10^{-3}$, such that
 both wing slopes in $k$ are linear in time:
 $s_\pm(u)=(1-u)\,s_{\pm,i}+u\,s_{\pm,i'}$. These slopes then move
-monotonically from one fitted node to the next, and stay under the bound
+monotonically from one fitted slice to the next, and stay under the bound
 $s_\pm<2$ of Lemma~\ref{lem:wing}.
 
-\paragraph{Conditions on the nodes} For consecutive nodes, the \emph{gap}
+\paragraph{Conditions on the slices} For consecutive slices, the \emph{gap}
 $\Delta_i:=w_{i+1}-w_i$ is piecewise polynomial in $k$, with breakpoints
 $a_iz_j$ and $a_{i+1}z_j$. These form the \emph{merged partition}, whose
 \emph{cells} are the closed intervals between consecutive breakpoints.
 
 \begin{proposition}\label{prop:surface}
 The surface has $w>0$ and is free of static arbitrage, with no mass at
-zero, if and only if every node satisfies the conditions of
-Proposition~\ref{prop:smile} and, for every two consecutive nodes,
+zero, if and only if every slice $w_i$ satisfies the conditions of
+Proposition~\ref{prop:slice} and, for every two consecutive slices,
 $\Delta_i\ge0$ on every cell of the merged partition and the outward
 slopes are ordered in both wings,
 \begin{equation}\label{eq:order}
@@ -351,17 +353,17 @@ slopes are ordered in both wings,
 \end{proposition}
 
 \begin{proof}
-Necessity: the nodes are times of the surface, and
-Proposition~\ref{prop:smile} and the calendar reduction below are
+Necessity: each $w_i$ is the slice of the surface at $T_i$, and
+Proposition~\ref{prop:slice} and the calendar reduction below are
 equivalences. Sufficiency: the short-end and blend steps extend both
 conditions to every time.
 
 \paragraph{Calendar} Proportional carry lets calendar order be stated at
 fixed $x=K/F_T$ (Fengler 2009, Proposition~2.1). Since the Black price
 increases with $w$ at fixed $k$, it is then $\partial_Tw(k,T)\ge0$ at every
-$k$ (Gatheral and Jacquier 2014, Lemma~2.1) and, at consecutive nodes,
+$k$ (Gatheral and Jacquier 2014, Lemma~2.1) and, at consecutive slices,
 $w_{i+1}\ge w_i$, that is $\Delta_i\ge0$. On each cell of the merged
-partition, both smiles are cubic or affine, so $\Delta_i$ is a cubic, and
+partition, both slices are cubic or affine, so $\Delta_i$ is a cubic, and
 its sign is again checked on its Bernstein coefficients. Beyond the outermost breakpoints, both are
 affine: there $\Delta_i\ge0$ if and only if $\Delta_i\ge0$ at the
 breakpoint, which ends a cell, and \eqref{eq:order} holds. Otherwise
@@ -382,7 +384,7 @@ in the proof of Lemma~\ref{lem:wing}.
 conditions on $c$ that define butterfly freeness, the absence of mass at
 zero, and $c>(1-x)^+$, that is $w>0$. As $\alpha$ increases from $0$ to $1$,
 $\partial_tc=\alpha'(t)\,(c(T_{i+1},x)-c(T_i,x))\ge0$ by calendar order at
-the nodes. This is the construction of Gatheral and Jacquier (2014,
+the slices. This is the construction of Gatheral and Jacquier (2014,
 Lemma~5.1), who take $\alpha$ linear in $\sqrt{\theta_t}$ for a monotone
 interpolation $\theta_t$ of ATM total variance, which makes the ATM price
 nearly consistent with $\theta_t$. Since
@@ -395,7 +397,7 @@ interpolated ATM volatilities low, since the ATM call grows like $\sqrt t$.
 
 A fit has three steps: a robust fit to the quotes without constraints, a
 repair onto sufficient forms of the conditions, and the certificate. The
-inserted nodes are then built from the fitted slices and certified, after
+inserted slices are then built from the fitted slices and certified, after
 a repair where they fail. In this section $i=1,\dots,N$ indexes the fitted
 expiries only.
 
@@ -485,10 +487,10 @@ $\Delta_i$ and of the wing quadratics \eqref{eq:wing} are integers times
 known positive factors, and every test below runs in Python's
 arbitrary-precision integers. The certificate is thus a statement about the
 mathematical spline defined by the stored numbers, not about its
-floating-point evaluation. Each node and each pair of adjacent nodes is
+floating-point evaluation. Each slice and each pair of adjacent slices is
 proved with its own common denominators, so a proof depends only on the
 numbers it concerns and is reused when they recur, as the fitted slices do
-once nodes are inserted between them.
+once slices are inserted between them.
 
 \paragraph{Subdivision} On each interval, mapped to $[0,1]$, the
 certificate computes the Bernstein coefficients exactly. It accepts when all
@@ -515,8 +517,8 @@ Obligation & Polynomial & Test \\
 \phantom{4. }Calendar, tails & slopes & \eqref{eq:order} \\
 \bottomrule
 \end{tabular}
-\caption{The proof obligations. Obligations 1--3 apply to every node,
-obligation 4 to every pair of adjacent nodes.}
+\caption{The proof obligations. Obligations 1--3 apply to every slice,
+obligation 4 to every pair of adjacent slices.}
 \label{tab:obligations}
 \end{table}
 
@@ -529,14 +531,14 @@ pass all obligations. Violation and inconclusive outcomes are both
 rejections. A rejected fit publishes nothing: there is no fallback to an
 uncertified or stale surface.
 
-\paragraph{Inserted nodes} These are certified like fitted slices. In a
+\paragraph{Inserted slices} These are certified like fitted slices. In a
 gap where they fail, the repair runs on them with the fitted slices held
 fixed, in the weighted norm of $\delta$ plus a heavy weight on $\log a$, so
 that the interpolated ATM variance barely moves; if they still fail,
-$\delta$ is applied to them once more. A gap whose nodes still fail keeps
+$\delta$ is applied to them once more. A gap whose slices still fail keeps
 none ($S=0$ there): by Proposition~\ref{prop:surface}, its blend between
 two certified fitted slices is still arbitrage-free.
-% TODO(rerun): how often gaps are repaired and how often they keep no node.
+% TODO(rerun): how often gaps are repaired and how often they keep no slice.
 
 \section{Numerical Evidence}
 
@@ -545,7 +547,7 @@ two certified fitted slices is still arbitrage-free.
 \includegraphics[width=\textwidth]{note-smiles}
 \caption{Certified fits against bid-ask quotes, in total variance
 $w=T\sigma^2$. Left: a synthetic
-earnings smile, three days to expiry: a power-law SSVI law scaled by a jump
+earnings slice, three days to expiry: a power-law SSVI law scaled by a jump
 of $\pm8\%$, quoted with a fixed premium spread and tick, so that the
 spreads widen in the wings; dashed, the truth. Bars running off the axis
 have a zero bid and are not fitted. Middle: the whole SPX surface of 21
@@ -557,10 +559,10 @@ neighbors, which the Huber loss discounts. Right: the whole BTC surface of
 calendar arbitrage. Knots cover the quoted moneyness, out to
 $z=-24$ for SPX. The fits are inside the spread for 100\%, 98\% and 98\% of
 the quotes.}
-\label{fig:smiles}
+\label{fig:slices}
 \end{figure*}
 
-Figure~\ref{fig:smiles} shows three fits. We then compared the
+Figure~\ref{fig:slices} shows three fits. We then compared the
 method with CVI,\footnote{The open-source implementation
 \href{https://github.com/Mathis-14/vol-surface-cvi}{vol-surface-cvi} at
 commit 401a12b, solved by Clarabel 0.11.1 through cvxpy 1.8.2, with 20 knots
@@ -576,7 +578,7 @@ held-out strike blocks, wings and whole expiries by the distance outside the
 bid-ask spread in half-spreads. Table~\ref{tab:results} summarizes; the full
 protocol, tables and limitations are in the repository.
 
-% TODO(rerun): the refinement results predate repairing the inserted nodes
+% TODO(rerun): the refinement results predate repairing the inserted slices
 % and inserting them by default.
 \begin{table}[t]
 \centering\small
@@ -597,7 +599,7 @@ P-spline & 0.35 & 5 & 100\% & 3.51 & 620 \\
 \caption{Error: mean held-out distance outside the spread, in half-spreads.
 ms: median single-core fit time. Arb.: share of fitted surfaces with at
 least one violation above $10^{-10}$ in the independent audit described in
-the text. This note: eight knots, term smoothing and four inserted nodes
+the text. This note: eight knots, term smoothing and four inserted slices
 per gap. The
 P-spline leaves 7\% of the crypto targets unpriced.}
 \label{tab:results}
@@ -630,17 +632,17 @@ or was flagged, in any of the 431 audited per configuration; the worst
 residual was $5\times10^{-13}$, i.e.\ rounding.
 
 \paragraph{Cost and accuracy} The certificate costs 2.5--4.6\,ms, about a
-third of a crypto fit without inserted nodes, and it rejected no repaired
+third of a crypto fit without inserted slices, and it rejected no repaired
 fit in the benchmark.
-% TODO(rerun): with inserted nodes repaired, report how many gaps keep no
-% inserted node, and the refined fit time.
+% TODO(rerun): with inserted slices repaired, report how many gaps keep no
+% inserted slice, and the refined fit time.
 SSVI wins on synthetic markets drawn from
 its own family, and CVI is best on crypto held-out strike blocks and wings,
 by 0.1--0.2 half-spreads. On SPX the knot range is the main lever: the
 benchmark grid ends at $z=-3.5$, while 10-day puts are quoted down to
 $z\approx-19$. A tenth knot at $z=-6$ lowered the SPX error from 2.41 to
 1.44, the best of any model, and the SPX surface of
-Figure~\ref{fig:smiles}, with knots out to $z=-24$, is inside the spread for
+Figure~\ref{fig:slices}, with knots out to $z=-24$, is inside the spread for
 98\% of the quotes, in sample. Those grids were chosen after seeing the data and await
 confirmation on fresh dates.
 
@@ -652,7 +654,7 @@ normalized moneyness with affine wings; an exact reduction of the butterfly
 and calendar conditions to polynomial signs on whole cells and wings; a
 repair that enforces sufficient forms of these signs in floating point; a
 Bernstein certificate in integer arithmetic that decides them for the stored
-numbers; and an interpolation in time, through inserted nodes certified like
+numbers; and an interpolation in time, through inserted slices certified like
 fitted slices, that inherits the guarantee. The repair does the work; the
 certificate makes the guarantee independent of rounding and of the fitting
 code.
