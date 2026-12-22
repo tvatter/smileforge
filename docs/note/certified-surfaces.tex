@@ -306,15 +306,17 @@ at $u_s=s/(S+1)$, $s=1,\dots,S$, where $u=(t-T_i)/(T_{i'}-T_i)$, with
   a(u)^2&=(1-u)\,a_i^2+u\,a_{i'}^2,\\
   \beta(u)&=(1-u)\,\beta_i+u\,\beta_{i'}+\delta(u).
 \end{align*}
-Since $a(u)$ is concave in $u$, linear shapes alone can make a wing slope
-$a(u)\,m_\pm(\beta(u))$ in $k$ rise above both end values and fall back.
+Linear shapes alone do not suffice: since $a(u)$ is concave in $u$, a wing
+slope $a(u)\,m_\pm(\beta(u))$ in $k$ can rise and then fall within a gap.
+It is then not monotone in time, and the outward slopes of some
+consecutive nodes are out of order, which calendar order forbids below.
 The correction $\delta(u)$ is the smallest change of $f$ in the weighted
 norm $\sum_z\omega(z)\bigl(\sum_r\delta_r\varphi_r(z)\bigr)^2$, over 81
 points of $[z_{-p},z_q]$ with $\omega(z)=e^{-z^2/4.5}+10^{-3}$, such that
 both wing slopes in $k$ are linear in time:
-$a(u)\,m_\pm(\beta(u))=(1-u)\,a_im_{\pm,i}+u\,a_{i'}m_{\pm,i'}$. Linear in
-time, these slopes keep the order of the fitted ones, which calendar order
-requires below, and the bound $a\,m_\pm<2$ of Lemma~\ref{lem:wing}.
+$a(u)\,m_\pm(\beta(u))=(1-u)\,a_im_{\pm,i}+u\,a_{i'}m_{\pm,i'}$. These
+slopes then move monotonically from one fitted node to the next, and stay
+under the bound $a\,m_\pm<2$ of Lemma~\ref{lem:wing}.
 
 \paragraph{Conditions on the nodes} For consecutive nodes, the \emph{gap}
 $\Delta_i:=w_{i+1}-w_i$ is piecewise polynomial in $k$, with breakpoints
@@ -333,9 +335,10 @@ slopes are ordered in both wings,
 \end{proposition}
 
 \begin{proof}
-The nodes are times of the surface, and Proposition~\ref{prop:smile} and
-the calendar step below are equivalences: the conditions are necessary.
-The short-end and blend steps make them sufficient.
+Necessity: the nodes are times of the surface, and
+Proposition~\ref{prop:smile} and the calendar reduction below are
+equivalences. Sufficiency: the short-end and blend steps extend both
+conditions to every time.
 
 \paragraph{Calendar} Proportional carry lets calendar order be stated at
 fixed $x=K/F_T$ (Fengler 2009, Proposition~2.1). Since the Black price
