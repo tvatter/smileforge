@@ -49,6 +49,19 @@ def draw(out):
   phi = basis(GRID).at(z)[0]
   at = basis(GRID).at(np.array(GRID))[0]  # basis-function values at the knots
   names = parameter_names(GRID)[1:]
+  knots = np.array(GRID)
+
+  def polyline(j):
+    # The straight line through the knot values, continued beyond the end
+    # knots with the slope of the outermost cells.
+    v = np.interp(z, knots, at[:, j])
+    lo, hi = z < knots[0], z > knots[-1]
+    v[lo] += (z[lo] - knots[0]) * (at[1, j] - at[0, j]) / (knots[1] - knots[0])
+    v[hi] += (
+      (z[hi] - knots[-1]) * (at[-1, j] - at[-2, j]) / (knots[-1] - knots[-2])
+    )
+    return v
+
   fig, ax = plt.subplots(
     1, 2, figsize=(3.4, 1.75), gridspec_kw=dict(wspace=0.32)
   )
@@ -64,7 +77,8 @@ def draw(out):
   ax[0].set_ylabel("$\\varphi_r(z)$")
   for name, color, tex in (("skew", FIT, "s"), ("curv", TRUTH, "c")):
     j = names.index(name)
-    ax[0].plot(z, phi[:, j], color=color, lw=1.0, label=f"$\\beta_{{{tex}}}$")
+    ax[0].plot(z, phi[:, j], color=color, lw=1.0, label=f"$\\varphi_{{{tex}}}$")
+    ax[0].plot(z, polyline(j), color=color, lw=0.6, ls=(0, (2.5, 1.5)))
     ax[0].plot(GRID, at[:, j], "o", color=color, ms=2.2)
   ax[0].set_title("at the money", fontsize=8, color=TEXT, pad=3)
   ax[0].legend(frameon=False, fontsize=7, loc="upper left", handlelength=1.5)
@@ -74,11 +88,12 @@ def draw(out):
   for name in wings:
     j, r = names.index(name), int(name[-1])
     ax[1].plot(z, phi[:, j], color=ramp[r - 1], lw=1.0)
+    ax[1].plot(z, polyline(j), color=ramp[r - 1], lw=0.6, ls=(0, (2.5, 1.5)))
     ax[1].plot(GRID, at[:, j], "o", color=ramp[r - 1], ms=2.2)
   for r in range(1, depth + 1):
     ax[1].plot([], [], color=ramp[r - 1], lw=1.0, label=f"$r={r}$")
   ax[1].set_title(
-    "wings, $\\beta^{\\mathrm{p}}_r$ and $\\beta^{\\mathrm{c}}_r$",
+    "wings, $\\varphi^-_r$ and $\\varphi^+_r$",
     fontsize=8,
     color=TEXT,
     pad=3,

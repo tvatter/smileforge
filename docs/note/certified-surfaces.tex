@@ -122,59 +122,77 @@ $z_{\ell+1}=-z_{\ell-1}=:h$. Any such grid is admissible.
 % TODO(grid): the default grid and its rationale (range and density).
 The shape is a combination of fixed basis functions of the grid,
 \begin{equation}\label{eq:basis}
-  f(z)=1+\sum_{r=1}^n\beta_r\,\varphi_r(z),
+  \begin{aligned}
+    f(z)={}&1+\beta_s\varphi_s(z)+\beta_c\varphi_c(z)\\
+    &+\sum_{r=1}^{\ell-1}\beta^-_r\varphi^-_r(z)
+     +\sum_{r=1}^{n-\ell-1}\beta^+_r\varphi^+_r(z),
+  \end{aligned}
 \end{equation}
-with one shape parameter $\beta_r$ per cell. Every basis function vanishes
-at $z=0$, so $f(0)=1$ whatever the shape parameters, and a slice has $n+1$
+with one shape parameter per cell. Every basis function vanishes at $z=0$,
+so $f(0)=1$ whatever the shape parameters, and a slice has $n+1$
 parameters $(a,\beta)$, one per knot.
 
-\paragraph{Shape parameters} Each shape parameter acts on the secant slopes
-$S_j:=(f(z_{j+1})-f(z_j))/(z_{j+1}-z_j)$ of the $n$ cells:
+\paragraph{Shape parameters} Each shape parameter is a statement about the
+secant slopes $S_j:=(f(z_{j+1})-f(z_j))/(z_{j+1}-z_j)$ of the $n$ cells:
 \begin{itemize}
-  \item the \emph{skew} $\beta_s=(f(h)-f(-h))/(2h)$ and the
-    \emph{curvature} $\beta_c=(f(h)-2+f(-h))/h^2$, central differences at
-    the money, which fix $S_{\ell-1}=\beta_s-h\beta_c/2$ and
-    $S_\ell=\beta_s+h\beta_c/2$;
-  \item the \emph{put wing} slopes $\beta^{\mathrm p}_r=-S_{\ell-1-r}$,
-    $1\le r<\ell$, and the \emph{call wing} slopes
-    $\beta^{\mathrm c}_r=S_{\ell+r}$, $1\le r<n-\ell$: the outward secant
-    slopes of the successive cells.
+  \item the \emph{skew} $\beta_s=(S_{\ell-1}+S_\ell)/2=(f(h)-f(-h))/(2h)$
+    and the \emph{curvature} $\beta_c=(S_\ell-S_{\ell-1})/h
+    =(f(h)-2+f(-h))/h^2$, the mean and the difference of the two central
+    slopes;
+  \item the \emph{put wing} slopes $\beta^-_r=-S_{\ell-1-r}$, $1\le r<\ell$,
+    and the \emph{call wing} slopes $\beta^+_r=S_{\ell+r}$,
+    $1\le r<n-\ell$: the outward slopes of the successive outer cells.
 \end{itemize}
-The basis function $\varphi_r$ is the shape for $\beta_r=1$, all other
-shape parameters being zero (Figure~\ref{fig:basis}). At the knots it is
-simple. A wing slope gives a ramp: zero at the knots inside its cell,
-rising by the width of the cell across it, constant at the knots beyond.
-The skew gives a step from $-h$ to $h$ across the two cells next to zero
-($f(\pm h)=1\pm h$ for $\beta_s=1$), and the curvature a bump at the money
-($f(\pm h)=1+h^2/2$ for $\beta_c=1$), both flat at the knots further out.
-In words, the shape parameters set the slope of $f$ on each cell and the spline
-smooths the corners. It overshoots between knots, more so in wide cells,
-which is why positivity and the density are certified on whole cells
-rather than at knots.
+
+\paragraph{Basis functions} Each basis function is $f-1$ for one shape
+parameter equal to $1$ and the others $0$ (Figure~\ref{fig:basis}). Between
+knots it is the natural cubic spline through its knot values, the
+least-curved $C^2$ curve through them, and beyond the end knots it follows
+its tangent lines.
+\begin{itemize}
+  \item $\varphi_s$ is $-h$ at every knot left of zero and $h$ at every knot
+    right of it: a step. The spline rounds the step and overshoots the
+    straight line through the knot values by up to about $15\%$ of $h$,
+    with ripples that alternate and decay away from the money.
+  \item $\varphi_c$ is $h^2/2$ at every knot but zero: a bump, rounded the
+    same way, with an overshoot of up to about a quarter of $h^2/2$. Both
+    leave the slopes beyond the end knots within about $0.1$ of $0$.
+  \item $\varphi^\pm_r$ is $0$ at the knots from zero to the inner end of
+    its cell and equals the width of the cell at every knot beyond: a ramp.
+    It overshoots at each corner by about $13$--$21\%$ of that width, up to
+    about $37\%$ where the next cell is twice as wide, and stays within a
+    few hundredths of $0$ near the money. Beyond the end knot, the outermost wing function continues
+    with slope about $1.3$ rather than $1$, the one before it tilts that
+    slope by about $-0.4$, and the others barely move it.
+\end{itemize}
+The ripple belongs to the basis functions, not to $f$: a natural spline
+reproduces a straight line, so a shape with equal cell slopes has none, and
+$f$ ripples only where its cell slopes change sharply. Positivity and the
+density are therefore certified on whole cells, not at the knots.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{note-basis}
-\caption{The basis functions $\varphi_r$ of an illustrative grid,
-$(-4,-2,-1,-0.5,0,0.5,1,2,4)$, continued along their tangent lines beyond
-$\pm4$; dots mark the knot values. Left: skew and curvature. Right: the
-wing slopes $r=1,2,3$, puts on the left and calls on the right.}
+\caption{The basis functions of an illustrative grid,
+$(-4,-2,-1,-0.5,0,0.5,1,2,4)$; dots mark the knot values and dashed lines
+the straight lines through them, continued with the outermost cell slopes.
+Left: skew and curvature. Right: the wing functions $r=1,2,3$, puts on the
+left and calls on the right.}
 \label{fig:basis}
 \end{figure}
 
-\paragraph{Construction} The basis functions are natural cubic splines:
-$\varphi_r$ interpolates the knot values given by $\beta_r=1$, all other
-shape parameters being zero, with $\varphi_r''(z_0)=\varphi_r''(z_n)=0$, and
-continues outside $[z_0,z_n]$ along its tangent lines. Such splines on a
-fixed grid form a vector space: a linear combination of them is again a
-natural cubic spline with the same knots, end conditions and tangent
-continuation. So $f$ is a single natural spline, the one through the knot
-values $1+\sum_r\beta_r\varphi_r(z_j)$, and \eqref{eq:basis} writes it in
-the basis $\{\varphi_r\}$; the map from $\beta$ to those knot values is
-linear and invertible. Since the second derivative vanishes at both edge
-knots, $f$ and $w$ are of class $C^2$ on the whole line. On each cell, in
-the coordinate $t=(z-z_j)/(z_{j+1}-z_j)$, every basis function is a cubic,
-so $f$ is a cubic whose four coefficients are linear in $\beta$. The certificate works
+\paragraph{Construction} Natural cubic splines on a fixed grid, with zero
+second derivative at the end knots and tangent continuation, form a vector space: a
+linear combination of them is again such a spline. So $f$ is a single
+natural spline, the one through its knot values, and \eqref{eq:basis}
+writes it in the basis $\{\varphi_s,\varphi_c,\varphi^\pm_r\}$; the map
+from $\beta$ to the knot values is linear and invertible. Where the kind
+does not matter, we list the basis functions and shape parameters in any
+order as $\varphi_1,\dots,\varphi_n$ and $\beta_1,\dots,\beta_n$. Since the second
+derivative vanishes at both edge knots, $f$ and $w$ are of class $C^2$ on
+the whole line. On each cell, in the coordinate
+$t=(z-z_j)/(z_{j+1}-z_j)$, every basis function is a cubic, so $f$ is a
+cubic whose four coefficients are linear in $\beta$. The certificate works
 with these coefficients: a change of basis, solved once per grid over the
 rationals. The outward slopes of the wings, $m_-:=-f'(z_0)$ and
 $m_+:=f'(z_n)$, are linear in $\beta$ too. Since $w'(k)=a f'(z)$, the slopes
@@ -245,7 +263,7 @@ Condition \eqref{eq:order} is also necessary, since otherwise $\Delta_i\to
 \section{The Certificate}
 
 \paragraph{Exact arithmetic} Every binary64 number is a dyadic rational
-$p/2^e$. The basis functions $\varphi_r$ of a grid are solved once over the
+$p/2^e$. The basis functions of a grid are solved once over the
 rationals. After clearing common denominators, the coefficients of $f$ on
 each cell, of $Q$, of the gaps $\Delta_i$ and of the wing quadratics
 \eqref{eq:wing} are integers times known positive factors, and every test
