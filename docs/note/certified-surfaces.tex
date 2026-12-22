@@ -225,10 +225,9 @@ starts at an end knot $\hat z\in\{z_{-p},z_q\}$ and extends away from
 zero.
 
 \begin{lemma}[Wings]\label{lem:wing}
-Let $v:=f(\hat z)$ and $m:=\operatorname{sgn}(\hat z)\,f'(\hat z)$ be the
-value and the outward slope of a wing at its end knot ($m_-$ on the left,
-$m_+$ on the right). The wing satisfies $w>0$, $g\ge0$ and the limit in
-(ii) on its side if and only if $v>0$, $0\le a\,m<2$, $q_0\ge0$, and
+Let $v:=f(\hat z)$ be the value and $m:=\operatorname{sgn}(\hat z)\,
+f'(\hat z)$ the outward slope of a wing at its end knot. The wing
+satisfies $w>0$, $g\ge0$ and its limit in (ii) if and only if $v>0$, $0\le a\,m<2$, $q_0\ge0$, and
 either $q_1\ge0$ or $q_1^2\le4q_2q_0$, where $q_0$, $q_1$ and $q_2$,
 given in \eqref{eq:wing}, are polynomials in $a$, $|\hat z|$, $v$ and $m$.
 \end{lemma}
@@ -286,8 +285,9 @@ finitely many smiles, its \emph{nodes}; this section defines it, then
 reduces the definition to conditions on the nodes.
 
 \paragraph{Nodes} The nodes are smiles $w_i(k)=a_i^2f_i(k/a_i)$ at times
-$T_1<T_2<\cdots$, with parameters $(a_i,\beta_i)$ and outward slopes
-$m_{\pm,i}$ of $f_i$. In this section, $i$ runs over the fitted expiries
+$T_1<T_2<\cdots$, with parameters $(a_i,\beta_i)$. Their outward wing
+slopes in $k$ are $s_{\pm,i}:=a_im$, with $m$ as in Lemma~\ref{lem:wing}
+on the right ($+$) and left ($-$) wings of $f_i$. In this section, $i$ runs over the fitted expiries
 and the $S$ nodes inserted in each gap between them (four by default). All
 nodes share one grid, hence one basis, so their $\beta$ are coordinates in
 the same functions: the fit can penalize their differences across
@@ -323,16 +323,16 @@ at $u_s=s/(S+1)$, $s=1,\dots,S$, where $u=(t-T_i)/(T_{i'}-T_i)$, with
   \beta(u)&=(1-u)\,\beta_i+u\,\beta_{i'}+\delta(u).
 \end{align*}
 Linear shapes alone do not suffice: since $a(u)$ is concave in $u$, a wing
-slope $a(u)\,m_\pm(\beta(u))$ in $k$ can rise and then fall within a gap.
+slope $s_\pm(u)$ in $k$ can rise and then fall within a gap.
 It is then not monotone in time, and the outward slopes of some
 consecutive nodes are out of order, which calendar order forbids below.
 The correction $\delta(u)$ is the smallest change of $f$ in the weighted
 norm $\sum_z\omega(z)\bigl(\sum_r\delta_r\varphi_r(z)\bigr)^2$, over 81
 points of $[z_{-p},z_q]$ with $\omega(z)=e^{-z^2/4.5}+10^{-3}$, such that
 both wing slopes in $k$ are linear in time:
-$a(u)\,m_\pm(\beta(u))=(1-u)\,a_im_{\pm,i}+u\,a_{i'}m_{\pm,i'}$. These
-slopes then move monotonically from one fitted node to the next, and stay
-under the bound $a\,m_\pm<2$ of Lemma~\ref{lem:wing}.
+$s_\pm(u)=(1-u)\,s_{\pm,i}+u\,s_{\pm,i'}$. These slopes then move
+monotonically from one fitted node to the next, and stay under the bound
+$s_\pm<2$ of Lemma~\ref{lem:wing}.
 
 \paragraph{Conditions on the nodes} For consecutive nodes, the \emph{gap}
 $\Delta_i:=w_{i+1}-w_i$ is piecewise polynomial in $k$, with breakpoints
@@ -346,7 +346,7 @@ Proposition~\ref{prop:smile} and, for every two consecutive nodes,
 $\Delta_i\ge0$ on every cell of the merged partition and the outward
 slopes are ordered in both wings,
 \begin{equation}\label{eq:order}
-  a_{i+1}\,m_{\pm,i+1}\ \ge\ a_i\,m_{\pm,i}.
+  s_{\pm,i+1}\ \ge\ s_{\pm,i}.
 \end{equation}
 \end{proposition}
 
@@ -418,7 +418,7 @@ where $\rho$ is the Huber loss (Huber 1964) with threshold $3$.
 % TODO(prior): the prior (form, center and scales) once chosen.
 % Rationale to place here: beyond the end knots the outermost wing basis
 % function continues with slope ~1.3 and the one before it tilts the
-% asymptotic slope by ~-0.4, so the wing slopes m_pm depend mostly on the
+% asymptotic slope by ~-0.4, so the wing slopes s_pm depend mostly on the
 % last two wing parameters on each side.
 The Gaussian prior has center $\bar x_i$ and diagonal covariance $\Sigma$, with standard
 deviations $0.15$ for $\log a$ and $0.5$ for each shape parameter. By default
@@ -458,7 +458,7 @@ $\min_{\lambda\ge0}\lVert L^\top\lambda-L^{-1}h\rVert$ (Lawson and Hanson
 once it has. The constraints $\gamma$, evaluated in floating point, are:
 \begin{itemize}
   \item the Bernstein coefficients of $f$ on each cell;
-  \item $m_\pm$ and $2-a\,m_\pm$;
+  \item $s_\pm$ and $2-s_\pm$;
   \item $q_1\ge0$ in \eqref{eq:wing}, which is sufficient given $q_0\ge0$;
   \item the Bernstein coefficients of $Q$ on each cell, recovered from its
     values at eleven Chebyshev--Lobatto nodes;
