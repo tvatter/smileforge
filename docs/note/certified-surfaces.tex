@@ -73,7 +73,7 @@ deterministic discounting $D_T$, proportional carry and a positive forward
 $F_T$. With $x:=K/F_T$ and $k:=\log x$ the log-forward moneyness, the
 normalized call is $c(T,x):=C(K,T)/(D_TF_T)$ and the total implied variance
 is $w(k,T):=T\sigma^2(k,T)$. Primes denote derivatives in the strike
-variable. There are $N$ expiries $T_1<\dots<T_N$, and $w_i:=w(\cdot,T_i)$.
+variable. There are $N$ expiries $T_1<\dots<T_N$.
 Writing $d_{1,2}(k):=-k/\sqrt{w}\pm\sqrt{w}/2$, the normalized call is the
 Black price $c=\Phi(d_1)-x\,\Phi(d_2)$.
 
@@ -105,22 +105,22 @@ Lemma~\ref{lem:wing} it only excludes a left-wing slope of exactly 2.
 
 \section{Level, Skew, Curvature, Wings}
 
-Slice $i$ is written as
+A smile, the total variance at one expiry, is written as
 \begin{equation}\label{eq:slice}
-  w_i(k)=a_i^2\,f_i(k/a_i),\qquad f_i(0)=1,
+  w(k)=a^2\,f(k/a),\qquad f(0)=1,
 \end{equation}
-where $a_i=\sqrt{w_i(0)}=\sigma_{\mathrm{ATF},i}\sqrt{T_i}$ is the
-at-the-forward total standard deviation and $z:=k/a_i$ is the moneyness in
-units of it. The \emph{level} $a_i$ carries the scale; the \emph{shape}
-$f_i$ is dimensionless. Unlike an anchor fixed before the fit, $a_i$ is a
-fitted parameter.
+where $a=\sqrt{w(0)}=\sigma_{\mathrm{ATF}}\sqrt{T}$ is the
+at-the-forward total standard deviation and $z:=k/a$ is the moneyness in
+units of it. The \emph{level} $a$ carries the scale of the total variance;
+the \emph{shape} $f$ is dimensionless.
 
-\paragraph{Shape} All expiries share a grid of normalized knots
-$z_0<\dots<z_n$ containing $z_\ell=0$, with at least two knots in each
-wing ($2\le\ell\le n-2$) and symmetric nearest knots,
-$z_{\ell+1}=-z_{\ell-1}=:h$. Any such grid is admissible.
+The shape lives on a fixed grid of normalized knots $z_0<\dots<z_n$
+containing $z_\ell=0$, with at least two knots in each wing
+($2\le\ell\le n-2$) and symmetric nearest knots,
+$z_{\ell+1}=-z_{\ell-1}=:h$, so that the skew and curvature below are
+centered differences. Any such grid is admissible.
 % TODO(grid): the default grid and its rationale (range and density).
-The shape is a combination of fixed basis functions of the grid,
+It is written
 \begin{equation}\label{eq:basis}
   \begin{aligned}
     f(z)={}&1+\beta_s\varphi_s(z)+\beta_c\varphi_c(z)\\
@@ -128,27 +128,29 @@ The shape is a combination of fixed basis functions of the grid,
      +\sum_{r=1}^{n-\ell-1}\beta^+_r\varphi^+_r(z),
   \end{aligned}
 \end{equation}
-with one shape parameter per cell. Every basis function vanishes at $z=0$,
-so $f(0)=1$ whatever the shape parameters, and a slice has $n+1$
-parameters $(a,\beta)$, one per knot.
-
-\paragraph{Shape parameters} Each shape parameter is a statement about the
-secant slopes $S_j:=(f(z_{j+1})-f(z_j))/(z_{j+1}-z_j)$ of the $n$ cells:
+where each basis function is the natural cubic spline on the grid,
+continued along its tangents beyond $z_0$ and $z_n$, that sets its own
+shape parameter to $1$ and the others to $0$. The shape parameters are read
+off the knot values of $f$:
 \begin{itemize}
-  \item the \emph{skew} $\beta_s=(S_{\ell-1}+S_\ell)/2=(f(h)-f(-h))/(2h)$
-    and the \emph{curvature} $\beta_c=(S_\ell-S_{\ell-1})/h
-    =(f(h)-2+f(-h))/h^2$, the mean and the difference of the two central
-    slopes;
-  \item the \emph{put wing} slopes $\beta^-_r=-S_{\ell-1-r}$, $1\le r<\ell$,
-    and the \emph{call wing} slopes $\beta^+_r=S_{\ell+r}$,
-    $1\le r<n-\ell$: the outward slopes of the successive outer cells.
+  \item the \emph{skew} $\beta_s=(f(h)-f(-h))/(2h)$;
+  \item the \emph{curvature} $\beta_c=(f(h)-2+f(-h))/h^2$;
+  \item the \emph{put wing slopes}
+    $\beta^-_r=-(f(z_{\ell-r})-f(z_{\ell-r-1}))/(z_{\ell-r}-z_{\ell-r-1})$,
+    $1\le r<\ell$;
+  \item the \emph{call wing slopes}
+    $\beta^+_r=(f(z_{\ell+r+1})-f(z_{\ell+r}))/(z_{\ell+r+1}-z_{\ell+r})$,
+    $1\le r<n-\ell$.
 \end{itemize}
+Skew and curvature are the mean and the scaled difference of the slopes of
+the two cells next to the money; each wing parameter is the outward slope
+of one outer cell. Together with $a$, these $n$ parameters, one per knot,
+fully characterize the smile.
 
-\paragraph{Basis functions} Each basis function is $f-1$ for one shape
-parameter equal to $1$ and the others $0$ (Figure~\ref{fig:basis}). Between
-knots it is the natural cubic spline through its knot values, the
-least-curved $C^2$ curve through them, and beyond the end knots it follows
-its tangent lines.
+\paragraph{Basis functions} Each basis function vanishes at zero
+(Figure~\ref{fig:basis}). On $[z_0,z_n]$ it is the natural cubic spline
+through its knot values, the least-curved $C^2$ curve through them, and
+beyond the end knots it follows its tangent lines.
 \begin{itemize}
   \item $\varphi_s$ is $-h$ at every knot left of zero and $h$ at every knot
     right of it: a step. The spline rounds the step and overshoots the
@@ -183,10 +185,10 @@ left and calls on the right.}
 
 \paragraph{Construction} Natural cubic splines on a fixed grid, with zero
 second derivative at the end knots and tangent continuation, form a vector space: a
-linear combination of them is again such a spline. So $f$ is a single
+linear combination of them is again such a spline. The map from the knot
+values to the shape parameters is linear and invertible, so $f$ is a single
 natural spline, the one through its knot values, and \eqref{eq:basis}
-writes it in the basis $\{\varphi_s,\varphi_c,\varphi^\pm_r\}$; the map
-from $\beta$ to the knot values is linear and invertible. Where the kind
+writes it in the basis $\{\varphi_s,\varphi_c,\varphi^\pm_r\}$. Where the kind
 does not matter, we list the basis functions and shape parameters in any
 order as $\varphi_1,\dots,\varphi_n$ and $\beta_1,\dots,\beta_n$. Since the second
 derivative vanishes at both edge knots, $f$ and $w$ are of class $C^2$ on
@@ -203,7 +205,6 @@ which the fit exploits throughout. The Gauss--Newton problem is linear in
 $\beta$ given $a$; Gaussian priors on $\beta$ are quadratic penalties;
 refinement in time interpolates $\beta$ linearly; and all constraints of
 the repair except the density are linear in $\beta$ at fixed levels.
-
 No convexity of $w$ in $k$ is assumed: $f$ may be W-shaped, as before an
 earnings date. Only positivity, the density and the calendar order matter.
 
@@ -247,6 +248,15 @@ $d_2\to+\infty$ on the left), the bound of Lee (2004) made strict. With
 $q_2>0$, the minimum of $Q$ over $y\ge0$ is $q_0\ge0$ when $q_1\ge0$, and
 $q_0-q_1^2/(4q_2)$ otherwise.
 \end{proof}
+
+\paragraph{From smiles to a surface} A surface is a set of smiles
+$w_i(k)=a_i^2f_i(k/a_i)$, one per expiry $T_i$, $i=1,\dots,N$, with
+parameters $(a_i,\beta_i)$ on one shared grid, joined in time as described
+in the section on interpolation below. Sharing the grid shares the basis,
+so the $\beta_i$ of different expiries are coordinates in the same
+functions: the fit can penalize $\beta_{i+1}-\beta_i$, and refinement can
+interpolate them linearly. We write $m_{\pm,i}$ for the outward slopes of
+$f_i$.
 
 \paragraph{Calendar} The breakpoints of $w_i$ in $k$ are $a_iz_j$. On each
 cell of the merged partition $\{a_iz_j\}\cup\{a_{i+1}z_j\}$, both slices are
