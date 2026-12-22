@@ -279,7 +279,7 @@ that both wing slopes in $k$ are linear in time:
 $a(u)\,m_\pm(\beta(u))=(1-u)\,a_im_{\pm,i}+u\,a_{i+1}m_{\pm,i+1}$. This keeps
 \eqref{eq:order} and the Lee bound by construction. The inserted nodes are
 certified like fitted slices. In a gap where they fail, they are repaired
-(Section~\ref{sec:fit}) with the fitted slices held fixed, in the same
+(see Fit and Certify) with the fitted slices held fixed, in the same
 weighted norm plus a heavy weight on $\log a$, so that the interpolated ATM
 variance barely moves; if the repaired nodes still fail, $\delta$ is applied
 to them once more. A gap whose inserted nodes still fail keeps none ($S=0$
@@ -355,7 +355,7 @@ $\theta$, their weight is the short-maturity limit of ours. A weight linear
 in $t$ would bias interpolated ATM volatilities low, since the ATM call
 grows like $\sqrt t$.
 
-\section{Fit and Certify}\label{sec:fit}
+\section{Fit and Certify}
 
 A fit has three steps: a robust fit to the quotes without constraints, a
 repair onto sufficient forms of the conditions, and the certificate. The
