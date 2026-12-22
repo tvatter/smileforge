@@ -65,7 +65,7 @@ Each observation enters the loss on its own.
 - `fit` minimizes a Huber loss on total-variance residuals $(w_i(k)-T\sigma^2)/(2T\sigma\,\delta\sigma)$. The controls have Gaussian priors, with scales set by `prior_sd` in (log-level, shape) coordinates.
 - A matched `previous` surface sets both the starting point and the prior center. To separate the two, pass `start` (numerical initialization only) or `prior_center` (prior only).
 - `term_sd` adds an optional penalty on differences in shape between adjacent expiries. Set an entry to `inf` at an event, and expiries on either side of it are no longer smoothed together. Calendar constraints still apply there.
-- `project(times, parameters, grid)` corrects a set of supplied controls locally until they are feasible, and returns a certified surface.
+- `project(times, parameters, grid)` corrects a set of supplied controls locally until they are feasible, and returns `(surface, steps)`: a certified surface and the number of correction steps.
 
 ### Evaluating the surface
 
@@ -84,7 +84,7 @@ The certificate covers static arbitrage for European options under these assumpt
 
 It holds for every positive strike, from time zero to the last fitted expiry. It concerns the mathematical spline defined by the stored binary64 parameters. Floating-point evaluation and IV inversion are tested separately.
 
-- The `Surface` constructor reruns the exact certificate. That certificate checks four things in integer Bernstein arithmetic:
+- The `Surface` constructor reruns the exact certificate. Proofs are cached per slice and per pair of adjacent slices, keyed on the exact stored numbers, so a slice already proven (for example a fitted expiry inside a refined surface) is not proven again. That certificate checks four things in integer Bernstein arithmetic:
     - variance stays positive;
     - the density stays nonnegative on every polynomial segment;
     - both infinite affine wings are valid;
@@ -103,14 +103,14 @@ The criterion follows Gatheral and Jacquier, [Arbitrage-free SVI volatility surf
 - `src/smileforge/surface.py`: spline basis, smile evaluation, normalized calls and interpolation in time.
 - `src/smileforge/fit.py`: robust Gauss–Newton fit, priors, optional banded term smoothing, and projection.
 - `src/smileforge/repair.py`: numerical proposals. It linearizes the active constraints and solves for corrections with a dual NNLS step.
-- `src/smileforge/exact.py`: the independent all-strike certificate, in Python integers and fractions.
+- `src/smileforge/exact.py`: the independent all-strike certificate, in Python integers and fractions, with proofs cached per slice and per adjacent pair.
 - `src/smileforge/refine.py`: certified refinement in time.
 
 Everything else supports the research and is never imported by `smileforge`:
 
 - `src/experiments/`: data collection and benchmarks ([src/experiments/README.md](src/experiments/README.md)).
     - `collect/`: snapshot collectors (SPX from Yahoo, Deribit public API, frozen quote caches).
-    - `benchmark/`: the comparison against CVI and fast-vollib, with its own pinned environment.
+    - `benchmark/`: the comparison against CVI and fast-vollib, run in the same locked environment (the `bench` group).
     - `demo.py`: controlled synthetic markets; `replay.py` and `legacy_projection.py`: the regression benchmark and an earlier SLSQP projection kept for comparison.
 - `docs/`: [certificate.md](docs/certificate.md) (the obligations and the arbitrage conditions they enforce), [benchmark.md](docs/benchmark.md) (findings and the recommended configuration) and [note/certified-surfaces.tex](docs/note/certified-surfaces.tex) (a short LaTeX note with the mathematics of the method; `make note` builds the PDF, and `python -m experiments.note_figure` regenerates its figure, `docs/figures/note-smiles.pdf`).
 - `data/`: `fixtures/` (regression fixtures, tracked) and `manifest.csv` (every frozen snapshot with its SHA-256, tracked). `snapshots/` and `results/` hold the snapshots and raw benchmark outputs; they stay out of git.

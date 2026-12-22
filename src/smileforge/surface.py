@@ -66,11 +66,12 @@ def _invert(k, tv, lo, hi, iterations=60):
   """Total variance in [lo, hi] whose log time value is tv.
 
   The log time value increases in w, with derivative
-  phi(d1) / (2 sqrt(w) C(|k|, w)), and is concave in w. Newton steps from
-  the lower end therefore climb monotonically to the root, quadratically
-  near it. Steps are clipped to the bracket, which shrinks around the root;
-  that only matters at rounding level. Iteration stops once no point moves
-  by more than 1e-12 relative."""
+  phi(d1) / (2 sqrt(w) C(|k|, w)), and is concave in w (checked numerically
+  for |k| <= 30, 1e-4 <= w <= 20). Newton steps from the lower end then
+  climb monotonically to the root, quadratically near it. Steps are clipped
+  to the bracket, which shrinks around the root, so the result stays in
+  [lo, hi] whatever the shape. Iteration stops once no point moves by more
+  than 1e-12 relative."""
   x, shift = np.abs(k), np.minimum(k, 0)
   w = lo
   for _ in range(iterations):

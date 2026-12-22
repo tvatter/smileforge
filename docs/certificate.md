@@ -61,7 +61,7 @@ The weight $\alpha(t)$ does not depend on the strike. GJ Lemma 5.1 (§5.3) takes
 - A convex combination keeps every strike condition.
 - Obligation 4 gives $c(T_i,\cdot)\le c(T_{i+1},\cdot)$, so $c$ is nondecreasing in $t$.
 
-This is the interpolation argument of GJ Lemma 5.1. `Surface.iv` inverts the blended price by bisection between $w_i(k)$ and $w_{i+1}(k)$.
+This is the interpolation argument of GJ Lemma 5.1. `Surface.iv` inverts the blended price between $w_i(k)$ and $w_{i+1}(k)$, which bracket it, by Newton steps on the log price from the lower end, kept inside the bracket.
 
 **Refinement.** `refine` adds no obligation either: it builds a new `Surface` whose inserted slices are ordinary slices, so the constructor certifies them and their adjacent pairs like any fitted expiry, and the blend above then applies across the shorter sub-gaps.
 
@@ -85,6 +85,8 @@ This is the interpolation argument of GJ Lemma 5.1. `Surface.iv` inverts the ble
 - `Inconclusive`: subdivision stopped at depth 9 ($2^{-9}$ of a cell) without either a proof or a witness. This happens for example near a tangency, such as a density touching zero.
 
 Both exceptions subclass `Rejected`, and `Surface` refuses both. Invalid input raises plain `Rejected`.
+
+Obligations 1–3 are proven per slice and obligation 4 per adjacent pair, each with that slice's or pair's own common denominators. Each proof is a function of the exact rationals that the stored floats denote, so proofs are cached on those floats: a slice or pair already proven is not proven again. Only proofs are cached; a failure raises every time, with the position of its slice in the current call.
 
 The numerical proposal in `repair.py` uses linearized cuts and a more conservative tail condition ($Q'(0)\ge0$). It never decides acceptance.
 

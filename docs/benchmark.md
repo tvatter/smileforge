@@ -111,25 +111,25 @@ Floating-point evaluation and IV inversion were tested separately, in three ways
 | Event smile, errors at k = −0.1, 0, 0.1 (bp) | +19.29, −3.80, +37.46 (certified) | −0.76, +6.09, +2.55 | −611.8, −1092.3, −495.1 | +22.9, −33.6, +24.4 |
 | Smooth SSVI, max abs error (bp) | 1.92 | 0.62 | 0.00 | 0.75 |
 
-The event truth is (0.40080064, 0.44582122, 0.38303962), matching the brief. No convex-in-k family
+The event truth IVs at k = −0.1, 0, 0.1 are (0.40080064, 0.44582122, 0.38303962). No convex-in-k family
 can get within **269.03 bp**; the fitted SVI and SSVI land on that bound or beyond it. CVI beats
 smileforge on both controls.
 
 ## 4. Certificate audit
 
 The certificate was checked against Gatheral–Jacquier §§2–5; details are in
-[`certificate.md`](certificate.md). Changes:
-- **Rejection outcomes.** A rejection is now either a `Violation`, which carries an exact witness
+[`certificate.md`](certificate.md). The audit settled these points:
+- **Rejection outcomes.** A rejection is either a `Violation`, which carries an exact witness
   (check, slice, k), or `Inconclusive` (subdivision depth exhausted). Neither builds a `Surface`.
 - **Fixtures.** Of the replay fixtures, one certifies, one fails tail order (a proven violation),
   and two fail the density test with a negative density at k ≈ −0.18.
 - **Short end.** Scaling the first slice linearly in t preserves g ≥ 0, because g is concave in
   the scale.
-- **Time interpolation.** Between expiries, normalized calls are now blended as in
-  Gatheral–Jacquier Lemma 5.1, with a weight that makes ATM total variance exactly linear in time. Linear-in-time weights left interpolated ATM vols about
-  90 bp low.
-- **Saturated weight.** A time within rounding of an expiry used to raise instead of pricing that
-  expiry. It now uses the adjacent slice.
+- **Time interpolation.** Between expiries, normalized calls are blended as in
+  Gatheral–Jacquier Lemma 5.1, with a weight that makes ATM total variance exactly linear in time.
+  Linear-in-time weights would leave interpolated ATM vols about 90 bp low.
+- **Saturated weight.** A time within rounding of an expiry prices that expiry's slice rather than
+  raising.
 
 **Floating point.** The rational certificate covers the spline, not its float evaluation. Across
 all fits the common audit found no smileforge violation above 10⁻¹⁰ in normalized-call or slope units.
@@ -309,8 +309,10 @@ Other timing results:
   prices. Choose the outer knots from the market's moneyness range (W10 for index
   puts), and confirm that choice on new SPX dates before freezing it.
 - The certificate takes 32–41% of a crypto or synthetic fit (2.5–4.6 ms) and 20% of a W10 SPX fit
-  (27 ms). The profile points there first for optimization, e.g. a float pre-screen before the
-  exact pass.
+  (27 ms), and certified refinement spends nearly all its time in it. A floating-point pre-screen
+  would only speed up rejections, which the fit rarely produces. What pays is not proving a slice
+  or pair twice: proofs are cached on the exact stored numbers, so the fitted slices inside a
+  refined surface, and refinement's re-checks of a gap that fails, cost a lookup.
 - It has not cost held-out accuracy in these data. The conservative time interpolation did, and
   refinement recovers most of that.
 - What the certificate buys is a guarantee no comparator offers here:

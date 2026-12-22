@@ -213,7 +213,10 @@ each cell, of $Q$, of the gaps $\Delta_i$ and of the wing quadratics
 \eqref{eq:wing} are integers times known positive factors, and every test
 below runs in Python's arbitrary-precision integers. The certificate is thus
 a statement about the mathematical spline defined by the stored numbers, not
-about its floating-point evaluation.
+about its floating-point evaluation. Each slice and each pair of adjacent
+slices is proved with its own common denominators, so a proof depends only
+on the numbers it concerns and is reused when they recur, as the fitted
+slices do in the refinement below.
 
 \paragraph{Bernstein test} Write a polynomial of degree $d$ on $[0,1]$ in
 the Bernstein basis, $p(t)=\sum_{j=0}^db_j\binom dj t^j(1-t)^{d-j}$ (Farouki
@@ -287,8 +290,9 @@ with $\alpha=u$ when $a_{i+1}=a_i$. Since $\cATM(\theta)\approx
 \sqrt{\theta/(2\pi)}$ for small $\theta$, their weight is the short-maturity
 limit of ours. A weight linear in $t$ would bias
 interpolated ATM volatilities low, since the ATM call grows like $\sqrt t$.
-The implied volatility at $t$ is found by bisection between $w_i(k)$ and
-$w_{i+1}(k)$, which bracket it.
+The implied volatility at $t$ is found between $w_i(k)$ and $w_{i+1}(k)$,
+which bracket it, by Newton steps on the log price from the lower end,
+kept inside the bracket.
 
 \paragraph{Refinement} The blend \eqref{eq:blend} mixes two terminal laws,
 and between distant expiries the mixture has fatter wings than either slice.
@@ -493,8 +497,7 @@ maturities up to the last expiry, and the spline defined by the stored
 numbers; floating-point evaluation and implied-volatility inversion are
 tested separately. A certified fit can still fit poorly where few strikes are
 quoted, and the repair offers no optimality. Open questions are the choice
-of outer knots from the quoted moneyness range, a floating-point pre-screen
-ahead of the exact pass, and discrete dividends.
+of outer knots from the quoted moneyness range and discrete dividends.
 
 \begin{thebibliography}{99}
 \small\setlength{\itemsep}{0.4ex}
