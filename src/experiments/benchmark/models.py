@@ -109,6 +109,9 @@ class Smileforge:
     t = _train(prep, 1)
     rows = np.c_[t["T"], t.k, t.mid_iv, t.err]
     kw = dict(self.fit_kw)
+    flat = kw.pop("flat_term_sd", None)
+    if flat is not None:  # one scale per gap, whatever its length
+      kw["term_sd"] = flat / np.sqrt(np.diff(np.unique(rows[:, 0])))[:, None]
     sd = kw.get("prior_sd")
     if sd is not None and np.ndim(sd) == 0:
       if self.grid is None:
@@ -149,17 +152,19 @@ class Smileforge:
     )
 
 
-def legacy(name, grid, term_sd=None, refine=0, prior_sd=0.5):
+def legacy(name, grid, term_sd=np.inf, refine=0, prior_sd=0.5):
   """The draft method of the first benchmark: a fixed grid, independent
-  priors (sd 0.5 on the shape parameters), no roughness prior, and term
-  smoothing and refinement only where named."""
+  priors (sd 0.5 on the shape parameters), no roughness prior (a scale of
+  1e6, negligible), and term smoothing and refinement only where named.
+  Its term_sd is one scale per gap, whatever the gap's length, as in the
+  draft; fit's own term_sd grows with the square root of the gap."""
   return Smileforge(
     name,
     grid,
     refine=refine,
-    term_sd=term_sd,
+    flat_term_sd=term_sd,
     prior_sd=prior_sd,
-    roughness_sd=None,
+    roughness_sd=1e6,
   )
 
 

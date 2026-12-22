@@ -123,7 +123,7 @@ def surface(path, grid, days=None, per_slice=40, xlim=None):
   m = build_market(pd.read_parquet(DATA / path))
   prep = prepare(m, np.ones(len(m.groups), bool))
   t = prep.t
-  s = fit(np.c_[t["T"], t.k, t.mid_iv, t.err], grid=grid, term_sd=0.15)
+  s = fit(np.c_[t["T"], t.k, t.mid_iv, t.err], grid=grid)
   s = s.surface
   shown = range(len(prep.T))
   if days is not None:

@@ -5,18 +5,18 @@
   "grid_tests": {
     "coverage": {
       "separate": {
-        "fit_fraction": 0.9952267303102625,
-        "held_n": 412,
+        "fit_fraction": 0.9904534606205251,
+        "held_n": 408,
         "held_total": 419,
-        "held_mae": 0.30377072090380136,
-        "held_max": 1.87708802982632
+        "held_mae": 0.32041474043026463,
+        "held_max": 2.701400272513274
       },
       "pooled": {
         "fit_fraction": 0.9952267303102625,
-        "held_n": 412,
+        "held_n": 408,
         "held_total": 419,
-        "held_mae": 0.28333914899308416,
-        "held_max": 1.6580890993258361
+        "held_mae": 0.308447103152845,
+        "held_max": 3.1592011492028305
       }
     },
     "G5": {
@@ -24,15 +24,15 @@
         "fit_fraction": 0.5536992840095465,
         "held_n": 206,
         "held_total": 419,
-        "held_mae": 1.577386695564922,
-        "held_max": 12.234857298207297
+        "held_mae": 1.5773866955649258,
+        "held_max": 12.234857298207258
       },
       "pooled": {
-        "fit_fraction": 0.548926014319809,
-        "held_n": 207,
+        "fit_fraction": 0.5536992840095465,
+        "held_n": 206,
         "held_total": 419,
-        "held_mae": 1.5799138012428557,
-        "held_max": 12.514653736222014
+        "held_mae": 1.5820201843174033,
+        "held_max": 12.47489527244392
       }
     },
     "G7": {
@@ -40,15 +40,15 @@
         "fit_fraction": 0.9952267303102625,
         "held_n": 409,
         "held_total": 419,
-        "held_mae": 0.31245328274649137,
-        "held_max": 1.8687027523857698
+        "held_mae": 0.31245328274649653,
+        "held_max": 1.8687027523860371
       },
       "pooled": {
-        "fit_fraction": 0.9952267303102625,
-        "held_n": 412,
+        "fit_fraction": 0.9904534606205251,
+        "held_n": 410,
         "held_total": 419,
-        "held_mae": 0.29024436973298134,
-        "held_max": 1.846790045273024
+        "held_mae": 0.3131325784919692,
+        "held_max": 2.3441068998911714
       }
     },
     "G8": {
@@ -56,15 +56,15 @@
         "fit_fraction": 0.9976133651551312,
         "held_n": 404,
         "held_total": 419,
-        "held_mae": 0.32163272399040443,
-        "held_max": 2.3157893466376525
+        "held_mae": 0.32163272399040405,
+        "held_max": 2.3157893466376915
       },
       "pooled": {
         "fit_fraction": 0.9976133651551312,
-        "held_n": 411,
+        "held_n": 409,
         "held_total": 419,
-        "held_mae": 0.2926142978117164,
-        "held_max": 1.6846174439026929
+        "held_mae": 0.29869808143017873,
+        "held_max": 1.7474208025398992
       }
     },
     "W10": {
@@ -72,15 +72,15 @@
         "fit_fraction": 0.9952267303102625,
         "held_n": 404,
         "held_total": 419,
-        "held_mae": 0.3185589977944089,
-        "held_max": 4.03596945218536
+        "held_mae": 0.3185589977944074,
+        "held_max": 4.0359694521857525
       },
       "pooled": {
-        "fit_fraction": 1.0,
-        "held_n": 411,
+        "fit_fraction": 0.9976133651551312,
+        "held_n": 410,
         "held_total": 419,
-        "held_mae": 0.28027474101646366,
-        "held_max": 1.3438452261325873
+        "held_mae": 0.2810784631752677,
+        "held_max": 1.4193156091130081
       }
     }
   },
@@ -89,89 +89,81 @@
       "inputs": 732,
       "trials": 20,
       "rejected": 0,
-      "truth_rmse_bp": 13.597658747376801,
-      "mean_repairs": 1.7,
-      "mean_coverage": 0.7023907103825136
+      "truth_rmse_bp": 13.09928108545003,
+      "mean_repairs": 1.4,
+      "mean_coverage": 0.7238387978142076
     },
     "sparse": {
       "inputs": 460,
       "trials": 20,
       "rejected": 0,
-      "truth_rmse_bp": 39.563069343444276,
-      "mean_repairs": 1.05,
-      "mean_coverage": 0.7170652173913044
+      "truth_rmse_bp": 32.64423847027594,
+      "mean_repairs": 0.9,
+      "mean_coverage": 0.7482608695652174
     },
     "event": {
       "inputs": 732,
       "trials": 20,
       "rejected": 0,
-      "truth_rmse_bp": 15.69170057342019,
-      "mean_repairs": 1.8,
-      "mean_coverage": 0.6494535519125683
+      "truth_rmse_bp": 13.701928048360074,
+      "mean_repairs": 1.6,
+      "mean_coverage": 0.7210382513661202
     },
     "outliers": {
       "inputs": 732,
       "trials": 20,
       "rejected": 0,
-      "truth_rmse_bp": 17.202921820376815,
-      "mean_repairs": 1.8,
-      "mean_coverage": 0.6521857923497267
-    },
-    "sparse_unpooled": {
-      "inputs": 460,
-      "trials": 20,
-      "rejected": 0,
-      "truth_rmse_bp": 243.79726326122056,
-      "mean_repairs": 5.6,
-      "mean_coverage": 0.7206521739130435
+      "truth_rmse_bp": 16.785168483075957,
+      "mean_repairs": 1.6,
+      "mean_coverage": 0.669603825136612
     }
   },
   "time_ms": {
     "projection_fast": {
-      "median": 7.529794,
-      "p95": 7.616084,
+      "median": 7.83091,
+      "p95": 7.940851,
       "n": 81
     },
     "projection_slsqp": {
-      "median": 153.235759,
-      "p95": 154.0383365,
+      "median": 78.362256,
+      "p95": 79.358641,
       "n": 11
     },
     "fast_cost": 0.4642351312862111,
     "slsqp_cost": 0.4641276553933204,
     "replay_fit": {
-      "median": 63.062454,
-      "p95": 63.825446,
+      "median": 44.773797,
+      "p95": 45.336519,
       "n": 81
     },
     "replay_fit_unrefined": {
-      "median": 6.473679,
-      "p95": 13.359787,
+      "median": 7.618954,
+      "p95": 7.737053,
       "n": 81
     },
     "replay_certify": {
-      "median": 3.368291,
-      "p95": 3.428559,
+      "median": 2.353397,
+      "p95": 2.425788,
       "n": 81
     },
     "smooth12": {
-      "median": 27.50524,
-      "p95": 27.792214,
+      "median": 17.646152,
+      "p95": 17.800388,
       "n": 81
     },
     "sparse12": {
-      "median": 13.114636,
-      "p95": 26.719796,
+      "median": 16.936699,
+      "p95": 33.4171,
       "n": 81
     },
     "event12": {
-      "median": 27.720066,
-      "p95": 27.924057,
+      "median": 17.844418,
+      "p95": 18.132797,
       "n": 81
     },
     "smooth24": {
-      "median": 54.35669,
-      "p95": 55.327468,
+      "median": 36.029285,
+      "p95": 40.89181,
       "n": 81
     }
   }

@@ -57,13 +57,13 @@ def scores(grid, term_sd):
   }
 
 
-def experiment(case, runs=20, term_sd=0.15):
+def experiment(case, runs=20):
   square, within, iterations = [], [], []
   rejected = 0
   for seed in range(17, 17 + runs):
     truth, quotes, held = synthetic(case, seed=seed)
     try:
-      res = fit(quotes, term_sd=term_sd)
+      res = fit(quotes)
     except Rejected:
       rejected += 1
       continue
@@ -147,12 +147,11 @@ def main():
   }
   for name, grid in GRIDS.items():
     info["grid_tests"][name] = {
-      "separate": scores(grid, None),
-      "pooled": scores(grid, 0.15),
+      "separate": scores(grid, np.inf),
+      "pooled": scores(grid, 0.5),
     }
   for case in ("smooth", "sparse", "event", "outliers"):
     info["synthetic"][case] = experiment(case)
-  info["synthetic"]["sparse_unpooled"] = experiment("sparse", term_sd=None)
   info["time_ms"] = timing()
   print(json.dumps(info, indent=2))
 
