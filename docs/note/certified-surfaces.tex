@@ -125,56 +125,35 @@ and written
      +\sum_{r=1}^{q-1}\beta^+_r\varphi^+_r(z),
   \end{aligned}
 \end{equation}
-where each basis function is the natural cubic spline on the grid,
-continued along its tangents beyond $z_{-p}$ and $z_q$, that sets its own
-shape parameter to $1$ and the others to $0$. The shape parameters are read
-off the knot values of $f$:
+where all basis functions are natural cubic splines on the grid, continued
+along their tangents beyond $z_{-p}$ and $z_q$, so that each is fixed by
+its knot values (Figure~\ref{fig:basis}). The shape parameters are read off
+the knot values of $f$, and each comes with its basis function:
 \begin{itemize}
-  \item the \emph{skew} $\beta_s=(f(z_1)-f(z_{-1}))/(2z_1)$;
+  \item the \emph{skew} $\beta_s=(f(z_1)-f(z_{-1}))/(2z_1)$; $\varphi_s$ is
+    $-z_1$ at the knots left of zero and $z_1$ at those right of it (a
+    step);
   \item the \emph{curvature} $\beta_c=(f(z_1)-2+f(z_{-1}))/z_1^2$;
+    $\varphi_c$ is $z_1^2/2$ at every knot but zero (a bump);
   \item the \emph{put wing slopes}
-    $\beta^-_r=-(f(z_{-r})-f(z_{-r-1}))/(z_{-r}-z_{-r-1})$,
-    $1\le r<p$;
+    $\beta^-_r=-(f(z_{-r})-f(z_{-r-1}))/(z_{-r}-z_{-r-1})$, $1\le r<p$;
+    $\varphi^-_r$ is $0$ at the knots from $z_{-r}$ to zero and equals the
+    cell width $z_{-r}-z_{-r-1}$ at the knots beyond (a ramp);
   \item the \emph{call wing slopes}
-    $\beta^+_r=(f(z_{r+1})-f(z_r))/(z_{r+1}-z_r)$,
-    $1\le r<q$.
+    $\beta^+_r=(f(z_{r+1})-f(z_r))/(z_{r+1}-z_r)$, $1\le r<q$; $\varphi^+_r$
+    is the mirror image, $0$ from zero to $z_r$ and $z_{r+1}-z_r$ beyond.
 \end{itemize}
-Skew and curvature are the mean and the scaled difference of the slopes of
-the two cells next to the money; each wing parameter is the outward slope
-of one outer cell. Together with $a$, these $n:=p+q$ shape parameters, one
-per knot other than zero, fully characterize the smile.
-
-\paragraph{Basis functions} Each basis function vanishes at zero
-(Figure~\ref{fig:basis}). On $[z_{-p},z_q]$ it is the natural cubic spline
-through its knot values, the least-curved $C^2$ curve through them, and
-beyond the end knots it follows its tangent lines.
-\begin{itemize}
-  \item $\varphi_s$ is $-z_1$ at every knot left of zero and $z_1$ at every knot
-    right of it: a step. The spline rounds the step and overshoots the
-    straight line through the knot values by up to about $15\%$ of $z_1$,
-    with ripples that alternate and decay away from the money.
-  \item $\varphi_c$ is $z_1^2/2$ at every knot but zero: a bump, rounded the
-    same way, with an overshoot of up to about a quarter of $z_1^2/2$. Both
-    leave the slopes beyond the end knots within about $0.1$ of $0$.
-  \item $\varphi^\pm_r$ is $0$ at the knots from zero to the inner end of
-    its cell and equals the width of the cell at every knot beyond: a ramp.
-    It overshoots at each corner by about $13$--$21\%$ of that width, up to
-    about $37\%$ where the next cell is twice as wide, and stays within a
-    few hundredths of $0$ near the money. Beyond the end knot, the outermost wing function continues
-    with slope about $1.3$ rather than $1$, the one before it tilts that
-    slope by about $-0.4$, and the others barely move it.
-\end{itemize}
-The ripple belongs to the basis functions, not to $f$: a natural spline
-reproduces a straight line, so a shape with equal cell slopes has none, and
-$f$ ripples only where its cell slopes change sharply. Positivity and the
-density are therefore certified on whole cells, not at the knots.
+Each basis function vanishes at zero, so $f(0)=1$. Skew and curvature are
+the mean and the scaled difference of the slopes of the two cells next to
+the money; each wing parameter is the outward slope of one outer cell.
+Together with $a$, these $n:=p+q$ shape parameters, one per knot other than
+zero, fully characterize the smile.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\columnwidth]{note-basis}
 \caption{The basis functions of an illustrative grid,
-$(-4,-2,-1,-0.5,0,0.5,1,2,4)$; dots mark the knot values and dashed lines
-the straight lines through them, continued with the outermost cell slopes.
+$(-4,-2,-1,-0.5,0,0.5,1,2,4)$; dots mark the knot values.
 Left: skew and curvature. Right: the wing functions $r=1,2,3$, puts on the
 left and calls on the right.}
 \label{fig:basis}
@@ -398,6 +377,10 @@ With $x_i:=(\log a_i,\beta_i)$, we minimize
 \end{equation}
 where $\rho$ is the Huber loss (Huber 1964) with threshold $3$.
 % TODO(prior): the prior (form, center and scales) once chosen.
+% Rationale to place here: beyond the end knots the outermost wing basis
+% function continues with slope ~1.3 and the one before it tilts the
+% asymptotic slope by ~-0.4, so the wing slopes m_pm depend mostly on the
+% last two wing parameters on each side.
 The Gaussian prior has center $\bar x_i$ and diagonal covariance $\Sigma$, with standard
 deviations $0.15$ for $\log a$ and $0.5$ for each shape parameter. By default
 $\bar x_i$ is a flat shape, $\beta=0$, at the ATM total variance
