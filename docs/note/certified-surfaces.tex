@@ -194,17 +194,31 @@ gives
 \end{equation}
 so that $g\ge0$ if and only if $Q\ge0$. Since $2f-zf'$ is cubic in $t$,
 $Q$ is a polynomial of degree at most ten, the degree being reached by
-$f^2f'^2$. To check the sign of a polynomial $P(x)=\sum_{j=0}^d p_j x^j$ of degree $d$ on $[0,1]$, write it in the Bernstein basis,
-$P(x)=\sum_{j=0}^d \widetilde{p}_j \binom dj x^j(1-x)^{d-j}$ (Farouki 2012). If every
-$\widetilde{p}_j\ge0$, then $P\ge0$ on $[0,1]$, and $P>0$ if every $\widetilde{p}_j>0$; the end
-coefficients are values, $\widetilde{p}_0=P(0)$ and $\widetilde{p}_d=P(1)$, so a negative one
-exhibits a violation. Checking the signs of the $\widetilde{p}_j$ is a sign test from
-the Bernstein algorithm for bounding the range of a polynomial (Garloff
-1993); we call it the \emph{Bernstein test}. Halving the interval by de
-Casteljau's algorithm tightens it, since the bounds converge to the range
-(Lane and Riesenfeld 1981; Garloff 1986), though it may never decide at a
-double root, where $p$ is tangent to zero. On each cell, $f>0$ is thus a
-strict Bernstein test and $Q\ge0$ a Bernstein test. Sign conditions on
+$f^2f'^2$. 
+
+For any polynomial $p \in [0,1]$, let
+$\boldsymbol{m}_d(p)$ and $\boldsymbol{b}_d(p)$ denote its
+monomial and Bernstein coefficient vectors, respectively:
+\[
+p(t)
+= \sum_{j=0}^d m_{d,j}(p)t^j
+= \sum_{j=0}^d b_{d,j}(p)\binom dj t^j(1-t)^{d-j},
+\]
+with $b_{d,j}(p)=\sum_{i=0}^jm_{d,i}(p) \binom ji/ \binom di$. 
+
+\begin{lemma}
+\label{lem:bernstein}
+If $\boldsymbol{b}_d(f)>0$ and $\boldsymbol{b}_d(Q)\ge0$, then $f>0$ and $Q\ge0$.
+\end{lemma}
+
+
+Then
+if $\boldsymbol{b}_d(p)\ge0$, $p\ge0$ on $[0,1]$, and if every
+$\boldsymbol{b}_d(p)>0$, $p>0$. The condition is sufficient but not necessary;
+the certificate refines it by subdivision (see Fit and Certify). This
+sign test underlies the Bernstein algorithm for bounding the range of a
+polynomial (Garloff 1993). On each cell, $f>0$ and $Q\ge0$ thus reduce to
+signs of Bernstein coefficients. Sign conditions on
 Bernstein or B-spline coefficients have been imposed on call prices, where
 convexity and monotonicity in strike are linear in the coefficients
 (Fengler and Hin 2015; Kundu et al.\ 2016); here the polynomials are
@@ -341,8 +355,8 @@ fixed $x=K/F_T$ (Fengler 2009, Proposition~2.1). Since the Black price
 increases with $w$ at fixed $k$, it is then $\partial_Tw(k,T)\ge0$ at every
 $k$ (Gatheral and Jacquier 2014, Lemma~2.1) and, at consecutive nodes,
 $w_{i+1}\ge w_i$, that is $\Delta_i\ge0$. On each cell of the merged
-partition, both smiles are cubic or affine, so $\Delta_i$ is a cubic and
-its sign is a Bernstein test. Beyond the outermost breakpoints, both are
+partition, both smiles are cubic or affine, so $\Delta_i$ is a cubic, and
+its sign is again checked on its Bernstein coefficients. Beyond the outermost breakpoints, both are
 affine: there $\Delta_i\ge0$ if and only if $\Delta_i\ge0$ at the
 breakpoint, which ends a cell, and \eqref{eq:order} holds. Otherwise
 $\Delta_i\to-\infty$ in that wing, so \eqref{eq:order} is also necessary.
@@ -473,9 +487,12 @@ once nodes are inserted between them.
 \paragraph{Subdivision} On each interval, mapped to $[0,1]$, the
 certificate computes the Bernstein coefficients exactly. It accepts when all
 are nonnegative, returns an exact \emph{witness} when an end coefficient is
-negative, and otherwise splits the interval in half. Child coefficients are
-scaled by $2^d$ to stay integer. After nine levels (cells of width $2^{-9}$)
-without a decision, the test is \emph{inconclusive}. For strict positivity,
+negative, and otherwise splits the interval in half by de Casteljau's
+algorithm; the bounds converge to the range of the polynomial (Lane and
+Riesenfeld 1981; Garloff 1986). Child coefficients are scaled by $2^d$ to
+stay integer. After nine levels (cells of width $2^{-9}$) without a
+decision, the test is \emph{inconclusive}, as can happen at a double root,
+where the polynomial is tangent to zero. For strict positivity,
 ``nonnegative'' becomes ``positive''.
 
 \begin{table}[t]
@@ -485,10 +502,10 @@ without a decision, the test is \emph{inconclusive}. For strict positivity,
 \toprule
 Obligation & Polynomial & Test \\
 \midrule
-1. $f>0$ on each cell & cubic in $t$ & strict Bernstein \\
-2. $g\ge0$ on each cell & $Q$, degree 10 & Bernstein \\
+1. $f>0$ on each cell & cubic in $t$ & $\widetilde p_j>0$ \\
+2. $g\ge0$ on each cell & $Q$, degree 10 & $\widetilde p_j\ge0$ \\
 3. Both wings & quadratic \eqref{eq:wing} & Lemma~\ref{lem:wing} \\
-4. Calendar, cells & $\Delta_i$, cubic & Bernstein \\
+4. Calendar, cells & $\Delta_i$, cubic & $\widetilde p_j\ge0$ \\
 \phantom{4. }Calendar, tails & slopes & \eqref{eq:order} \\
 \bottomrule
 \end{tabular}
