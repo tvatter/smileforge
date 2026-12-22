@@ -1,219 +1,282 @@
-import unittest
 from fractions import Fraction as F
+
 import numpy as np
+import pytest
 from scipy.interpolate import CubicSpline
 from scipy.special import ndtr
-from volfit import Surface, certify, controls, G8, G5, Rejected, project, fit, refine
-from volfit.surface import basis
-from volfit.exact import _density, _segment, _tail, _positive
-from volfit.fit import _term_step
-from experiments.replay import DATA, G7, G10, bars, to_iv
+
 from experiments.demo import synthetic
+from experiments.replay import DATA, G7, G10, bars, to_iv
+from volfit import (
+  G5,
+  G8,
+  Rejected,
+  Surface,
+  certify,
+  controls,
+  fit,
+  project,
+  refine,
+)
+from volfit.exact import _density, _positive, _segment, _tail
+from volfit.fit import _term_step
+from volfit.surface import basis
 
 
 def replay(panel="b"):
-    return np.loadtxt(DATA/f"replay_controls_{panel}.csv",delimiter=",")
+  return np.loadtxt(DATA / f"replay_controls_{panel}.csv", delimiter=",")
 
 
-class Proof(unittest.TestCase):
-    def test_density_integer_identity(self):
-        rng=np.random.default_rng(6)
-        for _ in range(100):
-            h,g,D,a,ad = map(int,rng.integers(1,100,5))
-            p = list(map(int,rng.integers(-100,101,4)))
-            L = int(rng.integers(-80,50))
-            t = F(3,7)
-            Q = _density(p,L,h,g,D,a,ad)
-            z = (L+h*t)/g
-            f = sum(x*t**i for i,x in enumerate(p))/D
-            d = (p[1]+2*p[2]*t+3*p[3]*t*t)*g/(D*h)
-            dd = (2*p[2]+6*p[3]*t)*g*g/(D*h*h)
-            expected = 4*(2*f-z*d)**2-(4*f+F(a,ad)**2*f*f)*d*d+8*f*f*dd
-            self.assertEqual(sum(x*t**i for i,x in enumerate(Q)),expected*h*h*D**4*ad**2)
-
-    def test_calendar_transform_exact(self):
-        for l,r in [(-8,-4),(-3,1),(4,7)]:
-            knots = [-4,4]
-            pc=[[3,2,-1,4]]
-            a=17
-            num,den,fac=_segment(knots,pc,a,l,r)
-            for t in (F(0),F(1),F(9,31)):
-                s=(l+(r-l)*t+4)/8
-                if s<0:
-                    v=3+2*s
-                elif s>1:
-                    v=8+12*(s-1)
-                else:
-                    v=3+2*s-s*s+4*s**3
-                self.assertEqual(sum(u*t**i for i,u in enumerate(num))*fac/den,a*a*v)
-
-    def test_ray_identity(self):
-        rng=np.random.default_rng(35)
-        for _ in range(500):
-            v,dp,h,z,g,den,a,ad = map(int,rng.integers(1,40,8))
-            f,s,u,A = F(v,den),F(g*dp,h*den),F(z,g),F(a,ad)
-            c = 4*(2*f-u*s)**2-(4*f+A*A*f*f)*s*s
-            if c<0:  # Interior certificate already rejects this endpoint.
-                continue
-            b = 8*(2*f-u*s)-(4+2*A*A*f)*s*s
-            ok = 0<=s*A<2 and (b>=0 or 4*(4-A*A*s*s)*c>=b*b)
-            self.assertEqual(_tail(v,dp,h,z,g,den,a,ad),ok)
-
-    def test_between_knots(self):
-        first = [.2]+[0]*7
-        later = [.2]+[0]*5+[.08,.08]
-        s = Surface((1,),[later])
-        self.assertGreaterEqual(s.iv(1,.2*np.array(G8)).min(),.2-1e-15)
-        self.assertLess(s.iv(1,-.376),.2)
-        with self.assertRaisesRegex(Rejected,"Calendar"):
-            Surface((1,2),[first,later])
-
-    def test_bernstein(self):
-        self.assertTrue(_positive([2,-1,2]))
-        self.assertFalse(_positive([1,-3,1]))
-        self.assertFalse(_positive([0,2,1],strict=True))
-        self.assertTrue(_positive([0,2,1]))
-
-    def test_one_ulp(self):
-        rows = [[.2]+[0.]*7,[np.nextafter(.2,0.)]+[0.]*7]
-        with self.assertRaises(Rejected):
-            Surface((.1,.2),rows)
-        self.assertTrue(certify(G8,rows[::-1]))
-
-    def test_modes(self):
-        self.assertTrue(certify(G8,replay()))
-        with self.assertRaisesRegex(Rejected,"tail slopes"):
-            certify(G8,replay("a"))
-        with self.assertRaisesRegex(Rejected,"Butterfly"):
-            certify(G8,replay("d"))
-        for pg in "abcd":
-            p=replay(pg)
-            s,_=project(np.arange(len(p))+1,p)
-            self.assertTrue(certify(G8,s.parameters))
+# Proof
+def test_density_integer_identity():
+  rng = np.random.default_rng(6)
+  for _ in range(100):
+    h, g, D, a, ad = map(int, rng.integers(1, 100, 5))
+    p = list(map(int, rng.integers(-100, 101, 4)))
+    L = int(rng.integers(-80, 50))
+    t = F(3, 7)
+    Q = _density(p, L, h, g, D, a, ad)
+    z = (L + h * t) / g
+    f = sum(x * t**i for i, x in enumerate(p)) / D
+    d = (p[1] + 2 * p[2] * t + 3 * p[3] * t * t) * g / (D * h)
+    dd = (2 * p[2] + 6 * p[3] * t) * g * g / (D * h * h)
+    expected = (
+      4 * (2 * f - z * d) ** 2
+      - (4 * f + F(a, ad) ** 2 * f * f) * d * d
+      + 8 * f * f * dd
+    )
+    assert (
+      sum(x * t**i for i, x in enumerate(Q)) == expected * h * h * D**4 * ad**2
+    )
 
 
-class Engine(unittest.TestCase):
-    def test_basis_vs_independent_scipy(self):
-        rng=np.random.default_rng(31)
-        for grid in (G5,G7,G8,G10,(-2.,-.6,0.,.6,1.7,4.)):
-            beta=rng.normal(size=len(grid)-1)
-            z=np.array(grid)
-            j=grid.index(0)
-            # Recover the slopes independently from the control definitions.
-            s,c=beta[:2]
-            h=z[j+1]
-            put,call=[],[]
-            for name,b in zip(controls(grid)[3:],beta[2:]):
-                (put if name.startswith('put') else call).append(b)
-            d=np.array([-x for x in put[::-1]]+[s-h*c/2,s+h*c/2]+call)
-            y=np.r_[0.,np.cumsum(d*np.diff(z))]
-            cs=CubicSpline(z,y-y[j],bc_type="natural")
-            k=np.linspace(-6,6,237)
-            inside=k.clip(z[0],z[-1])
-            val,der=basis(grid).at(k)
-            np.testing.assert_allclose(val@beta,cs(inside)+(k-inside)*cs(inside,1),atol=2e-13)
-            np.testing.assert_allclose(der@beta,cs(inside,1),atol=2e-13)
-
-    def test_banded(self):
-        rng=np.random.default_rng(48)
-        n,d=7,8
-        r=rng.normal(size=(n,d,d))
-        h=r@r.transpose(0,2,1)+np.eye(d)
-        x,g=rng.normal(size=(2,n,d))
-        w=rng.uniform(1,6,(n-1,d))
-        w[:,0]=0
-        _,step=_term_step(x,h.copy(),g.copy(),w)
-        D=np.kron(np.diff(np.eye(n),axis=0),np.eye(d))
-        R=D.T@(w.ravel()[:,None]*D)
-        H=np.zeros_like(R)
-        for j in range(n):
-            H[j*d:(j+1)*d,j*d:(j+1)*d]=h[j]
-        np.testing.assert_allclose(step.ravel(),np.linalg.solve(H+R,g.ravel()+R@x.ravel()),atol=1e-12)
-
-    def test_time_interpolation(self):
-        s=Surface(range(1,12),replay())
-        k=np.log(np.linspace(.70,1.30,1401))
-        prev=s.call(0,k)
-        for t in np.linspace(.05,11,33):
-            c=s.call(t,k)
-            self.assertGreaterEqual(np.min(c-prev),-5e-13)
-            self.assertGreaterEqual(np.min(np.diff(c,2)),-5e-13)
-            self.assertLessEqual(np.max(np.diff(c)),5e-13)
-            self.assertGreaterEqual(np.min(c),-1e-15)
-            self.assertLessEqual(np.max(c),1.)
-            prev=c
-        for t in (.4,2.,3.5,7.96,11):
-            kk=np.linspace(-.18,.21,26)
-            v=np.sqrt(t)*s.iv(t,kk)
-            dp=-kk/v+v/2
-            np.testing.assert_allclose(s.call(t,kk),ndtr(dp)-np.exp(kk)*ndtr(dp-v),atol=1e-13)
-        with self.assertRaises(ValueError):
-            s.iv(12.,0.)
-
-    def test_immutable_snapshot(self):
-        p=replay()
-        s=Surface(range(1,12),p)
-        p[:]=0
-        self.assertGreater(s.parameters[0][0],0.)
-        with self.assertRaises(AttributeError):
-            s.parameters=()
-
-    def test_fits_and_warm_start(self):
-        for grid in (G5,G7,G8,G10):
-            q=to_iv(bars())
-            r=fit(q,grid=grid,term_sd=.15)
-            self.assertTrue(certify(grid,r.surface.parameters))
-        for k in ("smooth","event","sparse","outliers"):
-            _,q,_=synthetic(k)
-            r=fit(q,term_sd=.15)
-            s=fit(q,previous=r.surface,term_sd=.15).surface
-            self.assertTrue(certify(G8,s.parameters))
-
-    def test_invalid_data(self):
-        for q in ([[1.,0.,0.,.1]],[[.1,0.,.2,0.]],[[.1,np.nan,.2,.1]],[]):
-            with self.assertRaises(ValueError):fit(q)
-        with self.assertRaises(ValueError):
-            Surface((.2,.1),replay()[:2])
-        with self.assertRaises(Rejected):
-            Surface((.2,),[[.4]+[np.nan]*7])
+def test_calendar_transform_exact():
+  for l, r in [(-8, -4), (-3, 1), (4, 7)]:
+    knots = [-4, 4]
+    pc = [[3, 2, -1, 4]]
+    a = 17
+    num, den, fac = _segment(knots, pc, a, l, r)
+    for t in (F(0), F(1), F(9, 31)):
+      s = (l + (r - l) * t + 4) / 8
+      if s < 0:
+        v = 3 + 2 * s
+      elif s > 1:
+        v = 8 + 12 * (s - 1)
+      else:
+        v = 3 + 2 * s - s * s + 4 * s**3
+      assert sum(u * t**i for i, u in enumerate(num)) * fac / den == a * a * v
 
 
-def ssvi_iv(T,k,rho=-.35):
-    """Power-law SSVI with a term structure; meets the Gatheral-Jacquier conditions."""
-    theta = T*(.5-.05*np.sqrt(T))**2
-    phi = 1/np.sqrt(theta*(1+theta))
-    return np.sqrt(theta/2*(1+rho*phi*k+np.sqrt((phi*k+rho)**2+1-rho**2))/T)
+def test_ray_identity():
+  rng = np.random.default_rng(35)
+  for _ in range(500):
+    v, dp, h, z, g, den, a, ad = map(int, rng.integers(1, 40, 8))
+    f, s, u, A = F(v, den), F(g * dp, h * den), F(z, g), F(a, ad)
+    c = 4 * (2 * f - u * s) ** 2 - (4 * f + A * A * f * f) * s * s
+    if c < 0:  # Interior certificate already rejects this endpoint.
+      continue
+    b = 8 * (2 * f - u * s) - (4 + 2 * A * A * f) * s * s
+    ok = 0 <= s * A < 2 and (b >= 0 or 4 * (4 - A * A * s * s) * c >= b * b)
+    assert _tail(v, dp, h, z, g, den, a, ad) == ok
 
 
-class Refinement(unittest.TestCase):
-    def setUp(self):
-        times = np.geomspace(14/365,1.5,6)
-        rows = [[T,k,ssvi_iv(T,k),.002] for T in times
-                for k in .5*np.sqrt(T)*np.linspace(-3.,2.5,30)]
-        self.s = fit(rows,term_sd=.15).surface
-
-    def test_certified_and_closer_to_truth_between_expiries(self):
-        s = self.s
-        r = refine(s,4)
-        self.assertEqual(r.rejected,())
-        self.assertEqual(r.expiries,s.times)
-        self.assertEqual(len(r.surface.times),len(s.times)+4*(len(s.times)-1))
-        self.assertTrue(certify(s.grid,r.surface.parameters))
-        k = np.linspace(-.4,.4,41)
-        for T in s.times:                        # fitted slices unchanged
-            np.testing.assert_allclose(r.surface.iv(T,k),s.iv(T,k),rtol=0,atol=1e-12)
-        T = np.sqrt(s.times[3]*s.times[4])
-        k = .5*np.sqrt(T)*np.linspace(-3.,2.5,41)
-        err = lambda q: np.sqrt(np.mean((q.iv(T,k)-ssvi_iv(T,k))**2))
-        self.assertLess(err(r.surface),.5*err(s))
-
-    def test_trivial_cases(self):
-        self.assertIs(refine(self.s,0).surface,self.s)
-        one = Surface(self.s.times[:1],self.s.parameters[:1])
-        self.assertIs(refine(one,4).surface,one)
-        with self.assertRaises(ValueError):
-            refine(self.s,-1)
+def test_between_knots():
+  first = [0.2] + [0] * 7
+  later = [0.2] + [0] * 5 + [0.08, 0.08]
+  s = Surface((1,), [later])
+  assert s.iv(1, 0.2 * np.array(G8)).min() >= 0.2 - 1e-15
+  assert s.iv(1, -0.376) < 0.2
+  with pytest.raises(Rejected, match="Calendar"):
+    Surface((1, 2), [first, later])
 
 
-if __name__=="__main__":
-    unittest.main()
+def test_bernstein():
+  assert _positive([2, -1, 2])
+  assert not _positive([1, -3, 1])
+  assert not _positive([0, 2, 1], strict=True)
+  assert _positive([0, 2, 1])
+
+
+def test_one_ulp():
+  rows = [[0.2] + [0.0] * 7, [np.nextafter(0.2, 0.0)] + [0.0] * 7]
+  with pytest.raises(Rejected):
+    Surface((0.1, 0.2), rows)
+  assert certify(G8, rows[::-1])
+
+
+def test_modes():
+  assert certify(G8, replay())
+  with pytest.raises(Rejected, match="tail slopes"):
+    certify(G8, replay("a"))
+  with pytest.raises(Rejected, match="Butterfly"):
+    certify(G8, replay("d"))
+  for pg in "abcd":
+    p = replay(pg)
+    s, _ = project(np.arange(len(p)) + 1, p)
+    assert certify(G8, s.parameters)
+
+
+# Engine
+def test_basis_vs_independent_scipy():
+  rng = np.random.default_rng(31)
+  for grid in (G5, G7, G8, G10, (-2.0, -0.6, 0.0, 0.6, 1.7, 4.0)):
+    beta = rng.normal(size=len(grid) - 1)
+    z = np.array(grid)
+    j = grid.index(0)
+    # Recover the slopes independently from the control definitions.
+    s, c = beta[:2]
+    h = z[j + 1]
+    put, call = [], []
+    for name, b in zip(controls(grid)[3:], beta[2:]):
+      (put if name.startswith("put") else call).append(b)
+    d = np.array(
+      [-x for x in put[::-1]] + [s - h * c / 2, s + h * c / 2] + call
+    )
+    y = np.r_[0.0, np.cumsum(d * np.diff(z))]
+    cs = CubicSpline(z, y - y[j], bc_type="natural")
+    k = np.linspace(-6, 6, 237)
+    inside = k.clip(z[0], z[-1])
+    val, der = basis(grid).at(k)
+    np.testing.assert_allclose(
+      val @ beta, cs(inside) + (k - inside) * cs(inside, 1), atol=2e-13
+    )
+    np.testing.assert_allclose(der @ beta, cs(inside, 1), atol=2e-13)
+
+
+def test_banded():
+  rng = np.random.default_rng(48)
+  n, d = 7, 8
+  r = rng.normal(size=(n, d, d))
+  h = r @ r.transpose(0, 2, 1) + np.eye(d)
+  x, g = rng.normal(size=(2, n, d))
+  w = rng.uniform(1, 6, (n - 1, d))
+  w[:, 0] = 0
+  _, step = _term_step(x, h.copy(), g.copy(), w)
+  D = np.kron(np.diff(np.eye(n), axis=0), np.eye(d))
+  R = D.T @ (w.ravel()[:, None] * D)
+  H = np.zeros_like(R)
+  for j in range(n):
+    H[j * d : (j + 1) * d, j * d : (j + 1) * d] = h[j]
+  np.testing.assert_allclose(
+    step.ravel(),
+    np.linalg.solve(H + R, g.ravel() + R @ x.ravel()),
+    atol=1e-12,
+  )
+
+
+def test_time_interpolation():
+  s = Surface(range(1, 12), replay())
+  k = np.log(np.linspace(0.70, 1.30, 1401))
+  prev = s.call(0, k)
+  for t in np.linspace(0.05, 11, 33):
+    c = s.call(t, k)
+    assert np.min(c - prev) >= -5e-13
+    assert np.min(np.diff(c, 2)) >= -5e-13
+    assert np.max(np.diff(c)) <= 5e-13
+    assert np.min(c) >= -1e-15
+    assert np.max(c) <= 1.0
+    prev = c
+  for t in (0.4, 2.0, 3.5, 7.96, 11):
+    kk = np.linspace(-0.18, 0.21, 26)
+    v = np.sqrt(t) * s.iv(t, kk)
+    dp = -kk / v + v / 2
+    np.testing.assert_allclose(
+      s.call(t, kk), ndtr(dp) - np.exp(kk) * ndtr(dp - v), atol=1e-13
+    )
+  with pytest.raises(ValueError, match="last expiry"):
+    s.iv(12.0, 0.0)
+
+
+def test_immutable_snapshot():
+  p = replay()
+  s = Surface(range(1, 12), p)
+  p[:] = 0
+  assert s.parameters[0][0] > 0.0
+  with pytest.raises(AttributeError):
+    s.parameters = ()  # ty: ignore[invalid-assignment]
+
+
+def test_fits_and_warm_start():
+  for grid in (G5, G7, G8, G10):
+    q = to_iv(bars())
+    r = fit(q, grid=grid, term_sd=0.15)
+    assert certify(grid, r.surface.parameters)
+  for k in ("smooth", "event", "sparse", "outliers"):
+    _, q, _ = synthetic(k)
+    r = fit(q, term_sd=0.15)
+    s = fit(q, previous=r.surface, term_sd=0.15).surface
+    assert certify(G8, s.parameters)
+
+
+def test_invalid_data():
+  for q in (
+    [[1.0, 0.0, 0.0, 0.1]],
+    [[0.1, 0.0, 0.2, 0.0]],
+    [[0.1, np.nan, 0.2, 0.1]],
+    [],
+  ):
+    with pytest.raises(
+      ValueError, match=r"Expected finite \[T, k, IV, error\]"
+    ):
+      fit(q)
+  with pytest.raises(ValueError, match="strictly increasing"):
+    Surface((0.2, 0.1), replay()[:2])
+  with pytest.raises(Rejected):
+    Surface((0.2,), [[0.4] + [np.nan] * 7])
+
+
+def ssvi_iv(T, k, rho=-0.35):
+  """Power-law SSVI with a term structure; meets the Gatheral-Jacquier
+  conditions."""
+  theta = T * (0.5 - 0.05 * np.sqrt(T)) ** 2
+  phi = 1 / np.sqrt(theta * (1 + theta))
+  return np.sqrt(
+    theta
+    / 2
+    * (1 + rho * phi * k + np.sqrt((phi * k + rho) ** 2 + 1 - rho**2))
+    / T
+  )
+
+
+# Refinement
+
+
+@pytest.fixture(scope="module")
+def ssvi_surface():
+  times = np.geomspace(14 / 365, 1.5, 6)
+  rows = [
+    [T, k, ssvi_iv(T, k), 0.002]
+    for T in times
+    for k in 0.5 * np.sqrt(T) * np.linspace(-3.0, 2.5, 30)
+  ]
+  return fit(rows, term_sd=0.15).surface
+
+
+def test_certified_and_closer_to_truth_between_expiries(ssvi_surface):
+  s = ssvi_surface
+  r = refine(s, 4)
+  assert r.rejected == ()
+  assert r.expiries == s.times
+  assert len(r.surface.times) == len(s.times) + 4 * (len(s.times) - 1)
+  assert certify(s.grid, r.surface.parameters)
+  k = np.linspace(-0.4, 0.4, 41)
+  for T in s.times:  # fitted slices unchanged
+    np.testing.assert_allclose(
+      r.surface.iv(T, k), s.iv(T, k), rtol=0, atol=1e-12
+    )
+  T = np.sqrt(s.times[3] * s.times[4])
+  k = 0.5 * np.sqrt(T) * np.linspace(-3.0, 2.5, 41)
+
+  def err(q):
+    return np.sqrt(np.mean((q.iv(T, k) - ssvi_iv(T, k)) ** 2))
+
+  assert err(r.surface) < 0.5 * err(s)
+
+
+def test_trivial_cases(ssvi_surface):
+  s = ssvi_surface
+  assert refine(s, 0).surface is s
+  one = Surface(s.times[:1], s.parameters[:1])
+  assert refine(one, 4).surface is one
+  with pytest.raises(ValueError, match="nonnegative integer"):
+    refine(s, -1)

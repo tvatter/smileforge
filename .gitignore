@@ -5,9 +5,14 @@ __pycache__/
 *.egg-info/
 build/
 dist/
-.venv/
+# No trailing slash: also ignores a .venv symlink to an environment kept elsewhere
+.venv
 .pytest_cache/
 .ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
 
 # Frozen snapshots and raw benchmark outputs (local only; data/manifest.csv lists the snapshots)
 data/snapshots/

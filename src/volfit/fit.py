@@ -1,169 +1,222 @@
-"""Robust direct fit in normalized smile controls with final exact verification."""
-from dataclasses import dataclass
-import numpy as np
+"""Robust direct fit in normalized smile controls, with exact final checks."""
 
-from scipy.linalg import cholesky_banded, cho_solve_banded
-from .surface import Surface,basis
-from .exact import G8, validate_grid, Rejected
+from dataclasses import dataclass
+
+import numpy as np
+from scipy.linalg import cho_solve_banded, cholesky_banded
+
+from .exact import G8, Rejected, validate_grid
 from .repair import repair
+from .surface import Surface, basis
 
 
 @dataclass(frozen=True)
 class Result:
-    surface: Surface
-    steps: int
-    repairs: int
-    iv_rmse: float
-    within_error: float
-    max_error_units: float
+  surface: Surface
+  steps: int
+  repairs: int
+  iv_rmse: float
+  within_error: float
+  max_error_units: float
 
 
 def _decode(x):
-    out = x.copy()
-    out[:,0] = np.exp(x[:,0])
-    return out
+  out = x.copy()
+  out[:, 0] = np.exp(x[:, 0])
+  return out
 
 
 def _proposal(grid, x, metric):
-    try:
-        y,it = repair(grid,x,metric)
-    except (ValueError,RuntimeError,np.linalg.LinAlgError,FloatingPointError) as exc:
-        raise Rejected("Could not solve the local projection") from exc
-    return _decode(y),it
+  try:
+    y, it = repair(grid, x, metric)
+  except (
+    ValueError,
+    RuntimeError,
+    np.linalg.LinAlgError,
+    FloatingPointError,
+  ) as exc:
+    raise Rejected("Could not solve the local projection") from exc
+  return _decode(y), it
 
 
 def project(times, parameters, grid=G8, scale=None):
-    """Repair an existing set of controls measured in log-level and shape scales.
+  """Repair an existing set of controls measured in log-level and shape scales.
 
-    Returns (verified Surface, number of correction steps). No optimality claim.
-    """
-    grid = validate_grid(grid)
-    x = np.array(parameters, dtype=float, copy=True)
-    if (x.ndim!=2 or not len(x) or x.shape[1]!=len(grid) or (x[:,0]<=0).any()
-            or not np.isfinite(x).all()):
-        raise ValueError("Expected finite controls with positive levels")
-    x[:,0] = np.log(x[:,0])
-    sd = np.broadcast_to([.01]+[.1]*(len(grid)-1) if scale is None else scale, x.shape)
-    if np.any(sd<=0) or not np.isfinite(sd).all():
-        raise ValueError("Invalid projection scale")
-    metric = np.eye(x.shape[1])[None,:,:]/sd[:,:,None]**2
-    out,it = _proposal(grid,x,metric)
-    return Surface(times,out,grid),it
-
-
-def _loss(grid,x,idx,k,w,err,split,prior,sd,huber):
-    a = np.exp(x[idx,0])
-    z = k/a
-    H,D = basis(grid).at(z)
-    f = 1+np.einsum('ij,ij->i',H,x[idx,1:])
-    d = np.einsum('ij,ij->i',D,x[idx,1:])
-    u = (a*a*f-w)/err
-    J = np.column_stack([2*f-z*d,H])*(a*a/err)[:,None]
-    wt = huber/np.maximum(huber,abs(u))
-    Y = wt[:,None]*J
-    hess = np.add.reduceat(Y[:,:,None]*J[:,None,:],split,axis=0)
-    hess += np.eye(x.shape[1])[None,:,:]/sd[:,:,None]**2
-    grad = np.add.reduceat(Y*u[:,None],split,axis=0)+(x-prior)/sd**2
-    return hess,grad
+  Returns (verified Surface, number of correction steps). No optimality claim.
+  """
+  grid = validate_grid(grid)
+  x = np.array(parameters, dtype=float, copy=True)
+  if (
+    x.ndim != 2
+    or not len(x)
+    or x.shape[1] != len(grid)
+    or (x[:, 0] <= 0).any()
+    or not np.isfinite(x).all()
+  ):
+    raise ValueError("Expected finite controls with positive levels")
+  x[:, 0] = np.log(x[:, 0])
+  sd = np.broadcast_to(
+    [0.01] + [0.1] * (len(grid) - 1) if scale is None else scale, x.shape
+  )
+  if np.any(sd <= 0) or not np.isfinite(sd).all():
+    raise ValueError("Invalid projection scale")
+  metric = np.eye(x.shape[1])[None, :, :] / sd[:, :, None] ** 2
+  out, it = _proposal(grid, x, metric)
+  return Surface(times, out, grid), it
 
 
-def _term_step(x,h,g,weight):
-    # Add sum ||beta[j+1]-beta[j]||^2 / (2 * term_sd^2).
-    # The within-expiry block has bandwidth d-1. Only the d-th subdiagonal
-    # is needed for the coupling. Its first entry per expiry (level) is 0.
-    n,d=x.shape
-    delta = np.diff(x,axis=0)*weight
-    g[:-1] -= delta
-    g[1:] += delta
-    band = np.zeros((d+1,n,d))
-    for off in range(d):
-        band[off,:,:d-off] = np.diagonal(h,offset=-off,axis1=1,axis2=2)
-    band[0,:-1] += weight
-    band[0,1:] += weight
-    band[d,:-1] = -weight
-    L = cholesky_banded(band.reshape(d+1,n*d),lower=True)
-    return L,cho_solve_banded((L,True),g.ravel()).reshape(n,d)
+def _loss(grid, x, idx, k, w, err, split, prior, sd, huber):
+  a = np.exp(x[idx, 0])
+  z = k / a
+  H, D = basis(grid).at(z)
+  f = 1 + np.einsum("ij,ij->i", H, x[idx, 1:])
+  d = np.einsum("ij,ij->i", D, x[idx, 1:])
+  u = (a * a * f - w) / err
+  J = np.column_stack([2 * f - z * d, H]) * (a * a / err)[:, None]
+  wt = huber / np.maximum(huber, abs(u))
+  Y = wt[:, None] * J
+  hess = np.add.reduceat(Y[:, :, None] * J[:, None, :], split, axis=0)
+  hess += np.eye(x.shape[1])[None, :, :] / sd[:, :, None] ** 2
+  grad = np.add.reduceat(Y * u[:, None], split, axis=0) + (x - prior) / sd**2
+  return hess, grad
+
+
+def _term_step(x, h, g, weight):
+  # Add sum ||beta[j+1]-beta[j]||^2 / (2 * term_sd^2).
+  # The within-expiry block has bandwidth d-1. Only the d-th subdiagonal
+  # is needed for the coupling. Its first entry per expiry (level) is 0.
+  n, d = x.shape
+  delta = np.diff(x, axis=0) * weight
+  g[:-1] -= delta
+  g[1:] += delta
+  band = np.zeros((d + 1, n, d))
+  for off in range(d):
+    band[off, :, : d - off] = np.diagonal(h, offset=-off, axis1=1, axis2=2)
+  band[0, :-1] += weight
+  band[0, 1:] += weight
+  band[d, :-1] = -weight
+  L = cholesky_banded(band.reshape(d + 1, n * d), lower=True)
+  return L, cho_solve_banded((L, True), g.ravel()).reshape(n, d)
 
 
 def _matched(source, grid, times):
-    """Controls of a Surface or (terms, knots) array, as [log(level), shape]."""
-    if isinstance(source, Surface):
-        if source.grid!=grid or source.times!=tuple(times):
-            raise ValueError("Warm start requires matching maturities and grid")
-        source = source.parameters
-    x = np.array(source, dtype=float)
-    if x.shape!=(len(times),len(grid)) or not np.isfinite(x).all() or (x[:,0]<=0).any():
-        raise ValueError("Expected one finite control row per maturity with positive level")
-    x[:,0] = np.log(x[:,0])
-    return x
+  """Controls of a Surface or (terms, knots) array, as [log(level), shape]."""
+  if isinstance(source, Surface):
+    if source.grid != grid or source.times != tuple(times):
+      raise ValueError("Warm start requires matching maturities and grid")
+    source = source.parameters
+  x = np.array(source, dtype=float)
+  if (
+    x.shape != (len(times), len(grid))
+    or not np.isfinite(x).all()
+    or (x[:, 0] <= 0).any()
+  ):
+    raise ValueError(
+      "Expected one finite control row per maturity with positive level"
+    )
+  x[:, 0] = np.log(x[:, 0])
+  return x
 
 
-def fit(quotes, grid=G8, previous=None, prior_sd=None, max_steps=6, huber=3.,
-        term_sd=None, start=None, prior_center=None):
-    """Fit rows [time in years, log(K/F), Black IV, one-sigma IV error].
+def fit(
+  quotes,
+  grid=G8,
+  previous=None,
+  prior_sd=None,
+  max_steps=6,
+  huber=3.0,
+  term_sd=None,
+  start=None,
+  prior_center=None,
+):
+  """Fit rows [time in years, log(K/F), Black IV, one-sigma IV error].
 
-    All vols are absolute decimals. The optional previous surface, with identical
-    expiries and grid, supplies the initial controls and prior center. To separate
-    the two effects pass start (numerical initialization only) or prior_center
-    (prior only) instead; each is a matched Surface or a control array. The
-    default for either is the data-based start: interpolated central total
-    variance and a flat shape. prior_sd
-    broadcasts to (terms, knots) in [log(level), skew, curv, ...] coordinates.
-    term_sd optionally penalizes adjacent changes in shape only. It broadcasts
-    to (terms-1, knots-1). Set an entry to +inf to allow an event discontinuity.
-    The returned surface is always certified. A poor fit to quotes is possible.
-    """
-    grid = validate_grid(grid)
-    rows = np.asarray(quotes,float)
-    if (rows.ndim!=2 or rows.shape[1]!=4 or not len(rows) or
-            not np.isfinite(rows).all() or (rows[:,[0,2,3]]<=0).any()):
-        raise ValueError("Expected finite [T, k, IV, error] rows with T, IV and error positive")
-    if not np.isfinite(huber) or huber<=0 or int(max_steps)!=max_steps or max_steps<1:
-        raise ValueError("Expected positive Huber threshold and step budget")
-    t,k,iv,e = rows[np.lexsort((rows[:,1],rows[:,0]))].T
-    times,split,idx = np.unique(t,return_index=True,return_inverse=True)
-    idx = idx.reshape(-1)
-    n,m = len(times),len(grid)
-    w,err = t*iv**2, 2*t*iv*e
-    if previous is not None and (start is not None or prior_center is not None):
-        raise ValueError("Pass previous, or start and prior_center, not both")
-    if previous is None:
-        x = np.zeros((n,m))
-        for j,(lo,hi) in enumerate(zip(split,np.r_[split[1:],len(t)])):
-            x[j,0] = .5*np.log(np.interp(0.,k[lo:hi],w[lo:hi]))
-        prior = x.copy() if prior_center is None else _matched(prior_center,grid,times)
-        if start is not None:
-            x = _matched(start,grid,times)
-    else:
-        x = _matched(previous,grid,times)
-        prior = x.copy()
-    sd = np.broadcast_to([.15]+[.5]*(m-1) if prior_sd is None else prior_sd,x.shape)
-    if not np.isfinite(sd).all() or (sd<=0).any():
-        raise ValueError("Expected positive, finite prior scales")
-    if term_sd is not None and n>1:
-        ts = np.broadcast_to(term_sd,(n-1,m-1))
-        if np.isnan(ts).any() or np.any(ts<=0):
-            raise ValueError("Expected positive term scales")
-        wt = np.column_stack([np.zeros(n-1),1/ts**2])
-    else:
-        wt = None
-    with np.errstate(over='raise',invalid='raise',divide='raise'):
-        for iteration in range(1,int(max_steps)+1):
-            h,g = _loss(grid,x,idx,k,w,err,split,prior,sd,huber)
-            if wt is not None:
-                h,step = _term_step(x,h,g,wt)
-            else:
-                step = np.linalg.solve(h,g[...,None])[...,0]
-            damp = np.maximum(1,np.maximum(abs(step[:,0])/.20,abs(step[:,1:]).max(1)/1.))
-            x -= step/damp[:,None]
-            if abs(step).max()<2e-7:
-                break
-        # Hold the local curvature from the last iteration fixed during repair.
-        out,repairs = _proposal(grid,x,h)
-        surface = Surface(times,out,grid)
-        a = out[idx,0]
-        H = basis(grid).at(k/a)[0]
-        f = 1+np.einsum('ij,ij->i',H,out[idx,1:])
-        residual = a*np.sqrt(f/t)-iv
-        return Result(surface,iteration,repairs,float(np.mean(residual**2)**.5),
-                      float(np.mean(abs(residual)<=e)),float(np.max(abs(residual)/e)))
+  All vols are absolute decimals. The optional previous surface, with identical
+  expiries and grid, supplies the initial controls and prior center. To separate
+  the two effects pass start (numerical initialization only) or prior_center
+  (prior only) instead; each is a matched Surface or a control array. The
+  default for either is the data-based start: interpolated central total
+  variance and a flat shape. prior_sd
+  broadcasts to (terms, knots) in [log(level), skew, curv, ...] coordinates.
+  term_sd optionally penalizes adjacent changes in shape only. It broadcasts
+  to (terms-1, knots-1). Set an entry to +inf to allow an event discontinuity.
+  The returned surface is always certified. A poor fit to quotes is possible.
+  """
+  grid = validate_grid(grid)
+  rows = np.asarray(quotes, float)
+  if (
+    rows.ndim != 2
+    or rows.shape[1] != 4
+    or not len(rows)
+    or not np.isfinite(rows).all()
+    or (rows[:, [0, 2, 3]] <= 0).any()
+  ):
+    raise ValueError(
+      "Expected finite [T, k, IV, error] rows with T, IV and error positive"
+    )
+  if (
+    not np.isfinite(huber)
+    or huber <= 0
+    or int(max_steps) != max_steps
+    or max_steps < 1
+  ):
+    raise ValueError("Expected positive Huber threshold and step budget")
+  t, k, iv, e = rows[np.lexsort((rows[:, 1], rows[:, 0]))].T
+  times, split, idx = np.unique(t, return_index=True, return_inverse=True)
+  idx = idx.reshape(-1)
+  n, m = len(times), len(grid)
+  w, err = t * iv**2, 2 * t * iv * e
+  if previous is not None and (start is not None or prior_center is not None):
+    raise ValueError("Pass previous, or start and prior_center, not both")
+  if previous is None:
+    x = np.zeros((n, m))
+    for j, (lo, hi) in enumerate(zip(split, np.r_[split[1:], len(t)])):
+      x[j, 0] = 0.5 * np.log(np.interp(0.0, k[lo:hi], w[lo:hi]))
+    prior = (
+      x.copy() if prior_center is None else _matched(prior_center, grid, times)
+    )
+    if start is not None:
+      x = _matched(start, grid, times)
+  else:
+    x = _matched(previous, grid, times)
+    prior = x.copy()
+  sd = np.broadcast_to(
+    [0.15] + [0.5] * (m - 1) if prior_sd is None else prior_sd, x.shape
+  )
+  if not np.isfinite(sd).all() or (sd <= 0).any():
+    raise ValueError("Expected positive, finite prior scales")
+  if term_sd is not None and n > 1:
+    ts = np.broadcast_to(term_sd, (n - 1, m - 1))
+    if np.isnan(ts).any() or np.any(ts <= 0):
+      raise ValueError("Expected positive term scales")
+    wt = np.column_stack([np.zeros(n - 1), 1 / ts**2])
+  else:
+    wt = None
+  with np.errstate(over="raise", invalid="raise", divide="raise"):
+    for iteration in range(1, int(max_steps) + 1):  # noqa: B007 (read after the loop)
+      h, g = _loss(grid, x, idx, k, w, err, split, prior, sd, huber)
+      if wt is not None:
+        h, step = _term_step(x, h, g, wt)
+      else:
+        step = np.linalg.solve(h, g[..., None])[..., 0]
+      damp = np.maximum(
+        1, np.maximum(abs(step[:, 0]) / 0.20, abs(step[:, 1:]).max(1) / 1.0)
+      )
+      x -= step / damp[:, None]
+      if abs(step).max() < 2e-7:
+        break
+    # Hold the local curvature from the last iteration fixed during repair.
+    out, repairs = _proposal(grid, x, h)
+    surface = Surface(times, out, grid)
+    a = out[idx, 0]
+    H = basis(grid).at(k / a)[0]
+    f = 1 + np.einsum("ij,ij->i", H, out[idx, 1:])
+    residual = a * np.sqrt(f / t) - iv
+    return Result(
+      surface,
+      iteration,
+      repairs,
+      float(np.mean(residual**2) ** 0.5),
+      float(np.mean(abs(residual) <= e)),
+      float(np.max(abs(residual) / e)),
+    )

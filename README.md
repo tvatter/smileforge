@@ -18,17 +18,22 @@ $f_i$ is a natural cubic spline on a grid of normalized knots shared by all expi
 
 ## Install and run
 
-Python 3.10 or later, with NumPy and SciPy only:
+The package needs Python 3.11 or later, with NumPy and SciPy only:
 
 ```sh
-python -m pip install -e .
-export PYTHONPATH=src
-python -m experiments.demo
-python -m unittest discover -s tests -v
-OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -m experiments.replay
+pip install git+https://github.com/tvatter/volfit
 ```
 
-The reference measurements in `data/fixtures/replay_measured.json` used Python 3.12.16, NumPy 2.3.5 and SciPy 1.17.0.
+For development, [uv](https://docs.astral.sh/uv/) installs the locked environment, which includes the test, lint and benchmark tools:
+
+```sh
+uv sync                                  # or: make sync (also installs the git hooks)
+uv run python -m experiments.demo
+uv run pytest                            # or: make test
+make replay                              # the regression benchmark
+```
+
+The reference measurements in `data/fixtures/replay_measured.json` used Python 3.12.16, NumPy 2.3.5 and SciPy 1.17.0. `uv.lock` pins those versions on Python 3.12.
 
 ```python
 from experiments.demo import synthetic
@@ -40,9 +45,9 @@ s = r.surface
 print(controls(s.grid))
 print(r.steps, r.repairs, r.iv_rmse, r.within_error, r.max_error_units)
 print(s.iv(0.25, [-0.15, 0.0, 0.15]))
-print(s.call(0.25, 0.0))          # C / (D_T F_T)
+print(s.call(0.25, 0.0))  # C / (D_T F_T)
 assert certify(s.grid, s.parameters)
-q = refine(s, 4).surface         # certified, with 4 inserted slices per gap
+q = refine(s, 4).surface  # certified, with 4 inserted slices per gap
 ```
 
 ### Input
@@ -109,6 +114,13 @@ Everything else supports the research and is never imported by `volfit`:
     - `demo.py`: controlled synthetic markets; `replay.py` and `legacy_projection.py`: the regression benchmark and an earlier SLSQP projection kept for comparison.
 - `docs/`: [certificate.md](docs/certificate.md) (the obligations and the arbitrage conditions they enforce) and [benchmark.md](docs/benchmark.md) (findings and the recommended configuration).
 - `data/`: `fixtures/` (regression fixtures, tracked) and `manifest.csv` (every frozen snapshot with its SHA-256, tracked). `snapshots/` and `results/` hold the snapshots and raw benchmark outputs; they stay out of git.
+
+## Development
+
+- `make check` runs ruff (lint and format check), codespell and ty; `make format` applies ruff's fixes and formatting.
+- `make test` runs pytest with coverage, `make test-lowest` runs it against the lowest supported NumPy and SciPy.
+- The pre-commit hooks (`make sync` installs them) run the same checks on every commit, and CI runs them on every pull request.
+- [AGENTS.md](AGENTS.md) holds the conventions and the invariants a change must keep.
 
 ## Regression fixtures
 

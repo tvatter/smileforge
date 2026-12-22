@@ -1,10 +1,13 @@
-"""Run every model on every split of a snapshot; record per-target and per-fit rows.
+"""Run every model on every split of a snapshot; record per-target and per-fit
+rows.
 
 A failed fit (exception or Fitted.ok False) yields no predictions: its test
 targets count as unavailable, never as predictions from another surface.
 """
+
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import time
@@ -24,116 +27,156 @@ MLABEL = ["<7d", "7-30d", "30-90d", "90d-1y", ">1y"]
 
 
 def _strata(prep_full):
-    t = prep_full.t
-    sig = prep_full.sigma_star[t.e]
-    z = t.k.to_numpy()/(sig*np.sqrt(t["T"].to_numpy()))
-    region = np.where(np.abs(z) <= 1, "core", np.where(np.abs(z) <= 2.5, "shoulder", "wing"))
-    side = np.where(t.k.to_numpy() < 0, "put", "call")
-    mat = pd.cut(t["T"]*365, MATURITY, labels=MLABEL, right=False).astype(str)
-    return z, np.char.add(np.char.add(side.astype(str), "-"), region.astype(str)), mat
+  t = prep_full.t
+  sig = prep_full.sigma_star[t.e]
+  z = t.k.to_numpy() / (sig * np.sqrt(t["T"].to_numpy()))
+  region = np.where(
+    np.abs(z) <= 1, "core", np.where(np.abs(z) <= 2.5, "shoulder", "wing")
+  )
+  side = np.where(t.k.to_numpy() < 0, "put", "call")
+  mat = pd.cut(t["T"] * 365, MATURITY, labels=MLABEL, right=False).astype(str)
+  return (
+    z,
+    np.char.add(np.char.add(side.astype(str), "-"), region.astype(str)),
+    mat,
+  )
 
 
 def run_snapshot(market, models, snapshot_id, splits=None, do_audit=True):
-    g = market.groups
-    full = prepare(market, np.ones(len(g), bool))
-    z, region, mat = _strata(full)
-    designs = [("full", 0, np.zeros(len(g), bool))]
-    designs += splits_mod.all_splits(g, market.expiries) if splits is None else splits
-    targets, fits = [], []
-    for name, fold, test in designs:
-        t0 = time.perf_counter()
-        prep = prepare(market, ~test)
-        prep_ms = (time.perf_counter()-t0)*1e3
-        idx = np.flatnonzero(test)
-        for model in models:
-            rec = dict(snapshot=snapshot_id, source=market.source, underlying=market.underlying,
-                       split=name, fold=fold, model=model.name, family=model.family,
-                       guarantee=model.guarantee, time_interp=model.time_interp,
-                       n_train=int((~test).sum()), n_test=len(idx), prep_ms=prep_ms)
-            t1 = time.perf_counter()
-            try:
-                fitted = model.fit(prep)
-                rec["fit_ms"] = (time.perf_counter()-t1)*1e3
-                rec["ok"] = bool(fitted.ok)
-                rec["status"] = json.dumps({k: v for k, v in fitted.status.items()
-                                            if k != "surface"}, default=str)
-            except Exception as exc:
-                rec["fit_ms"] = (time.perf_counter()-t1)*1e3
-                rec["ok"], fitted = False, None
-                rec["error"] = f"{type(exc).__name__}: {exc}"[:300]
-                rec["error_class"] = type(exc).__name__
-            iv = np.full(len(idx), np.nan)
-            if rec["ok"] and len(idx):
-                t = prep.t.iloc[idx]
-                for e in np.unique(t.e):
-                    m = (t.e == e).to_numpy()
-                    with np.errstate(all="ignore"):
-                        try:
-                            iv[m] = fitted.iv(prep.T[e], t.k.to_numpy()[m])
-                        except Exception:
-                            pass
-            rec["n_pred"] = int(np.isfinite(iv).sum())
-            if name == "full" and do_audit and rec["ok"]:
-                t2 = time.perf_counter()
-                try:
-                    a = audit_mod.audit(fitted, prep.sigma_star[np.isfinite(prep.sigma_star)])
-                    for c in ("bounds", "slope", "convexity", "calendar"):
-                        rec[f"audit_{c}_n"] = a[c]["count"]
-                        rec[f"audit_{c}_worst"] = a[c]["worst"]
-                        rec[f"audit_{c}_checks"] = a[c]["checks"]
-                    rec["audit_unavailable"] = a["unavailable"]
-                    rec["audit_points"] = a["points"]
-                except Exception as exc:
-                    rec["audit_error"] = f"{type(exc).__name__}: {exc}"[:200]
-                rec["audit_ms"] = (time.perf_counter()-t2)*1e3
-            fits.append(rec)
-            if not len(idx):
-                continue
-            t = prep.t.iloc[idx]
-            with np.errstate(all="ignore"):
-                P = price_of(prep, idx, np.where(np.isfinite(iv), iv, 0.))
-            P = np.where(np.isfinite(iv), P, np.nan)
-            B, A, tick = t.bid.to_numpy(), t.ask.to_numpy(), t.tick.to_numpy()
-            half = np.maximum((A-B)/2, tick/2)
-            row = dict(snapshot=snapshot_id, split=name, fold=fold, model=model.name,
-                       e=t.e.to_numpy(), T=t["T"].to_numpy(), k=t.k.to_numpy(), z=z[idx],
-                       region=region[idx], maturity=mat[idx], side=t.side.to_numpy(),
-                       bid=B, ask=A, pred=P, mid_iv=t.mid_iv.to_numpy(), pred_iv=iv,
-                       inside=(P >= B) & (P <= A),
-                       dist=np.maximum.reduce([B-P, np.zeros_like(P), P-A])/half)
-            if market.truth is not None:
-                tv = np.full(len(idx), np.nan)
-                for e in np.unique(t.e):
-                    m = (t.e == e).to_numpy()
-                    tv[m] = market.truth.iv(prep.T[e], t.k.to_numpy()[m])
-                row["true_iv"] = tv
-            targets.append(pd.DataFrame(row))
-    return (pd.concat(targets, ignore_index=True) if targets else pd.DataFrame(),
-            pd.DataFrame(fits))
+  g = market.groups
+  full = prepare(market, np.ones(len(g), bool))
+  z, region, mat = _strata(full)
+  designs = [("full", 0, np.zeros(len(g), bool))]
+  designs += (
+    splits_mod.all_splits(g, market.expiries) if splits is None else splits
+  )
+  targets, fits = [], []
+  for name, fold, test in designs:
+    t0 = time.perf_counter()
+    prep = prepare(market, ~test)
+    prep_ms = (time.perf_counter() - t0) * 1e3
+    idx = np.flatnonzero(test)
+    for model in models:
+      rec = dict(
+        snapshot=snapshot_id,
+        source=market.source,
+        underlying=market.underlying,
+        split=name,
+        fold=fold,
+        model=model.name,
+        family=model.family,
+        guarantee=model.guarantee,
+        time_interp=model.time_interp,
+        n_train=int((~test).sum()),
+        n_test=len(idx),
+        prep_ms=prep_ms,
+      )
+      t1 = time.perf_counter()
+      try:
+        fitted = model.fit(prep)
+        rec["fit_ms"] = (time.perf_counter() - t1) * 1e3
+        rec["ok"] = bool(fitted.ok)
+        rec["status"] = json.dumps(
+          {k: v for k, v in fitted.status.items() if k != "surface"},
+          default=str,
+        )
+      except Exception as exc:
+        rec["fit_ms"] = (time.perf_counter() - t1) * 1e3
+        rec["ok"], fitted = False, None
+        rec["error"] = f"{type(exc).__name__}: {exc}"[:300]
+        rec["error_class"] = type(exc).__name__
+      iv = np.full(len(idx), np.nan)
+      if fitted is not None and rec["ok"] and len(idx):
+        t = prep.t.iloc[idx]
+        for e in np.unique(t.e):
+          m = (t.e == e).to_numpy()
+          with np.errstate(all="ignore"), contextlib.suppress(Exception):
+            iv[m] = fitted.iv(prep.T[e], t.k.to_numpy()[m])
+      rec["n_pred"] = int(np.isfinite(iv).sum())
+      if name == "full" and do_audit and rec["ok"]:
+        t2 = time.perf_counter()
+        try:
+          a = audit_mod.audit(
+            fitted, prep.sigma_star[np.isfinite(prep.sigma_star)]
+          )
+          for c in ("bounds", "slope", "convexity", "calendar"):
+            rec[f"audit_{c}_n"] = a[c]["count"]
+            rec[f"audit_{c}_worst"] = a[c]["worst"]
+            rec[f"audit_{c}_checks"] = a[c]["checks"]
+          rec["audit_unavailable"] = a["unavailable"]
+          rec["audit_points"] = a["points"]
+        except Exception as exc:
+          rec["audit_error"] = f"{type(exc).__name__}: {exc}"[:200]
+        rec["audit_ms"] = (time.perf_counter() - t2) * 1e3
+      fits.append(rec)
+      if not len(idx):
+        continue
+      t = prep.t.iloc[idx]
+      with np.errstate(all="ignore"):
+        P = price_of(prep, idx, np.where(np.isfinite(iv), iv, 0.0))
+      P = np.where(np.isfinite(iv), P, np.nan)
+      B, A, tick = t.bid.to_numpy(), t.ask.to_numpy(), t.tick.to_numpy()
+      half = np.maximum((A - B) / 2, tick / 2)
+      row = dict(
+        snapshot=snapshot_id,
+        split=name,
+        fold=fold,
+        model=model.name,
+        e=t.e.to_numpy(),
+        T=t["T"].to_numpy(),
+        k=t.k.to_numpy(),
+        z=z[idx],
+        region=region[idx],
+        maturity=mat[idx],
+        side=t.side.to_numpy(),
+        bid=B,
+        ask=A,
+        pred=P,
+        mid_iv=t.mid_iv.to_numpy(),
+        pred_iv=iv,
+        inside=(P >= B) & (P <= A),
+        dist=np.maximum.reduce([B - P, np.zeros_like(P), P - A]) / half,
+      )
+      if market.truth is not None:
+        tv = np.full(len(idx), np.nan)
+        for e in np.unique(t.e):
+          m = (t.e == e).to_numpy()
+          tv[m] = market.truth.iv(prep.T[e], t.k.to_numpy()[m])
+        row["true_iv"] = tv
+      targets.append(pd.DataFrame(row))
+  return (
+    pd.concat(targets, ignore_index=True) if targets else pd.DataFrame(),
+    pd.DataFrame(fits),
+  )
 
 
 def _worker(args):
-    load, key, out, model_spec = args
-    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
-    from .models import build_models
-    try:
-        market = load(key)
-        t, f = run_snapshot(market, build_models(model_spec), key)
-        stem = Path(out)/key.replace("/", "_")
-        t.to_parquet(f"{stem}.targets.parquet", index=False)
-        f.to_parquet(f"{stem}.fits.parquet", index=False)
-        return key, len(t), None
-    except Exception:
-        return key, 0, traceback.format_exc()[-800:]
+  load, key, out, model_spec = args
+  os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+  from .models import build_models
+
+  try:
+    market = load(key)
+    t, f = run_snapshot(market, build_models(model_spec), key)
+    stem = Path(out) / key.replace("/", "_")
+    t.to_parquet(f"{stem}.targets.parquet", index=False)
+    f.to_parquet(f"{stem}.fits.parquet", index=False)
+    return key, len(t), None
+  except Exception:
+    return key, 0, traceback.format_exc()[-800:]
 
 
 def run_many(load, keys, out, model_spec="default", workers=6):
-    Path(out).mkdir(parents=True, exist_ok=True)
-    todo = [k for k in keys if not (Path(out)/f"{k.replace('/', '_')}.fits.parquet").exists()]
-    jobs = [(load, k, out, model_spec) for k in todo]
-    if workers <= 1:
-        for j in jobs:
-            yield _worker(j)
-        return
-    with ProcessPoolExecutor(workers) as ex:
-        yield from ex.map(_worker, jobs)
+  Path(out).mkdir(parents=True, exist_ok=True)
+  todo = [
+    k
+    for k in keys
+    if not (Path(out) / f"{k.replace('/', '_')}.fits.parquet").exists()
+  ]
+  jobs = [(load, k, out, model_spec) for k in todo]
+  if workers <= 1:
+    for j in jobs:
+      yield _worker(j)
+    return
+  with ProcessPoolExecutor(workers) as ex:
+    yield from ex.map(_worker, jobs)
