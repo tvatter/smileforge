@@ -17,3 +17,7 @@ htmlcov/
 # Frozen snapshots and raw benchmark outputs (local only; data/manifest.csv lists the snapshots)
 data/snapshots/
 data/results/
+
+# LaTeX build products of the method note (built by `make note`)
+docs/note/*
+!docs/note/*.tex

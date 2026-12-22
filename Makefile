@@ -1,5 +1,5 @@
 # Thin wrappers around uv. Run `make` for the list.
-.PHONY: help sync lint typecheck check format test test-lowest replay build clean
+.PHONY: help sync lint typecheck check format test test-lowest replay build note clean
 .DEFAULT_GOAL := help
 
 UV := uv
@@ -37,6 +37,10 @@ replay: ## Regression benchmark; non-timing output must match data/fixtures/repl
 build: ## Build the sdist and wheel into dist/
 	$(UV) build
 
+note: ## Typeset the method note (latexmk, pdfLaTeX) into docs/note/
+	latexmk -pdf -cd -interaction=nonstopmode docs/note/certified-surfaces.tex
+
 clean: ## Remove build artifacts and caches
 	rm -rf build/ dist/ htmlcov/ .coverage coverage.xml .pytest_cache/ .ruff_cache/
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
+	cd docs/note && latexmk -C certified-surfaces.tex
