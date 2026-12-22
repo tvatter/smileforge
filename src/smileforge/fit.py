@@ -71,7 +71,7 @@ def project(times, parameters, grid, scale=None):
 RUNGS = (2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0)
 
 
-def coverage_grid(quotes, h=1.0, q=1.0):
+def coverage_grid(quotes, h=0.5, q=1.0):
   """Knot grid that covers the quoted moneyness.
 
   Knots at 0 and +-h, then doubling (2h, 4h, ...) out to an outer knot on
@@ -147,7 +147,7 @@ def _loss(grid, x, idx, k, w, err, split, prior, sd, huber, rough):
 
 
 def _term_step(x, h, g, weight):
-  # Add sum ||beta[j+1]-beta[j]||^2 / (2 * term_sd^2).
+  # Add sum ||beta[j+1]-beta[j]||^2 * weight / 2.
   # The within-expiry block has bandwidth d-1. Only the d-th subdiagonal
   # is needed for the coupling. Its first entry per expiry (level) is 0.
   n, d = x.shape
@@ -195,7 +195,7 @@ def fit(
   prior_sd=None,
   max_steps=6,
   huber=3.0,
-  term_sd=0.15,
+  term_sd=0.5,
   start=None,
   prior_center=None,
   slices=4,
@@ -216,8 +216,11 @@ def fit(
   0.15 on log(level) and 3 on the shape parameters. roughness_sd adds a
   prior on the roughness of each shape, the integral of f''(z)^2 over the
   knots divided by 2 roughness_sd^2 (None to drop it). term_sd penalizes
-  adjacent changes in shape only (None to drop it). It broadcasts to
-  (terms-1, knots-1). Set an entry to +inf to allow an event discontinuity.
+  changes in shape between adjacent expiries as a random walk in time: the
+  scale between T_i and T_(i+1) is term_sd * sqrt(T_(i+1) - T_i), so 0.5
+  per square-root year is about 0.15 over a month (None to drop it). It
+  broadcasts to (terms-1, knots-1). Set an entry to +inf to allow an event
+  discontinuity.
   slices certified slices are inserted between adjacent expiries by
   `refine` (0 keeps the plain blend between fitted expiries); a warm start
   from a refined surface uses its rows at the expiries.
@@ -283,6 +286,7 @@ def fit(
     ts = np.broadcast_to(term_sd, (n - 1, m - 1))
     if np.isnan(ts).any() or np.any(ts <= 0):
       raise ValueError("Expected positive term scales")
+    ts = ts * np.sqrt(np.diff(times))[:, None]
     wt = np.column_stack([np.zeros(n - 1), 1 / ts**2])
   else:
     wt = None

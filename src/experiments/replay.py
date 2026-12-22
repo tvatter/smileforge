@@ -57,7 +57,7 @@ def scores(grid, term_sd):
   }
 
 
-def experiment(case, runs=20, term_sd=0.15):
+def experiment(case, runs=20, term_sd=0.5):
   square, within, iterations = [], [], []
   rejected = 0
   for seed in range(17, 17 + runs):
@@ -148,7 +148,7 @@ def main():
   for name, grid in GRIDS.items():
     info["grid_tests"][name] = {
       "separate": scores(grid, None),
-      "pooled": scores(grid, 0.15),
+      "pooled": scores(grid, 0.5),
     }
   for case in ("smooth", "sparse", "event", "outliers"):
     info["synthetic"][case] = experiment(case)

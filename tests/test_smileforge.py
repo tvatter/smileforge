@@ -362,10 +362,11 @@ def test_coverage_grid_knots():
   # [-9, 2.5]; the extremes round up to the rungs 3, 12 (puts) and 2, 3.
   rows = [[1.0, k, 0.2, 0.01] for k in np.linspace(-0.5, 0.3, 9)]
   rows += [[0.25, k, 0.2, 0.01] for k in np.linspace(-0.9, 0.25, 9)]
-  assert coverage_grid(rows) == (-12, -8, -4, -2, -1, 0, 1, 2, 3)
-  assert coverage_grid(rows, q=0.0) == (-3, -2, -1, 0, 1, 2)
-  assert coverage_grid(rows, q=0.5) == (-6, -4, -2, -1, 0, 1, 2)
-  assert coverage_grid(rows, h=0.5, q=0.0) == (-3, -2, -1, -0.5, 0, 0.5, 1, 2)
+  half = (-0.5, 0, 0.5)
+  assert coverage_grid(rows) == (-12, -8, -4, -2, -1, *half, 1, 2, 3)
+  assert coverage_grid(rows, q=0.0) == (-3, -2, -1, *half, 1, 2)
+  assert coverage_grid(rows, q=0.5) == (-6, -4, -2, -1, *half, 1, 2)
+  assert coverage_grid(rows, h=1.0, q=0.0) == (-3, -2, -1, 0, 1, 2)
   with pytest.raises(ValueError, match="0 < h"):
     coverage_grid(rows, h=2.0)
 
