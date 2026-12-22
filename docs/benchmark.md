@@ -7,13 +7,14 @@ Data snapshots are listed with their SHA-256 in [`../data/manifest.csv`](../data
 ## Decision in brief
 
 - **The method now (December 2026).** `fit`'s defaults are the configuration chosen in §8a: the
-  coverage grid built from the quotes, a prior on the roughness $\int f''^2$ of each smile (sd 3)
-  over a weak prior on the shape parameters (sd 3), term smoothing (0.15) and four inserted slices
-  per gap. The benchmark labels it `smileforge`. The results below were measured with the draft
+  coverage grid built from the quotes (knots at 0 and ±0.5, then doubling), a prior on the
+  roughness $\int f''^2$ of each smile (sd 3) over a weak prior on the shape parameters (sd 3),
+  term smoothing that grows with the square root of the gap between expiries (0.5 per
+  square-root year, about 0.15 over a month) and four inserted slices per gap. The benchmark labels it `smileforge`. The results below were measured with the draft
   method (fixed G8 grid, shape prior sd 0.5, no roughness prior), now the `legacy` models; they
   are to be replaced by the confirmation run. <!-- TODO(rerun) -->
 - **Recommended configuration.** Use the eight-knot grid G8 with adjacent-expiry shape smoothing
-  (`term_sd=0.15`). When prices are needed between listed expiries, add the certified time
+  (0.15 per gap, whatever its length, as in the `legacy` models). When prices are needed between listed expiries, add the certified time
   refinement, `smileforge.refine(surface, 4)`, which inserts four certified slices per gap
   (`smileforge-G8-smooth-r4`); `fit` now does this by default (`slices=4`), and repairs
   inserted slices that fail before giving a gap up. <!-- TODO(rerun) --> On the
@@ -352,8 +353,9 @@ holding out every other interior expiry):
   each other at sd 1–3. Jumps of f'' at sd 1 were best (0.10 / 0.23 / 0.55); $\int f''^2$ at sd 3,
   chosen because the natural spline is the curve that minimizes it between its knot values, gave
   0.11 / 0.25 / 0.55 at the same speed, and about 14 bp more truth error in synthetic wings.
-- h = 1 matches h = 0.5 and is about 20% faster. Ladder spacing gives the same wings but many more
-  refinement gaps on the plain blend, so doubling stays.
+- On crypto-dev, h = 1 matched h = 0.5 and was about 20% faster, so h = 1 was chosen first; SPX
+  overturned it (below). Ladder spacing gives the same wings but many more refinement gaps on the
+  plain blend, so doubling stays.
 - Every configuration beat CVI's default on synthetic data, and on crypto-dev the chosen one beat
   CVI's best variant on every design (CVI: 0.20 / 0.38 / 4.5, unrefined).
 
@@ -362,9 +364,29 @@ prior. The other penalties and the ladder spacing were exploration code and are 
 choice was made on development dates and is confirmed on the test dates and SPX.
 <!-- TODO(rerun): confirmation results. -->
 
+**SPX and the change to h = 0.5 with gap-scaled smoothing.** With h = 1 and a flat term scale of
+0.15, the SPX confirmation (three snapshots, all 39 fits) rejected 6 fits: the fourth strike
+block and the call-wing holdout on each snapshot. The cause was near the money, not in the
+repair. Long-dated SPX quotes are tight (about 2 bp of IV) and curve within |z| < 1. With knots
+only at 0 and ±1 the fit bent the inner cells by moving unquoted outer knots, down to f ≈ −10 at
+z = 4–6. That left about 1,000 violated constraints, more than the repair can clear in its step
+budget. Stronger roughness priors, penalties on the wing-slope sign and order, and outer knots at
+the median did not fix it. Knots at ±0.5 do: the repair then converges in 2–6 steps. Scaling the
+term smoothing with the square root of the gap stops near-duplicate expiries (hours or a day
+apart) from drifting apart and loosens long gaps; at a one-month gap it equals the old 0.15.
+Together, on the hub, before the confirmation rerun:
+
+- SPX: 39 of 39 fits certified (was 33), median fit 0.5 s (was 2.6 s), 174 refinement gaps left
+  on the plain blend (was 326).
+- crypto-dev, against h = 1 with flat smoothing (weekly block bootstrap, half-spreads): strike
+  blocks +0.018 [+0.003, +0.036], all from deep-put extrapolation in the outermost block; wings
+  −0.009 [−0.033, +0.016]; expiries −0.004 [−0.012, +0.005]. Still ahead of CVI on all three.
+- Synthetic, truth error: wings 65.0 → 55.8 bp, strike blocks and expiries unchanged.
+<!-- TODO(rerun): replace with the confirmation rerun under the new defaults. -->
+
 ## 8. Recommendation and the cost of the certificate
 
-- Ship G8 with term smoothing as the default, and use `smileforge.refine` for between-expiry
+- <!-- TODO(rerun): superseded by §8a's defaults --> Ship G8 with term smoothing as the default, and use `smileforge.refine` for between-expiry
   prices. Choose the outer knots from the market's moneyness range (W10 for index
   puts), and confirm that choice on new SPX dates before freezing it.
 - The certificate takes 32–41% of a crypto or synthetic fit (2.5–4.6 ms) and 20% of a W10 SPX fit
