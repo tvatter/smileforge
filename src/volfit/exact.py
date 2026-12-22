@@ -101,7 +101,7 @@ def _pieces(z, col):
 
 @lru_cache(maxsize=32)
 def templates(grid):
-  z = tuple(map(F, validate_grid(grid)))
+  z = tuple(F(x) for x in validate_grid(grid))
   cols = [_pieces(z, c) for c in controls(z)[1:]]
   div = lcm(*(x.denominator for col in cols for x in col))
   g = max(x.denominator for x in z)

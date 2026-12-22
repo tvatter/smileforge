@@ -86,7 +86,7 @@ def run_snapshot(market, models, snapshot_id, splits=None, do_audit=True):
         rec["error"] = f"{type(exc).__name__}: {exc}"[:300]
         rec["error_class"] = type(exc).__name__
       iv = np.full(len(idx), np.nan)
-      if rec["ok"] and len(idx):
+      if fitted is not None and rec["ok"] and len(idx):
         t = prep.t.iloc[idx]
         for e in np.unique(t.e):
           m = (t.e == e).to_numpy()

@@ -128,3 +128,17 @@ ignore = [
 [tool.ruff.lint.flake8-comprehensions]
 # dict(key=value, ...) reads better than a literal for record rows.
 allow-dict-calls-with-keyword-arguments = true
+
+[tool.ty.src]
+include = ["src", "tests"]
+
+[tool.ty.environment]
+python-version = "3.11"
+
+[tool.ty.rules]
+import-not-found = "error"
+
+[tool.ty.analysis]
+# collect/ome_export.py runs under the quote-cache project's interpreter,
+# which provides these modules; they are not in this environment.
+allowed-unresolved-imports = ["ome.**", "OME.**", "training.**"]

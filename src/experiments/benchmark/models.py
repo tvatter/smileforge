@@ -11,7 +11,9 @@ never substitutes another surface.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
 
@@ -34,16 +36,23 @@ class Fitted:
   model: str
   ok: bool
   pillars: np.ndarray  # expiry times with a native smile
-  iv_pillar: object = None  # (j, k) -> IV on pillar j
-  iv_native: object = None  # (T, k) -> IV, native time interpolation, or None
+  # (j, k) -> IV on pillar j
+  iv_pillar: Callable[[int, np.ndarray], np.ndarray] | None = None
+  # (T, k) -> IV, native time interpolation, or None
+  iv_native: Callable[[float, np.ndarray], np.ndarray] | None = None
   status: dict = field(default_factory=dict)
+
+  def _pillar(self, j, k):
+    if self.iv_pillar is None:
+      raise TypeError(f"{self.model} has no pillar smiles")
+    return self.iv_pillar(j, k)
 
   def iv(self, T, k):
     k = np.asarray(k, float)
     p = self.pillars
     j = np.flatnonzero(np.isclose(p, T, rtol=0, atol=1e-12))
     if len(j):
-      return self.iv_pillar(int(j[0]), k)
+      return self._pillar(int(j[0]), k)
     if self.iv_native is not None:
       return self.iv_native(T, k)
     if not p[0] < T < p[-1]:
@@ -54,7 +63,7 @@ class Fitted:
     i = int(np.searchsorted(p, T))
     u = (T - p[i - 1]) / (p[i] - p[i - 1])
     th = [
-      p[j] * float(self.iv_pillar(j, np.zeros(1))[0]) ** 2 for j in (i - 1, i)
+      p[j] * float(self._pillar(j, np.zeros(1))[0]) ** 2 for j in (i - 1, i)
     ]
 
     def atm(th):
@@ -66,8 +75,8 @@ class Fitted:
       else (atm(th[0] + u * (th[1] - th[0])) - atm(th[0]))
       / (atm(th[1]) - atm(th[0]))
     )
-    lo = black.otm(k, p[i - 1] * self.iv_pillar(i - 1, k) ** 2)
-    hi = black.otm(k, p[i] * self.iv_pillar(i, k) ** 2)
+    lo = black.otm(k, p[i - 1] * self._pillar(i - 1, k) ** 2)
+    hi = black.otm(k, p[i] * self._pillar(i, k) ** 2)
     return np.sqrt(black.implied_w(k, (1 - a) * lo + a * hi) / T)
 
 
@@ -229,6 +238,14 @@ def _observations(prep, weighted=True):
 
 class _FVL:
   time_interp = "native"
+  name: str
+  kw: dict[str, Any]
+
+  def calibrator(self) -> Any:
+    raise NotImplementedError
+
+  def diagnostics(self, s) -> dict:
+    raise NotImplementedError
 
   def fit(self, prep):
     from fast_vollib.surface import SurfacePoints

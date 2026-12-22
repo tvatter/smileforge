@@ -196,8 +196,9 @@ def repair(grid, raw, metric, iterations=10):
       # Cholesky band of the coupled normal equations.
       HA = cho_solve_banded((metric, True), A.T).T
     else:
-      U = np.einsum("mni,nij->mnj", A.reshape(-1, n, d), transform)
-      HA = np.einsum("mnj,nij->mni", U, transform).reshape(-1, n * d)
+      # ty cannot match einsum's overloads for these operands.
+      U = np.einsum("mni,nij->mnj", A.reshape(-1, n, d), transform)  # ty: ignore[no-matching-overload]
+      HA = np.einsum("mnj,nij->mni", U, transform).reshape(-1, n * d)  # ty: ignore[no-matching-overload]
     scale = np.sqrt(np.maximum(1e-30, np.sum(A * HA, axis=1)))
     HA /= scale[:, None]
     A /= scale[:, None]

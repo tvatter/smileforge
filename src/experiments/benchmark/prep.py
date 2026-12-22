@@ -170,7 +170,7 @@ def _fill(T, F, D):
 
 @dataclass
 class Prepared:
-  market: Market
+  market: Market | None  # None for quotes given directly as IVs (from_iv)
   train: np.ndarray  # boolean over market.groups
   T: np.ndarray  # per expiry
   F: np.ndarray
@@ -276,7 +276,8 @@ def from_iv(T, k, iv, err, F=None):
   F = np.ones(len(times)) if F is None else np.asarray(F, float)
   sig = np.array(
     [
-      np.interp(0.0, *zip(*sorted(zip(k[e == j], iv[e == j]))))
+      # ty cannot match interp's overloads through the star-unpacked zip.
+      np.interp(0.0, *zip(*sorted(zip(k[e == j], iv[e == j]))))  # ty: ignore[no-matching-overload]
       for j in range(len(times))
     ]
   )

@@ -17,6 +17,8 @@ evaluated function up to the stated tolerance; passing proves nothing
 between grid points.
 """
 
+from typing import Any
+
 import numpy as np
 
 from . import black
@@ -40,7 +42,9 @@ def audit(fitted, sigma, tol=TOL):
     iv = fitted.iv(T, k)
     C[i] = black.call(k, T * np.asarray(iv) ** 2)
   avail = np.isfinite(C)
-  out = dict(points=int(C.size), unavailable=int((~avail).sum()))
+  out: dict[str, Any] = dict(
+    points=int(C.size), unavailable=int((~avail).sum())
+  )
   lower = np.maximum(1 - x, 0)
   bad = np.where(avail, np.maximum(lower - C, C - 1), -np.inf)
   out["bounds"] = _summ(bad, tol)

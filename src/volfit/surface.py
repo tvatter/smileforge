@@ -1,10 +1,12 @@
 """Natural spline evaluation and continuous-time interpolation of normalized
 calls."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from functools import lru_cache
 from itertools import pairwise
 from math import erf, isfinite, sqrt
+from typing import SupportsFloat
 
 import numpy as np
 from scipy.special import log_ndtr
@@ -58,7 +60,7 @@ def _log_time_value(k, w):
   return np.minimum(k, 0) + hi + np.log(-np.expm1(lo - hi))
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, init=False)
 class Surface:
   """Only certified parameter tuples can construct an instance.
 
@@ -66,14 +68,20 @@ class Surface:
   start at zero and end at the final knot. No extrapolation after that.
   """
 
-  times: tuple
-  parameters: tuple
-  grid: tuple = G8
+  times: tuple[float, ...]
+  parameters: tuple[tuple[float, ...], ...]
+  grid: tuple[float, ...] = G8
 
-  def __post_init__(self):
-    grid = validate_grid(self.grid)
-    times = tuple(map(float, self.times))
-    p = tuple(tuple(map(float, r)) for r in self.parameters)
+  def __init__(
+    self,
+    times: Iterable[SupportsFloat],
+    parameters: Iterable[Iterable[SupportsFloat]],
+    grid: Iterable[SupportsFloat] = G8,
+  ):
+    # Any sequences or arrays are accepted; they are stored as float tuples.
+    grid = validate_grid(grid)
+    times = tuple(map(float, times))
+    p = tuple(tuple(map(float, r)) for r in parameters)
     if (
       not times
       or len(p) != len(times)

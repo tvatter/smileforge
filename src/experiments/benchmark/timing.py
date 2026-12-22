@@ -20,6 +20,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -47,7 +48,9 @@ def _inputs(root):
 
 
 def cpu_info():
-  info = dict(python=platform.python_version(), machine=platform.machine())
+  info: dict[str, Any] = dict(
+    python=platform.python_version(), machine=platform.machine()
+  )
   try:
     with open("/proc/cpuinfo") as cpuinfo:
       info["cpu"] = next(
