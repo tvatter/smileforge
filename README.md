@@ -4,15 +4,17 @@ The smileforge package fits implied-volatility surfaces for European options. Ea
 
 ## Model
 
-Let $k=\log(K/F_T)$ and $a_i=\sigma_{\mathrm{ATF},i}\sqrt{T_i}$. Each expiry has total variance
+Let $k=\log(K/F_T)$, $a_i=\sigma_{\mathrm{ATF},i}\sqrt{T_i}$ and $z=k/a_i$. Each expiry has total variance
 
-$$w_i(k)=T_i\,\sigma_i(k)^2=a_i^2 f_i(k/a_i),\qquad f_i(0)=1.$$
+$$w_i(k)=T_i\,\sigma_i(k)^2=a_i^2 f_i(z),\qquad f_i(z)=1+\sum_r\beta_{i,r}\,\varphi_r(z).$$
 
-$f_i$ is a natural cubic spline on a grid of normalized knots shared by all expiries. Outside the knots it continues along its tangent lines. A row of parameters is `[level, skew, curv, put1, call1, ...]`:
+The templates $\varphi_r$ are fixed functions of a grid of normalized knots shared by all expiries, one per cell, and the controls $\beta$ weight them. A row of parameters is `[level, skew, curv, put1, call1, ...]`:
 
 - `level` is $a_i$.
-- `skew` and `curv` are the central finite differences at zero.
+- `skew` and `curv` are the central finite differences of $f$ at zero.
 - `put*` and `call*` are the successive outward secant slopes of the wings.
+
+So the controls set the slope of $f$ on each cell. The templates are natural cubic splines, continued along their tangent lines outside the knots, which smooth the corners; on each cell, $f$ is a cubic whose coefficients are linear in $\beta$.
 
 `controls(grid)` gives the column order. Grids `G5` and `G8` are predefined. Any custom grid also works if it increases strictly, contains zero, has at least two knots on each side, and has its two knots nearest zero placed symmetrically.
 
@@ -112,7 +114,7 @@ Everything else supports the research and is never imported by `smileforge`:
     - `collect/`: snapshot collectors (SPX from Yahoo, Deribit public API, frozen quote caches).
     - `benchmark/`: the comparison against CVI and fast-vollib, run in the same locked environment (the `bench` group).
     - `demo.py`: controlled synthetic markets; `replay.py` and `legacy_projection.py`: the regression benchmark and an earlier SLSQP projection kept for comparison.
-- `docs/`: [certificate.md](docs/certificate.md) (the obligations and the arbitrage conditions they enforce), [benchmark.md](docs/benchmark.md) (findings and the recommended configuration) and [note/certified-surfaces.tex](docs/note/certified-surfaces.tex) (a short LaTeX note with the mathematics of the method; `make note` builds the PDF, and `python -m experiments.note_figure` regenerates its figure, `docs/figures/note-smiles.pdf`).
+- `docs/`: [certificate.md](docs/certificate.md) (the obligations and the arbitrage conditions they enforce), [benchmark.md](docs/benchmark.md) (findings and the recommended configuration) and [note/certified-surfaces.tex](docs/note/certified-surfaces.tex) (a short LaTeX note with the mathematics of the method; `make note` builds the PDF, and `python -m experiments.note_figure` and `python -m experiments.note_templates` regenerate its figures, `docs/figures/note-smiles.pdf` and `docs/figures/note-templates.pdf`).
 - `data/`: `fixtures/` (regression fixtures, tracked) and `manifest.csv` (every frozen snapshot with its SHA-256, tracked). `snapshots/` and `results/` hold the snapshots and raw benchmark outputs; they stay out of git.
 
 ## Development

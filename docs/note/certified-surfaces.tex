@@ -58,8 +58,9 @@ from time zero to the last expiry. The surface is published only when the
 proof succeeds; on failure, nothing is. Floating point never enters the
 acceptance decision.
 
-Three choices make the proof cheap. Each slice is a natural cubic spline in
-normalized moneyness, continued affinely, so the butterfly condition reduces
+Three choices make the proof cheap. Each slice is a combination of natural
+cubic spline templates in normalized moneyness, continued affinely, so the
+butterfly condition reduces
 to the sign of a polynomial of degree ten on each knot cell and of a
 quadratic along each wing. Stored parameters are binary64 numbers, hence
 dyadic rationals, so the spline they define is exactly representable in
@@ -114,17 +115,20 @@ units of it. The \emph{level} $a_i$ carries the scale; the \emph{shape}
 $f_i$ is dimensionless. Unlike an anchor fixed before the fit, $a_i$ is a
 fitted parameter.
 
-\paragraph{Normalized spline} All expiries share a grid
+\paragraph{Shape} All expiries share a grid of normalized knots
 $z_0<\dots<z_n$ containing $z_\ell=0$, with at least two knots in each
 wing ($2\le\ell\le n-2$) and symmetric nearest knots,
-$z_{\ell+1}=-z_{\ell-1}=:h$. Our default has eight knots,
-$(-3.5,-2.25,-1.25,-0.5,0,0.5,1.25,2.25)$. The shape $f_i$ is the natural
-cubic spline through its knot values, with $f''(z_0)=f''(z_n)=0$, continued
-outside $[z_0,z_n]$ along its tangent lines. Since $f''$ vanishes at both
-edge knots, $f$ and $w$ are of class $C^2$ on the whole line.
+$z_{\ell+1}=-z_{\ell-1}=:h$. Any such grid is admissible.
+% TODO(grid): the default grid and its rationale (range and density).
+The shape is a fixed combination of template functions of the grid,
+\begin{equation}\label{eq:templates}
+  f(z)=1+\sum_{r=1}^n\beta_r\,\varphi_r(z),
+\end{equation}
+with one control $\beta_r$ per cell. Every template vanishes at $z=0$, so
+$f(0)=1$ whatever the controls, and a slice has $n+1$ parameters
+$(a,\beta)$, one per knot.
 
-\paragraph{Controls} With $f(z_\ell)=1$, the $n$ remaining knot values are
-free. We encode them by the secant slopes
+\paragraph{Controls} Each control acts on the secant slopes
 $S_j:=(f(z_{j+1})-f(z_j))/(z_{j+1}-z_j)$ of the $n$ cells:
 \begin{itemize}
   \item the \emph{skew} $\beta_s=(f(h)-f(-h))/(2h)$ and the
@@ -136,17 +140,48 @@ $S_j:=(f(z_{j+1})-f(z_j))/(z_{j+1}-z_j)$ of the $n$ cells:
     $\beta^{\mathrm c}_r=S_{\ell+r}$, $1\le r<n-\ell$: the outward secant
     slopes of the successive cells.
 \end{itemize}
-The map from $\beta=(\beta_s,\beta_c,\beta^{\mathrm p},\beta^{\mathrm c})
-\in\R^n$ to the knot values is linear and invertible, and a natural spline
-is linear in its knot values. Hence
-\begin{equation}\label{eq:templates}
-  f(z)=1+\sum_{r=1}^n\beta_r\,\varphi_r(z),
-\end{equation}
-where the template $\varphi_r$ is the spline of the unit control $r$. A slice
-has $n+1$ parameters $(a,\beta)$, one per knot. The outward slopes of the
-wings, $m_-:=-f'(z_0)$ and $m_+:=f'(z_n)$, are linear in $\beta$. Since
-$w'(k)=a f'(z)$, the slopes of $w$ in $k$ beyond the edge knots are
-$a\,m_\pm$.
+The template $\varphi_r$ is the shape of the unit control $r$, all other
+controls being zero (Figure~\ref{fig:templates}). At the knots it is
+simple. A wing control gives a ramp: zero at the knots inside its cell,
+rising by the width of the cell across it, constant at the knots beyond.
+The skew gives a step from $-h$ to $h$ across the two cells next to zero
+($f(\pm h)=1\pm h$ for $\beta_s=1$), and the curvature a bump at the money
+($f(\pm h)=1+h^2/2$ for $\beta_c=1$), both flat at the knots further out.
+In words, the controls set the slope of $f$ on each cell and the spline
+smooths the corners. It overshoots between knots, more so in wide cells,
+which is why positivity and the density are certified on whole cells
+rather than at knots.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{note-templates}
+\caption{The templates $\varphi_r$ of an illustrative grid,
+$(-4,-2,-1,-0.5,0,0.5,1,2,4)$, continued along their tangent lines beyond
+$\pm4$; dots mark the knot values. Left: skew and curvature. Right: the
+wing controls $r=1,2,3$, puts on the left and calls on the right.}
+\label{fig:templates}
+\end{figure}
+
+\paragraph{Construction} The templates are natural cubic splines:
+$\varphi_r$ interpolates the knot values of its unit control, with
+$\varphi_r''(z_0)=\varphi_r''(z_n)=0$, and continues outside $[z_0,z_n]$
+along its tangent lines. Since the second derivative vanishes at both edge
+knots, every template, hence $f$ and $w$, is of class $C^2$ on the whole
+line. As the map from $\beta$ to the knot values is linear and invertible,
+and a natural spline is linear in its knot values, $f$ is equivalently the
+natural cubic spline through its own knot values. On each cell, in the
+coordinate $t=(z-z_j)/(z_{j+1}-z_j)$, every template is a cubic, so $f$ is a
+cubic whose four coefficients are linear in $\beta$. The certificate works
+with these coefficients: a change of basis, solved once per grid over the
+rationals. The outward slopes of the wings, $m_-:=-f'(z_0)$ and
+$m_+:=f'(z_n)$, are linear in $\beta$ too. Since $w'(k)=a f'(z)$, the slopes
+of $w$ in $k$ beyond the edge knots are $a\,m_\pm$.
+
+\paragraph{Linearity} Given the level, the model is linear in the controls,
+which the fit exploits throughout. The Gauss--Newton problem is linear in
+$\beta$ given $a$; Gaussian priors on $\beta$ are quadratic penalties;
+refinement in time interpolates $\beta$ linearly; and all constraints of
+the repair except the density are linear in $\beta$ at fixed levels.
 
 No convexity of $w$ in $k$ is assumed: $f$ may be W-shaped, as before an
 earnings date. Only positivity, the density and the calendar order matter.
@@ -333,8 +368,9 @@ With $x_i:=(\log a_i,\beta_i)$, we minimize
   +\frac12\sum_{i<N}\bigl\lVert\beta_{i+1}-\beta_i
     \bigr\rVert^2_{\mathrm T^{-1}},
 \end{equation}
-where $\rho$ is the Huber loss (Huber 1964) with threshold $3$. The Gaussian
-prior has center $\bar x_i$ and diagonal covariance $\Sigma$, with standard
+where $\rho$ is the Huber loss (Huber 1964) with threshold $3$.
+% TODO(prior): the prior (form, center and scales) once chosen.
+The Gaussian prior has center $\bar x_i$ and diagonal covariance $\Sigma$, with standard
 deviations $0.15$ for $\log a$ and $0.5$ for each shape control. By default
 $\bar x_i$ is a flat shape, $\beta=0$, at the ATM total variance
 interpolated from the quotes; a previous surface can serve instead. The last
