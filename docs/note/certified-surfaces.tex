@@ -169,9 +169,9 @@ $c\to0$ as $x\to\infty$.
 % cited for the whole surface; for one smile perhaps only one applies) and
 % the lemma numbers of the published Gatheral and Jacquier (2014).
 In total variance, for $w>0$ of class $C^2$, this holds with no mass at zero
-if and only if (i) $d_1(k)\to-\infty$ as $k\to\infty$ and
-$d_2(k)\to+\infty$ as $k\to-\infty$, and (ii) $g(k)\ge0$ at every $k$,
-where
+if and only if (i) $g(k)\ge0$ at every $k$, and (ii)
+$d_1(k)\to-\infty$ as $k\to\infty$ and $d_2(k)\to+\infty$ as
+$k\to-\infty$, where
 \begin{equation}\label{eq:g}
   g(k):=\Bigl(1-\frac{kw'}{2w}\Bigr)^2
     -\frac{w'^2}{4}\Bigl(\frac1w+\frac14\Bigr)+\frac{w''}{2}
@@ -183,9 +183,6 @@ $az_j$ split the $k$-axis into closed intervals, the \emph{knot cells}, and
 two half-lines beyond the end knots, the \emph{wings}. This section reduces
 $w>0$, (i) and (ii) to finitely many sign tests on polynomials on each knot
 cell and wing and on the outward slopes of the wings.
-
-\paragraph{Knot cells} The knot cell $[az_j,az_{j+1}]$ is $[z_j,z_{j+1}]$
-in $z=k/a$.
 
 \begin{lemma}[Knot cells]\label{lem:cell}
 On the knot cell $[az_j,az_{j+1}]$, $w>0$ and $g\ge0$ if and only if
@@ -224,7 +221,7 @@ monotonicity in strike are linear in the coefficients (Fengler and Hin
 parameters.
 
 \paragraph{Affine wings} Beyond the end knots, the conditions are $w>0$,
-$g\ge0$ and the limit in (i) on that side, of $d_1$ on the right and of
+$g\ge0$ and the limit in (ii) on that side, of $d_1$ on the right and of
 $d_2$ on the left. The outward slopes of the wings, $m_-:=-f'(z_{-p})$ and
 $m_+:=f'(z_q)$, are linear in $\beta$; since $w'(k)=af'(z)$, the slopes of
 $w$ in $k$ are $a\,m_\pm$. Beyond $z_q$, let $v:=f(z_q)$, $m:=m_+$ and
@@ -362,15 +359,15 @@ breakpoint, which ends a cell, and \eqref{eq:order} holds. Otherwise
 $\Delta_i\to-\infty$ in that wing, so \eqref{eq:order} is also necessary.
 
 \paragraph{Short end} At fixed $k$, $w=\lambda w_1$ increases in $t$ and
-$c\to(1-x)^+$ as $t\to0$. Wing slopes in $k$ scale by $\lambda\le1$, so
-they stay in $[0,2)$ and (i) persists, as in the proof of
-Lemma~\ref{lem:wing}. For (ii), the scaling leaves $(1-kw'/2w)^2$
+$c\to(1-x)^+$ as $t\to0$. For (i), the scaling leaves $(1-kw'/2w)^2$
 unchanged, scales $w'^2/(4w)$ and $w''/2$ by $\lambda$, and $w'^2/16$ by
 $\lambda^2$. Hence $g_\lambda=A+\lambda
 B-\lambda^2C$ with $A,C\ge0$, a concave function of $\lambda$; as
 $g_0=A\ge0$ and $g_1=g\ge0$, $g_\lambda\ge0$ on $[0,1]$. Clevenger and Wan
 (2026, eq.~4.6) make the sibling observation at fixed $z$, where $g$ is
-affine and non-increasing in the level.
+affine and non-increasing in the level. For (ii), wing slopes in $k$
+scale by $\lambda\le1$, so they stay in $[0,2)$ and the limits persist, as
+in the proof of Lemma~\ref{lem:wing}.
 
 \paragraph{Blend} The convex combination \eqref{eq:blend} preserves the
 conditions on $c$ that define butterfly freeness, the absence of mass at
