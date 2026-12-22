@@ -222,43 +222,44 @@ parameters.
 
 Beyond the end knots, the limits in (ii) must hold as well. Each wing
 starts at an end knot $\hat z\in\{z_{-p},z_q\}$ and extends away from
-zero. Let
-\begin{gather*}
-  v:=f(\hat z),\qquad m:=\operatorname{sgn}(\hat z)\,f'(\hat z),\\
-  U:=2f(\hat z)-\hat zf'(\hat z)=2v-|\hat z|\,m,
-\end{gather*}
-so that $m$, linear in $\beta$, is the outward slope in $z$ ($m_-$ on the
-left wing, $m_+$ on the right) and $a\,m$ that of $w$ in $k$, and let
-\begin{equation}\label{eq:wing}
-  \begin{aligned}
-    q_2&:=4-a^2m^2,\qquad q_1:=8U-(4+2a^2v)\,m^2,\\
-    q_0&:=4U^2-(4v+a^2v^2)\,m^2.
-  \end{aligned}
-\end{equation}
+zero.
 
 \begin{lemma}[Wings]\label{lem:wing}
-A wing satisfies $w>0$, $g\ge0$ and the limit in (ii) on its side if
-and only if $v>0$, $0\le a\,m<2$, and $q_2y^2+q_1y+q_0\ge0$ for all $y\ge0$.
+Let $v:=f(\hat z)$ and $m:=\operatorname{sgn}(\hat z)\,f'(\hat z)$ be the
+value and the outward slope of a wing at its end knot ($m_-$ on the left,
+$m_+$ on the right). The wing satisfies $w>0$, $g\ge0$ and the limit in
+(ii) on its side if and only if $v>0$, $0\le a\,m<2$, $q_0\ge0$, and
+either $q_1\ge0$ or $q_1^2\le4q_2q_0$, where $q_0$, $q_1$ and $q_2$,
+given in \eqref{eq:wing}, are polynomials in $a$, $|\hat z|$, $v$ and $m$.
 \end{lemma}
 
 \begin{proof}
 On the wing, $f=v+y$ with $y:=m|z-\hat z|$, so $f'^2=m^2$, $f''=0$ and
-$2f-zf'=U+y$: \eqref{eq:Q} is the quadratic $Q=q_2y^2+q_1y+q_0$. If $m<0$,
-$f$ reaches zero at a finite strike. If $m=0$, $f=v$, and both $Q=4U^2$
-and the quadratic $4(y+U)^2$ are nonnegative. If $m>0$, $y$ covers
-$[0,\infty)$ and $f>0$ if and only if $v>0$. The limit in (ii) is that of
+$2f-zf'=U+y$ with $U:=2v-|\hat z|\,m$. Then \eqref{eq:Q} is the
+quadratic $Q=q_2y^2+q_1y+q_0$, where
+\begin{equation}\label{eq:wing}
+  \begin{aligned}
+    q_2&=4-a^2m^2,\qquad q_1=8U-(4+2a^2v)\,m^2,\\
+    q_0&=4U^2-(4v+a^2v^2)\,m^2.
+  \end{aligned}
+\end{equation}
+If $m<0$, $f$ reaches zero at a finite strike. If $m=0$, then $f=v$ and
+$Q=4U^2$, and the conditions on the $q_j$ hold. If $m>0$, $y$ covers
+$[0,\infty)$, and $f>0$ if and only if $v>0$. The limit in (ii) is that of
 $d_1$ on the right and of $d_2$ on the left. With $s=a\,m$, if $s>2$, then
 $q_2<0$ and $Q\to-\infty$; if $s=2$, the limit is finite; if $0\le s<2$,
-it is infinite, the bound of Lee (2004) made strict.
+it is infinite, the bound of Lee (2004) made strict, and $q_2>0$. A
+quadratic with $q_2>0$ is nonnegative on $y\ge0$ if and only if $q_0\ge0$
+and either its vertex lies at $y\le0$, that is $q_1\ge0$, or its
+discriminant is nonpositive, $q_1^2\le4q_2q_0$.
 \end{proof}
 
-The end-knot values $v$ and $q_0=Q(\hat z)$ are already checked on the
-outermost cell (Lemma~\ref{lem:cell}), and $a\,m<2$ gives $q_2>0$. The
-quadratic is then nonnegative for $y\ge0$ if and only if its vertex lies
-at $y\le0$ or its discriminant is nonpositive, that is $q_1\ge0$ or
-$q_1^2\le4q_2q_0$. Unlike the sign test on Bernstein coefficients, this
-check is exact. Deschâtres (2026) imposes the wing quadratic only at the edge knot,
-as $q_0\ge0$; Lemma~\ref{lem:wing} requires it on the whole half-line.
+In Proposition~\ref{prop:smile} below, $v>0$ and $q_0=Q(\hat z)\ge0$
+already follow from Lemma~\ref{lem:cell} on the outermost cell, so each
+wing adds only the slope bound and the condition on $q_1$, both exact and
+in closed form. Deschâtres (2026) imposes only $q_0\ge0$, the density
+condition at the edge knot; Lemma~\ref{lem:wing} shows that the whole wing
+also needs the condition on $q_1$.
 
 \begin{proposition}\label{prop:smile}
 The smile \eqref{eq:slice} has $w>0$ and is free of butterfly arbitrage,
