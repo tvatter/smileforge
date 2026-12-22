@@ -28,9 +28,9 @@ def refine(surface, slices=4):
 
   In each gap, ATM total variance a^2 and the shape coefficients are linear in
   time. Because a is concave in time, linear shapes alone can make an outward
-  wing slope in k bulge past a tied neighbour and fail tail order. The shape
+  wing slope in k bulge past a tied neighbor and fail tail order. The shape
   is therefore corrected so that both outward slopes in k are linear in time:
-  the least change of f on the knot range, weighted towards the centre,
+  the least change of f on the knot range, weighted towards the center,
   subject to those two linear constraints (the coefficients are template
   weights, not knot values, so they cannot be edited one by one).
 

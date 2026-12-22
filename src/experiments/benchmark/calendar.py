@@ -10,7 +10,7 @@ Two markets share the same normalized smiles (IV against k) and quotes: a
 flat-forward control (F = 1) and a sloped-forward case (F = exp(mu T)).
 Unmodified CVI is fitted to both and scored at common k. The fixed-k variant
 (all slices given one forward, which CVI uses only in this mapping) is a
-separately labelled adjustment, not the repository implementation.
+separately labeled adjustment, not the repository implementation.
 """
 
 import numpy as np

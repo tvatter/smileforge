@@ -16,7 +16,7 @@ Forward and discount, from training groups only (`prepare`):
   observation, shared by all splits), otherwise parity C - P = 1 - K/F on
   training pairs.
 - expiries without usable training pairs (held-out expiries) interpolate
-  log F and log D linearly in T between estimated neighbours (D(0) = 1).
+  log F and log D linearly in T between estimated neighbors (D(0) = 1).
 
 Mid IV inverts the out-of-the-money normalized mid. The IV error scale is the
 half-spread over vega, with the half-spread floored at half a tick. The anchor

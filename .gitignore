@@ -8,6 +8,10 @@ dist/
 .venv/
 .pytest_cache/
 .ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
 
 # Frozen snapshots and raw benchmark outputs (local only; data/manifest.csv lists the snapshots)
 data/snapshots/

@@ -4,7 +4,7 @@ Every adapter receives only training targets of a Prepared snapshot and keeps
 the native objective, constraints and diagnostics of its implementation. A
 Fitted evaluates IV at any training expiry (native) and between them: natively
 where the library interpolates in time, else by the benchmark interpolation of
-normalized calls at fixed K/F with a strike-independent weight (labelled
+normalized calls at fixed K/F with a strike-independent weight (labeled
 `time_interp="bench"`). Failures raise or return Fitted(ok=False); the runner
 never substitutes another surface.
 """
@@ -383,7 +383,7 @@ def default_models():
 
 
 def refined_models():
-  """Volfit with certified time refinement (separately labelled variant)."""
+  """Volfit with certified time refinement (separately labeled variant)."""
   return [
     Volfit("volfit-G8-r4", refine=4),
     Volfit("volfit-G8-smooth-r4", term_sd=0.15, refine=4),

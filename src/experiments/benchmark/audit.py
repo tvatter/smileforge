@@ -10,7 +10,7 @@ fixed x = K/F_T. The grid has 801 log-strikes over |k| <= kmax, with kmax
 covering 6 ATM standard deviations of the longest expiry (capped at 2.5), so
 it lands between knots and deep in the wings of every model; times are all
 pillars plus their midpoints (native interpolation where the model has one,
-benchmark interpolation otherwise, as labelled in Fitted).
+benchmark interpolation otherwise, as labeled in Fitted).
 
 This is finite-grid evidence. A violation found here is real for the
 evaluated function up to the stated tolerance; passing proves nothing

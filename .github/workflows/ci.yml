@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  # No branch filter: a stacked pull request targets the branch below it.
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UV_LOCKED: "1"
+  FORCE_COLOR: "1"
+
+jobs:
+  lint:
+    name: Lint and type check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - name: Install the locked environment
+        run: uv sync
+      - name: pre-commit (ruff, codespell, uv.lock, ty, file checks)
+        run: uv run --no-sync pre-commit run --all-files --show-diff-on-failure
+
+  test:
+    name: Test (Python ${{ matrix.python }}${{ matrix.groups == 'all' && ', all groups' || '' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13", "3.14"]
+        groups: [core]
+        include:
+          # The pinned reference stack (uv.lock on 3.12), with the benchmark
+          # dependencies, so the harness tests run too.
+          - python: "3.12"
+            groups: all
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - name: Install (core and test only)
+        if: matrix.groups == 'core'
+        run: uv sync --no-default-groups --group test
+      - name: Install (all groups)
+        if: matrix.groups == 'all'
+        run: uv sync --all-groups
+      - name: Run tests
+        run: uv run --no-sync pytest --cov --cov-report=term
+      - name: Replay matches the reference fixture
+        if: matrix.groups == 'all'
+        run: |
+          uv run --no-sync python -m experiments.replay > replay.json
+          uv run --no-sync python - <<'PY'
+          import json, math
+          ref = json.load(open("data/fixtures/replay_measured.json"))
+          new = json.load(open("replay.json"))
+          for d in (ref, new):
+              for key in ("time_ms", "python", "numpy", "scipy"):
+                  d.pop(key, None)
+          bad = []
+          def walk(a, b, path):
+              if isinstance(a, dict):
+                  if a.keys() != b.keys():
+                      bad.append(path + ": keys differ")
+                  for k in a.keys() & b.keys():
+                      walk(a[k], b[k], f"{path}/{k}")
+              elif isinstance(a, float) or isinstance(b, float):
+                  if not math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12):
+                      bad.append(f"{path}: {a} != {b}")
+              elif a != b:
+                  bad.append(f"{path}: {a} != {b}")
+          walk(ref, new, "")
+          print("\n".join(bad) or "replay matches the fixture")
+          raise SystemExit(bool(bad))
+          PY
+
+  lowest:
+    name: Test (lowest NumPy and SciPy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      UV_LOCKED: "0"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+      - name: Run the core tests with the lowest direct dependencies
+        run: uv run --python 3.11 --isolated --no-default-groups --group test --resolution lowest-direct pytest
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - name: Build sdist and wheel
+        run: uv build
+      - name: Check metadata
+        run: uvx twine check --strict dist/*
+      - name: Check wheel contents
+        run: |
+          files=$(unzip -Z1 dist/*.whl)
+          echo "$files"
+          echo "$files" | grep -qx 'volfit/py.typed'
+          echo "$files" | grep -q '^volfit-.*\.dist-info/licenses/LICENSE$'
+          if echo "$files" | grep -q '^experiments/'; then
+            echo "::error ::experiments must not ship in the wheel"; exit 1
+          fi
+      - name: Smoke test the wheel
+        run: uv run --isolated --no-project --with dist/*.whl python -c "import volfit; print(volfit.__all__)"

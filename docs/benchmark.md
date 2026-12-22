@@ -47,7 +47,7 @@ Data snapshots are listed with their SHA-256 in [`../data/manifest.csv`](../data
 |---|---|---|---|
 | volfit-G5/G7/G8 (± `-smooth`) | this repository | **continuous certificate**: exact rational check of every slice (positivity, density on each cubic cell, both affine wings) and of adjacent pairs (merged-partition gaps, tail-slope order) | normalized calls at fixed K/F, ATM-variance weight (Gatheral–Jacquier §5) |
 | volfit-`-r4` | as above + `volfit.refine` with 4 slices per gap | same certificate, also covering the inserted slices | as above, between refined slices |
-| CVI | vol-surface-cvi @401a12b, cvxpy 1.8.2, Clarabel 0.11.1 | **finite grid**: linearized butterfly on 50 points per slice (iterated), calendar on 20 points at fixed strike, positivity on the first expiry | none native; benchmark blend (as volfit), labelled |
+| CVI | vol-surface-cvi @401a12b, cvxpy 1.8.2, Clarabel 0.11.1 | **finite grid**: linearized butterfly on 50 points per slice (iterated), calendar on 20 points at fixed strike, positivity on the first expiry | none native; benchmark blend (as volfit), labeled |
 | SVI | fast-vollib @ea4f7dd, raw SVI per slice | **none** (optional soft butterfly penalty) | native, linear in w at fixed k |
 | SSVI | fast-vollib, power-law φ | **analytic sufficient condition** as implemented (θ monotone; φ bounds) | native |
 | Spline | fast-vollib tensor P-spline in w(k, T) | **none** | native |
@@ -146,7 +146,7 @@ forwards exp(μT), across 10 seeds, and scored at common k:
 | flat F | 15.3 | 143 | 70 | 0/10 |
 | sloped F, μ = 0.3 | 15.2 | 217 | 70 | 0/10 |
 | sloped F, μ = 1.0 | 49.8 | 360 | 182 | 1/10 (cvxpy error) |
-| fixed-k patch (labelled variant) | 15.3 | 143 | 70 | 0/10 |
+| fixed-k patch (labeled variant) | 15.3 | 143 | 70 | 0/10 |
 | volfit-G8 (any F) | 36.3 | 0 | 0 | 0/10 |
 
 The magnitudes are small (worst crossing below 4×10⁻⁴ in total variance). Even with flat forwards,
@@ -181,7 +181,7 @@ the spread for markets.*
 | Spline | 0.93 | 0.69 | 0.35 | 0.12 | 0.45 | 0.60 | 29.6 |
 
 Paired per-snapshot differences against volfit-G8-smooth-r4, on common support, with 95% intervals
-from a weekly block bootstrap (negative favours the other model):
+from a weekly block bootstrap (negative favors the other model):
 - Spline: −0.05 [−0.09, −0.01] overall, −0.18 in the far wings, +0.12 for 90 days to 1 year.
 - CVI: +1.22 [+1.16, +1.29] overall; −0.10 on strike blocks and −0.19 on wings.
 - G7-smooth: −0.07 on strike blocks, −0.15 on wings.
@@ -273,7 +273,7 @@ Other timing results:
   |---|---|---|---|
   | cold start | 8.9 | 5 | 12.9 |
   | numerical start only | 8.8 | 4.2 | 12.9 |
-  | prior centre only | 9.0 | 5 | 13.2 |
+  | prior center only | 9.0 | 5 | 13.2 |
   | both (`previous`) | 8.6 | 4 | 13.2 |
 
   Warm starts save at most one Newton step. Centring the prior on the previous surface is a
@@ -286,7 +286,7 @@ Other timing results:
   interior expiries were therefore biased upward by 100–500 bp in the wings, for volfit and for
   CVI under the same blend, even on smooth SSVI truth.
   - Certified refinement interpolates ATM total variance and shape in time and certifies the new
-    slices. A minimal, centre-weighted correction keeps wing slopes ordered; without it about half
+    slices. A minimal, center-weighted correction keeps wing slopes ordered; without it about half
     the gaps fail tail order.
   - With refinement, crypto expiry holdouts fall from 3.45 to 0.59 half-spreads, level with the
     spline at 0.60.

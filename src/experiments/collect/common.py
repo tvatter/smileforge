@@ -79,7 +79,7 @@ def save(df, source, underlying, stamp, root=DATA_ROOT):
   manifest = Path(root) / "manifest.csv"
   new = not manifest.exists()
   with open(manifest, "a", newline="") as f:
-    w = csv.writer(f)
+    w = csv.writer(f, lineterminator="\n")
     if new:
       w.writerow(
         ["file", "source", "underlying", "snapshot_utc", "rows", "sha256"]
