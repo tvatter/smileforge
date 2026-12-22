@@ -127,12 +127,13 @@ class Surface:
   def weight(self, t, i):
     """Strike-independent weight of expiry i at T_{i-1} < t < T_i.
 
-    Gatheral-Jacquier (2014, Section 5): blend normalized calls so that the
-    ATM total variance a^2 is linear in t, i.e. alpha matches the ATM call
-    c(theta) = erf(sqrt(theta/8)) at theta(t). Any weight increasing from 0
-    to 1 in t keeps the surface arbitrage-free; this one keeps ATM exact
-    for total variance linear in time. Equal ATM variances fall back to
-    linear time weights."""
+    Blend normalized calls as in Gatheral-Jacquier (2014, Lemma 5.1), with
+    alpha matching the ATM call c(theta) = erf(sqrt(theta/8)) at theta(t),
+    the ATM total variance a^2 linear in t. Their weight is linear in
+    sqrt(theta), which is only nearly ATM-consistent; it is the short-maturity
+    limit of this one. Any weight increasing from 0 to 1 in t keeps the
+    surface arbitrage-free. Equal ATM variances fall back to linear time
+    weights."""
     u = (t - self.times[i - 1]) / (self.times[i] - self.times[i - 1])
     lo, hi = self.parameters[i - 1][0] ** 2, self.parameters[i][0] ** 2
 

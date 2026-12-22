@@ -45,7 +45,7 @@ Data snapshots are listed with their SHA-256 in [`../data/manifest.csv`](../data
 
 | Model | Implementation | Guarantee | Time interpolation |
 |---|---|---|---|
-| volfit-G5/G7/G8 (± `-smooth`) | this repository | **continuous certificate**: exact rational check of every slice (positivity, density on each cubic cell, both affine wings) and of adjacent pairs (merged-partition gaps, tail-slope order) | normalized calls at fixed K/F, ATM-variance weight (Gatheral–Jacquier §5) |
+| volfit-G5/G7/G8 (± `-smooth`) | this repository | **continuous certificate**: exact rational check of every slice (positivity, density on each cubic cell, both affine wings) and of adjacent pairs (merged-partition gaps, tail-slope order) | normalized calls at fixed K/F, exact ATM-variance weight (after Gatheral–Jacquier Lemma 5.1) |
 | volfit-`-r4` | as above + `volfit.refine` with 4 slices per gap | same certificate, also covering the inserted slices | as above, between refined slices |
 | CVI | vol-surface-cvi @401a12b, cvxpy 1.8.2, Clarabel 0.11.1 | **finite grid**: linearized butterfly on 50 points per slice (iterated), calendar on 20 points at fixed strike, positivity on the first expiry | none native; benchmark blend (as volfit), labeled |
 | SVI | fast-vollib @ea4f7dd, raw SVI per slice | **none** (optional soft butterfly penalty) | native, linear in w at fixed k |
@@ -125,8 +125,8 @@ The certificate was checked against Gatheral–Jacquier §§2–5; details are i
   and two fail the density test with a negative density at k ≈ −0.18.
 - **Short end.** Scaling the first slice linearly in t preserves g ≥ 0, because g is concave in
   the scale.
-- **Time interpolation.** Between expiries, normalized calls are now blended with the
-  Gatheral–Jacquier ATM-variance weight. Linear-in-time weights left interpolated ATM vols about
+- **Time interpolation.** Between expiries, normalized calls are now blended as in
+  Gatheral–Jacquier Lemma 5.1, with a weight that makes ATM total variance exactly linear in time. Linear-in-time weights left interpolated ATM vols about
   90 bp low.
 - **Saturated weight.** A time within rounding of an expiry used to raise instead of pricing that
   expiry. It now uses the adjacent slice.

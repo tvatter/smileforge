@@ -71,7 +71,7 @@ Each observation enters the loss on its own.
 
 - `s.iv(T, k)`, `s.call(T, k)` and `s.otm(T, k)` accept any $0<T\le T_{\text{last}}$. `otm` returns the out-of-the-money normalized price (put for $k<0$). It is computed in log space, so it keeps full relative precision in the wings.
 - Before the first expiry, total variance scales linearly in time at fixed $k$.
-- Between expiries, the surface interpolates normalized calls at fixed $K/F_T$. The weight does not depend on the strike, and it makes ATM total variance linear in time (Gatheral–Jacquier §5). The IV accessor inverts the prices numerically.
+- Between expiries, the surface interpolates normalized calls at fixed $K/F_T$. The weight does not depend on the strike. This is the construction of Gatheral–Jacquier Lemma 5.1 (§5.3), whose weight is linear in the ATM total standard deviation and nearly ATM-consistent; ours makes ATM total variance exactly linear in time, and reduces to theirs at short maturity. The IV accessor inverts the prices numerically.
 - When expiries are far apart, that blend mixes two terminal laws and fattens the wings between them. `refine(s, slices=4)` inserts slices in each gap, with ATM total variance and shape linear in time and the outward wing slopes kept in order, and certifies the refined surface. It returns `Refined(surface, expiries, rejected)`; a gap whose slices fail the certificate keeps the plain blend and is listed in `rejected`.
 
 ## Scope of the guarantee
