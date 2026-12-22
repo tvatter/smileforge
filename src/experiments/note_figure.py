@@ -1,9 +1,9 @@
 """Figure of the method note: certified fits against bid-ask quotes.
 
-    uv run python -m experiments.note_figure [--variance] [OUT]
+    uv run python -m experiments.note_figure [--iv] [OUT]
 
-OUT defaults to docs/figures/note-smiles.pdf. The y-axis is implied
-volatility, or total variance with --variance. Every fit uses every
+OUT defaults to docs/figures/note-smiles.pdf. The y-axis is total
+variance w = T sigma^2, or implied volatility with --iv. Every fit uses every
 two-sided quote (no held-out split), on knots that cover the quoted
 moneyness. Panels:
 - a synthetic earnings smile: a 3-day expiry whose terminal law is a power-law
@@ -161,8 +161,8 @@ def build():
   return earnings(), spx, btc
 
 
-def draw(panels, out, variance=False):
-  """Implied volatility in percent, or total variance T sigma^2."""
+def draw(panels, out, variance=True):
+  """Total variance T sigma^2, or implied volatility in percent."""
 
   def y(T, iv):
     return T * np.asarray(iv) ** 2 if variance else 100 * np.asarray(iv)
@@ -248,8 +248,8 @@ def draw(panels, out, variance=False):
 
 def main(argv=None):
   argv = sys.argv[1:] if argv is None else argv
-  variance = "--variance" in argv
-  argv = [a for a in argv if a != "--variance"]
+  variance = "--iv" not in argv
+  argv = [a for a in argv if a != "--iv"]
   out = Path(argv[0]) if argv else REPO / "docs/figures/note-smiles.pdf"
   panels = build()
   e, spx, btc = panels

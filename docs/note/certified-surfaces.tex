@@ -386,16 +386,18 @@ supplied by the user.
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{note-smiles}
-\caption{Certified fits against bid-ask quotes. Left: a synthetic
+\caption{Certified fits against bid-ask quotes, in total variance
+$w=T\sigma^2$. Left: a synthetic
 earnings smile, three days to expiry: a power-law SSVI law scaled by a jump
-of $\pm8\%$, quoted with a fixed premium spread and tick, so that spreads in
-volatility widen in the wings; dashed, the truth. Bars running off the axis
+of $\pm8\%$, quoted with a fixed premium spread and tick, so that the
+spreads widen in the wings; dashed, the truth. Bars running off the axis
 have a zero bid and are not fitted. Middle: the whole SPX surface of 21
 December 2026 (54 expiries, 11{,}508 quotes), with seven expiries drawn and
 at most 40 of their quotes; Yahoo quotes are delayed and unsynchronized, and
 the bars far from their curve are stale quotes, inconsistent with their
 neighbors, which the Huber loss discounts. Right: the whole BTC surface of
-15 September 2025 (9 expiries). Knots cover the quoted moneyness, out to
+15 September 2025 (9 expiries). Curves of successive expiries never cross: there is no
+calendar arbitrage. Knots cover the quoted moneyness, out to
 $z=-24$ for SPX. The fits are inside the spread for 100\%, 98\% and 98\% of
 the quotes.}
 \label{fig:smiles}
