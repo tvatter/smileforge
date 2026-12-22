@@ -1,11 +1,11 @@
-"""Figure of the method note: the templates of an illustrative grid.
+"""Figure of the method note: the basis functions of an illustrative grid.
 
-    uv run python -m experiments.note_templates [OUT]
+    uv run python -m experiments.note_basis [OUT]
 
-OUT defaults to docs/figures/note-templates.pdf. The grid has h = 0.5 and
-doubles outward to +/-4. Each curve is the shape of one unit control,
-f(z) - 1 = phi_r(z), continued along its tangent lines beyond the edge knots;
-dots mark its values at the knots.
+OUT defaults to docs/figures/note-basis.pdf. The grid has h = 0.5 and
+doubles outward to +/-4. Each curve is the shape for one shape parameter
+set to 1, f(z) - 1 = phi_r(z), continued along its tangent lines beyond
+the edge knots; dots mark its values at the knots.
 """
 
 import sys
@@ -14,7 +14,7 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 
-from smileforge import controls
+from smileforge import parameter_names
 from smileforge.surface import basis
 
 from . import REPO
@@ -47,8 +47,8 @@ def draw(out):
   )
   z = np.linspace(-6, 6, 1201)
   phi = basis(GRID).at(z)[0]
-  at = basis(GRID).at(np.array(GRID))[0]  # template values at the knots
-  names = controls(GRID)[1:]
+  at = basis(GRID).at(np.array(GRID))[0]  # basis-function values at the knots
+  names = parameter_names(GRID)[1:]
   fig, ax = plt.subplots(
     1, 2, figsize=(3.4, 1.75), gridspec_kw=dict(wspace=0.32)
   )
@@ -90,7 +90,7 @@ def draw(out):
 
 def main(argv=None):
   argv = sys.argv[1:] if argv is None else argv
-  out = Path(argv[0]) if argv else REPO / "docs/figures/note-templates.pdf"
+  out = Path(argv[0]) if argv else REPO / "docs/figures/note-basis.pdf"
   draw(out)
   print(out)
 

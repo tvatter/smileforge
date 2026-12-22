@@ -1,4 +1,4 @@
-"""Robust direct fit in normalized smile controls, with exact final checks."""
+"""Robust direct fit in normalized smile parameters, with exact final checks."""
 
 from dataclasses import dataclass
 
@@ -40,7 +40,7 @@ def _proposal(grid, x, metric):
 
 
 def project(times, parameters, grid=G8, scale=None):
-  """Repair an existing set of controls measured in log-level and shape scales.
+  """Repair existing parameters, measured in log-level and shape scales.
 
   Returns (verified Surface, number of correction steps). No optimality claim.
   """
@@ -53,7 +53,7 @@ def project(times, parameters, grid=G8, scale=None):
     or (x[:, 0] <= 0).any()
     or not np.isfinite(x).all()
   ):
-    raise ValueError("Expected finite controls with positive levels")
+    raise ValueError("Expected finite parameters with positive levels")
   x[:, 0] = np.log(x[:, 0])
   sd = np.broadcast_to(
     [0.01] + [0.1] * (len(grid) - 1) if scale is None else scale, x.shape
@@ -102,7 +102,7 @@ def _term_step(x, h, g, weight):
 
 
 def _matched(source, grid, times):
-  """Controls of a Surface or (terms, knots) array, as [log(level), shape]."""
+  """Parameters of a Surface or (terms, knots) array, as [log(level), shape]."""
   if isinstance(source, Surface):
     if source.grid != grid or source.times != tuple(times):
       raise ValueError("Warm start requires matching maturities and grid")
@@ -114,7 +114,7 @@ def _matched(source, grid, times):
     or (x[:, 0] <= 0).any()
   ):
     raise ValueError(
-      "Expected one finite control row per maturity with positive level"
+      "Expected one finite parameter row per maturity with positive level"
     )
   x[:, 0] = np.log(x[:, 0])
   return x
@@ -134,12 +134,12 @@ def fit(
   """Fit rows [time in years, log(K/F), Black IV, one-sigma IV error].
 
   All vols are absolute decimals. The optional previous surface, with identical
-  expiries and grid, supplies the initial controls and prior center. To separate
-  the two effects pass start (numerical initialization only) or prior_center
-  (prior only) instead; each is a matched Surface or a control array. The
-  default for either is the data-based start: interpolated central total
-  variance and a flat shape. prior_sd
-  broadcasts to (terms, knots) in [log(level), skew, curv, ...] coordinates.
+  expiries and grid, supplies the initial parameters and prior center. To
+  separate the two effects pass start (numerical initialization only) or
+  prior_center (prior only) instead; each is a matched Surface or a
+  parameter array. The default for either is the data-based start:
+  interpolated central total variance and a flat shape. prior_sd broadcasts
+  to (terms, knots) in [log(level), skew, curv, ...] coordinates.
   term_sd optionally penalizes adjacent changes in shape only. It broadcasts
   to (terms-1, knots-1). Set an entry to +inf to allow an event discontinuity.
   The returned surface is always certified. A poor fit to quotes is possible.

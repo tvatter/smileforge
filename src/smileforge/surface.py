@@ -11,7 +11,7 @@ from typing import SupportsFloat
 import numpy as np
 from scipy.special import log_ndtr
 
-from .exact import G8, certify, templates, validate_grid
+from .exact import G8, basis_coefficients, certify, validate_grid
 
 _LOG_SQRT2PI = 0.5 * np.log(2 * np.pi)
 
@@ -19,7 +19,7 @@ _LOG_SQRT2PI = 0.5 * np.log(2 * np.pi)
 class Basis:
   def __init__(self, grid):
     self.z = np.asarray(grid)
-    _, _, den, rows = templates(grid)
+    _, _, den, rows = basis_coefficients(grid)
     n = len(grid) - 1
     p = np.array([[x / den for x in row] for row in rows]).reshape(n, 4, n)
     # Add a linear exterior polynomial on each side, relative to its endpoint.

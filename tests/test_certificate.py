@@ -20,12 +20,12 @@ from smileforge import (
   fit,
   refine,
 )
-from smileforge.exact import _scan, _tail, clear_cache, templates
+from smileforge.exact import _scan, _tail, basis_coefficients, clear_cache
 from smileforge.surface import _log_time_value, basis
 
 
 def replay(panel="b"):
-  return np.loadtxt(DATA / f"replay_controls_{panel}.csv", delimiter=",")
+  return np.loadtxt(DATA / f"replay_parameters_{panel}.csv", delimiter=",")
 
 
 def black(k, w):
@@ -131,7 +131,7 @@ def test_short_end_prices():
 # Numerics
 def test_float_matches_rational_spline():
   rng = np.random.default_rng(3)
-  g, ticks, div, rows = templates(G8)
+  g, ticks, div, rows = basis_coefficients(G8)
   knots = [F(t, g) for t in ticks]
   for _ in range(20):
     beta = rng.normal(size=len(G8) - 1)

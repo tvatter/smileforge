@@ -13,8 +13,8 @@ from smileforge import (
   Rejected,
   Surface,
   certify,
-  controls,
   fit,
+  parameter_names,
   project,
   refine,
 )
@@ -24,7 +24,7 @@ from smileforge.surface import basis
 
 
 def replay(panel="b"):
-  return np.loadtxt(DATA / f"replay_controls_{panel}.csv", delimiter=",")
+  return np.loadtxt(DATA / f"replay_parameters_{panel}.csv", delimiter=",")
 
 
 # Proof
@@ -123,11 +123,11 @@ def test_basis_vs_independent_scipy():
     beta = rng.normal(size=len(grid) - 1)
     z = np.array(grid)
     j = grid.index(0)
-    # Recover the slopes independently from the control definitions.
+    # Recover the slopes independently from the parameter definitions.
     s, c = beta[:2]
     h = z[j + 1]
     put, call = [], []
-    for name, b in zip(controls(grid)[3:], beta[2:]):
+    for name, b in zip(parameter_names(grid)[3:], beta[2:]):
       (put if name.startswith("put") else call).append(b)
     d = np.array(
       [-x for x in put[::-1]] + [s - h * c / 2, s + h * c / 2] + call

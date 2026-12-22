@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from smileforge import G8, Surface, controls, fit
+from smileforge import G8, Surface, fit, parameter_names
 
 
 def synthetic(kind="smooth", n=12, seed=17):
@@ -37,7 +37,7 @@ if __name__ == "__main__":
   _, quotes, _ = synthetic()
   result = fit(quotes, grid=G8, term_sd=0.15)
   s = result.surface
-  print("Per-expiry controls", controls(s.grid))
+  print("Per-expiry parameters", parameter_names(s.grid))
   print("Input IV RMSE in basis points", round(10000 * result.iv_rmse, 2))
   print("One-month IV at k = -0.10, 0 and 0.10", s.iv(1 / 12, [-0.1, 0.0, 0.1]))
   print("One-month normalized ATM call", s.call(1 / 12, 0.0))

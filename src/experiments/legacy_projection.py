@@ -10,7 +10,7 @@ from scipy.optimize import minimize
 
 Z = np.array([-3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25])
 
-# Columns are the seven shape controls. The seven secants from left to right
+# Columns are the seven shape parameters. The seven secants from left to right
 # imply f(+-h) = 1 +- h*skew + h^2*curv/2 with h = 0.5. Put slopes face outward.
 s, c, p1, c1, p2, c2, p3 = np.eye(7)
 secants = np.stack([-p3, -p2, -p1, s - 0.25 * c, s + 0.25 * c, c1, c2])
@@ -107,8 +107,8 @@ def margins(params):
 
 
 def project(target, observations=None):
-  """Weighted least change in the eight controls, jointly over expiries.
-  Illustrative scales are 1% relative for a and 0.10 for each shape control.
+  """Weighted least change in the eight parameters, jointly over expiries.
+  Illustrative scales are 1% relative for a and 0.10 for each shape parameter.
   Bounds keep the level positive and within a factor of two of its target.
   Optional observations have one row [expiry index, k, w, standard error of w]
   per quote. For quoted IV s and IV uncertainty ds, a first-order choice is
@@ -116,9 +116,9 @@ def project(target, observations=None):
   """
   target = np.asarray(target, dtype=float)
   if target.ndim != 2 or not len(target) or target.shape[1] != 8:
-    raise ValueError("Expected one row of eight controls per expiry")
+    raise ValueError("Expected one row of eight parameters per expiry")
   if not np.isfinite(target).all() or (target[:, 0] <= 0).any():
-    raise ValueError("All controls must be finite and all levels positive")
+    raise ValueError("All parameters must be finite and all levels positive")
   scale = np.full_like(target, 0.1)
   scale[:, 0] = 0.01 * target[:, 0]
 

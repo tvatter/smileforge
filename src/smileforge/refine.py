@@ -31,8 +31,8 @@ def refine(surface, slices=4):
   wing slope in k bulge past a tied neighbor and fail tail order. The shape
   is therefore corrected so that both outward slopes in k are linear in time:
   the least change of f on the knot range, weighted towards the center,
-  subject to those two linear constraints (the coefficients are template
-  weights, not knot values, so they cannot be edited one by one).
+  subject to those two linear constraints (the shape parameters are
+  basis-function weights, not knot values, so they cannot be edited one by one).
 
   The refined surface is certified as a whole. If it is rejected, each gap is
   checked on its own (its inserted slices and their adjacent pairs); a gap

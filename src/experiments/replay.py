@@ -85,7 +85,7 @@ def experiment(case, runs=20, term_sd=0.15):
 
 
 def elapsed(fn, reps=81):
-  fn()  # warm libraries and grid templates only
+  fn()  # warm libraries and grid basis coefficients only
   ms = []
   for _ in range(reps):
     clear_cache()  # time every certificate from scratch
@@ -108,7 +108,7 @@ def comparison(out, base):
 def timing():
   q = to_iv(bars())
   s = fit(q, term_sd=0.15).surface
-  p = np.loadtxt(DATA / "replay_controls_a.csv", delimiter=",")
+  p = np.loadtxt(DATA / "replay_parameters_a.csv", delimiter=",")
   dates = np.arange(1, len(p) + 1)
 
   def fast():

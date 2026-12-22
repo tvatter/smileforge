@@ -51,7 +51,8 @@ def validate_grid(grid):
   return z
 
 
-def controls(grid):
+def parameter_names(grid):
+  """Column names of a parameter row: level, then the shape parameters."""
   i = grid.index(0)
   return (
     "level",
@@ -67,7 +68,8 @@ def controls(grid):
 
 
 def _pieces(z, col):
-  # Coefficients in t=(z-z_i)/h_i, for one unit shape control.
+  # Coefficients in t=(z-z_i)/h_i of the basis function of one shape
+  # parameter (that parameter 1, the others 0).
   n = len(z)
   i = z.index(0)
   h = [r - l for l, r in pairwise(z)]
@@ -101,9 +103,14 @@ def _pieces(z, col):
 
 
 @lru_cache(maxsize=32)
-def templates(grid):
+def basis_coefficients(grid):
+  """Exact cubic coefficients of every basis function on every cell.
+
+  Returns (g, ticks, div, rows): knots are ticks/g, and rows[4*j+p][r]/div is
+  the coefficient of t^p on cell j of the basis function of shape
+  parameter r."""
   z = tuple(F(x) for x in validate_grid(grid))
-  cols = [_pieces(z, c) for c in controls(z)[1:]]
+  cols = [_pieces(z, c) for c in parameter_names(z)[1:]]
   div = lcm(*(x.denominator for col in cols for x in col))
   g = max(x.denominator for x in z)
   rows = tuple(tuple(int(x * div) for x in row) for row in zip(*cols))
@@ -279,7 +286,7 @@ def _slice(grid, row):
   level numerator and denominator, the shape denominator, the cell
   polynomials and the outward edge slopes (both scaled by that
   denominator)."""
-  g, ticks, div, mat = templates(grid)
+  g, ticks, div, mat = basis_coefficients(grid)
   a, ad = row[0].as_integer_ratio()
   bd, b = _common(row[1:])
   den = bd * div
@@ -334,10 +341,10 @@ def _slice(grid, row):
 @lru_cache(maxsize=4096)
 def _pair(grid, before, after):
   """Obligation 4 for two adjacent rows, both already proven by _slice."""
-  g, ticks, _, _ = templates(grid)
+  g, ticks, _, _ = basis_coefficients(grid)
   one, two = _slice(grid, before), _slice(grid, after)
   # Bring both rows to common denominators. All of them are powers of two
-  # (times the template divisor), so the larger one is a multiple of each.
+  # (times the basis divisor), so the larger one is a multiple of each.
   ad, den = max(one[1], two[1]), max(one[2], two[2])
 
   def common(a, d, e, pieces, slopes):
