@@ -75,7 +75,9 @@ def _loss(grid, x, idx, k, w, err, split, prior, sd, huber):
   J = np.column_stack([2 * f - z * d, H]) * (a * a / err)[:, None]
   wt = huber / np.maximum(huber, abs(u))
   Y = wt[:, None] * J
-  hess = np.add.reduceat(Y[:, :, None] * J[:, None, :], split, axis=0)
+  # One small product per expiry (quotes are sorted by expiry).
+  ends = np.r_[split[1:], len(u)]
+  hess = np.stack([Y[l:r].T @ J[l:r] for l, r in zip(split, ends)])
   hess += np.eye(x.shape[1])[None, :, :] / sd[:, :, None] ** 2
   grad = np.add.reduceat(Y * u[:, None], split, axis=0) + (x - prior) / sd**2
   return hess, grad
