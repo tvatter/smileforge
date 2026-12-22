@@ -290,6 +290,19 @@ Other timing results:
     the gaps fail tail order.
   - With refinement, crypto expiry holdouts fall from 3.45 to 0.59 half-spreads, level with the
     spline at 0.60.
+  - More slices per gap help steadily (`--models slices`, G8 with term smoothing, crypto test
+    dates; fit plus refinement time on a cluster node, not the timing protocol):
+
+    | slices | mean distance | expiry holdouts | ms |
+    |--:|--:|--:|--:|
+    | 1 | 0.54 | 0.91 | 21 |
+    | 2 | 0.45 | 0.68 | 25 |
+    | 4 | 0.41 | 0.59 | 34 |
+
+    Two slices instead of four lose 0.10 half-spreads on expiry holdouts (95% CI [0.07, 0.13],
+    weekly block bootstrap; the same on the development dates and with W10), for a fifth to a
+    quarter of the time. Four stays the default. On SPX, with dense expiries, the slice count
+    changes nothing.
   - On SPX, where expiries are dense, refinement barely matters. There the residual expiry error
     is shared by all models and includes the forward and discount interpolated for the missing
     expiry.
@@ -343,6 +356,7 @@ bench run crypto-dev --models tuning
 bench run crypto-test --models CVI-l0.01,SSVI-free,SVI-pen1-s6 --name crypto-test-tuned
 for d in synthetic crypto-test spx crypto-live; do bench run $d --models refined --name $d-refined; done
 bench run spx --models wide --name spx-wide
+for d in crypto-dev crypto-test synthetic spx; do bench run $d --models slices --name $d-slices; done
 taskset -c 2 uv run python -m experiments.benchmark timing
 taskset -c 2 uv run python -m experiments.benchmark timing --models smileforge-G8,smileforge-W10,smileforge-W10-smooth-r4 --match spx/ --name timing-wide
 bench report
