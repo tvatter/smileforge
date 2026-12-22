@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from volfit import G8, Surface, controls, fit
+from smileforge import G8, Surface, controls, fit
 
 
 def synthetic(kind="smooth", n=12, seed=17):

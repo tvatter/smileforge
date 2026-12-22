@@ -1,9 +1,9 @@
 """Section-3 reproducibility controls: one 30-day slice, three withheld strikes.
 
 T = 30/365, k = j/40 for -12 <= j <= 12; withhold j = -4, 0, 4 and train on the
-other 22 noiseless IVs with error scale 0.001. volfit uses G8, default priors,
-no previous surface and no term smoothing. Comparators get the same quotes
-(bid/ask IV = IV -/+ 0.001 for CVI).
+other 22 noiseless IVs with error scale 0.001. smileforge uses G8, default
+priors, no previous surface and no term smoothing. Comparators get the same
+quotes (bid/ask IV = IV -/+ 0.001 for CVI).
 
 - event: X_T = J exp(-b^2 T/2 + b sqrt(T) Z), b = 0.2, J in {0.9, 1.1}: average
   the Black calls with forwards 0.9 and 1.1 at strike e^k, invert at forward 1.

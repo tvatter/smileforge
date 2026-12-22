@@ -7,7 +7,7 @@ from scipy.special import ndtr
 
 from experiments.demo import synthetic
 from experiments.replay import DATA, G7, G10, bars, to_iv
-from volfit import (
+from smileforge import (
   G5,
   G8,
   Rejected,
@@ -18,9 +18,9 @@ from volfit import (
   project,
   refine,
 )
-from volfit.exact import _density, _positive, _segment, _tail
-from volfit.fit import _term_step
-from volfit.surface import basis
+from smileforge.exact import _density, _positive, _segment, _tail
+from smileforge.fit import _term_step
+from smileforge.surface import basis
 
 
 def replay(panel="b"):

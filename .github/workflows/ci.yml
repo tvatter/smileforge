@@ -121,10 +121,10 @@ jobs:
         run: |
           files=$(unzip -Z1 dist/*.whl)
           echo "$files"
-          echo "$files" | grep -qx 'volfit/py.typed'
-          echo "$files" | grep -q '^volfit-.*\.dist-info/licenses/LICENSE$'
+          echo "$files" | grep -qx 'smileforge/py.typed'
+          echo "$files" | grep -q '^smileforge-.*\.dist-info/licenses/LICENSE$'
           if echo "$files" | grep -q '^experiments/'; then
             echo "::error ::experiments must not ship in the wheel"; exit 1
           fi
       - name: Smoke test the wheel
-        run: uv run --isolated --no-project --with dist/*.whl python -c "import volfit; print(volfit.__all__)"
+        run: uv run --isolated --no-project --with dist/*.whl python -c "import smileforge; print(smileforge.__all__)"

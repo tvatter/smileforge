@@ -7,14 +7,14 @@ its guarantee are in [README.md](README.md) and
 
 ## Layout
 
-- `src/volfit/`: the method only. It depends on NumPy and SciPy and never
+- `src/smileforge/`: the method only. It depends on NumPy and SciPy and never
   imports `experiments`. It is the only package in the wheel.
 - `src/experiments/`: research support: snapshot collectors (`collect/`), the
   comparison harness (`benchmark/`), the demo and the replay benchmark.
 - `tests/`: pytest suite. `test_bench.py` needs the `bench` dependency group
   and skips without it.
 - `data/`: `fixtures/` and `manifest.csv` are tracked. `snapshots/` and
-  `results/` are not; `$VOLFIT_DATA` points elsewhere when needed (for
+  `results/` are not; `$SMILEFORGE_DATA` points elsewhere when needed (for
   example from a worktree to the main checkout's `data/`).
 
 ## Environment and commands
@@ -42,7 +42,7 @@ Add or change a dependency with `uv add` (with `--group` for a group) so that
 - **The certificate is the contract.** A `Surface` exists only if the exact
   check passed. On `Rejected`, never publish a fallback surface; do not add a
   code path that returns an uncertified one.
-- **`src/volfit/exact.py` stays exact.** It works in Python integers and
+- **`src/smileforge/exact.py` stays exact.** It works in Python integers and
   fractions; no floating point enters a decision there.
 - **Numerical changes are deliberate.** Formatting, lint and type fixes must
   not move any number: the non-timing output of `make replay` must stay

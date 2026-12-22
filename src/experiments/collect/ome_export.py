@@ -36,7 +36,7 @@ Conventions (same as `experiments.collect.deribit_public`):
   executable (one-sided, crossed or wider than 0.5 %).
 - mark, venue_iv, volume, open_interest: not in the cache, NaN.
 
-Never imported by volfit. Existing snapshot files are skipped, never
+Never imported by smileforge. Existing snapshot files are skipped, never
 overwritten.
 """
 
