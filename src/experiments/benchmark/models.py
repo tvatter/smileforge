@@ -58,8 +58,8 @@ class Fitted:
     if not p[0] < T < p[-1]:
       return np.full(k.shape, np.nan)
     # Benchmark interpolation in normalized calls at fixed K/F, with the
-    # strike-independent weight that makes ATM total variance linear in T
-    # (Gatheral-Jacquier Section 5), the same rule smileforge uses.
+    # strike-independent weight that makes ATM total variance exactly linear
+    # in T (after Gatheral-Jacquier Lemma 5.1), the same rule smileforge uses.
     i = int(np.searchsorted(p, T))
     u = (T - p[i - 1]) / (p[i] - p[i - 1])
     th = [
