@@ -13,6 +13,8 @@ from scipy.special import log_ndtr
 
 from .exact import G8, certify, templates, validate_grid
 
+_LOG_SQRT2PI = 0.5 * np.log(2 * np.pi)
+
 
 class Basis:
   def __init__(self, grid):
@@ -58,6 +60,34 @@ def _log_time_value(k, w):
   if not np.all(lo < hi):
     raise FloatingPointError("Black time value lost to cancellation")
   return np.minimum(k, 0) + hi + np.log(-np.expm1(lo - hi))
+
+
+def _invert(k, tv, lo, hi, iterations=60):
+  """Total variance in [lo, hi] whose log time value is tv.
+
+  The log time value increases in w, with derivative
+  phi(d1) / (2 sqrt(w) C(|k|, w)), and is concave in w. Newton steps from
+  the lower end therefore climb monotonically to the root, quadratically
+  near it. Steps are clipped to the bracket, which shrinks around the root;
+  that only matters at rounding level. Iteration stops once no point moves
+  by more than 1e-12 relative."""
+  x, shift = np.abs(k), np.minimum(k, 0)
+  w = lo
+  for _ in range(iterations):
+    v = np.sqrt(w)
+    value = _log_time_value(k, w)
+    under = value < tv
+    lo, hi = np.where(under, w, lo), np.where(under, hi, w)
+    with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
+      d1 = v / 2 - x / v
+      log_slope = -0.5 * d1 * d1 - np.log(2 * v) - _LOG_SQRT2PI
+      step = (value - tv) / np.exp(log_slope - (value - shift))
+    new = np.clip(np.where(np.isfinite(step), w - step, w), lo, hi)
+    done = np.all(np.abs(new - w) <= 1e-12 * w)
+    w = new
+    if done:
+      break
+  return w
 
 
 @dataclass(frozen=True, slots=True, init=False)
@@ -170,10 +200,7 @@ class Surface:
     k = np.asarray(k, dtype=float)
     lo, hi, tv = self._slice(t, k)
     if hi is not None:
-      for _ in range(52):
-        mid = 0.5 * (lo + hi)
-        under = _log_time_value(k, mid) < tv
-        lo, hi = np.where(under, mid, lo), np.where(under, hi, mid)
+      lo = _invert(k, tv, np.minimum(lo, hi), np.maximum(lo, hi))
     if not np.all(np.isfinite(lo)) or np.any(lo <= 0):
       raise FloatingPointError("Cannot represent total variance at this point")
     return np.sqrt(lo / t)
