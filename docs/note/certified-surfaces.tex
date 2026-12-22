@@ -58,15 +58,32 @@ from time zero to the last expiry. The surface is published only when the
 proof succeeds; on failure, nothing is. Floating point never enters the
 acceptance decision.
 
-Three choices make the proof cheap. Each slice is a combination of natural
-cubic spline basis functions in normalized moneyness, continued affinely, so the
-butterfly condition reduces
-to the sign of a polynomial of degree ten on each knot cell and of a
-quadratic along each wing. Stored parameters are binary64 numbers, hence
-dyadic rationals, so the spline they define is exactly representable in
-integers. Finally, the sign of a polynomial on an interval is certified by
-its Bernstein coefficients with subdivision. The interpolation in time
-preserves the guarantee and needs no further check.
+The model follows CVI in its form: each smile is a natural cubic spline in
+normalized log-moneyness with affine wings, and, as in WSVI (Clevenger and
+Wan 2026), total variance factors into a level and a dimensionless shape,
+$w=a^2f(k/a)$. The contribution is on the verification side:
+\begin{enumerate}
+  \item the butterfly condition at every strike reduces to the sign of a
+    polynomial of degree ten on each knot cell and of an exact quadratic
+    along each affine wing, and the calendar condition to cubics on a
+    merged partition and an order of tail slopes;
+  \item these signs are decided exactly on whole intervals: stored binary64
+    parameters are dyadic rationals, so the spline they define is exactly
+    representable in integers, and Bernstein coefficients with subdivision
+    (Lane and Riesenfeld 1981; Farouki 2012) return a proof, a violation
+    with a witness strike, or an inconclusive test;
+  \item the fit only proposes, in the propose-then-verify pattern of
+    verified computation (Rump 2010; Peyrl and Parrilo 2008), so it is free
+    to be fast and heuristic;
+  \item the wing quadratic shows where finite-point methods leave
+    violations: just beyond their outermost check.
+\end{enumerate}
+To our knowledge, earlier work enforces the conditions at finitely many
+points, linearizes them, or guarantees them by construction in price or
+density space (Fengler 2009; Fengler and Hin 2015; Monteiro, Tütüncü and
+Vicente 2008); we are not aware of an exact certificate for a fitted
+implied-variance surface. The interpolation in time preserves the guarantee
+and needs no further check.
 
 \paragraph{Notation and setting} We price European options under
 deterministic discounting $D_T$, proportional carry and a positive forward
@@ -77,32 +94,6 @@ variable. There are $N$ expiries $T_1<\dots<T_N$.
 Writing $d_{1,2}(k):=-k/\sqrt{w}\pm\sqrt{w}/2$, the normalized call is the
 Black price $c=\Phi(d_1)-x\,\Phi(d_2)$.
 
-\section{Static Arbitrage in Total Variance}
-
-The surface is free of static arbitrage (Carr and Madan 2005; Roper 2010,
-Theorems~2.1 and~2.9) if
-\begin{itemize}
-  \item for every $T$, $x\mapsto c(T,x)$ is convex, with slope in $[-1,0]$,
-    $(1-x)^+\le c\le1$ and $c\to0$ as $x\to\infty$ (no butterfly
-    arbitrage);
-  \item for every $x$, $T\mapsto c(T,x)$ is nondecreasing (no calendar
-    arbitrage).
-\end{itemize}
-Proportional carry is what lets the second condition be stated at fixed
-$K/F_T$ (Fengler 2009, Proposition~2.1). Since the Black price increases with
-$w$ at fixed $k$, the calendar condition is then $\partial_Tw(k,T)\ge0$ at
-every $k$ (Gatheral and Jacquier 2014, Lemma~2.1). For a slice with $w>0$ of class $C^2$, the butterfly condition
-holds if and only if $d_1(k)\to-\infty$ as $k\to\infty$ and $g\ge0$, where
-\begin{equation}\label{eq:g}
-  g(k):=\Bigl(1-\frac{kw'}{2w}\Bigr)^2
-    -\frac{w'^2}{4}\Bigl(\frac1w+\frac14\Bigr)+\frac{w''}{2}
-\end{equation}
-is, up to the positive factor $e^{-d_2^2/2}/\sqrt{2\pi w}$, the
-risk-neutral density of $k$ (Gatheral and Jacquier 2014, Lemma~2.2). We also
-require $d_2(k)\to+\infty$ as $k\to-\infty$, so that there is no mass at
-zero. Static arbitrage does not demand this, but for the affine wings of
-Lemma~\ref{lem:wing} it only excludes a left-wing slope of exactly 2.
-
 \section{Level, Skew, Curvature, Wings}
 
 A smile, the total variance at one expiry, is written as
@@ -112,7 +103,7 @@ A smile, the total variance at one expiry, is written as
 where $a=\sqrt{w(0)}=\sigma_{\mathrm{ATF}}\sqrt{T}$ is the
 at-the-forward total standard deviation and $z:=k/a$ is the moneyness in
 units of it. The \emph{level} $a$ carries the scale of the total variance;
-the \emph{shape} $f$ is a dimensionless function 
+the \emph{shape} $f$ is a dimensionless function
 % TODO(grid): the default grid and its rationale (range and density).
 written
 \begin{equation}\label{eq:basis}
@@ -142,7 +133,15 @@ Each basis function vanishes at zero, so $f(0)=1$. Skew and curvature are
 the mean and the scaled difference of the slopes of the two cells next to
 the money; each wing parameter is the outward slope of one outer cell.
 Together with $a$, these $n:=p+q$ shape parameters, one per knot other than
-zero, fully characterize the smile.
+zero, fully characterize the smile. Where the kind does not matter, we
+write them $\beta_1,\dots,\beta_n$, with basis functions
+$\varphi_1,\dots,\varphi_n$.
+
+Natural splines on a fixed grid, continued along their tangents, form a
+vector space, so $f$ is itself one such spline, the one through its knot
+values: of class $C^2$ on the whole line, cubic on each cell and affine
+beyond the end knots, with coefficients linear in $\beta$. No convexity in
+$k$ is assumed: $f$ may be W-shaped, as before an earnings date.
 
 \begin{figure}[t]
 \centering
@@ -154,33 +153,33 @@ left and calls on the right.}
 \label{fig:basis}
 \end{figure}
 
-\paragraph{Construction} Natural cubic splines on a fixed grid, with zero
-second derivative at the end knots and tangent continuation, form a vector space: a
-linear combination of them is again such a spline. The map from the knot
-values to the shape parameters is linear and invertible, so $f$ is a single
-natural spline, the one through its knot values, and \eqref{eq:basis}
-writes it in the basis $\{\varphi_s,\varphi_c,\varphi^\pm_r\}$. Where the kind
-does not matter, we list the basis functions and shape parameters in any
-order as $\varphi_1,\dots,\varphi_n$ and $\beta_1,\dots,\beta_n$. Since the second
-derivative vanishes at both edge knots, $f$ and $w$ are of class $C^2$ on
-the whole line. On each cell, in the coordinate
-$t=(z-z_j)/(z_{j+1}-z_j)$, every basis function is a cubic, so $f$ is a
-cubic whose four coefficients are linear in $\beta$. The certificate works
-with these coefficients: a change of basis, solved once per grid over the
-rationals. The outward slopes of the wings, $m_-:=-f'(z_{-p})$ and
-$m_+:=f'(z_q)$, are linear in $\beta$ too. Since $w'(k)=a f'(z)$, the slopes
-of $w$ in $k$ beyond the edge knots are $a\,m_\pm$.
-
-\paragraph{Linearity} Given the level, the model is linear in the shape parameters,
-which the fit exploits throughout. The Gauss--Newton problem is linear in
-$\beta$ given $a$; Gaussian priors on $\beta$ are quadratic penalties;
-refinement in time interpolates $\beta$ linearly; and all constraints of
-the repair except the density are linear in $\beta$ at fixed levels.
-No convexity of $w$ in $k$ is assumed: $f$ may be W-shaped, as before an
-earnings date. Only positivity, the density and the calendar order matter.
-
 \section{Arbitrage-Free Smiles and Surfaces}
 
+A surface is free of static arbitrage (Carr and Madan 2005; Roper 2010,
+Theorems~2.1 and~2.9) if
+\begin{itemize}
+  \item for every $T$, $x\mapsto c(T,x)$ is convex, with slope in $[-1,0]$,
+    $(1-x)^+\le c\le1$ and $c\to0$ as $x\to\infty$ (no butterfly
+    arbitrage);
+  \item for every $x$, $T\mapsto c(T,x)$ is nondecreasing (no calendar
+    arbitrage).
+\end{itemize}
+% TODO(lit): check the theorem numbers of Roper (2010) and the lemma
+% numbers of the published Gatheral and Jacquier (2014).
+These conditions are classical; this section reduces them, for the spline
+above, to finitely many polynomial signs. The reductions are elementary.
+
+\paragraph{Smiles} For a smile with $w>0$ of class $C^2$, the butterfly
+condition holds if and only if $d_1(k)\to-\infty$ as $k\to\infty$ and
+$g\ge0$, where
+\begin{equation}\label{eq:g}
+  g(k):=\Bigl(1-\frac{kw'}{2w}\Bigr)^2
+    -\frac{w'^2}{4}\Bigl(\frac1w+\frac14\Bigr)+\frac{w''}{2}
+\end{equation}
+is, up to the positive factor $e^{-d_2^2/2}/\sqrt{2\pi w}$, the
+risk-neutral density of $k$ (Gatheral and Jacquier 2014, Lemma~2.2). We also
+require $d_2(k)\to+\infty$ as $k\to-\infty$, so that there is no mass at
+zero; for affine wings this only excludes a left-wing slope of exactly 2.
 Substituting $w=a^2f(z)$, $w'=af'(z)$ and $w''=f''(z)$ in \eqref{eq:g} and
 multiplying by $16f^2>0$ gives
 \begin{equation}\label{eq:Q}
@@ -191,7 +190,10 @@ the cell coordinate $t=(z-z_j)/(z_{j+1}-z_j)$, so $2f-zf'$ is cubic and $Q$
 is a polynomial of degree at most ten in $t$, the degree being reached by
 $f^2f'^2$.
 
-\paragraph{Affine wings} Beyond $z_q$, let $v:=f(z_q)$, $m:=m_+$ and
+\paragraph{Affine wings} The outward slopes of the wings,
+$m_-:=-f'(z_{-p})$ and $m_+:=f'(z_q)$, are linear in $\beta$; since
+$w'(k)=af'(z)$, the slopes of $w$ in $k$ beyond the end knots are
+$a\,m_\pm$. Beyond $z_q$, let $v:=f(z_q)$, $m:=m_+$ and
 $y:=m(z-z_q)\ge0$. Then $f=v+y$, $f'=m$, $f''=0$ and $2f-zf'=U+y$ with
 $U:=2v-z_qm$, so that \eqref{eq:Q} is exactly a quadratic in $y$,
 \begin{equation}\label{eq:wing}
@@ -201,8 +203,9 @@ $U:=2v-z_qm$, so that \eqref{eq:Q} is exactly a quadratic in $y$,
     q_0&=4U^2-(4v+a^2v^2)\,m^2.
   \end{aligned}
 \end{equation}
-The left wing is identical with $z_q$ replaced by $|z_{-p}|$, $v$ by $f(z_{-p})$
-and $m$ by $m_-$.
+The left wing is identical with $z_q$ replaced by $|z_{-p}|$, $v$ by
+$f(z_{-p})$ and $m$ by $m_-$. CVI imposes this quadratic at its edge knot
+(Deschâtres 2026); here it holds on the whole half-line.
 
 \begin{lemma}[Wings]\label{lem:wing}
 Let $v>0$ and $Q(z_q)=q_0\ge0$. The affine right wing satisfies $w>0$,
@@ -220,14 +223,18 @@ $q_2>0$, the minimum of $Q$ over $y\ge0$ is $q_0\ge0$ when $q_1\ge0$, and
 $q_0-q_1^2/(4q_2)$ otherwise.
 \end{proof}
 
-\paragraph{From smiles to a surface} A surface is a set of smiles
+\paragraph{Surfaces} A surface is a set of smiles
 $w_i(k)=a_i^2f_i(k/a_i)$, one per expiry $T_i$, $i=1,\dots,N$, with
 parameters $(a_i,\beta_i)$ on one shared grid, joined in time as described
 in the section on interpolation below. Sharing the grid shares the basis,
 so the $\beta_i$ of different expiries are coordinates in the same
 functions: the fit can penalize $\beta_{i+1}-\beta_i$, and refinement can
 interpolate them linearly. We write $m_{\pm,i}$ for the outward slopes of
-$f_i$.
+$f_i$. Proportional carry lets the calendar condition be stated at fixed
+$K/F_T$ (Fengler 2009, Proposition~2.1). Since the Black price increases
+with $w$ at fixed $k$, it is then $\partial_Tw(k,T)\ge0$ at every $k$
+(Gatheral and Jacquier 2014, Lemma~2.1); at the expiries,
+$w_{i+1}\ge w_i$.
 
 \paragraph{Calendar} The breakpoints of $w_i$ in $k$ are $a_iz_j$. On each
 cell of the merged partition $\{a_iz_j\}\cup\{a_{i+1}z_j\}$, both slices are
@@ -245,7 +252,7 @@ Condition \eqref{eq:order} is also necessary, since otherwise $\Delta_i\to
 
 \paragraph{Exact arithmetic} Every binary64 number is a dyadic rational
 $p/2^e$. The basis functions of a grid are solved once over the
-rationals. After clearing common denominators, the coefficients of $f$ on
+rationals, as cubic coefficients on each cell. After clearing common denominators, the coefficients of $f$ on
 each cell, of $Q$, of the gaps $\Delta_i$ and of the wing quadratics
 \eqref{eq:wing} are integers times known positive factors, and every test
 below runs in Python's arbitrary-precision integers. The certificate is thus
@@ -303,7 +310,9 @@ Lemma~\ref{lem:wing} on $m$ persist. For the density, the scaling leaves
 $(1-kw'/2w)^2$ unchanged, scales $w'^2/(4w)$ and $w''/2$ by $\lambda$, and
 $w'^2/16$ by $\lambda^2$. Hence $g_\lambda=A+\lambda B-\lambda^2C$ with
 $A,C\ge0$, a concave function of $\lambda$; as $g_0=A\ge0$ and $g_1=g\ge0$,
-$g_\lambda\ge0$ on $[0,1]$.
+$g_\lambda\ge0$ on $[0,1]$. This is an elementary observation; Clevenger
+and Wan (2026, eq.~4.6) make the sibling one at fixed $z$, where $g$ is
+affine and non-increasing in the level.
 
 \paragraph{Between expiries} For $T_i<t<T_{i+1}$ we blend normalized calls
 at fixed $x$ with a weight that does not depend on the strike,
@@ -425,7 +434,8 @@ once it has. The constraints $\gamma$, evaluated in floating point, are:
 The repair stops when no row is active, after at most ten steps. It carries
 no convergence or optimality claim: its output counts only if it passes the
 certificate. The same repair, with a diagonal metric, projects parameters
-supplied by the user.
+supplied by the user. It repairs the fitted parameters, not the quotes, unlike
+the repair of arbitrage in traded prices of Cohen, Reisinger and Wang (2020).
 
 \section{Numerical Evidence}
 
@@ -507,7 +517,8 @@ of July 2025 the negative densities sat at the outer knots $z=\pm6$, three
 quarters of them beyond the quoted strikes. Some lay between the last of the
 50 interior check points and the knot; most lay just beyond it. The method's
 edge constraint is the point condition $q_0\ge0$ of \eqref{eq:wing} at the
-knot, and the wing beyond is argued asymptotically. When that constraint
+knot, and the wing beyond is argued to follow when the knots are far enough
+out. When that constraint
 binds and $q_1<0$, Lemma~\ref{lem:wing} shows that the density turns
 negative just past the knot, which is what we observe. Calendar order failed
 on 22\% of CVI surfaces, by at most $2\times10^{-5}$. No surface of ours failed
@@ -548,9 +559,19 @@ of outer knots from the quoted moneyness range and discrete dividends.
   A note on sufficient conditions for no arbitrage\\
   \emph{Finance Research Letters} 2(3), pages 125--130
 
+\bibitem{wsvi} Clevenger and Wan, 2026\\
+  WSVI: a dimensionless shape family for implied volatility and its static
+  no-arbitrage structure\\
+  Preprint, arXiv:2608.22620
+% TODO(lit): first names and initials of Clevenger and Wan.
+
+\bibitem{crw} Cohen S, Reisinger C and Wang S, 2020\\
+  Detecting and repairing arbitrage in traded option prices\\
+  \emph{Applied Mathematical Finance} 27(5), pages 345--373
+
 \bibitem{cvi} Deschâtres F, 2026\\
   Convex volatility interpolation\\
-  \emph{Risk}, February
+  \emph{Risk}, Cutting Edge, February; SSRN 4831218
 
 \bibitem{farouki} Farouki R, 2012\\
   The Bernstein polynomial basis: a centennial retrospective\\
@@ -559,6 +580,11 @@ of outer knots from the quoted moneyness range and discrete dividends.
 \bibitem{fengler} Fengler M, 2009\\
   Arbitrage-free smoothing of the implied volatility surface\\
   \emph{Quantitative Finance} 9(4), pages 417--428
+
+\bibitem{fh} Fengler M and Hin L-Y, 2015\\
+  Semi-nonparametric estimation of the call-option price surface under
+  strike and time-to-expiry no-arbitrage constraints\\
+  \emph{Journal of Econometrics} 184(2), pages 242--261
 
 \bibitem{svi} Gatheral J, 2004\\
   A parsimonious arbitrage-free implied volatility parameterization with
@@ -573,6 +599,10 @@ of outer knots from the quoted moneyness range and discrete dividends.
   Robust estimation of a location parameter\\
   \emph{Annals of Mathematical Statistics} 35(1), pages 73--101
 
+\bibitem{lr} Lane J and Riesenfeld R, 1981\\
+  Bounds on a polynomial\\
+  \emph{BIT} 21(1), pages 112--117
+
 \bibitem{lh} Lawson C and Hanson R, 1974\\
   \emph{Solving Least Squares Problems}\\
   Prentice-Hall, Englewood Cliffs; reprinted by SIAM, 1995
@@ -581,9 +611,22 @@ of outer knots from the quoted moneyness range and discrete dividends.
   The moment formula for implied volatility at extreme strikes\\
   \emph{Mathematical Finance} 14(3), pages 469--480
 
+\bibitem{mtv} Monteiro A, Tütüncü R and Vicente L, 2008\\
+  Recovering risk-neutral probability density functions from options
+  prices using cubic splines and ensuring nonnegativity\\
+  \emph{European Journal of Operational Research} 187(2), pages 525--542
+
+\bibitem{pp} Peyrl H and Parrilo P, 2008\\
+  Computing sum of squares decompositions with rational coefficients\\
+  \emph{Theoretical Computer Science} 409(2), pages 269--281
+
 \bibitem{roper} Roper M, 2010\\
   Arbitrage free implied volatility surfaces\\
   Preprint, School of Mathematics and Statistics, University of Sydney
+
+\bibitem{rump} Rump S, 2010\\
+  Verification methods: rigorous results using floating-point arithmetic\\
+  \emph{Acta Numerica} 19, pages 287--449
 
 \end{thebibliography}
 
