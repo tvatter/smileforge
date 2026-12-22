@@ -230,6 +230,17 @@ $q_2>0$, the minimum of $Q$ over $y\ge0$ is $q_0\ge0$ when $q_1\ge0$, and
 $q_0-q_1^2/(4q_2)$ otherwise.
 \end{proof}
 
+\paragraph{Sign tests} Each condition above, and the calendar condition
+below, is now the sign of a polynomial on an interval. Write a polynomial
+of degree $d$ on $[0,1]$ in the Bernstein basis,
+$p(t)=\sum_{j=0}^db_j\binom dj t^j(1-t)^{d-j}$ (Farouki 2012). If every
+$b_j\ge0$ then $p\ge0$ on the whole interval, and the end coefficients are
+values, $b_0=p(0)$ and $b_d=p(1)$. The test is sufficient only, but
+splitting the interval by de Casteljau's algorithm sharpens it: the child
+coefficients converge to the values of $p$ (Lane and Riesenfeld 1981). The
+repair enforces these coefficients without splitting; the certificate
+decides them with splitting.
+
 \section{From Smiles to Surface}
 
 \paragraph{Nodes} A surface is a sequence of smiles, its \emph{nodes}, on
@@ -428,16 +439,13 @@ proved with its own common denominators, so a proof depends only on the
 numbers it concerns and is reused when they recur, as the fitted slices do
 once nodes are inserted between them.
 
-\paragraph{Bernstein test} Write a polynomial of degree $d$ on $[0,1]$ in
-the Bernstein basis, $p(t)=\sum_{j=0}^db_j\binom dj t^j(1-t)^{d-j}$ (Farouki
-2012). If every $b_j\ge0$ then $p\ge0$, and the end coefficients are values,
-$b_0=p(0)$ and $b_d=p(1)$. The test accepts when all coefficients are
-nonnegative, returns an exact \emph{witness} when an end coefficient is
-negative, and otherwise splits the interval in half by de Casteljau's
-algorithm, whose child coefficients converge to the polynomial values. Child
-coefficients are scaled by $2^d$ to stay integer. After nine levels (cells of
-width $2^{-9}$) without a decision, the test is \emph{inconclusive}. For
-strict positivity, ``nonnegative'' becomes ``positive''.
+\paragraph{Subdivision} On each interval, mapped to $[0,1]$, the
+certificate computes the Bernstein coefficients exactly. It accepts when all
+are nonnegative, returns an exact \emph{witness} when an end coefficient is
+negative, and otherwise splits the interval in half. Child coefficients are
+scaled by $2^d$ to stay integer. After nine levels (cells of width $2^{-9}$)
+without a decision, the test is \emph{inconclusive}. For strict positivity,
+``nonnegative'' becomes ``positive''.
 
 \begin{table}[t]
 \centering\small
