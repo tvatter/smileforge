@@ -142,3 +142,19 @@ import-not-found = "error"
 # collect/ome_export.py runs under the quote-cache project's interpreter,
 # which provides these modules; they are not in this environment.
 allowed-unresolved-imports = ["ome.**", "OME.**", "training.**"]
+
+[tool.pytest.ini_options]
+minversion = "8.3"
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
+xfail_strict = true
+filterwarnings = ["error"]
+
+[tool.coverage.run]
+source = ["volfit"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_also = ["if __name__ == .__main__.:"]
