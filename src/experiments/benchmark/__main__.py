@@ -106,12 +106,15 @@ def main(argv=None):
   out.mkdir(parents=True, exist_ok=True)
 
   if a.cmd == "controls":
+    from smileforge import G8
+
     from . import controls
-    from .models import CVI, SSVI, SVI, Smileforge, Spline
+    from .models import CVI, SSVI, SVI, Smileforge, Spline, legacy
 
     res = controls.run(
       [
-        Smileforge("smileforge-G8"),
+        Smileforge("smileforge"),
+        legacy("smileforge-G8", G8),
         CVI(),
         SVI(),
         SVI("SVI-pen1", butterfly_penalty=1.0),

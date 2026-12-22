@@ -17,6 +17,7 @@ from smileforge import (
   Surface,
   Violation,
   certify,
+  coverage_grid,
   fit,
 )
 from smileforge.exact import _scan, _tail, basis_coefficients, clear_cache
@@ -93,7 +94,7 @@ def test_lee_boundary():
 def test_surface_refuses_both():
   for rows in (replay("a"), replay("d")):
     with pytest.raises(Rejected):
-      Surface(range(1, len(rows) + 1), rows)
+      Surface(range(1, len(rows) + 1), rows, G8)
 
 
 # Short end
@@ -102,22 +103,22 @@ def test_linear_scaling_keeps_density():
   # lambda, so g >= 0 at lambda = 0 and 1 implies it on [0, 1].
   k = np.linspace(-1.5, 1.5, 3001)
   _, q, _ = synthetic("event")
-  for rows in (
-    replay("b"),
-    fit(to_iv(bars()), term_sd=0.15).surface.parameters,
-    fit(q).surface.parameters,
+  fits = [fit(to_iv(bars())).surface, fit(q).surface]
+  for grid, rows in (
+    (G8, replay("b")),
+    *((s.grid, s.parameters) for s in fits),
   ):
-    certify(G8, rows)
+    certify(grid, rows)
     for lam in (1e-4, 0.01, 0.3, 0.7, 1.0):
       a, *b = rows[0]
-      f, d, dd = basis(G8).at(k / a, second=True)
+      f, d, dd = basis(grid).at(k / a, second=True)
       w, w1, w2 = lam * a * a * (1 + f @ b), lam * a * (d @ b), lam * (dd @ b)
       g = (1 - k * w1 / (2 * w)) ** 2 - w1**2 / 4 * (1 / w + 1 / 4) + w2 / 2
       assert g.min() >= -1e-12
 
 
 def test_short_end_prices():
-  s = Surface(range(1, 12), replay("b"))
+  s = Surface(range(1, 12), replay("b"), G8)
   x = np.linspace(0.6, 1.6, 2001)
   prev = np.maximum(1 - x, 0)
   for t in np.linspace(0.01, 1.0, 25):
@@ -203,7 +204,7 @@ def test_times_next_to_an_expiry():
 
 def test_far_wings_stay_in_bounds():
   # Log-space time values keep far wings finite, positive and below bounds.
-  s = Surface((0.01,), [[0.01] + [0.0] * 7])
+  s = Surface((0.01,), [[0.01] + [0.0] * 7], G8)
   for k in (-5.0, -1.0, 1.0, 5.0):
     c = s.call(0.01, k)
     assert np.isfinite(c)
@@ -221,7 +222,7 @@ def test_start_and_prior_separate():
   cold = fit(q, term_sd=0.15).surface
   init = fit(q, start=r.surface, term_sd=0.15).surface
   assert init.parameters != both.parameters
-  assert certify(G8, init.parameters)
+  assert certify(init.grid, init.parameters)
   assert cold.parameters == r.surface.parameters
   with pytest.raises(ValueError, match="not both"):
     fit(q, previous=r.surface, start=r.surface)
@@ -230,12 +231,12 @@ def test_start_and_prior_separate():
 def test_unsmoothed_event_keeps_calendar():
   _, q, _ = synthetic("event")
   n = len(np.unique(q[:, 0]))
-  ts = np.full((n - 1, len(G8) - 1), 0.15)
+  ts = np.full((n - 1, len(coverage_grid(q)) - 1), 0.15)
   ts[n // 2] = np.inf
   s = fit(q, term_sd=ts).surface
-  assert certify(G8, s.parameters)
+  assert certify(s.grid, s.parameters)
   a = fit(q, term_sd=np.inf).surface
-  b = fit(q).surface
+  b = fit(q, term_sd=None).surface
   np.testing.assert_allclose(
     np.array(a.parameters), np.array(b.parameters), atol=1e-9
   )
@@ -302,16 +303,16 @@ def test_cached_failures_name_their_position():
 
 def test_cached_and_fresh_agree():
   _, q, _ = synthetic("event")
-  s = fit(q, term_sd=0.15).surface  # refined by default
+  s = fit(q).surface  # refined by default
   p = np.array(s.parameters)
   tiny = p.copy()
   tiny[::7, 3] += 1e-300  # huge per-row denominators
   for rows in (p[::5], p[3:20], p[::-1], p, tiny, np.r_[p[:9], p[4:]]):
-    certify(G8, p)  # warm the cache with every row and pair of p
-    warm = outcome(rows)
+    certify(s.grid, p)  # warm the cache with every row and pair of p
+    warm = outcome(rows, s.grid)
     clear_cache()
-    assert outcome(rows) == warm
-  assert outcome(tiny) is True
+    assert outcome(rows, s.grid) == warm
+  assert outcome(tiny, s.grid) is True
 
 
 # Inversion between expiries

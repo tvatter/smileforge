@@ -7,9 +7,10 @@ pd = pytest.importorskip("pandas", reason="benchmark group not installed")
 pytest.importorskip("cvi", reason="benchmark group not installed")
 
 from experiments.benchmark import audit, black, controls, splits  # noqa: E402
-from experiments.benchmark.models import Fitted, Smileforge  # noqa: E402
+from experiments.benchmark.models import Fitted, Smileforge, legacy  # noqa: E402
 from experiments.benchmark.prep import build_market, prepare  # noqa: E402
 from experiments.benchmark.synthetic import Truth, market, ssvi_w  # noqa: E402
+from smileforge import G8  # noqa: E402
 
 
 def usd_market(D=0.98, F=102.0, S=100.0, seed=0, n=6):
@@ -159,7 +160,7 @@ def test_audit_flags_known_arbitrage():
 
 
 def test_controls_reproduce_reference():
-  res = controls.run([Smileforge("smileforge-G8")])
+  res = controls.run([legacy("smileforge-G8", G8)])
   np.testing.assert_allclose(
     res["event"]["truth"], [0.40080064, 0.44582122, 0.38303962], atol=5e-9
   )
@@ -190,7 +191,7 @@ def test_refinement_is_certified_and_reduces_blend_bias():
   mk = build_market(df, truth=tr)
   g = mk.groups
   prep = prepare(mk, np.ones(len(g), bool))
-  plain, fine = Smileforge().fit(prep), Smileforge(refine=4).fit(prep)
+  plain, fine = Smileforge(refine=0).fit(prep), Smileforge(refine=4).fit(prep)
   s = plain.status["surface"]
   assert fine.status["refine_rejected"] == 0
   k = np.linspace(-0.4, 0.4, 41)

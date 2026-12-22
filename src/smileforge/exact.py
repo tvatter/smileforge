@@ -15,8 +15,13 @@ from itertools import pairwise
 from math import comb, isfinite, lcm
 from operator import mul
 
-G8 = (-3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25)
+# Named fixed grids, as used in the benchmark. fit's default instead builds
+# a grid from the quotes (smileforge.fit.coverage_grid).
 G5 = (-1.25, -0.5, 0.0, 0.5, 1.25)
+G7 = (-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0)
+G8 = (-3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25)
+W10 = (-6.0, -3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25, 3.5)
+GRIDS = {"G5": G5, "G7": G7, "G8": G8, "W10": W10}
 
 
 class Rejected(ValueError):

@@ -87,46 +87,47 @@ def _train(prep, min_per_expiry=5):
 
 
 class Smileforge:
+  """smileforge.fit on the training quotes. Without grid, fit's default:
+  the grid of a warm start, else the coverage grid of the training quotes.
+  fit_kw go to fit; a scalar prior_sd is the shape scale (the level keeps
+  0.15). Refinement is applied separately (refine slices), so that it is
+  timed and counted apart."""
+
   family, guarantee, time_interp = (
     "smileforge",
     "continuous certificate",
     "native",
   )
 
-  def __init__(
-    self,
-    name="smileforge-G8",
-    grid=None,
-    term_sd=None,
-    prior_sd=None,
-    max_steps=6,
-    refine=0,
-  ):
-    from smileforge import G8
-
-    self.name, self.grid = name, G8 if grid is None else tuple(grid)
-    self.term_sd, self.prior_sd, self.max_steps = term_sd, prior_sd, max_steps
-    self.refine = refine
+  def __init__(self, name="smileforge", grid=None, refine=4, **fit_kw):
+    self.name, self.refine, self.fit_kw = name, refine, fit_kw
+    self.grid = None if grid is None else tuple(grid)
 
   def fit(self, prep, start=None, prior_center=None, previous=None):
     from smileforge import fit
 
     t = _train(prep, 1)
     rows = np.c_[t["T"], t.k, t.mid_iv, t.err]
+    kw = dict(self.fit_kw)
+    sd = kw.get("prior_sd")
+    if sd is not None and np.ndim(sd) == 0:
+      if self.grid is None:
+        raise ValueError("A scalar prior_sd needs an explicit grid")
+      kw["prior_sd"] = [0.15] + [float(sd)] * (len(self.grid) - 1)
     r = fit(
       rows,
       grid=self.grid,
-      term_sd=self.term_sd,
-      prior_sd=self.prior_sd,
-      max_steps=self.max_steps,
       start=start,
       prior_center=prior_center,
       previous=previous,
-      slices=0,  # refined below for the -r variants, timed and labeled apart
+      slices=0,  # refined below, timed and labeled apart
+      **kw,
     )
     s = r.surface
     p = np.array(s.times)
-    status = dict(steps=r.steps, repairs=r.repairs, surface=s)
+    status = dict(
+      steps=r.steps, repairs=r.repairs, surface=s, knots=len(s.grid)
+    )
     q = s
     if self.refine:
       from smileforge import refine
@@ -146,6 +147,20 @@ class Smileforge:
       ),
       status,
     )
+
+
+def legacy(name, grid, term_sd=None, refine=0, prior_sd=0.5):
+  """The draft method of the first benchmark: a fixed grid, independent
+  priors (sd 0.5 on the shape parameters), no roughness prior, and term
+  smoothing and refinement only where named."""
+  return Smileforge(
+    name,
+    grid,
+    refine=refine,
+    term_sd=term_sd,
+    prior_sd=prior_sd,
+    roughness_sd=None,
+  )
 
 
 def cvi_knots(n=20, lo=-6.0, hi=6.0):
@@ -375,15 +390,31 @@ class Spline(_FVL):
 
 
 def default_models():
-  from smileforge import G5, G8
+  """The method as published (coverage grid, roughness prior, term
+  smoothing, four inserted slices), the draft method as a reference, and
+  the comparators."""
+  from smileforge import G8
 
-  G7 = (-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0)
   return [
-    Smileforge("smileforge-G8", G8),
-    Smileforge("smileforge-G8-smooth", G8, term_sd=0.15),
-    Smileforge("smileforge-G7", G7),
-    Smileforge("smileforge-G7-smooth", G7, term_sd=0.15),
-    Smileforge("smileforge-G5", G5),
+    Smileforge("smileforge"),
+    legacy("smileforge-G8-smooth-r4", G8, term_sd=0.15, refine=4),
+    CVI(),
+    SVI(),
+    SSVI(),
+    Spline(),
+  ]
+
+
+def legacy_models():
+  """The first benchmark's smileforge rows and comparators."""
+  from smileforge import G5, G7, G8
+
+  return [
+    legacy("smileforge-G8", G8),
+    legacy("smileforge-G8-smooth", G8, term_sd=0.15),
+    legacy("smileforge-G7", G7),
+    legacy("smileforge-G7-smooth", G7, term_sd=0.15),
+    legacy("smileforge-G5", G5),
     CVI(),
     SVI(),
     SSVI(),
@@ -392,43 +423,45 @@ def default_models():
 
 
 def refined_models():
-  """Smileforge with certified time refinement (separately labeled variant)."""
+  """The draft method with certified time refinement."""
+  from smileforge import G8
+
   return [
-    Smileforge("smileforge-G8-r4", refine=4),
-    Smileforge("smileforge-G8-smooth-r4", term_sd=0.15, refine=4),
+    legacy("smileforge-G8-r4", G8, refine=4),
+    legacy("smileforge-G8-smooth-r4", G8, term_sd=0.15, refine=4),
   ]
 
 
 def wide_models():
   """Wider knot range (diagnostic for far equity put wings)."""
+  from smileforge import W10
+
   return [
-    Smileforge("smileforge-W10", WIDE),
-    Smileforge("smileforge-W10-smooth-r4", WIDE, term_sd=0.15, refine=4),
+    legacy("smileforge-W10", W10),
+    legacy("smileforge-W10-smooth-r4", W10, term_sd=0.15, refine=4),
   ]
 
 
 def slice_models():
   """Certified refinement with 1, 2 and 4 inserted slices per gap."""
+  from smileforge import G8, W10
+
   return [
-    Smileforge(f"smileforge-{g}-smooth-r{n}", grid, term_sd=0.15, refine=n)
-    for g, grid in (("G8", None), ("W10", WIDE))
+    legacy(f"smileforge-{g}-smooth-r{n}", grid, term_sd=0.15, refine=n)
+    for g, grid in (("G8", G8), ("W10", W10))
     for n in (1, 2, 4)
   ]
 
 
-WIDE = (-6.0, -3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25, 3.5)
-
-
 def tuning_models():
   """Equal budget: four configurations per family (defaults first)."""
-  from smileforge import G8
+  from smileforge import G8, W10
 
-  loose = [0.15] + [1.0] * (len(G8) - 1)
   return [
-    Smileforge("smileforge-G8", G8),
-    Smileforge("smileforge-G8-smooth", G8, term_sd=0.15),
-    Smileforge("smileforge-W10", WIDE),
-    Smileforge("smileforge-G8-loose", G8, prior_sd=loose),
+    legacy("smileforge-G8", G8),
+    legacy("smileforge-G8-smooth", G8, term_sd=0.15),
+    legacy("smileforge-W10", W10),
+    legacy("smileforge-G8-loose", G8, prior_sd=1.0),
     CVI(),
     CVI("CVI-l0.01", lambda_reg=0.01),
     CVI("CVI-l0.2", lambda_reg=0.2),
@@ -449,26 +482,19 @@ def tuning_models():
 
 
 def build_models(spec="default"):
-  """default, fast (no SVI), tuning, refined, wide, slices, or a comma list
-  of names from those."""
-  if spec == "default":
-    return default_models()
+  """default, fast (no SVI), legacy, tuning, refined, wide, slices, or a
+  comma list of names from those."""
+  specs = {
+    "default": default_models,
+    "legacy": legacy_models,
+    "tuning": tuning_models,
+    "refined": refined_models,
+    "wide": wide_models,
+    "slices": slice_models,
+  }
+  if spec in specs:
+    return specs[spec]()
   if spec == "fast":
     return [m for m in default_models() if m.family != "SVI"]
-  if spec == "tuning":
-    return tuning_models()
-  if spec == "refined":
-    return refined_models()
-  if spec == "wide":
-    return wide_models()
-  if spec == "slices":
-    return slice_models()
-  pool = {
-    m.name: m
-    for m in default_models()
-    + tuning_models()
-    + refined_models()
-    + wide_models()
-    + slice_models()
-  }
+  pool = {m.name: m for make in specs.values() for m in make()}
   return [pool[n] for n in spec.split(",")]

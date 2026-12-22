@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 
-from .exact import G8, Rejected, validate_grid
+from .exact import Rejected, validate_grid
 from .refine import Refined, refine
 from .repair import repair
 from .surface import Surface, basis
@@ -42,7 +42,7 @@ def _proposal(grid, x, metric):
   return _decode(y), it
 
 
-def project(times, parameters, grid=G8, scale=None):
+def project(times, parameters, grid, scale=None):
   """Repair existing parameters, measured in log-level and shape scales.
 
   Returns (verified Surface, number of correction steps). No optimality claim.
@@ -68,7 +68,64 @@ def project(times, parameters, grid=G8, scale=None):
   return Surface(times, out, grid), it
 
 
-def _loss(grid, x, idx, k, w, err, split, prior, sd, huber):
+RUNGS = (2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0)
+
+
+def coverage_grid(quotes, h=1.0, q=1.0):
+  """Knot grid that covers the quoted moneyness.
+
+  Knots at 0 and +-h, then doubling (2h, 4h, ...) out to an outer knot on
+  each side: the q-quantile over expiries (q = 1, the maximum, by default)
+  of each expiry's most extreme quoted z = k/a, rounded up to RUNGS. a is
+  the ATM total standard deviation interpolated from the quotes, as in
+  fit's start. Rows are [T, k, IV, error], as for fit.
+  """
+  rows = np.asarray(quotes, float)
+  if rows.ndim != 2 or rows.shape[1] < 3 or not len(rows):
+    raise ValueError("Expected [T, k, IV, ...] rows")
+  if not (np.isfinite(h) and 0 < h < RUNGS[0] and 0 <= q <= 1):
+    raise ValueError(f"Expected 0 < h < {RUNGS[0]} and 0 <= q <= 1")
+  t, k, iv = rows[:, 0], rows[:, 1], rows[:, 2]
+  far = []
+  for T in np.unique(t):
+    m = t == T
+    o = np.argsort(k[m])
+    kk, ww = k[m][o], T * iv[m][o] ** 2
+    z = kk / np.sqrt(np.interp(0.0, kk, ww))
+    far.append((-z[0], z[-1]))
+
+  def side(extremes):
+    e = np.quantile(extremes, q)
+    edge = next((r for r in RUNGS if r >= e), RUNGS[-1])
+    out, v = [h], 2 * h
+    while v < edge:
+      out.append(v)
+      v *= 2
+    if edge > out[-1]:
+      out.append(edge)
+    return out
+
+  put, call = side([p for p, _ in far]), side([c for _, c in far])
+  return validate_grid((*(-x for x in put[::-1]), 0.0, *call))
+
+
+def roughness(grid):
+  """Matrix R with beta @ R @ beta the integral of f''(z)^2 over the knots.
+
+  f'' is linear on each cell and zero beyond the end knots, so the integral
+  is exact: h (a^2 + a b + b^2) / 3 on a cell of width h with end values a
+  and b. Linear shapes are in its null space."""
+  B = basis(validate_grid(grid))
+  z = B.z
+  c = B.at(z, second=True)[2]  # f'' at the knots, zero at both ends
+  a, b, h = c[:-1], c[1:], np.diff(z)
+  return (
+    np.einsum("j,ji,jk->ik", h, 2 * a + b, a)
+    + np.einsum("j,ji,jk->ik", h, a + 2 * b, b)
+  ) / 6
+
+
+def _loss(grid, x, idx, k, w, err, split, prior, sd, huber, rough):
   a = np.exp(x[idx, 0])
   z = k / a
   H, D = basis(grid).at(z)
@@ -83,6 +140,9 @@ def _loss(grid, x, idx, k, w, err, split, prior, sd, huber):
   hess = np.stack([Y[l:r].T @ J[l:r] for l, r in zip(split, ends)])
   hess += np.eye(x.shape[1])[None, :, :] / sd[:, :, None] ** 2
   grad = np.add.reduceat(Y * u[:, None], split, axis=0) + (x - prior) / sd**2
+  if rough is not None:  # on the shape itself, whatever the prior center
+    hess += rough
+    grad += x @ rough
   return hess, grad
 
 
@@ -130,33 +190,39 @@ def _matched(source, grid, times):
 
 def fit(
   quotes,
-  grid=G8,
+  grid=None,
   previous=None,
   prior_sd=None,
   max_steps=6,
   huber=3.0,
-  term_sd=None,
+  term_sd=0.15,
   start=None,
   prior_center=None,
   slices=4,
+  roughness_sd=3.0,
 ):
   """Fit rows [time in years, log(K/F), Black IV, one-sigma IV error].
 
-  All vols are absolute decimals. The optional previous surface, with identical
-  expiries and grid, supplies the initial parameters and prior center. To
+  All vols are absolute decimals. grid defaults to the grid of a previous,
+  start or prior_center Surface, so that a sequence of fits keeps one grid,
+  and otherwise to coverage_grid(quotes). The optional previous surface, with
+  identical expiries and grid, supplies the initial parameters and prior
+  center. To
   separate the two effects pass start (numerical initialization only) or
   prior_center (prior only) instead; each is a matched Surface or a
   parameter array. The default for either is the data-based start:
   interpolated central total variance and a flat shape. prior_sd broadcasts
-  to (terms, knots) in [log(level), skew, curv, ...] coordinates.
-  term_sd optionally penalizes adjacent changes in shape only. It broadcasts
-  to (terms-1, knots-1). Set an entry to +inf to allow an event discontinuity.
+  to (terms, knots) in [log(level), skew, curv, ...] coordinates; by default
+  0.15 on log(level) and 3 on the shape parameters. roughness_sd adds a
+  prior on the roughness of each shape, the integral of f''(z)^2 over the
+  knots divided by 2 roughness_sd^2 (None to drop it). term_sd penalizes
+  adjacent changes in shape only (None to drop it). It broadcasts to
+  (terms-1, knots-1). Set an entry to +inf to allow an event discontinuity.
   slices certified slices are inserted between adjacent expiries by
   `refine` (0 keeps the plain blend between fitted expiries); a warm start
   from a refined surface uses its rows at the expiries.
   The returned surface is always certified. A poor fit to quotes is possible.
   """
-  grid = validate_grid(grid)
   rows = np.asarray(quotes, float)
   if (
     rows.ndim != 2
@@ -177,6 +243,12 @@ def fit(
     raise ValueError("Expected positive Huber threshold and step budget")
   if slices < 0 or int(slices) != slices:
     raise ValueError("slices must be a nonnegative integer")
+  if grid is None:
+    given = [
+      s for s in (previous, start, prior_center) if isinstance(s, Surface)
+    ]
+    grid = given[0].grid if given else coverage_grid(rows)
+  grid = validate_grid(grid)
   t, k, iv, e = rows[np.lexsort((rows[:, 1], rows[:, 0]))].T
   times, split, idx = np.unique(t, return_index=True, return_inverse=True)
   idx = idx.reshape(-1)
@@ -197,10 +269,16 @@ def fit(
     x = _matched(previous, grid, times)
     prior = x.copy()
   sd = np.broadcast_to(
-    [0.15] + [0.5] * (m - 1) if prior_sd is None else prior_sd, x.shape
+    [0.15] + [3.0] * (m - 1) if prior_sd is None else prior_sd, x.shape
   )
   if not np.isfinite(sd).all() or (sd <= 0).any():
     raise ValueError("Expected positive, finite prior scales")
+  rough = None
+  if roughness_sd is not None:
+    if not np.isfinite(roughness_sd) or roughness_sd <= 0:
+      raise ValueError("Expected a positive, finite roughness scale")
+    rough = np.zeros((m, m))
+    rough[1:, 1:] = roughness(grid) / roughness_sd**2
   if term_sd is not None and n > 1:
     ts = np.broadcast_to(term_sd, (n - 1, m - 1))
     if np.isnan(ts).any() or np.any(ts <= 0):
@@ -210,7 +288,7 @@ def fit(
     wt = None
   with np.errstate(over="raise", invalid="raise", divide="raise"):
     for iteration in range(1, int(max_steps) + 1):  # noqa: B007 (read after the loop)
-      h, g = _loss(grid, x, idx, k, w, err, split, prior, sd, huber)
+      h, g = _loss(grid, x, idx, k, w, err, split, prior, sd, huber, rough)
       if wt is not None:
         h, step = _term_step(x, h, g, wt)
       else:

@@ -14,7 +14,7 @@ def synthetic(kind="smooth", n=12, seed=17):
   if kind == "event":
     # Common scale everywhere, a genuinely nonconvex variance smile.
     beta[:] = [-0.055, -0.65, -0.115, -0.145, 0.13, 0.12, 0.35]
-  truth = Surface(times, np.c_[atf * np.sqrt(times), beta])
+  truth = Surface(times, np.c_[atf * np.sqrt(times), beta], G8)
   train, test = [], []
   for j, t in enumerate(times):
     a = truth.parameters[j][0]
@@ -35,7 +35,7 @@ def synthetic(kind="smooth", n=12, seed=17):
 
 if __name__ == "__main__":
   _, quotes, _ = synthetic()
-  result = fit(quotes, grid=G8, term_sd=0.15)
+  result = fit(quotes)
   s = result.surface
   print("Per-expiry parameters", parameter_names(s.grid))
   print("Input IV RMSE in basis points", round(10000 * result.iv_rmse, 2))

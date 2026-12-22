@@ -9,16 +9,15 @@ from time import perf_counter_ns
 import numpy as np
 import scipy
 
-from smileforge import G5, G8, Rejected, Surface, certify, fit, project
+from smileforge import G8, GRIDS, Rejected, Surface, certify, fit, project
 from smileforge.exact import clear_cache
 
 from . import REPO, legacy_projection
 from .demo import synthetic
 
 DATA = REPO / "data" / "fixtures"
-G7 = (-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0)
-G10 = (-5.0, -3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25, 3.5)
-GRIDS = {"5": G5, "7": G7, "8": G8, "10": G10}
+# fit's default coverage grid (None), then the named presets.
+GRIDS = {"coverage": None, **GRIDS}
 
 
 def bars():
@@ -42,7 +41,7 @@ def scores(grid, term_sd):
   out = np.zeros(len(b))
   train = np.zeros_like(out)
   for f in range(-1, 5):
-    surface = fit(to_iv(b[folds != f]), grid, term_sd=term_sd).surface
+    surface = fit(to_iv(b[folds != f]), grid=grid, term_sd=term_sd).surface
     test = (folds == f) if f >= 0 else (folds >= 0)
     target = out if f >= 0 else train
     for t in np.unique(b[:, 0]):
@@ -107,15 +106,15 @@ def comparison(out, base):
 
 def timing():
   q = to_iv(bars())
-  s = fit(q, term_sd=0.15).fitted
-  p = np.loadtxt(DATA / "replay_parameters_a.csv", delimiter=",")
+  s = fit(q).fitted
+  p = np.loadtxt(DATA / "replay_parameters_a.csv", delimiter=",")  # on G8
   dates = np.arange(1, len(p) + 1)
 
   def fast():
-    return project(dates, p)[0]
+    return project(dates, p, G8)[0]
 
   def slow():
-    return Surface(dates, legacy_projection.project(p))
+    return Surface(dates, legacy_projection.project(p), G8)
 
   a, b = fast(), slow()
   out = {
@@ -123,9 +122,9 @@ def timing():
     "projection_slsqp": elapsed(slow, 11),
     "fast_cost": comparison(np.array(a.parameters), p),
     "slsqp_cost": comparison(np.array(b.parameters), p),
-    "replay_fit": elapsed(lambda: fit(q, term_sd=0.15)),  # refined
-    "replay_fit_unrefined": elapsed(lambda: fit(q, term_sd=0.15, slices=0)),
-    "replay_certify": elapsed(lambda: certify(G8, s.parameters)),
+    "replay_fit": elapsed(lambda: fit(q)),  # refined
+    "replay_fit_unrefined": elapsed(lambda: fit(q, slices=0)),
+    "replay_certify": elapsed(lambda: certify(s.grid, s.parameters)),
   }
   for case, n in (
     ("smooth", 12),
@@ -134,7 +133,7 @@ def timing():
     ("smooth", 24),
   ):
     _, quotes, _ = synthetic(case, n=n)
-    out[case + str(n)] = elapsed(lambda q=quotes: fit(q, term_sd=0.15))
+    out[case + str(n)] = elapsed(lambda q=quotes: fit(q))
   return out
 
 

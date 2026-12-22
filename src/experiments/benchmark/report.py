@@ -25,6 +25,7 @@ RUNS = {
 DEST = DATA / "results" / "report"
 FIGURES = REPO / "docs" / "figures"
 ORDER = [
+  "smileforge",
   "smileforge-G8",
   "smileforge-G8-smooth",
   "smileforge-G8-r4",
@@ -201,6 +202,7 @@ def paired(h, label, base=BASE):
   show = ci[
     ci.model.isin(
       [
+        "smileforge",
         "smileforge-G8",
         "smileforge-G8-smooth",
         "smileforge-G7-smooth",

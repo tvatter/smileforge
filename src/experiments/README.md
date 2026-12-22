@@ -46,6 +46,7 @@ bench() { uv run python -m experiments.benchmark "$@"; }
 bench controls                        # the two reproducibility controls
 bench calendar                        # CVI calendar-convention check
 bench run synthetic                   # also: spx, crypto-live, crypto-test
+bench run crypto-test --models legacy --name crypto-test-legacy  # the draft method
 bench run crypto-dev --models tuning  # equal-budget tuning on development dates
 bench run crypto-test --models <frozen choice> --name crypto-test-tuned
 bench run DATASET --models refined --name DATASET-refined   # certified time refinement

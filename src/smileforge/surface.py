@@ -11,7 +11,7 @@ from typing import SupportsFloat
 import numpy as np
 from scipy.special import log_ndtr
 
-from .exact import G8, basis_coefficients, certify, validate_grid
+from .exact import basis_coefficients, certify, validate_grid
 
 _LOG_SQRT2PI = 0.5 * np.log(2 * np.pi)
 
@@ -101,13 +101,13 @@ class Surface:
 
   times: tuple[float, ...]
   parameters: tuple[tuple[float, ...], ...]
-  grid: tuple[float, ...] = G8
+  grid: tuple[float, ...]
 
   def __init__(
     self,
     times: Iterable[SupportsFloat],
     parameters: Iterable[Iterable[SupportsFloat]],
-    grid: Iterable[SupportsFloat] = G8,
+    grid: Iterable[SupportsFloat],
   ):
     # Any sequences or arrays are accepted; they are stored as float tuples.
     grid = validate_grid(grid)
