@@ -167,8 +167,8 @@ $c\to0$ as $x\to\infty$.
 % TODO(lit): check the theorem numbers of Roper (2010) (2.1 and 2.9 were
 % cited for the whole surface; for one smile perhaps only one applies) and
 % the lemma numbers of the published Gatheral and Jacquier (2014).
-In total variance, for $w>0$ of class $C^2$, this holds if and only if
-$d_1(k)\to-\infty$ as $k\to\infty$ and $g(k)\ge0$ at every $k$, where
+In total variance, for $w>0$ of class $C^2$, this holds if and only if (i)
+$d_1(k)\to-\infty$ as $k\to\infty$ and (ii) $g(k)\ge0$ at every $k$, where
 \begin{equation}\label{eq:g}
   g(k):=\Bigl(1-\frac{kw'}{2w}\Bigr)^2
     -\frac{w'^2}{4}\Bigl(\frac1w+\frac14\Bigr)+\frac{w''}{2}
@@ -178,31 +178,28 @@ risk-neutral density of $k$ (Gatheral and Jacquier 2014, Lemma~2.2). We
 also require $d_2(k)\to+\infty$ as $k\to-\infty$, so that there is no mass
 at zero.
 
-The smile \eqref{eq:slice} is of class $C^2$, and its knots $az_j$ split
-the $k$-axis into finitely many closed \emph{knot cells} and two half-lines
-beyond the end knots, the \emph{wings}. On each piece, elementary algebra
-turns the conditions into signs of polynomials, and such a sign can be
-tested on the whole piece: the conditions are checked at every strike, not
-at finitely many.
-
-\paragraph{Sign tests} Two kinds of test are needed, because the knot
-cells are closed intervals and the wings are half-lines. On a closed
+\paragraph{Sign tests} Note that the smile \eqref{eq:slice} is of class $C^2$, and its knots $az_j$ split
+the $k$-axis into finitely many closed intervals and two half-lines
+beyond the end knots. Thus, elementary algebra
+turns conditions (i) and (ii) into conditions on signs of polynomials, which can efficiently checked at every point:
+\begin{itemize}
+  \item On a closed
 interval, mapped to $[0,1]$, write a polynomial of degree $d$ in the
 Bernstein basis, $p(t)=\sum_{j=0}^db_j\binom dj t^j(1-t)^{d-j}$
 (Farouki 2012). If every $b_j\ge0$, then $p\ge0$ on the whole interval,
 and $p>0$ if every $b_j>0$; the end coefficients are values, $b_0=p(0)$
 and $b_d=p(1)$, so a negative one exhibits a violation. Halving the
-interval by de Casteljau's algorithm tightens this \emph{Bernstein test}:
-the coefficients of the halves converge to the values of $p$ (Lane and
-Riesenfeld 1981), so a polynomial positive on the interval is eventually
-proven positive, though a double root may never be decided. Sign
-conditions on Bernstein or B-spline coefficients have been imposed on call
-prices, where convexity and monotonicity in strike are linear in the
-coefficients (Fengler and Hin 2015; Kundu et al.\ 2016); here the
-polynomials are nonlinear in the parameters. On a half-line $y\ge0$, only
+interval by de Casteljau's algorithm tightens this \emph{Bernstein test} (Lane and Riesenfeld 1981).
+\item On a half-line $y\ge0$, only
 quadratics $q_2y^2+q_1y+q_0$ with $q_0\ge0$ are needed, and their sign is
 decided in closed form: such a quadratic is nonnegative there if and only
 if $q_2\ge0$ and either $q_1\ge0$ or $q_1^2\le4q_2q_0$.
+\end{itemize}
+Sign
+conditions on Bernstein or B-spline coefficients have been imposed on call
+prices, where convexity and monotonicity in strike are linear in the
+coefficients (Fengler and Hin 2015; Kundu et al.\ 2016); here the
+polynomials are nonlinear in the parameters. 
 
 \paragraph{Knot cells} On the knot cell $[z_j,z_{j+1}]$, with coordinate
 $t=(z-z_j)/(z_{j+1}-z_j)\in[0,1]$, $f$ is a cubic in $t$ and $w>0$ means
