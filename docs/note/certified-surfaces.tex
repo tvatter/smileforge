@@ -193,13 +193,12 @@ gives
 \end{equation}
 so that $g\ge0$ if and only if $Q\ge0$. Since $2f-zf'$ is cubic in $t$,
 $Q$ is a polynomial of degree at most ten, the degree being reached by
-$f^2f'^2$. On each cell, the conditions are thus signs on $[0,1]$: $f>0$
-for a cubic and $Q\ge0$ for a polynomial of degree ten. To check such a
-sign on the whole interval, write a polynomial of degree $d$ in the
-Bernstein basis, $p(t)=\sum_{j=0}^db_j\binom dj t^j(1-t)^{d-j}$ (Farouki
-2012). If every $b_j\ge0$, then $p\ge0$ on $[0,1]$, and $p>0$ if every
-$b_j>0$; the end coefficients are values, $b_0=p(0)$ and $b_d=p(1)$, so a
-negative one exhibits a violation. Checking the signs of the $b_j$ is the
+$f^2f'^2$. To check the sign of a polynomial of degree $d$ on the whole of
+$[0,1]$, write it in the Bernstein basis,
+$p(t)=\sum_{j=0}^db_j\binom dj t^j(1-t)^{d-j}$ (Farouki 2012). If every
+$b_j\ge0$, then $p\ge0$ on $[0,1]$, and $p>0$ if every $b_j>0$; the end
+coefficients are values, $b_0=p(0)$ and $b_d=p(1)$, so a negative one
+exhibits a violation. Checking the signs of the $b_j$ is the
 \emph{Bernstein test}; halving the interval by de Casteljau's algorithm
 tightens it (Lane and Riesenfeld 1981), though it may never decide at a
 double root, where $p$ is tangent to zero. On each cell, $f>0$ is thus a
@@ -251,8 +250,8 @@ The knot cells and the wings cover the $k$-axis, hence:
 
 \begin{proposition}\label{prop:smile}
 The smile \eqref{eq:slice} has $w>0$ and is free of butterfly arbitrage,
-with no mass at zero, if and only if $f>0$ and $Q\ge0$ on every knot cell
-and both wings satisfy the conditions of Lemma~\ref{lem:wing}.
+with no mass at zero, if and only if (a) $f>0$ and $Q\ge0$ on every knot
+cell, and (b) both wings satisfy the conditions of Lemma~\ref{lem:wing}.
 \end{proposition}
 
 \section{From Smiles to Surface}
@@ -358,8 +357,8 @@ $g_0=A\ge0$ and $g_1=g\ge0$, $g_\lambda\ge0$ on $[0,1]$. Clevenger and Wan
 affine and non-increasing in the level.
 
 \paragraph{Blend} The convex combination \eqref{eq:blend} preserves the
-price conditions of butterfly freeness, the absence of mass at zero and
-$c>(1-x)^+$, that is $w>0$. As $\alpha$ increases from $0$ to $1$,
+conditions on $c$ that define butterfly freeness, the absence of mass at
+zero, and $c>(1-x)^+$, that is $w>0$. As $\alpha$ increases from $0$ to $1$,
 $\partial_tc=\alpha'(t)\,(c(T_{i+1},x)-c(T_i,x))\ge0$ by calendar order at
 the nodes. This is the construction of Gatheral and Jacquier (2014,
 Lemma~5.1), who take $\alpha$ linear in $\sqrt{\theta_t}$ for a monotone
