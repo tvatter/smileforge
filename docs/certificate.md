@@ -36,7 +36,7 @@ Each slice is $w_i(k)=a_i^2f_i(k/a_i)$, where:
 - $f_i(0)=1$;
 - $f_i$ continues along its tangent lines outside $[z_0,z_n]$.
 
-Every binary64 parameter is read as an exact dyadic rational. The spline templates for a grid are solved once over the rationals. All later tests use Python integers. The certificate therefore concerns the mathematical spline that the stored floats define exactly.
+Every binary64 parameter is read as an exact dyadic rational. The basis functions of a grid are solved once over the rationals. All later tests use Python integers. The certificate therefore concerns the mathematical spline that the stored floats define exactly.
 
 ## Obligations
 

@@ -1,6 +1,6 @@
 # smileforge: certified arbitrage-free European volatility surfaces
 
-The smileforge package fits implied-volatility surfaces for European options. Each expiry is a natural cubic spline in normalized moneyness with a few interpretable controls. A numerical solver proposes the fit. An independent check in exact rational arithmetic then certifies that the surface has no static arbitrage at any strike, from time zero to the last expiry, before the fit is published.
+The smileforge package fits implied-volatility surfaces for European options. Each expiry is a natural cubic spline in normalized moneyness with a few interpretable parameters. A numerical solver proposes the fit. An independent check in exact rational arithmetic then certifies that the surface has no static arbitrage at any strike, from time zero to the last expiry, before the fit is published.
 
 ## Model
 
@@ -8,15 +8,15 @@ Let $k=\log(K/F_T)$, $a_i=\sigma_{\mathrm{ATF},i}\sqrt{T_i}$ and $z=k/a_i$. Each
 
 $$w_i(k)=T_i\,\sigma_i(k)^2=a_i^2 f_i(z),\qquad f_i(z)=1+\sum_r\beta_{i,r}\,\varphi_r(z).$$
 
-The templates $\varphi_r$ are fixed functions of a grid of normalized knots shared by all expiries, one per cell, and the controls $\beta$ weight them. A row of parameters is `[level, skew, curv, put1, call1, ...]`:
+The basis functions $\varphi_r$ are fixed functions of a grid of normalized knots shared by all expiries, one per cell, and the shape parameters $\beta$ weight them. A row of parameters is `[level, skew, curv, put1, call1, ...]`:
 
 - `level` is $a_i$.
 - `skew` and `curv` are the central finite differences of $f$ at zero.
 - `put*` and `call*` are the successive outward secant slopes of the wings.
 
-So the controls set the slope of $f$ on each cell. The templates are natural cubic splines, continued along their tangent lines outside the knots, which smooth the corners; on each cell, $f$ is a cubic whose coefficients are linear in $\beta$.
+So the shape parameters set the slope of $f$ on each cell. The basis functions are natural cubic splines, continued along their tangent lines outside the knots, which smooth the corners; on each cell, $f$ is a cubic whose coefficients are linear in $\beta$.
 
-`controls(grid)` gives the column order. Grids `G5` and `G8` are predefined. Any custom grid also works if it increases strictly, contains zero, has at least two knots on each side, and has its two knots nearest zero placed symmetrically.
+`parameter_names(grid)` gives the column order. Grids `G5` and `G8` are predefined. Any custom grid also works if it increases strictly, contains zero, has at least two knots on each side, and has its two knots nearest zero placed symmetrically.
 
 ## Install and run
 
@@ -39,12 +39,12 @@ The reference measurements in `data/fixtures/replay_measured.json` used Python 3
 
 ```python
 from experiments.demo import synthetic
-from smileforge import fit, G8, controls, certify, refine
+from smileforge import fit, G8, parameter_names, certify, refine
 
 truth, quotes, _ = synthetic("event")
 r = fit(quotes, grid=G8, term_sd=0.15)
 s = r.surface
-print(controls(s.grid))
+print(parameter_names(s.grid))
 print(r.steps, r.repairs, r.iv_rmse, r.within_error, r.max_error_units)
 print(s.iv(0.25, [-0.15, 0.0, 0.15]))
 print(s.call(0.25, 0.0))  # C / (D_T F_T)
@@ -64,10 +64,10 @@ Each observation enters the loss on its own.
 
 ### Fitting options
 
-- `fit` minimizes a Huber loss on total-variance residuals $(w_i(k)-T\sigma^2)/(2T\sigma\,\delta\sigma)$. The controls have Gaussian priors, with scales set by `prior_sd` in (log-level, shape) coordinates.
+- `fit` minimizes a Huber loss on total-variance residuals $(w_i(k)-T\sigma^2)/(2T\sigma\,\delta\sigma)$. The parameters have Gaussian priors, with scales set by `prior_sd` in (log-level, shape) coordinates.
 - A matched `previous` surface sets both the starting point and the prior center. To separate the two, pass `start` (numerical initialization only) or `prior_center` (prior only).
 - `term_sd` adds an optional penalty on differences in shape between adjacent expiries. Set an entry to `inf` at an event, and expiries on either side of it are no longer smoothed together. Calendar constraints still apply there.
-- `project(times, parameters, grid)` corrects a set of supplied controls locally until they are feasible, and returns `(surface, steps)`: a certified surface and the number of correction steps.
+- `project(times, parameters, grid)` corrects a set of supplied parameters locally until they are feasible, and returns `(surface, steps)`: a certified surface and the number of correction steps.
 
 ### Evaluating the surface
 
@@ -114,7 +114,7 @@ Everything else supports the research and is never imported by `smileforge`:
     - `collect/`: snapshot collectors (SPX from Yahoo, Deribit public API, frozen quote caches).
     - `benchmark/`: the comparison against CVI and fast-vollib, run in the same locked environment (the `bench` group).
     - `demo.py`: controlled synthetic markets; `replay.py` and `legacy_projection.py`: the regression benchmark and an earlier SLSQP projection kept for comparison.
-- `docs/`: [certificate.md](docs/certificate.md) (the obligations and the arbitrage conditions they enforce), [benchmark.md](docs/benchmark.md) (findings and the recommended configuration) and [note/certified-surfaces.tex](docs/note/certified-surfaces.tex) (a short LaTeX note with the mathematics of the method; `make note` builds the PDF, and `python -m experiments.note_figure` and `python -m experiments.note_templates` regenerate its figures, `docs/figures/note-smiles.pdf` and `docs/figures/note-templates.pdf`).
+- `docs/`: [certificate.md](docs/certificate.md) (the obligations and the arbitrage conditions they enforce), [benchmark.md](docs/benchmark.md) (findings and the recommended configuration) and [note/certified-surfaces.tex](docs/note/certified-surfaces.tex) (a short LaTeX note with the mathematics of the method; `make note` builds the PDF, and `python -m experiments.note_figure` and `python -m experiments.note_basis` regenerate its figures, `docs/figures/note-smiles.pdf` and `docs/figures/note-basis.pdf`).
 - `data/`: `fixtures/` (regression fixtures, tracked) and `manifest.csv` (every frozen snapshot with its SHA-256, tracked). `snapshots/` and `results/` hold the snapshots and raw benchmark outputs; they stay out of git.
 
 ## Development
@@ -126,7 +126,7 @@ Everything else supports the research and is never imported by `smileforge`:
 
 ## Regression fixtures
 
-`data/fixtures/replay_bars.csv` is a total-variance snapshot of SPY with error bars, measured from a published figure. Each row is `term rank, k, w, error`. Ranks stand in for maturities, so the IVs it implies are not observed market IVs. `replay_controls_{a,b,c,d}.csv` hold fitted control rows for four published smile families. Only `b` passes the certificate. The other three fail it on purpose:
+`data/fixtures/replay_bars.csv` is a total-variance snapshot of SPY with error bars, measured from a published figure. Each row is `term rank, k, w, error`. Ranks stand in for maturities, so the IVs it implies are not observed market IVs. `replay_parameters_{a,b,c,d}.csv` hold fitted parameter rows for four published smile families. Only `b` passes the certificate. The other three fail it on purpose:
 
 - `a` fails on tail-slope order;
 - `c` and `d` fail on the butterfly condition.
