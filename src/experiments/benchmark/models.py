@@ -132,6 +132,9 @@ class Smileforge:
 
       r = refine(s, self.refine)
       q, status["refine_rejected"] = r.surface, len(r.rejected)
+      # For counting failures by obligation and the repair's work.
+      status["refine_checks"] = ",".join(r.checks)
+      status["refine_repaired"] = int(sum(n != 0 for n in r.repairs))
     return Fitted(
       self.name,
       True,

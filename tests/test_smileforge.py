@@ -1,3 +1,4 @@
+import importlib
 from fractions import Fraction as F
 
 import numpy as np
@@ -20,6 +21,7 @@ from smileforge import (
 )
 from smileforge.exact import _density, _positive, _segment, _tail
 from smileforge.fit import _term_step
+from smileforge.repair import repair
 from smileforge.surface import basis
 
 
@@ -280,3 +282,45 @@ def test_trivial_cases(ssvi_surface):
   assert refine(one, 4).surface is one
   with pytest.raises(ValueError, match="nonnegative integer"):
     refine(s, -1)
+
+
+def test_repair_holds_fixed_slices():
+  s = fit(to_iv(bars()), term_sd=0.15).surface
+  x = np.array(s.parameters[3:6])
+  x[1] = 0.5 * (x[0] + x[2])
+  x[1, 0] = 1.02 * x[2, 0]  # above the later level
+  with pytest.raises(Rejected):
+    certify(G8, x)
+  x[:, 0] = np.log(x[:, 0])
+  metric = np.broadcast_to(np.diag([100.0] + [1.0] * 7), (3, 8, 8))
+  y, steps = repair(G8, x, metric, fixed=[True, False, True])
+  assert steps > 0
+  assert y[[0, 2]].tobytes() == x[[0, 2]].tobytes()
+  y[:, 0] = np.exp(y[:, 0])
+  assert certify(G8, y)
+  with pytest.raises(ValueError, match="per-slice metric"):
+    repair(G8, x, metric, fixed=[True, False])
+
+
+def test_refinement_repairs_rejected_gaps(monkeypatch):
+  # Without term smoothing the long replay gaps leave interpolated slices
+  # that fail the calendar check; repairing them recovers most gaps.
+  s = fit(to_iv(bars())).surface
+  module = importlib.import_module("smileforge.refine")
+  monkeypatch.setattr(module, "repair", lambda g, x, m, **kw: (x, 0))
+  plain = refine(s, 4)
+  monkeypatch.undo()
+  r = refine(s, 4)
+  assert plain.rejected
+  assert set(plain.checks) == {"calendar"}
+  assert len(r.rejected) < len(plain.rejected)
+  assert len(r.checks) == len(r.rejected)
+  assert all(r.repairs[i] > 0 for i in plain.rejected)
+  assert all(
+    r.repairs[i] == 0
+    for i in range(len(s.times) - 1)
+    if i not in plain.rejected
+  )
+  assert certify(G8, r.surface.parameters)
+  kept = len(s.times) - 1 - len(r.rejected)
+  assert len(r.surface.times) == len(s.times) + 4 * kept

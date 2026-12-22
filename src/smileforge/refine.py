@@ -4,7 +4,8 @@ Between two fitted expiries, `Surface` blends normalized calls with one weight
 for all strikes. That is arbitrage-free, but it mixes two terminal laws, and
 when the expiries are far apart the mixture has fatter wings than either
 smile. `refine` inserts slices inside each gap so that the blend only spans
-short sub-gaps, and certifies the refined surface as a whole.
+short sub-gaps, and certifies the refined surface as a whole. Inserted slices
+that fail are repaired with the fitted slices held fixed.
 """
 
 from dataclasses import dataclass
@@ -12,6 +13,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .exact import Rejected
+from .repair import repair
 from .surface import Surface, basis
 
 
@@ -21,6 +23,13 @@ class Refined:
   expiries: tuple  # the fitted expiries, unchanged
   # Gaps i, between expiries[i] and expiries[i+1], left on the plain blend.
   rejected: tuple
+  # The failed obligation of each rejected gap, aligned with `rejected`.
+  checks: tuple = ()
+  # Repair steps on each gap's inserted slices: 0 when they were not
+  # repaired (they passed the certificate, or the float constraints found
+  # nothing to change), 10 when the step budget ran out, -1 when the
+  # projection could not be solved.
+  repairs: tuple = ()
 
 
 def refine(surface, slices=4):
@@ -35,9 +44,13 @@ def refine(surface, slices=4):
   basis-function weights, not knot values, so they cannot be edited one by one).
 
   The refined surface is certified as a whole. If it is rejected, each gap is
-  checked on its own (its inserted slices and their adjacent pairs); a gap
-  that fails keeps the plain blend and is reported in `rejected`. Slices at
-  the fitted expiries are unchanged.
+  checked on its own (its inserted slices and their adjacent pairs). The
+  inserted slices of a gap that fails are repaired like fitted ones, with
+  the fitted slices held fixed, in the same center-weighted norm of f, and
+  certified again, also with their tails made linear in time again; a gap
+  that still fails keeps the plain blend and is reported in `rejected`,
+  with the check that failed last. Slices at the fitted
+  expiries are unchanged.
   """
   if slices < 0 or int(slices) != slices:
     raise ValueError("slices must be a nonnegative integer")
@@ -53,47 +66,113 @@ def refine(surface, slices=4):
   # are these divided by a. Tail order needs them nondecreasing in time.
   G = np.array([at(g[0] - 1) - at(g[0]), at(g[-1] + 1) - at(g[-1])])
   z = np.linspace(g[0], g[-1], 81)
-  H = B.at(z)[0] * np.sqrt(np.exp(-0.5 * (z / 1.5) ** 2) + 1e-3)[:, None]
+  omega = np.exp(-0.5 * (z / 1.5) ** 2) + 1e-3
+  H = B.at(z)[0] * np.sqrt(omega)[:, None]
   Mi = np.linalg.inv(H.T @ H + 1e-10 * np.eye(H.shape[1]))
   K = Mi @ G.T @ np.linalg.inv(G @ Mi @ G.T)
   u = np.arange(1, slices + 1) / (slices + 1)
+  # Repair metric per slice, in (log a, beta). The shape block is the same
+  # center-weighted norm of the change in f. A change e in log a moves total
+  # variance by about 2e at every z, as a change 2e of f would, which costs
+  # 4 e^2 sum(omega) in that norm; the level weight is 100 times that, so
+  # the repair moves shapes and leaves the interpolated ATM variance nearly
+  # untouched.
+  block = np.zeros((len(g), len(g)))
+  block[0, 0] = 400 * omega.sum()
+  block[1:, 1:] = H.T @ H + 1e-10 * np.eye(H.shape[1])
+  metric = np.broadcast_to(block, (slices + 2, *block.shape))
+  fixed = np.r_[True, np.zeros(slices, bool), True]
 
-  def inserted(i):
-    a = np.sqrt((1 - u) * P[i, 0] ** 2 + u * P[i + 1, 0] ** 2)
-    shape = (1 - u)[:, None] * P[i, 1:] + u[:, None] * P[i + 1, 1:]
+  def linear_tails(i, a, shape):
+    # The least change of f, in that norm, that makes both outward slopes
+    # in k linear in time between the fitted slices of gap i.
     target = (
       (1 - u)[:, None] * P[i, 0] * (G @ P[i, 1:])
       + u[:, None] * P[i + 1, 0] * (G @ P[i + 1, 1:])
     ) / a[:, None]
-    shape += (target - shape @ G.T) @ K.T
-    return t[i] + u * (t[i + 1] - t[i]), np.c_[a, shape]
+    return np.c_[a, shape + (target - shape @ G.T) @ K.T]
 
-  def build(gaps):
+  def inserted(i):
+    a = np.sqrt((1 - u) * P[i, 0] ** 2 + u * P[i + 1, 0] ** 2)
+    shape = (1 - u)[:, None] * P[i, 1:] + u[:, None] * P[i + 1, 1:]
+    return t[i] + u * (t[i + 1] - t[i]), linear_tails(i, a, shape)
+
+  def repaired(i, q):
+    """Candidates for gap i after a repair, and the steps it took."""
+    x = np.r_[P[i : i + 1], q, P[i + 1 : i + 2]]
+    x[:, 0] = np.log(x[:, 0])
+    try:
+      with np.errstate(over="raise", invalid="raise", divide="raise"):
+        y, steps = repair(g, x, metric, fixed=fixed)
+    except (
+      ValueError,
+      RuntimeError,
+      np.linalg.LinAlgError,
+      FloatingPointError,
+    ):
+      return (), -1
+    if not steps:
+      return (), 0
+    # The float tail-order rows need a margin that tied fitted tails leave
+    # no room for, so the repair can tilt the wings. Also offer the repaired
+    # slices with their tails made linear in time again.
+    a, shape = np.exp(y[1:-1, 0]), y[1:-1, 1:]
+    return (np.c_[a, shape], linear_tails(i, a, shape)), steps
+
+  def gap(i, q):
+    ti = candidates[i][0]
+    return Surface(
+      (t[i], *ti, t[i + 1]),
+      tuple(map(tuple, np.r_[P[i : i + 1], q, P[i + 1 : i + 2]])),
+      g,
+    )
+
+  gaps = range(len(t) - 1)
+  candidates = [inserted(i) for i in gaps]
+
+  def build(ok):
     T, Q = [t[:1]], [P[:1]]
-    for i in range(len(t) - 1):
-      if i in gaps:
-        ti, qi = inserted(i)
-        T.append(ti), Q.append(qi)
+    for i in gaps:
+      if i in ok:
+        T.append(candidates[i][0]), Q.append(candidates[i][1])
       T.append(t[i + 1 : i + 2]), Q.append(P[i + 1 : i + 2])
     return Surface(
       tuple(np.concatenate(T)), tuple(map(tuple, np.concatenate(Q))), g
     )
 
-  gaps = set(range(len(t) - 1))
   try:
-    return Refined(build(gaps), surface.times, ())
+    return Refined(build(set(gaps)), surface.times, (), (), (0,) * len(gaps))
   except Rejected:
     pass
-  ok = set()
-  for i in sorted(gaps):
-    ti, qi = inserted(i)
+  # Repair only the gaps whose interpolated slices fail: the float
+  # constraints are stricter than the certificate (a margin, no
+  # subdivision), and repairing slices that already pass would only move
+  # them.
+  ok, checks, repairs = set(), {}, [0] * len(gaps)
+  for i in gaps:
     try:
-      Surface(
-        (t[i], *ti, t[i + 1]),
-        tuple(map(tuple, np.r_[P[i : i + 1], qi, P[i + 1 : i + 2]])),
-        g,
-      )
+      gap(i, candidates[i][1])
+    except Rejected as e:
+      checks[i] = e.check
+    else:
       ok.add(i)
-    except Rejected:
-      pass
-  return Refined(build(ok), surface.times, tuple(sorted(gaps - ok)))
+      continue
+    options, repairs[i] = repaired(i, candidates[i][1])
+    for q in options:
+      try:
+        gap(i, q)
+      except Rejected as e:
+        checks[i] = e.check
+        continue
+      del checks[i]
+      candidates[i] = (candidates[i][0], q)
+      ok.add(i)
+      break
+  rejected = tuple(sorted(checks))
+  return Refined(
+    build(ok),
+    surface.times,
+    rejected,
+    tuple(checks[i] for i in rejected),
+    tuple(repairs),
+  )
