@@ -163,15 +163,18 @@ wing slopes $r=1,2,3$, puts on the left and calls on the right.}
 \end{figure}
 
 \paragraph{Construction} The basis functions are natural cubic splines:
-$\varphi_r$ interpolates the knot values given by $\beta_r=1$, with
-$\varphi_r''(z_0)=\varphi_r''(z_n)=0$, and continues outside $[z_0,z_n]$
-along its tangent lines. Since the second derivative vanishes at both edge
-knots, every basis function, hence $f$ and $w$, is of class $C^2$ on the whole
-line. As the map from $\beta$ to the knot values is linear and invertible,
-and a natural spline is linear in its knot values, $f$ is equivalently the
-natural cubic spline through its own knot values. On each cell, in the
-coordinate $t=(z-z_j)/(z_{j+1}-z_j)$, every basis function is a cubic, so $f$ is a
-cubic whose four coefficients are linear in $\beta$. The certificate works
+$\varphi_r$ interpolates the knot values given by $\beta_r=1$, all other
+shape parameters being zero, with $\varphi_r''(z_0)=\varphi_r''(z_n)=0$, and
+continues outside $[z_0,z_n]$ along its tangent lines. Such splines on a
+fixed grid form a vector space: a linear combination of them is again a
+natural cubic spline with the same knots, end conditions and tangent
+continuation. So $f$ is a single natural spline, the one through the knot
+values $1+\sum_r\beta_r\varphi_r(z_j)$, and \eqref{eq:basis} writes it in
+the basis $\{\varphi_r\}$; the map from $\beta$ to those knot values is
+linear and invertible. Since the second derivative vanishes at both edge
+knots, $f$ and $w$ are of class $C^2$ on the whole line. On each cell, in
+the coordinate $t=(z-z_j)/(z_{j+1}-z_j)$, every basis function is a cubic,
+so $f$ is a cubic whose four coefficients are linear in $\beta$. The certificate works
 with these coefficients: a change of basis, solved once per grid over the
 rationals. The outward slopes of the wings, $m_-:=-f'(z_0)$ and
 $m_+:=f'(z_n)$, are linear in $\beta$ too. Since $w'(k)=a f'(z)$, the slopes
