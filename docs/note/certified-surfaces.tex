@@ -41,11 +41,12 @@
 \maketitle
 
 Fitted implied-volatility surfaces are usually made arbitrage-free on a
-finite set of points. Price-space smoothing (Fengler 2009) and the convex
-volatility interpolation (CVI) of Deschâtres (2026) impose the butterfly and calendar
-conditions at a grid of strikes, the former exactly and the latter after
-linearization. Nothing is enforced between and beyond the grid points, and
-small violations do survive there. Parametric families such as SVI and SSVI
+finite set of points. Price-space smoothing (Fengler 2009) gets convexity in
+strike from constraints at its knots, but orders maturities only at those
+knots. The convex volatility interpolation (CVI) of Deschâtres (2026)
+imposes linearized butterfly and calendar conditions at a finite set of
+strikes. Nothing is enforced between and beyond those points, and small
+violations do survive there. Parametric families such as SVI and SSVI
 (Gatheral 2004; Gatheral and Jacquier 2014) come with analytic sufficient
 conditions, but cannot represent every market shape: a smile that is
 non-convex in log-strike before an event is out of reach.
@@ -77,7 +78,8 @@ Black price $c=\Phi(d_1)-x\,\Phi(d_2)$.
 
 \section{Static Arbitrage in Total Variance}
 
-The surface is free of static arbitrage (Carr and Madan 2005; Roper 2010) if
+The surface is free of static arbitrage (Carr and Madan 2005; Roper 2010,
+Theorems~2.1 and~2.9) if
 \begin{itemize}
   \item for every $T$, $x\mapsto c(T,x)$ is convex, with slope in $[-1,0]$,
     $(1-x)^+\le c\le1$ and $c\to0$ as $x\to\infty$ (no butterfly
@@ -86,9 +88,9 @@ The surface is free of static arbitrage (Carr and Madan 2005; Roper 2010) if
     arbitrage).
 \end{itemize}
 Proportional carry is what lets the second condition be stated at fixed
-$K/F_T$. Since the Black price increases with $w$ at fixed $k$, the calendar
-condition is $\partial_Tw(k,T)\ge0$ at every $k$ (Gatheral and Jacquier 2014,
-Lemma~2.1). For a slice with $w>0$ of class $C^2$, the butterfly condition
+$K/F_T$ (Fengler 2009, Proposition~2.1). Since the Black price increases with
+$w$ at fixed $k$, the calendar condition is then $\partial_Tw(k,T)\ge0$ at
+every $k$ (Gatheral and Jacquier 2014, Lemma~2.1). For a slice with $w>0$ of class $C^2$, the butterfly condition
 holds if and only if $d_1(k)\to-\infty$ as $k\to\infty$ and $g\ge0$, where
 \begin{equation}\label{eq:g}
   g(k):=\Bigl(1-\frac{kw'}{2w}\Bigr)^2
@@ -269,16 +271,20 @@ at fixed $x$ with a weight that does not depend on the strike,
 \end{equation}
 Every butterfly condition is preserved by convex combinations, and
 $\partial_tc=\alpha'(t)\,(c(T_{i+1},x)-c(T_i,x))\ge0$ whenever $\alpha$ is
-nondecreasing, by obligation~4. Following Gatheral and Jacquier (2014,
-Section~5), we choose $\alpha$ so that the ATM total variance is linear in
-time. With $\cATM(\theta)=\operatorname{erf}\bigl(\sqrt{\theta/8}\bigr)$
+nondecreasing, by obligation~4. This is the construction of Gatheral and
+Jacquier (2014, Lemma~5.1), who take $\alpha$ linear in $\sqrt{\theta_t}$
+for a monotone interpolation $\theta_t$ of ATM total variance, which makes
+the ATM price nearly consistent with $\theta_t$. We choose $\alpha$ so that
+it is exactly consistent, with $\theta$ linear in time. With $\cATM(\theta)=\operatorname{erf}\bigl(\sqrt{\theta/8}\bigr)$
 the Black ATM call at total variance $\theta$,
 $\theta(t)=a_i^2+u\,(a_{i+1}^2-a_i^2)$ and $u=(t-T_i)/(T_{i+1}-T_i)$,
 \begin{equation*}
   \alpha(t)=\frac{\cATM(\theta(t))-\cATM(a_i^2)}
     {\cATM(a_{i+1}^2)-\cATM(a_i^2)},
 \end{equation*}
-with $\alpha=u$ when $a_{i+1}=a_i$. A weight linear in $t$ would bias
+with $\alpha=u$ when $a_{i+1}=a_i$. Since $\cATM(\theta)\approx
+\sqrt{\theta/(2\pi)}$ for small $\theta$, their weight is the short-maturity
+limit of ours. A weight linear in $t$ would bias
 interpolated ATM volatilities low, since the ATM call grows like $\sqrt t$.
 The implied volatility at $t$ is found by bisection between $w_i(k)$ and
 $w_{i+1}(k)$, which bracket it.
@@ -495,7 +501,7 @@ ahead of the exact pass, and discrete dividends.
 \bibitem{svi} Gatheral J, 2004\\
   A parsimonious arbitrage-free implied volatility parameterization with
   application to the valuation of volatility derivatives\\
-  Global Derivatives \& Risk Management, Madrid
+  Presentation at Global Derivatives \& Risk Management, Madrid, May
 
 \bibitem{gj} Gatheral J and Jacquier A, 2014\\
   Arbitrage-free SVI volatility surfaces\\
@@ -507,7 +513,7 @@ ahead of the exact pass, and discrete dividends.
 
 \bibitem{lh} Lawson C and Hanson R, 1974\\
   \emph{Solving Least Squares Problems}\\
-  Prentice-Hall
+  Prentice-Hall, Englewood Cliffs; reprinted by SIAM, 1995
 
 \bibitem{lee} Lee R, 2004\\
   The moment formula for implied volatility at extreme strikes\\
@@ -515,7 +521,7 @@ ahead of the exact pass, and discrete dividends.
 
 \bibitem{roper} Roper M, 2010\\
   Arbitrage free implied volatility surfaces\\
-  Preprint, University of Sydney
+  Preprint, School of Mathematics and Statistics, University of Sydney
 
 \end{thebibliography}
 
