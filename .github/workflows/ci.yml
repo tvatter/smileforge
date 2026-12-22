@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2  # no floating major tag upstream
         with:
           enable-cache: true
       - name: Install the locked environment
@@ -53,7 +53,7 @@ jobs:
       OMP_NUM_THREADS: "1"
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2  # no floating major tag upstream
         with:
           enable-cache: true
       - name: Install (core and test only)
@@ -100,7 +100,7 @@ jobs:
       UV_LOCKED: "0"
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2  # no floating major tag upstream
         with:
           enable-cache: true
       - name: Run the core tests with the lowest direct dependencies
@@ -112,7 +112,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2  # no floating major tag upstream
       - name: Build sdist and wheel
         run: uv build
       - name: Check metadata
