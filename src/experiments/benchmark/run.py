@@ -18,6 +18,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from smileforge.exact import clear_cache
+
 from . import audit as audit_mod
 from . import splits as splits_mod
 from .prep import prepare, price_of
@@ -71,6 +73,7 @@ def run_snapshot(market, models, snapshot_id, splits=None, do_audit=True):
         n_test=len(idx),
         prep_ms=prep_ms,
       )
+      clear_cache()  # no model reuses another's proofs
       t1 = time.perf_counter()
       try:
         fitted = model.fit(prep)

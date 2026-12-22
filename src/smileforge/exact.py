@@ -13,6 +13,7 @@ from fractions import Fraction as F
 from functools import lru_cache
 from itertools import pairwise
 from math import comb, isfinite, lcm
+from operator import mul
 
 G8 = (-3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25)
 G5 = (-1.25, -0.5, 0.0, 0.5, 1.25)
@@ -168,15 +169,32 @@ def _bern3(c, strict=False):
   return _positive(_cubic(c), strict)
 
 
-def _require(scan, check, message, slice, at):
+class _Failure(Exception):
+  """A failed obligation, raised before the caller knows the slice index.
+  The text has {i} (and {prev}) placeholders; _located fills them in."""
+
+  def __init__(self, kind, check, text, k):
+    super().__init__(text)
+    self.kind, self.check, self.text, self.k = kind, check, text, k
+
+
+def _located(i, proof, *args):
+  try:
+    return proof(*args)
+  except _Failure as e:
+    text = e.text.format(i=i, prev=i - 1)
+    raise e.kind(text, e.check, i, e.k) from None
+
+
+def _require(scan, check, message, at):
   status, t = scan
   if status is True:
     return
   kind = Violation if status is False else Inconclusive
   word = "violated" if status is False else "unresolved"
   k = at(t)
-  raise kind(
-    f"{message} {word} on slice {slice} near k={k:.6g}", check, slice, k
+  raise _Failure(
+    kind, check, f"{message} {word} on slice {{i}} near k={k:.6g}", k
   )
 
 
@@ -247,6 +265,122 @@ def _segment(ks, coeff, a, l, r):
   return (y0, y1, y2, p[3] * d**3), h**3, a * a
 
 
+# Each slice's obligations 1-3 and each adjacent pair's obligation 4 are pure
+# functions of the exact rationals that the binary64 inputs denote, so their
+# proofs are cached on those inputs: re-certifying a slice or pair already
+# proven (in refine, or a surface rebuilt from the same rows) costs a lookup.
+# Float keys compare exactly; 0.0 == -0.0 denote the same rational. Only
+# proofs are cached: a failed obligation raises and is never stored.
+
+
+@lru_cache(maxsize=4096)
+def _slice(grid, row):
+  """Obligations 1-3 for one row. Returns its exact form for the pairs:
+  level numerator and denominator, the shape denominator, the cell
+  polynomials and the outward edge slopes (both scaled by that
+  denominator)."""
+  g, ticks, div, mat = templates(grid)
+  a, ad = row[0].as_integer_ratio()
+  bd, b = _common(row[1:])
+  den = bd * div
+  n = len(grid) - 1
+  values = [sum(map(mul, t, b)) for t in mat]
+  level = F(a, ad)
+  pieces = []
+  for j in range(n):
+    p = values[4 * j : 4 * j + 4]
+    p[0] += den
+    pieces.append(tuple(p))
+
+    def at(t, j=j):
+      return float(level * (ticks[j] + (ticks[j + 1] - ticks[j]) * t) / g)
+
+    _require(
+      _scan(_cubic(p), strict=True),
+      "positivity",
+      f"Positive variance on interval {j}:",
+      at,
+    )
+    q = _density(p, ticks[j], ticks[j + 1] - ticks[j], g, den, a, ad)
+    bern = [sum(map(mul, q, t)) for t in _weights(10)]
+    _require(
+      _scan(bern), "butterfly", f"Butterfly condition on interval {j}:", at
+    )
+  left, right = pieces[0], pieces[-1]
+  slopes = []
+  for side, v, dp, h, tick in [
+    ("put", left[0], -left[1], ticks[1] - ticks[0], -ticks[0]),
+    (
+      "call",
+      sum(right),
+      right[1] + 2 * right[2] + 3 * right[3],
+      ticks[-1] - ticks[-2],
+      ticks[-1],
+    ),
+  ]:
+    # Exact: the tail density is a quadratic along the ray. No bisection.
+    if not _tail(v, dp, h, tick, g, den, a, ad):
+      edge = float(level * (tick if side == "call" else -tick) / g)
+      raise _Failure(
+        Violation,
+        "wing",
+        f"Invalid affine {side} wing on slice {{i}} beyond k={edge:.6g}",
+        edge,
+      )
+    slopes.append(dp)
+  return a, ad, den, tuple(pieces), tuple(slopes)
+
+
+@lru_cache(maxsize=4096)
+def _pair(grid, before, after):
+  """Obligation 4 for two adjacent rows, both already proven by _slice."""
+  g, ticks, _, _ = templates(grid)
+  one, two = _slice(grid, before), _slice(grid, after)
+  # Bring both rows to common denominators. All of them are powers of two
+  # (times the template divisor), so the larger one is a multiple of each.
+  ad, den = max(one[1], two[1]), max(one[2], two[2])
+
+  def common(a, d, e, pieces, slopes):
+    a, m = a * (ad // d), den // e
+    knots = [a * z for z in ticks]
+    pieces = [[x * m for x in p] for p in pieces]
+    # The grid factors g/h of each side are common to both rows and cancel.
+    return knots, pieces, a, [a * m * s for s in slopes]
+
+  old, pp, aa, oldslopes = common(*one)
+  knots, pieces, a, slopes = common(*two)
+  if any(v < u for u, v in zip(oldslopes, slopes)):
+    raise _Failure(
+      Violation,
+      "tail order",
+      "Unordered tail slopes at pair {prev}, {i}",
+      float("-inf") if slopes[0] < oldslopes[0] else float("inf"),
+    )
+  union = sorted(set(old + knots))
+  for l, r in pairwise(union):
+    u, du, au = _segment(old, pp, aa, l, r)
+    v, dv, av = _segment(knots, pieces, a, l, r)
+    su, sv = av * du, au * dv
+    diff = [su * y - sv * x for x, y in zip(u, v)]
+
+    def at(t, l=l, r=r):
+      return float((l + (r - l) * t) / (ad * g))
+
+    _require(
+      _scan(_cubic(diff)),
+      "calendar",
+      "Calendar condition at pair {prev}, {i}:",
+      at,
+    )
+  return True
+
+
+def clear_cache():
+  """Forget cached proofs, e.g. to time the certificate from scratch."""
+  _slice.cache_clear()
+  _pair.cache_clear()
+
+
 def certify(grid, parameters):
   """Validate the exact natural spline for the specified binary64 numbers.
 
@@ -262,85 +396,8 @@ def certify(grid, parameters):
     len(r) != len(grid) or r[0] <= 0 or not all(map(isfinite, r)) for r in rows
   ):
     raise Rejected("Invalid parameters or nonpositive level")
-  g, ticks, div, mat = templates(grid)
-  ad, levels = _common(r[0] for r in rows)
-  bd, packed = _common(x for r in rows for x in r[1:])
-  den = bd * div
-  n = len(grid) - 1
-  prev = None
-  for i, a in enumerate(levels):
-    b = packed[n * i : n * (i + 1)]
-    values = [sum(x * y for x, y in zip(t, b)) for t in mat]
-    pieces = []
-    level = F(a, ad)
-    for j in range(n):
-      p = values[4 * j : 4 * j + 4]
-      p[0] += den
-      pieces.append(p)
-
-      def at(t, j=j, level=level):
-        return float(level * (ticks[j] + (ticks[j + 1] - ticks[j]) * t) / g)
-
-      _require(
-        _scan(_cubic(p), strict=True),
-        "positivity",
-        f"Positive variance on interval {j}:",
-        i,
-        at,
-      )
-      q = _density(p, ticks[j], ticks[j + 1] - ticks[j], g, den, a, ad)
-      bern = [sum(x * y for x, y in zip(q, t)) for t in _weights(10)]
-      _require(
-        _scan(bern), "butterfly", f"Butterfly condition on interval {j}:", i, at
-      )
-    left, right = pieces[0], pieces[-1]
-    slopes = []
-    for side, v, dp, h, tick in [
-      ("put", left[0], -left[1], ticks[1] - ticks[0], -ticks[0]),
-      (
-        "call",
-        sum(right),
-        right[1] + 2 * right[2] + 3 * right[3],
-        ticks[-1] - ticks[-2],
-        ticks[-1],
-      ),
-    ]:
-      # Exact: the tail density is a quadratic along the ray. No bisection.
-      if not _tail(v, dp, h, tick, g, den, a, ad):
-        edge = float(level * (tick if side == "call" else -tick) / g)
-        raise Violation(
-          f"Invalid affine {side} wing on slice {i} beyond k={edge:.6g}",
-          "wing",
-          i,
-          edge,
-        )
-      # Common positive grid and denominator factors cancel.
-      slopes.append(a * dp)
-    knots = [a * z for z in ticks]
-    if prev is not None:
-      old, pp, aa, oldslopes = prev
-      if any(v < u for u, v in zip(oldslopes, slopes)):
-        raise Violation(
-          f"Unordered tail slopes at pair {i - 1}, {i}",
-          "tail order",
-          i,
-          float("-inf") if slopes[0] < oldslopes[0] else float("inf"),
-        )
-      union = sorted(set(old + knots))
-      for l, r in pairwise(union):
-        u, du, au = _segment(old, pp, aa, l, r)
-        v, dv, av = _segment(knots, pieces, a, l, r)
-        diff = [av * du * y - au * dv * x for x, y in zip(u, v)]
-
-        def at(t, l=l, r=r):
-          return float((l + (r - l) * t) / (ad * g))
-
-        _require(
-          _scan(_cubic(diff)),
-          "calendar",
-          f"Calendar condition at pair {i - 1}, {i}:",
-          i,
-          at,
-        )
-    prev = knots, pieces, a, slopes
+  for i, row in enumerate(rows):
+    _located(i, _slice, grid, row)
+    if i:
+      _located(i, _pair, grid, rows[i - 1], row)
   return True

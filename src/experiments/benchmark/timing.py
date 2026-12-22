@@ -24,6 +24,8 @@ from typing import Any
 
 import numpy as np
 
+from smileforge.exact import clear_cache
+
 from .models import Smileforge, build_models
 from .prep import build_market, prepare
 
@@ -122,6 +124,7 @@ def main(out, reps=15, models=None, match=None, tag="timing"):
       order = models[:]
       rng.shuffle(order)
       for m in order:
+        clear_cache()  # time every certificate from scratch
         t1 = time.perf_counter()
         try:
           m.fit(prep)
@@ -182,6 +185,7 @@ def main(out, reps=15, models=None, match=None, tag="timing"):
       sf = f.status["surface"]
       ts = []
       for _ in range(reps):
+        clear_cache()
         t1 = time.perf_counter()
         certify(sf.grid, sf.parameters)
         ts.append(1e3 * (time.perf_counter() - t1))
@@ -239,6 +243,7 @@ def sequential(n=12, reps=3):
       )
       ts = []
       for _ in range(reps):
+        clear_cache()
         t1 = time.perf_counter()
         f = Smileforge().fit(prep, **kw)
         ts.append(1e3 * (time.perf_counter() - t1))
