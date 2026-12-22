@@ -220,34 +220,39 @@ monotonicity in strike are linear in the coefficients (Fengler and Hin
 2015; Kundu et al.\ 2016); here the polynomials are nonlinear in the
 parameters.
 
-Beyond the end knots, the limits in (ii) must hold as well. The outward
-slopes of the wings in $z$, $m_-:=-f'(z_{-p})$ and $m_+:=f'(z_q)$, are
-linear in $\beta$, and the slopes of $w$ in $k$ are $a\,m_\pm$.
-
-\begin{lemma}[Wings]\label{lem:wing}
-On the right wing, let $v:=f(z_q)$, $m:=m_+$, $U:=2v-z_qm$ and
+Beyond the end knots, the limits in (ii) must hold as well. Each wing
+starts at an end knot $\hat z\in\{z_{-p},z_q\}$ and extends away from
+zero. Let
+\begin{gather*}
+  v:=f(\hat z),\qquad m:=\operatorname{sgn}(\hat z)\,f'(\hat z),\\
+  U:=2f(\hat z)-\hat zf'(\hat z)=2v-|\hat z|\,m,
+\end{gather*}
+so that $m$, linear in $\beta$, is the outward slope in $z$ ($m_-$ on the
+left wing, $m_+$ on the right) and $a\,m$ that of $w$ in $k$, and let
 \begin{equation}\label{eq:wing}
   \begin{aligned}
     q_2&:=4-a^2m^2,\qquad q_1:=8U-(4+2a^2v)\,m^2,\\
     q_0&:=4U^2-(4v+a^2v^2)\,m^2.
   \end{aligned}
 \end{equation}
-The wing satisfies $w>0$, (i) and $d_1\to-\infty$ if and only if $v>0$,
-$0\le a\,m<2$, and $q_2y^2+q_1y+q_0\ge0$ for all $y\ge0$. The left wing is
-the same, with $z_q$ replaced by $|z_{-p}|$, $v$ by $f(z_{-p})$, $m$ by
-$m_-$, and $d_1\to-\infty$ by $d_2\to+\infty$.
+
+\begin{lemma}[Wings]\label{lem:wing}
+A wing satisfies $w>0$, $g\ge0$ and the limit in (ii) on its side if
+and only if $v>0$, $0\le a\,m<2$, and $q_2y^2+q_1y+q_0\ge0$ for all $y\ge0$.
 \end{lemma}
 
 \begin{proof}
-Beyond $z_q$, $f=v+y$ with $y:=m(z-z_q)$, so $f'=m$, $f''=0$ and
+On the wing, $f=v+y$ with $y:=m|z-\hat z|$, so $f'^2=m^2$, $f''=0$ and
 $2f-zf'=U+y$: \eqref{eq:Q} is the quadratic $Q=q_2y^2+q_1y+q_0$. If $m<0$,
-$f$ reaches zero at a finite strike; if $m\ge0$, then $y\ge0$, and $f>0$
-if and only if $v>0$. The slope of $w$ in $k$ is $s=a\,m$. If $s>2$,
-$q_2<0$ and $Q\to-\infty$; if $s=2$, $d_1$ tends to a finite limit; if
-$0\le s<2$, $d_1\to-\infty$, the bound of Lee (2004) made strict.
+$f$ reaches zero at a finite strike. If $m=0$, $f=v$, and both $Q=4U^2$
+and the quadratic $4(y+U)^2$ are nonnegative. If $m>0$, $y$ covers
+$[0,\infty)$ and $f>0$ if and only if $v>0$. The limit in (ii) is that of
+$d_1$ on the right and of $d_2$ on the left. With $s=a\,m$, if $s>2$, then
+$q_2<0$ and $Q\to-\infty$; if $s=2$, the limit is finite; if $0\le s<2$,
+it is infinite, the bound of Lee (2004) made strict.
 \end{proof}
 
-The end-knot values $v$ and $q_0=Q(z_q)$ are already checked on the
+The end-knot values $v$ and $q_0=Q(\hat z)$ are already checked on the
 outermost cell (Lemma~\ref{lem:cell}), and $a\,m<2$ gives $q_2>0$. The
 quadratic is then nonnegative for $y\ge0$ if and only if its vertex lies
 at $y\le0$ or its discriminant is nonpositive, that is $q_1\ge0$ or
