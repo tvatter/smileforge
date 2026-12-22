@@ -251,7 +251,7 @@ def ssvi_surface():
     for T in times
     for k in 0.5 * np.sqrt(T) * np.linspace(-3.0, 2.5, 30)
   ]
-  return fit(rows, term_sd=0.15).surface
+  return fit(rows, term_sd=0.15, slices=0).surface
 
 
 def test_certified_and_closer_to_truth_between_expiries(ssvi_surface):
@@ -285,7 +285,7 @@ def test_trivial_cases(ssvi_surface):
 
 
 def test_repair_holds_fixed_slices():
-  s = fit(to_iv(bars()), term_sd=0.15).surface
+  s = fit(to_iv(bars()), term_sd=0.15, slices=0).surface
   x = np.array(s.parameters[3:6])
   x[1] = 0.5 * (x[0] + x[2])
   x[1, 0] = 1.02 * x[2, 0]  # above the later level
@@ -305,7 +305,7 @@ def test_repair_holds_fixed_slices():
 def test_refinement_repairs_rejected_gaps(monkeypatch):
   # Without term smoothing the long replay gaps leave interpolated slices
   # that fail the calendar check; repairing them recovers most gaps.
-  s = fit(to_iv(bars())).surface
+  s = fit(to_iv(bars()), slices=0).surface
   module = importlib.import_module("smileforge.refine")
   monkeypatch.setattr(module, "repair", lambda g, x, m, **kw: (x, 0))
   plain = refine(s, 4)
@@ -324,3 +324,24 @@ def test_refinement_repairs_rejected_gaps(monkeypatch):
   assert certify(G8, r.surface.parameters)
   kept = len(s.times) - 1 - len(r.rejected)
   assert len(r.surface.times) == len(s.times) + 4 * kept
+
+
+def test_fit_refines_by_default():
+  q = to_iv(bars())
+  r, plain = fit(q, term_sd=0.15), fit(q, term_sd=0.15, slices=0)
+  assert plain.refinement is None
+  assert plain.fitted is plain.surface
+  assert r.refinement is not None
+  assert r.refinement.surface is r.surface
+  assert r.fitted.parameters == plain.surface.parameters
+  assert r.refinement.expiries == r.fitted.times
+  rows = dict(zip(r.surface.times, r.surface.parameters))
+  assert [rows[t] for t in r.fitted.times] == list(r.fitted.parameters)
+  assert len(r.surface.times) > len(r.fitted.times)
+  assert certify(G8, r.surface.parameters)
+  # A warm start from the refined surface uses its rows at the expiries.
+  a = fit(q, previous=r.surface, term_sd=0.15, slices=0).surface
+  b = fit(q, previous=r.fitted, term_sd=0.15, slices=0).surface
+  assert a.parameters == b.parameters
+  with pytest.raises(ValueError, match="nonnegative integer"):
+    fit(q, slices=-1)

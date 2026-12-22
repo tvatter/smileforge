@@ -107,7 +107,7 @@ def comparison(out, base):
 
 def timing():
   q = to_iv(bars())
-  s = fit(q, term_sd=0.15).surface
+  s = fit(q, term_sd=0.15).fitted
   p = np.loadtxt(DATA / "replay_parameters_a.csv", delimiter=",")
   dates = np.arange(1, len(p) + 1)
 
@@ -123,7 +123,8 @@ def timing():
     "projection_slsqp": elapsed(slow, 11),
     "fast_cost": comparison(np.array(a.parameters), p),
     "slsqp_cost": comparison(np.array(b.parameters), p),
-    "replay_fit": elapsed(lambda: fit(q, term_sd=0.15)),
+    "replay_fit": elapsed(lambda: fit(q, term_sd=0.15)),  # refined
+    "replay_fit_unrefined": elapsed(lambda: fit(q, term_sd=0.15, slices=0)),
     "replay_certify": elapsed(lambda: certify(G8, s.parameters)),
   }
   for case, n in (

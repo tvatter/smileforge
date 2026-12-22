@@ -18,7 +18,6 @@ from smileforge import (
   Violation,
   certify,
   fit,
-  refine,
 )
 from smileforge.exact import _scan, _tail, basis_coefficients, clear_cache
 from smileforge.surface import _log_time_value, basis
@@ -303,7 +302,7 @@ def test_cached_failures_name_their_position():
 
 def test_cached_and_fresh_agree():
   _, q, _ = synthetic("event")
-  s = refine(fit(q, term_sd=0.15).surface, 4).surface
+  s = fit(q, term_sd=0.15).surface  # refined by default
   p = np.array(s.parameters)
   tiny = p.copy()
   tiny[::7, 3] += 1e-300  # huge per-row denominators
@@ -329,8 +328,8 @@ def bisect_w(s, t, k):
 def test_iv_between_expiries_matches_bisection():
   _, q, _ = synthetic("event")
   for s in (
-    fit(to_iv(bars()), term_sd=0.15).surface,
-    refine(fit(q, term_sd=0.15).surface, 4).surface,
+    fit(to_iv(bars()), term_sd=0.15, slices=0).surface,
+    fit(q, term_sd=0.15).surface,
   ):
     for i in range(len(s.times) - 1):
       a = s.parameters[i][0]

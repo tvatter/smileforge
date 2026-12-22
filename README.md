@@ -39,17 +39,17 @@ The reference measurements in `data/fixtures/replay_measured.json` used Python 3
 
 ```python
 from experiments.demo import synthetic
-from smileforge import fit, G8, parameter_names, certify, refine
+from smileforge import fit, G8, parameter_names, certify
 
 truth, quotes, _ = synthetic("event")
 r = fit(quotes, grid=G8, term_sd=0.15)
-s = r.surface
-print(parameter_names(s.grid))
+s = r.surface  # certified, with 4 inserted slices per gap
+print(parameter_names(s.grid), r.fitted.parameters[0])
 print(r.steps, r.repairs, r.iv_rmse, r.within_error, r.max_error_units)
 print(s.iv(0.25, [-0.15, 0.0, 0.15]))
 print(s.call(0.25, 0.0))  # C / (D_T F_T)
 assert certify(s.grid, s.parameters)
-q = refine(s, 4).surface  # certified, with 4 inserted slices per gap
+print(r.refinement.rejected)  # gaps left on the plain blend, usually none
 ```
 
 ### Input
@@ -67,6 +67,7 @@ Each observation enters the loss on its own.
 - `fit` minimizes a Huber loss on total-variance residuals $(w_i(k)-T\sigma^2)/(2T\sigma\,\delta\sigma)$. The parameters have Gaussian priors, with scales set by `prior_sd` in (log-level, shape) coordinates.
 - A matched `previous` surface sets both the starting point and the prior center. To separate the two, pass `start` (numerical initialization only) or `prior_center` (prior only).
 - `term_sd` adds an optional penalty on differences in shape between adjacent expiries. Set an entry to `inf` at an event, and expiries on either side of it are no longer smoothed together. Calendar constraints still apply there.
+- `slices` (default 4) sets how many slices `fit` inserts between adjacent expiries (see below); `slices=0` returns the fitted expiries only. `r.surface` is the published surface, `r.fitted` the fitted expiries alone and `r.refinement` the report of the insertion (`None` when `slices=0`). A refined surface can serve as `previous`, `start` or `prior_center`: its rows at the expiries are used.
 - `project(times, parameters, grid)` corrects a set of supplied parameters locally until they are feasible, and returns `(surface, steps)`: a certified surface and the number of correction steps.
 
 ### Evaluating the surface
@@ -74,7 +75,7 @@ Each observation enters the loss on its own.
 - `s.iv(T, k)`, `s.call(T, k)` and `s.otm(T, k)` accept any $0<T\le T_{\text{last}}$. `otm` returns the out-of-the-money normalized price (put for $k<0$). It is computed in log space, so it keeps full relative precision in the wings.
 - Before the first expiry, total variance scales linearly in time at fixed $k$.
 - Between expiries, the surface interpolates normalized calls at fixed $K/F_T$. The weight does not depend on the strike. This is the construction of Gatheral–Jacquier Lemma 5.1 (§5.3), whose weight is linear in the ATM total standard deviation and nearly ATM-consistent; ours makes ATM total variance exactly linear in time, and reduces to theirs at short maturity. The IV accessor inverts the prices numerically.
-- When expiries are far apart, that blend mixes two terminal laws and fattens the wings between them. `refine(s, slices=4)` inserts slices in each gap, with ATM total variance and shape linear in time and the outward wing slopes kept in order, and certifies the refined surface. It returns `Refined(surface, expiries, rejected)`; a gap whose slices fail the certificate keeps the plain blend and is listed in `rejected`.
+- When expiries are far apart, that blend mixes two terminal laws and fattens the wings between them. `fit` therefore calls `refine(s, slices=4)`, which inserts slices in each gap, with ATM total variance and shape linear in time and the outward wing slopes kept in order, and certifies the refined surface. A gap whose inserted slices fail the certificate is repaired, with the fitted slices held fixed, and certified again. It returns `Refined(surface, expiries, rejected, checks, repairs)`; a gap that still fails keeps the plain blend and is listed in `rejected`, with the failed check in `checks`.
 
 ## Scope of the guarantee
 

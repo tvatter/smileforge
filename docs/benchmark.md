@@ -9,7 +9,8 @@ Data snapshots are listed with their SHA-256 in [`../data/manifest.csv`](../data
 - **Recommended configuration.** Use the eight-knot grid G8 with adjacent-expiry shape smoothing
   (`term_sd=0.15`). When prices are needed between listed expiries, add the certified time
   refinement, `smileforge.refine(surface, 4)`, which inserts four certified slices per gap
-  (`smileforge-G8-smooth-r4`). On the
+  (`smileforge-G8-smooth-r4`); `fit` now does this by default (`slices=4`), and repairs
+  inserted slices that fail before giving a gap up. <!-- TODO(rerun) --> On the
   crypto test dates this configuration:
   - is within 0.05 half-spreads of the best model on held-out quotes;
   - carries a continuous no-arbitrage certificate on every fit;
@@ -242,7 +243,8 @@ Further reliability notes:
 - The spline leaves 2.5–7% of targets unpriced, outside its fitted domain; they count as failures
   in "inside".
 - No failed fit was ever replaced by a previous surface.
-- Certified refinement left some gaps on the plain blend. For the smoothed variant that was 1 gap
+- <!-- TODO(rerun): measured before inserted slices were repaired -->
+  Certified refinement left some gaps on the plain blend. For the smoothed variant that was 1 gap
   in 3,680 crypto fits, 2 in 600 synthetic fits and 28 in 30 SPX fits; without smoothing, 2,284
   in crypto, where tied wing slopes are common. Each such gap is counted.
 

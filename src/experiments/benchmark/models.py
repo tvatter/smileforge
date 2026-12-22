@@ -122,6 +122,7 @@ class Smileforge:
       start=start,
       prior_center=prior_center,
       previous=previous,
+      slices=0,  # refined below for the -r variants, timed and labeled apart
     )
     s = r.surface
     p = np.array(s.times)

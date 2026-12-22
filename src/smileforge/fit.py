@@ -6,18 +6,21 @@ import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 
 from .exact import G8, Rejected, validate_grid
+from .refine import Refined, refine
 from .repair import repair
 from .surface import Surface, basis
 
 
 @dataclass(frozen=True)
 class Result:
-  surface: Surface
+  surface: Surface  # published: refined between expiries unless slices=0
   steps: int
   repairs: int
   iv_rmse: float
   within_error: float
   max_error_units: float
+  fitted: Surface  # the fitted expiries only (surface itself if slices=0)
+  refinement: Refined | None  # None if slices=0
 
 
 def _decode(x):
@@ -102,11 +105,16 @@ def _term_step(x, h, g, weight):
 
 
 def _matched(source, grid, times):
-  """Parameters of a Surface or (terms, knots) array, as [log(level), shape]."""
+  """Parameters of a Surface or (terms, knots) array, as [log(level), shape].
+
+  A Surface may hold more slices than the expiries, as a refined one does;
+  its rows at the expiries are used."""
   if isinstance(source, Surface):
-    if source.grid != grid or source.times != tuple(times):
+    times = tuple(map(float, times))
+    rows = dict(zip(source.times, source.parameters))
+    if source.grid != grid or not all(t in rows for t in times):
       raise ValueError("Warm start requires matching maturities and grid")
-    source = source.parameters
+    source = [rows[t] for t in times]
   x = np.array(source, dtype=float)
   if (
     x.shape != (len(times), len(grid))
@@ -130,6 +138,7 @@ def fit(
   term_sd=None,
   start=None,
   prior_center=None,
+  slices=4,
 ):
   """Fit rows [time in years, log(K/F), Black IV, one-sigma IV error].
 
@@ -142,6 +151,9 @@ def fit(
   to (terms, knots) in [log(level), skew, curv, ...] coordinates.
   term_sd optionally penalizes adjacent changes in shape only. It broadcasts
   to (terms-1, knots-1). Set an entry to +inf to allow an event discontinuity.
+  slices certified slices are inserted between adjacent expiries by
+  `refine` (0 keeps the plain blend between fitted expiries); a warm start
+  from a refined surface uses its rows at the expiries.
   The returned surface is always certified. A poor fit to quotes is possible.
   """
   grid = validate_grid(grid)
@@ -163,6 +175,8 @@ def fit(
     or max_steps < 1
   ):
     raise ValueError("Expected positive Huber threshold and step budget")
+  if slices < 0 or int(slices) != slices:
+    raise ValueError("slices must be a nonnegative integer")
   t, k, iv, e = rows[np.lexsort((rows[:, 1], rows[:, 0]))].T
   times, split, idx = np.unique(t, return_index=True, return_inverse=True)
   idx = idx.reshape(-1)
@@ -214,11 +228,14 @@ def fit(
     H = basis(grid).at(k / a)[0]
     f = 1 + np.einsum("ij,ij->i", H, out[idx, 1:])
     residual = a * np.sqrt(f / t) - iv
-    return Result(
-      surface,
-      iteration,
-      repairs,
-      float(np.mean(residual**2) ** 0.5),
-      float(np.mean(abs(residual) <= e)),
-      float(np.max(abs(residual) / e)),
-    )
+  refined = refine(surface, slices) if slices else None
+  return Result(
+    refined.surface if refined else surface,
+    iteration,
+    repairs,
+    float(np.mean(residual**2) ** 0.5),
+    float(np.mean(abs(residual) <= e)),
+    float(np.max(abs(residual) / e)),
+    surface,
+    refined,
+  )
