@@ -185,30 +185,33 @@ $w>0$, (i) and (ii) to finitely many sign tests on polynomials on each knot
 cell and wing and on the outward slopes of the wings.
 
 \paragraph{Knot cells} The knot cell $[az_j,az_{j+1}]$ is $[z_j,z_{j+1}]$
-in $z=k/a$; there, with coordinate $t=(z-z_j)/(z_{j+1}-z_j)\in[0,1]$, $f$ is
-a cubic in $t$ and $w>0$ means $f>0$. Substituting $w=a^2f(z)$,
-$w'=af'(z)$ and $w''=f''(z)$ in \eqref{eq:g} and multiplying by $16f^2>0$
-gives
-\begin{equation}\label{eq:Q}
-  Q(z):=16f^2g=4(2f-zf')^2-(4f+a^2f^2)f'^2+8f^2f'',
-\end{equation}
-so that $g\ge0$ if and only if $Q\ge0$. Since $2f-zf'$ is cubic in $t$,
-$Q$ is a polynomial of degree at most ten, the degree being reached by
-$f^2f'^2$. Hence:
+in $z=k/a$.
 
 \begin{lemma}[Knot cells]\label{lem:cell}
-On a knot cell, $w>0$ and $g\ge0$ if and only if the cubic $f$ is positive
-and the polynomial $Q$, of degree at most ten, is nonnegative for
-$t\in[0,1]$.
+On the knot cell $[az_j,az_{j+1}]$, $w>0$ and $g\ge0$ if and only if
+$f>0$ and $Q\ge0$ on $[z_j,z_{j+1}]$, where
+\begin{equation}\label{eq:Q}
+  Q:=4(2f-zf')^2-(4f+a^2f^2)f'^2+8f^2f''.
+\end{equation}
 \end{lemma}
 
-To check the conditions of Lemma~\ref{lem:cell}, write a polynomial $P$ of
-degree $d$ in the Bernstein basis (Farouki 2012),
+\begin{proof}
+Since $w=a^2f(z)$ with $a>0$, $w>0$ if and only if $f>0$. Substituting
+$w'=af'(z)$ and $w''=f''(z)$ in \eqref{eq:g} gives $Q=16f^2g$, so that,
+given $f>0$, $g\ge0$ if and only if $Q\ge0$.
+\end{proof}
+
+With the coordinate $t=(z-z_j)/(z_{j+1}-z_j)\in[0,1]$, $f$ is a cubic in
+$t$ and, since $2f-zf'$ is cubic too, $Q$ is a polynomial of degree at most
+ten, the degree being reached by $f^2f'^2$. To check the conditions of
+Lemma~\ref{lem:cell}, write a polynomial $P$ of degree $d$ in the
+Bernstein basis (Farouki 2012),
 \[
   P(t)=\sum_{i=0}^dp_it^i
   =\sum_{j=0}^d\widetilde p_j\binom dj t^j(1-t)^{d-j},
 \]
-with $\widetilde p_j=\sum_{i=0}^jp_i\binom ji/\binom di$. If every $\widetilde p_j\ge0$, then $P\ge0$ on $[0,1]$, and if every
+with $\widetilde p_j=\sum_{i=0}^jp_i\binom ji/\binom di$. If every
+$\widetilde p_j\ge0$, then $P\ge0$ on $[0,1]$, and if every
 $\widetilde p_j>0$, then $P>0$. On each cell, positive coefficients of $f$
 ($d=3$) and nonnegative coefficients of $Q$ ($d=10$) thus prove the
 conditions of Lemma~\ref{lem:cell}. The test is sufficient but not
