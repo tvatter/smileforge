@@ -18,9 +18,10 @@ from smileforge import (
   Violation,
   certify,
   fit,
+  refine,
 )
-from smileforge.exact import _scan, _tail, templates
-from smileforge.surface import basis
+from smileforge.exact import _scan, _tail, clear_cache, templates
+from smileforge.surface import _log_time_value, basis
 
 
 def replay(panel="b"):
@@ -239,3 +240,102 @@ def test_unsmoothed_event_keeps_calendar():
   np.testing.assert_allclose(
     np.array(a.parameters), np.array(b.parameters), atol=1e-9
   )
+
+
+# Cached proofs
+def outcome(rows, grid=G8):
+  try:
+    return certify(grid, rows)
+  except Rejected as e:
+    return type(e).__name__, e.check, e.slice, e.k, str(e)
+
+
+def test_fixture_outcomes_pinned():
+  # Recorded with the certificate before per-slice denominators and caching
+  # (one common denominator for all rows): every attribute must match.
+  expected = {
+    "a": (
+      "Violation",
+      "tail order",
+      5,
+      float("inf"),
+      "Unordered tail slopes at pair 4, 5",
+    ),
+    "b": True,
+    "c": (
+      "Violation",
+      "butterfly",
+      0,
+      -0.1775331542098288,
+      "Butterfly condition on interval 0: violated on slice 0 near k=-0.177533",
+    ),
+    "d": (
+      "Violation",
+      "butterfly",
+      0,
+      -0.1775043797637917,
+      "Butterfly condition on interval 0: violated on slice 0 near k=-0.177504",
+    ),
+  }
+  for panel, want in expected.items():
+    clear_cache()
+    assert outcome(replay(panel)) == want
+    assert outcome(replay(panel)) == want  # with the cache warm
+
+
+def test_cached_failures_name_their_position():
+  # A failing row or pair reports the index where it sits in this call.
+  good, bad = replay("b")[0], replay("d")[0]
+  clear_cache()
+  certify(G8, [good])
+  _, check, i, k, text = outcome([good, bad])
+  assert (check, i) == ("butterfly", 1)
+  assert "on slice 1 near" in text
+  assert k == outcome([bad])[3]
+  a = replay("a")
+  _, check, i, _, text = outcome(a[2:])
+  assert (check, i, text) == (
+    "tail order",
+    3,
+    "Unordered tail slopes at pair 2, 3",
+  )
+
+
+def test_cached_and_fresh_agree():
+  _, q, _ = synthetic("event")
+  s = refine(fit(q, term_sd=0.15).surface, 4).surface
+  p = np.array(s.parameters)
+  tiny = p.copy()
+  tiny[::7, 3] += 1e-300  # huge per-row denominators
+  for rows in (p[::5], p[3:20], p[::-1], p, tiny, np.r_[p[:9], p[4:]]):
+    certify(G8, p)  # warm the cache with every row and pair of p
+    warm = outcome(rows)
+    clear_cache()
+    assert outcome(rows) == warm
+  assert outcome(tiny) is True
+
+
+# Inversion between expiries
+def bisect_w(s, t, k):
+  """Reference: plain bisection of the blended log time value."""
+  lo, hi, tv = s._slice(t, k)
+  for _ in range(60):
+    mid = 0.5 * (lo + hi)
+    under = _log_time_value(k, mid) < tv
+    lo, hi = np.where(under, mid, lo), np.where(under, hi, mid)
+  return 0.5 * (lo + hi)
+
+
+def test_iv_between_expiries_matches_bisection():
+  _, q, _ = synthetic("event")
+  for s in (
+    fit(to_iv(bars()), term_sd=0.15).surface,
+    refine(fit(q, term_sd=0.15).surface, 4).surface,
+  ):
+    for i in range(len(s.times) - 1):
+      a = s.parameters[i][0]
+      k = a * np.linspace(-8.0, 6.0, 701)
+      for u in (1e-12, 1e-6, 0.01, 0.5, 0.99, 1 - 1e-6, 1 - 1e-12):
+        t = s.times[i] + u * (s.times[i + 1] - s.times[i])
+        ref = np.sqrt(bisect_w(s, t, k) / t)
+        np.testing.assert_allclose(s.iv(t, k), ref, rtol=3e-13, atol=0)
