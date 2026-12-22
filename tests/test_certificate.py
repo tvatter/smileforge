@@ -6,8 +6,8 @@ import numpy as np
 from scipy.optimize import brentq
 from scipy.special import ndtr
 
-from benchmark import DATA, bars, to_iv
-from demo import synthetic
+from experiments.replay import DATA, bars, to_iv
+from experiments.demo import synthetic
 from volfit import (G8, Inconclusive, Rejected, Surface, Violation, certify, controls,
                     fit)
 from volfit.exact import _scan, _tail, templates

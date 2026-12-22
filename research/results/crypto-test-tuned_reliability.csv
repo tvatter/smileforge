@@ -1,4 +1,0 @@
-model,fits,failed,violation,inconclusive,other_error,nonconverged,solver_flag,refine_gaps_rejected,unavailable_targets,test_targets,fit_ms_median,fit_ms_p95
-CVI-l0.01,3680,0,0,0,0,3532,0,0,0,232358,505.2628594567068,861.2190541753079
-SSVI-free,3680,0,0,0,0,0,0,0,0,232358,41.08063201420009,73.20576982456255
-SVI-pen1-s6,3680,0,0,0,0,0,35,0,0,232358,1789.5587484817952,5586.055159504753

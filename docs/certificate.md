@@ -63,6 +63,8 @@ The weight $\alpha(t)$ does not depend on the strike. It follows GJ Section 5: $
 
 This is the interpolation argument of GJ Section 5. `Surface.iv` inverts the blended price by bisection between $w_i(k)$ and $w_{i+1}(k)$.
 
+**Refinement.** `refine` adds no obligation either: it builds a new `Surface` whose inserted slices are ordinary slices, so the constructor certifies them and their adjacent pairs like any fitted expiry, and the blend above then applies across the shorter sub-gaps.
+
 **Before the first expiry.** For $0<t<T_1$ the surface uses $w(t,k)=\lambda w_1(k)$ with $\lambda=t/T_1$.
 
 - *Calendar.* At fixed $k$, $w$ increases with $t$, and $c\to(1-x)^+$ as $t\to0$.

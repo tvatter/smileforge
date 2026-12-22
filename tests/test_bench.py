@@ -5,10 +5,10 @@ import numpy as np
 
 try:
     import pandas as pd
-    from bench import audit, black, controls, splits
-    from bench.models import Fitted, Volfit
-    from bench.prep import build_market, prepare
-    from bench.synthetic import Truth, market, ssvi_w
+    from experiments.benchmark import audit, black, controls, splits
+    from experiments.benchmark.models import Fitted, Volfit
+    from experiments.benchmark.prep import build_market, prepare
+    from experiments.benchmark.synthetic import Truth, market, ssvi_w
 except ImportError:                      # core environment: numpy and scipy only
     pd = None
 
