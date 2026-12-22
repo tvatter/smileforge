@@ -367,13 +367,13 @@ $\min_{\lambda\ge0}\lVert L^\top\lambda-L^{-1}h\rVert$ (Lawson and Hanson
 1974). Only violated or nearly active rows enter, and a row stays in the set
 once it has. The constraints $\gamma$, evaluated in floating point, are:
 \begin{itemize}
-  \item the four cubic Bernstein coefficients of $f$ on each cell;
+  \item the Bernstein coefficients of $f$ on each cell;
   \item $m_\pm$ and $2-a\,m_\pm$;
   \item $q_1\ge0$ in \eqref{eq:wing}, which is sufficient given $q_0\ge0$;
-  \item the eleven Bernstein coefficients of $Q$ on each cell, recovered
-    from its values at eleven Chebyshev--Lobatto nodes;
-  \item the slope order \eqref{eq:order}, and the cubic Bernstein
-    coefficients of $\Delta_i$ on the merged partition, each cell split once,
+  \item the Bernstein coefficients of $Q$ on each cell, recovered from its
+    values at eleven Chebyshev--Lobatto nodes;
+  \item the slope order \eqref{eq:order}, and the Bernstein coefficients
+    of $\Delta_i$ on the merged partition, each cell split once,
     with the motion of the breakpoints $a_iz_j$ included in the gradient.
 \end{itemize}
 The repair stops when no row is active, after at most ten steps. It carries
@@ -388,12 +388,16 @@ supplied by the user.
 \includegraphics[width=\textwidth]{note-smiles}
 \caption{Certified fits against bid-ask quotes. Left: a synthetic
 earnings smile, three days to expiry: a power-law SSVI law scaled by a jump
-of $\pm8\%$, quoted on 46 strikes; dashed, the truth. Middle: the whole SPX
-surface of 21 December 2026 (54 expiries, 11{,}508 quotes), with seven
-expiries drawn and at most 40 of their quotes. Right: the whole BTC surface
-of 15 September 2025 (9 expiries). Knots cover the quoted moneyness, out to
-$z=-24$ for SPX. The fits are inside the spread for 98\% of the quotes in
-each panel.}
+of $\pm8\%$, quoted with a fixed premium spread and tick, so that spreads in
+volatility widen in the wings; dashed, the truth. Bars running off the axis
+have a zero bid and are not fitted. Middle: the whole SPX surface of 21
+December 2026 (54 expiries, 11{,}508 quotes), with seven expiries drawn and
+at most 40 of their quotes; Yahoo quotes are delayed and unsynchronized, and
+the bars far from their curve are stale quotes, inconsistent with their
+neighbors, which the Huber loss discounts. Right: the whole BTC surface of
+15 September 2025 (9 expiries). Knots cover the quoted moneyness, out to
+$z=-24$ for SPX. The fits are inside the spread for 100\%, 98\% and 98\% of
+the quotes.}
 \label{fig:smiles}
 \end{figure*}
 
@@ -447,12 +451,17 @@ slope $\partial_xc$ between neighboring grid points, that is a negative
 probability mass. Every CVI surface has one; on the median surface it
 concerns 78 of about 13{,}600 points (0.5\%) and the largest negative mass is
 0.3\%, reaching 1.3\% at worst. The flags are not a tolerance effect: 97\%
-of CVI surfaces still fail at $10^{-3}$, and 2\% at $10^{-2}$. On six BTC
-dates of July 2025, the violations sat at its outer knots $z=\pm6$, where
-the density condition at the edge knots is linearized, and three quarters of
-them lay beyond the quoted strikes. CVI imposes its linearized butterfly
-constraint at 50 points per slice, and in 98\% of the crypto fits it stopped
-at its five-pass limit before its own convergence test. Calendar order failed
+of CVI surfaces still fail at $10^{-3}$, and 2\% at $10^{-2}$. Nor, as far
+as we can tell, are they an artifact of the implementation: its butterfly
+bound and edge roots are equations (2)--(4) of Deschâtres (2026), and the
+flags persist with 50 linearization passes instead of five. On six BTC dates
+of July 2025 the negative densities sat at the outer knots $z=\pm6$, three
+quarters of them beyond the quoted strikes. Some lay between the last of the
+50 interior check points and the knot; most lay just beyond it. The method's
+edge constraint is the point condition $q_0\ge0$ of \eqref{eq:wing} at the
+knot, and the wing beyond is argued asymptotically. When that constraint
+binds and $q_1<0$, Lemma~\ref{lem:wing} shows that the density turns
+negative just past the knot, which is what we observe. Calendar order failed
 on 22\% of CVI surfaces, by at most $2\times10^{-5}$. No surface of ours failed
 or was flagged, in any of the 431 audited per configuration; the worst
 residual was $5\times10^{-13}$, i.e.\ rounding.

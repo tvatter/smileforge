@@ -1,14 +1,15 @@
 """Figure of the method note: certified fits against bid-ask quotes.
 
-    uv run python -m experiments.note_figure [OUT]
+    uv run python -m experiments.note_figure [--variance] [OUT]
 
-OUT defaults to docs/figures/note-smiles.pdf. Every fit uses every
+OUT defaults to docs/figures/note-smiles.pdf. The y-axis is implied
+volatility, or total variance with --variance. Every fit uses every
 two-sided quote (no held-out split), on knots that cover the quoted
 moneyness. Panels:
 - a synthetic earnings smile: a 3-day expiry whose terminal law is a power-law
   SSVI smile (benchmark.synthetic.ssvi_w) scaled by an equiprobable jump of
-  -8% or +8%, quoted on 46 strikes with the benchmark's spread and noise
-  rules; one slice, grid DENSE, against the known truth;
+  -8% or +8%, quoted with a fixed premium spread and tick (see earnings);
+  one slice, grid DENSE, against the known truth;
 - SPX, 19:30 UTC snapshot of 21 Dec 2026: the whole surface, grid PUTS with
   term smoothing; a few expiries and a subsample of their quotes are drawn;
 - BTC, 15 Sep 2025, 12:00 UTC: the whole surface, grid WING with term
@@ -73,26 +74,46 @@ def inside(surface, prep):
   return float(np.mean((iv >= t.iv_bid) & (iv <= t.iv_ask)))
 
 
-def earnings(days=3, strikes=46, seed=0):
+def earnings(days=3, strikes=61, tick=1e-5, spread=0.004, seed=0):
+  """A quoted 3-day earnings smile. Premiums are in forward units; the
+  half-spread is fixed in premium, `spread` ATM vegas plus half a tick, so
+  IV spreads widen in the wings as vega falls; bid and ask round outward to
+  the tick. Quotes with a zero bid are drawn but not fitted."""
   T = days / 365
   a = float(earnings_iv(T, np.zeros(1))[0]) * np.sqrt(T)
-  z = np.linspace(-4.0, 3.0, strikes)
-  k = a * z
+  k = a * np.linspace(-3.2, 2.4, strikes)
   truth = earnings_iv(T, k)
-  half = 0.004 * (1 + 0.25 * z * z)
-  mid = truth + 0.3 * half * np.random.default_rng(seed).normal(size=len(k))
-  s = fit(np.c_[np.full(len(k), T), k, mid, half], grid=DENSE).surface
-  grid = np.linspace(1.15 * k[0], 1.15 * k[-1], 600)
-  iv = s.iv(T, k)
+  price = black.otm(k, T * truth**2)
+  half = spread * black.vega(0.0, a * a, T) + tick / 2
+  noise = 0.3 * half * np.random.default_rng(seed).normal(size=len(k))
+  bid = np.floor((price + noise - half) / tick) * tick
+  ask = np.ceil((price + noise + half) / tick) * tick
+  two = bid > 0
+
+  def iv(p):
+    return np.sqrt(black.implied_w(k[two], p[two]) / T)
+
+  lo = np.full(len(k), np.nan)
+  hi = np.sqrt(black.implied_w(k, ask) / T)
+  lo[two] = iv(bid)
+  mid = iv((bid + ask) / 2)
+  err = np.maximum(
+    (ask - bid)[two] / 2 / black.vega(k[two], T * mid**2, T), 1e-4
+  )
+  s = fit(np.c_[np.full(two.sum(), T), k[two], mid, err], grid=DENSE).surface
+  grid = np.linspace(k[0], k[-1], 600)
+  f = s.iv(T, k[two])
   return dict(
     title=f"Synthetic earnings, {days} days",
+    T=T,
     k=k,
-    lo=mid - half,
-    hi=mid + half,
+    lo=lo,
+    hi=hi,
     grid=grid,
     fit=s.iv(T, grid),
     truth=earnings_iv(T, grid),
-    inside=float(np.mean(abs(iv - mid) <= half)),
+    quotes=int(two.sum()),
+    inside=float(np.mean((f >= lo[two]) & (f <= hi[two]))),
   )
 
 
@@ -140,7 +161,12 @@ def build():
   return earnings(), spx, btc
 
 
-def draw(panels, out):
+def draw(panels, out, variance=False):
+  """Implied volatility in percent, or total variance T sigma^2."""
+
+  def y(T, iv):
+    return T * np.asarray(iv) ** 2 if variance else 100 * np.asarray(iv)
+
   plt.rcParams.update(
     {
       # Computer Modern, as in the note (cmr10 ships with matplotlib).
@@ -166,18 +192,27 @@ def draw(panels, out):
     a.spines[["top", "right"]].set_visible(False)
     a.tick_params(length=2.5, pad=2)
     a.set_xlabel("$k=\\log(K/F)$")
-  ax[0].set_ylabel("implied volatility (%)")
+  ax[0].set_ylabel(
+    "total variance $w$" if variance else "implied volatility (%)"
+  )
 
-  e, pct = panels[0], 100
-  ax[0].vlines(e["k"], pct * e["lo"], pct * e["hi"], color=QUOTE, lw=0.7)
-  ax[0].plot(e["grid"], pct * e["truth"], color=TRUTH, lw=1.2, ls=(0, (4, 2)))
-  ax[0].plot(e["grid"], pct * e["fit"], color=FIT, lw=1.0)
+  e = panels[0]
+  T = e["T"]
+  truth = y(T, e["truth"])
+  span = truth.max() - truth.min()
+  bottom, top = truth.min() - 0.25 * span, truth.max() + 0.25 * span
+  # A zero bid has no implied volatility: its bar runs off the axis.
+  lo = np.where(np.isfinite(e["lo"]), y(T, e["lo"]), bottom - span)
+  ax[0].vlines(e["k"], lo, y(T, e["hi"]), color=QUOTE, lw=0.7)
+  ax[0].plot(e["grid"], truth, color=TRUTH, lw=1.2, ls=(0, (4, 2)))
+  ax[0].plot(e["grid"], y(T, e["fit"]), color=FIT, lw=1.0)
   ax[0].set_xlim(e["grid"][0], e["grid"][-1])
+  ax[0].set_ylim(bottom, top)
   ax[0].set_title(e["title"], fontsize=8.5, color=TEXT, pad=4)
   ax[0].plot([], [], color=QUOTE, lw=0.7, label="bid-ask")
   ax[0].plot([], [], color=TRUTH, lw=1.2, ls=(0, (4, 2)), label="truth")
   ax[0].plot([], [], color=FIT, lw=1.0, label="fit")
-  ax[0].legend(frameon=False, fontsize=7, loc="upper right", handlelength=2)
+  ax[0].legend(frameon=False, fontsize=7, loc="lower center", handlelength=2)
 
   # One maturity scale for both surfaces, light to dark; the lightest steps
   # of the ramp are too pale on white.
@@ -192,8 +227,9 @@ def draw(panels, out):
     for s in p["slices"]:
       q = s["q"]
       c = color(s["T"])
-      a.vlines(q.k, pct * q.iv_bid, pct * q.iv_ask, color=c, lw=0.6, zorder=3)
-      a.plot(s["k"], pct * s["fit"], color=c, lw=0.9)
+      lo, hi = y(s["T"], q.iv_bid), y(s["T"], q.iv_ask)
+      a.vlines(q.k, lo, hi, color=c, lw=0.6, zorder=3)
+      a.plot(s["k"], y(s["T"], s["fit"]), color=c, lw=0.9)
     a.set_title(p["title"], fontsize=8.5, color=TEXT, pad=4)
   sm = plt.cm.ScalarMappable(norm=norm, cmap=cmap)
   bar = fig.colorbar(sm, ax=ax, fraction=0.02, pad=0.015, aspect=30)
@@ -212,16 +248,21 @@ def draw(panels, out):
 
 def main(argv=None):
   argv = sys.argv[1:] if argv is None else argv
+  variance = "--variance" in argv
+  argv = [a for a in argv if a != "--variance"]
   out = Path(argv[0]) if argv else REPO / "docs/figures/note-smiles.pdf"
   panels = build()
   e, spx, btc = panels
-  print(f"{e['title']}: {100 * e['inside']:.0f}% inside the spread")
+  print(
+    f"{e['title']}: {e['quotes']} two-sided quotes,"
+    f" {100 * e['inside']:.0f}% inside the spread"
+  )
   for p in (spx, btc):
     print(
       f"{p['title']}: {p['expiries']} expiries, {p['quotes']} quotes,"
       f" {100 * p['inside']:.0f}% inside the spread"
     )
-  draw(panels, out)
+  draw(panels, out, variance)
   print(out)
 
 
