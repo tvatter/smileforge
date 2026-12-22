@@ -51,12 +51,16 @@ violations do survive there. Parametric families such as SVI and SSVI
 conditions, but cannot represent every market shape: a smile that is
 non-convex in log-strike before an event is out of reach.
 
-This note separates \emph{proposal} from \emph{proof}. A fast numerical
-method proposes a surface. An independent check in exact rational arithmetic
-then proves that the surface is free of static arbitrage at every strike,
-from time zero to the last expiry. The surface is published only when the
-proof succeeds; on failure, nothing is. Floating point never enters the
-acceptance decision.
+This note reduces the conditions for the absence of static arbitrage, at
+every strike and from time zero to the last expiry, to finitely many
+polynomial signs on whole knot cells and wings, and uses that reduction
+twice. In floating point, a repair moves a fast robust fit onto conditions
+that are sufficient on whole intervals. In exact rational arithmetic, a
+certificate then decides the signs for the numbers actually stored. The
+repair does the work; the certificate makes the guarantee independent of
+rounding, of a repair that has not converged and of the fitting code. A
+surface is published only when the certificate succeeds; on failure,
+nothing is.
 
 The model follows CVI in its form: each smile is a natural cubic spline in
 normalized log-moneyness with affine wings, and, as in WSVI (Clevenger and
@@ -67,14 +71,14 @@ $w=a^2f(k/a)$. The contribution is on the verification side:
     polynomial of degree ten on each knot cell and of an exact quadratic
     along each affine wing, and the calendar condition to cubics on a
     merged partition and an order of tail slopes;
-  \item these signs are decided exactly on whole intervals: stored binary64
-    parameters are dyadic rationals, so the spline they define is exactly
-    representable in integers, and Bernstein coefficients with subdivision
-    (Lane and Riesenfeld 1981; Farouki 2012) return a proof, a violation
-    with a witness strike, or an inconclusive test;
-  \item the fit only proposes, in the propose-then-verify pattern of
-    verified computation (Rump 2010; Peyrl and Parrilo 2008), so it is free
-    to be fast and heuristic;
+  \item these signs are enforced in floating point by the repair, through
+    Bernstein coefficients that are sufficient on whole intervals, and
+    decided exactly by the certificate: stored binary64 parameters are
+    dyadic rationals, so the spline they define is exactly representable in
+    integers, and Bernstein coefficients with subdivision (Lane and
+    Riesenfeld 1981; Farouki 2012) return a proof, a violation with a
+    witness strike, or an inconclusive test, in the propose-then-verify
+    pattern of verified computation (Rump 2010; Peyrl and Parrilo 2008);
   \item the wing quadratic shows where finite-point methods leave
     violations: just beyond their outermost check.
 \end{enumerate}
@@ -82,8 +86,10 @@ To our knowledge, earlier work enforces the conditions at finitely many
 points, linearizes them, or guarantees them by construction in price or
 density space (Fengler 2009; Fengler and Hin 2015; Monteiro, Tütüncü and
 Vicente 2008); we are not aware of an exact certificate for a fitted
-implied-variance surface. The interpolation in time preserves the guarantee
-and needs no further check.
+implied-variance surface. Between expiries, the surface interpolates level
+and shape at a few inserted smiles, certified like the fitted ones, and
+blends calls between them, which preserves the guarantee with no further
+check.
 
 \paragraph{Notation and setting} We price European options under
 deterministic discounting $D_T$, proportional carry and a positive forward
@@ -153,7 +159,7 @@ left and calls on the right.}
 \label{fig:basis}
 \end{figure}
 
-\section{Arbitrage-Free Smiles and Surfaces}
+\section{Arbitrage-Free Smiles}
 
 A surface is free of static arbitrage (Carr and Madan 2005; Roper 2010,
 Theorems~2.1 and~2.9) if
@@ -166,10 +172,11 @@ Theorems~2.1 and~2.9) if
 \end{itemize}
 % TODO(lit): check the theorem numbers of Roper (2010) and the lemma
 % numbers of the published Gatheral and Jacquier (2014).
-These conditions are classical; this section reduces them, for the spline
-above, to finitely many polynomial signs. The reductions are elementary.
+These conditions are classical. This section reduces the first, for the
+spline above, to finitely many polynomial signs; the next builds the
+surface and does the same for the second. The reductions are elementary.
 
-\paragraph{Smiles} For a smile with $w>0$ of class $C^2$, the butterfly
+\paragraph{Density} For a smile with $w>0$ of class $C^2$, the butterfly
 condition holds if and only if $d_1(k)\to-\infty$ as $k\to\infty$ and
 $g\ge0$, where
 \begin{equation}\label{eq:g}
@@ -223,23 +230,73 @@ $q_2>0$, the minimum of $Q$ over $y\ge0$ is $q_0\ge0$ when $q_1\ge0$, and
 $q_0-q_1^2/(4q_2)$ otherwise.
 \end{proof}
 
-\paragraph{Surfaces} A surface is a set of smiles
-$w_i(k)=a_i^2f_i(k/a_i)$, one per expiry $T_i$, $i=1,\dots,N$, with
-parameters $(a_i,\beta_i)$ on one shared grid, joined in time as described
-in the section on interpolation below. Sharing the grid shares the basis,
-so the $\beta_i$ of different expiries are coordinates in the same
-functions: the fit can penalize $\beta_{i+1}-\beta_i$, and refinement can
-interpolate them linearly. We write $m_{\pm,i}$ for the outward slopes of
-$f_i$. Proportional carry lets the calendar condition be stated at fixed
-$K/F_T$ (Fengler 2009, Proposition~2.1). Since the Black price increases
-with $w$ at fixed $k$, it is then $\partial_Tw(k,T)\ge0$ at every $k$
-(Gatheral and Jacquier 2014, Lemma~2.1); at the expiries,
-$w_{i+1}\ge w_i$.
+\section{From Smiles to Surface}
 
-\paragraph{Calendar} The breakpoints of $w_i$ in $k$ are $a_iz_j$. On each
+\paragraph{Nodes} A surface is a sequence of smiles, its \emph{nodes}, on
+one shared grid, joined in time. The nodes are the fitted expiries
+$T_1<\dots<T_N$, with smiles $w_i(k)=a_i^2f_i(k/a_i)$ and parameters
+$(a_i,\beta_i)$, and $S$ inserted nodes in each gap between them (four by
+default). Sharing the grid shares the basis, so the $\beta$ of different
+nodes are coordinates in the same functions: the fit can penalize
+$\beta_{i+1}-\beta_i$, and inserted nodes can interpolate them linearly.
+We write $m_{\pm,i}$ for the outward slopes of $f_i$.
+
+\paragraph{Inserted nodes} In the gap $[T_i,T_{i+1}]$, the inserted nodes
+sit at $u_s=s/(S+1)$, $s=1,\dots,S$, where $u=(t-T_i)/(T_{i+1}-T_i)$, with
+\begin{align*}
+  a(u)^2&=(1-u)\,a_i^2+u\,a_{i+1}^2,\\
+  \beta(u)&=(1-u)\,\beta_i+u\,\beta_{i+1}+\delta(u).
+\end{align*}
+Because $a(u)$ is concave in $u$, linear shapes alone can push a wing slope
+$a\,m_\pm$ past a tied neighbor and break the tail order \eqref{eq:order}
+below. The correction $\delta(u)$ is the smallest change of $f$ in the
+weighted norm $\sum_z\omega(z)\bigl(\sum_r\delta_r\varphi_r(z)\bigr)^2$,
+over 81 points of $[z_{-p},z_q]$ with $\omega(z)=e^{-z^2/4.5}+10^{-3}$, such
+that both wing slopes in $k$ are linear in time:
+$a(u)\,m_\pm(\beta(u))=(1-u)\,a_im_{\pm,i}+u\,a_{i+1}m_{\pm,i+1}$. This keeps
+\eqref{eq:order} and the Lee bound by construction. The inserted nodes are
+then repaired like fitted slices, with the fitted slices held fixed and the
+same weighted norm as metric, and certified like them. A gap whose inserted
+nodes fail the certificate keeps none ($S=0$ there); its blend then joins
+two certified fitted slices and is still arbitrage-free.
+
+\paragraph{In time} From here on, $T_1<T_2<\cdots$ index all nodes, fitted
+and inserted, with smiles $w_i$ and parameters $(a_i,\beta_i)$. For
+$0<t<T_1$ we set $w(k,t)=\lambda w_1(k)$ with $\lambda=t/T_1$. For
+$T_i<t<T_{i+1}$ we blend normalized calls at fixed $x$ with a weight that
+does not depend on the strike,
+\begin{equation}\label{eq:blend}
+  c(t,x)=(1-\alpha(t))\,c(T_i,x)+\alpha(t)\,c(T_{i+1},x).
+\end{equation}
+With $\cATM(\theta)=\operatorname{erf}\bigl(\sqrt{\theta/8}\bigr)$ the Black
+ATM call at total variance $\theta$, $\theta(t)=a_i^2+u\,(a_{i+1}^2-a_i^2)$
+and $u=(t-T_i)/(T_{i+1}-T_i)$,
+\begin{equation*}
+  \alpha(t)=\frac{\cATM(\theta(t))-\cATM(a_i^2)}
+    {\cATM(a_{i+1}^2)-\cATM(a_i^2)},
+\end{equation*}
+with $\alpha=u$ when $a_{i+1}=a_i$, so that the ATM price is exactly
+consistent with ATM total variance linear in time. A blend mixes two
+terminal laws, and between distant expiries the mixture has fatter wings
+than either slice, by 100--500\,bp in implied volatility on held-out
+expiries; the inserted nodes keep each blend short. The implied volatility
+at $t$ is found between $w_i(k)$ and $w_{i+1}(k)$, which bracket it, by
+Newton steps on the log price from the lower end, kept inside the bracket.
+
+\paragraph{Arbitrage-free} The surface is free of static arbitrage when
+(i) every node satisfies the conditions of the previous section, (ii)
+consecutive nodes satisfy the calendar condition below, and (iii) the
+scaling before $T_1$ and the blend between nodes preserve both. The
+certificate checks (i) and (ii); the two arguments that follow give (iii).
+
+\paragraph{Calendar} Proportional carry lets the calendar condition be
+stated at fixed $K/F_T$ (Fengler 2009, Proposition~2.1). Since the Black
+price increases with $w$ at fixed $k$, it is then $\partial_Tw(k,T)\ge0$ at
+every $k$ (Gatheral and Jacquier 2014, Lemma~2.1); at consecutive nodes,
+$w_{i+1}\ge w_i$. The breakpoints of $w_i$ in $k$ are $a_iz_j$. On each
 cell of the merged partition $\{a_iz_j\}\cup\{a_{i+1}z_j\}$, both slices are
-cubic or affine in $k$, so the gap $\Delta_i:=w_{i+1}-w_i$ is a cubic. Beyond
-the outermost merged breakpoints, both slices are affine: there
+cubic or affine in $k$, so the gap $\Delta_i:=w_{i+1}-w_i$ is a cubic.
+Beyond the outermost merged breakpoints, both slices are affine: there
 $\Delta_i\ge0$ if and only if $\Delta_i\ge0$ at the breakpoint and the
 outward slopes are ordered,
 \begin{equation}\label{eq:order}
@@ -248,121 +305,35 @@ outward slopes are ordered,
 Condition \eqref{eq:order} is also necessary, since otherwise $\Delta_i\to
 -\infty$ in that wing.
 
-\section{The Certificate}
+\paragraph{Short end} At fixed $k$, $w=\lambda w_1$ increases in $t$ and
+$c\to(1-x)^+$ as $t\to0$. Wing slopes scale by $\lambda\le1$, so the
+conditions of Lemma~\ref{lem:wing} on $m$ persist. For the density, the
+scaling leaves $(1-kw'/2w)^2$ unchanged, scales $w'^2/(4w)$ and $w''/2$ by
+$\lambda$, and $w'^2/16$ by $\lambda^2$. Hence $g_\lambda=A+\lambda
+B-\lambda^2C$ with $A,C\ge0$, a concave function of $\lambda$; as
+$g_0=A\ge0$ and $g_1=g\ge0$, $g_\lambda\ge0$ on $[0,1]$. This is an
+elementary observation; Clevenger and Wan (2026, eq.~4.6) make the sibling
+one at fixed $z$, where $g$ is affine and non-increasing in the level.
 
-\paragraph{Exact arithmetic} Every binary64 number is a dyadic rational
-$p/2^e$. The basis functions of a grid are solved once over the
-rationals, as cubic coefficients on each cell. After clearing common denominators, the coefficients of $f$ on
-each cell, of $Q$, of the gaps $\Delta_i$ and of the wing quadratics
-\eqref{eq:wing} are integers times known positive factors, and every test
-below runs in Python's arbitrary-precision integers. The certificate is thus
-a statement about the mathematical spline defined by the stored numbers, not
-about its floating-point evaluation. Each slice and each pair of adjacent
-slices is proved with its own common denominators, so a proof depends only
-on the numbers it concerns and is reused when they recur, as the fitted
-slices do in the refinement below.
-
-\paragraph{Bernstein test} Write a polynomial of degree $d$ on $[0,1]$ in
-the Bernstein basis, $p(t)=\sum_{j=0}^db_j\binom dj t^j(1-t)^{d-j}$ (Farouki
-2012). If every $b_j\ge0$ then $p\ge0$, and the end coefficients are values,
-$b_0=p(0)$ and $b_d=p(1)$. The test accepts when all coefficients are
-nonnegative, returns an exact \emph{witness} when an end coefficient is
-negative, and otherwise splits the interval in half by de Casteljau's
-algorithm, whose child coefficients converge to the polynomial values. Child
-coefficients are scaled by $2^d$ to stay integer. After nine levels (cells of
-width $2^{-9}$) without a decision, the test is \emph{inconclusive}. For
-strict positivity, ``nonnegative'' becomes ``positive''.
-
-\begin{table}[t]
-\centering\small
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lll@{}}
-\toprule
-Obligation & Polynomial & Test \\
-\midrule
-1. $f>0$ on each cell & cubic in $t$ & strict Bernstein \\
-2. $g\ge0$ on each cell & $Q$, degree 10 & Bernstein \\
-3. Both wings & quadratic \eqref{eq:wing} & Lemma~\ref{lem:wing} \\
-4. Calendar, cells & $\Delta_i$, cubic & Bernstein \\
-\phantom{4. }Calendar, tails & slopes & \eqref{eq:order} \\
-\bottomrule
-\end{tabular}
-\caption{The proof obligations. Obligations 1--3 apply to every slice,
-obligation 4 to every pair of adjacent expiries.}
-\label{tab:obligations}
-\end{table}
-
-Table~\ref{tab:obligations} lists the obligations. Each ends in one of three
-outcomes: a \emph{proof}; a \emph{violation}, with an exact witness strike
-(including $k=\pm\infty$ for reversed tail slopes or a breached Lee bound);
-or an \emph{inconclusive} test, typically near a tangency such as a density
-touching zero. A surface object can only be constructed from parameters that
-pass all obligations. Violation and inconclusive outcomes are both
-rejections, and a rejected fit publishes nothing: there is no fallback to an
-uncertified or stale surface.
-
-\section{Between and Before Expiries}
-
-\paragraph{Short end} For $0<t<T_1$ we set $w(k,t)=\lambda w_1(k)$ with
-$\lambda=t/T_1$. At fixed $k$, $w$ increases in $t$ and $c\to(1-x)^+$ as
-$t\to0$. Wing slopes scale by $\lambda\le1$, so the conditions of
-Lemma~\ref{lem:wing} on $m$ persist. For the density, the scaling leaves
-$(1-kw'/2w)^2$ unchanged, scales $w'^2/(4w)$ and $w''/2$ by $\lambda$, and
-$w'^2/16$ by $\lambda^2$. Hence $g_\lambda=A+\lambda B-\lambda^2C$ with
-$A,C\ge0$, a concave function of $\lambda$; as $g_0=A\ge0$ and $g_1=g\ge0$,
-$g_\lambda\ge0$ on $[0,1]$. This is an elementary observation; Clevenger
-and Wan (2026, eq.~4.6) make the sibling one at fixed $z$, where $g$ is
-affine and non-increasing in the level.
-
-\paragraph{Between expiries} For $T_i<t<T_{i+1}$ we blend normalized calls
-at fixed $x$ with a weight that does not depend on the strike,
-\begin{equation}\label{eq:blend}
-  c(t,x)=(1-\alpha(t))\,c(T_i,x)+\alpha(t)\,c(T_{i+1},x).
-\end{equation}
-Every butterfly condition is preserved by convex combinations, and
+\paragraph{Blend} Every butterfly condition is preserved by the convex
+combination \eqref{eq:blend}, and
 $\partial_tc=\alpha'(t)\,(c(T_{i+1},x)-c(T_i,x))\ge0$ whenever $\alpha$ is
-nondecreasing, by obligation~4. This is the construction of Gatheral and
-Jacquier (2014, Lemma~5.1), who take $\alpha$ linear in $\sqrt{\theta_t}$
-for a monotone interpolation $\theta_t$ of ATM total variance, which makes
-the ATM price nearly consistent with $\theta_t$. We choose $\alpha$ so that
-it is exactly consistent, with $\theta$ linear in time. With $\cATM(\theta)=\operatorname{erf}\bigl(\sqrt{\theta/8}\bigr)$
-the Black ATM call at total variance $\theta$,
-$\theta(t)=a_i^2+u\,(a_{i+1}^2-a_i^2)$ and $u=(t-T_i)/(T_{i+1}-T_i)$,
-\begin{equation*}
-  \alpha(t)=\frac{\cATM(\theta(t))-\cATM(a_i^2)}
-    {\cATM(a_{i+1}^2)-\cATM(a_i^2)},
-\end{equation*}
-with $\alpha=u$ when $a_{i+1}=a_i$. Since $\cATM(\theta)\approx
-\sqrt{\theta/(2\pi)}$ for small $\theta$, their weight is the short-maturity
-limit of ours. A weight linear in $t$ would bias
-interpolated ATM volatilities low, since the ATM call grows like $\sqrt t$.
-The implied volatility at $t$ is found between $w_i(k)$ and $w_{i+1}(k)$,
-which bracket it, by Newton steps on the log price from the lower end,
-kept inside the bracket.
+nondecreasing, by the calendar condition at the nodes. This is the
+construction of Gatheral and Jacquier (2014, Lemma~5.1), who take $\alpha$
+linear in $\sqrt{\theta_t}$ for a monotone interpolation $\theta_t$ of ATM
+total variance, which makes the ATM price nearly consistent with
+$\theta_t$. Since $\cATM(\theta)\approx\sqrt{\theta/(2\pi)}$ for small
+$\theta$, their weight is the short-maturity limit of ours. A weight linear
+in $t$ would bias interpolated ATM volatilities low, since the ATM call
+grows like $\sqrt t$.
 
-\paragraph{Refinement} The blend \eqref{eq:blend} mixes two terminal laws,
-and between distant expiries the mixture has fatter wings than either slice.
-We therefore insert $S$ slices (four by default) at $u_s=s/(S+1)$ in each
-gap, with
-\begin{align*}
-  a(u)^2&=(1-u)\,a_i^2+u\,a_{i+1}^2,\\
-  \beta(u)&=(1-u)\,\beta_i+u\,\beta_{i+1}+\delta(u).
-\end{align*}
-Because $a(u)$ is concave in $u$, linear shapes alone can push a wing slope
-$a\,m_\pm$ past a tied neighbor and break \eqref{eq:order}. The correction
-$\delta(u)$ is the smallest change of $f$ in the weighted norm
-$\sum_z\omega(z)\bigl(\sum_r\delta_r\varphi_r(z)\bigr)^2$, over 81 points of
-$[z_{-p},z_q]$ with $\omega(z)=e^{-z^2/4.5}+10^{-3}$, such that both wing
-slopes in $k$ are linear in time:
-$a(u)\,m_\pm(\beta(u))=(1-u)\,a_im_{\pm,i}+u\,a_{i+1}m_{\pm,i+1}$. This keeps
-\eqref{eq:order} and the Lee bound by construction. Inserted slices are
-ordinary slices: the refined surface goes through the same certificate. A
-gap whose slices are rejected keeps the plain blend and is reported.
+\section{Fit and Certify}
 
-\section{Proposing a Fit}
-
-The proposal never decides acceptance, so it is free to be heuristic. It has
-two steps: an unconstrained robust fit, then a repair onto the constraints.
+A fit has three steps: a robust fit to the quotes without constraints, a
+repair onto sufficient forms of the conditions, and the certificate. The
+inserted nodes are then built from the fitted slices, repaired and
+certified in the same way. In this section $i=1,\dots,N$ indexes the fitted
+expiries only.
 
 \paragraph{Objective} Each quote $q$ is a tuple
 $(T_i,k_q,\hat\sigma_q,\varepsilon_q)$, with $\varepsilon_q$ an
@@ -438,9 +409,64 @@ sequential quadratic programming from there: the repair is that method with
 the objective frozen at its quadratic model. It stops when no row is active,
 after at most ten steps. It carries no convergence or optimality claim: its
 output is certified once, and a rejection fails the fit. The same repair,
-with a diagonal metric, projects parameters
-supplied by the user. It repairs the fitted parameters, not the quotes, unlike
-the repair of arbitrage in traded prices of Cohen, Reisinger and Wang (2020).
+with the fitted slices held fixed and the weighted norm of the inserted
+nodes as metric, repairs inserted nodes; with a diagonal metric, it projects
+parameters supplied by the user. It repairs the fitted parameters, not the
+quotes, unlike the repair of arbitrage in traded prices of Cohen, Reisinger
+and Wang (2020).
+
+\paragraph{Exact arithmetic} Every binary64 number is a dyadic rational
+$p/2^e$. The basis functions of a grid are solved once over the
+rationals, as cubic coefficients on each cell. After clearing common
+denominators, the coefficients of $f$ on each cell, of $Q$, of the gaps
+$\Delta_i$ and of the wing quadratics \eqref{eq:wing} are integers times
+known positive factors, and every test below runs in Python's
+arbitrary-precision integers. The certificate is thus a statement about the
+mathematical spline defined by the stored numbers, not about its
+floating-point evaluation. Each node and each pair of adjacent nodes is
+proved with its own common denominators, so a proof depends only on the
+numbers it concerns and is reused when they recur, as the fitted slices do
+once nodes are inserted between them.
+
+\paragraph{Bernstein test} Write a polynomial of degree $d$ on $[0,1]$ in
+the Bernstein basis, $p(t)=\sum_{j=0}^db_j\binom dj t^j(1-t)^{d-j}$ (Farouki
+2012). If every $b_j\ge0$ then $p\ge0$, and the end coefficients are values,
+$b_0=p(0)$ and $b_d=p(1)$. The test accepts when all coefficients are
+nonnegative, returns an exact \emph{witness} when an end coefficient is
+negative, and otherwise splits the interval in half by de Casteljau's
+algorithm, whose child coefficients converge to the polynomial values. Child
+coefficients are scaled by $2^d$ to stay integer. After nine levels (cells of
+width $2^{-9}$) without a decision, the test is \emph{inconclusive}. For
+strict positivity, ``nonnegative'' becomes ``positive''.
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Obligation & Polynomial & Test \\
+\midrule
+1. $f>0$ on each cell & cubic in $t$ & strict Bernstein \\
+2. $g\ge0$ on each cell & $Q$, degree 10 & Bernstein \\
+3. Both wings & quadratic \eqref{eq:wing} & Lemma~\ref{lem:wing} \\
+4. Calendar, cells & $\Delta_i$, cubic & Bernstein \\
+\phantom{4. }Calendar, tails & slopes & \eqref{eq:order} \\
+\bottomrule
+\end{tabular}
+\caption{The proof obligations. Obligations 1--3 apply to every node,
+obligation 4 to every pair of adjacent nodes.}
+\label{tab:obligations}
+\end{table}
+
+Table~\ref{tab:obligations} lists the obligations. Each ends in one of three
+outcomes: a \emph{proof}; a \emph{violation}, with an exact witness strike
+(including $k=\pm\infty$ for reversed tail slopes or a breached Lee bound);
+or an \emph{inconclusive} test, typically near a tangency such as a density
+touching zero. A surface object can only be constructed from parameters that
+pass all obligations, and inserted nodes are certified like fitted slices.
+Violation and inconclusive outcomes are both rejections. A rejected fit
+publishes nothing: there is no fallback to an uncertified or stale surface.
+A gap whose inserted nodes are rejected keeps none, as above.
 
 \section{Numerical Evidence}
 
@@ -480,6 +506,8 @@ held-out strike blocks, wings and whole expiries by the distance outside the
 bid-ask spread in half-spreads. Table~\ref{tab:results} summarizes; the full
 protocol, tables and limitations are in the repository.
 
+% TODO(rerun): the refinement results predate repairing the inserted nodes
+% and inserting them by default.
 \begin{table}[t]
 \centering\small
 \setlength{\tabcolsep}{4pt}
@@ -499,7 +527,8 @@ P-spline & 0.35 & 5 & 100\% & 3.51 & 620 \\
 \caption{Error: mean held-out distance outside the spread, in half-spreads.
 ms: median single-core fit time. Arb.: share of fitted surfaces with at
 least one violation above $10^{-10}$ in the independent audit described in
-the text. This note: eight knots, term smoothing and refinement. The
+the text. This note: eight knots, term smoothing and four inserted nodes
+per gap. The
 P-spline leaves 7\% of the crypto targets unpriced.}
 \label{tab:results}
 \end{table}
@@ -531,7 +560,11 @@ or was flagged, in any of the 431 audited per configuration; the worst
 residual was $5\times10^{-13}$, i.e.\ rounding.
 
 \paragraph{Cost and accuracy} The certificate costs 2.5--4.6\,ms, about a
-third of an unrefined crypto fit. SSVI wins on synthetic markets drawn from
+third of a crypto fit without inserted nodes, and it rejected no repaired
+fit in the benchmark.
+% TODO(rerun): with inserted nodes repaired, report how many gaps keep no
+% inserted node, and the refined fit time.
+SSVI wins on synthetic markets drawn from
 its own family, and CVI is best on crypto held-out strike blocks and wings,
 by 0.1--0.2 half-spreads. On SPX the knot range is the main lever: the
 benchmark grid ends at $z=-3.5$, while 10-day puts are quoted down to
@@ -545,10 +578,14 @@ confirmation on fresh dates.
 
 Static arbitrage can be guaranteed at every strike, rather than on a grid,
 at a cost of milliseconds. The ingredients are a natural spline in
-normalized moneyness with affine wings, an exact reduction of the butterfly
-condition to polynomial signs, a Bernstein certificate in integer arithmetic,
-and an interpolation in time that inherits the guarantee. The proposal is
-free to be fast and heuristic because it never decides acceptance.
+normalized moneyness with affine wings; an exact reduction of the butterfly
+and calendar conditions to polynomial signs on whole cells and wings; a
+repair that enforces sufficient forms of these signs in floating point; a
+Bernstein certificate in integer arithmetic that decides them for the stored
+numbers; and an interpolation in time, through inserted nodes certified like
+fitted slices, that inherits the guarantee. The repair does the work; the
+certificate makes the guarantee independent of rounding and of the fitting
+code.
 
 The guarantee has a stated scope: deterministic rates, proportional carry,
 maturities up to the last expiry, and the spline defined by the stored
