@@ -99,7 +99,8 @@ holds if and only if $d_1(k)\to-\infty$ as $k\to\infty$ and $g\ge0$, where
 is, up to the positive factor $e^{-d_2^2/2}/\sqrt{2\pi w}$, the
 risk-neutral density of $k$ (Gatheral and Jacquier 2014, Lemma~2.2). We also
 require $d_2(k)\to+\infty$ as $k\to-\infty$, so that there is no mass at
-zero.
+zero. Static arbitrage does not demand this, but for the affine wings of
+Lemma~\ref{lem:wing} it only excludes a left-wing slope of exactly 2.
 
 \section{The Parameterization}
 
@@ -385,17 +386,18 @@ supplied by the user.
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{note-smiles}
-\caption{Single-expiry fits against bid-ask quotes (top) and the fitted
-risk-neutral density of $k$ (bottom; ticks mark the knots $a z_j$). Left: a
-synthetic market with a $\pm10\%$ jump three days before expiry, whose smile
-is concave at the money; dashed, the truth. Middle: SPX, 21 December 2026,
-564 strikes. Right: BTC, 15 September 2025. Knots cover the quoted moneyness,
-out to $z=-24$ for SPX. The fits are inside the spread for 100\%, 98\% and
-97\% of the quotes, and all three are certified.}
+\caption{Certified fits against bid-ask quotes. Left: a synthetic
+earnings smile, three days to expiry: a power-law SSVI law scaled by a jump
+of $\pm8\%$, quoted on 46 strikes; dashed, the truth. Middle: the whole SPX
+surface of 21 December 2026 (54 expiries, 11{,}508 quotes), with seven
+expiries drawn and at most 40 of their quotes. Right: the whole BTC surface
+of 15 September 2025 (9 expiries). Knots cover the quoted moneyness, out to
+$z=-24$ for SPX. The fits are inside the spread for 98\% of the quotes in
+each panel.}
 \label{fig:smiles}
 \end{figure*}
 
-Figure~\ref{fig:smiles} shows single-expiry fits. We then compared the
+Figure~\ref{fig:smiles} shows three fits. We then compared the
 method with CVI,\footnote{The open-source implementation
 \href{https://github.com/Mathis-14/vol-surface-cvi}{vol-surface-cvi} at
 commit 401a12b, solved by Clarabel 0.11.1 through cvxpy 1.8.2, with 20 knots
@@ -444,7 +446,11 @@ absolute tolerance of $10^{-10}$. A convexity violation is a decrease of the
 slope $\partial_xc$ between neighboring grid points, that is a negative
 probability mass. Every CVI surface has one; on the median surface it
 concerns 78 of about 13{,}600 points (0.5\%) and the largest negative mass is
-0.3\%, reaching 1.3\% at worst. CVI imposes its linearized butterfly
+0.3\%, reaching 1.3\% at worst. The flags are not a tolerance effect: 97\%
+of CVI surfaces still fail at $10^{-3}$, and 2\% at $10^{-2}$. On six BTC
+dates of July 2025, the violations sat at its outer knots $z=\pm6$, where
+the density condition at the edge knots is linearized, and three quarters of
+them lay beyond the quoted strikes. CVI imposes its linearized butterfly
 constraint at 50 points per slice, and in 98\% of the crypto fits it stopped
 at its five-pass limit before its own convergence test. Calendar order failed
 on 22\% of CVI surfaces, by at most $2\times10^{-5}$. No surface of ours failed
@@ -457,9 +463,9 @@ its own family, and CVI is best on crypto held-out strike blocks and wings,
 by 0.1--0.2 half-spreads. On SPX the knot range is the main lever: the
 benchmark grid ends at $z=-3.5$, while 10-day puts are quoted down to
 $z\approx-19$. A tenth knot at $z=-6$ lowered the SPX error from 2.41 to
-1.44, the best of any model, and the single-expiry fits of
-Figure~\ref{fig:smiles}, with knots out to $z=-24$, are inside the spread for
-98\% of the quotes. Those grids were chosen after seeing the data and await
+1.44, the best of any model, and the SPX surface of
+Figure~\ref{fig:smiles}, with knots out to $z=-24$, is inside the spread for
+98\% of the quotes, in sample. Those grids were chosen after seeing the data and await
 confirmation on fresh dates.
 
 \section{Conclusion}
