@@ -6,6 +6,12 @@ Data snapshots are listed with their SHA-256 in [`../data/manifest.csv`](../data
 
 ## Decision in brief
 
+- **The method now (December 2026).** `fit`'s defaults are the configuration chosen in §8a: the
+  coverage grid built from the quotes, a prior on the roughness $\int f''^2$ of each smile (sd 3)
+  over a weak prior on the shape parameters (sd 3), term smoothing (0.15) and four inserted slices
+  per gap. The benchmark labels it `smileforge`. The results below were measured with the draft
+  method (fixed G8 grid, shape prior sd 0.5, no roughness prior), now the `legacy` models; they
+  are to be replaced by the confirmation run. <!-- TODO(rerun) -->
 - **Recommended configuration.** Use the eight-knot grid G8 with adjacent-expiry shape smoothing
   (`term_sd=0.15`). When prices are needed between listed expiries, add the certified time
   refinement, `smileforge.refine(surface, 4)`, which inserts four certified slices per gap
@@ -48,6 +54,7 @@ Data snapshots are listed with their SHA-256 in [`../data/manifest.csv`](../data
 |---|---|---|---|
 | smileforge-G5/G7/G8 (± `-smooth`) | this repository | **continuous certificate**: exact rational check of every slice (positivity, density on each cubic cell, both affine wings) and of adjacent pairs (merged-partition gaps, tail-slope order) | normalized calls at fixed K/F, exact ATM-variance weight (after Gatheral–Jacquier Lemma 5.1) |
 | smileforge-`-r4` | as above + `smileforge.refine` with 4 slices per gap | same certificate, also covering the inserted slices | as above, between refined slices |
+| smileforge | `fit` defaults: coverage grid, roughness prior, term smoothing, 4 inserted slices | as above | as above |
 | CVI | vol-surface-cvi @401a12b, cvxpy 1.8.2, Clarabel 0.11.1 | **finite grid**: linearized butterfly on 50 points per slice (iterated), calendar on 20 points at fixed strike, positivity on the first expiry | none native; benchmark blend (as smileforge), labeled |
 | SVI | fast-vollib @ea4f7dd, raw SVI per slice | **none** (optional soft butterfly penalty) | native, linear in w at fixed k |
 | SSVI | fast-vollib, power-law φ | **analytic sufficient condition** as implemented (θ monotone; φ bounds) | native |
@@ -321,6 +328,40 @@ Other timing results:
   crypto, G8 on SPX. SPX puts extend to z ≈ −26 ATM standard deviations, past G8's last knot at
   −3.5; a knot at −6 (W10) halves the SPX wing error.
 
+## 8a. Choosing the grid and the prior
+
+On the crypto development dates (26 snapshots) and the synthetic markets, 61 configurations
+crossed knot grids with prior structures, all with term smoothing and four inserted slices:
+
+- grids built from the quotes, with knots at 0 and ±h (h = 0.5 or 1), then doubling, or a ladder
+  of rungs, out to an outer knot per side at the median or the maximum over expiries of each
+  expiry's most extreme quoted z, rounded up to 2, 3, 4, 6, 8, 12, 16, 24 or 32;
+- independent priors as before, or a roughness prior on each shape over a weak independent
+  prior (sd 3): squared jumps of f'' between knots (the squared analog of CVI's penalty),
+  $\int f''^2$, or squared differences of adjacent secant slopes, each at sd 0.3, 1 and 3.
+
+Findings, in half-spreads on crypto-dev (strike blocks / wings / expiries, the expiry design then
+holding out every other interior expiry):
+
+- The range and the prior only work together. Outer knots at the maximum are needed for the
+  wings (at the median, wings stay at 0.59–0.80 under any prior), but under the independent
+  prior a wide grid still flattens them (0.61). A roughness prior at sd 1–3 brings them to about
+  0.23–0.25 and removes the wing bias for |z| < 4. The far put wing beyond z = −4 stays low, as it
+  does for CVI.
+- The form of the roughness penalty barely matters: the three forms land within 0.01–0.02 of
+  each other at sd 1–3. Jumps of f'' at sd 1 were best (0.10 / 0.23 / 0.55); $\int f''^2$ at sd 3,
+  chosen because the natural spline is the curve that minimizes it between its knot values, gave
+  0.11 / 0.25 / 0.55 at the same speed, and about 14 bp more truth error in synthetic wings.
+- h = 1 matches h = 0.5 and is about 20% faster. Ladder spacing gives the same wings but many more
+  refinement gaps on the plain blend, so doubling stays.
+- Every configuration beat CVI's default on synthetic data, and on crypto-dev the chosen one beat
+  CVI's best variant on every design (CVI: 0.20 / 0.38 / 4.5, unrefined).
+
+The package keeps only the chosen form: `coverage_grid` with doubling spacing and the $\int f''^2$
+prior. The other penalties and the ladder spacing were exploration code and are not kept. The
+choice was made on development dates and is confirmed on the test dates and SPX.
+<!-- TODO(rerun): confirmation results. -->
+
 ## 8. Recommendation and the cost of the certificate
 
 - Ship G8 with term smoothing as the default, and use `smileforge.refine` for between-expiry
@@ -356,7 +397,8 @@ repository root, with the snapshots listed in `data/manifest.csv` under `data/sn
 ```sh
 bench() { uv run python -m experiments.benchmark "$@"; }
 bench controls && bench calendar
-bench run synthetic && bench run crypto-test && bench run spx
+bench run synthetic && bench run crypto-test && bench run spx   # the method, the draft as reference, comparators
+bench run crypto-test --models legacy --name crypto-test-legacy  # the first benchmark's rows
 bench run crypto-dev --models tuning
 bench run crypto-test --models CVI-l0.01,SSVI-free,SVI-pen1-s6 --name crypto-test-tuned
 for d in synthetic crypto-test spx crypto-live; do bench run $d --models refined --name $d-refined; done

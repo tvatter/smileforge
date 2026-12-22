@@ -16,7 +16,7 @@ The basis functions $\varphi_r$ are fixed functions of a grid of normalized knot
 
 So the shape parameters set the slope of $f$ on each cell. The basis functions are natural cubic splines, continued along their tangent lines outside the knots, which smooth the corners; on each cell, $f$ is a cubic whose coefficients are linear in $\beta$.
 
-`parameter_names(grid)` gives the column order. Grids `G5` and `G8` are predefined. Any custom grid also works if it increases strictly, contains zero, has at least two knots on each side, and has its two knots nearest zero placed symmetrically.
+`parameter_names(grid)` gives the column order. By default `fit` builds the grid from the quotes with `coverage_grid(quotes)`: knots at 0 and ±1, then doubling (±2, ±4, ...) out to an outer knot on each side that covers the most extreme quoted $z$ of any expiry, rounded up to 2, 3, 4, 6, 8, 12, 16, 24 or 32. The fixed grids of the benchmark are in `GRIDS` (`G5`, `G7`, `G8`, `W10`). Any custom grid also works if it increases strictly, contains zero, has at least two knots on each side, and has its two knots nearest zero placed symmetrically.
 
 ## Install and run
 
@@ -39,10 +39,10 @@ The reference measurements in `data/fixtures/replay_measured.json` used Python 3
 
 ```python
 from experiments.demo import synthetic
-from smileforge import fit, G8, parameter_names, certify
+from smileforge import fit, parameter_names, certify
 
 truth, quotes, _ = synthetic("event")
-r = fit(quotes, grid=G8, term_sd=0.15)
+r = fit(quotes)
 s = r.surface  # certified, with 4 inserted slices per gap
 print(parameter_names(s.grid), r.fitted.parameters[0])
 print(r.steps, r.repairs, r.iv_rmse, r.within_error, r.max_error_units)
@@ -64,9 +64,11 @@ Each observation enters the loss on its own.
 
 ### Fitting options
 
-- `fit` minimizes a Huber loss on total-variance residuals $(w_i(k)-T\sigma^2)/(2T\sigma\,\delta\sigma)$. The parameters have Gaussian priors, with scales set by `prior_sd` in (log-level, shape) coordinates.
+- `fit` minimizes a Huber loss on total-variance residuals $(w_i(k)-T\sigma^2)/(2T\sigma\,\delta\sigma)$. The parameters have Gaussian priors, with scales set by `prior_sd` in (log-level, shape) coordinates: 0.15 on the log-level and a weak 3 on the shape parameters by default.
+- `roughness_sd` (default 3) adds a prior on the roughness of each smile, $\int f''(z)^2\,dz$ over the knots, divided by twice its square. It is the quantity the natural spline minimizes between its knots, and it lets unquoted outer cells continue the trend of the quoted ones instead of flattening. `None` drops it.
+- `grid` defaults to the grid of a `previous`, `start` or `prior_center` surface, so that a sequence of fits keeps one grid, and otherwise to `coverage_grid(quotes)`.
 - A matched `previous` surface sets both the starting point and the prior center. To separate the two, pass `start` (numerical initialization only) or `prior_center` (prior only).
-- `term_sd` adds an optional penalty on differences in shape between adjacent expiries. Set an entry to `inf` at an event, and expiries on either side of it are no longer smoothed together. Calendar constraints still apply there.
+- `term_sd` (default 0.15) penalizes differences in shape between adjacent expiries; `None` drops it. Set an entry to `inf` at an event, and expiries on either side of it are no longer smoothed together. Calendar constraints still apply there.
 - `slices` (default 4) sets how many slices `fit` inserts between adjacent expiries (see below); `slices=0` returns the fitted expiries only. `r.surface` is the published surface, `r.fitted` the fitted expiries alone and `r.refinement` the report of the insertion (`None` when `slices=0`). A refined surface can serve as `previous`, `start` or `prior_center`: its rows at the expiries are used.
 - `project(times, parameters, grid)` corrects a set of supplied parameters locally until they are feasible, and returns `(surface, steps)`: a certified surface and the number of correction steps.
 
