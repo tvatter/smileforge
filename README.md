@@ -1,3 +1,106 @@
-# volfit
+# volfit: certified arbitrage-free European volatility surfaces
 
-Certified arbitrage-free European implied-volatility surfaces.
+The volfit package fits implied-volatility surfaces for European options. Each expiry is a natural cubic spline in normalized moneyness with a few interpretable controls. A numerical solver proposes the fit. An independent check in exact rational arithmetic then certifies that the surface has no static arbitrage at any strike, from time zero to the last expiry, before the fit is published.
+
+## Model
+
+Let $k=\log(K/F_T)$ and $a_i=\sigma_{\mathrm{ATF},i}\sqrt{T_i}$. Each expiry has total variance
+
+$$w_i(k)=T_i\,\sigma_i(k)^2=a_i^2 f_i(k/a_i),\qquad f_i(0)=1.$$
+
+$f_i$ is a natural cubic spline on a grid of normalized knots shared by all expiries. Outside the knots it continues along its tangent lines. A row of parameters is `[level, skew, curv, put1, call1, ...]`:
+
+- `level` is $a_i$.
+- `skew` and `curv` are the central finite differences at zero.
+- `put*` and `call*` are the successive outward secant slopes of the wings.
+
+`controls(grid)` gives the column order. Grids `G5` and `G8` are predefined. Any custom grid also works if it increases strictly, contains zero, has at least two knots on each side, and has its two knots nearest zero placed symmetrically.
+
+## Install and run
+
+Python 3.10 or later, with NumPy and SciPy only:
+
+```sh
+python -m pip install -e .
+python demo.py
+python -m unittest discover -s tests -v
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python benchmark.py
+```
+
+The reference measurements in `measured.json` used Python 3.12.16, NumPy 2.3.5 and SciPy 1.17.0. The tests and `benchmark.py` must run from the repository root.
+
+```python
+from demo import synthetic
+from volfit import fit, G8, controls, certify
+
+truth, quotes, _ = synthetic("event")
+r = fit(quotes, grid=G8, term_sd=0.15)
+s = r.surface
+print(controls(s.grid))
+print(r.steps, r.repairs, r.iv_rmse, r.within_error, r.max_error_units)
+print(s.iv(0.25, [-0.15, 0.0, 0.15]))
+print(s.call(0.25, 0.0))          # C / (D_T F_T)
+assert certify(s.grid, s.parameters)
+```
+
+### Input
+
+Each input row is `[T, log(K/F), IV, IV error]`:
+
+- T is a positive year fraction.
+- F is the forward for that expiry.
+- IV and its error are decimals. An error of 0.001 is 10 IV basis points.
+
+Each observation enters the loss on its own.
+
+### Fitting options
+
+- `fit` minimizes a Huber loss on total-variance residuals $(w_i(k)-T\sigma^2)/(2T\sigma\,\delta\sigma)$. The controls have Gaussian priors, with scales set by `prior_sd` in (log-level, shape) coordinates.
+- A matched `previous` surface sets both the starting point and the prior center.
+- `term_sd` adds an optional penalty on differences in shape between adjacent expiries. Set an entry to `inf` at an event, and expiries on either side of it are no longer smoothed together. Calendar constraints still apply there.
+- `project(times, parameters, grid)` corrects a set of supplied controls locally until they are feasible, and returns a certified surface.
+
+### Evaluating the surface
+
+- `s.iv(T, k)` and `s.call(T, k)` accept any $0<T\le T_{\text{last}}$.
+- Before the first expiry, total variance scales linearly in time at fixed $k$.
+- Between expiries, the surface interpolates normalized calls at fixed $K/F_T$. The IV accessor inverts them numerically.
+
+## Scope of the guarantee
+
+The certificate covers static arbitrage for European options under these assumptions:
+
+- deterministic discounting;
+- proportional carry;
+- positive forwards.
+
+It holds for every positive strike, from time zero to the last fitted expiry. It concerns the mathematical spline defined by the stored binary64 parameters. Floating-point evaluation and IV inversion are tested separately.
+
+- The `Surface` constructor reruns the exact certificate. That certificate checks four things in integer Bernstein arithmetic:
+    - variance stays positive;
+    - the density stays nonnegative on every polynomial segment;
+    - both infinite affine wings are valid;
+    - total variance does not decrease between adjacent expiries, at common $k$ over the merged knot partitions and the tails.
+- A failed sufficient test raises `Rejected`. Treat any exception as a failed update, and never publish a fallback surface instead.
+- A certified fit can still fit the quotes poorly, especially where few strikes are quoted. The method is a bounded local search, with no guarantee of a global optimum.
+
+The criterion follows Gatheral and Jacquier, [Arbitrage-free SVI volatility surfaces](https://arxiv.org/abs/1204.0646).
+
+## Code map
+
+- `src/volfit/surface.py`: spline basis, smile evaluation, normalized calls and interpolation in time.
+- `src/volfit/fit.py`: robust Gauss–Newton fit, priors, optional banded term smoothing, and projection.
+- `src/volfit/repair.py`: numerical proposals. It linearizes the active constraints and solves for corrections with a dual NNLS step.
+- `src/volfit/exact.py`: the independent all-strike certificate, in Python integers and fractions.
+- `demo.py`: controlled synthetic markets.
+- `benchmark.py` and `measured.json`: the regression benchmark.
+- `research/legacy_projection.py`: an earlier SLSQP projection, kept for comparison.
+
+## Regression fixtures
+
+`data/fixtures/replay_bars.csv` is a total-variance snapshot of SPY with error bars, measured from a published figure. Each row is `term rank, k, w, error`. Ranks stand in for maturities, so the IVs it implies are not observed market IVs. `replay_controls_{a,b,c,d}.csv` hold fitted control rows for four published smile families. Two of the four sets fail the certificate on purpose:
+
+- `a` fails on tail-slope order;
+- `d` fails on the butterfly condition.
+
+The replay withholds successive pairs of strikes within each term, over five folds, and fits all terms jointly.
