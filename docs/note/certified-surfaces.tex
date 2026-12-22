@@ -112,12 +112,9 @@ A smile, the total variance at one expiry, is written as
 where $a=\sqrt{w(0)}=\sigma_{\mathrm{ATF}}\sqrt{T}$ is the
 at-the-forward total standard deviation and $z:=k/a$ is the moneyness in
 units of it. The \emph{level} $a$ carries the scale of the total variance;
-the \emph{shape} $f$ is a dimensionless function defined through a fixed
-grid of normalized knots $z_{-p}<\dots<z_{-1}<z_0=0<z_1<\dots<z_q$, with
-at least two knots in each wing ($p,q\ge2$) and symmetric nearest knots,
-$z_{-1}=-z_1$,
+the \emph{shape} $f$ is a dimensionless function 
 % TODO(grid): the default grid and its rationale (range and density).
-and written
+written
 \begin{equation}\label{eq:basis}
   \begin{aligned}
     f(z)={}&1+\beta_s\varphi_s(z)+\beta_c\varphi_c(z)\\
@@ -125,23 +122,21 @@ and written
      +\sum_{r=1}^{q-1}\beta^+_r\varphi^+_r(z),
   \end{aligned}
 \end{equation}
-where all basis functions are natural cubic splines on the grid, continued
-along their tangents beyond $z_{-p}$ and $z_q$, so that each is fixed by
-its knot values (Figure~\ref{fig:basis}). The shape parameters are read off
-the knot values of $f$, and each comes with its basis function:
+where the basis functions are natural cubic splines on a
+grid of normalized knots $z_{-p}<\dots<z_{-1}<z_0=0<z_1<\dots<z_q$, with
+at least two knots in each wing ($p,q\ge2$) and symmetric nearest knots,
+$z_{-1}=-z_1$, and the parameters are read off
+the knot values of $f$:
 \begin{itemize}
-  \item the \emph{skew} $\beta_s=(f(z_1)-f(z_{-1}))/(2z_1)$; $\varphi_s$ is
-    $-z_1$ at the knots left of zero and $z_1$ at those right of it (a
-    step);
-  \item the \emph{curvature} $\beta_c=(f(z_1)-2+f(z_{-1}))/z_1^2$;
-    $\varphi_c$ is $z_1^2/2$ at every knot but zero (a bump);
-  \item the \emph{put wing slopes}
-    $\beta^-_r=-(f(z_{-r})-f(z_{-r-1}))/(z_{-r}-z_{-r-1})$, $1\le r<p$;
-    $\varphi^-_r$ is $0$ at the knots from $z_{-r}$ to zero and equals the
-    cell width $z_{-r}-z_{-r-1}$ at the knots beyond (a ramp);
-  \item the \emph{call wing slopes}
-    $\beta^+_r=(f(z_{r+1})-f(z_r))/(z_{r+1}-z_r)$, $1\le r<q$; $\varphi^+_r$
-    is the mirror image, $0$ from zero to $z_r$ and $z_{r+1}-z_r$ beyond.
+  \item the \emph{skew} $\beta_s=(f(z_1)-f(z_{-1}))/(2z_1)$, with
+    $\varphi_s$ a step, $-z_1$ at the knots left of zero, $z_1$ right of it;
+  \item the \emph{curvature} $\beta_c=(f(z_1)-2+f(z_{-1}))/z_1^2$, with
+    $\varphi_c$ a bump, $z_1^2/2$ at every knot but zero;
+  \item the \emph{wings}
+    \[\beta^\pm_r=\frac{f(z_{\pm(r+1)})-f(z_{\pm r})}
+      {\lvert z_{\pm(r+1)}-z_{\pm r}\rvert},\]
+    $1\le r<p$ for puts ($-$) and $1\le r<q$ for calls ($+$), with
+    $\varphi^\pm_r$ a ramp, $0$ up to $z_{\pm r}$, the cell width beyond.
 \end{itemize}
 Each basis function vanishes at zero, so $f(0)=1$. Skew and curvature are
 the mean and the scaled difference of the slopes of the two cells next to
