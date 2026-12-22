@@ -193,11 +193,11 @@ gives
 \end{equation}
 so that $g\ge0$ if and only if $Q\ge0$. Since $2f-zf'$ is cubic in $t$,
 $Q$ is a polynomial of degree at most ten, the degree being reached by
-$f^2f'^2$. To check the sign of a polynomial of degree $d$ on $[0,1]$, write it in the Bernstein basis,
-$p(t)=\sum_{j=0}^db_j\binom dj t^j(1-t)^{d-j}$ (Farouki 2012). If every
-$b_j\ge0$, then $p\ge0$ on $[0,1]$, and $p>0$ if every $b_j>0$; the end
-coefficients are values, $b_0=p(0)$ and $b_d=p(1)$, so a negative one
-exhibits a violation. Checking the signs of the $b_j$ is a sign test from
+$f^2f'^2$. To check the sign of a polynomial $P(x)=\sum_{j=0}^d p_j x^j$ of degree $d$ on $[0,1]$, write it in the Bernstein basis,
+$P(x)=\sum_{j=0}^d \widetilde{p}_j \binom dj x^j(1-x)^{d-j}$ (Farouki 2012). If every
+$\widetilde{p}_j\ge0$, then $P\ge0$ on $[0,1]$, and $P>0$ if every $\widetilde{p}_j>0$; the end
+coefficients are values, $\widetilde{p}_0=P(0)$ and $\widetilde{p}_d=P(1)$, so a negative one
+exhibits a violation. Checking the signs of the $\widetilde{p}_j$ is a sign test from
 the Bernstein algorithm for bounding the range of a polynomial (Garloff
 1993); we call it the \emph{Bernstein test}. Halving the interval by de
 Casteljau's algorithm tightens it, since the bounds converge to the range
