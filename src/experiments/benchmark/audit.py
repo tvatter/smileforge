@@ -16,42 +16,48 @@ This is finite-grid evidence. A violation found here is real for the
 evaluated function up to the stated tolerance; passing proves nothing
 between grid points.
 """
+
 import numpy as np
 
 from . import black
 
-TOL = 1e-10      # absolute, in normalized-call or slope units
+TOL = 1e-10  # absolute, in normalized-call or slope units
 
 
 def grid(fitted, sigma, nk=801):
-    p = fitted.pillars
-    kmax = float(np.clip(6*np.nanmax(sigma*np.sqrt(p)), .25, 2.5))
-    k = np.linspace(-kmax, kmax, nk)
-    times = np.sort(np.r_[p, (p[1:]+p[:-1])/2])
-    return times, k
+  p = fitted.pillars
+  kmax = float(np.clip(6 * np.nanmax(sigma * np.sqrt(p)), 0.25, 2.5))
+  k = np.linspace(-kmax, kmax, nk)
+  times = np.sort(np.r_[p, (p[1:] + p[:-1]) / 2])
+  return times, k
 
 
 def audit(fitted, sigma, tol=TOL):
-    times, k = grid(fitted, sigma)
-    x = np.exp(k)
-    C = np.full((len(times), len(k)), np.nan)
-    for i, T in enumerate(times):
-        iv = fitted.iv(T, k)
-        C[i] = black.call(k, T*np.asarray(iv)**2)
-    avail = np.isfinite(C)
-    out = dict(points=int(C.size), unavailable=int((~avail).sum()))
-    lower = np.maximum(1-x, 0)
-    bad = np.where(avail, np.maximum(lower-C, C-1), -np.inf)
-    out["bounds"] = _summ(bad, tol)
-    s = np.diff(C, axis=1)/np.diff(x)
-    out["slope"] = _summ(np.maximum(s-0, -1-s), tol)
-    out["convexity"] = _summ(-np.diff(s, axis=1), tol)
-    out["calendar"] = _summ(C[:-1]-C[1:], tol)
-    out["any"] = any(out[c]["count"] for c in ("bounds", "slope", "convexity", "calendar"))
-    return out
+  times, k = grid(fitted, sigma)
+  x = np.exp(k)
+  C = np.full((len(times), len(k)), np.nan)
+  for i, T in enumerate(times):
+    iv = fitted.iv(T, k)
+    C[i] = black.call(k, T * np.asarray(iv) ** 2)
+  avail = np.isfinite(C)
+  out = dict(points=int(C.size), unavailable=int((~avail).sum()))
+  lower = np.maximum(1 - x, 0)
+  bad = np.where(avail, np.maximum(lower - C, C - 1), -np.inf)
+  out["bounds"] = _summ(bad, tol)
+  s = np.diff(C, axis=1) / np.diff(x)
+  out["slope"] = _summ(np.maximum(s - 0, -1 - s), tol)
+  out["convexity"] = _summ(-np.diff(s, axis=1), tol)
+  out["calendar"] = _summ(C[:-1] - C[1:], tol)
+  out["any"] = any(
+    out[c]["count"] for c in ("bounds", "slope", "convexity", "calendar")
+  )
+  return out
 
 
 def _summ(v, tol):
-    v = np.where(np.isfinite(v), v, -np.inf)
-    return dict(checks=int(np.isfinite(v).sum()), count=int((v > tol).sum()),
-                worst=float(max(v.max(), 0.)))
+  v = np.where(np.isfinite(v), v, -np.inf)
+  return dict(
+    checks=int(np.isfinite(v).sum()),
+    count=int((v > tol).sum()),
+    worst=float(max(v.max(), 0.0)),
+  )

@@ -20,6 +20,7 @@ Mid IV inverts the out-of-the-money normalized mid. The IV error scale is the
 half-spread over vega, with the half-spread floored at half a tick. The anchor
 sigma_star interpolates training mid IV at k = 0.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -29,207 +30,274 @@ import pandas as pd
 
 from . import black
 
-YEAR = 365*86400.
+YEAR = 365 * 86400.0
 
 
 @dataclass
 class Market:
-    """Eligible target groups of one snapshot, before any estimation."""
-    source: str
-    underlying: str
-    snapshot: pd.Timestamp
-    forward_units: bool
-    expiries: pd.DataFrame       # index e: T, expiry_utc, future, spot
-    groups: pd.DataFrame         # one row per eligible (e, strike) target
-    excluded: dict = field(default_factory=dict)
-    truth: object = None         # synthetic only: callable iv(T, k) at the true forward
+  """Eligible target groups of one snapshot, before any estimation."""
+
+  source: str
+  underlying: str
+  snapshot: pd.Timestamp
+  forward_units: bool
+  expiries: pd.DataFrame  # index e: T, expiry_utc, future, spot
+  groups: pd.DataFrame  # one row per eligible (e, strike) target
+  excluded: dict = field(default_factory=dict)
+  truth: object = None  # synthetic only: callable iv(T, k) at the true forward
 
 
 def _tick(price, row):
-    return np.where(price <= row.tick_switch, row.tick_small, row.tick_large)
+  return np.where(price <= row.tick_switch, row.tick_small, row.tick_large)
 
 
 def build_market(df, min_days=2.0, max_years=3.0, truth=None):
-    df = df.copy()
-    # Synchronous venues share one snapshot time. Yahoo fetches each expiry
-    # separately, so its per-expiry quote time (fetch minus delay) is used.
-    when = df.quote_utc if df.source.iloc[0] == "yfinance" else df.snapshot_utc
-    df["T"] = (df.expiry_utc-when).dt.total_seconds()/YEAR
-    forward_units = df.premium_unit.iloc[0] != "USD"
-    excluded = {"rows": len(df)}
-    keep = (df["T"] >= min_days/365) & (df["T"] <= max_years)
-    excluded["maturity_range"] = int((~keep).sum())
-    df = df[keep]
-    # Expiry key: the exercise time. T per expiry is the median over its rows
-    # (yfinance quote times differ by seconds within an expiry).
-    exp = df.groupby("expiry_utc").agg(T=("T", "median"), future=("future", "median"),
-                                       spot=("spot", "median")).sort_values("T").reset_index()
-    exp.index.name = "e"
-    eidx = pd.Series(exp.index, index=exp.expiry_utc)
-    df["e"] = eidx.loc[df.expiry_utc].to_numpy()
-    wide = df.pivot_table(index=["e", "strike"], columns="option_type", values=["bid", "ask"],
-                          aggfunc="first")
-    wide.columns = [f"{s.lower()}{p}" for p, s in wide.columns]
-    for col in ("cbid", "cask", "pbid", "pask"):
-        if col not in wide:
-            wide[col] = np.nan
-    g = wide.reset_index()
-    g["T"] = exp["T"].to_numpy()[g.e]
-    g["spot"] = exp["spot"].to_numpy()[g.e]
-    meta = df.groupby("e")[["tick_small", "tick_large", "tick_switch"]].first()
-    g = g.join(meta, on="e")
-    g["side"] = np.where(g.strike < g.spot, "P", "C")
-    g["bid"] = np.where(g.side == "C", g.cbid, g.pbid)
-    g["ask"] = np.where(g.side == "C", g.cask, g.pask)
-    ok = (g.bid > 0) & (g.ask > g.bid)
-    excluded["groups"] = len(g)
-    excluded["not_two_sided"] = int((~ok).sum())
-    g = g[ok].reset_index(drop=True)
-    g["tick"] = _tick(g.ask.to_numpy(), g)
-    g = g.drop(columns=["tick_small", "tick_large", "tick_switch"])
-    return Market(df.source.iloc[0], df.underlying.iloc[0], df.snapshot_utc.iloc[0],
-                  forward_units, exp, g, excluded, truth)
+  df = df.copy()
+  # Synchronous venues share one snapshot time. Yahoo fetches each expiry
+  # separately, so its per-expiry quote time (fetch minus delay) is used.
+  when = df.quote_utc if df.source.iloc[0] == "yfinance" else df.snapshot_utc
+  df["T"] = (df.expiry_utc - when).dt.total_seconds() / YEAR
+  forward_units = df.premium_unit.iloc[0] != "USD"
+  excluded = {"rows": len(df)}
+  keep = (df["T"] >= min_days / 365) & (df["T"] <= max_years)
+  excluded["maturity_range"] = int((~keep).sum())
+  df = df[keep]
+  # Expiry key: the exercise time. T per expiry is the median over its rows
+  # (yfinance quote times differ by seconds within an expiry).
+  exp = (
+    df.groupby("expiry_utc")
+    .agg(
+      T=("T", "median"), future=("future", "median"), spot=("spot", "median")
+    )
+    .sort_values("T")
+    .reset_index()
+  )
+  exp.index.name = "e"
+  eidx = pd.Series(exp.index, index=exp.expiry_utc)
+  df["e"] = eidx.loc[df.expiry_utc].to_numpy()
+  wide = df.pivot_table(
+    index=["e", "strike"],
+    columns="option_type",
+    values=["bid", "ask"],
+    aggfunc="first",
+  )
+  wide.columns = [f"{s.lower()}{p}" for p, s in wide.columns]
+  for col in ("cbid", "cask", "pbid", "pask"):
+    if col not in wide:
+      wide[col] = np.nan
+  g = wide.reset_index()
+  g["T"] = exp["T"].to_numpy()[g.e]
+  g["spot"] = exp["spot"].to_numpy()[g.e]
+  meta = df.groupby("e")[["tick_small", "tick_large", "tick_switch"]].first()
+  g = g.join(meta, on="e")
+  g["side"] = np.where(g.strike < g.spot, "P", "C")
+  g["bid"] = np.where(g.side == "C", g.cbid, g.pbid)
+  g["ask"] = np.where(g.side == "C", g.cask, g.pask)
+  ok = (g.bid > 0) & (g.ask > g.bid)
+  excluded["groups"] = len(g)
+  excluded["not_two_sided"] = int((~ok).sum())
+  g = g[ok].reset_index(drop=True)
+  g["tick"] = _tick(g.ask.to_numpy(), g)
+  g = g.drop(columns=["tick_small", "tick_large", "tick_switch"])
+  return Market(
+    df.source.iloc[0],
+    df.underlying.iloc[0],
+    df.snapshot_utc.iloc[0],
+    forward_units,
+    exp,
+    g,
+    excluded,
+    truth,
+  )
 
 
 def _huber_line(x, y, w, iters=6):
-    """Weighted Huber regression y = a + b x. Returns (a, b)."""
-    X = np.c_[np.ones_like(x), x]
-    wt = w.copy()
-    for _ in range(iters):
-        sw = np.sqrt(wt)
-        a, b = np.linalg.lstsq(X*sw[:, None], y*sw, rcond=None)[0]
-        r = (y-a-b*x)*np.sqrt(w)
-        s = 1.4826*np.median(np.abs(r))+1e-300
-        wt = w*np.minimum(1., 1.5*s/np.maximum(np.abs(r), 1e-300))
-    return a, b
+  """Weighted Huber regression y = a + b x. Returns (a, b)."""
+  X = np.c_[np.ones_like(x), x]
+  wt = w.copy()
+  for _ in range(iters):
+    sw = np.sqrt(wt)
+    a, b = np.linalg.lstsq(X * sw[:, None], y * sw, rcond=None)[0]
+    r = (y - a - b * x) * np.sqrt(w)
+    s = 1.4826 * np.median(np.abs(r)) + 1e-300
+    wt = w * np.minimum(1.0, 1.5 * s / np.maximum(np.abs(r), 1e-300))
+  return a, b
 
 
-def _parity(g, forward_units, spot, band=(.03, .06, .12)):
-    """Forward and discount of one expiry from training groups g."""
-    both = g[(g.cbid > 0) & (g.cask > g.cbid) & (g.pbid > 0) & (g.pask > g.pbid)]
-    if not len(both):
-        return np.nan, np.nan
-    mny = np.abs(np.log(both.strike/spot))
-    for b in band:
-        near = both[mny <= b]
-        if len(near) >= 4:
-            break
-    if len(near) < (2 if forward_units else 3):
-        return np.nan, np.nan
-    y = (near.cbid+near.cask-near.pbid-near.pask).to_numpy()/2
-    var = ((near.cask-near.cbid)**2+(near.pask-near.pbid)**2).to_numpy()/4
-    w = 1/np.maximum(var, 1e-300)
-    K = near.strike.to_numpy()
-    if forward_units:
-        # c - p = 1 - K/F, so 1/F = (1 - y)/K; weighted median is robust here.
-        inv = (1-y)/K
-        o = np.argsort(inv)
-        cw = np.cumsum(w[o]*K[o]**2)
-        F = 1/inv[o][np.searchsorted(cw, cw[-1]/2)]
-        return F, 1.
-    a, b = _huber_line(K, y, w)
-    D = -b
-    if not (0.5 < D < 1.05):
-        return np.nan, np.nan
-    return a/D, D
+def _parity(g, forward_units, spot, band=(0.03, 0.06, 0.12)):
+  """Forward and discount of one expiry from training groups g."""
+  both = g[(g.cbid > 0) & (g.cask > g.cbid) & (g.pbid > 0) & (g.pask > g.pbid)]
+  if not len(both):
+    return np.nan, np.nan
+  mny = np.abs(np.log(both.strike / spot))
+  for b in band:
+    near = both[mny <= b]
+    if len(near) >= 4:
+      break
+  if len(near) < (2 if forward_units else 3):
+    return np.nan, np.nan
+  y = (near.cbid + near.cask - near.pbid - near.pask).to_numpy() / 2
+  var = (
+    (near.cask - near.cbid) ** 2 + (near.pask - near.pbid) ** 2
+  ).to_numpy() / 4
+  w = 1 / np.maximum(var, 1e-300)
+  K = near.strike.to_numpy()
+  if forward_units:
+    # c - p = 1 - K/F, so 1/F = (1 - y)/K; weighted median is robust here.
+    inv = (1 - y) / K
+    o = np.argsort(inv)
+    cw = np.cumsum(w[o] * K[o] ** 2)
+    F = 1 / inv[o][np.searchsorted(cw, cw[-1] / 2)]
+    return F, 1.0
+  a, b = _huber_line(K, y, w)
+  D = -b
+  if not (0.5 < D < 1.05):
+    return np.nan, np.nan
+  return a / D, D
 
 
 def _fill(T, F, D):
-    """Interpolate log F and log D linearly in T across missing expiries."""
-    ok = np.isfinite(F) & np.isfinite(D)
-    if not ok.any():
-        raise ValueError("No expiry with a training forward")
-    lf = np.interp(T, T[ok], np.log(F[ok]))
-    ld = np.interp(T, np.r_[0., T[ok]], np.r_[0., np.log(D[ok])])
-    return np.where(ok, F, np.exp(lf)), np.where(ok, D, np.exp(ld))
+  """Interpolate log F and log D linearly in T across missing expiries."""
+  ok = np.isfinite(F) & np.isfinite(D)
+  if not ok.any():
+    raise ValueError("No expiry with a training forward")
+  lf = np.interp(T, T[ok], np.log(F[ok]))
+  ld = np.interp(T, np.r_[0.0, T[ok]], np.r_[0.0, np.log(D[ok])])
+  return np.where(ok, F, np.exp(lf)), np.where(ok, D, np.exp(ld))
 
 
 @dataclass
 class Prepared:
-    market: Market
-    train: np.ndarray            # boolean over market.groups
-    T: np.ndarray                # per expiry
-    F: np.ndarray
-    D: np.ndarray
-    scale: np.ndarray            # premium per normalized unit: D F, or 1 in forward units
-    sigma_star: np.ndarray       # NaN where an expiry has no training mid IV
-    forward_source: np.ndarray   # 'future', 'parity' or 'interpolated'
-    t: pd.DataFrame              # per target: e, T, k, side, bid, ask, mid_iv, err, iv_bid, iv_ask
+  market: Market
+  train: np.ndarray  # boolean over market.groups
+  T: np.ndarray  # per expiry
+  F: np.ndarray
+  D: np.ndarray
+  scale: np.ndarray  # premium per normalized unit: D F, or 1 in forward units
+  sigma_star: np.ndarray  # NaN where an expiry has no training mid IV
+  forward_source: np.ndarray  # 'future', 'parity' or 'interpolated'
+  t: (
+    pd.DataFrame
+  )  # per target: e, T, k, side, bid, ask, mid_iv, err, iv_bid, iv_ask
 
 
 def prepare(market, train, iv_floor=1e-4):
-    """Estimate forwards, discounts, IVs and scales. Uses training groups only
-    for every quantity that enters a fit or a model input."""
-    g = market.groups
-    train = np.asarray(train, bool)
-    exp = market.expiries
-    n = len(exp)
-    F, D = np.full(n, np.nan), np.full(n, np.nan)
-    src = np.array(["interpolated"]*n, dtype=object)
-    for e in range(n):
-        if market.forward_units and np.isfinite(exp.future.iat[e]):
-            F[e], D[e], src[e] = exp.future.iat[e], 1., "future"
-            continue
-        tg = g[train & (g.e.to_numpy() == e)]
-        F[e], D[e] = _parity(tg, market.forward_units, exp.spot.iat[e])
-        if np.isfinite(F[e]):
-            src[e] = "parity"
-    T = exp["T"].to_numpy()
-    F, D = _fill(T, F, D)
-    if market.forward_units:
-        D = np.ones(n)
-    scale = np.ones(n) if market.forward_units else D*F
+  """Estimate forwards, discounts, IVs and scales. Uses training groups only
+  for every quantity that enters a fit or a model input."""
+  g = market.groups
+  train = np.asarray(train, bool)
+  exp = market.expiries
+  n = len(exp)
+  F, D = np.full(n, np.nan), np.full(n, np.nan)
+  src = np.array(["interpolated"] * n, dtype=object)
+  for e in range(n):
+    if market.forward_units and np.isfinite(exp.future.iat[e]):
+      F[e], D[e], src[e] = exp.future.iat[e], 1.0, "future"
+      continue
+    tg = g[train & (g.e.to_numpy() == e)]
+    F[e], D[e] = _parity(tg, market.forward_units, exp.spot.iat[e])
+    if np.isfinite(F[e]):
+      src[e] = "parity"
+  T = exp["T"].to_numpy()
+  F, D = _fill(T, F, D)
+  if market.forward_units:
+    D = np.ones(n)
+  scale = np.ones(n) if market.forward_units else D * F
 
-    e = g.e.to_numpy()
-    k = np.log(g.strike.to_numpy()/F[e])
-    Tt = T[e]
-    s = scale[e]
-    call_side = (g.side == "C").to_numpy()
-    intrinsic_of_side = np.where(call_side, np.maximum(-np.expm1(k), 0), np.maximum(np.expm1(k), 0))
-    to_otm = lambda p: p/s-intrinsic_of_side
-    mid = (g.bid+g.ask).to_numpy()/2
-    half = np.maximum((g.ask-g.bid).to_numpy()/2, g.tick.to_numpy()/2)
-    w_mid = black.implied_w(k, to_otm(mid))
-    iv = np.sqrt(w_mid/Tt)
-    vg = black.vega(k, w_mid, Tt)
-    err = np.maximum(half/s/vg, iv_floor)
-    iv_bid = np.sqrt(black.implied_w(k, to_otm(g.bid.to_numpy()))/Tt)
-    iv_ask = np.sqrt(black.implied_w(k, to_otm(g.ask.to_numpy()))/Tt)
-    t = pd.DataFrame(dict(e=e, T=Tt, K=g.strike.to_numpy(), k=k, side=g.side.to_numpy(),
-                          bid=g.bid.to_numpy(), ask=g.ask.to_numpy(), tick=g.tick.to_numpy(),
-                          mid_iv=iv, err=err, iv_bid=iv_bid, iv_ask=iv_ask))
-    # Anchor: training mid IV interpolated at k = 0 (nearest point for one-sided data).
-    sig = np.full(n, np.nan)
-    for j in range(n):
-        m = train & (e == j) & np.isfinite(iv)
-        if m.sum():
-            o = np.argsort(k[m])
-            sig[j] = np.interp(0., k[m][o], iv[m][o])
-    return Prepared(market, train, T, F, D, scale, sig, src, t)
+  e = g.e.to_numpy()
+  k = np.log(g.strike.to_numpy() / F[e])
+  Tt = T[e]
+  s = scale[e]
+  call_side = (g.side == "C").to_numpy()
+  intrinsic_of_side = np.where(
+    call_side, np.maximum(-np.expm1(k), 0), np.maximum(np.expm1(k), 0)
+  )
+  to_otm = lambda p: p / s - intrinsic_of_side
+  mid = (g.bid + g.ask).to_numpy() / 2
+  half = np.maximum((g.ask - g.bid).to_numpy() / 2, g.tick.to_numpy() / 2)
+  w_mid = black.implied_w(k, to_otm(mid))
+  iv = np.sqrt(w_mid / Tt)
+  vg = black.vega(k, w_mid, Tt)
+  err = np.maximum(half / s / vg, iv_floor)
+  iv_bid = np.sqrt(black.implied_w(k, to_otm(g.bid.to_numpy())) / Tt)
+  iv_ask = np.sqrt(black.implied_w(k, to_otm(g.ask.to_numpy())) / Tt)
+  t = pd.DataFrame(
+    dict(
+      e=e,
+      T=Tt,
+      K=g.strike.to_numpy(),
+      k=k,
+      side=g.side.to_numpy(),
+      bid=g.bid.to_numpy(),
+      ask=g.ask.to_numpy(),
+      tick=g.tick.to_numpy(),
+      mid_iv=iv,
+      err=err,
+      iv_bid=iv_bid,
+      iv_ask=iv_ask,
+    )
+  )
+  # Anchor: training mid IV interpolated at k = 0 (nearest point for one-sided data).
+  sig = np.full(n, np.nan)
+  for j in range(n):
+    m = train & (e == j) & np.isfinite(iv)
+    if m.sum():
+      o = np.argsort(k[m])
+      sig[j] = np.interp(0.0, k[m][o], iv[m][o])
+  return Prepared(market, train, T, F, D, scale, sig, src, t)
 
 
 def price_of(prep, idx, iv):
-    """Model premium of target rows idx for model IVs, in premium units."""
-    t = prep.t.iloc[idx]
-    k, T = t.k.to_numpy(), t["T"].to_numpy()
-    w = T*np.asarray(iv)**2
-    o = black.otm(k, w)
-    call_side = (t.side == "C").to_numpy()
-    intrinsic = np.where(call_side, np.maximum(-np.expm1(k), 0), np.maximum(np.expm1(k), 0))
-    return prep.scale[t.e.to_numpy()]*(o+intrinsic)
+  """Model premium of target rows idx for model IVs, in premium units."""
+  t = prep.t.iloc[idx]
+  k, T = t.k.to_numpy(), t["T"].to_numpy()
+  w = T * np.asarray(iv) ** 2
+  o = black.otm(k, w)
+  call_side = (t.side == "C").to_numpy()
+  intrinsic = np.where(
+    call_side, np.maximum(-np.expm1(k), 0), np.maximum(np.expm1(k), 0)
+  )
+  return prep.scale[t.e.to_numpy()] * (o + intrinsic)
 
 
 def from_iv(T, k, iv, err, F=None):
-    """A Prepared for IV quotes given directly (controls, unit tests).
+  """A Prepared for IV quotes given directly (controls, unit tests).
 
-    T, k, iv and err are per quote; bid and ask IVs are iv -/+ err. F defaults
-    to 1 for every expiry; sigma_star interpolates the quotes at k = 0."""
-    T, k, iv, err = map(lambda a: np.asarray(a, float), (T, k, iv, err))
-    times, e = np.unique(T, return_inverse=True)
-    F = np.ones(len(times)) if F is None else np.asarray(F, float)
-    sig = np.array([np.interp(0., *zip(*sorted(zip(k[e == j], iv[e == j])))) for j in range(len(times))])
-    t = pd.DataFrame(dict(e=e, T=T, K=F[e]*np.exp(k), k=k, side=np.where(k < 0, "P", "C"),
-                          bid=np.nan, ask=np.nan, tick=np.nan, mid_iv=iv, err=err,
-                          iv_bid=iv-err, iv_ask=iv+err))
-    return Prepared(None, np.ones(len(t), bool), times, F, np.ones(len(times)),
-                    np.ones(len(times)), sig, np.array(["given"]*len(times)), t)
+  T, k, iv and err are per quote; bid and ask IVs are iv -/+ err. F defaults
+  to 1 for every expiry; sigma_star interpolates the quotes at k = 0."""
+  T, k, iv, err = map(lambda a: np.asarray(a, float), (T, k, iv, err))
+  times, e = np.unique(T, return_inverse=True)
+  F = np.ones(len(times)) if F is None else np.asarray(F, float)
+  sig = np.array(
+    [
+      np.interp(0.0, *zip(*sorted(zip(k[e == j], iv[e == j]))))
+      for j in range(len(times))
+    ]
+  )
+  t = pd.DataFrame(
+    dict(
+      e=e,
+      T=T,
+      K=F[e] * np.exp(k),
+      k=k,
+      side=np.where(k < 0, "P", "C"),
+      bid=np.nan,
+      ask=np.nan,
+      tick=np.nan,
+      mid_iv=iv,
+      err=err,
+      iv_bid=iv - err,
+      iv_ask=iv + err,
+    )
+  )
+  return Prepared(
+    None,
+    np.ones(len(t), bool),
+    times,
+    F,
+    np.ones(len(times)),
+    np.ones(len(times)),
+    sig,
+    np.array(["given"] * len(times)),
+    t,
+  )

@@ -97,3 +97,30 @@ include = [
   "README.md",
   "LICENSE",
 ]
+
+[tool.ruff]
+line-length = 80
+indent-width = 2
+
+[tool.ruff.lint]
+select = [
+  "E",   # pycodestyle errors
+  "W",   # pycodestyle warnings
+  "F",   # pyflakes
+  "I",   # isort
+  "UP",  # pyupgrade
+  "B",   # flake8-bugbear
+  "SIM", # flake8-simplify
+  "C4",  # flake8-comprehensions
+  "NPY", # NumPy-specific rules
+  "RUF", # ruff-specific rules
+  "PT",  # flake8-pytest-style
+]
+ignore = [
+  # Single-letter names follow the mathematics (l, I, O for levels,
+  # identities and orders); renaming them would obscure the formulas.
+  "E741",
+  # zip(..., strict=True) would turn a silent truncation into an error,
+  # a behavior change; length agreement is checked where it matters.
+  "B905",
+]

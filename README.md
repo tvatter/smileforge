@@ -40,9 +40,9 @@ s = r.surface
 print(controls(s.grid))
 print(r.steps, r.repairs, r.iv_rmse, r.within_error, r.max_error_units)
 print(s.iv(0.25, [-0.15, 0.0, 0.15]))
-print(s.call(0.25, 0.0))          # C / (D_T F_T)
+print(s.call(0.25, 0.0))  # C / (D_T F_T)
 assert certify(s.grid, s.parameters)
-q = refine(s, 4).surface         # certified, with 4 inserted slices per gap
+q = refine(s, 4).surface  # certified, with 4 inserted slices per gap
 ```
 
 ### Input
