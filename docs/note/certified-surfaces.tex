@@ -76,9 +76,10 @@ $w=a^2f(k/a)$. The contribution is on the verification side:
     decided exactly by the certificate: stored binary64 parameters are
     dyadic rationals, so the spline they define is exactly representable in
     integers, and Bernstein coefficients with subdivision (Lane and
-    Riesenfeld 1981; Farouki 2012) return a proof, a violation with a
-    witness strike, or an inconclusive test, in the propose-then-verify
-    pattern of verified computation (Rump 2010; Peyrl and Parrilo 2008);
+    Riesenfeld 1981; Garloff 1993; Farouki 2012) return a proof, a
+    violation with a witness strike, or an inconclusive test, in the
+    propose-then-verify pattern of verified computation (Rump 2010;
+    Peyrl and Parrilo 2008);
   \item the wing quadratic shows where finite-point methods leave
     violations: just beyond their outermost check.
 \end{enumerate}
@@ -224,8 +225,8 @@ $U:=2v-z_qm$, so that \eqref{eq:Q} is exactly a quadratic in $y$,
   \end{aligned}
 \end{equation}
 The left wing is identical with $z_q$ replaced by $|z_{-p}|$, $v$ by
-$f(z_{-p})$ and $m$ by $m_-$. Deschâtres 2026 imposes this quadratic only at its edge
-knot, as $q_0\ge0$; here $Q\ge0$ must hold on the whole
+$f(z_{-p})$ and $m$ by $m_-$. Deschâtres (2026) imposes this quadratic
+only at its edge knot, as $q_0\ge0$; here $Q\ge0$ must hold on the whole
 half-line $y\ge0$. Given $q_0\ge0$, the \emph{half-line test} decides this
 in closed form: the quadratic is nonnegative for all $y\ge0$ if and only if
 $q_2\ge0$ and either $q_1\ge0$ or $q_1^2\le4q_2q_0$. The tests on the
