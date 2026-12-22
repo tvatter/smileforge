@@ -169,15 +169,15 @@ $c\to0$ as $x\to\infty$.
 % cited for the whole surface; for one smile perhaps only one applies) and
 % the lemma numbers of the published Gatheral and Jacquier (2014).
 In total variance, for $w>0$ of class $C^2$, this holds with no mass at zero
-if and only if (i) $g(k)\ge0$ at every $k$, and (ii)
-$d_1(k)\to-\infty$ as $k\to\infty$ and $d_2(k)\to+\infty$ as
-$k\to-\infty$, where
+if and only if (i) $g(k)\ge0$ at every $k$, where
 \begin{equation}\label{eq:g}
   g(k):=\Bigl(1-\frac{kw'}{2w}\Bigr)^2
-    -\frac{w'^2}{4}\Bigl(\frac1w+\frac14\Bigr)+\frac{w''}{2}
+    -\frac{w'^2}{4}\Bigl(\frac1w+\frac14\Bigr)+\frac{w''}{2},
 \end{equation}
-is, up to the positive factor $e^{-d_2^2/2}/\sqrt{2\pi w}$, the
-risk-neutral density of $k$ (Gatheral and Jacquier 2014, Lemma~2.2).
+and (ii) $d_1(k)\to-\infty$ as $k\to\infty$ and $d_2(k)\to+\infty$ as
+$k\to-\infty$. Up to the positive factor $e^{-d_2^2/2}/\sqrt{2\pi w}$, $g$
+is the risk-neutral density of $k$ (Gatheral and Jacquier 2014,
+Lemma~2.2).
 For our spline, the smile \eqref{eq:slice} is of class $C^2$, and its knots
 $az_j$ split the $k$-axis into closed intervals, the \emph{knot cells}, and
 two half-lines beyond the end knots, the \emph{wings}. This section reduces
@@ -220,43 +220,40 @@ monotonicity in strike are linear in the coefficients (Fengler and Hin
 2015; Kundu et al.\ 2016); here the polynomials are nonlinear in the
 parameters.
 
-\paragraph{Affine wings} Beyond the end knots, the conditions are $w>0$,
-$g\ge0$ and the limit in (ii) on that side, of $d_1$ on the right and of
-$d_2$ on the left. The outward slopes of the wings, $m_-:=-f'(z_{-p})$ and
-$m_+:=f'(z_q)$, are linear in $\beta$; since $w'(k)=af'(z)$, the slopes of
-$w$ in $k$ are $a\,m_\pm$. Beyond $z_q$, let $v:=f(z_q)$, $m:=m_+$ and
-$y:=m(z-z_q)\ge0$. Then $f=v+y$, $f'=m$, $f''=0$ and $2f-zf'=U+y$ with
-$U:=2v-z_qm$, so that \eqref{eq:Q} is exactly a quadratic in $y$,
-\begin{equation}\label{eq:wing}
-  \begin{aligned}
-    Q&=q_2y^2+q_1y+q_0,\qquad q_2=4-a^2m^2,\\
-    q_1&=8U-(4+2a^2v)\,m^2,\\
-    q_0&=4U^2-(4v+a^2v^2)\,m^2.
-  \end{aligned}
-\end{equation}
-The left wing is identical with $z_q$ replaced by $|z_{-p}|$, $v$ by
-$f(z_{-p})$ and $m$ by $m_-$. Deschâtres (2026) imposes this quadratic
-only at its edge knot, as $q_0\ge0$; here $Q\ge0$ must hold on the whole
-half-line $y\ge0$. Given $q_0\ge0$, the \emph{half-line test} decides this
-in closed form: the quadratic is nonnegative for all $y\ge0$ if and only if
-$q_2\ge0$ and either $q_1\ge0$ or $q_1^2\le4q_2q_0$. The tests on the
-outermost cell already give $v>0$ and $q_0=Q(z_q)\ge0$; given these, the
-wing conditions are signs of $m$ and of the coefficients:
+Beyond the end knots, the limits in (ii) must hold as well. The outward
+slopes of the wings in $z$, $m_-:=-f'(z_{-p})$ and $m_+:=f'(z_q)$, are
+linear in $\beta$, and the slopes of $w$ in $k$ are $a\,m_\pm$.
 
 \begin{lemma}[Wings]\label{lem:wing}
-Let $v>0$ and $q_0\ge0$. The affine right wing satisfies $w>0$, $g\ge0$
-and $d_1\to-\infty$ if and only if $m\ge0$, $a\,m<2$, and either
-$q_1\ge0$ or $q_1^2\le4q_2q_0$. The same conditions on the left wing give
-$w>0$, $g\ge0$ and $d_2\to+\infty$ as $k\to-\infty$.
+On the right wing, let $v:=f(z_q)$, $m:=m_+$, $U:=2v-z_qm$ and
+\begin{equation}\label{eq:wing}
+  \begin{aligned}
+    q_2&:=4-a^2m^2,\qquad q_1:=8U-(4+2a^2v)\,m^2,\\
+    q_0&:=4U^2-(4v+a^2v^2)\,m^2.
+  \end{aligned}
+\end{equation}
+The wing satisfies $w>0$, (i) and $d_1\to-\infty$ if and only if $v>0$,
+$0\le a\,m<2$, and $q_2y^2+q_1y+q_0\ge0$ for all $y\ge0$. The left wing is
+the same, with $z_q$ replaced by $|z_{-p}|$, $v$ by $f(z_{-p})$, $m$ by
+$m_-$, and $d_1\to-\infty$ by $d_2\to+\infty$.
 \end{lemma}
 
 \begin{proof}
-If $m<0$, $f$ reaches zero at a finite strike. If $m\ge0$, $f\ge v>0$. The
-slope of $w$ in $k$ is $s=a\,m$. If $s>2$, $q_2<0$ and $Q\to-\infty$; if
-$s=2$, $d_1$ (on the left, $d_2$) tends to a finite limit; if $0\le s<2$,
-$d_1\to-\infty$ (on the left, $d_2\to+\infty$), the bound of Lee (2004)
-made strict. Then $q_2>0$, and $Q\ge0$ for $y\ge0$ is the half-line test.
+Beyond $z_q$, $f=v+y$ with $y:=m(z-z_q)$, so $f'=m$, $f''=0$ and
+$2f-zf'=U+y$: \eqref{eq:Q} is the quadratic $Q=q_2y^2+q_1y+q_0$. If $m<0$,
+$f$ reaches zero at a finite strike; if $m\ge0$, then $y\ge0$, and $f>0$
+if and only if $v>0$. The slope of $w$ in $k$ is $s=a\,m$. If $s>2$,
+$q_2<0$ and $Q\to-\infty$; if $s=2$, $d_1$ tends to a finite limit; if
+$0\le s<2$, $d_1\to-\infty$, the bound of Lee (2004) made strict.
 \end{proof}
+
+The end-knot values $v$ and $q_0=Q(z_q)$ are already checked on the
+outermost cell (Lemma~\ref{lem:cell}), and $a\,m<2$ gives $q_2>0$. The
+quadratic is then nonnegative for $y\ge0$ if and only if its vertex lies
+at $y\le0$ or its discriminant is nonpositive, that is $q_1\ge0$ or
+$q_1^2\le4q_2q_0$. Unlike the sign test on Bernstein coefficients, this
+check is exact. Deschâtres (2026) imposes the wing quadratic only at the edge knot,
+as $q_0\ge0$; Lemma~\ref{lem:wing} requires it on the whole half-line.
 
 The knot cells and the wings cover the $k$-axis, hence:
 
