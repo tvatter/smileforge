@@ -32,9 +32,9 @@ Write $w(k)=T\sigma(k)^2$ with $k=\log x$. Then (GJ Lemma 2.2 and Section 2):
 
 Each slice is $w_i(k)=a_i^2f_i(k/a_i)$, where:
 
-- $f_i$ is a natural cubic spline on a shared normalized grid $z_0<\dots<z_n$;
+- $f_i$ is a natural cubic spline on a shared normalized grid $z_{-p}<\dots<z_0=0<\dots<z_q$;
 - $f_i(0)=1$;
-- $f_i$ continues along its tangent lines outside $[z_0,z_n]$.
+- $f_i$ continues along its tangent lines outside $[z_{-p},z_q]$.
 
 Every binary64 parameter is read as an exact dyadic rational. The basis functions of a grid are solved once over the rationals. All later tests use Python integers. The certificate therefore concerns the mathematical spline that the stored floats define exactly.
 

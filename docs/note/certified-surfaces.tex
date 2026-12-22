@@ -112,52 +112,49 @@ A smile, the total variance at one expiry, is written as
 where $a=\sqrt{w(0)}=\sigma_{\mathrm{ATF}}\sqrt{T}$ is the
 at-the-forward total standard deviation and $z:=k/a$ is the moneyness in
 units of it. The \emph{level} $a$ carries the scale of the total variance;
-the \emph{shape} $f$ is dimensionless.
-
-The shape lives on a fixed grid of normalized knots $z_0<\dots<z_n$
-containing $z_\ell=0$, with at least two knots in each wing
-($2\le\ell\le n-2$) and symmetric nearest knots,
-$z_{\ell+1}=-z_{\ell-1}=:h$, so that the skew and curvature below are
-centered differences. Any such grid is admissible.
+the \emph{shape} $f$ is a dimensionless function defined through a fixed
+grid of normalized knots $z_{-p}<\dots<z_{-1}<z_0=0<z_1<\dots<z_q$, with
+at least two knots in each wing ($p,q\ge2$) and symmetric nearest knots,
+$z_{-1}=-z_1$,
 % TODO(grid): the default grid and its rationale (range and density).
-It is written
+and written
 \begin{equation}\label{eq:basis}
   \begin{aligned}
     f(z)={}&1+\beta_s\varphi_s(z)+\beta_c\varphi_c(z)\\
-    &+\sum_{r=1}^{\ell-1}\beta^-_r\varphi^-_r(z)
-     +\sum_{r=1}^{n-\ell-1}\beta^+_r\varphi^+_r(z),
+    &+\sum_{r=1}^{p-1}\beta^-_r\varphi^-_r(z)
+     +\sum_{r=1}^{q-1}\beta^+_r\varphi^+_r(z),
   \end{aligned}
 \end{equation}
 where each basis function is the natural cubic spline on the grid,
-continued along its tangents beyond $z_0$ and $z_n$, that sets its own
+continued along its tangents beyond $z_{-p}$ and $z_q$, that sets its own
 shape parameter to $1$ and the others to $0$. The shape parameters are read
 off the knot values of $f$:
 \begin{itemize}
-  \item the \emph{skew} $\beta_s=(f(h)-f(-h))/(2h)$;
-  \item the \emph{curvature} $\beta_c=(f(h)-2+f(-h))/h^2$;
+  \item the \emph{skew} $\beta_s=(f(z_1)-f(z_{-1}))/(2z_1)$;
+  \item the \emph{curvature} $\beta_c=(f(z_1)-2+f(z_{-1}))/z_1^2$;
   \item the \emph{put wing slopes}
-    $\beta^-_r=-(f(z_{\ell-r})-f(z_{\ell-r-1}))/(z_{\ell-r}-z_{\ell-r-1})$,
-    $1\le r<\ell$;
+    $\beta^-_r=-(f(z_{-r})-f(z_{-r-1}))/(z_{-r}-z_{-r-1})$,
+    $1\le r<p$;
   \item the \emph{call wing slopes}
-    $\beta^+_r=(f(z_{\ell+r+1})-f(z_{\ell+r}))/(z_{\ell+r+1}-z_{\ell+r})$,
-    $1\le r<n-\ell$.
+    $\beta^+_r=(f(z_{r+1})-f(z_r))/(z_{r+1}-z_r)$,
+    $1\le r<q$.
 \end{itemize}
 Skew and curvature are the mean and the scaled difference of the slopes of
 the two cells next to the money; each wing parameter is the outward slope
-of one outer cell. Together with $a$, these $n$ parameters, one per knot,
-fully characterize the smile.
+of one outer cell. Together with $a$, these $n:=p+q$ shape parameters, one
+per knot other than zero, fully characterize the smile.
 
 \paragraph{Basis functions} Each basis function vanishes at zero
-(Figure~\ref{fig:basis}). On $[z_0,z_n]$ it is the natural cubic spline
+(Figure~\ref{fig:basis}). On $[z_{-p},z_q]$ it is the natural cubic spline
 through its knot values, the least-curved $C^2$ curve through them, and
 beyond the end knots it follows its tangent lines.
 \begin{itemize}
-  \item $\varphi_s$ is $-h$ at every knot left of zero and $h$ at every knot
+  \item $\varphi_s$ is $-z_1$ at every knot left of zero and $z_1$ at every knot
     right of it: a step. The spline rounds the step and overshoots the
-    straight line through the knot values by up to about $15\%$ of $h$,
+    straight line through the knot values by up to about $15\%$ of $z_1$,
     with ripples that alternate and decay away from the money.
-  \item $\varphi_c$ is $h^2/2$ at every knot but zero: a bump, rounded the
-    same way, with an overshoot of up to about a quarter of $h^2/2$. Both
+  \item $\varphi_c$ is $z_1^2/2$ at every knot but zero: a bump, rounded the
+    same way, with an overshoot of up to about a quarter of $z_1^2/2$. Both
     leave the slopes beyond the end knots within about $0.1$ of $0$.
   \item $\varphi^\pm_r$ is $0$ at the knots from zero to the inner end of
     its cell and equals the width of the cell at every knot beyond: a ramp.
@@ -196,8 +193,8 @@ the whole line. On each cell, in the coordinate
 $t=(z-z_j)/(z_{j+1}-z_j)$, every basis function is a cubic, so $f$ is a
 cubic whose four coefficients are linear in $\beta$. The certificate works
 with these coefficients: a change of basis, solved once per grid over the
-rationals. The outward slopes of the wings, $m_-:=-f'(z_0)$ and
-$m_+:=f'(z_n)$, are linear in $\beta$ too. Since $w'(k)=a f'(z)$, the slopes
+rationals. The outward slopes of the wings, $m_-:=-f'(z_{-p})$ and
+$m_+:=f'(z_q)$, are linear in $\beta$ too. Since $w'(k)=a f'(z)$, the slopes
 of $w$ in $k$ beyond the edge knots are $a\,m_\pm$.
 
 \paragraph{Linearity} Given the level, the model is linear in the shape parameters,
@@ -208,7 +205,7 @@ the repair except the density are linear in $\beta$ at fixed levels.
 No convexity of $w$ in $k$ is assumed: $f$ may be W-shaped, as before an
 earnings date. Only positivity, the density and the calendar order matter.
 
-\section{Arbitrage-Free Spline}
+\section{Arbitrage-Free Smiles and Surfaces}
 
 Substituting $w=a^2f(z)$, $w'=af'(z)$ and $w''=f''(z)$ in \eqref{eq:g} and
 multiplying by $16f^2>0$ gives
@@ -220,9 +217,9 @@ the cell coordinate $t=(z-z_j)/(z_{j+1}-z_j)$, so $2f-zf'$ is cubic and $Q$
 is a polynomial of degree at most ten in $t$, the degree being reached by
 $f^2f'^2$.
 
-\paragraph{Affine wings} Beyond $z_n$, let $v:=f(z_n)$, $m:=m_+$ and
-$y:=m(z-z_n)\ge0$. Then $f=v+y$, $f'=m$, $f''=0$ and $2f-zf'=U+y$ with
-$U:=2v-z_nm$, so that \eqref{eq:Q} is exactly a quadratic in $y$,
+\paragraph{Affine wings} Beyond $z_q$, let $v:=f(z_q)$, $m:=m_+$ and
+$y:=m(z-z_q)\ge0$. Then $f=v+y$, $f'=m$, $f''=0$ and $2f-zf'=U+y$ with
+$U:=2v-z_qm$, so that \eqref{eq:Q} is exactly a quadratic in $y$,
 \begin{equation}\label{eq:wing}
   \begin{aligned}
     Q&=q_2y^2+q_1y+q_0,\qquad q_2=4-a^2m^2,\\
@@ -230,11 +227,11 @@ $U:=2v-z_nm$, so that \eqref{eq:Q} is exactly a quadratic in $y$,
     q_0&=4U^2-(4v+a^2v^2)\,m^2.
   \end{aligned}
 \end{equation}
-The left wing is identical with $z_n$ replaced by $|z_0|$, $v$ by $f(z_0)$
+The left wing is identical with $z_q$ replaced by $|z_{-p}|$, $v$ by $f(z_{-p})$
 and $m$ by $m_-$.
 
 \begin{lemma}[Wings]\label{lem:wing}
-Let $v>0$ and $Q(z_n)=q_0\ge0$. The affine right wing satisfies $w>0$,
+Let $v>0$ and $Q(z_q)=q_0\ge0$. The affine right wing satisfies $w>0$,
 $g\ge0$ and $d_1\to-\infty$ if and only if $m\ge0$, $a\,m<2$, and either
 $q_1\ge0$ or $q_1^2\le4q_2q_0$. The same conditions on the left wing give
 $w>0$, $g\ge0$ and $d_2\to+\infty$ as $k\to-\infty$.
@@ -372,7 +369,7 @@ Because $a(u)$ is concave in $u$, linear shapes alone can push a wing slope
 $a\,m_\pm$ past a tied neighbor and break \eqref{eq:order}. The correction
 $\delta(u)$ is the smallest change of $f$ in the weighted norm
 $\sum_z\omega(z)\bigl(\sum_r\delta_r\varphi_r(z)\bigr)^2$, over 81 points of
-$[z_0,z_n]$ with $\omega(z)=e^{-z^2/4.5}+10^{-3}$, such that both wing
+$[z_{-p},z_q]$ with $\omega(z)=e^{-z^2/4.5}+10^{-3}$, such that both wing
 slopes in $k$ are linear in time:
 $a(u)\,m_\pm(\beta(u))=(1-u)\,a_im_{\pm,i}+u\,a_{i+1}m_{\pm,i+1}$. This keeps
 \eqref{eq:order} and the Lee bound by construction. Inserted slices are
