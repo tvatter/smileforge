@@ -167,58 +167,62 @@ $c\to0$ as $x\to\infty$.
 % TODO(lit): check the theorem numbers of Roper (2010) (2.1 and 2.9 were
 % cited for the whole surface; for one smile perhaps only one applies) and
 % the lemma numbers of the published Gatheral and Jacquier (2014).
-For the spline \eqref{eq:basis}, this condition reduces to the signs of
-finitely many polynomials: $f>0$ and $Q\ge0$ on each knot cell, and a
-quadratic along each wing. The reduction is elementary, but since such
-signs can be tested on whole intervals, the butterfly condition can then be
-checked at every strike rather than at finitely many.
-
-\paragraph{Sign tests} (a) On a closed interval, mapped to $[0,1]$, write a
-polynomial of degree $d$ in the Bernstein basis,
-$p(t)=\sum_{j=0}^db_j\binom dj t^j(1-t)^{d-j}$ (Farouki 2012). If every
-$b_j\ge0$, then $p\ge0$ on the whole interval; the end coefficients are
-values, $b_0=p(0)$ and $b_d=p(1)$, so a negative one exhibits a violation.
-Halving the interval by de Casteljau's algorithm tightens the test: the
-coefficients of the halves converge to the values of $p$ (Lane and
-Riesenfeld 1981), so a polynomial positive on the interval is eventually
-proven positive, though a tangency, a double root, may never be decided.
-(b) On a half-line $y\ge0$, the sign of a quadratic $q_2y^2+q_1y+q_0$ with
-$q_0\ge0$ is decided in closed form from its coefficients: by the sign of
-$q_2$, then by that of $q_1$ or of the discriminant. Sign conditions on
-Bernstein or B-spline coefficients have been imposed on call prices, where
-convexity and monotonicity in strike are linear in the coefficients
-(Fengler and Hin 2015; Kundu et al.\ 2016); here the polynomials are
-nonlinear in the parameters.
-
-\paragraph{Density} For a smile with $w>0$ of class $C^2$, the butterfly
-condition holds if and only if $d_1(k)\to-\infty$ as $k\to\infty$ and
-$g\ge0$, where
+In total variance, for $w>0$ of class $C^2$, this holds if and only if
+$d_1(k)\to-\infty$ as $k\to\infty$ and $g(k)\ge0$ at every $k$, where
 \begin{equation}\label{eq:g}
   g(k):=\Bigl(1-\frac{kw'}{2w}\Bigr)^2
     -\frac{w'^2}{4}\Bigl(\frac1w+\frac14\Bigr)+\frac{w''}{2}
 \end{equation}
 is, up to the positive factor $e^{-d_2^2/2}/\sqrt{2\pi w}$, the
-risk-neutral density of $k$ (Gatheral and Jacquier 2014, Lemma~2.2). We also
-require $d_2(k)\to+\infty$ as $k\to-\infty$, so that there is no mass at
-zero; for affine wings this only excludes a left-wing slope of exactly 2.
-Substituting $w=a^2f(z)$, $w'=af'(z)$ and $w''=f''(z)$ in \eqref{eq:g} and
-multiplying by $16f^2>0$ gives
-\begin{equation}\label{eq:Q}
-  Q(z):=16f^2g=4(2f-zf')^2-(4f+a^2f^2)f'^2+8f^2f''.
-\end{equation}
-For $f>0$, $g\ge0$ if and only if $Q\ge0$. On a knot cell, $f$ is cubic in
-the cell coordinate $t=(z-z_j)/(z_{j+1}-z_j)$, so $2f-zf'$ is cubic and $Q$
-is a polynomial of degree at most ten in $t$, the degree being reached by
-$f^2f'^2$. On each closed cell the butterfly condition is thus two sign
-tests of type (a): $f>0$, a cubic, strictly, and $Q\ge0$, of degree ten.
+risk-neutral density of $k$ (Gatheral and Jacquier 2014, Lemma~2.2). We
+also require $d_2(k)\to+\infty$ as $k\to-\infty$, so that there is no mass
+at zero.
 
-\paragraph{Affine wings} Beyond the end knots, the classical conditions are
-positivity, $g\ge0$ and the limit of $d_1$ (Lee's bound). The outward
-slopes of the wings, $m_-:=-f'(z_{-p})$ and $m_+:=f'(z_q)$, are linear in
-$\beta$; since $w'(k)=af'(z)$, the slopes of $w$ in $k$ beyond the end knots
-are $a\,m_\pm$. Beyond $z_q$, let $v:=f(z_q)$, $m:=m_+$ and
-$y:=m(z-z_q)\ge0$. Then $f=v+y$, $f'=m$, $f''=0$ and $2f-zf'=U+y$ with
-$U:=2v-z_qm$, so that \eqref{eq:Q} is exactly a quadratic in $y$,
+The smile \eqref{eq:slice} is of class $C^2$, and its knots $az_j$ split
+the $k$-axis into finitely many closed \emph{knot cells} and two half-lines
+beyond the end knots, the \emph{wings}. On each piece, elementary algebra
+turns the conditions into signs of polynomials, and such a sign can be
+tested on the whole piece: the conditions are checked at every strike, not
+at finitely many.
+
+\paragraph{Sign tests} Two kinds of test are needed, because the knot
+cells are closed intervals and the wings are half-lines. On a closed
+interval, mapped to $[0,1]$, write a polynomial of degree $d$ in the
+Bernstein basis, $p(t)=\sum_{j=0}^db_j\binom dj t^j(1-t)^{d-j}$
+(Farouki 2012). If every $b_j\ge0$, then $p\ge0$ on the whole interval,
+and $p>0$ if every $b_j>0$; the end coefficients are values, $b_0=p(0)$
+and $b_d=p(1)$, so a negative one exhibits a violation. Halving the
+interval by de Casteljau's algorithm tightens this \emph{Bernstein test}:
+the coefficients of the halves converge to the values of $p$ (Lane and
+Riesenfeld 1981), so a polynomial positive on the interval is eventually
+proven positive, though a double root may never be decided. Sign
+conditions on Bernstein or B-spline coefficients have been imposed on call
+prices, where convexity and monotonicity in strike are linear in the
+coefficients (Fengler and Hin 2015; Kundu et al.\ 2016); here the
+polynomials are nonlinear in the parameters. On a half-line $y\ge0$, only
+quadratics $q_2y^2+q_1y+q_0$ with $q_0\ge0$ are needed, and their sign is
+decided in closed form: such a quadratic is nonnegative there if and only
+if $q_2\ge0$ and either $q_1\ge0$ or $q_1^2\le4q_2q_0$.
+
+\paragraph{Knot cells} On the knot cell $[z_j,z_{j+1}]$, with coordinate
+$t=(z-z_j)/(z_{j+1}-z_j)\in[0,1]$, $f$ is a cubic in $t$ and $w>0$ means
+$f>0$. Substituting $w=a^2f(z)$, $w'=af'(z)$ and $w''=f''(z)$ in
+\eqref{eq:g} and multiplying by $16f^2>0$ gives
+\begin{equation}\label{eq:Q}
+  Q(z):=16f^2g=4(2f-zf')^2-(4f+a^2f^2)f'^2+8f^2f'',
+\end{equation}
+so that $g\ge0$ if and only if $Q\ge0$. Since $2f-zf'$ is cubic in $t$,
+$Q$ is a polynomial of degree at most ten, the degree being reached by
+$f^2f'^2$. On each cell, the conditions are thus two Bernstein tests: the
+strict one $f>0$ for a cubic, and $Q\ge0$ for a polynomial of degree ten.
+
+\paragraph{Affine wings} Beyond the end knots, the conditions are $w>0$,
+$g\ge0$ and the limit of $d_1$ on the right, of $d_2$ on the left. The
+outward slopes of the wings, $m_-:=-f'(z_{-p})$ and $m_+:=f'(z_q)$, are
+linear in $\beta$; since $w'(k)=af'(z)$, the slopes of $w$ in $k$ are
+$a\,m_\pm$. Beyond $z_q$, let $v:=f(z_q)$, $m:=m_+$ and $y:=m(z-z_q)\ge0$.
+Then $f=v+y$, $f'=m$, $f''=0$ and $2f-zf'=U+y$ with $U:=2v-z_qm$, so that
+\eqref{eq:Q} is exactly a quadratic in $y$,
 \begin{equation}\label{eq:wing}
   \begin{aligned}
     Q&=q_2y^2+q_1y+q_0,\qquad q_2=4-a^2m^2,\\
@@ -226,14 +230,16 @@ $U:=2v-z_qm$, so that \eqref{eq:Q} is exactly a quadratic in $y$,
     q_0&=4U^2-(4v+a^2v^2)\,m^2,
   \end{aligned}
 \end{equation}
-and $g\ge0$ on the wing is a sign test of type (b). The left wing is
-identical with $z_q$ replaced by $|z_{-p}|$, $v$ by $f(z_{-p})$ and $m$ by
-$m_-$. CVI imposes this quadratic at its edge knot (Deschâtres 2026); here
-it holds on the whole half-line. The three conditions become:
+and $g\ge0$ on the wing is a half-line test. The left wing is identical
+with $z_q$ replaced by $|z_{-p}|$, $v$ by $f(z_{-p})$ and $m$ by $m_-$.
+CVI imposes this quadratic only at its edge knot, as $q_0\ge0$ (Deschâtres
+2026); here it holds on the whole half-line. The tests on the outermost
+cell already give $v>0$ and $q_0=Q(z_q)\ge0$; given these, the wing
+conditions are signs of $m$ and of the coefficients:
 
 \begin{lemma}[Wings]\label{lem:wing}
-Let $v>0$ and $Q(z_q)=q_0\ge0$. The affine right wing satisfies $w>0$,
-$g\ge0$ and $d_1\to-\infty$ if and only if $m\ge0$, $a\,m<2$, and either
+Let $v>0$ and $q_0\ge0$. The affine right wing satisfies $w>0$, $g\ge0$
+and $d_1\to-\infty$ if and only if $m\ge0$, $a\,m<2$, and either
 $q_1\ge0$ or $q_1^2\le4q_2q_0$. The same conditions on the left wing give
 $w>0$, $g\ge0$ and $d_2\to+\infty$ as $k\to-\infty$.
 \end{lemma}
@@ -241,15 +247,18 @@ $w>0$, $g\ge0$ and $d_2\to+\infty$ as $k\to-\infty$.
 \begin{proof}
 If $m<0$, $f$ reaches zero at a finite strike. If $m\ge0$, $f\ge v>0$. The
 slope of $w$ in $k$ is $s=a\,m$. If $s>2$, $q_2<0$ and $Q\to-\infty$; if
-$s=2$, $d_1$ tends to a finite limit; if $0\le s<2$, $d_1\to-\infty$ (and
-$d_2\to+\infty$ on the left), the bound of Lee (2004) made strict. With
-$q_2>0$, the minimum of $Q$ over $y\ge0$ is $q_0\ge0$ when $q_1\ge0$, and
-$q_0-q_1^2/(4q_2)$ otherwise.
+$s=2$, $d_1$ (on the left, $d_2$) tends to a finite limit; if $0\le s<2$,
+$d_1\to-\infty$ (on the left, $d_2\to+\infty$), the bound of Lee (2004)
+made strict. Then $q_2>0$, and $Q\ge0$ for $y\ge0$ is the half-line test.
 \end{proof}
 
-Together: a smile is free of butterfly arbitrage, with no mass at zero, if
-and only if $f>0$ and $Q\ge0$ on every knot cell and both wings satisfy
-Lemma~\ref{lem:wing}.
+The knot cells and the wings cover the $k$-axis, hence:
+
+\begin{proposition}\label{prop:smile}
+The smile \eqref{eq:slice} has $w>0$ and is free of butterfly arbitrage,
+with no mass at zero, if and only if $f>0$ and $Q\ge0$ on every knot cell
+and both wings satisfy the conditions of Lemma~\ref{lem:wing}.
+\end{proposition}
 
 \section{From Smiles to Surface}
 
