@@ -84,9 +84,12 @@ Floating-point evaluation and IV inversion were tested separately, in three ways
 - **Held-out designs**, grouping calls and puts at the same (K, T):
   - contiguous strike blocks (five folds of four strikes);
   - whole wings (outer 25% of each side);
-  - every other interior expiry (two folds).
+  - whole interior expiries, dealt round robin into five folds, so each fold holds out about a
+    fifth of them, almost always one at a time; the first and last expiries are never held out.
 
   A test verifies that corrupting held-out quotes leaves preparation and fit bit-identical.
+  The expiry results below (the "expiries" columns, expiry holdouts in §7) were measured under the
+  previous design, every other interior expiry in two folds; they are to be rerun under this one.
 - **Metrics.** The main metric is distance outside the bid–ask spread,
   max(B − P̂, 0, P̂ − A) / max((A − B)/2, ε), with ε equal to half a tick in premium units:
   - SPX: 0.05/0.10 USD ticks;

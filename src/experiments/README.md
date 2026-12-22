@@ -57,6 +57,6 @@ bench report                          # tables in data/results/report, plot in d
 Implementation notes:
 
 - `benchmark/prep.py` estimates forwards, discounts, IV error scales and anchors from training rows only.
-- `benchmark/splits.py` holds out contiguous strike blocks, whole wings and interior expiries. Calls and puts at the same strike stay grouped.
+- `benchmark/splits.py` holds out contiguous strike blocks, whole wings and interior expiries (round robin over five folds). Calls and puts at the same strike stay grouped.
 - `benchmark/audit.py` is the common finite-grid check in normalized calls.
 - `benchmark/models.py` contains the thin adapters.

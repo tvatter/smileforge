@@ -106,8 +106,32 @@ def test_split_designs():
     assert np.all(np.diff(f_e)[np.diff(f_e) != 0] != 0)
   held = splits.interior_expiries(g, mk.expiries)
   es = np.unique(g.e)
-  for _, _, m in held:
-    assert not np.isin([es[0], es[-1]], np.unique(g.e[m])).any()
+  inner = es[1:-1]
+  assert len(held) == min(5, len(inner))
+  count = np.zeros(len(g), int)
+  per_fold = []
+  for name, _, m in held:
+    assert name == "expiry"
+    held_e = np.unique(g.e[m])
+    assert not np.isin([es[0], es[-1]], held_e).any()
+    # Whole expiries: every target of a held expiry is held out.
+    assert np.array_equal(m, np.isin(g.e, held_e))
+    count += m
+    per_fold.append(len(held_e))
+  # Each interior expiry held out exactly once, ends never.
+  assert np.all(count[np.isin(g.e, inner)] == 1)
+  assert np.all(count[~np.isin(g.e, inner)] == 0)
+  # Round robin over sorted interior expiries: about a fifth per fold.
+  assert max(per_fold) - min(per_fold) <= 1
+  assert sum(per_fold) == len(inner)
+  # Calls and puts share a (K, T) group, so they fall on the same side.
+  assert not g.duplicated(["e", "strike"]).any()
+  # Few interior expiries leave no empty fold.
+  three = g[g.e.isin(es[:4])]
+  assert [f for _, f, _ in splits.interior_expiries(three, mk.expiries)] == [
+    0,
+    1,
+  ]
   put, call = [m for _, _, m in splits.wings(g)]
   assert (g.side[put] == "P").all()
   assert (g.side[call] == "C").all()
