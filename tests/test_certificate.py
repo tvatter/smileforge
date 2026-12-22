@@ -235,11 +235,12 @@ def test_unsmoothed_event_keeps_calendar():
   ts[n // 2] = np.inf
   s = fit(q, term_sd=ts).surface
   assert certify(s.grid, s.parameters)
-  a = fit(q, term_sd=np.inf).surface
-  b = fit(q, term_sd=None).surface
-  np.testing.assert_allclose(
-    np.array(a.parameters), np.array(b.parameters), atol=1e-9
-  )
+  for bad in (None, 0.0, np.nan):
+    with pytest.raises(ValueError, match="term scales"):
+      fit(q, term_sd=bad)
+  for bad in (None, np.inf, 0.0):
+    with pytest.raises(ValueError, match="roughness scale"):
+      fit(q, roughness_sd=bad)
 
 
 # Cached proofs

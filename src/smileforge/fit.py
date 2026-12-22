@@ -140,9 +140,8 @@ def _loss(grid, x, idx, k, w, err, split, prior, sd, huber, rough):
   hess = np.stack([Y[l:r].T @ J[l:r] for l, r in zip(split, ends)])
   hess += np.eye(x.shape[1])[None, :, :] / sd[:, :, None] ** 2
   grad = np.add.reduceat(Y * u[:, None], split, axis=0) + (x - prior) / sd**2
-  if rough is not None:  # on the shape itself, whatever the prior center
-    hess += rough
-    grad += x @ rough
+  hess += rough  # on the shape itself, whatever the prior center
+  grad += x @ rough
   return hess, grad
 
 
@@ -215,12 +214,11 @@ def fit(
   to (terms, knots) in [log(level), skew, curv, ...] coordinates; by default
   0.15 on log(level) and 3 on the shape parameters. roughness_sd adds a
   prior on the roughness of each shape, the integral of f''(z)^2 over the
-  knots divided by 2 roughness_sd^2 (None to drop it). term_sd penalizes
-  changes in shape between adjacent expiries as a random walk in time: the
-  scale between T_i and T_(i+1) is term_sd * sqrt(T_(i+1) - T_i), so 0.5
-  per square-root year is about 0.15 over a month (None to drop it). It
-  broadcasts to (terms-1, knots-1). Set an entry to +inf to allow an event
-  discontinuity.
+  knots divided by 2 roughness_sd^2. term_sd penalizes changes in shape
+  between adjacent expiries as a random walk in time: the scale between T_i
+  and T_(i+1) is term_sd * sqrt(T_(i+1) - T_i), so 0.5 per square-root year
+  is about 0.15 over a month. It broadcasts to (terms-1, knots-1). Set an
+  entry to +inf to allow an event discontinuity.
   slices certified slices are inserted between adjacent expiries by
   `refine` (0 keeps the plain blend between fitted expiries); a warm start
   from a refined surface uses its rows at the expiries.
@@ -276,16 +274,15 @@ def fit(
   )
   if not np.isfinite(sd).all() or (sd <= 0).any():
     raise ValueError("Expected positive, finite prior scales")
-  rough = None
-  if roughness_sd is not None:
-    if not np.isfinite(roughness_sd) or roughness_sd <= 0:
-      raise ValueError("Expected a positive, finite roughness scale")
-    rough = np.zeros((m, m))
-    rough[1:, 1:] = roughness(grid) / roughness_sd**2
-  if term_sd is not None and n > 1:
-    ts = np.broadcast_to(term_sd, (n - 1, m - 1))
-    if np.isnan(ts).any() or np.any(ts <= 0):
-      raise ValueError("Expected positive term scales")
+  roughness_sd = np.asarray(roughness_sd, float)
+  if roughness_sd.ndim or not np.isfinite(roughness_sd) or roughness_sd <= 0:
+    raise ValueError("Expected a positive, finite roughness scale")
+  rough = np.zeros((m, m))
+  rough[1:, 1:] = roughness(grid) / roughness_sd**2
+  ts = np.broadcast_to(np.asarray(term_sd, float), (max(n - 1, 0), m - 1))
+  if np.isnan(ts).any() or np.any(ts <= 0):
+    raise ValueError("Expected positive term scales")
+  if n > 1:
     ts = ts * np.sqrt(np.diff(times))[:, None]
     wt = np.column_stack([np.zeros(n - 1), 1 / ts**2])
   else:
