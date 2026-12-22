@@ -403,6 +403,15 @@ def wide_models():
   ]
 
 
+def slice_models():
+  """Certified refinement with 1, 2 and 4 inserted slices per gap."""
+  return [
+    Smileforge(f"smileforge-{g}-smooth-r{n}", grid, term_sd=0.15, refine=n)
+    for g, grid in (("G8", None), ("W10", WIDE))
+    for n in (1, 2, 4)
+  ]
+
+
 WIDE = (-6.0, -3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25, 3.5)
 
 
@@ -436,8 +445,8 @@ def tuning_models():
 
 
 def build_models(spec="default"):
-  """default, fast (no SVI), tuning, or a comma list of names from
-  tuning/default."""
+  """default, fast (no SVI), tuning, refined, wide, slices, or a comma list
+  of names from those."""
   if spec == "default":
     return default_models()
   if spec == "fast":
@@ -448,11 +457,14 @@ def build_models(spec="default"):
     return refined_models()
   if spec == "wide":
     return wide_models()
+  if spec == "slices":
+    return slice_models()
   pool = {
     m.name: m
     for m in default_models()
     + tuning_models()
     + refined_models()
     + wide_models()
+    + slice_models()
   }
   return [pool[n] for n in spec.split(",")]
