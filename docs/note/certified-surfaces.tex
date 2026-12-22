@@ -278,10 +278,14 @@ over 81 points of $[z_{-p},z_q]$ with $\omega(z)=e^{-z^2/4.5}+10^{-3}$, such
 that both wing slopes in $k$ are linear in time:
 $a(u)\,m_\pm(\beta(u))=(1-u)\,a_im_{\pm,i}+u\,a_{i+1}m_{\pm,i+1}$. This keeps
 \eqref{eq:order} and the Lee bound by construction. The inserted nodes are
-then repaired like fitted slices, with the fitted slices held fixed and the
-same weighted norm as metric, and certified like them. A gap whose inserted
-nodes fail the certificate keeps none ($S=0$ there); its blend then joins
-two certified fitted slices and is still arbitrage-free.
+certified like fitted slices. In a gap where they fail, they are repaired
+(Section~\ref{sec:fit}) with the fitted slices held fixed, in the same
+weighted norm plus a heavy weight on $\log a$, so that the interpolated ATM
+variance barely moves; if the repaired nodes still fail, $\delta$ is applied
+to them once more. A gap whose inserted nodes still fail keeps none ($S=0$
+there); its blend then joins two certified fitted slices and is still
+arbitrage-free.
+% TODO(rerun): how often gaps are repaired and how often they keep no node.
 
 \paragraph{In time} From here on, $T_1<T_2<\cdots$ index all nodes, fitted
 and inserted, with smiles $w_i$ and parameters $(a_i,\beta_i)$. For
@@ -351,7 +355,7 @@ $\theta$, their weight is the short-maturity limit of ours. A weight linear
 in $t$ would bias interpolated ATM volatilities low, since the ATM call
 grows like $\sqrt t$.
 
-\section{Fit and Certify}
+\section{Fit and Certify}\label{sec:fit}
 
 A fit has three steps: a robust fit to the quotes without constraints, a
 repair onto sufficient forms of the conditions, and the certificate. The
@@ -433,9 +437,8 @@ sequential quadratic programming from there: the repair is that method with
 the objective frozen at its quadratic model. It stops when no row is active,
 after at most ten steps. It carries no convergence or optimality claim: its
 output is certified once, and a rejection fails the fit. The same repair,
-with the fitted slices held fixed and the weighted norm of the inserted
-nodes as metric, repairs inserted nodes; with a diagonal metric, it projects
-parameters supplied by the user. It repairs the fitted parameters, not the
+with the fitted slices held fixed, repairs inserted nodes that fail; with a
+diagonal metric, it projects parameters supplied by the user. It repairs the fitted parameters, not the
 quotes, unlike the repair of arbitrage in traded prices of Cohen, Reisinger
 and Wang (2020).
 
