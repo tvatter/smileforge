@@ -161,24 +161,17 @@ left and calls on the right.}
 
 \section{Arbitrage-Free Smiles}
 
-A surface is free of static arbitrage (Carr and Madan 2005; Roper 2010,
-Theorems~2.1 and~2.9) if
-\begin{itemize}
-  \item for every $T$, $x\mapsto c(T,x)$ is convex, with slope in $[-1,0]$,
-    $(1-x)^+\le c\le1$ and $c\to0$ as $x\to\infty$ (no butterfly
-    arbitrage);
-  \item for every $x$, $T\mapsto c(T,x)$ is nondecreasing (no calendar
-    arbitrage).
-\end{itemize}
+A smile is free of static (butterfly) arbitrage (Carr and Madan 2005; Roper 2010,
+Theorems~2.1 and~2.9) if $x\mapsto c(T,x)$ is convex, with slope in $[-1,0]$,
+    $(1-x)^+\le c\le1$ and $c\to0$ as $x\to\infty$.
 % TODO(lit): check the theorem numbers of Roper (2010) and the lemma
 % numbers of the published Gatheral and Jacquier (2014).
-These conditions are classical. For the spline above, this section reduces
-the first to the signs of finitely many polynomials: two on each knot cell
-and an exact quadratic along each wing. The next section builds the surface
-and does the same for the second. The reductions are elementary.
+For the spline \eqref{eq:basis}, this section shows that this reduces to the signs of finitely many polynomials: two on each knot cell
+and an exact quadratic along each wing.
+And because the sign of a polynomial on any close interval
+can be decided from finitely many numbers REFERENCE, this characterization provides us with a computationally efficient way to
 
-\paragraph{Polynomial signs} The sign of a polynomial on a whole interval
-can be decided from finitely many numbers. Write a polynomial of degree $d$
+Write a polynomial of degree $d$
 on $[0,1]$ in the Bernstein basis,
 $p(t)=\sum_{j=0}^db_j\binom dj t^j(1-t)^{d-j}$ (Farouki 2012). If every
 $b_j\ge0$, then $p\ge0$ on the whole interval. The end coefficients are
@@ -310,13 +303,15 @@ expiries; the inserted nodes keep each blend short. The implied volatility
 at $t$ is found between $w_i(k)$ and $w_{i+1}(k)$, which bracket it, by
 Newton steps on the log price from the lower end, kept inside the bracket.
 
-\paragraph{Arbitrage-free} The surface is free of static arbitrage when
+\paragraph{Arbitrage-free} 
+A surface is free of static arbitrage (Carr and Madan 2005; Roper 2010,
+Theorems~2.1 and~2.9) all slices are free of butterfly arbitrage, and for every $x$, is is free of calendar arbitrage, that is $T\mapsto c(T,x)$ is nondecreasing.
+In our context, a surface is thus free of static arbitrage when
 (i) every node satisfies the conditions of the previous section, (ii)
 consecutive nodes satisfy the calendar condition below, and (iii) the
 scaling before $T_1$ and the blend between nodes preserve both. The
 certificate checks (i) and (ii); the two arguments that follow give (iii).
-
-\paragraph{Calendar} Proportional carry lets the calendar condition be
+Proportional carry lets the calendar condition be
 stated at fixed $K/F_T$ (Fengler 2009, Proposition~2.1). Since the Black
 price increases with $w$ at fixed $k$, it is then $\partial_Tw(k,T)\ge0$ at
 every $k$ (Gatheral and Jacquier 2014, Lemma~2.1); at consecutive nodes,
