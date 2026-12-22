@@ -329,19 +329,19 @@ Other timing results:
 
 ## Reproduce
 
-Environment: [`src/experiments/README.md`](../src/experiments/README.md) (Python 3.12.16,
-NumPy 2.3.5, SciPy 1.17.0, pinned comparators). From the repository root, with `PYTHONPATH=src`
-and the snapshots listed in `data/manifest.csv` under `data/snapshots/`:
+Environment: `uv sync --locked --python 3.12.16` (Python 3.12.16, NumPy 2.3.5, SciPy 1.17.0,
+pinned comparators; see [`src/experiments/README.md`](../src/experiments/README.md)). From the
+repository root, with the snapshots listed in `data/manifest.csv` under `data/snapshots/`:
 
 ```sh
-bench() { python -m experiments.benchmark "$@"; }
+bench() { uv run python -m experiments.benchmark "$@"; }
 bench controls && bench calendar
 bench run synthetic && bench run crypto-test && bench run spx
 bench run crypto-dev --models tuning
 bench run crypto-test --models CVI-l0.01,SSVI-free,SVI-pen1-s6 --name crypto-test-tuned
 for d in synthetic crypto-test spx crypto-live; do bench run $d --models refined --name $d-refined; done
 bench run spx --models wide --name spx-wide
-taskset -c 2 python -m experiments.benchmark timing
-taskset -c 2 python -m experiments.benchmark timing --models volfit-G8,volfit-W10,volfit-W10-smooth-r4 --match spx/ --name timing-wide
+taskset -c 2 uv run python -m experiments.benchmark timing
+taskset -c 2 uv run python -m experiments.benchmark timing --models volfit-G8,volfit-W10,volfit-W10-smooth-r4 --match spx/ --name timing-wide
 bench report
 ```
