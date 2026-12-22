@@ -8,8 +8,8 @@ Data snapshots are listed with their SHA-256 in [`../data/manifest.csv`](../data
 
 - **Recommended configuration.** Use the eight-knot grid G8 with adjacent-expiry shape smoothing
   (`term_sd=0.15`). When prices are needed between listed expiries, add the certified time
-  refinement, `volfit.refine(surface, 4)`, which inserts four certified slices per gap
-  (`volfit-G8-smooth-r4`). On the
+  refinement, `smileforge.refine(surface, 4)`, which inserts four certified slices per gap
+  (`smileforge-G8-smooth-r4`). On the
   crypto test dates this configuration:
   - is within 0.05 half-spreads of the best model on held-out quotes;
   - carries a continuous no-arbitrage certificate on every fit;
@@ -20,14 +20,14 @@ Data snapshots are listed with their SHA-256 in [`../data/manifest.csv`](../data
   The grid was chosen after seeing that day, so it must be confirmed on fresh dates.
 - **Where the extra flexibility pays.**
   - Non-convex (event) smiles, which SVI and SSVI cannot represent at all.
-  - Outliers and missing wings, where the robust loss and priors keep volfit stable while CVI and
+  - Outliers and missing wings, where the robust loss and priors keep smileforge stable while CVI and
     the spline degrade.
-  - Arbitrage. Volfit has no failed fit and no audit flag on any of its 431 audited surfaces per
+  - Arbitrage. Smileforge has no failed fit and no audit flag on any of its 431 audited surfaces per
     configuration (60 synthetic, 368 crypto, 3 SPX). CVI is flagged on all 368 crypto test
     surfaces, and the spline on every audited surface in every dataset.
   - Latency: about 50–100× faster than CVI, and faster still than SVI.
 - **Where simpler models win.**
-  - SSVI wins on surfaces from its own family: 26 bp truth RMSE against 58–120 bp for volfit
+  - SSVI wins on surfaces from its own family: 26 bp truth RMSE against 58–120 bp for smileforge
     on smooth synthetic markets. There it is correctly specified: the smooth and skew truths are
     power-law SSVI, the family fast-vollib fits, so this is a well-specified benchmark rather
     than a surprise.
@@ -45,19 +45,19 @@ Data snapshots are listed with their SHA-256 in [`../data/manifest.csv`](../data
 
 | Model | Implementation | Guarantee | Time interpolation |
 |---|---|---|---|
-| volfit-G5/G7/G8 (± `-smooth`) | this repository | **continuous certificate**: exact rational check of every slice (positivity, density on each cubic cell, both affine wings) and of adjacent pairs (merged-partition gaps, tail-slope order) | normalized calls at fixed K/F, exact ATM-variance weight (after Gatheral–Jacquier Lemma 5.1) |
-| volfit-`-r4` | as above + `volfit.refine` with 4 slices per gap | same certificate, also covering the inserted slices | as above, between refined slices |
-| CVI | vol-surface-cvi @401a12b, cvxpy 1.8.2, Clarabel 0.11.1 | **finite grid**: linearized butterfly on 50 points per slice (iterated), calendar on 20 points at fixed strike, positivity on the first expiry | none native; benchmark blend (as volfit), labeled |
+| smileforge-G5/G7/G8 (± `-smooth`) | this repository | **continuous certificate**: exact rational check of every slice (positivity, density on each cubic cell, both affine wings) and of adjacent pairs (merged-partition gaps, tail-slope order) | normalized calls at fixed K/F, exact ATM-variance weight (after Gatheral–Jacquier Lemma 5.1) |
+| smileforge-`-r4` | as above + `smileforge.refine` with 4 slices per gap | same certificate, also covering the inserted slices | as above, between refined slices |
+| CVI | vol-surface-cvi @401a12b, cvxpy 1.8.2, Clarabel 0.11.1 | **finite grid**: linearized butterfly on 50 points per slice (iterated), calendar on 20 points at fixed strike, positivity on the first expiry | none native; benchmark blend (as smileforge), labeled |
 | SVI | fast-vollib @ea4f7dd, raw SVI per slice | **none** (optional soft butterfly penalty) | native, linear in w at fixed k |
 | SSVI | fast-vollib, power-law φ | **analytic sufficient condition** as implemented (θ monotone; φ bounds) | native |
 | Spline | fast-vollib tensor P-spline in w(k, T) | **none** | native |
 
 Our adapters keep native objectives, constraints and diagnostics; see
-[`models.py`](../src/experiments/benchmark/models.py). The volfit certificate concerns the mathematical spline.
+[`models.py`](../src/experiments/benchmark/models.py). The smileforge certificate concerns the mathematical spline.
 Floating-point evaluation and IV inversion were tested separately, in three ways:
 - float against rational spline values;
 - IV↔price round trips;
-- the common audit, where volfit's worst convexity residual is 5×10⁻¹³, i.e. rounding.
+- the common audit, where smileforge's worst convexity residual is 5×10⁻¹³, i.e. rounding.
 
 ## 2. Data and protocol
 
@@ -106,14 +106,14 @@ Floating-point evaluation and IV inversion were tested separately, in three ways
 - Section-3 controls (T = 30/365, 22 training strikes, 3 held out, IV error scale 0.001, G8 with
   default priors):
 
-| Control | volfit-G8 | CVI | SVI / SSVI | Spline |
+| Control | smileforge-G8 | CVI | SVI / SSVI | Spline |
 |---|---|---|---|---|
 | Event smile, errors at k = −0.1, 0, 0.1 (bp) | +19.29, −3.80, +37.46 (certified) | −0.76, +6.09, +2.55 | −611.8, −1092.3, −495.1 | +22.9, −33.6, +24.4 |
 | Smooth SSVI, max abs error (bp) | 1.92 | 0.62 | 0.00 | 0.75 |
 
 The event truth is (0.40080064, 0.44582122, 0.38303962), matching the brief. No convex-in-k family
 can get within **269.03 bp**; the fitted SVI and SSVI land on that bound or beyond it. CVI beats
-volfit on both controls.
+smileforge on both controls.
 
 ## 4. Certificate audit
 
@@ -132,7 +132,7 @@ The certificate was checked against Gatheral–Jacquier §§2–5; details are i
   expiry. It now uses the adjacent slice.
 
 **Floating point.** The rational certificate covers the spline, not its float evaluation. Across
-all fits the common audit found no volfit violation above 10⁻¹⁰ in normalized-call or slope units.
+all fits the common audit found no smileforge violation above 10⁻¹⁰ in normalized-call or slope units.
 
 ## 5. Calendar convention in the CVI implementation
 
@@ -147,7 +147,7 @@ forwards exp(μT), across 10 seeds, and scored at common k:
 | sloped F, μ = 0.3 | 15.2 | 217 | 70 | 0/10 |
 | sloped F, μ = 1.0 | 49.8 | 360 | 182 | 1/10 (cvxpy error) |
 | fixed-k patch (labeled variant) | 15.3 | 143 | 70 | 0/10 |
-| volfit-G8 (any F) | 36.3 | 0 | 0 | 0/10 |
+| smileforge-G8 (any F) | 36.3 | 0 | 0 | 0/10 |
 
 The magnitudes are small (worst crossing below 4×10⁻⁴ in total variance). Even with flat forwards,
 crossings occur between the 20 constrained points. With steep forward slopes, however, the
@@ -170,17 +170,17 @@ the spread for markets.*
 
 | model | coverage | inside | mean distance | strike blocks | wings | expiries | IV MAD bp |
 |:--|--:|--:|--:|--:|--:|--:|--:|
-| volfit-G8 | 1.00 | 0.51 | 1.74 | 0.48 | 0.87 | 3.41 | 66.0 |
-| volfit-G8-smooth | 1.00 | 0.55 | 1.62 | 0.24 | 0.52 | 3.45 | 56.0 |
-| **volfit-G8-smooth-r4** | 1.00 | 0.70 | 0.39 | 0.24 | 0.52 | 0.59 | 32.0 |
-| volfit-G7-smooth | 1.00 | 0.59 | 1.60 | 0.17 | 0.40 | 3.49 | 47.1 |
-| volfit-G5 | 1.00 | 0.34 | 2.05 | 0.96 | 1.32 | 3.43 | 110.2 |
+| smileforge-G8 | 1.00 | 0.51 | 1.74 | 0.48 | 0.87 | 3.41 | 66.0 |
+| smileforge-G8-smooth | 1.00 | 0.55 | 1.62 | 0.24 | 0.52 | 3.45 | 56.0 |
+| **smileforge-G8-smooth-r4** | 1.00 | 0.70 | 0.39 | 0.24 | 0.52 | 0.59 | 32.0 |
+| smileforge-G7-smooth | 1.00 | 0.59 | 1.60 | 0.17 | 0.40 | 3.49 | 47.1 |
+| smileforge-G5 | 1.00 | 0.34 | 2.05 | 0.96 | 1.32 | 3.43 | 110.2 |
 | CVI | 1.00 | 0.60 | 1.59 | 0.12 | 0.33 | 3.52 | 45.5 |
 | SVI | 1.00 | 0.69 | 1.58 | 0.67 | 1.92 | 3.06 | 33.2 |
 | SSVI | 1.00 | 0.36 | 1.16 | 1.02 | 1.34 | 1.25 | 90.1 |
 | Spline | 0.93 | 0.69 | 0.35 | 0.12 | 0.45 | 0.60 | 29.6 |
 
-Paired per-snapshot differences against volfit-G8-smooth-r4, on common support, with 95% intervals
+Paired per-snapshot differences against smileforge-G8-smooth-r4, on common support, with 95% intervals
 from a weekly block bootstrap (negative favors the other model):
 - Spline: −0.05 [−0.09, −0.01] overall, −0.18 in the far wings, +0.12 for 90 days to 1 year.
 - CVI: +1.22 [+1.16, +1.29] overall; −0.10 on strike blocks and −0.19 on wings.
@@ -192,10 +192,10 @@ The full stratified table is in `data/results/report/RESULTS.md` after running t
 
 | model | coverage | inside | mean distance | strike blocks | wings | expiries | IV MAD bp |
 |:--|--:|--:|--:|--:|--:|--:|--:|
-| volfit-G8-smooth | 1.00 | 0.35 | 2.41 | 1.37 | 4.60 | 3.06 | 10.3 |
-| volfit-G8-smooth-r4 | 1.00 | 0.36 | 2.38 | 1.37 | 4.60 | 3.00 | 9.6 |
-| volfit-W10 (diagnostic) | 1.00 | 0.56 | 1.44 | 0.48 | 2.36 | 2.37 | 4.8 |
-| volfit-G5 | 1.00 | 0.08 | 6.39 | 5.33 | 11.31 | 6.41 | 29.2 |
+| smileforge-G8-smooth | 1.00 | 0.35 | 2.41 | 1.37 | 4.60 | 3.06 | 10.3 |
+| smileforge-G8-smooth-r4 | 1.00 | 0.36 | 2.38 | 1.37 | 4.60 | 3.00 | 9.6 |
+| smileforge-W10 (diagnostic) | 1.00 | 0.56 | 1.44 | 0.48 | 2.36 | 2.37 | 4.8 |
+| smileforge-G5 | 1.00 | 0.08 | 6.39 | 5.33 | 11.31 | 6.41 | 29.2 |
 | CVI | 1.00 | 0.49 | 2.92 | 1.92 | 5.07 | 3.62 | 5.7 |
 | SVI | 1.00 | 0.17 | 4.98 | 2.81 | 15.72 | 6.35 | 18.7 |
 | SSVI | 1.00 | 0.06 | 9.53 | 8.64 | 13.99 | 9.49 | 48.0 |
@@ -205,10 +205,10 @@ The full stratified table is in `data/results/report/RESULTS.md` after running t
 
 | model | expiries | strike blocks | wings | inside |
 |:--|--:|--:|--:|--:|
-| volfit-G8 | 352 | 71 | 118 | 0.69 |
-| volfit-G8-smooth | 348 | 56 | 110 | 0.71 |
-| volfit-G8-smooth-r4 | 221 | 56 | 110 | 0.87 |
-| volfit-G5 | 390 | 79 | 126 | 0.64 |
+| smileforge-G8 | 352 | 71 | 118 | 0.69 |
+| smileforge-G8-smooth | 348 | 56 | 110 | 0.71 |
+| smileforge-G8-smooth-r4 | 221 | 56 | 110 | 0.87 |
+| smileforge-G5 | 390 | 79 | 126 | 0.64 |
 | CVI | 357 | 98 | 163 | 0.68 |
 | SVI | 1823 | 253 | 218 | 0.77 |
 | SSVI | 218 | 75 | 118 | 0.86 |
@@ -216,20 +216,20 @@ The full stratified table is in `data/results/report/RESULTS.md` after running t
 
 The interior-expiry RMSE is dominated by the event truth: no time interpolation can recover a jump
 between two listed expiries. By mode, on strike blocks and wings:
-- base mode: CVI is best (31 bp against 51 for volfit-G8-smooth);
+- base mode: CVI is best (31 bp against 51 for smileforge-G8-smooth);
 - missing call wing: CVI 25 bp against 50;
-- outliers: CVI degrades to 211 bp, while volfit-G8-smooth holds at 102 and SSVI at 95.
+- outliers: CVI degrades to 211 bp, while smileforge-G8-smooth holds at 102 and SSVI at 95.
 
 By truth family:
 - SSVI is best on its own families (smooth: 26–30 bp), where it is correctly specified;
-- volfit is best on the event family (strike blocks 58 bp against 96 for CVI and 125 for SSVI).
+- smileforge is best on the event family (strike blocks 58 bp against 96 for CVI and 125 for SSVI).
 
 **Reliability and guarantee scope** (all attempted fits; audit = fits flagged on slope, convexity
 or calendar on the common grid, tolerance 10⁻¹⁰):
 
 | | synthetic fits / failed / audit-flagged | crypto test | SPX | worst audit violation (crypto, slope units) |
 |---|---|---|---|---|
-| volfit (all grids, incl. -r4) | 600 / 0 / 0 | 3680 / 0 / 0 | 30 / 0 / 0 | 5×10⁻¹³ (rounding) |
+| smileforge (all grids, incl. -r4) | 600 / 0 / 0 | 3680 / 0 / 0 | 30 / 0 / 0 | 5×10⁻¹³ (rounding) |
 | CVI | 600 / 3 / 45 of 60 | 3680 / 0 / 368 of 368 | 30 / 0 / 3 of 3 | convexity 0.013 |
 | SVI | 600 / 0 / 41 of 60 | 3680 / 0 / 362 of 368 | 30 / 0 / 3 of 3 | convexity 1.1, calendar 0.95 |
 | SSVI | 600 / 0 / 0 | 3680 / 0 / 0 | 30 / 0 / 0 | rounding |
@@ -251,22 +251,22 @@ usable surface):
 
 | model | crypto | synthetic | SPX |
 |:--|--:|--:|--:|
-| volfit-G5 | 7.3 | 7.3 | 58 |
-| volfit-G8-smooth | 10.1 | 10.2 | 109 |
-| volfit-G8-smooth-r4 | 28.5 | 32.2 | 214 |
-| volfit-W10 | — | — | 133 |
+| smileforge-G5 | 7.3 | 7.3 | 58 |
+| smileforge-G8-smooth | 10.1 | 10.2 | 109 |
+| smileforge-G8-smooth-r4 | 28.5 | 32.2 | 214 |
+| smileforge-W10 | — | — | 133 |
 | CVI | 512 | 528 | 11,711 |
 | SVI | 1,368 | 361 | 41,452 |
 | SSVI | 41 | 55 | 2,658 |
 | Spline | 4.9 | 6.4 | 620 |
 
 Other timing results:
-- **Queries.** 10,000 strikes cost 1.8 ms at an expiry and 32 ms between expiries for volfit,
+- **Queries.** 10,000 strikes cost 1.8 ms at an expiry and 32 ms between expiries for smileforge,
   where each price is inverted from blended calls. That is about 0.5–6 ms for the native
   SSVI/SVI/spline models; CVI with the benchmark blend takes 38 ms.
 - **External audit.** Timed separately, at 5–60 ms.
 - **First call** in a fresh process: about 630 ms for imports and preparation, after which
-  volfit's first fit takes 8–13 ms.
+  smileforge's first fit takes 8–13 ms.
 - **Sequential updates and warm starts**, over 12 successive markets:
 
   | variant | ms per update | Newton steps | truth RMSE (bp) |
@@ -283,7 +283,7 @@ Other timing results:
 
 - **Between expiries.** Blending normalized calls of two expiries with one weight for all strikes
   is arbitrage-free. But it mixes two terminal laws, and the mixture has fatter wings. Held-out
-  interior expiries were therefore biased upward by 100–500 bp in the wings, for volfit and for
+  interior expiries were therefore biased upward by 100–500 bp in the wings, for smileforge and for
   CVI under the same blend, even on smooth SSVI truth.
   - Certified refinement interpolates ATM total variance and shape in time and certifies the new
     slices. A minimal, center-weighted correction keeps wing slopes ordered; without it about half
@@ -293,7 +293,7 @@ Other timing results:
   - On SPX, where expiries are dense, refinement barely matters. There the residual expiry error
     is shared by all models and includes the forward and discount interpolated for the missing
     expiry.
-- **Missing wings and outliers.** volfit's Huber loss, priors and term smoothing keep shapes
+- **Missing wings and outliers.** smileforge's Huber loss, priors and term smoothing keep shapes
   stable. CVI's QP fits the quotes it is given closely: best in clean data, worst under outliers.
   The spline extrapolates freely: 300 bp in synthetic wings and arbitrage in every fit.
 - **Parametric fit.** SSVI is unbeatable when the truth is SSVI, as a correctly specified model
@@ -305,7 +305,7 @@ Other timing results:
 
 ## 8. Recommendation and the cost of the certificate
 
-- Ship G8 with term smoothing as the default, and use `volfit.refine` for between-expiry
+- Ship G8 with term smoothing as the default, and use `smileforge.refine` for between-expiry
   prices. Choose the outer knots from the market's moneyness range (W10 for index
   puts), and confirm that choice on new SPX dates before freezing it.
 - The certificate takes 32–41% of a crypto or synthetic fit (2.5–4.6 ms) and 20% of a W10 SPX fit
@@ -342,6 +342,6 @@ bench run crypto-test --models CVI-l0.01,SSVI-free,SVI-pen1-s6 --name crypto-tes
 for d in synthetic crypto-test spx crypto-live; do bench run $d --models refined --name $d-refined; done
 bench run spx --models wide --name spx-wide
 taskset -c 2 uv run python -m experiments.benchmark timing
-taskset -c 2 uv run python -m experiments.benchmark timing --models volfit-G8,volfit-W10,volfit-W10-smooth-r4 --match spx/ --name timing-wide
+taskset -c 2 uv run python -m experiments.benchmark timing --models smileforge-G8,smileforge-W10,smileforge-W10-smooth-r4 --match spx/ --name timing-wide
 bench report
 ```

@@ -1,12 +1,12 @@
 # Experiments: data collection and benchmarks
 
-This package supports the research around `volfit` and is never imported by it.
+This package supports the research around `smileforge` and is never imported by it.
 
 - `collect/`: collectors that freeze option snapshots in one schema (`collect/common.py`). They never fit, filter or fill quotes.
-- `benchmark/`: compares volfit with CVI and with fast-vollib's SVI, SSVI and spline fitters. All models get the same frozen observations, and the harness keeps each implementation's own objective, constraints and diagnostics.
+- `benchmark/`: compares smileforge with CVI and with fast-vollib's SVI, SSVI and spline fitters. All models get the same frozen observations, and the harness keeps each implementation's own objective, constraints and diagnostics.
 - `demo.py`: small synthetic markets. `replay.py`: the regression benchmark on `data/fixtures` (its non-timing outputs must match `replay_measured.json`). `legacy_projection.py`: an earlier projection, kept as a comparison in the replay.
 
-Third-party code is only needed here. The `volfit` package itself depends on NumPy and SciPy alone. All commands below run from the repository root in the project environment (`uv run`, or with it activated).
+Third-party code is only needed here. The `smileforge` package itself depends on NumPy and SciPy alone. All commands below run from the repository root in the project environment (`uv run`, or with it activated).
 
 ## Environment
 
@@ -20,7 +20,7 @@ The dependencies live in two groups of `pyproject.toml`: `collect` (pandas, pyar
 
 ## Data
 
-Everything is read from and written to `$VOLFIT_DATA`, which defaults to the repository's `data/`:
+Everything is read from and written to `$SMILEFORGE_DATA`, which defaults to the repository's `data/`:
 
 - `snapshots/{spx,btc,eth}/*.parquet`: frozen snapshots, one file each, never overwritten;
 - `manifest.csv`: each snapshot with its SHA-256 (tracked in git);

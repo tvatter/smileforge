@@ -9,8 +9,8 @@
     python -m experiments.benchmark report
 
 DATASET: synthetic, spx, crypto-live, crypto-dev, crypto-test. Snapshots are
-read from $VOLFIT_DATA (default: the repository's data/), results
-go to $VOLFIT_DATA/results/NAME. Thread pools are capped at one thread.
+read from $SMILEFORGE_DATA (default: the repository's data/), results
+go to $SMILEFORGE_DATA/results/NAME. Thread pools are capped at one thread.
 """
 
 import argparse
@@ -107,11 +107,11 @@ def main(argv=None):
 
   if a.cmd == "controls":
     from . import controls
-    from .models import CVI, SSVI, SVI, Spline, Volfit
+    from .models import CVI, SSVI, SVI, Smileforge, Spline
 
     res = controls.run(
       [
-        Volfit("volfit-G8"),
+        Smileforge("smileforge-G8"),
         CVI(),
         SVI(),
         SVI("SVI-pen1", butterfly_penalty=1.0),

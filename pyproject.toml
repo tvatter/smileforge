@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "volfit"
+name = "smileforge"
 version = "0.1.0"
 description = "Certified arbitrage-free European implied-volatility surfaces"
 readme = "README.md"
@@ -35,9 +35,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/tvatter/volfit"
-Repository = "https://github.com/tvatter/volfit.git"
-Issues = "https://github.com/tvatter/volfit/issues"
+Homepage = "https://github.com/tvatter/smileforge"
+Repository = "https://github.com/tvatter/smileforge.git"
+Issues = "https://github.com/tvatter/smileforge/issues"
 
 [dependency-groups]
 test = ["pytest>=8.3", "pytest-cov>=6.0"]
@@ -80,7 +80,7 @@ fast-vollib = { git = "https://github.com/raeidsaqur/fast-vollib", rev = "ea4f7d
 
 [tool.hatch.build.targets.wheel]
 # Only the methodology ships; src/experiments is research support.
-packages = ["src/volfit"]
+packages = ["src/smileforge"]
 
 [tool.hatch.build]
 # The editable install puts all of src/ on the path, so `experiments` is
@@ -151,7 +151,7 @@ xfail_strict = true
 filterwarnings = ["error"]
 
 [tool.coverage.run]
-source = ["volfit"]
+source = ["smileforge"]
 branch = true
 
 [tool.coverage.report]

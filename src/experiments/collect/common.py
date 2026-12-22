@@ -1,9 +1,9 @@
-"""Frozen snapshot schema shared by all collectors. Never imported by volfit.
+"""Frozen snapshot schema shared by all collectors.
 
-One parquet file per snapshot. One row per listed option. Prices are left in
-the venue's premium units; conversion to normalized calls happens in
-experiments.benchmark.prep from training rows only. Collectors never fit,
-filter or fill quotes.
+Never imported by smileforge. One parquet file per snapshot. One row per
+listed option. Prices are left in the venue's premium units; conversion to
+normalized calls happens in experiments.benchmark.prep from training rows
+only. Collectors never fit, filter or fill quotes.
 """
 
 from __future__ import annotations

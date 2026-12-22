@@ -9,7 +9,7 @@ from time import perf_counter_ns
 import numpy as np
 import scipy
 
-from volfit import G5, G8, Rejected, Surface, certify, fit, project
+from smileforge import G5, G8, Rejected, Surface, certify, fit, project
 
 from . import REPO, legacy_projection
 from .demo import synthetic

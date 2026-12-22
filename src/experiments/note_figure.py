@@ -15,7 +15,7 @@ moneyness. Panels:
 - BTC, 15 Sep 2025, 12:00 UTC: the whole surface, grid WING with term
   smoothing; every expiry is drawn.
 
-The SPX and BTC snapshots must be under $VOLFIT_DATA/snapshots.
+The SPX and BTC snapshots must be under $SMILEFORGE_DATA/snapshots.
 """
 
 import sys
@@ -25,7 +25,7 @@ import matplotlib
 import numpy as np
 import pandas as pd
 
-from volfit import fit
+from smileforge import fit
 
 from . import DATA, REPO
 from .benchmark import black

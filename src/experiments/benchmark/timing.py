@@ -2,12 +2,12 @@
 
 Measured from common prepared observations to a usable surface, so each
 adapter's own preparation (slices, containers, z, vegas), solver construction,
-repairs and mandatory validation (volfit's exact certificate in the Surface
+repairs and mandatory validation (smileforge's exact certificate in the Surface
 constructor) are inside the timer. The common prep (forwards, IVs) is timed
 separately, as is the external audit. Also:
 - first call: a fresh interpreter per (model, input), imports timed apart;
 - batched queries: 10,000 strikes at a pillar and between two pillars;
-- sequential updates (volfit): cold, start-only, prior-only and both, on
+- sequential updates (smileforge): cold, start-only, prior-only and both, on
   successive noisy markets with fixed expiries, with truth errors so the
   statistical effect of the prior is visible apart from the speed-up.
 Run the whole command pinned to one performance core, e.g. taskset -c 2.
@@ -24,7 +24,7 @@ from typing import Any
 
 import numpy as np
 
-from .models import Volfit, build_models
+from .models import Smileforge, build_models
 from .prep import build_market, prepare
 
 INPUTS = [
@@ -174,10 +174,10 @@ def main(out, reps=15, models=None, match=None, tag="timing"):
             ms=float(np.median(ts)),
           )
         )
-    for name, f in fitted.items():  # certificate share of the volfit fit
-      if isinstance(f, Exception) or not name.startswith("volfit"):
+    for name, f in fitted.items():  # certificate share of the smileforge fit
+      if isinstance(f, Exception) or not name.startswith("smileforge"):
         continue
-      from volfit.exact import certify
+      from smileforge.exact import certify
 
       sf = f.status["surface"]
       ts = []
@@ -216,7 +216,7 @@ def main(out, reps=15, models=None, match=None, tag="timing"):
 
 
 def sequential(n=12, reps=3):
-  """Successive noisy markets with fixed expiries; volfit warm-start
+  """Successive noisy markets with fixed expiries; smileforge warm-start
   variants."""
   from .synthetic import market
 
@@ -240,7 +240,7 @@ def sequential(n=12, reps=3):
       ts = []
       for _ in range(reps):
         t1 = time.perf_counter()
-        f = Volfit().fit(prep, **kw)
+        f = Smileforge().fit(prep, **kw)
         ts.append(1e3 * (time.perf_counter() - t1))
       s = f.status["surface"]
       t = prep.t
