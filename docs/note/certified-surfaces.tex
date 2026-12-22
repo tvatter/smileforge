@@ -431,9 +431,13 @@ once it has. The constraints $\gamma$, evaluated in floating point, are:
     of $\Delta_i$ on the merged partition, each cell split once,
     with the motion of the breakpoints $a_iz_j$ included in the gradient.
 \end{itemize}
-The repair stops when no row is active, after at most ten steps. It carries
-no convergence or optimality claim: its output counts only if it passes the
-certificate. The same repair, with a diagonal metric, projects parameters
+The repair runs on every fit and changes nothing when every constraint
+already holds with margin. Since the gradient of \eqref{eq:objective}
+vanishes at the unconstrained fit, its first step is the first step of
+sequential quadratic programming from there: the repair is that method with
+the objective frozen at its quadratic model. It stops when no row is active,
+after at most ten steps. It carries no convergence or optimality claim: its
+output is certified once, and a rejection fails the fit. The same repair, with a diagonal metric, projects parameters
 supplied by the user. It repairs the fitted parameters, not the quotes, unlike
 the repair of arbitrage in traded prices of Cohen, Reisinger and Wang (2020).
 
