@@ -172,9 +172,25 @@ Theorems~2.1 and~2.9) if
 \end{itemize}
 % TODO(lit): check the theorem numbers of Roper (2010) and the lemma
 % numbers of the published Gatheral and Jacquier (2014).
-These conditions are classical. This section reduces the first, for the
-spline above, to finitely many polynomial signs; the next builds the
-surface and does the same for the second. The reductions are elementary.
+These conditions are classical. For the spline above, this section reduces
+the first to the signs of finitely many polynomials: two on each knot cell
+and an exact quadratic along each wing. The next section builds the surface
+and does the same for the second. The reductions are elementary.
+
+\paragraph{Polynomial signs} The sign of a polynomial on a whole interval
+can be decided from finitely many numbers. Write a polynomial of degree $d$
+on $[0,1]$ in the Bernstein basis,
+$p(t)=\sum_{j=0}^db_j\binom dj t^j(1-t)^{d-j}$ (Farouki 2012). If every
+$b_j\ge0$, then $p\ge0$ on the whole interval. The end coefficients are
+values, $b_0=p(0)$ and $b_d=p(1)$, so a negative one exhibits a violation.
+In between, the test is sufficient only, but halving the interval by de
+Casteljau's algorithm sharpens it: the coefficients of the halves converge
+to the values of $p$ (Lane and Riesenfeld 1981), so a polynomial positive on
+the interval is eventually proven positive. Sign conditions on Bernstein or
+B-spline coefficients have been imposed on call prices, where convexity and
+monotonicity in strike are linear in the coefficients (Fengler and Hin 2015;
+Kundu et al.\ 2016). Here they apply to polynomials that are nonlinear in
+the parameters.
 
 \paragraph{Density} For a smile with $w>0$ of class $C^2$, the butterfly
 condition holds if and only if $d_1(k)\to-\infty$ as $k\to\infty$ and
@@ -195,9 +211,12 @@ multiplying by $16f^2>0$ gives
 For $f>0$, $g\ge0$ if and only if $Q\ge0$. On a knot cell, $f$ is cubic in
 the cell coordinate $t=(z-z_j)/(z_{j+1}-z_j)$, so $2f-zf'$ is cubic and $Q$
 is a polynomial of degree at most ten in $t$, the degree being reached by
-$f^2f'^2$.
+$f^2f'^2$. On each cell the butterfly condition is thus two polynomial
+signs: $f>0$, a cubic, and $Q\ge0$, of degree ten.
 
-\paragraph{Affine wings} The outward slopes of the wings,
+\paragraph{Affine wings} Beyond the end knots the interval is a half-line,
+where Bernstein coefficients do not apply directly; there $Q$ is a quadratic
+whose sign is decided exactly. The outward slopes of the wings,
 $m_-:=-f'(z_{-p})$ and $m_+:=f'(z_q)$, are linear in $\beta$; since
 $w'(k)=af'(z)$, the slopes of $w$ in $k$ beyond the end knots are
 $a\,m_\pm$. Beyond $z_q$, let $v:=f(z_q)$, $m:=m_+$ and
@@ -230,16 +249,9 @@ $q_2>0$, the minimum of $Q$ over $y\ge0$ is $q_0\ge0$ when $q_1\ge0$, and
 $q_0-q_1^2/(4q_2)$ otherwise.
 \end{proof}
 
-\paragraph{Sign tests} Each condition above, and the calendar condition
-below, is now the sign of a polynomial on an interval. Write a polynomial
-of degree $d$ on $[0,1]$ in the Bernstein basis,
-$p(t)=\sum_{j=0}^db_j\binom dj t^j(1-t)^{d-j}$ (Farouki 2012). If every
-$b_j\ge0$ then $p\ge0$ on the whole interval, and the end coefficients are
-values, $b_0=p(0)$ and $b_d=p(1)$. The test is sufficient only, but
-splitting the interval by de Casteljau's algorithm sharpens it: the child
-coefficients converge to the values of $p$ (Lane and Riesenfeld 1981). The
-repair enforces these coefficients without splitting; the certificate
-decides them with splitting.
+Together: a smile is free of butterfly arbitrage, with no mass at zero, if
+and only if $f>0$ and $Q\ge0$ on every knot cell and both wings satisfy
+Lemma~\ref{lem:wing}.
 
 \section{From Smiles to Surface}
 
@@ -306,7 +318,8 @@ price increases with $w$ at fixed $k$, it is then $\partial_Tw(k,T)\ge0$ at
 every $k$ (Gatheral and Jacquier 2014, Lemma~2.1); at consecutive nodes,
 $w_{i+1}\ge w_i$. The breakpoints of $w_i$ in $k$ are $a_iz_j$. On each
 cell of the merged partition $\{a_iz_j\}\cup\{a_{i+1}z_j\}$, both slices are
-cubic or affine in $k$, so the gap $\Delta_i:=w_{i+1}-w_i$ is a cubic.
+cubic or affine in $k$, so the gap $\Delta_i:=w_{i+1}-w_i$ is a cubic
+and $\Delta_i\ge0$ is a polynomial sign on that cell.
 Beyond the outermost merged breakpoints, both slices are affine: there
 $\Delta_i\ge0$ if and only if $\Delta_i\ge0$ at the breakpoint and the
 outward slopes are ordered,
@@ -648,6 +661,12 @@ of outer knots from the quoted moneyness range and discrete dividends.
 \bibitem{huber} Huber P, 1964\\
   Robust estimation of a location parameter\\
   \emph{Annals of Mathematical Statistics} 35(1), pages 73--101
+
+\bibitem{kundu} Kundu A, Kumar S, Tomar N and Gupta S, 2016\\
+  Call option price function in Bernstein polynomial basis with
+  no-arbitrage inequality constraints\\
+  \emph{Journal of Inequalities and Applications} 2016:153
+% TODO(lit): first names of Kundu, Kumar, Tomar and Gupta.
 
 \bibitem{lr} Lane J and Riesenfeld R, 1981\\
   Bounds on a polynomial\\
