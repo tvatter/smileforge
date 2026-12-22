@@ -7,7 +7,7 @@ pd = pytest.importorskip("pandas", reason="benchmark group not installed")
 pytest.importorskip("cvi", reason="benchmark group not installed")
 
 from experiments.benchmark import audit, black, controls, splits  # noqa: E402
-from experiments.benchmark.models import Fitted, Volfit  # noqa: E402
+from experiments.benchmark.models import Fitted, Smileforge  # noqa: E402
 from experiments.benchmark.prep import build_market, prepare  # noqa: E402
 from experiments.benchmark.synthetic import Truth, market, ssvi_w  # noqa: E402
 
@@ -89,7 +89,7 @@ def test_no_holdout_leakage():
         np.testing.assert_array_equal(x, y)
       tr = ~test
       pd.testing.assert_frame_equal(a.t[tr], b.t[tr])
-      fa, fb = Volfit().fit(a), Volfit().fit(b)
+      fa, fb = Smileforge().fit(a), Smileforge().fit(b)
       assert fa.status["surface"].parameters == fb.status["surface"].parameters
 
 
@@ -135,16 +135,16 @@ def test_audit_flags_known_arbitrage():
 
 
 def test_controls_reproduce_reference():
-  res = controls.run([Volfit("volfit-G8")])
+  res = controls.run([Smileforge("smileforge-G8")])
   np.testing.assert_allclose(
     res["event"]["truth"], [0.40080064, 0.44582122, 0.38303962], atol=5e-9
   )
   np.testing.assert_allclose(
-    res["event"]["volfit-G8"]["errors_bp"], [19.29, -3.80, 37.46], atol=0.01
+    res["event"]["smileforge-G8"]["errors_bp"], [19.29, -3.80, 37.46], atol=0.01
   )
   # Same rule as unittest's assertAlmostEqual(places=2).
   assert round(res["event"]["convex_bound_bp"] - 269.03, 2) == 0
-  assert round(res["smooth"]["volfit-G8"]["max_bp"] - 1.92, 2) == 0
+  assert round(res["smooth"]["smileforge-G8"]["max_bp"] - 1.92, 2) == 0
 
 
 def test_sloped_forwards_keep_normalized_smiles():
@@ -155,8 +155,8 @@ def test_sloped_forwards_keep_normalized_smiles():
   np.testing.assert_allclose(pa.t.k, pb.t.k, atol=1e-12)
   np.testing.assert_allclose(pa.t.mid_iv, pb.t.mid_iv, rtol=1e-9)
   sa, sb = (
-    Volfit().fit(pa).status["surface"],
-    Volfit().fit(pb).status["surface"],
+    Smileforge().fit(pa).status["surface"],
+    Smileforge().fit(pb).status["surface"],
   )
   np.testing.assert_allclose(sa.parameters, sb.parameters, rtol=1e-7)
 
@@ -166,7 +166,7 @@ def test_refinement_is_certified_and_reduces_blend_bias():
   mk = build_market(df, truth=tr)
   g = mk.groups
   prep = prepare(mk, np.ones(len(g), bool))
-  plain, fine = Volfit().fit(prep), Volfit(refine=4).fit(prep)
+  plain, fine = Smileforge().fit(prep), Smileforge(refine=4).fit(prep)
   s = plain.status["surface"]
   assert fine.status["refine_rejected"] == 0
   k = np.linspace(-0.4, 0.4, 41)

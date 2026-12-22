@@ -1,4 +1,4 @@
-"""Normalized Black pricing, independent of volfit.
+"""Normalized Black pricing, independent of smileforge.
 
 Prices are in units of discounted forward: c = C/(D F), x = K/F, k = log x.
 The out-of-the-money price uses put-call symmetry p(k) = e^k c(-k) and is

@@ -1,6 +1,6 @@
 # What the certificate proves
 
-This note lists the proof obligations of `volfit.exact.certify` against the static-arbitrage conditions in Gatheral and Jacquier, [Arbitrage-free SVI volatility surfaces](https://arxiv.org/abs/1204.0646) (GJ), Sections 2–5. It also lists what the certificate does not cover.
+This note lists the proof obligations of `smileforge.exact.certify` against the static-arbitrage conditions in Gatheral and Jacquier, [Arbitrage-free SVI volatility surfaces](https://arxiv.org/abs/1204.0646) (GJ), Sections 2–5. It also lists what the certificate does not cover.
 
 ## Setting
 

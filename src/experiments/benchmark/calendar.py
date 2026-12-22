@@ -17,7 +17,7 @@ import numpy as np
 import pandas as pd
 
 from .audit import audit
-from .models import CVI, Volfit
+from .models import CVI, Smileforge
 from .prep import build_market, prepare
 from .synthetic import market
 
@@ -41,7 +41,11 @@ def run(seeds=range(10), mu=0.3, kind="event", b=0.15):
       df, truth = market(kind, seed=seed, times=WEEKLY, mu=m, strikes=31, b=b)
       mk = build_market(df, truth=truth)
       prep = prepare(mk, np.ones(len(mk.groups), bool))
-      for model in (CVI(), CVI("CVI (fixed-k patch)", fixed_k=True), Volfit()):
+      for model in (
+        CVI(),
+        CVI("CVI (fixed-k patch)", fixed_k=True),
+        Smileforge(),
+      ):
         try:
           f = model.fit(prep)
           if not f.ok:

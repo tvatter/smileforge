@@ -1,6 +1,6 @@
-# volfit: certified arbitrage-free European volatility surfaces
+# smileforge: certified arbitrage-free European volatility surfaces
 
-The volfit package fits implied-volatility surfaces for European options. Each expiry is a natural cubic spline in normalized moneyness with a few interpretable controls. A numerical solver proposes the fit. An independent check in exact rational arithmetic then certifies that the surface has no static arbitrage at any strike, from time zero to the last expiry, before the fit is published.
+The smileforge package fits implied-volatility surfaces for European options. Each expiry is a natural cubic spline in normalized moneyness with a few interpretable controls. A numerical solver proposes the fit. An independent check in exact rational arithmetic then certifies that the surface has no static arbitrage at any strike, from time zero to the last expiry, before the fit is published.
 
 ## Model
 
@@ -21,7 +21,7 @@ $f_i$ is a natural cubic spline on a grid of normalized knots shared by all expi
 The package needs Python 3.11 or later, with NumPy and SciPy only:
 
 ```sh
-pip install git+https://github.com/tvatter/volfit
+pip install git+https://github.com/tvatter/smileforge
 ```
 
 For development, [uv](https://docs.astral.sh/uv/) installs the locked environment, which includes the test, lint and benchmark tools:
@@ -37,7 +37,7 @@ The reference measurements in `data/fixtures/replay_measured.json` used Python 3
 
 ```python
 from experiments.demo import synthetic
-from volfit import fit, G8, controls, certify, refine
+from smileforge import fit, G8, controls, certify, refine
 
 truth, quotes, _ = synthetic("event")
 r = fit(quotes, grid=G8, term_sd=0.15)
@@ -100,13 +100,13 @@ The criterion follows Gatheral and Jacquier, [Arbitrage-free SVI volatility surf
 
 ## Code map
 
-- `src/volfit/surface.py`: spline basis, smile evaluation, normalized calls and interpolation in time.
-- `src/volfit/fit.py`: robust Gauss–Newton fit, priors, optional banded term smoothing, and projection.
-- `src/volfit/repair.py`: numerical proposals. It linearizes the active constraints and solves for corrections with a dual NNLS step.
-- `src/volfit/exact.py`: the independent all-strike certificate, in Python integers and fractions.
-- `src/volfit/refine.py`: certified refinement in time.
+- `src/smileforge/surface.py`: spline basis, smile evaluation, normalized calls and interpolation in time.
+- `src/smileforge/fit.py`: robust Gauss–Newton fit, priors, optional banded term smoothing, and projection.
+- `src/smileforge/repair.py`: numerical proposals. It linearizes the active constraints and solves for corrections with a dual NNLS step.
+- `src/smileforge/exact.py`: the independent all-strike certificate, in Python integers and fractions.
+- `src/smileforge/refine.py`: certified refinement in time.
 
-Everything else supports the research and is never imported by `volfit`:
+Everything else supports the research and is never imported by `smileforge`:
 
 - `src/experiments/`: data collection and benchmarks ([src/experiments/README.md](src/experiments/README.md)).
     - `collect/`: snapshot collectors (SPX from Yahoo, Deribit public API, frozen quote caches).

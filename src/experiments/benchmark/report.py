@@ -1,7 +1,7 @@
 """Aggregate result directories into committed tables and figures.
 
-Reads $VOLFIT_DATA/results/<run>/*.{targets,fits}.parquet and writes
-$VOLFIT_DATA/results/report/*.csv, *.md and figures. Only the plot used by
+Reads $SMILEFORGE_DATA/results/<run>/*.{targets,fits}.parquet and writes
+$SMILEFORGE_DATA/results/report/*.csv, *.md and figures. Only the plot used by
 docs/benchmark.md is also written into the repository (docs/figures).
 """
 
@@ -25,15 +25,15 @@ RUNS = {
 DEST = DATA / "results" / "report"
 FIGURES = REPO / "docs" / "figures"
 ORDER = [
-  "volfit-G8",
-  "volfit-G8-smooth",
-  "volfit-G8-r4",
-  "volfit-G8-smooth-r4",
-  "volfit-W10",
-  "volfit-W10-smooth-r4",
-  "volfit-G7",
-  "volfit-G7-smooth",
-  "volfit-G5",
+  "smileforge-G8",
+  "smileforge-G8-smooth",
+  "smileforge-G8-r4",
+  "smileforge-G8-smooth-r4",
+  "smileforge-W10",
+  "smileforge-W10-smooth-r4",
+  "smileforge-G7",
+  "smileforge-G7-smooth",
+  "smileforge-G5",
   "CVI",
   "SVI",
   "SSVI",
@@ -153,7 +153,7 @@ def audit_table(f):
   return pd.DataFrame(rows).T
 
 
-def per_snapshot(t, base="volfit-G8"):
+def per_snapshot(t, base="smileforge-G8"):
   s = (
     t.groupby(["snapshot", "model"])
     .agg(dist=("dist", "mean"), inside=("inside", "mean"))
@@ -163,7 +163,7 @@ def per_snapshot(t, base="volfit-G8"):
   return s, p.sub(p[base], axis=0) if base in p else p
 
 
-BASE = "volfit-G8-smooth-r4"
+BASE = "smileforge-G8-smooth-r4"
 
 
 def paired(h, label, base=BASE):
@@ -201,9 +201,9 @@ def paired(h, label, base=BASE):
   show = ci[
     ci.model.isin(
       [
-        "volfit-G8",
-        "volfit-G8-smooth",
-        "volfit-G7-smooth",
+        "smileforge-G8",
+        "smileforge-G8-smooth",
+        "smileforge-G7-smooth",
         "CVI",
         "SSVI",
         "Spline",
@@ -309,7 +309,7 @@ def main(results):
       cert["share"] = cert.certify_ms / cert["median"]
       cert.to_csv(DEST / "certificate_cost.csv", index=False)
       md += [
-        "## Certificate cost inside the volfit fit "
+        "## Certificate cost inside the smileforge fit "
         "(median ms, share of median fit)\n",
         fmt(cert.pivot(index="model", columns="input", values="share")),
         "\n",
@@ -322,7 +322,7 @@ def main(results):
       ]
     seq = pd.DataFrame(tj["sequential"])
     md += [
-      "## Sequential updates, volfit (12 successive synthetic markets)\n",
+      "## Sequential updates, smileforge (12 successive synthetic markets)\n",
       fmt(
         seq[seq.step > 0]
         .groupby("variant")[["ms", "steps", "repairs", "truth_rmse_bp"]]
@@ -400,7 +400,7 @@ def tuning(held):
   wing splits."""
 
   def fam(m):
-    return "volfit" if m.startswith("volfit") else m.split("-")[0]
+    return "smileforge" if m.startswith("smileforge") else m.split("-")[0]
 
   h = held[held.split.isin(["strike_block", "wing"])]
   score = h.groupby("model").dist.mean()
@@ -440,7 +440,7 @@ def plot(summary, lat):
     1, len(panels), figsize=(4.2 * len(panels), 3.6), squeeze=False
   )
   colors = {
-    "volfit": "#1f5fa8",
+    "smileforge": "#1f5fa8",
     "CVI": "#c0392b",
     "SVI": "#7f8c8d",
     "SSVI": "#27ae60",
@@ -457,7 +457,9 @@ def plot(summary, lat):
     for m in acc.index:
       if m not in l.index:
         continue
-      c = colors["volfit" if m.startswith("volfit") else m.split("-")[0]]
+      c = colors[
+        "smileforge" if m.startswith("smileforge") else m.split("-")[0]
+      ]
       x, y = l.loc[m, "median"], acc.loc[m, metric]
       ax.errorbar(
         x,
@@ -469,7 +471,7 @@ def plot(summary, lat):
         capsize=2,
       )
       ax.annotate(
-        m.replace("volfit-", ""),
+        m.replace("smileforge-", ""),
         (x, y),
         fontsize=7,
         xytext=(3, 3),

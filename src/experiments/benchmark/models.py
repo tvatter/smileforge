@@ -59,7 +59,7 @@ class Fitted:
       return np.full(k.shape, np.nan)
     # Benchmark interpolation in normalized calls at fixed K/F, with the
     # strike-independent weight that makes ATM total variance linear in T
-    # (Gatheral-Jacquier Section 5), the same rule volfit uses.
+    # (Gatheral-Jacquier Section 5), the same rule smileforge uses.
     i = int(np.searchsorted(p, T))
     u = (T - p[i - 1]) / (p[i] - p[i - 1])
     th = [
@@ -86,26 +86,30 @@ def _train(prep, min_per_expiry=5):
   return t[t.e.isin(counts[counts >= min_per_expiry].index)]
 
 
-class Volfit:
-  family, guarantee, time_interp = "volfit", "continuous certificate", "native"
+class Smileforge:
+  family, guarantee, time_interp = (
+    "smileforge",
+    "continuous certificate",
+    "native",
+  )
 
   def __init__(
     self,
-    name="volfit-G8",
+    name="smileforge-G8",
     grid=None,
     term_sd=None,
     prior_sd=None,
     max_steps=6,
     refine=0,
   ):
-    from volfit import G8
+    from smileforge import G8
 
     self.name, self.grid = name, G8 if grid is None else tuple(grid)
     self.term_sd, self.prior_sd, self.max_steps = term_sd, prior_sd, max_steps
     self.refine = refine
 
   def fit(self, prep, start=None, prior_center=None, previous=None):
-    from volfit import fit
+    from smileforge import fit
 
     t = _train(prep, 1)
     rows = np.c_[t["T"], t.k, t.mid_iv, t.err]
@@ -124,7 +128,7 @@ class Volfit:
     status = dict(steps=r.steps, repairs=r.repairs, surface=s)
     q = s
     if self.refine:
-      from volfit import refine
+      from smileforge import refine
 
       r = refine(s, self.refine)
       q, status["refine_rejected"] = r.surface, len(r.rejected)
@@ -229,7 +233,8 @@ def _observations(prep, weighted=True):
 
   t = _train(prep)
   T, k, iv = t["T"].to_numpy(), t.k.to_numpy(), t.mid_iv.to_numpy()
-  # Same scaling as volfit: residual in total variance over 2 T sigma dsigma.
+  # Same scaling as smileforge: residual in total variance over
+  # 2 T sigma dsigma.
   wt = 1 / (2 * T * iv * t.err.to_numpy()) ** 2
   return SurfaceObservations(
     k=k, T=T, iv=iv, weight=wt / wt.mean() if weighted else None
@@ -366,15 +371,15 @@ class Spline(_FVL):
 
 
 def default_models():
-  from volfit import G5, G8
+  from smileforge import G5, G8
 
   G7 = (-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0)
   return [
-    Volfit("volfit-G8", G8),
-    Volfit("volfit-G8-smooth", G8, term_sd=0.15),
-    Volfit("volfit-G7", G7),
-    Volfit("volfit-G7-smooth", G7, term_sd=0.15),
-    Volfit("volfit-G5", G5),
+    Smileforge("smileforge-G8", G8),
+    Smileforge("smileforge-G8-smooth", G8, term_sd=0.15),
+    Smileforge("smileforge-G7", G7),
+    Smileforge("smileforge-G7-smooth", G7, term_sd=0.15),
+    Smileforge("smileforge-G5", G5),
     CVI(),
     SVI(),
     SSVI(),
@@ -383,18 +388,18 @@ def default_models():
 
 
 def refined_models():
-  """Volfit with certified time refinement (separately labeled variant)."""
+  """Smileforge with certified time refinement (separately labeled variant)."""
   return [
-    Volfit("volfit-G8-r4", refine=4),
-    Volfit("volfit-G8-smooth-r4", term_sd=0.15, refine=4),
+    Smileforge("smileforge-G8-r4", refine=4),
+    Smileforge("smileforge-G8-smooth-r4", term_sd=0.15, refine=4),
   ]
 
 
 def wide_models():
   """Wider knot range (diagnostic for far equity put wings)."""
   return [
-    Volfit("volfit-W10", WIDE),
-    Volfit("volfit-W10-smooth-r4", WIDE, term_sd=0.15, refine=4),
+    Smileforge("smileforge-W10", WIDE),
+    Smileforge("smileforge-W10-smooth-r4", WIDE, term_sd=0.15, refine=4),
   ]
 
 
@@ -403,14 +408,14 @@ WIDE = (-6.0, -3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25, 3.5)
 
 def tuning_models():
   """Equal budget: four configurations per family (defaults first)."""
-  from volfit import G8
+  from smileforge import G8
 
   loose = [0.15] + [1.0] * (len(G8) - 1)
   return [
-    Volfit("volfit-G8", G8),
-    Volfit("volfit-G8-smooth", G8, term_sd=0.15),
-    Volfit("volfit-W10", WIDE),
-    Volfit("volfit-G8-loose", G8, prior_sd=loose),
+    Smileforge("smileforge-G8", G8),
+    Smileforge("smileforge-G8-smooth", G8, term_sd=0.15),
+    Smileforge("smileforge-W10", WIDE),
+    Smileforge("smileforge-G8-loose", G8, prior_sd=loose),
     CVI(),
     CVI("CVI-l0.01", lambda_reg=0.01),
     CVI("CVI-l0.2", lambda_reg=0.2),
