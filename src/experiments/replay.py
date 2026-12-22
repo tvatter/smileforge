@@ -1,4 +1,6 @@
-"""Deterministic measurements for the accompanying research note. Run from this folder."""
+"""Regression benchmark on the replay fixtures: python -m experiments.replay.
+
+Non-timing outputs must match data/fixtures/replay_measured.json."""
 import json
 import platform
 from pathlib import Path
@@ -6,10 +8,10 @@ from time import perf_counter_ns
 import numpy as np
 import scipy
 from volfit import G8, G5, fit, project, Surface, certify, Rejected
-from demo import synthetic
-from research import legacy_projection
+from . import REPO, legacy_projection
+from .demo import synthetic
 
-DATA = Path(__file__).parent/'data'/'fixtures'
+DATA = REPO/'data'/'fixtures'
 G7 = (-3.,-2.,-1.,0.,1.,2.,3.)
 G10 = (-5.,-3.5,-2.25,-1.25,-.5,0.,.5,1.25,2.25,3.5)
 GRIDS = {"5":G5, "7":G7, "8":G8, "10":G10}

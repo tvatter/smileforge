@@ -8,3 +8,7 @@ dist/
 .venv/
 .pytest_cache/
 .ruff_cache/
+
+# Frozen snapshots and raw benchmark outputs (local only; data/manifest.csv lists the snapshots)
+data/snapshots/
+data/results/

@@ -1,4 +1,4 @@
-"""Small synthetic market. Run from the extracted folder with python demo.py."""
+"""Small synthetic market. Run python -m experiments.demo."""
 import numpy as np
 from volfit import fit, Surface, G8, controls
 

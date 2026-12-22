@@ -3,12 +3,12 @@ from fractions import Fraction as F
 import numpy as np
 from scipy.interpolate import CubicSpline
 from scipy.special import ndtr
-from volfit import Surface, certify, controls, G8, G5, Rejected, project, fit
+from volfit import Surface, certify, controls, G8, G5, Rejected, project, fit, refine
 from volfit.surface import basis
 from volfit.exact import _density, _segment, _tail, _positive
 from volfit.fit import _term_step
-from benchmark import DATA, G7, G10, bars, to_iv
-from demo import synthetic
+from experiments.replay import DATA, G7, G10, bars, to_iv
+from experiments.demo import synthetic
 
 
 def replay(panel="b"):
@@ -176,6 +176,43 @@ class Engine(unittest.TestCase):
             Surface((.2,.1),replay()[:2])
         with self.assertRaises(Rejected):
             Surface((.2,),[[.4]+[np.nan]*7])
+
+
+def ssvi_iv(T,k,rho=-.35):
+    """Power-law SSVI with a term structure; meets the Gatheral-Jacquier conditions."""
+    theta = T*(.5-.05*np.sqrt(T))**2
+    phi = 1/np.sqrt(theta*(1+theta))
+    return np.sqrt(theta/2*(1+rho*phi*k+np.sqrt((phi*k+rho)**2+1-rho**2))/T)
+
+
+class Refinement(unittest.TestCase):
+    def setUp(self):
+        times = np.geomspace(14/365,1.5,6)
+        rows = [[T,k,ssvi_iv(T,k),.002] for T in times
+                for k in .5*np.sqrt(T)*np.linspace(-3.,2.5,30)]
+        self.s = fit(rows,term_sd=.15).surface
+
+    def test_certified_and_closer_to_truth_between_expiries(self):
+        s = self.s
+        r = refine(s,4)
+        self.assertEqual(r.rejected,())
+        self.assertEqual(r.expiries,s.times)
+        self.assertEqual(len(r.surface.times),len(s.times)+4*(len(s.times)-1))
+        self.assertTrue(certify(s.grid,r.surface.parameters))
+        k = np.linspace(-.4,.4,41)
+        for T in s.times:                        # fitted slices unchanged
+            np.testing.assert_allclose(r.surface.iv(T,k),s.iv(T,k),rtol=0,atol=1e-12)
+        T = np.sqrt(s.times[3]*s.times[4])
+        k = .5*np.sqrt(T)*np.linspace(-3.,2.5,41)
+        err = lambda q: np.sqrt(np.mean((q.iv(T,k)-ssvi_iv(T,k))**2))
+        self.assertLess(err(r.surface),.5*err(s))
+
+    def test_trivial_cases(self):
+        self.assertIs(refine(self.s,0).surface,self.s)
+        one = Surface(self.s.times[:1],self.s.parameters[:1])
+        self.assertIs(refine(one,4).surface,one)
+        with self.assertRaises(ValueError):
+            refine(self.s,-1)
 
 
 if __name__=="__main__":

@@ -22,16 +22,17 @@ Python 3.10 or later, with NumPy and SciPy only:
 
 ```sh
 python -m pip install -e .
-python demo.py
+export PYTHONPATH=src
+python -m experiments.demo
 python -m unittest discover -s tests -v
-OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python benchmark.py
+OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python -m experiments.replay
 ```
 
-The reference measurements in `measured.json` used Python 3.12.16, NumPy 2.3.5 and SciPy 1.17.0. The tests and `benchmark.py` must run from the repository root.
+The reference measurements in `data/fixtures/replay_measured.json` used Python 3.12.16, NumPy 2.3.5 and SciPy 1.17.0.
 
 ```python
-from demo import synthetic
-from volfit import fit, G8, controls, certify
+from experiments.demo import synthetic
+from volfit import fit, G8, controls, certify, refine
 
 truth, quotes, _ = synthetic("event")
 r = fit(quotes, grid=G8, term_sd=0.15)
@@ -41,6 +42,7 @@ print(r.steps, r.repairs, r.iv_rmse, r.within_error, r.max_error_units)
 print(s.iv(0.25, [-0.15, 0.0, 0.15]))
 print(s.call(0.25, 0.0))          # C / (D_T F_T)
 assert certify(s.grid, s.parameters)
+q = refine(s, 4).surface         # certified, with 4 inserted slices per gap
 ```
 
 ### Input
@@ -65,6 +67,7 @@ Each observation enters the loss on its own.
 - `s.iv(T, k)`, `s.call(T, k)` and `s.otm(T, k)` accept any $0<T\le T_{\text{last}}$. `otm` returns the out-of-the-money normalized price (put for $k<0$). It is computed in log space, so it keeps full relative precision in the wings.
 - Before the first expiry, total variance scales linearly in time at fixed $k$.
 - Between expiries, the surface interpolates normalized calls at fixed $K/F_T$. The weight does not depend on the strike, and it makes ATM total variance linear in time (Gatheral–Jacquier §5). The IV accessor inverts the prices numerically.
+- When expiries are far apart, that blend mixes two terminal laws and fattens the wings between them. `refine(s, slices=4)` inserts slices in each gap, with ATM total variance and shape linear in time and the outward wing slopes kept in order, and certifies the refined surface. It returns `Refined(surface, expiries, rejected)`; a gap whose slices fail the certificate keeps the plain blend and is listed in `rejected`.
 
 ## Scope of the guarantee
 
@@ -96,9 +99,16 @@ The criterion follows Gatheral and Jacquier, [Arbitrage-free SVI volatility surf
 - `src/volfit/fit.py`: robust Gauss–Newton fit, priors, optional banded term smoothing, and projection.
 - `src/volfit/repair.py`: numerical proposals. It linearizes the active constraints and solves for corrections with a dual NNLS step.
 - `src/volfit/exact.py`: the independent all-strike certificate, in Python integers and fractions.
-- `demo.py`: controlled synthetic markets.
-- `benchmark.py` and `measured.json`: the regression benchmark.
-- `research/legacy_projection.py`: an earlier SLSQP projection, kept for comparison.
+- `src/volfit/refine.py`: certified refinement in time.
+
+Everything else supports the research and is never imported by `volfit`:
+
+- `src/experiments/`: data collection and benchmarks ([src/experiments/README.md](src/experiments/README.md)).
+    - `collect/`: snapshot collectors (SPX from Yahoo, Deribit public API, frozen quote caches).
+    - `benchmark/`: the comparison against CVI and fast-vollib, with its own pinned environment.
+    - `demo.py`: controlled synthetic markets; `replay.py` and `legacy_projection.py`: the regression benchmark and an earlier SLSQP projection kept for comparison.
+- `docs/`: [certificate.md](docs/certificate.md) (the obligations and the arbitrage conditions they enforce) and [benchmark.md](docs/benchmark.md) (findings and the recommended configuration).
+- `data/`: `fixtures/` (regression fixtures, tracked) and `manifest.csv` (every frozen snapshot with its SHA-256, tracked). `snapshots/` and `results/` hold the snapshots and raw benchmark outputs; they stay out of git.
 
 ## Regression fixtures
 

@@ -1,4 +1,4 @@
-"""Earlier SLSQP projection, used only as a benchmark. Run benchmark.py."""
+"""Earlier SLSQP projection, used only as a benchmark. Run python -m experiments.replay."""
 from math import comb
 
 import numpy as np
