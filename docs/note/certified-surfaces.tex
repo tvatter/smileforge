@@ -167,72 +167,70 @@ $c\to0$ as $x\to\infty$.
 % TODO(lit): check the theorem numbers of Roper (2010) (2.1 and 2.9 were
 % cited for the whole surface; for one smile perhaps only one applies) and
 % the lemma numbers of the published Gatheral and Jacquier (2014).
-In total variance, for $w>0$ of class $C^2$, this holds if and only if (i)
-$d_1(k)\to-\infty$ and  $d_2(k)\to+\infty$ as $k\to\infty$, (ii) $g(k)\ge0$ at every $k$, where
+In total variance, for $w>0$ of class $C^2$, this holds with no mass at zero
+if and only if (i) $d_1(k)\to-\infty$ as $k\to\infty$ and
+$d_2(k)\to+\infty$ as $k\to-\infty$, and (ii) $g(k)\ge0$ at every $k$,
+where
 \begin{equation}\label{eq:g}
   g(k):=\Bigl(1-\frac{kw'}{2w}\Bigr)^2
     -\frac{w'^2}{4}\Bigl(\frac1w+\frac14\Bigr)+\frac{w''}{2}
 \end{equation}
 is, up to the positive factor $e^{-d_2^2/2}/\sqrt{2\pi w}$, the
 risk-neutral density of $k$ (Gatheral and Jacquier 2014, Lemma~2.2).
-In our context, the smile \eqref{eq:slice} is of class $C^2$, and its knots $az_j$ split
-the $k$-axis into finitely many closed intervals and two half-lines
-beyond the end knots.
-This section reduces the conditions (i) and (ii) to finitely many sign tests on
-polynomials on each interval and half-line and on the outward slopes of the wings.
+For our spline, the smile \eqref{eq:slice} is of class $C^2$, and its knots
+$az_j$ split the $k$-axis into closed intervals, the \emph{knot cells}, and
+two half-lines beyond the end knots, the \emph{wings}. This section reduces
+$w>0$, (i) and (ii) to finitely many sign tests on polynomials on each knot
+cell and wing and on the outward slopes of the wings.
 
-\paragraph{Knot cells} 
-On a closed
-interval, mapped to $[0,1]$, write a polynomial of degree $d$ in the
-Bernstein basis, $p(t)=\sum_{j=0}^db_j\binom dj t^j(1-t)^{d-j}$
-(Farouki 2012). If every $b_j\ge0$, then $p\ge0$ on the whole interval,
-and $p>0$ if every $b_j>0$; the end coefficients are values, $b_0=p(0)$
-and $b_d=p(1)$, so a negative one exhibits a violation. Halving the
-interval by de Casteljau's algorithm tightens this \emph{Bernstein test} (Lane and Riesenfeld 1981).
-On the knot cell $[z_j,z_{j+1}]$, with coordinate
-$t=(z-z_j)/(z_{j+1}-z_j)\in[0,1]$, $f$ is a cubic in $t$ and $w>0$ means
-$f>0$. Substituting $w=a^2f(z)$, $w'=af'(z)$ and $w''=f''(z)$ in
-\eqref{eq:g} and multiplying by $16f^2>0$ gives
+\paragraph{Knot cells} The knot cell $[az_j,az_{j+1}]$ is $[z_j,z_{j+1}]$
+in $z=k/a$; there, with coordinate $t=(z-z_j)/(z_{j+1}-z_j)\in[0,1]$, $f$ is
+a cubic in $t$ and $w>0$ means $f>0$. Substituting $w=a^2f(z)$,
+$w'=af'(z)$ and $w''=f''(z)$ in \eqref{eq:g} and multiplying by $16f^2>0$
+gives
 \begin{equation}\label{eq:Q}
   Q(z):=16f^2g=4(2f-zf')^2-(4f+a^2f^2)f'^2+8f^2f'',
 \end{equation}
 so that $g\ge0$ if and only if $Q\ge0$. Since $2f-zf'$ is cubic in $t$,
 $Q$ is a polynomial of degree at most ten, the degree being reached by
-$f^2f'^2$. On each cell, the conditions are thus two Bernstein tests: the
-strict one $f>0$ for a cubic, and $Q\ge0$ for a polynomial of degree ten.
+$f^2f'^2$. On each cell, the conditions are thus signs on $[0,1]$: $f>0$
+for a cubic and $Q\ge0$ for a polynomial of degree ten. To check such a
+sign on the whole interval, write a polynomial of degree $d$ in the
+Bernstein basis, $p(t)=\sum_{j=0}^db_j\binom dj t^j(1-t)^{d-j}$ (Farouki
+2012). If every $b_j\ge0$, then $p\ge0$ on $[0,1]$, and $p>0$ if every
+$b_j>0$; the end coefficients are values, $b_0=p(0)$ and $b_d=p(1)$, so a
+negative one exhibits a violation. Checking the signs of the $b_j$ is the
+\emph{Bernstein test}; halving the interval by de Casteljau's algorithm
+tightens it (Lane and Riesenfeld 1981), though it may never decide at a
+double root, where $p$ is tangent to zero. On each cell, $f>0$ is thus a
+strict Bernstein test and $Q\ge0$ a Bernstein test. Sign conditions on
+Bernstein or B-spline coefficients have been imposed on call prices, where
+convexity and monotonicity in strike are linear in the coefficients
+(Fengler and Hin 2015; Kundu et al.\ 2016); here the polynomials are
+nonlinear in the parameters.
 
-Sign
-conditions on Bernstein or B-spline coefficients have been imposed on call
-prices, where convexity and monotonicity in strike are linear in the
-coefficients (Fengler and Hin 2015; Kundu et al.\ 2016); here the
-polynomials are nonlinear in the parameters. 
-
-\paragraph{Affine wings} 
-On a half-line $y\ge0$, only
-quadratics $q_2y^2+q_1y+q_0$ with $q_0\ge0$ are needed, and their sign is
-decided in closed form: such a quadratic is nonnegative there if and only
-if $q_2\ge0$ and either $q_1\ge0$ or $q_1^2\le4q_2q_0$.
-
-Beyond the end knots, the conditions are $w>0$,
-$g\ge0$ and the limit of $d_1$ on the right, of $d_2$ on the left. The
-outward slopes of the wings, $m_-:=-f'(z_{-p})$ and $m_+:=f'(z_q)$, are
-linear in $\beta$; since $w'(k)=af'(z)$, the slopes of $w$ in $k$ are
-$a\,m_\pm$. Beyond $z_q$, let $v:=f(z_q)$, $m:=m_+$ and $y:=m(z-z_q)\ge0$.
-Then $f=v+y$, $f'=m$, $f''=0$ and $2f-zf'=U+y$ with $U:=2v-z_qm$, so that
-\eqref{eq:Q} is exactly a quadratic in $y$,
+\paragraph{Affine wings} Beyond the end knots, the conditions are $w>0$,
+$g\ge0$ and the limit in (i) on that side, of $d_1$ on the right and of
+$d_2$ on the left. The outward slopes of the wings, $m_-:=-f'(z_{-p})$ and
+$m_+:=f'(z_q)$, are linear in $\beta$; since $w'(k)=af'(z)$, the slopes of
+$w$ in $k$ are $a\,m_\pm$. Beyond $z_q$, let $v:=f(z_q)$, $m:=m_+$ and
+$y:=m(z-z_q)\ge0$. Then $f=v+y$, $f'=m$, $f''=0$ and $2f-zf'=U+y$ with
+$U:=2v-z_qm$, so that \eqref{eq:Q} is exactly a quadratic in $y$,
 \begin{equation}\label{eq:wing}
   \begin{aligned}
     Q&=q_2y^2+q_1y+q_0,\qquad q_2=4-a^2m^2,\\
     q_1&=8U-(4+2a^2v)\,m^2,\\
-    q_0&=4U^2-(4v+a^2v^2)\,m^2,
+    q_0&=4U^2-(4v+a^2v^2)\,m^2.
   \end{aligned}
 \end{equation}
-and $g\ge0$ on the wing is a half-line test. The left wing is identical
-with $z_q$ replaced by $|z_{-p}|$, $v$ by $f(z_{-p})$ and $m$ by $m_-$.
-CVI imposes this quadratic only at its edge knot, as $q_0\ge0$ (Deschâtres
-2026); here it holds on the whole half-line. The tests on the outermost
-cell already give $v>0$ and $q_0=Q(z_q)\ge0$; given these, the wing
-conditions are signs of $m$ and of the coefficients:
+The left wing is identical with $z_q$ replaced by $|z_{-p}|$, $v$ by
+$f(z_{-p})$ and $m$ by $m_-$. CVI imposes this quadratic only at its edge
+knot, as $q_0\ge0$ (Deschâtres 2026); here $Q\ge0$ must hold on the whole
+half-line $y\ge0$. Given $q_0\ge0$, the \emph{half-line test} decides this
+in closed form: the quadratic is nonnegative for all $y\ge0$ if and only if
+$q_2\ge0$ and either $q_1\ge0$ or $q_1^2\le4q_2q_0$. The tests on the
+outermost cell already give $v>0$ and $q_0=Q(z_q)\ge0$; given these, the
+wing conditions are signs of $m$ and of the coefficients:
 
 \begin{lemma}[Wings]\label{lem:wing}
 Let $v>0$ and $q_0\ge0$. The affine right wing satisfies $w>0$, $g\ge0$
@@ -349,18 +347,19 @@ breakpoint, which ends a cell, and \eqref{eq:order} holds. Otherwise
 $\Delta_i\to-\infty$ in that wing, so \eqref{eq:order} is also necessary.
 
 \paragraph{Short end} At fixed $k$, $w=\lambda w_1$ increases in $t$ and
-$c\to(1-x)^+$ as $t\to0$. Wing slopes scale by $\lambda\le1$, so the
-conditions of Lemma~\ref{lem:wing} on $m$ persist. For the density, the
-scaling leaves $(1-kw'/2w)^2$ unchanged, scales $w'^2/(4w)$ and $w''/2$ by
-$\lambda$, and $w'^2/16$ by $\lambda^2$. Hence $g_\lambda=A+\lambda
+$c\to(1-x)^+$ as $t\to0$. Wing slopes in $k$ scale by $\lambda\le1$, so
+they stay in $[0,2)$ and (i) persists, as in the proof of
+Lemma~\ref{lem:wing}. For (ii), the scaling leaves $(1-kw'/2w)^2$
+unchanged, scales $w'^2/(4w)$ and $w''/2$ by $\lambda$, and $w'^2/16$ by
+$\lambda^2$. Hence $g_\lambda=A+\lambda
 B-\lambda^2C$ with $A,C\ge0$, a concave function of $\lambda$; as
 $g_0=A\ge0$ and $g_1=g\ge0$, $g_\lambda\ge0$ on $[0,1]$. Clevenger and Wan
 (2026, eq.~4.6) make the sibling observation at fixed $z$, where $g$ is
 affine and non-increasing in the level.
 
-\paragraph{Blend} The convex combination \eqref{eq:blend} preserves every
-butterfly condition, the absence of mass at zero and $c>(1-x)^+$, that is
-$w>0$. As $\alpha$ increases from $0$ to $1$,
+\paragraph{Blend} The convex combination \eqref{eq:blend} preserves the
+price conditions of butterfly freeness, the absence of mass at zero and
+$c>(1-x)^+$, that is $w>0$. As $\alpha$ increases from $0$ to $1$,
 $\partial_tc=\alpha'(t)\,(c(T_{i+1},x)-c(T_i,x))\ge0$ by calendar order at
 the nodes. This is the construction of Gatheral and Jacquier (2014,
 Lemma~5.1), who take $\alpha$ linear in $\sqrt{\theta_t}$ for a monotone
