@@ -56,15 +56,15 @@ Each observation enters the loss on its own.
 ### Fitting options
 
 - `fit` minimizes a Huber loss on total-variance residuals $(w_i(k)-T\sigma^2)/(2T\sigma\,\delta\sigma)$. The controls have Gaussian priors, with scales set by `prior_sd` in (log-level, shape) coordinates.
-- A matched `previous` surface sets both the starting point and the prior center.
+- A matched `previous` surface sets both the starting point and the prior center. To separate the two, pass `start` (numerical initialization only) or `prior_center` (prior only).
 - `term_sd` adds an optional penalty on differences in shape between adjacent expiries. Set an entry to `inf` at an event, and expiries on either side of it are no longer smoothed together. Calendar constraints still apply there.
 - `project(times, parameters, grid)` corrects a set of supplied controls locally until they are feasible, and returns a certified surface.
 
 ### Evaluating the surface
 
-- `s.iv(T, k)` and `s.call(T, k)` accept any $0<T\le T_{\text{last}}$.
+- `s.iv(T, k)`, `s.call(T, k)` and `s.otm(T, k)` accept any $0<T\le T_{\text{last}}$. `otm` returns the out-of-the-money normalized price (put for $k<0$). It is computed in log space, so it keeps full relative precision in the wings.
 - Before the first expiry, total variance scales linearly in time at fixed $k$.
-- Between expiries, the surface interpolates normalized calls at fixed $K/F_T$. The IV accessor inverts them numerically.
+- Between expiries, the surface interpolates normalized calls at fixed $K/F_T$. The weight does not depend on the strike, and it makes ATM total variance linear in time (Gatheral–Jacquier §5). The IV accessor inverts the prices numerically.
 
 ## Scope of the guarantee
 
@@ -81,7 +81,11 @@ It holds for every positive strike, from time zero to the last fitted expiry. It
     - the density stays nonnegative on every polynomial segment;
     - both infinite affine wings are valid;
     - total variance does not decrease between adjacent expiries, at common $k$ over the merged knot partitions and the tails.
-- A failed sufficient test raises `Rejected`. Treat any exception as a failed update, and never publish a fallback surface instead.
+- A failed obligation raises a subclass of `Rejected`:
+    - `Violation` when the exact spline provably breaks the condition. The exception's `k` attribute gives a witness strike.
+    - `Inconclusive` when the sufficient test runs out of subdivisions (depth nine) without finding a witness.
+
+  Invalid input raises plain `Rejected`. In every case, treat the exception as a failed update and never publish a fallback surface. [docs/certificate.md](docs/certificate.md) maps each obligation to the arbitrage conditions it enforces.
 - A certified fit can still fit the quotes poorly, especially where few strikes are quoted. The method is a bounded local search, with no guarantee of a global optimum.
 
 The criterion follows Gatheral and Jacquier, [Arbitrage-free SVI volatility surfaces](https://arxiv.org/abs/1204.0646).
@@ -98,9 +102,9 @@ The criterion follows Gatheral and Jacquier, [Arbitrage-free SVI volatility surf
 
 ## Regression fixtures
 
-`data/fixtures/replay_bars.csv` is a total-variance snapshot of SPY with error bars, measured from a published figure. Each row is `term rank, k, w, error`. Ranks stand in for maturities, so the IVs it implies are not observed market IVs. `replay_controls_{a,b,c,d}.csv` hold fitted control rows for four published smile families. Two of the four sets fail the certificate on purpose:
+`data/fixtures/replay_bars.csv` is a total-variance snapshot of SPY with error bars, measured from a published figure. Each row is `term rank, k, w, error`. Ranks stand in for maturities, so the IVs it implies are not observed market IVs. `replay_controls_{a,b,c,d}.csv` hold fitted control rows for four published smile families. Only `b` passes the certificate. The other three fail it on purpose:
 
 - `a` fails on tail-slope order;
-- `d` fails on the butterfly condition.
+- `c` and `d` fail on the butterfly condition.
 
 The replay withholds successive pairs of strikes within each term, over five folds, and fits all terms jointly.
