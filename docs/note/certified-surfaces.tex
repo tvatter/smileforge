@@ -194,35 +194,31 @@ gives
 \end{equation}
 so that $g\ge0$ if and only if $Q\ge0$. Since $2f-zf'$ is cubic in $t$,
 $Q$ is a polynomial of degree at most ten, the degree being reached by
-$f^2f'^2$. 
+$f^2f'^2$. Hence:
 
-For any polynomial $p \in [0,1]$, let
-$\boldsymbol{m}_d(p)$ and $\boldsymbol{b}_d(p)$ denote its
-monomial and Bernstein coefficient vectors, respectively:
-\[
-p(t)
-= \sum_{j=0}^d m_{d,j}(p)t^j
-= \sum_{j=0}^d b_{d,j}(p)\binom dj t^j(1-t)^{d-j},
-\]
-with $b_{d,j}(p)=\sum_{i=0}^jm_{d,i}(p) \binom ji/ \binom di$. 
-
-\begin{lemma}
-\label{lem:bernstein}
-If $\boldsymbol{b}_d(f)>0$ and $\boldsymbol{b}_d(Q)\ge0$, then $f>0$ and $Q\ge0$.
+\begin{lemma}[Knot cells]\label{lem:cell}
+On a knot cell, $w>0$ and $g\ge0$ if and only if the cubic $f$ is positive
+and the polynomial $Q$, of degree at most ten, is nonnegative for
+$t\in[0,1]$.
 \end{lemma}
 
-
-Then
-if $\boldsymbol{b}_d(p)\ge0$, $p\ge0$ on $[0,1]$, and if every
-$\boldsymbol{b}_d(p)>0$, $p>0$. The condition is sufficient but not necessary;
-the certificate refines it by subdivision (see Fit and Certify). This
-sign test underlies the Bernstein algorithm for bounding the range of a
-polynomial (Garloff 1993). On each cell, $f>0$ and $Q\ge0$ thus reduce to
-signs of Bernstein coefficients. Sign conditions on
-Bernstein or B-spline coefficients have been imposed on call prices, where
-convexity and monotonicity in strike are linear in the coefficients
-(Fengler and Hin 2015; Kundu et al.\ 2016); here the polynomials are
-nonlinear in the parameters.
+To check the conditions of Lemma~\ref{lem:cell}, write a polynomial $P$ of
+degree $d$ in the Bernstein basis (Farouki 2012),
+\[
+  P(t)=\sum_{i=0}^dp_it^i
+  =\sum_{j=0}^d\widetilde p_j\binom dj t^j(1-t)^{d-j},
+\]
+with $\widetilde p_j=\sum_{i=0}^jp_i\binom ji/\binom di$. If every $\widetilde p_j\ge0$, then $P\ge0$ on $[0,1]$, and if every
+$\widetilde p_j>0$, then $P>0$. On each cell, positive coefficients of $f$
+($d=3$) and nonnegative coefficients of $Q$ ($d=10$) thus prove the
+conditions of Lemma~\ref{lem:cell}. The test is sufficient but not
+necessary; the certificate refines it by subdivision (see Fit and
+Certify). It underlies the Bernstein algorithm for bounding the range of a
+polynomial (Garloff 1993). Sign conditions on Bernstein or B-spline
+coefficients have been imposed on call prices, where convexity and
+monotonicity in strike are linear in the coefficients (Fengler and Hin
+2015; Kundu et al.\ 2016); here the polynomials are nonlinear in the
+parameters.
 
 \paragraph{Affine wings} Beyond the end knots, the conditions are $w>0$,
 $g\ge0$ and the limit in (i) on that side, of $d_1$ on the right and of
@@ -266,8 +262,9 @@ The knot cells and the wings cover the $k$-axis, hence:
 
 \begin{proposition}\label{prop:smile}
 The smile \eqref{eq:slice} has $w>0$ and is free of butterfly arbitrage,
-with no mass at zero, if and only if (a) $f>0$ and $Q\ge0$ on every knot
-cell, and (b) both wings satisfy the conditions of Lemma~\ref{lem:wing}.
+with no mass at zero, if and only if (a) every knot cell satisfies the
+conditions of Lemma~\ref{lem:cell}, and (b) both wings satisfy those of
+Lemma~\ref{lem:wing}.
 \end{proposition}
 
 \section{From Smiles to Surface}
