@@ -567,15 +567,63 @@ def sweep_models():
   ]
 
 
+def even_grid(rows, h=0.5, even=4):
+  """The coverage grid's outer knot on each side, with knots evenly at
+  h, 2h, ..., even*h (those inside the outer knot), then doubling out to
+  it: with h = 0.5, 0.5, 1, 1.5, 2, 4, 8, ... against 0.5, 1, 2, 4, ..."""
+  from smileforge import coverage_grid
+  from smileforge.exact import validate_grid
+
+  g = coverage_grid(rows, h)
+
+  def side(edge):
+    out = [h * j for j in range(1, even + 1) if h * j < edge]
+    v = 2 * out[-1]
+    while v < edge:
+      out.append(v)
+      v *= 2
+    return [*out, edge]
+
+  put, call = side(-g[0]), side(g[-1])
+  return validate_grid((*(-x for x in put[::-1]), 0.0, *call))
+
+
+class EvenGrid(Smileforge):
+  """Smileforge on even_grid of the training quotes instead of the
+  coverage grid."""
+
+  def fit(self, prep, start=None, prior_center=None, previous=None):
+    t = _train(prep, 1)
+    m = copy.copy(self)
+    m.grid = even_grid(np.c_[t["T"], t.k, t.mid_iv])
+    return Smileforge.fit(m, prep, start, prior_center, previous)
+
+
+def wing_models():
+  """The default and four candidates for the wings of poorly quoted smiles
+  (branch exp/wing-prior), each meant to replace the default if adopted:
+  a stronger roughness prior (sd 0.5 or 0.3 instead of 3), alone or with
+  knots evenly at 0.5, 1, 1.5 and 2 before the doubling (even_grid)."""
+  return [
+    Smileforge("smileforge"),
+    Smileforge("smileforge-rough0.5", roughness_sd=0.5),
+    Smileforge("smileforge-rough0.3", roughness_sd=0.3),
+    EvenGrid("smileforge-even-rough0.5", roughness_sd=0.5),
+    EvenGrid("smileforge-even-rough0.3", roughness_sd=0.3),
+  ]
+
+
 def build_models(spec="default"):
   """default, all (default and smileforge-r0), fast (default without
-  SVI), tuning, sweep, cvi-knots, or a comma list of names from those."""
+  SVI), tuning, sweep, cvi-knots, wing, or a comma list of names from
+  those."""
   specs = {
     "all": all_models,
     "default": default_models,
     "tuning": tuning_models,
     "sweep": sweep_models,
     "cvi-knots": cvi_knot_models,
+    "wing": wing_models,
   }
   if spec in specs:
     return specs[spec]()
