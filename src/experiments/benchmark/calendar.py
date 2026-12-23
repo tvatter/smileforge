@@ -8,16 +8,17 @@ fixed k = log(K/F_T) (fixed K/F_T) under proportional carry.
 
 Two markets share the same normalized smiles (IV against k) and quotes: a
 flat-forward control (F = 1) and a sloped-forward case (F = exp(mu T)).
-Unmodified CVI is fitted to both and scored at common k. The fixed-k variant
-(all slices given one forward, which CVI uses only in this mapping) is a
-separately labeled adjustment, not the repository implementation.
+CVI with the repository's own rules is fitted to both and scored at common
+k. The fixed-k variant (all slices given one forward, which CVI uses only in
+this mapping) changes that convention alone; the benchmark's CVI uses it
+together with the paper's other rules (models.CVI).
 """
 
 import numpy as np
 import pandas as pd
 
 from .audit import audit
-from .models import CVI, Smileforge
+from .models import CVI, Smileforge, cvi_repo
 from .prep import build_market, prepare
 from .synthetic import market
 
@@ -42,8 +43,9 @@ def run(seeds=range(10), mu=0.3, kind="event", b=0.15):
       mk = build_market(df, truth=truth)
       prep = prepare(mk, np.ones(len(mk.groups), bool))
       for model in (
+        cvi_repo("CVI (repository)"),
+        cvi_repo("CVI (fixed-k patch)", fixed_k=True),
         CVI(),
-        CVI("CVI (fixed-k patch)", fixed_k=True),
         Smileforge(),
       ):
         try:

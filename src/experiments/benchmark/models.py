@@ -144,46 +144,147 @@ class Smileforge:
 
 
 def cvi_knots(n=20, lo=-6.0, hi=6.0):
-  """Knot rule of the pinned CVI tests and scripts: linspace with 0 inserted."""
+  """Knot rule of the pinned CVI tests and scripts: linspace with 0 inserted.
+  The benchmark's CVI used it until December 2026 (now `CVI-repo`)."""
   z = np.linspace(lo, hi, n)
   z[np.argmin(np.abs(z))] = 0.0
   return z
 
 
+def cvi_paper_knots(z, n=20, spacing="even"):
+  """n knots as the CVI paper asks: they span every quoted normalized
+  log-moneyness z, and 0 is one of them. The n - 1 intervals are shared
+  between the two sides of 0 in proportion to each side's length on the
+  spacing's scale (for quantiles, to each side's share of quotes), at least
+  one per side. Spacing on each side:
+  - "even": evenly in z;
+  - "asinh": evenly in asinh(z), denser within about one ATM standard
+    deviation of the money;
+  - "quantile": at quantiles of that side's quoted z.
+  The range is at least [-1, 1], so 0 stays inside if every quote lies on
+  one side."""
+  z = np.asarray(z, float)
+  z = z[np.isfinite(z)]
+  lo, hi, m = min(z.min(), -1.0), max(z.max(), 1.0), n - 1
+  if spacing == "quantile":
+    neg, pos = z[z < 0], z[z > 0]
+    a = int(
+      np.clip(round(m * len(neg) / max(len(neg) + len(pos), 1)), 1, m - 1)
+    )
+    left = (
+      np.quantile(neg, np.linspace(0, 1, a + 1))
+      if len(neg) > a
+      else np.linspace(lo, 0, a + 1)
+    )
+    right = (
+      np.quantile(pos, np.linspace(0, 1, m - a + 1))
+      if len(pos) > m - a
+      else np.linspace(0, hi, m - a + 1)
+    )
+    left[0], right[-1] = lo, hi
+  else:
+    f, g = (np.arcsinh, np.sinh) if spacing == "asinh" else (_same, _same)
+    ulo, uhi = f(lo), f(hi)
+    a = int(np.clip(round(m * -ulo / (uhi - ulo)), 1, m - 1))
+    left = g(np.linspace(ulo, 0, a + 1))
+    right = g(np.linspace(0, uhi, m - a + 1))
+  knots = np.r_[left[:-1], 0.0, right[1:]]
+  # Tied quantiles would repeat a knot; the basis needs them increasing.
+  return knots[np.r_[True, np.diff(knots) > 1e-9]]
+
+
+def _same(x):
+  return x
+
+
 class CVI:
+  """Convex volatility interpolation (Deschatres, Risk, February 2026)
+  through the pinned vol-surface-cvi solver, which is not the author's. Its
+  objective, constraints and iteration are kept; where the implementation
+  leaves a choice to the caller or departs from the paper, the paper's rule
+  is used (paper=True):
+  - knots: n_knots per surface, spanning every training quote's
+    z = k / (sigma* sqrt(T)), with 0 among them (cvi_paper_knots); 15
+    evenly in asinh(z) by default, chosen on the development sets among
+    the placements of cvi_knot_models;
+  - calendar order at fixed K/F, the paper's eq. (1): every slice gets
+    F = 1. The solver uses F only to shift log-strikes between expiries by
+    log(F_i / F_i+1), which compares a fixed absolute strike; with F = 1 the
+    shift is 0. The vegas keep the true forward, which cancels in their
+    per-expiry normalization;
+  - quotes outside [z_0, z_n-1] are left out of the least-squares and
+    below-bid penalties (none with these knots);
+  - variance linear in z beyond the edge knots, where the implementation
+    evaluates the edge value (it clamps z).
+  lambda_reg 0.05 is the paper's; the solver runs a first pass without the
+  linearized butterfly constraints and up to max_iter - 1 linearized ones
+  (the paper's examples run one). A fit whose last solve failed is a failed
+  fit: the solver would return the previous pass's weights.
+
+  paper=False keeps the implementation's own rules (knots evenly on [-6, 6],
+  fixed absolute strike, flat beyond the edge knots, no exclusion), the
+  benchmark's CVI before December 2026; fixed_k=True then gives the
+  fixed-K/F calendar alone."""
+
   family, guarantee, time_interp = "CVI", "finite grid", "bench"
 
   def __init__(
-    self, name="CVI", knots=None, lambda_reg=0.05, max_iter=5, fixed_k=False
+    self,
+    name="CVI",
+    n_knots=15,
+    spacing="asinh",
+    lambda_reg=0.05,
+    max_iter=5,
+    paper=True,
+    knots=None,
+    fixed_k=None,
   ):
-    self.name = name
-    self.knots = cvi_knots() if knots is None else np.asarray(knots, float)
-    self.lambda_reg, self.max_iter, self.fixed_k = lambda_reg, max_iter, fixed_k
+    self.name, self.n_knots, self.spacing = name, n_knots, spacing
+    self.lambda_reg, self.max_iter, self.paper = lambda_reg, max_iter, paper
+    self.knots = (
+      cvi_knots()
+      if knots is None and not paper
+      else None
+      if knots is None
+      else np.asarray(knots, float)
+    )
+    self.fixed_k = paper if fixed_k is None else fixed_k
 
-  def slices(self, prep):
+  def knots_for(self, prep):
+    if self.knots is not None:
+      return self.knots
+    t = _train(prep)
+    e = t.e.to_numpy()
+    z = t.k.to_numpy() / (prep.sigma_star[e] * np.sqrt(prep.T[e]))
+    return cvi_paper_knots(z, self.n_knots, self.spacing)
+
+  def slices(self, prep, knots=None):
     from cvi.types import MarketSlice
 
+    knots = self.knots_for(prep) if knots is None else knots
     t = _train(prep)
     out = []
     for e, g in t.groupby("e"):
       T, F, sig = prep.T[e], prep.F[e], prep.sigma_star[e]
       k = g.k.to_numpy()
+      z = k / (sig * np.sqrt(T))
       vb, va = g.iv_bid.to_numpy() ** 2, g.iv_ask.to_numpy() ** 2
       hb, ha = np.isfinite(vb), np.isfinite(va)
+      if self.paper:
+        # Outside the knots a quote only enters the above-ask penalty.
+        hb &= (z >= knots[0] - 1e-12) & (z <= knots[-1] + 1e-12)
 
       def vega(v, F=F, T=T, k=k, g=g):
         return F * black.vega(
           k, T * np.where(np.isfinite(v), v, g.mid_iv**2), T
         )
 
-      # The fixed-k variant gives every slice the same forward. CVI uses F
-      # only in its calendar mapping, so this removes the strike shift.
       out.append(
         MarketSlice(
           T=T,
           F=1.0 if self.fixed_k else F,
           sigma_star=sig,
-          z=k / (sig * np.sqrt(T)),
+          z=z,
           k=k,
           v_mid=g.mid_iv.to_numpy() ** 2,
           v_bid=np.where(hb, vb, np.nan),
@@ -201,9 +302,10 @@ class CVI:
     from cvi.solver import CVISolver
     from cvi.types import CVIConfig
 
-    sl = self.slices(prep)
+    knots = self.knots_for(prep)
+    sl = self.slices(prep, knots)
     cfg = CVIConfig(
-      knots=self.knots, lambda_reg=self.lambda_reg, max_iter=self.max_iter
+      knots=knots, lambda_reg=self.lambda_reg, max_iter=self.max_iter
     )
     r = CVISolver().calibrate(sl, cfg)
     status = dict(
@@ -212,19 +314,32 @@ class CVI:
       iterations=r.iterations,
       objective=r.objective_value,
       butterfly_violations=int(sum(r.butterfly_violations.values())),
+      knots=len(knots),
+      z_range=(float(knots[0]), float(knots[-1])),
     )
-    if not r.weights or len(r.weights) != len(sl):
+    solved = r.solver_status in ("optimal", "optimal_inaccurate")
+    if not solved or not r.weights or len(r.weights) != len(sl):
       return Fitted(self.name, False, np.array([]), status=status)
-    basis = CVIBasis(self.knots)
+    basis = CVIBasis(knots)
     p = np.array([s.T for s in sl])
     sig = np.array([s.sigma_star for s in sl])
+    linear = self.paper
 
     def iv(j, k):
       z = np.asarray(k) / (sig[j] * np.sqrt(p[j]))
-      v = basis.eval(z, r.weights[sl[j].T], deriv=0)
+      w = r.weights[sl[j].T]
+      v = basis.eval(z, w, deriv=0)
+      if linear:  # basis.eval clamps z to the knots
+        zc = np.clip(z, knots[0], knots[-1])
+        v = v + basis.eval(zc, w, deriv=1) * (z - zc)
       return np.sqrt(np.where(v > 0, v, np.nan))
 
     return Fitted(self.name, True, p, iv, None, status)
+
+
+def cvi_repo(name="CVI-repo", **kw):
+  """CVI with the pinned implementation's own rules (paper=False)."""
+  return CVI(name, paper=False, **kw)
 
 
 def _observations(prep, weighted=True):
@@ -381,13 +496,15 @@ def all_models():
 
 
 def tuning_models():
-  """Equal budget: four configurations per comparator family (defaults
-  first)."""
+  """The first benchmark's equal budget: four configurations per comparator
+  family (defaults first). CVI then ran with the implementation's own rules;
+  its rows, labeled CVI, CVI-l0.01, CVI-l0.2 and CVI-n12 in frozen.json, are
+  the CVI-repo ones here."""
   return [
-    CVI(),
-    CVI("CVI-l0.01", lambda_reg=0.01),
-    CVI("CVI-l0.2", lambda_reg=0.2),
-    CVI("CVI-n12", knots=cvi_knots(12)),
+    cvi_repo(),
+    cvi_repo("CVI-repo-l0.01", lambda_reg=0.01),
+    cvi_repo("CVI-repo-l0.2", lambda_reg=0.2),
+    cvi_repo("CVI-repo-n12", knots=cvi_knots(12)),
     SVI(),
     SVI("SVI-pen1", butterfly_penalty=1.0),
     SVI("SVI-s6", n_starts=6),
@@ -400,6 +517,19 @@ def tuning_models():
     Spline("Spline-s1e-3", smoothing_k=1e-3, smoothing_t=1e-3),
     Spline("Spline-s1e-1", smoothing_k=1e-1, smoothing_t=1e-1),
     Spline("Spline-k10", n_interior_knots_k=10),
+  ]
+
+
+def cvi_knot_models():
+  """The four knot placements of the paper-faithful CVI compared on the
+  development sets (the paper fixes neither n nor the spacing): 20 knots
+  evenly, 20 evenly in asinh(z), 20 at quantiles of the quoted z, and 15
+  evenly in asinh(z), the default."""
+  return [
+    CVI("CVI-even20", 20, "even"),
+    CVI("CVI-asinh20", 20, "asinh"),
+    CVI("CVI-quant20", 20, "quantile"),
+    CVI("CVI-asinh15", 15, "asinh"),
   ]
 
 
@@ -438,12 +568,13 @@ def sweep_models():
 
 def build_models(spec="default"):
   """default, all (default and smileforge-r0), fast (default without
-  SVI), tuning, sweep, or a comma list of names from those."""
+  SVI), tuning, sweep, cvi-knots, or a comma list of names from those."""
   specs = {
     "all": all_models,
     "default": default_models,
     "tuning": tuning_models,
     "sweep": sweep_models,
+    "cvi-knots": cvi_knot_models,
   }
   if spec in specs:
     return specs[spec]()
