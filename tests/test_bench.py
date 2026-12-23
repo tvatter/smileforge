@@ -1,5 +1,7 @@
 """Benchmark harness tests. Skipped without the benchmark dependencies."""
 
+import json
+
 import numpy as np
 import pytest
 
@@ -447,6 +449,16 @@ def test_report_tables(tmp_path):
   aud = pd.read_csv(tmp_path / "report" / "synthetic_audit.csv", index_col=0)
   assert aud.loc["smileforge", "failed"] == 0
   assert aud.loc["smileforge", "flagged"] == 0
+  cert = pd.read_csv(
+    tmp_path / "report" / "synthetic_certification.csv", index_col=0
+  )
+  f = pd.concat(pd.read_parquet(p) for p in out.glob("*.fits.parquet"))
+  sf = f[f.model == "smileforge"]
+  moved = sf.status.map(lambda s: json.loads(s)["repairs"] > 0).sum()
+  assert cert.loc["smileforge", "fits"] == len(sf) == 13
+  assert cert.loc["smileforge", "repaired"] == moved
+  assert cert.loc["SSVI", "fit_ms"] == f[f.model == "SSVI"].fit_ms.median()
+  assert np.isnan(cert.loc["SSVI", "repaired"])
 
 
 def test_cvi_layer_certifies_cvi_and_refines():

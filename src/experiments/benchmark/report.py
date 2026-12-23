@@ -22,7 +22,10 @@ default):
   market. Every interval uses the same seeded generator
   (SEED), so the numbers are reproducible;
 - failures, coverage and the external audit of the fits to all quotes;
-- the gaps where smileforge keeps no inserted slice.
+- per model, whether its slices as fitted certify, the repairs, and the
+  median fit time of the run (under its parallel load);
+- the gaps where smileforge (or a CVI arm with its layer) keeps no
+  inserted slice.
 
 With results/timing.json (`timing`), also the single-core times (table
 tab:time) and the cost of certifying the published surface; with
@@ -42,6 +45,7 @@ DATASETS = ("synthetic", "btc-test", "spx-test")
 BASE = "smileforge"
 ORDER = ["smileforge", "smileforge-r0", "CVI", "SSVI"]
 ORDER += ["CVI-r64", "CVI+layer"]  # cvi_layer.py
+ORDER += ["CVI-bern"]  # cvi_bern.py
 DESIGNS = ["strike_block", "wing", "expiry"]
 CHECKS = ["bounds", "slope", "convexity", "calendar"]
 BOOT, SEED = 2000, 0
@@ -254,6 +258,54 @@ def audit(f):
   return pd.DataFrame(rows).T.reindex(models_in(f))
 
 
+def certification(f):
+  """Per model, over all its fits: failures and the median fit time of the
+  run (fit_ms, under the run's parallel load, not one core); for the
+  models that certify, also whether the slices as fitted certify
+  (certified_first: CVI+layer's cvi_check is "", CVI-bern's certified;
+  smileforge repairs before any check), the fits whose fitted slices the
+  repair moves (repaired: a repair step for smileforge and CVI+layer,
+  CVI-bern's fallback repair), the check that rejects the slices as fitted
+  (rejected_*), the gaps whose inserted slices needed a repair
+  (gaps_repaired), and the medians of the time split recorded in the
+  status (f_ms: fit and inserted slices; r_ms: repairs; c_ms: exact
+  checks)."""
+  rows = {}
+  for m, g in f.groupby("model"):
+    st = pd.DataFrame(list(status(g)), index=g.index)
+    r = dict(
+      fits=len(g),
+      failed=int((~g.ok.astype(bool)).sum()),
+      fit_ms=float(g.fit_ms.median()),
+    )
+    if "cvi_check" in st:  # CVI+layer
+      first = st.cvi_check.dropna()  # absent if CVI's own solve failed
+      r["certified_first"] = int(first.eq("").sum())
+      r["repaired"] = int(st.repairs.fillna(0).gt(0).sum())
+      st = st.assign(
+        f_ms=st.cvi_ms + st.slices_ms, r_ms=st.repair_ms, c_ms=st.certify_ms
+      )
+    elif "certified" in st:  # CVI-bern
+      first = st.check.dropna() if "check" in st else pd.Series([], dtype=str)
+      r["certified_first"] = int(st.certified.eq(True).sum())
+      r["repaired"] = int(st.certified.eq(False).sum())
+    elif "repairs" in st:  # smileforge
+      first = pd.Series([], dtype=str)
+      r["repaired"] = int(st.repairs.fillna(0).gt(0).sum())
+    else:
+      rows[m] = r
+      continue
+    for c, n in first[first.ne("")].value_counts().items():
+      r[f"rejected_{c.replace(' ', '_')}"] = int(n)
+    if "refine_repaired" in st:
+      r["gaps_repaired"] = int(st.refine_repaired.fillna(0).sum())
+    for c in ("f_ms", "r_ms", "c_ms"):
+      if c in st:
+        r[c] = float(st[c].median())
+    rows[m] = r
+  return pd.DataFrame(rows).T.reindex(models_in(f))
+
+
 def gaps(t, f):
   """Gaps between the fitted expiries of every smileforge fit, and those
   that keep no inserted slice (refine_rejected). A fit's expiries are those
@@ -399,8 +451,9 @@ def main(results, datasets=None, dest=None):
     t, f = load(results, ds)
     info = data_summary(t, f, ds)
     acc, mat, pair = accuracy(t), by_maturity(t), paired(t)
-    aud, gap = audit(f), gaps(t, f)
+    aud, gap, cert = audit(f), gaps(t, f), certification(f)
     acc.to_csv(dest / f"{ds}_accuracy.csv")
+    cert.to_csv(dest / f"{ds}_certification.csv")
     mat.to_csv(dest / f"{ds}_maturity.csv")
     pair.to_csv(dest / f"{ds}_paired.csv", index=False)
     cvi = "CVI" in models_in(t)
@@ -442,6 +495,9 @@ def main(results, datasets=None, dest=None):
     md += [
       "\n### Failures and external audit of the fits to all quotes\n",
       fmt(aud),
+      "\n### Certification, repairs and fit time (ms, median over the "
+      "run's fits, under its parallel load)\n",
+      fmt(cert),
       "\n### Gaps without inserted slices\n",
       fmt(gap) if len(gap) else "none",
       "\n",
