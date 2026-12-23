@@ -51,7 +51,11 @@ Add or change a dependency with `uv add` (with `--group` for a group) so that
   and never widens a tolerance to pass.
 - **Benchmarks compare like with like.** Every model gets the same frozen
   observations; adapters keep each implementation's own objective,
-  constraints and diagnostics. Snapshots are never overwritten, and
+  constraints and diagnostics. The one exception is CVI: its pinned
+  implementation is not its author's, so the adapter follows the paper
+  where the two differ (knots spanning the quotes, calendar order at fixed
+  K/F, linear extrapolation beyond the edge knots, a failed last solve
+  counted as a failure). Snapshots are never overwritten, and
   `data/manifest.csv` records each one with its SHA-256.
 - **Generated results stay out of git**, except the figure the note uses.
 
