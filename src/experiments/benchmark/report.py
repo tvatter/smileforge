@@ -47,7 +47,6 @@ BASE = "smileforge"
 ORDER = ["smileforge", "smileforge-r0", "CVI", "SSVI"]
 ORDER += ["CVI-r64", "CVI+layer"]  # cvi_layer.py
 ORDER += ["CVI-bern"]  # cvi_bern.py
-ORDER += ["CVI-fast"]  # cvi_fast.py
 DESIGNS = ["strike_block", "wing", "expiry"]
 CHECKS = ["bounds", "slope", "convexity", "calendar"]
 BOOT, SEED = 2000, 0
@@ -479,9 +478,9 @@ def run_stage_times(f):
 def timing(path):
   """Table tab:time: median single-core ms per data set and model, over
   every timed fit, with the stages of the certified arms (stage_times),
-  CVI's and CVI-fast's own clock (cvi_build, cvi_compile: build and every
-  canonicalization; cvi_solve: Clarabel's; cvi_rows: CVI-fast's
-  constraint rows; passes) and SSVI as a total. Also the ratio of each
+  the CVI arms' own clock (cvi_total: CVI's fit; cvi_compile; cvi_solve:
+  Clarabel's; cvi_rows, cvi_build where recorded; passes) and SSVI as a
+  total. Also the ratio of each
   total to smileforge's, per-input ranges, and the cost of certifying the
   published surface alone."""
   tj = json.loads(Path(path).read_text())
@@ -503,9 +502,10 @@ def timing(path):
     names=["set", "model"],
   )
   tab = stage_times(fits, ["set", "model"]).reindex(idx)
-  for c in ("build", "compile", "solve", "rows"):
-    if f"{c}_ms" in fits and fits[f"{c}_ms"].notna().any():
-      tab[f"cvi_{c}"] = g[f"{c}_ms"].median()
+  for c in ("total", "build", "compile", "solve", "rows"):
+    col = "cvi_total_ms" if c == "total" else f"{c}_ms"
+    if col in fits and fits[col].notna().any():
+      tab[f"cvi_{c}"] = g[col].median()
   if "passes" in fits:
     tab["passes"] = g.passes.median()
   tab["total"] = g.ms.median()

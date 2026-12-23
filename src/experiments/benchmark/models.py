@@ -12,7 +12,6 @@ never substitutes another surface.
 
 from __future__ import annotations
 
-import contextlib
 import copy
 import time
 from collections.abc import Callable
@@ -209,15 +208,24 @@ def _same(x):
 
 
 class CVI:
-  """Convex volatility interpolation (Deschatres, Risk, February 2026)
-  through the pinned vol-surface-cvi solver, which is not the author's. Its
-  objective, constraints and iteration are kept; where the implementation
-  leaves a choice to the caller or departs from the paper, the paper's rule
-  is used (paper=True):
+  """Convex volatility interpolation (Deschatres, Risk, February 2026),
+  the problem of the pinned vol-surface-cvi solver, which is not the
+  author's. Its objective, constraints and iteration are kept; where the
+  implementation leaves a choice to the caller or departs from the paper,
+  the paper's rule is used (paper=True):
   - knots: n_knots per surface, spanning every training quote's
     z = k / (sigma* sqrt(T)), with 0 among them (cvi_paper_knots); 15
     evenly in asinh(z) by default, chosen on the development sets among
     the placements of cvi_knot_models;
+  - the discretized constraints (the paper's Table 1: positive variance,
+    calendar order, butterfly) on points = 20 points each ("Discretized
+    constraints are applied across 20 strikes"), placed as the solver
+    places them: evenly on [z_0, z_n-1] for positivity (first expiry) and
+    calendar order, evenly strictly inside it for the butterfly; the
+    solver's own counts are 100, 20 and 50;
+  - two passes (max_iter = 2), as in the paper's numerical results: the
+    first without the linearized butterfly constraints, the second with
+    them, linearized at the first;
   - calendar order at fixed K/F, the paper's eq. (1): every slice gets
     F = 1. The solver uses F only to shift log-strikes between expiries by
     log(F_i / F_i+1), which compares a fixed absolute strike; with F = 1 the
@@ -227,15 +235,21 @@ class CVI:
     below-bid penalties (none with these knots);
   - variance linear in z beyond the edge knots, where the implementation
     evaluates the edge value (it clamps z).
-  lambda_reg 0.05 is the paper's; the solver runs a first pass without the
-  linearized butterfly constraints and up to max_iter - 1 linearized ones
-  (the paper's examples run one). A fit whose last solve failed is a failed
-  fit: the solver would return the previous pass's weights.
+  lambda_reg 0.05 is the paper's. A fit whose last solve failed is a
+  failed fit: the solver would return the previous pass's weights.
+
+  The problem is solved as cvi_fast.calibrate does: compiled once per fit
+  and solved by Clarabel directly, without the overhead of the solver's
+  cvxpy layer; fast=False solves it through the pinned solver itself
+  (cvi_fast.calibrate_pinned), which agrees to the solver's tolerance. The
+  status records cvi_total_ms (the whole fit), build_ms, compile_ms (build
+  and compilation), solve_ms (Clarabel's own time) and passes.
 
   paper=False keeps the implementation's own rules (knots evenly on [-6, 6],
-  fixed absolute strike, flat beyond the edge knots, no exclusion), the
-  benchmark's CVI before December 2026; fixed_k=True then gives the
-  fixed-K/F calendar alone."""
+  fixed absolute strike, flat beyond the edge knots, no exclusion; its
+  counts of points and up to five passes, stopping when the weights
+  change by less than 1e-6), the benchmark's CVI before December 2026;
+  fixed_k=True then gives the fixed-K/F calendar alone."""
 
   family, guarantee, time_interp = "CVI", "finite grid", "bench"
 
@@ -245,13 +259,17 @@ class CVI:
     n_knots=15,
     spacing="asinh",
     lambda_reg=0.05,
-    max_iter=5,
+    max_iter=None,
+    points=None,
     paper=True,
     knots=None,
     fixed_k=None,
+    fast=True,
   ):
     self.name, self.n_knots, self.spacing = name, n_knots, spacing
-    self.lambda_reg, self.max_iter, self.paper = lambda_reg, max_iter, paper
+    self.lambda_reg, self.paper, self.fast = lambda_reg, paper, fast
+    self.max_iter = (2 if paper else 5) if max_iter is None else max_iter
+    self.points = (20 if paper else None) if points is None else points
     self.knots = (
       cvi_knots()
       if knots is None and not paper
@@ -308,38 +326,45 @@ class CVI:
       )
     return out
 
-  def fit(self, prep):
-    from cvi.solver import CVISolver
-    from cvi.types import CVIConfig
+  def config(self, knots):
+    """The solver's configuration (cvi_fast.Config) for these knots."""
+    from .cvi_fast import Config
+
+    cfg = Config(
+      knots=knots, lambda_reg=self.lambda_reg, max_iter=self.max_iter
+    )
+    if self.points is not None:
+      cfg.n_positivity_points = cfg.n_calendar_strikes = self.points
+      cfg.n_butterfly_points = self.points
+    return cfg
+
+  def calibrate(self, prep):
+    """CVI's fit of the training quotes: (knots, slices in expiry order,
+    {T: B-spline weights} or None if it failed, status)."""
+    from .cvi_fast import calibrate, calibrate_pinned
 
     t0 = time.perf_counter()
     knots = self.knots_for(prep)
-    sl = self.slices(prep, knots)
-    cfg = CVIConfig(
-      knots=knots, lambda_reg=self.lambda_reg, max_iter=self.max_iter
-    )
-    with _cvi_clock() as clock:
-      r = CVISolver().calibrate(sl, cfg)
-    status = dict(
-      solver_status=r.solver_status,
-      converged=r.converged,
-      iterations=r.iterations,
-      objective=r.objective_value,
-      butterfly_violations=int(sum(r.butterfly_violations.values())),
-      knots=len(knots),
-      z_range=(float(knots[0]), float(knots[-1])),
-    )
-    solved = r.solver_status in ("optimal", "optimal_inaccurate")
-    ok = solved and bool(r.weights) and len(r.weights) == len(sl)
-    fitted = self.fitted(knots, sl, r.weights, status, ok)
-    status.update(clock, cvi_total_ms=1e3 * (time.perf_counter() - t0))
+    sl = sorted(self.slices(prep, knots), key=lambda s: s.T)
+    solve = calibrate if self.fast else calibrate_pinned
+    weights, status = solve(sl, self.config(knots))
+    status.update(knots=len(knots), z_range=(float(knots[0]), float(knots[-1])))
+    status["cvi_total_ms"] = 1e3 * (time.perf_counter() - t0)
+    return knots, sl, weights, status
+
+  def fit(self, prep):
+    t0 = time.perf_counter()
+    knots, sl, weights, status = self.calibrate(prep)
+    fitted = self.fitted(knots, sl, weights, status)
+    status["cvi_total_ms"] = 1e3 * (time.perf_counter() - t0)
     return fitted
 
-  def fitted(self, knots, sl, weights, status, ok=True):
-    """The Fitted of weights ({T: B-spline weights}) on the slices sl."""
+  def fitted(self, knots, sl, weights, status):
+    """The Fitted of weights ({T: B-spline weights}, None for a failed
+    fit) on the slices sl."""
     from cvi.basis import CVIBasis
 
-    if not ok:
+    if weights is None:
       return Fitted(self.name, False, np.array([]), status=status)
     basis = CVIBasis(knots)
     p = np.array([s.T for s in sl])
@@ -356,54 +381,6 @@ class CVI:
       return np.sqrt(np.where(v > 0, v, np.nan))
 
     return Fitted(self.name, True, p, iv, None, status)
-
-
-@contextlib.contextmanager
-def _cvi_clock():
-  """Time the pinned solver's passes without changing them: while the block
-  runs, the solver builds its program through a subclass of its builder
-  that times construction and records, at each solve, cvxpy's compile time
-  and Clarabel's own solve time (setup included). Yields the totals (ms):
-  build_ms, constructing the cvxpy program; compile_ms, build_ms plus
-  every canonicalization (get_problem_data); solve_ms, Clarabel's; and
-  passes, the solves."""
-  import cvi.solver
-
-  clock = dict(build_ms=0.0, compile_ms=0.0, solve_ms=0.0, passes=0)
-  real = cvi.solver.CVIQPBuilder
-
-  class Problem:
-    def __init__(self, problem):
-      self._problem = problem
-
-    def solve(self, *a, **kw):
-      try:
-        return self._problem.solve(*a, **kw)
-      finally:
-        q = self._problem
-        clock["passes"] += 1
-        clock["compile_ms"] += 1e3 * (q.compilation_time or 0.0)
-        stats = q.solver_stats
-        clock["solve_ms"] += 1e3 * ((stats and stats.solve_time) or 0.0)
-
-    def __getattr__(self, name):
-      return getattr(self._problem, name)
-
-  class Timed(real):
-    def __init__(self, *a, **kw):
-      t0 = time.perf_counter()
-      super().__init__(*a, **kw)
-      ms = 1e3 * (time.perf_counter() - t0)
-      clock["build_ms"] += ms
-      clock["compile_ms"] += ms
-      self.problem = Problem(self.problem)
-
-  # ty takes the module attribute for the class itself, not its type.
-  cvi.solver.CVIQPBuilder = Timed  # ty: ignore[invalid-assignment]
-  try:
-    yield clock
-  finally:
-    cvi.solver.CVIQPBuilder = real
 
 
 def cvi_repo(name="CVI-repo", **kw):
@@ -546,9 +523,8 @@ def cvi_layer_models():
 
 def build_models(spec="default"):
   """default, all (default and smileforge-r0), sweep, cvi-knots, cvi-layer,
-  cvi-bern, cvi-fast, or a comma list of names from those."""
+  cvi-bern, or a comma list of names from those."""
   from .cvi_bern import cvi_bern_models
-  from .cvi_fast import cvi_fast_models
 
   specs = {
     "all": all_models,
@@ -557,7 +533,6 @@ def build_models(spec="default"):
     "cvi-knots": cvi_knot_models,
     "cvi-layer": cvi_layer_models,
     "cvi-bern": cvi_bern_models,
-    "cvi-fast": cvi_fast_models,
   }
   if spec in specs:
     return specs[spec]()

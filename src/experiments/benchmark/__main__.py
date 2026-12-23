@@ -142,7 +142,7 @@ def main(argv=None):
   d = sub.add_parser("diagnose")
   d.add_argument("datasets", nargs="*", default=None)
   d.add_argument("--workers", type=int, default=6)
-  d.add_argument("--max-iter", type=int, default=5)
+  d.add_argument("--max-iter", type=int, help="default: the model's passes")
   d.add_argument("--model", default="CVI")
   d.add_argument("--limit", type=int)
   d.add_argument("--out", help="default: $SMILEFORGE_DATA/results/report")

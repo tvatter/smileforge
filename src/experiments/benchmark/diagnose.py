@@ -65,9 +65,10 @@ def where(zs, zl, lo, hi):
   return "beyond longer only" if zl < lo or zl > hi else "inside"
 
 
-def surface(key, max_iter=5, model="CVI"):
+def surface(key, max_iter=None, model="CVI"):
   """Fit CVI (or another CVI-family model by name, e.g. CVI+layer) to all
-  the quotes of one snapshot and locate its violations."""
+  the quotes of one snapshot and locate its violations; max_iter, if
+  given, replaces the model's number of passes."""
   from .__main__ import load
   from .models import build_models
   from .prep import prepare
@@ -76,7 +77,8 @@ def surface(key, max_iter=5, model="CVI"):
   mk = load(key)
   prep = prepare(mk, np.ones(len(mk.groups), bool))
   (m,) = build_models(model)
-  m.max_iter = max_iter
+  if max_iter is not None:
+    m.max_iter = max_iter
   f = m.fit(prep)
   st = f.status
   r = dict(key=key, ok=bool(f.ok), converged=bool(st.get("converged")))
@@ -125,11 +127,11 @@ def _surface(args):
   return surface(*args)
 
 
-def diagnose(dataset, workers=6, max_iter=5, limit=None, model="CVI"):
+def diagnose(dataset, workers=6, max_iter=None, limit=None, model="CVI"):
   from .__main__ import ROOT, keys
 
   ks = keys(dataset)[:limit]
-  name = dataset if max_iter == 5 else f"{dataset}-iter{max_iter}"
+  name = dataset if max_iter is None else f"{dataset}-iter{max_iter}"
   name += "" if model == "CVI" else f"-{model}"
   dest = ROOT / "results" / "cvi-diagnosis" / f"{name}.json"
   dest.parent.mkdir(parents=True, exist_ok=True)

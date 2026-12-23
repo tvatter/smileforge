@@ -11,14 +11,15 @@ models.CVI applies them):
 
 - the knots (models.cvi_paper_knots, 15 evenly in asinh z), rounded to the
   dyadic grid 1/64 so that the certificate's rationals stay small;
-- the objective, from the solver's own builder: least squares on variance
-  weighted by inverse squared spreads, the above-ask and below-bid
-  penalties, and lambda = 0.05 times the total variation of the normalized
-  convexities at the knots;
+- the objective, from the solver's own builder as models.CVI writes it
+  (cvi_fast.FastBuilder): least squares on variance weighted by inverse
+  squared spreads, the above-ask and below-bid penalties, and lambda =
+  0.05 times the total variation of the normalized convexities at the
+  knots;
 - C1, variance linear beyond the end knots (structure, not arbitrage);
-- the passes: a first one without the linearized conditions, then up to
-  max_iter - 1 linearized at the previous pass, stopping when the weights
-  change by less than the solver's tolerance; a failed solve is a failed fit.
+- the passes: the paper's two, a first one without the linearized
+  conditions, then one linearized at the first (max_iter 2); a failed
+  solve is a failed fit.
 
 It replaces C2 to C8 (positive variance on a grid of the first expiry,
 outward tail slopes, the 20-point calendar order, tail calendar order,
@@ -59,7 +60,7 @@ from .models import CVI, Fitted
 
 RULE = """CVI-bern design, fixed before any run (no tuning, no selection):
 CVI's knots rounded to 1/64, objective, lambda 0.05, C1 and pass count
-(max_iter 5, tolerance 1e-6); C2-C8 replaced by every row of
+(the paper's two passes, max_iter 2); C2-C8 replaced by every row of
 smileforge.repair._cuts (margin repair.PAD) with the level a = sigma* sqrt T
 held, the linear rows in the first pass, all rows linearized at the
 previous pass in the later ones; then the certificate, one level-held
@@ -100,19 +101,18 @@ class Basis:
 
 
 def _builder(basis, slices, config):
-  """CVI's program with C1 only among its constraints."""
-  from cvi.qp_builder import CVIQPBuilder
+  """CVI's program as models.CVI builds it (cvi_fast.FastBuilder: the
+  least-squares term in the weights) with C1 only among its
+  constraints."""
+  from .cvi_fast import FastBuilder
 
-  class Builder(CVIQPBuilder):
+  class Builder(FastBuilder):
     def _build_constraints(self):
       out = []
       ends = self.basis.design_matrix(self.basis.knots[[0, -1]], deriv=2)
       for T in self.expiries:
         out.append(ends @ self.w[T] == 0)  # C1
       return out
-
-    def _build_butterfly_constraints(self):
-      return []
 
   return Builder(basis, slices, config)
 
@@ -236,18 +236,24 @@ class CVIBern(CVI):
     p = np.array([s.T for s in sl])
     sig = np.array([s.sigma_star for s in sl])
     a = sig * np.sqrt(p)
+    t1 = time.perf_counter()
     program = Program(_builder(Basis(family), sl, cfg), sig)
     status: dict[str, Any] = dict(
       knots=len(knots), z_range=(knots[0], knots[-1]), passes=0
     )
-    status["converged"] = False
+    status.update(
+      converged=False, compile_ms=1e3 * (time.perf_counter() - t1), solve_ms=0.0
+    )
     theta = np.ones((len(p), family.size))  # f = 1: any reference will do
     for it in range(self.max_iter):
       R, count = rows(family, a, theta, LINEAR if it == 0 else None)
       solver, new = program.solve(R)
+      status["solve_ms"] += 1e3 * program.last.solve_time
       status.update(passes=it + 1, solver_status=solver, rows=count)
       if new is None:
-        status["qp_ms"] = 1e3 * (time.perf_counter() - t0)
+        status["qp_ms"] = status["cvi_total_ms"] = 1e3 * (
+          time.perf_counter() - t0
+        )
         lap(trace, "fit_ms", t0)
         record(status, trace)
         return Fitted(self.name, False, np.array([]), status=status)
@@ -261,7 +267,8 @@ class CVIBern(CVI):
           theta = new
           break
       theta = new
-    status["qp_ms"] = 1e3 * (time.perf_counter() - t0)
+    # The fit of CVI's program: cvi_total_ms as for the other CVI arms.
+    status["qp_ms"] = status["cvi_total_ms"] = 1e3 * (time.perf_counter() - t0)
     lap(trace, "fit_ms", t0)
     trace.update(times=p, fitted=np.c_[a, theta])
     s = self._certified(family, p, a, theta, program, status, trace)

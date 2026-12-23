@@ -264,7 +264,8 @@ def test_cvi_follows_the_paper():
   assert all(s.F == 1.0 for s in sl)  # calendar order at fixed K/F
   f = m.fit(prep)
   assert f.ok
-  assert f.status["solver_status"] == "optimal"
+  assert f.status["solver_status"] == "Solved"
+  assert f.status["passes"] == 2  # the paper's two passes
   j = len(f.pillars) - 1
   scale = sl[j].sigma_star * np.sqrt(sl[j].T)
   zs = knots[-1] + np.array([1.0, 2.0, 3.0])
@@ -273,49 +274,51 @@ def test_cvi_follows_the_paper():
   assert v[2] >= v[0]
 
 
-def test_cvi_times_its_passes_without_changing_them():
-  import cvi.solver
-  from cvi.types import CVIConfig
+def test_cvi_builder_places_points_as_the_solver():
+  import cvxpy as cp
+  from cvi.basis import CVIBasis
+  from cvi.qp_builder import CVIQPBuilder
+
+  from experiments.benchmark.cvi_fast import (
+    Basis,
+    Builder,
+    Config,
+    FastBuilder,
+    rows,
+  )
 
   mk = build_market(market("skew", seed=0, mu=0.5)[0])
   prep = prepare(mk, np.ones(len(mk.groups), bool))
   m = CVI()
-  f = m.fit(prep)
-  st = f.status
-  assert cvi.solver.CVIQPBuilder.__name__ == "CVIQPBuilder"  # restored
-  assert st["passes"] == st["iterations"] >= 2
-  assert 0 < st["build_ms"] < st["compile_ms"] < st["cvi_total_ms"]
-  assert 0 < st["solve_ms"] < st["cvi_total_ms"]
-  # The pinned solver alone gives the same fit.
   knots = m.knots_for(prep)
-  cfg = CVIConfig(knots=knots, lambda_reg=m.lambda_reg, max_iter=m.max_iter)
-  r = cvi.solver.CVISolver().calibrate(m.slices(prep, knots), cfg)
-  assert r.objective_value == st["objective"]
-  assert r.iterations == st["iterations"]
-
-
-def test_cvi_fast_solves_cvi_problem():
-  from cvi.basis import CVIBasis
-  from cvi.qp_builder import CVIQPBuilder
-  from cvi.types import CVIConfig
-
-  from experiments.benchmark.cvi_fast import CVIFast, _basis, _builder, rows
-  from experiments.benchmark.models import _train
-
-  mk = build_market(market("skew", seed=0, mu=0.5)[0])
-  prep = prepare(mk, np.ones(len(mk.groups), bool))
-  a, b = CVI(), CVIFast()
-  knots = a.knots_for(prep)
+  sl = sorted(m.slices(prep, knots), key=lambda s: s.T)
   z = np.linspace(knots[0] - 1, knots[-1] + 1, 301)
   for d in (0, 1, 2):
     assert np.array_equal(
-      _basis(knots).design_matrix(z, d), CVIBasis(knots).design_matrix(z, d)
+      Basis(knots).design_matrix(z, d), CVIBasis(knots).design_matrix(z, d)
     )
+
+  def data(b):
+    d, _, _ = b.problem.get_problem_data(cp.CLARABEL)
+    return d["A"], d["b"]
+
+  # With the solver's 100 positivity points, Builder is the solver's
+  # program; with 20, it has 80 rows fewer.
+  A0, b0 = data(CVIQPBuilder(CVIBasis(knots), sl, Config(knots=knots)))
+  A1, b1 = data(Builder(CVIBasis(knots), sl, Config(knots=knots)))
+  assert (A0 != A1).nnz == 0
+  assert np.array_equal(b0, b1)
+  cfg = m.config(knots)
+  assert cfg.n_positivity_points == cfg.n_calendar_strikes == 20
+  assert cfg.n_butterfly_points == 20
+  assert cfg.max_iter == 2
+  A2, _ = data(
+    Builder(CVIBasis(knots), sl, Config(knots=knots, n_positivity_points=20))
+  )
+  assert A2.shape[0] == A0.shape[0] - 80
   # C7 and C8 as rows are the solver's Parameters, at their initial values.
-  sl = a.slices(prep, knots)
-  cfg = CVIConfig(knots=knots)
   ref = CVIQPBuilder(CVIBasis(knots), sl, cfg)
-  R, h = rows(_builder(_basis(knots), sl, cfg))
+  R, h = rows(FastBuilder(Basis(knots), sl, cfg))
   w = np.random.default_rng(0).normal(size=R.shape[1])
   W = w.reshape(len(sl), -1)
   lhs, rhs = [], []
@@ -324,24 +327,45 @@ def test_cvi_fast_solves_cvi_problem():
     lhs += [P["A_bf"] @ W[j], [P["a_edge_left"] @ W[j]]]
     lhs += [[-P["a_edge_right"] @ W[j]]]
     rhs += [P["b_bf"], [P["b_edge_left"]], [-P["b_edge_right"]]]
+  assert len(h) == len(sl) * (20 + 2)
   np.testing.assert_allclose(R @ w, np.concatenate(lhs), rtol=1e-12, atol=1e-12)
   np.testing.assert_array_equal(h, np.concatenate(rhs))
 
+
+def test_cvi_fit_is_the_pinned_solver_fit():
+  import cvi.solver
+
+  from experiments.benchmark.models import _train
+
+  mk = build_market(market("skew", seed=0, mu=0.5)[0])
+  prep = prepare(mk, np.ones(len(mk.groups), bool))
+  a, b = CVI(), CVI(fast=False)
   fa, fb = a.fit(prep), b.fit(prep)
+  assert cvi.solver.CVIQPBuilder.__name__ == "CVIQPBuilder"  # restored
   assert fa.ok
   assert fb.ok
   sa, sb = fa.status, fb.status
-  assert sb["passes"] == sa["passes"]
-  assert sb["converged"] == sa["converged"]
-  assert sb["objective"] == pytest.approx(sa["objective"], rel=1e-7)
-  for key in ("cvi_total_ms", "build_ms", "compile_ms", "solve_ms"):
-    assert sb[key] > 0
+  assert sa["passes"] == sb["passes"] == sa["iterations"] == 2
+  assert sb["iterations"] == 2
+  for st in (sa, sb):
+    assert 0 < st["build_ms"] < st["compile_ms"] < st["cvi_total_ms"]
+    assert 0 < st["solve_ms"] < st["cvi_total_ms"]
+  assert sa["objective"] == pytest.approx(sb["objective"], rel=1e-7)
+  # The timed pinned fit is the pinned solver's own.
+  knots = b.knots_for(prep)
+  sl = sorted(b.slices(prep, knots), key=lambda s: s.T)
+  with pytest.MonkeyPatch.context() as mp:
+    from experiments.benchmark.cvi_fast import Builder
+
+    mp.setattr(cvi.solver, "CVIQPBuilder", Builder)
+    r = cvi.solver.CVISolver().calibrate(sl, b.config(knots))
+  assert r.objective_value == sb["objective"]
   # The same fit to the solver's tolerance: implied volatilities on the
   # training quotes.
   t = _train(prep)
   for T, (_, g) in zip(fa.pillars, t.groupby("e")):
     k = g.k.to_numpy()
-    np.testing.assert_allclose(fb.iv(T, k), fa.iv(T, k), atol=1e-6)
+    np.testing.assert_allclose(fa.iv(T, k), fb.iv(T, k), atol=1e-6)
 
 
 def test_cvi_bern_certifies_cvi_program_with_smileforge_rows():
@@ -382,7 +406,10 @@ def test_cvi_bern_certifies_cvi_program_with_smileforge_rows():
   st = f.status
   s, q = st["surface"], st["published"]
   assert s.family == Clamped(knots)
-  assert st["certified"]
+  # Two passes, the paper's: here the butterfly needs one repair.
+  assert st["passes"] == 2
+  assert st["certified"] or st["repair_steps"] > 0
+  assert all(st[c] > 0 for c in ("cvi_total_ms", "compile_ms", "solve_ms"))
   assert st["rows"].keys() == {
     "cal",
     "edge",
@@ -393,7 +420,6 @@ def test_cvi_bern_certifies_cvi_program_with_smileforge_rows():
     "slope",
     "tail",
   }
-  assert 1 < st["passes"] <= 5
   # The level is CVI's a = sigma* sqrt(T), held.
   p = np.array([x.T for x in sl])
   np.testing.assert_array_equal(np.array(s.parameters)[:, 0], sig * np.sqrt(p))
@@ -477,11 +503,11 @@ def test_timing_runs_once(tmp_path):
   assert all(r["ok"] for r in res["fits"])
   parts = [f"{s}_ms" for s in STAGES]
   for r in res["fits"]:
-    if r["model"] in ("CVI", "CVI-fast"):
+    if r["model"].startswith("CVI"):
       assert r["compile_ms"] > 0
-      assert 0 < r["solve_ms"] < r["ms"]
+      assert 0 < r["solve_ms"] < r["cvi_total_ms"] < r["ms"]
       assert r["passes"] >= 1
-    if r["model"] in ("CVI", "CVI-fast", "SSVI"):
+    if r["model"] in ("CVI", "SSVI"):
       assert "fit_ms" not in r
       continue
     assert all(r[c] >= 0 for c in parts)

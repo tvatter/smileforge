@@ -10,15 +10,14 @@ whether CVI's slices as fitted certify), is taken out of the time. The
 common preparation is timed apart, and so is certifying smileforge's
 published surface alone, from an empty proof cache.
 
-The arms (ARMS): smileforge (LSCW), CVI, CVI-fast, CVI+layer, CVI-bern and
-SSVI. For the certified ones, each fit also records the time of every
-stage of the pipeline (stages.STAGES, as `{stage}_ms`, timed by the
-adapters and smileforge's trace), their counts, and other_ms, the rest of
-the fit (the adapter's selection of training rows, the fit's own
-residuals). CVI and CVI-fast also record their own clock (CLOCK:
-cvi_total_ms, build_ms, compile_ms, solve_ms, rows_ms and passes, see
-models._cvi_clock and cvi_fast); SSVI is a single total. No surface is
-scored here.
+The arms (ARMS): smileforge (LSCW), CVI, CVI+layer, CVI-bern and SSVI.
+For the certified ones, each fit also records the time of every stage of
+the pipeline (stages.STAGES, as `{stage}_ms`, timed by the adapters and
+smileforge's trace), their counts, and other_ms, the rest of the fit (the
+adapter's selection of training rows, the fit's own residuals). Every CVI
+arm also records CVI's own clock (CLOCK: cvi_total_ms, compile_ms,
+solve_ms, rows_ms and passes, see cvi_fast); SSVI is a single total. No
+surface is scored here.
 
 Inputs: three synthetic markets and two BTC test days, `reps` fits of each
 model; the SPX test days spx-test[::18] (seven days of 52 to 56 expiries),
@@ -87,8 +86,8 @@ def cpu_info():
   return info
 
 
-# The timed arms (a build_models spec), and the clock of CVI and CVI-fast.
-ARMS = "smileforge,CVI,CVI-fast,CVI+layer,CVI-bern,SSVI"
+# The timed arms (a build_models spec), and the clock of the CVI arms.
+ARMS = "smileforge,CVI,CVI+layer,CVI-bern,SSVI"
 CLOCK = ("cvi_total_ms", "build_ms", "compile_ms", "solve_ms", "rows_ms")
 CLOCK += ("passes",)
 
@@ -140,7 +139,7 @@ def main(out, reps=15, spx_reps=3, keys=None, tag="timing", models=None):
           row.update({f"{k}_ms": v for k, v in st["stages"].items()})
           row["other_ms"] = ms - sum(st["stages"].values())
           row.update({c: st[c] for c in COUNTS if c in st})
-        elif m.name in ("CVI", "CVI-fast"):
+        if m.name.startswith("CVI"):
           row.update({c: st[c] for c in CLOCK if c in st})
         fits.append(row)
     f = warm.get("smileforge")
