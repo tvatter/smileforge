@@ -11,6 +11,10 @@ from scipy.optimize import nnls
 
 from .surface import basis
 
+# Step budget of repair: projections that need more are left to the caller
+# (fit rejects, refine keeps the plain blend if the certificate fails).
+STEPS = 10
+
 
 @lru_cache(maxsize=32)
 def _system(grid):
@@ -173,7 +177,7 @@ def _cuts(grid, x, pad, history=None):
   return np.vstack(rows), np.concatenate(rhs)
 
 
-def repair(grid, raw, metric, iterations=10, fixed=None):
+def repair(grid, raw, metric, fixed=None):
   """Project onto local tangent halfspaces. A dual NNLS solve works on the
   selected rows. Regularize redundant rows and re-evaluate after each step.
 
@@ -193,7 +197,7 @@ def repair(grid, raw, metric, iterations=10, fixed=None):
   pad = 2e-7
   transform = None
   history = {}
-  for it in range(iterations):
+  for it in range(STEPS):
     cuts = _cuts(grid, x, pad, history)
     if cuts is not None and free is not None:
       # Rows are 4 * pad - gap, and a row is violated when gap < pad. Stop
@@ -230,4 +234,4 @@ def repair(grid, raw, metric, iterations=10, fixed=None):
     x += step / max(
       1.0, np.max(abs(step[:, 0])) / 0.2, np.max(abs(step[:, 1:])) / 0.7
     )
-  return x, iterations
+  return x, STEPS

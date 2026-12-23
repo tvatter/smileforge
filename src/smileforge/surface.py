@@ -14,6 +14,8 @@ from scipy.special import log_ndtr
 from .exact import basis_coefficients, certify, validate_grid
 
 _LOG_SQRT2PI = 0.5 * np.log(2 * np.pi)
+# Newton step budget of _invert; it stops earlier once the steps vanish.
+_NEWTON_STEPS = 60
 
 
 class Basis:
@@ -62,7 +64,7 @@ def _log_time_value(k, w):
   return np.minimum(k, 0) + hi + np.log(-np.expm1(lo - hi))
 
 
-def _invert(k, tv, lo, hi, iterations=60):
+def _invert(k, tv, lo, hi):
   """Total variance in [lo, hi] whose log time value is tv.
 
   The log time value increases in w, with derivative
@@ -74,7 +76,7 @@ def _invert(k, tv, lo, hi, iterations=60):
   than 1e-12 relative."""
   x, shift = np.abs(k), np.minimum(k, 0)
   w = lo
-  for _ in range(iterations):
+  for _ in range(_NEWTON_STEPS):
     v = np.sqrt(w)
     value = _log_time_value(k, w)
     under = value < tv

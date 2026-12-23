@@ -27,12 +27,14 @@ class Refined:
   # The failed obligation of each rejected gap, aligned with `rejected`;
   # "spacing" when the expiries are too close (a few ulps) for slices
   # strictly between them.
-  checks: tuple = ()
-  # Repair steps on each gap's inserted slices: 0 when they were not
-  # repaired (they passed the certificate, or the float constraints found
-  # nothing to change), 10 when the step budget ran out, -1 when the
-  # projection could not be solved.
-  repairs: tuple = ()
+  checks: tuple
+  # Repair steps on the inserted slices of each gap, one entry per gap
+  # (none with one expiry): 0 when they were not repaired (no slices, they
+  # passed the certificate as interpolated, the gap is too short, or the
+  # float constraints found nothing to change), -1 when the projection
+  # could not be solved, and otherwise the steps taken, up to repair.STEPS
+  # (10), which is also the count when the budget ran out.
+  repairs: tuple
 
 
 def _count(slices):
@@ -72,14 +74,15 @@ def refine(surface, slices=4):
   slices = _count(slices)
   t, P, g = np.array(surface.times), np.array(surface.parameters), surface.grid
   if slices == 0 or len(t) < 2:
-    return Refined(surface, surface.times, ())
+    return Refined(surface, surface.times, (), (), (0,) * (len(t) - 1))
   B = basis(g)
 
   def at(z):
     return B.at(np.array([float(z)]))[0][0]
 
-  # Outward wing slopes of f in z, linear in the shape coefficients; in k they
-  # are these divided by a. Tail order needs them nondecreasing in time.
+  # Outward wing slopes of f in z, linear in the shape coefficients. The
+  # outward slopes of w(k) = a^2 f(k/a) in k are these multiplied by a; tail
+  # order needs those nondecreasing in time.
   G = np.array([at(g[0] - 1) - at(g[0]), at(g[-1] + 1) - at(g[-1])])
   z = np.linspace(g[0], g[-1], 81)
   omega = np.exp(-0.5 * (z / 1.5) ** 2) + 1e-3

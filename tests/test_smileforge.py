@@ -276,9 +276,14 @@ def test_certified_and_closer_to_truth_between_expiries(ssvi_surface):
 
 def test_trivial_cases(ssvi_surface):
   s = ssvi_surface
-  assert refine(s, 0).surface is s
+  r = refine(s, 0)
+  assert r.surface is s
+  assert (r.rejected, r.checks) == ((), ())
+  assert r.repairs == (0,) * (len(s.times) - 1)  # one entry per gap
   one = Surface(s.times[:1], s.parameters[:1], s.grid)
-  assert refine(one, 4).surface is one
+  r = refine(one, 4)
+  assert r.surface is one
+  assert (r.rejected, r.checks, r.repairs) == ((), (), ())
   # Whole numbers of any type are accepted; bools and fractions are not.
   two = refine(s, 2).surface
   for n in (2.0, np.int64(2), np.float64(2)):
