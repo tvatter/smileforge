@@ -5,15 +5,14 @@
 OUT defaults to docs/figures/note-smiles.pdf. The y-axis is total
 variance w = T sigma^2, or implied volatility with --iv. Every fit uses every
 two-sided quote (no held-out split), on knots that cover the quoted
-moneyness. Panels:
+moneyness: fit's defaults throughout, the coverage grid included. Panels:
 - a synthetic earnings smile: a 3-day expiry whose terminal law is a power-law
   SSVI smile (benchmark.synthetic.ssvi_w) scaled by an equiprobable jump of
   -8% or +8%, quoted with a fixed premium spread and tick (see earnings);
-  one slice, grid DENSE, against the known truth;
-- SPX, 19:30 UTC snapshot of 21 Dec 2026: the whole surface, grid PUTS with
-  term smoothing; a few expiries and a subsample of their quotes are drawn;
-- BTC, 15 Sep 2025, 12:00 UTC: the whole surface, grid WING with term
-  smoothing; every expiry is drawn.
+  one slice, against the known truth;
+- SPX, 19:30 UTC snapshot of 21 Dec 2026: the whole surface; a few expiries
+  and a subsample of their quotes are drawn;
+- BTC, 15 Sep 2025, 12:00 UTC: the whole surface; every expiry is drawn.
 
 The SPX and BTC snapshots must be under $SMILEFORGE_DATA/snapshots.
 """
@@ -43,15 +42,6 @@ FIT, TRUTH, QUOTE, TEXT, AXIS = (
   "#191919",
   "#666666",
 )
-
-# Knots in ATM standard deviations, chosen to cover the quoted moneyness:
-# dense near the money for the earnings smile, symmetric and wide for BTC,
-# and reaching the far puts of short SPX expiries (quoted down to z = -19).
-DENSE = (-6.0, -4.0, -3.0, -2.25, -1.5, -1.0, -0.5, 0.0, 0.5, 1.0, 1.5)
-DENSE += (2.25, 3.0, 4.0, 6.0)
-WING = (-6.0, -3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25, 3.5, 6.0)
-PUTS = (-24.0, -16.0, -10.0, -6.0, -3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25)
-PUTS += (2.25, 4.0, 7.0)
 
 
 def earnings_iv(T, k, jump=0.08):
@@ -100,7 +90,7 @@ def earnings(days=3, strikes=61, tick=1e-5, spread=0.004, seed=0):
   err = np.maximum(
     (ask - bid)[two] / 2 / black.vega(k[two], T * mid**2, T), 1e-4
   )
-  s = fit(np.c_[np.full(two.sum(), T), k[two], mid, err], grid=DENSE).surface
+  s = fit(np.c_[np.full(two.sum(), T), k[two], mid, err]).surface
   grid = np.linspace(k[0], k[-1], 600)
   f = s.iv(T, k[two])
   return dict(
@@ -117,14 +107,13 @@ def earnings(days=3, strikes=61, tick=1e-5, spread=0.004, seed=0):
   )
 
 
-def surface(path, grid, days=None, per_slice=40, xlim=None):
+def surface(path, days=None, per_slice=40, xlim=None):
   """Fit a whole snapshot; draw the expiries nearest to `days` (all if None),
   each with at most `per_slice` quotes evenly spread in k."""
   m = build_market(pd.read_parquet(DATA / path))
   prep = prepare(m, np.ones(len(m.groups), bool))
   t = prep.t
-  s = fit(np.c_[t["T"], t.k, t.mid_iv, t.err], grid=grid)
-  s = s.surface
+  s = fit(np.c_[t["T"], t.k, t.mid_iv, t.err]).surface
   shown = range(len(prep.T))
   if days is not None:
     shown = sorted({int(np.argmin(abs(prep.T * 365 - d))) for d in days})
@@ -151,12 +140,11 @@ def surface(path, grid, days=None, per_slice=40, xlim=None):
 def build():
   spx = surface(
     "snapshots/spx/SPX_yfinance_20261221T193000Z.parquet",
-    PUTS,
     days=(3, 10, 30, 90, 180, 365, 730),
     xlim=(-0.6, 0.25),
   )
   spx["title"] = "SPX, 21 Dec 2026"
-  btc = surface("snapshots/btc/BTC_ome-cache_20250915T120000Z.parquet", WING)
+  btc = surface("snapshots/btc/BTC_ome-cache_20250915T120000Z.parquet")
   btc["title"] = "BTC, 15 Sep 2025"
   return earnings(), spx, btc
 
