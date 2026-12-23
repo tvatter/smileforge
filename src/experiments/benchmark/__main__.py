@@ -1,7 +1,6 @@
 """Benchmark CLI. Run in the project environment (`uv run`).
 
     python -m experiments.benchmark controls  # reproducibility controls
-    python -m experiments.benchmark calendar  # CVI calendar convention
     python -m experiments.benchmark run DATASET [--models SPEC] [--workers N]
         [--name NAME]
     python -m experiments.benchmark timing [--reps N] [--models SPEC]
@@ -121,8 +120,6 @@ def main(argv=None):
   )
   sub = ap.add_subparsers(dest="cmd", required=True)
   sub.add_parser("controls")
-  c = sub.add_parser("calendar")
-  c.add_argument("--seeds", type=int, default=10)
   r = sub.add_parser("run")
   r.add_argument("dataset")
   r.add_argument("--models", default="default")
@@ -159,20 +156,6 @@ def main(argv=None):
           print(f"  {name:12s} {x.get('errors_bp', x.get('error'))}")
       if "convex_bound_bp" in v:
         print(f"  SSVI convexity bound: {v['convex_bound_bp']:.2f} bp")
-  elif a.cmd == "calendar":
-    from . import calendar
-
-    frames = [
-      calendar.run(range(a.seeds), mu=mu).assign(mu=mu) for mu in (0.3, 1.0)
-    ]
-    df = pd.concat(frames)
-    df.to_csv(out / "calendar.csv", index=False)
-    print(
-      df.groupby(["mu", "case", "model"])
-      .mean(numeric_only=True)
-      .drop(columns="seed")
-      .to_string()
-    )
   elif a.cmd == "run":
     from .run import run_many
 
