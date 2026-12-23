@@ -518,6 +518,43 @@ def test_stages_are_timed_and_scored_for_every_certified_arm():
   assert (g.certifies_fit == check).all()
 
 
+def test_stage_drafts_change_where_the_pipeline_changed_something():
+  from experiments.benchmark.prep import from_iv
+  from experiments.benchmark.stages import drafts
+  from experiments.replay import bars, to_iv
+
+  # The replay's bars: the repair moves every fitted slice, and the
+  # inserted slices of gaps 1, 4, 6, 8 and 9 fail as built and are
+  # repaired; no gap keeps the plain blend.
+  f = Smileforge().fit(from_iv(*to_iv(bars()).T))
+  st, tr = f.status, f.status["trace"]
+  assert st["refine_rejected"] == 0
+  d = drafts(f)
+  assert {s: ok for s, (_, ok) in d.items()} == dict(
+    fit=False, repair=True, insert=False, final=True
+  )
+  p, k = f.pillars, np.linspace(-1.5, 1.5, 61)
+
+  def iv(stage, T):
+    return d[stage][0].iv(T, k)
+
+  moved = ~np.all(np.asarray(tr["fitted"]) == np.asarray(tr["repaired"]), 1)
+  assert moved.all()
+  for j, T in enumerate(p):
+    # At the expiries: the slices as fitted, else the repaired ones.
+    for stage in ("repair", "insert"):
+      assert np.array_equal(iv(stage, T), iv("final", T))
+    assert np.array_equal(iv("fit", T), iv("final", T)) == (not moved[j])
+  failed = {1, 4, 6, 8, 9}
+  for i in range(len(p) - 1):
+    T = 0.5 * (p[i] + p[i + 1])
+    # Between them: the plain blend before the insertion, the inserted
+    # slices as built, then as repaired where their gap failed.
+    assert not np.array_equal(iv("fit", T), iv("repair", T))
+    assert not np.array_equal(iv("repair", T), iv("final", T))
+    assert np.array_equal(iv("insert", T), iv("final", T)) == (i not in failed)
+
+
 def test_draft_evaluates_as_the_surface():
   from experiments.benchmark.stages import Draft
   from smileforge import fit
