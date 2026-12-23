@@ -14,18 +14,20 @@ import pandas as pd
 from .. import DATA, REPO
 
 RUNS = {
-  "synthetic": ["synthetic-default", "synthetic-refined"],
+  "synthetic": ["synthetic-default"],
   "crypto-live": ["crypto-live-default", "crypto-live-refined"],
-  "crypto-dev": ["crypto-dev-tuning"],
-  "crypto-test": ["crypto-test-default", "crypto-test-refined"],
+  "crypto-dev": ["crypto-dev-default"],
+  "crypto-dev-tuning": ["crypto-dev-tuning"],
+  "crypto-test": ["crypto-test-default"],
   "crypto-test-tuned": ["crypto-test-tuned"],
-  "spx": ["spx-default", "spx-refined", "spx-wide"],
+  "spx": ["spx-default"],
 }
 
 DEST = DATA / "results" / "report"
 FIGURES = REPO / "docs" / "figures"
 ORDER = [
   "smileforge",
+  "smileforge-r0",
   "smileforge-G8",
   "smileforge-G8-smooth",
   "smileforge-G8-r4",
@@ -164,7 +166,7 @@ def per_snapshot(t, base="smileforge-G8"):
   return s, p.sub(p[base], axis=0) if base in p else p
 
 
-BASE = "smileforge-G8-smooth-r4"
+BASE = "smileforge"
 
 
 def paired(h, label, base=BASE):
@@ -202,9 +204,9 @@ def paired(h, label, base=BASE):
   show = ci[
     ci.model.isin(
       [
-        "smileforge",
-        "smileforge-G8",
-        "smileforge-G8-smooth",
+        "smileforge-r0",
+        "smileforge-G8-smooth-r4",
+        "smileforge-W10-smooth-r4",
         "smileforge-G7-smooth",
         "CVI",
         "SSVI",
@@ -387,9 +389,9 @@ def main(results):
       fmt(aud),
       "\n",
     ]
-    if label == "crypto-test":
+    if label in ("crypto-test", "crypto-dev"):
       md += paired(held[ok.to_numpy()], label)
-    if label == "crypto-dev":
+    if label == "crypto-dev-tuning":
       md += tuning(held)
   (DEST / "RESULTS.md").write_text("\n".join(md))
   if lat is not None:
