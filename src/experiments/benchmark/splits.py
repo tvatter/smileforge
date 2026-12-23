@@ -32,15 +32,20 @@ def wings(groups, share=0.25, minimum=2):
   return [("wing", 0, put), ("wing", 1, call)]
 
 
-def interior_expiries(groups, expiries):
-  """Every other interior expiry with targets; two folds that alternate."""
-  present = np.unique(groups.e)
-  inner = present[1:-1]
-  out = []
-  for f in range(2):
-    held = inner[f::2]
-    out.append(("expiry", f, np.isin(groups.e.to_numpy(), held)))
-  return out
+def interior_expiries(groups, expiries, folds=5, block=1):
+  """Blocks of `block` consecutive interior expiries, assigned round robin.
+
+  The first and last expiries with targets are never held out: the surface
+  does not extrapolate in time. Folds left empty (few interior expiries)
+  are dropped."""
+  inner = np.unique(groups.e)[1:-1]
+  fold = (np.arange(len(inner)) // block) % folds
+  e = groups.e.to_numpy()
+  return [
+    ("expiry", f, np.isin(e, inner[fold == f]))
+    for f in range(folds)
+    if (fold == f).any()
+  ]
 
 
 def all_splits(groups, expiries):

@@ -34,3 +34,7 @@ updates:
     ignore:
       # Formatter output stability; see the pre-commit entry.
       - dependency-name: ruff
+      # CVI's solver stack, pinned to the versions the benchmark numbers in
+      # the note (docs/note) were measured with; bump only with a re-run.
+      - dependency-name: cvxpy
+      - dependency-name: clarabel

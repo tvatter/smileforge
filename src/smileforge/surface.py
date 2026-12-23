@@ -11,13 +11,17 @@ from typing import SupportsFloat
 import numpy as np
 from scipy.special import log_ndtr
 
-from .exact import G8, certify, templates, validate_grid
+from .exact import basis_coefficients, certify, validate_grid
+
+_LOG_SQRT2PI = 0.5 * np.log(2 * np.pi)
+# Newton step budget of _invert; it stops earlier once the steps vanish.
+_NEWTON_STEPS = 60
 
 
 class Basis:
   def __init__(self, grid):
     self.z = np.asarray(grid)
-    _, _, den, rows = templates(grid)
+    _, _, den, rows = basis_coefficients(grid)
     n = len(grid) - 1
     p = np.array([[x / den for x in row] for row in rows]).reshape(n, 4, n)
     # Add a linear exterior polynomial on each side, relative to its endpoint.
@@ -60,23 +64,52 @@ def _log_time_value(k, w):
   return np.minimum(k, 0) + hi + np.log(-np.expm1(lo - hi))
 
 
+def _invert(k, tv, lo, hi):
+  """Total variance in [lo, hi] whose log time value is tv.
+
+  The log time value increases in w, with derivative
+  phi(d1) / (2 sqrt(w) C(|k|, w)), and is concave in w (checked numerically
+  for |k| <= 30, 1e-4 <= w <= 20). Newton steps from the lower end then
+  climb monotonically to the root, quadratically near it. Steps are clipped
+  to the bracket, which shrinks around the root, so the result stays in
+  [lo, hi] whatever the shape. Iteration stops once no point moves by more
+  than 1e-12 relative."""
+  x, shift = np.abs(k), np.minimum(k, 0)
+  w = lo
+  for _ in range(_NEWTON_STEPS):
+    v = np.sqrt(w)
+    value = _log_time_value(k, w)
+    under = value < tv
+    lo, hi = np.where(under, w, lo), np.where(under, hi, w)
+    with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
+      d1 = v / 2 - x / v
+      log_slope = -0.5 * d1 * d1 - np.log(2 * v) - _LOG_SQRT2PI
+      step = (value - tv) / np.exp(log_slope - (value - shift))
+    new = np.clip(np.where(np.isfinite(step), w - step, w), lo, hi)
+    done = np.all(np.abs(new - w) <= 1e-12 * w)
+    w = new
+    if done:
+      break
+  return w
+
+
 @dataclass(frozen=True, slots=True, init=False)
 class Surface:
   """Only certified parameter tuples can construct an instance.
 
   Normalized prices are in units of discounted forward. Supported terms
-  start at zero and end at the final knot. No extrapolation after that.
+  start at zero and end at the final expiry. No extrapolation after that.
   """
 
   times: tuple[float, ...]
   parameters: tuple[tuple[float, ...], ...]
-  grid: tuple[float, ...] = G8
+  grid: tuple[float, ...]
 
   def __init__(
     self,
     times: Iterable[SupportsFloat],
     parameters: Iterable[Iterable[SupportsFloat]],
-    grid: Iterable[SupportsFloat] = G8,
+    grid: Iterable[SupportsFloat],
   ):
     # Any sequences or arrays are accepted; they are stored as float tuples.
     grid = validate_grid(grid)
@@ -95,6 +128,17 @@ class Surface:
     object.__setattr__(self, "grid", grid)
     object.__setattr__(self, "times", times)
     object.__setattr__(self, "parameters", p)
+
+  # Pickling and copying rebuild through the constructor, so a copy is
+  # certified again; a state applied to an instance is certified first.
+  def __reduce__(self):
+    return type(self), (self.times, self.parameters, self.grid)
+
+  def __getstate__(self):
+    return self.times, self.parameters, self.grid
+
+  def __setstate__(self, state):
+    Surface.__init__(self, *state)
 
   def _at(self, i, k):
     a, *b = self.parameters[i]
@@ -170,10 +214,7 @@ class Surface:
     k = np.asarray(k, dtype=float)
     lo, hi, tv = self._slice(t, k)
     if hi is not None:
-      for _ in range(52):
-        mid = 0.5 * (lo + hi)
-        under = _log_time_value(k, mid) < tv
-        lo, hi = np.where(under, mid, lo), np.where(under, hi, mid)
+      lo = _invert(k, tv, np.minimum(lo, hi), np.maximum(lo, hi))
     if not np.all(np.isfinite(lo)) or np.any(lo <= 0):
       raise FloatingPointError("Cannot represent total variance at this point")
     return np.sqrt(lo / t)

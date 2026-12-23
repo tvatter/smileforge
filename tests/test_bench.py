@@ -7,8 +7,16 @@ pd = pytest.importorskip("pandas", reason="benchmark group not installed")
 pytest.importorskip("cvi", reason="benchmark group not installed")
 
 from experiments.benchmark import audit, black, controls, splits  # noqa: E402
-from experiments.benchmark.models import Fitted, Smileforge  # noqa: E402
+from experiments.benchmark.models import (  # noqa: E402
+  CVI,
+  KNOT_SLACK,
+  Fitted,
+  Smileforge,
+  cvi_paper_knots,
+  cvi_repo,
+)
 from experiments.benchmark.prep import build_market, prepare  # noqa: E402
+from experiments.benchmark.run import pillar_sigma  # noqa: E402
 from experiments.benchmark.synthetic import Truth, market, ssvi_w  # noqa: E402
 
 
@@ -106,8 +114,32 @@ def test_split_designs():
     assert np.all(np.diff(f_e)[np.diff(f_e) != 0] != 0)
   held = splits.interior_expiries(g, mk.expiries)
   es = np.unique(g.e)
-  for _, _, m in held:
-    assert not np.isin([es[0], es[-1]], np.unique(g.e[m])).any()
+  inner = es[1:-1]
+  assert len(held) == min(5, len(inner))
+  count = np.zeros(len(g), int)
+  per_fold = []
+  for name, _, m in held:
+    assert name == "expiry"
+    held_e = np.unique(g.e[m])
+    assert not np.isin([es[0], es[-1]], held_e).any()
+    # Whole expiries: every target of a held expiry is held out.
+    assert np.array_equal(m, np.isin(g.e, held_e))
+    count += m
+    per_fold.append(len(held_e))
+  # Each interior expiry held out exactly once, ends never.
+  assert np.all(count[np.isin(g.e, inner)] == 1)
+  assert np.all(count[~np.isin(g.e, inner)] == 0)
+  # Round robin over sorted interior expiries: about a fifth per fold.
+  assert max(per_fold) - min(per_fold) <= 1
+  assert sum(per_fold) == len(inner)
+  # Calls and puts share a (K, T) group, so they fall on the same side.
+  assert not g.duplicated(["e", "strike"]).any()
+  # Few interior expiries leave no empty fold.
+  three = g[g.e.isin(es[:4])]
+  assert [f for _, f, _ in splits.interior_expiries(three, mk.expiries)] == [
+    0,
+    1,
+  ]
   put, call = [m for _, _, m in splits.wings(g)]
   assert (g.side[put] == "P").all()
   assert (g.side[call] == "C").all()
@@ -134,17 +166,32 @@ def test_audit_flags_known_arbitrage():
   assert r["convexity"]["count"] > 0
 
 
+def test_audit_covers_a_model_that_skips_an_expiry():
+  mk = build_market(market("skew", seed=0)[0])
+  prep = prepare(mk, np.ones(len(mk.groups), bool))
+  full = Smileforge().fit(prep)
+  finite = prep.sigma_star[np.isfinite(prep.sigma_star)]
+  assert np.array_equal(pillar_sigma(prep, full), finite)
+  # The comparators fit only the expiries with five training quotes; the
+  # audit's grid must follow their pillars.
+  p = full.pillars[1:]
+  part = Fitted("part", True, p, lambda j, k: full.iv(p[j], k))
+  sigma = pillar_sigma(prep, part)
+  assert np.array_equal(sigma, finite[1:])
+  assert not audit.audit(part, sigma)["any"]
+
+
 def test_controls_reproduce_reference():
-  res = controls.run([Smileforge("smileforge-G8")])
+  res = controls.run([Smileforge()])
   np.testing.assert_allclose(
     res["event"]["truth"], [0.40080064, 0.44582122, 0.38303962], atol=5e-9
   )
   np.testing.assert_allclose(
-    res["event"]["smileforge-G8"]["errors_bp"], [19.29, -3.80, 37.46], atol=0.01
+    res["event"]["smileforge"]["errors_bp"], [2.19, 13.07, 2.47], atol=0.01
   )
   # Same rule as unittest's assertAlmostEqual(places=2).
   assert round(res["event"]["convex_bound_bp"] - 269.03, 2) == 0
-  assert round(res["smooth"]["smileforge-G8"]["max_bp"] - 1.92, 2) == 0
+  assert round(res["smooth"]["smileforge"]["max_bp"] - 0.14, 2) == 0
 
 
 def test_sloped_forwards_keep_normalized_smiles():
@@ -166,7 +213,7 @@ def test_refinement_is_certified_and_reduces_blend_bias():
   mk = build_market(df, truth=tr)
   g = mk.groups
   prep = prepare(mk, np.ones(len(g), bool))
-  plain, fine = Smileforge().fit(prep), Smileforge(refine=4).fit(prep)
+  plain, fine = Smileforge(refine=0).fit(prep), Smileforge(refine=4).fit(prep)
   s = plain.status["surface"]
   assert fine.status["refine_rejected"] == 0
   k = np.linspace(-0.4, 0.4, 41)
@@ -181,3 +228,148 @@ def test_refinement_is_certified_and_reduces_blend_bias():
     return np.sqrt(np.mean((f.iv(t, k) - truth) ** 2))
 
   assert err(fine) < 0.5 * err(plain)
+
+
+def test_cvi_paper_knots_span_the_quotes_with_zero():
+  rng = np.random.default_rng(0)
+  z = np.r_[rng.normal(-1.0, 3.0, 300), 4.2]
+  for n, spacing in ((20, "even"), (20, "asinh"), (20, "quantile")):
+    k = cvi_paper_knots(z, n, spacing)
+    assert len(k) == n
+    assert np.all(np.diff(k) > 0)
+    assert 0.0 in k
+    np.testing.assert_allclose([k[0], k[-1]], [z.min(), z.max()], rtol=1e-12)
+  k = cvi_paper_knots(np.array([0.5, 2.0, 3.0]), 15, "asinh")
+  assert len(k) == 15
+  assert k[0] == -1.0
+  assert 0.0 in k
+
+
+def test_cvi_follows_the_paper():
+  mk = build_market(market("skew", seed=0, mu=0.5)[0])
+  prep = prepare(mk, np.ones(len(mk.groups), bool))
+  m = CVI()
+  knots = m.knots_for(prep)
+  sl = m.slices(prep, knots)
+  z = np.concatenate([s.z for s in sl])
+  # The end knots are the outermost quotes up to rounding, so that no quote
+  # is left out of the penalties.
+  assert knots[0] <= z.min() + KNOT_SLACK
+  assert z.max() <= knots[-1] + KNOT_SLACK
+  raw = cvi_repo(knots=knots).slices(prep)
+  assert all(np.array_equal(a.has_bid, b.has_bid) for a, b in zip(sl, raw))
+  assert 0.0 in knots
+  assert all(s.F == 1.0 for s in sl)  # calendar order at fixed K/F
+  f = m.fit(prep)
+  assert f.ok
+  assert f.status["solver_status"] == "optimal"
+  j = len(f.pillars) - 1
+  scale = sl[j].sigma_star * np.sqrt(sl[j].T)
+  zs = knots[-1] + np.array([1.0, 2.0, 3.0])
+  v = f.iv(f.pillars[j], zs * scale) ** 2  # linear in z beyond the knots
+  assert abs(v[2] - 2 * v[1] + v[0]) < 1e-12
+  assert v[2] >= v[0]
+
+
+def test_wing_lemma_matches_the_density_on_the_wing():
+  from experiments.benchmark.diagnose import wing
+
+  rng = np.random.default_rng(0)
+  seen = set()
+  for _ in range(300):
+    a, v = rng.uniform(0.05, 1.5), rng.uniform(0.05, 3.0)
+    ze = rng.choice([-1.0, 1.0]) * rng.uniform(0.5, 8.0)
+    m = rng.uniform(0.0, 2.0 / a)
+    ok, s, g0, g = wing(a, ze, v, m)
+    # Durrleman's g in k along the wing, w = a^2 (v + m u), u = |z - ze|.
+    u = np.r_[0.0, np.geomspace(1e-6, 1e6, 40001)]
+    k = a * (ze + np.sign(ze) * u)
+    w, wp = a * a * (v + m * u), np.sign(ze) * a * m
+    ref = (1 - k * wp / (2 * w)) ** 2 - wp**2 / 4 * (1 / w + 0.25)
+    assert ref[0] == pytest.approx(g0, rel=1e-9, abs=1e-12)
+    assert s == pytest.approx(a * m)
+    low = min(ref.min(), (4 - (a * m) ** 2) / 16)  # and its limit
+    assert g <= low + 1e-12
+    assert low - g < 1e-6
+    if abs(g) > 1e-9:
+      assert ok == (g > 0)
+      seen.add(ok)
+  assert seen == {True, False}
+
+
+def test_cvi_diagnosis_on_one_market(tmp_path):
+  import json
+
+  from experiments.benchmark.diagnose import surface, table
+
+  r = surface("syn/smooth/outliers/0")
+  assert r["ok"]
+  # Every convexity violation is at an expiry or at a midpoint.
+  assert r["conv_n"] + r["conv_mid_n"] == r["convexity_n"]
+  assert r["conv_n"] > 0
+  assert r["conv_outside"] == 0
+  assert len(r["wings"]) % 2 == 0
+  assert r["converged"]
+  assert all(q["ok"] for q in r["wings"])
+  (tmp_path / "cvi-diagnosis").mkdir()
+  (tmp_path / "cvi-diagnosis" / "synthetic.json").write_text(json.dumps([r]))
+  t = table(tmp_path)
+  assert t.loc["synthetic", "flagged"] == 1
+  assert t.loc["synthetic", "conv_points"] == r["conv_n"]
+  assert t.loc["synthetic", "wings"] == len(r["wings"])
+
+
+def test_timing_runs_once(tmp_path):
+  from experiments.benchmark import timing
+
+  res = timing.main(tmp_path, reps=1, keys=[("syn/skew/sparse/0", "reps")])
+  assert sorted(r["model"] for r in res["fits"]) == [
+    "CVI",
+    "SSVI",
+    "smileforge",
+  ]
+  assert all(r["ok"] for r in res["fits"])
+  (sf,) = [r for r in res["fits"] if r["model"] == "smileforge"]
+  # The fitted surface and the published one at least, inside the fit.
+  assert sf["certify_calls"] >= 2
+  assert sf["repair_calls"] >= 1
+  parts = ("fit_ms", "slices_ms", "repair_ms", "certify_ms")
+  assert all(sf[c] > 0 for c in parts)
+  np.testing.assert_allclose(sum(sf[c] for c in parts), sf["ms"])
+  (cert,) = res["certify"]
+  # The published surface, with its inserted slices, is certified.
+  assert cert["slices"] == cert["expiries"] + 4 * (cert["expiries"] - 1)
+  assert (tmp_path / "timing.json").exists()
+
+
+def test_report_tables(tmp_path):
+  from experiments.benchmark import report, timing
+  from experiments.benchmark.__main__ import load
+  from experiments.benchmark.run import run_many
+
+  out = tmp_path / "synthetic-test"
+  for _, n, err in run_many(
+    load, ["syn/skew/sparse/0"], out, "smileforge,SSVI", workers=1
+  ):
+    assert n
+    assert err is None
+  timing.main(tmp_path, reps=2, keys=[("syn/skew/sparse/0", "reps")])
+  report.main(tmp_path, ["synthetic"], tmp_path / "report")
+  med = pd.read_csv(tmp_path / "report" / "timing.csv", index_col=0)
+  assert med.loc["synthetic", "smileforge"] > 0
+  for c in ("f", "repair", "certify"):
+    assert med.loc["synthetic", f"smileforge_{c}_ms"] > 0
+  acc = pd.read_csv(tmp_path / "report" / "synthetic_accuracy.csv", index_col=0)
+  assert list(acc.index) == ["smileforge", "SSVI"]
+  pair = pd.read_csv(tmp_path / "report" / "synthetic_paired.csv")
+  t = pd.concat(pd.read_parquet(p) for p in out.glob("*.targets.parquet"))
+  t = t[t.split != "full"]
+  err = (1e4 * (t.pred_iv - t.true_iv)) ** 2
+  r = np.sqrt(err.groupby(t.model).mean())
+  np.testing.assert_allclose(acc.loc["SSVI", "all"], r["SSVI"], rtol=1e-12)
+  # One market: its paired difference is the difference of the two RMSEs.
+  row = pair[(pair.model == "SSVI") & (pair.stratum == "all")].iloc[0]
+  np.testing.assert_allclose(row["diff"], r["SSVI"] - r["smileforge"])
+  aud = pd.read_csv(tmp_path / "report" / "synthetic_audit.csv", index_col=0)
+  assert aud.loc["smileforge", "failed"] == 0
+  assert aud.loc["smileforge", "flagged"] == 0

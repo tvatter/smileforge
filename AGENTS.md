@@ -2,8 +2,8 @@
 
 Conventions and invariants for contributors and coding agents. The method and
 its guarantee are in [README.md](README.md) and
-[docs/certificate.md](docs/certificate.md); the benchmark findings are in
-[docs/benchmark.md](docs/benchmark.md).
+[docs/certificate.md](docs/certificate.md); the benchmark findings are in the
+note [docs/note/certified-surfaces.tex](docs/note/certified-surfaces.tex).
 
 ## Layout
 
@@ -33,6 +33,7 @@ benchmarks. On Python 3.12 the lock reproduces the reference stack (NumPy
 | `make test-lowest` | core tests against the lowest allowed NumPy and SciPy |
 | `make replay` | the regression benchmark |
 | `make build` | sdist and wheel |
+| `make note` | typesets the note `docs/note/certified-surfaces.tex` (latexmk) |
 
 Add or change a dependency with `uv add` (with `--group` for a group) so that
 `uv.lock` follows; the `uv-lock` hook and CI refuse a stale lock.
@@ -51,9 +52,14 @@ Add or change a dependency with `uv add` (with `--group` for a group) so that
   and never widens a tolerance to pass.
 - **Benchmarks compare like with like.** Every model gets the same frozen
   observations; adapters keep each implementation's own objective,
-  constraints and diagnostics. Snapshots are never overwritten, and
+  constraints and diagnostics. The one exception is CVI: its pinned
+  implementation is not its author's, so the adapter follows the paper
+  where the two differ (knots spanning the quotes, calendar order at fixed
+  K/F, linear extrapolation beyond the edge knots, a failed last solve
+  counted as a failure). Snapshots are never overwritten, and
   `data/manifest.csv` records each one with its SHA-256.
-- **Generated results stay out of git**, except the figure the note uses.
+- **Generated results stay out of git**, except the figures the note uses
+  (`docs/figures/note-*.pdf`).
 
 ## Style
 

@@ -21,10 +21,10 @@ With $x=K/F_T$, define the normalized call $c(T,x)=C(K,T)/(D_TF_T)$. Two familie
 
 Write $w(k)=T\sigma(k)^2$ with $k=\log x$. Then (GJ Lemma 2.2 and Section 2):
 
-- A slice satisfies the strike conditions if and only if
-    - $w>0$,
+- A slice with $w>0$ of class $C^2$ satisfies the strike conditions, with no mass at zero, if and only if
     - $g(k)\ge0$,
-    - $d_1(k)\to-\infty$ as $k\to\infty$, where
+    - $d_1(k)\to-\infty$ as $k\to\infty$ (calls vanish), and
+    - $d_2(k)\to+\infty$ as $k\to-\infty$ (no mass at zero), where
       $$g(k)=\Bigl(1-\frac{kw'}{2w}\Bigr)^2-\frac{w'^2}{4}\Bigl(\frac1w+\frac14\Bigr)+\frac{w''}{2}.$$
 - Black prices increase with $w$ at fixed $k$. So the maturity condition is equivalent to $w(k,T)$ being nondecreasing in $T$ at each fixed $k$ (GJ Lemma 2.1).
 
@@ -32,11 +32,11 @@ Write $w(k)=T\sigma(k)^2$ with $k=\log x$. Then (GJ Lemma 2.2 and Section 2):
 
 Each slice is $w_i(k)=a_i^2f_i(k/a_i)$, where:
 
-- $f_i$ is a natural cubic spline on a shared normalized grid $z_0<\dots<z_n$;
+- $f_i$ is a natural cubic spline on a shared normalized grid $z_{-p}<\dots<z_0=0<\dots<z_q$;
 - $f_i(0)=1$;
-- $f_i$ continues along its tangent lines outside $[z_0,z_n]$.
+- $f_i$ continues along its tangent lines outside $[z_{-p},z_q]$.
 
-Every binary64 parameter is read as an exact dyadic rational. The spline templates for a grid are solved once over the rationals. All later tests use Python integers. The certificate therefore concerns the mathematical spline that the stored floats define exactly.
+Every binary64 parameter is read as an exact dyadic rational. The basis functions of a grid are solved once over the rationals. All later tests use Python integers. The certificate therefore concerns the mathematical spline that the stored floats define exactly.
 
 ## Obligations
 
@@ -61,9 +61,9 @@ The weight $\alpha(t)$ does not depend on the strike. GJ Lemma 5.1 (§5.3) takes
 - A convex combination keeps every strike condition.
 - Obligation 4 gives $c(T_i,\cdot)\le c(T_{i+1},\cdot)$, so $c$ is nondecreasing in $t$.
 
-This is the interpolation argument of GJ Lemma 5.1. `Surface.iv` inverts the blended price by bisection between $w_i(k)$ and $w_{i+1}(k)$.
+This is the interpolation argument of GJ Lemma 5.1. `Surface.iv` inverts the blended price between $w_i(k)$ and $w_{i+1}(k)$, which bracket it, by Newton steps on the log price from the lower end, kept inside the bracket.
 
-**Refinement.** `refine` adds no obligation either: it builds a new `Surface` whose inserted slices are ordinary slices, so the constructor certifies them and their adjacent pairs like any fitted expiry, and the blend above then applies across the shorter sub-gaps.
+**Refinement.** `refine`, which `fit` calls by default, adds no obligation either: it builds a new `Surface` whose inserted slices are ordinary slices, so the constructor certifies them and their adjacent pairs like any fitted expiry, and the blend above then applies across the shorter sub-gaps. Inserted slices that fail are repaired in floating point and certified again; the repair, as for fitted slices, decides nothing.
 
 **Before the first expiry.** For $0<t<T_1$ the surface uses $w(t,k)=\lambda w_1(k)$ with $\lambda=t/T_1$.
 
@@ -81,10 +81,12 @@ This is the interpolation argument of GJ Lemma 5.1. `Surface.iv` inverts the ble
 
 `certify` returns `True` only when every obligation is proven.
 
-- `Violation`: the exact spline provably breaks a necessary condition. The exception carries a witness $k$.
+- `Violation`: the exact spline provably breaks a necessary condition. On a cell (obligations 1, 2 and 4) the exception's $k$ is a witness, where an end ordinate, a value of the polynomial, is negative; for reversed tail slopes it is $\pm\infty$. A failed wing (obligation 3: a breached Lee bound, a negative outward slope or a failing wing quadratic) is reported at the end knot where the wing starts; the conditions hold there and fail beyond it, so that $k$ is not a witness.
 - `Inconclusive`: subdivision stopped at depth 9 ($2^{-9}$ of a cell) without either a proof or a witness. This happens for example near a tangency, such as a density touching zero.
 
-Both exceptions subclass `Rejected`, and `Surface` refuses both. Invalid input raises plain `Rejected`.
+Both exceptions subclass `Rejected`, and `Surface` refuses both. The certificate is sound but not complete: a rejection is not a proof of arbitrage. Invalid input raises plain `Rejected`.
+
+Obligations 1–3 are proven per slice and obligation 4 per adjacent pair, each with that slice's or pair's own common denominators. Each proof is a function of the exact rationals that the stored floats denote, so proofs are cached on those floats: a slice or pair already proven is not proven again. Only proofs are cached; a failure raises every time, with the position of its slice in the current call.
 
 The numerical proposal in `repair.py` uses linearized cuts and a more conservative tail condition ($Q'(0)\ge0$). It never decides acceptance.
 

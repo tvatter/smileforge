@@ -2,7 +2,10 @@
 
 import numpy as np
 
-from smileforge import G8, Surface, controls, fit
+from smileforge import Surface, fit, parameter_names
+
+# The knots of the synthetic truth.
+TRUTH_GRID = (-3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25)
 
 
 def synthetic(kind="smooth", n=12, seed=17):
@@ -14,7 +17,7 @@ def synthetic(kind="smooth", n=12, seed=17):
   if kind == "event":
     # Common scale everywhere, a genuinely nonconvex variance smile.
     beta[:] = [-0.055, -0.65, -0.115, -0.145, 0.13, 0.12, 0.35]
-  truth = Surface(times, np.c_[atf * np.sqrt(times), beta])
+  truth = Surface(times, np.c_[atf * np.sqrt(times), beta], TRUTH_GRID)
   train, test = [], []
   for j, t in enumerate(times):
     a = truth.parameters[j][0]
@@ -35,9 +38,9 @@ def synthetic(kind="smooth", n=12, seed=17):
 
 if __name__ == "__main__":
   _, quotes, _ = synthetic()
-  result = fit(quotes, grid=G8, term_sd=0.15)
+  result = fit(quotes)
   s = result.surface
-  print("Per-expiry controls", controls(s.grid))
+  print("Per-expiry parameters", parameter_names(s.grid))
   print("Input IV RMSE in basis points", round(10000 * result.iv_rmse, 2))
   print("One-month IV at k = -0.10, 0 and 0.10", s.iv(1 / 12, [-0.1, 0.0, 0.1]))
   print("One-month normalized ATM call", s.call(1 / 12, 0.0))

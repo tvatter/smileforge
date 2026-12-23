@@ -11,6 +11,10 @@ from scipy.optimize import nnls
 
 from .surface import basis
 
+# Step budget of repair: projections that need more are left to the caller
+# (fit rejects, refine keeps the plain blend if the certificate fails).
+STEPS = 10
+
 
 @lru_cache(maxsize=32)
 def _system(grid):
@@ -173,16 +177,35 @@ def _cuts(grid, x, pad, history=None):
   return np.vstack(rows), np.concatenate(rhs)
 
 
-def repair(grid, raw, metric, iterations=10):
+def repair(grid, raw, metric, fixed=None):
   """Project onto local tangent halfspaces. A dual NNLS solve works on the
   selected rows. Regularize redundant rows and re-evaluate after each step.
+
+  `fixed` optionally marks slices that must not move. Their rows come back
+  unchanged; constraints that involve them and a free slice still apply,
+  and constraints on fixed slices alone are left out. It needs a
+  per-slice (three-dimensional) metric.
   """
   x = raw.copy()
   n, d = x.shape
+  free = None
+  if fixed is not None:
+    fixed = np.asarray(fixed, bool)
+    if fixed.shape != (n,) or metric.ndim != 3:
+      raise ValueError("Expected one flag per slice and a per-slice metric")
+    free = np.repeat(~fixed, d)
+  pad = 2e-7
   transform = None
   history = {}
-  for it in range(iterations):
-    cuts = _cuts(grid, x, 2e-7, history)
+  for it in range(STEPS):
+    cuts = _cuts(grid, x, pad, history)
+    if cuts is not None and free is not None:
+      # Rows are 4 * pad - gap, and a row is violated when gap < pad. Stop
+      # when no row that a free slice can move is violated.
+      A, h = cuts
+      A = A * free
+      keep = A.any(axis=1)
+      cuts = (A[keep], h[keep]) if (h[keep] > 3 * pad).any() else None
     if cuts is None:
       return x, it
     if transform is None and metric.ndim == 3:
@@ -211,4 +234,4 @@ def repair(grid, raw, metric, iterations=10):
     x += step / max(
       1.0, np.max(abs(step[:, 0])) / 0.2, np.max(abs(step[:, 1:])) / 0.7
     )
-  return x, iterations
+  return x, STEPS

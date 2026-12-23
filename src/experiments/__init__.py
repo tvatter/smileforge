@@ -1,11 +1,13 @@
 """Experiments around the smileforge package: data collection and benchmarks.
 
 - `experiments.collect`: collectors that freeze option snapshots (SPX from
-  yfinance, Deribit live and from OME quote caches).
+  yfinance and ThetaData, Deribit live and from OME quote caches).
 - `experiments.benchmark`: comparator adapters, splits, metrics, audit, timing
   and report (`python -m experiments.benchmark`).
 - `experiments.demo`, `experiments.replay`: a small synthetic market and the
   regression benchmark on the replay fixtures.
+- `experiments.note_figure`, `experiments.note_basis`: the figures of the
+  note (docs/figures/note-*.pdf).
 
 The smileforge package never imports anything from here. Snapshots and raw
 results live under DATA (`$SMILEFORGE_DATA`, default the repository's `data/`),

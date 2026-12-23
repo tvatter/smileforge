@@ -1,6 +1,8 @@
 """Audit tests: outcome classes, short end, float vs rational, round trips,
 priors."""
 
+import copy
+import pickle
 from fractions import Fraction as F
 
 import numpy as np
@@ -9,22 +11,22 @@ from scipy.optimize import brentq
 from scipy.special import ndtr
 
 from experiments.demo import synthetic
-from experiments.replay import DATA, bars, to_iv
+from experiments.replay import DATA, FIXTURE_GRID, bars, to_iv
 from smileforge import (
-  G8,
   Inconclusive,
   Rejected,
   Surface,
   Violation,
   certify,
+  coverage_grid,
   fit,
 )
-from smileforge.exact import _scan, _tail, templates
-from smileforge.surface import basis
+from smileforge.exact import _scan, _tail, basis_coefficients, clear_cache
+from smileforge.surface import _log_time_value, basis
 
 
 def replay(panel="b"):
-  return np.loadtxt(DATA / f"replay_controls_{panel}.csv", delimiter=",")
+  return np.loadtxt(DATA / f"replay_parameters_{panel}.csv", delimiter=",")
 
 
 def black(k, w):
@@ -63,19 +65,56 @@ def test_scan_three_outcomes():
 
 def test_fixture_failures_are_proven():
   with pytest.raises(Violation) as ctx:
-    certify(G8, replay("a"))
+    certify(FIXTURE_GRID, replay("a"))
   assert ctx.value.check == "tail order"
   with pytest.raises(Violation) as ctx:
-    certify(G8, replay("d"))
+    certify(FIXTURE_GRID, replay("d"))
   assert ctx.value.check == "butterfly"
   k = ctx.value.k
   row = replay("d")[ctx.value.slice]
-  assert density(G8, row, np.array([k]))[0] < 0
+  assert density(FIXTURE_GRID, row, np.array([k]))[0] < 0
+
+
+def test_outer_cells_are_checked():
+  # Each failure sits in an outer cell only: the last or first merged cell
+  # of a pair (calendar), the last cell of a slice (butterfly). Rows pass
+  # on their own, and the float spline confirms each witness.
+  def w(row, k):
+    a, *b = row
+    return a * a * (1 + basis(FIXTURE_GRID).at(np.array([k]) / a)[0] @ b)[0]
+
+  pairs = {
+    0.37575: [  # in [a_0 z_7, a_1 z_7] = [0.2655, 0.37575]
+      [0.118, -0.304, 0.132, 0.018, -0.096, -0.008, 0.116, 0.046],
+      [0.167, -0.485, 0.0, -0.046, -0.354, -0.219, 0.036, 0.08],
+    ],
+    -2.289: [  # in [a_1 z_0, a_0 z_0] = [-2.289, -1.323]
+      [0.378, 0.024, -0.001, 0.056, -0.011, -0.012, 0.099, 0.043],
+      [0.654, 0.024, -0.001, 0.073, -0.011, -0.526, 0.099, -0.106],
+    ],
+  }
+  for k, rows in pairs.items():
+    clear_cache()
+    for row in rows:
+      certify(FIXTURE_GRID, [row])
+    with pytest.raises(Violation) as ctx:
+      certify(FIXTURE_GRID, rows)
+    assert (ctx.value.check, ctx.value.slice) == ("calendar", 1)
+    assert ctx.value.k == pytest.approx(k, rel=0, abs=1e-12)
+    assert w(rows[1], k) < w(rows[0], k)
+  row = [0.852, 0, 0, 0, 0, 0, 0.75, 0.416]
+  with pytest.raises(Violation) as ctx:
+    certify(FIXTURE_GRID, [row])
+  # The last cell is [a z_6, a z_7] = [1.065, 1.917].
+  assert ctx.value.check == "butterfly"
+  assert "interval 6" in str(ctx.value)
+  assert ctx.value.k == pytest.approx(1.917, rel=0, abs=1e-12)
+  assert density(FIXTURE_GRID, row, np.array([1.917]))[0] < 0
 
 
 def test_invalid_input_is_neither():
   with pytest.raises(Rejected) as ctx:
-    certify(G8, [[-0.1] + [0] * 7])
+    certify(FIXTURE_GRID, [[-0.1] + [0] * 7])
   assert not isinstance(ctx.value, (Violation, Inconclusive))
 
 
@@ -87,13 +126,45 @@ def test_lee_boundary():
   # A steep call wing fails as an exact violation, never as inconclusive.
   row = [0.2] + [0] * 6 + [12.0]
   with pytest.raises(Violation):
-    certify(G8, [row])
+    certify(FIXTURE_GRID, [row])
 
 
 def test_surface_refuses_both():
   for rows in (replay("a"), replay("d")):
     with pytest.raises(Rejected):
-      Surface(range(1, len(rows) + 1), rows)
+      Surface(range(1, len(rows) + 1), rows, FIXTURE_GRID)
+
+
+def test_copies_are_certified_again(monkeypatch):
+  good = replay()
+  s = Surface(range(1, len(good) + 1), good, FIXTURE_GRID)
+  for twin in (pickle.loads(pickle.dumps(s)), copy.copy(s), copy.deepcopy(s)):
+    assert twin == s
+  # A pickle that carries rejected rows, by its constructor arguments or
+  # by its state, never yields a Surface.
+  bad = tuple(map(tuple, replay("a")))
+  times = tuple(range(1, len(bad) + 1))
+
+  class Forged:
+    def __reduce__(self):
+      return Surface, (times, bad, FIXTURE_GRID)
+
+  with pytest.raises(Rejected):
+    pickle.loads(pickle.dumps(Forged()))
+  blank = object.__new__(Surface)
+  with pytest.raises(Rejected):
+    blank.__setstate__((times, bad, FIXTURE_GRID))
+  calls = []
+  real = Surface.__init__
+
+  def spy(self, *a):
+    calls.append(1)
+    real(self, *a)
+
+  monkeypatch.setattr(Surface, "__init__", spy)
+  pickle.loads(pickle.dumps(s))
+  copy.copy(s)
+  assert len(calls) == 2
 
 
 # Short end
@@ -102,22 +173,22 @@ def test_linear_scaling_keeps_density():
   # lambda, so g >= 0 at lambda = 0 and 1 implies it on [0, 1].
   k = np.linspace(-1.5, 1.5, 3001)
   _, q, _ = synthetic("event")
-  for rows in (
-    replay("b"),
-    fit(to_iv(bars()), term_sd=0.15).surface.parameters,
-    fit(q).surface.parameters,
+  fits = [fit(to_iv(bars())).surface, fit(q).surface]
+  for grid, rows in (
+    (FIXTURE_GRID, replay("b")),
+    *((s.grid, s.parameters) for s in fits),
   ):
-    certify(G8, rows)
+    certify(grid, rows)
     for lam in (1e-4, 0.01, 0.3, 0.7, 1.0):
       a, *b = rows[0]
-      f, d, dd = basis(G8).at(k / a, second=True)
+      f, d, dd = basis(grid).at(k / a, second=True)
       w, w1, w2 = lam * a * a * (1 + f @ b), lam * a * (d @ b), lam * (dd @ b)
       g = (1 - k * w1 / (2 * w)) ** 2 - w1**2 / 4 * (1 / w + 1 / 4) + w2 / 2
       assert g.min() >= -1e-12
 
 
 def test_short_end_prices():
-  s = Surface(range(1, 12), replay("b"))
+  s = Surface(range(1, 12), replay("b"), FIXTURE_GRID)
   x = np.linspace(0.6, 1.6, 2001)
   prev = np.maximum(1 - x, 0)
   for t in np.linspace(0.01, 1.0, 25):
@@ -130,10 +201,10 @@ def test_short_end_prices():
 # Numerics
 def test_float_matches_rational_spline():
   rng = np.random.default_rng(3)
-  g, ticks, div, rows = templates(G8)
+  g, ticks, div, rows = basis_coefficients(FIXTURE_GRID)
   knots = [F(t, g) for t in ticks]
   for _ in range(20):
-    beta = rng.normal(size=len(G8) - 1)
+    beta = rng.normal(size=len(FIXTURE_GRID) - 1)
     for z in rng.uniform(-5, 4, 25):
       zf = F(float(z))
       j = min(
@@ -156,7 +227,7 @@ def test_float_matches_rational_spline():
       else:
         t = (zf - knots[j]) / h
         exact = ((coef[3] * t + coef[2]) * t + coef[1]) * t + coef[0]
-      approx = basis(G8).at(np.array([z]))[0][0] @ beta
+      approx = basis(FIXTURE_GRID).at(np.array([z]))[0][0] @ beta
       assert abs(approx - float(exact)) < 1e-13 * (1 + abs(float(exact)))
 
 
@@ -203,7 +274,7 @@ def test_times_next_to_an_expiry():
 
 def test_far_wings_stay_in_bounds():
   # Log-space time values keep far wings finite, positive and below bounds.
-  s = Surface((0.01,), [[0.01] + [0.0] * 7])
+  s = Surface((0.01,), [[0.01] + [0.0] * 7], FIXTURE_GRID)
   for k in (-5.0, -1.0, 1.0, 5.0):
     c = s.call(0.01, k)
     assert np.isfinite(c)
@@ -221,7 +292,6 @@ def test_start_and_prior_separate():
   cold = fit(q, term_sd=0.15).surface
   init = fit(q, start=r.surface, term_sd=0.15).surface
   assert init.parameters != both.parameters
-  assert certify(G8, init.parameters)
   assert cold.parameters == r.surface.parameters
   with pytest.raises(ValueError, match="not both"):
     fit(q, previous=r.surface, start=r.surface)
@@ -230,12 +300,130 @@ def test_start_and_prior_separate():
 def test_unsmoothed_event_keeps_calendar():
   _, q, _ = synthetic("event")
   n = len(np.unique(q[:, 0]))
-  ts = np.full((n - 1, len(G8) - 1), 0.15)
+  ts = np.full((n - 1, len(coverage_grid(q)) - 1), 0.15)
   ts[n // 2] = np.inf
-  s = fit(q, term_sd=ts).surface
-  assert certify(G8, s.parameters)
-  a = fit(q, term_sd=np.inf).surface
-  b = fit(q).surface
-  np.testing.assert_allclose(
-    np.array(a.parameters), np.array(b.parameters), atol=1e-9
+  # The fit is certified; the infinite entry frees the change in shape
+  # across the event gap only.
+  free, tied = (fit(q, term_sd=x, slices=0).surface for x in (ts, 0.15))
+  jump = [
+    abs(np.diff(np.array(s.parameters)[:, 1:], axis=0)).max(1)
+    for s in (free, tied)
+  ]
+  assert jump[0][n // 2] > 1.1 * jump[1][n // 2]
+  np.testing.assert_allclose(jump[0][:2], jump[1][:2], rtol=1e-3)
+  one = q[q[:, 0] == q[0, 0]]  # a single expiry: no gap to smooth
+  for bad in (None, 0.0, np.nan, [0.15, -1.0]):
+    for rows in (q, one):
+      with pytest.raises(ValueError, match="term scales"):
+        fit(rows, term_sd=bad)
+  # roughness_sd=inf turns the roughness prior off: the limit of large
+  # scales, and not the default.
+  _, smooth, _ = synthetic("smooth")
+  off, big, rough = (
+    np.array(fit(smooth, slices=0, roughness_sd=r).surface.parameters)
+    for r in (np.inf, 1e12, 3.0)
   )
+  np.testing.assert_allclose(off, big, rtol=0, atol=1e-12)
+  assert abs(off - rough).max() > 1e-5
+  for bad in (None, np.nan, 0.0, -1.0, [3.0]):
+    with pytest.raises(ValueError, match="roughness scale"):
+      fit(q, roughness_sd=bad)
+
+
+# Cached proofs
+def outcome(rows, grid=FIXTURE_GRID):
+  try:
+    return certify(grid, rows)
+  except Rejected as e:
+    return type(e).__name__, e.check, e.slice, e.k, str(e)
+
+
+def test_fixture_outcomes_pinned():
+  # Recorded with the certificate before per-slice denominators and caching
+  # (one common denominator for all rows): every attribute must match.
+  expected = {
+    "a": (
+      "Violation",
+      "tail order",
+      5,
+      float("inf"),
+      "Unordered tail slopes at pair 4, 5",
+    ),
+    "b": True,
+    "c": (
+      "Violation",
+      "butterfly",
+      0,
+      -0.1775331542098288,
+      "Butterfly condition on interval 0: violated on slice 0 near k=-0.177533",
+    ),
+    "d": (
+      "Violation",
+      "butterfly",
+      0,
+      -0.1775043797637917,
+      "Butterfly condition on interval 0: violated on slice 0 near k=-0.177504",
+    ),
+  }
+  for panel, want in expected.items():
+    clear_cache()
+    assert outcome(replay(panel)) == want
+    assert outcome(replay(panel)) == want  # with the cache warm
+
+
+def test_cached_failures_name_their_position():
+  # A failing row or pair reports the index where it sits in this call.
+  good, bad = replay("b")[0], replay("d")[0]
+  clear_cache()
+  certify(FIXTURE_GRID, [good])
+  _, check, i, k, text = outcome([good, bad])
+  assert (check, i) == ("butterfly", 1)
+  assert "on slice 1 near" in text
+  assert k == outcome([bad])[3]
+  a = replay("a")
+  _, check, i, _, text = outcome(a[2:])
+  assert (check, i, text) == (
+    "tail order",
+    3,
+    "Unordered tail slopes at pair 2, 3",
+  )
+
+
+def test_cached_and_fresh_agree():
+  _, q, _ = synthetic("event")
+  s = fit(q).surface  # refined by default
+  p = np.array(s.parameters)
+  tiny = p.copy()
+  tiny[::7, 3] += 1e-300  # huge per-row denominators
+  for rows in (p[::5], p[3:20], p[::-1], p, tiny, np.r_[p[:9], p[4:]]):
+    certify(s.grid, p)  # warm the cache with every row and pair of p
+    warm = outcome(rows, s.grid)
+    clear_cache()
+    assert outcome(rows, s.grid) == warm
+  assert outcome(tiny, s.grid) is True
+
+
+# Inversion between expiries
+def bisect_w(s, t, k):
+  """Reference: plain bisection of the blended log time value."""
+  lo, hi, tv = s._slice(t, k)
+  for _ in range(60):
+    mid = 0.5 * (lo + hi)
+    under = _log_time_value(k, mid) < tv
+    lo, hi = np.where(under, mid, lo), np.where(under, hi, mid)
+  return 0.5 * (lo + hi)
+
+
+def test_iv_between_expiries_matches_bisection():
+  _, q, _ = synthetic("event")
+  for s in (
+    fit(to_iv(bars()), term_sd=0.15, slices=0).surface,
+    fit(q, term_sd=0.15).surface,
+  ):
+    for i in range(len(s.times) - 1):
+      a = s.parameters[i][0]
+      k = a * np.linspace(-8.0, 6.0, 701)
+      for u in (1e-12, 1e-6, 0.01, 0.5, 0.99, 1 - 1e-6, 1 - 1e-12):
+        t = s.times[i] + u * (s.times[i + 1] - s.times[i])
+        ref = np.sqrt(bisect_w(s, t, k) / t)
+        np.testing.assert_allclose(s.iv(t, k), ref, rtol=3e-13, atol=0)

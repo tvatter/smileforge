@@ -18,8 +18,11 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from smileforge.exact import clear_cache
+
 from . import audit as audit_mod
 from . import splits as splits_mod
+from .models import plain
 from .prep import prepare, price_of
 
 MATURITY = [0, 7, 30, 90, 365, 1e9]
@@ -40,6 +43,14 @@ def _strata(prep_full):
     np.char.add(np.char.add(side.astype(str), "-"), region.astype(str)),
     mat,
   )
+
+
+def pillar_sigma(prep, fitted):
+  """ATM vol at each fitted expiry, for the audit's grid. A model may skip
+  expiries (the comparators need five training quotes), so its pillars can
+  be fewer than the expiries with a training quote."""
+  p = np.asarray(fitted.pillars, float)
+  return prep.sigma_star[np.abs(prep.T[:, None] - p[None, :]).argmin(axis=0)]
 
 
 def run_snapshot(market, models, snapshot_id, splits=None, do_audit=True):
@@ -71,15 +82,13 @@ def run_snapshot(market, models, snapshot_id, splits=None, do_audit=True):
         n_test=len(idx),
         prep_ms=prep_ms,
       )
+      clear_cache()  # no model reuses another's proofs
       t1 = time.perf_counter()
       try:
         fitted = model.fit(prep)
         rec["fit_ms"] = (time.perf_counter() - t1) * 1e3
         rec["ok"] = bool(fitted.ok)
-        rec["status"] = json.dumps(
-          {k: v for k, v in fitted.status.items() if k != "surface"},
-          default=str,
-        )
+        rec["status"] = json.dumps(plain(fitted.status), default=str)
       except Exception as exc:
         rec["fit_ms"] = (time.perf_counter() - t1) * 1e3
         rec["ok"], fitted = False, None
@@ -96,9 +105,7 @@ def run_snapshot(market, models, snapshot_id, splits=None, do_audit=True):
       if name == "full" and do_audit and rec["ok"]:
         t2 = time.perf_counter()
         try:
-          a = audit_mod.audit(
-            fitted, prep.sigma_star[np.isfinite(prep.sigma_star)]
-          )
+          a = audit_mod.audit(fitted, pillar_sigma(prep, fitted))
           for c in ("bounds", "slope", "convexity", "calendar"):
             rec[f"audit_{c}_n"] = a[c]["count"]
             rec[f"audit_{c}_worst"] = a[c]["worst"]

@@ -60,12 +60,13 @@ collect = [
   "yfinance>=0.2.50",
 ]
 # The comparison harness in src/experiments/benchmark. uv.lock pins the
-# environment the numbers in docs/benchmark.md were measured with.
+# environment the numbers in the note (docs/note) were measured with.
 bench = [
   { include-group = "collect" },
   "matplotlib>=3.8",
-  "cvxpy>=1.6",
-  "clarabel>=0.11",
+  # Exact pins: the solver stack CVI was measured with (its own lock).
+  "cvxpy==1.8.2",
+  "clarabel==0.11.1",
   "psutil>=5.9",
   "joblib>=1.3",
   "tabulate>=0.9",  # pandas.DataFrame.to_markdown in benchmark/report.py
@@ -168,4 +169,6 @@ exclude_also = ["if __name__ == .__main__.:"]
 [tool.codespell]
 # en-GB_to_en-US enforces American English; the rest catches ordinary typos.
 builtin = "clear,rare,en-GB_to_en-US"
-skip = "./private,./data/snapshots,./data/results,./build,./dist,./htmlcov,*/uv.lock,*.csv,*.json,*.png,*.parquet"
+skip = "./private,./data/snapshots,./data/results,./build,./dist,./htmlcov,*/uv.lock,*.csv,*.json,*.png,*.pdf,*.log,*.parquet"
+# URLs are not prose: a cited preprint has a British spelling in its host.
+ignore-regex = "https?://[^\\s}]+"

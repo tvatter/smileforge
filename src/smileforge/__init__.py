@@ -1,13 +1,17 @@
 """Certified normalized-variance splines for European options."""
 
-from .exact import G5, G8, Inconclusive, Rejected, Violation, certify, controls
-from .fit import Result, fit, project
+from .exact import (
+  Inconclusive,
+  Rejected,
+  Violation,
+  certify,
+  parameter_names,
+)
+from .fit import Result, coverage_grid, fit, project
 from .refine import Refined, refine
 from .surface import Surface
 
 __all__ = [
-  "G5",
-  "G8",
   "Inconclusive",
   "Refined",
   "Rejected",
@@ -15,8 +19,9 @@ __all__ = [
   "Surface",
   "Violation",
   "certify",
-  "controls",
+  "coverage_grid",
   "fit",
+  "parameter_names",
   "project",
   "refine",
 ]

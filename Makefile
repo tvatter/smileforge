@@ -43,4 +43,4 @@ note: ## Typeset the method note (latexmk, pdfLaTeX) into docs/note/
 clean: ## Remove build artifacts and caches
 	rm -rf build/ dist/ htmlcov/ .coverage coverage.xml .pytest_cache/ .ruff_cache/
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
-	cd docs/note && latexmk -C certified-surfaces.tex
+	cd docs/note && latexmk -C -bibtex certified-surfaces.tex

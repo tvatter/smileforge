@@ -1,22 +1,28 @@
-"""Latency on frozen inputs: same process, one thread, models interleaved.
+"""Single-core time from the quotes to a usable surface, models interleaved.
 
-Measured from common prepared observations to a usable surface, so each
-adapter's own preparation (slices, containers, z, vegas), solver construction,
-repairs and mandatory validation (smileforge's exact certificate in the Surface
-constructor) are inside the timer. The common prep (forwards, IVs) is timed
-separately, as is the external audit. Also:
-- first call: a fresh interpreter per (model, input), imports timed apart;
-- batched queries: 10,000 strikes at a pillar and between two pillars;
-- sequential updates (smileforge): cold, start-only, prior-only and both, on
-  successive noisy markets with fixed expiries, with truth errors so the
-  statistical effect of the prior is visible apart from the speed-up.
-Run the whole command pinned to one performance core, e.g. taskset -c 2.
+Measured from common prepared observations (forwards, IVs), so each
+adapter's own preparation (slices, containers, z, vegas), solver
+construction, repairs and mandatory validation are inside the timer; for
+smileforge, that is the fit, the inserted slices and the exact certificate
+of the published surface. The common preparation is timed apart, and so is
+certifying the published surface alone, from an empty proof cache. Each
+smileforge fit is also split (stopwatch) into the fit of the expiries
+(fit_ms), building the inserted slices (slices_ms), every repair, of the
+fitted slices and of each gap's inserted slices (repair_ms), and every
+exact certificate, refine's per-gap re-checks included (certify_ms); the
+four add up to the fit's time.
+
+Inputs: three synthetic markets and two BTC test days, `reps` fits of each
+model; the SPX test days spx-test[::18] (seven days of 52 to 56 expiries),
+`spx_reps` fits. One warm-up fit per model and input comes first. Run the
+whole command pinned to one core, e.g. taskset -c 2.
 """
 
+import contextlib
 import json
+import os
 import platform
 import random
-import subprocess
 import sys
 import time
 from pathlib import Path
@@ -24,27 +30,75 @@ from typing import Any
 
 import numpy as np
 
-from .models import Smileforge, build_models
-from .prep import build_market, prepare
+from smileforge.exact import certify, clear_cache
 
-INPUTS = [
+from .. import DATA
+from .models import default_models
+from .prep import prepare
+
+SMALL = [
   "syn/smooth/base/0",
   "syn/event/base/0",
   "syn/skew/sparse/0",
   "snapshots/btc/BTC_ome-cache_20250701T120000Z.parquet",
-  "snapshots/eth/ETH_ome-cache_20250901T120000Z.parquet",
   "snapshots/btc/BTC_ome-cache_20251103T120000Z.parquet",
 ]
 
 
-def _inputs(root):
-  from .__main__ import load
+def inputs():
+  """(key, repetitions) of every input whose snapshot is present."""
+  from .__main__ import keys
 
-  keys = list(INPUTS)
-  spx = sorted((root / "snapshots" / "spx").glob("*yfinance*"))
-  if spx:
-    keys.append(str(spx[0].relative_to(root)))
-  return [k for k in keys if k.startswith("syn/") or (root / k).exists()], load
+  spx = keys("spx-test")[::18]
+  out = [(k, "reps") for k in SMALL] + [(k, "spx_reps") for k in spx]
+  return [(k, r) for k, r in out if k.startswith("syn/") or (DATA / k).exists()]
+
+
+@contextlib.contextmanager
+def stopwatch():
+  """Exclusive time (ms) and calls of smileforge's repair, refine and exact
+  certificate, every call counted. Every Surface certifies through
+  smileforge.surface.certify, every repair is smileforge.repair.repair as
+  fit and refine call it, and the adapter calls smileforge.refine: those
+  names are wrapped while the block runs; the method is unchanged."""
+  import smileforge
+
+  mods = {
+    m: sys.modules[f"smileforge.{m}"] for m in ("surface", "fit", "refine")
+  }
+  wrap = [
+    (vars(mods["surface"]), "certify", "certify"),
+    (vars(mods["fit"]), "repair", "repair"),
+    (vars(mods["refine"]), "repair", "repair"),
+    (vars(smileforge), "refine", "refine"),
+  ]
+  ms = dict.fromkeys(("certify", "repair", "refine"), 0.0)
+  calls = dict.fromkeys(ms, 0)
+  stack = []  # [label, start, time in nested wrapped calls]
+
+  def timed(label, real):
+    def call(*a, **kw):
+      stack.append([label, time.perf_counter(), 0.0])
+      try:
+        return real(*a, **kw)
+      finally:
+        _, t0, inner = stack.pop()
+        spent = 1e3 * (time.perf_counter() - t0)
+        ms[label] += spent - inner
+        calls[label] += 1
+        if stack:
+          stack[-1][2] += spent
+
+    return call
+
+  saved = [(ns, name, ns[name]) for ns, name, _ in wrap]
+  for ns, name, label in wrap:
+    ns[name] = timed(label, ns[name])
+  try:
+    yield ms, calls
+  finally:
+    for ns, name, real in saved:
+      ns[name] = real
 
 
 def cpu_info():
@@ -65,8 +119,6 @@ def cpu_info():
     )
   except Exception:
     pass
-  import os
-
   info["affinity"] = sorted(os.sched_getaffinity(0))
   import numpy
   import scipy
@@ -75,190 +127,79 @@ def cpu_info():
   return info
 
 
-def first_call(key, model):
-  code = (
-    "import time;t=time.perf_counter();"
-    "import experiments.benchmark.models as M, "
-    "experiments.benchmark.__main__ as B;"
-    "from experiments.benchmark.prep import prepare;import numpy as np;"
-    f"m=[x for x in M.build_models('{model}')][0];mk=B.load('{key}');"
-    "p=prepare(mk,np.ones(len(mk.groups),bool));t1=time.perf_counter();m.fit(p);"
-    "t2=time.perf_counter();print(1e3*(t1-t),1e3*(t2-t1))"
-  )
-  out = subprocess.run(
-    [sys.executable, "-W", "ignore", "-c", code], capture_output=True, text=True
-  )
-  a, b = map(float, out.stdout.split()[-2:])
-  return dict(import_and_prep_ms=a, first_fit_ms=b)
+def main(out, reps=15, spx_reps=3, keys=None, tag="timing"):
+  """Time every default model on every input (or on keys, as
+  (key, "reps" | "spx_reps") pairs) and write OUT/TAG.json."""
+  from .__main__ import load
 
-
-def main(out, reps=15, models=None, match=None, tag="timing"):
-  """Full run by default. With models (a build_models spec) and match (a
-  substring of the input key), an extra run saved as TAG.json; the report
-  adds its rows for models the main run lacks."""
-  root = Path(out).parent
-  keys, load = _inputs(root)
-  keys = [k for k in keys if match is None or match in k]
-  extra = models is not None
-  models = (
-    build_models("default") + build_models("refined")
-    if models is None
-    else build_models(models)
-  )
-  rows, audits, queries, firsts, certs = [], [], [], [], []
+  n = dict(reps=reps, spx_reps=spx_reps)
+  models = default_models()
+  fits, certs = [], []
   rng = random.Random(0)
-  for key in keys:
+  for key, r in inputs() if keys is None else keys:
     market = load(key)
     t0 = time.perf_counter()
     prep = prepare(market, np.ones(len(market.groups), bool))
     prep_ms = 1e3 * (time.perf_counter() - t0)
-    fitted = {}
+    warm = {}
     for m in models:  # warm-up: libraries and caches
       try:
-        fitted[m.name] = m.fit(prep)
+        warm[m.name] = m.fit(prep)
       except Exception as exc:
-        fitted[m.name] = exc
-    for r in range(reps):
+        warm[m.name] = exc
+    for rep in range(n[r]):
       order = models[:]
       rng.shuffle(order)
       for m in order:
-        t1 = time.perf_counter()
-        try:
-          m.fit(prep)
-          ok = True
-        except Exception:
-          ok = False
-        rows.append(
-          dict(
-            input=key,
-            model=m.name,
-            rep=r,
-            ok=ok,
-            prep_ms=prep_ms,
-            ms=1e3 * (time.perf_counter() - t1),
-            targets=len(prep.t),
-            expiries=int(np.isfinite(prep.sigma_star).sum()),
-          )
-        )
-    from .audit import audit
-
-    for name, f in fitted.items():
-      if isinstance(f, Exception) or not f.ok:
-        continue
-      t1 = time.perf_counter()
-      audit(f, prep.sigma_star[np.isfinite(prep.sigma_star)])
-      audits.append(
-        dict(input=key, model=name, audit_ms=1e3 * (time.perf_counter() - t1))
-      )
-      p = f.pillars
-      k = (
-        np.linspace(-0.5, 0.5, 10000)
-        * np.nanmax(prep.sigma_star * np.sqrt(prep.T))
-        * 4
-      )
-      for where, T in (
-        ("pillar", p[len(p) // 2]),
-        ("between", (p[len(p) // 2 - 1] + p[len(p) // 2]) / 2),
-      ):
-        ts = []
-        for _ in range(5):
+        clear_cache()  # time every certificate from scratch
+        with stopwatch() as (spent, calls):
           t1 = time.perf_counter()
-          f.iv(T, k)
-          ts.append(1e3 * (time.perf_counter() - t1))
-        queries.append(
-          dict(
-            input=key,
-            model=name,
-            where=where,
-            n=len(k),
-            ms=float(np.median(ts)),
-          )
+          try:
+            ok = bool(m.fit(prep).ok)
+          except Exception:
+            ok = False
+          ms = 1e3 * (time.perf_counter() - t1)
+        row = dict(
+          input=key,
+          model=m.name,
+          rep=rep,
+          ok=ok,
+          prep_ms=prep_ms,
+          ms=ms,
+          expiries=int(np.isfinite(prep.sigma_star).sum()),
         )
-    for name, f in fitted.items():  # certificate share of the smileforge fit
-      if isinstance(f, Exception) or not name.startswith("smileforge"):
-        continue
-      from smileforge.exact import certify
-
-      sf = f.status["surface"]
+        if m.name == "smileforge":
+          # fit_ms: the rest, the fit of the expiries in the adapter (its
+          # selection of training rows included, the common prep not);
+          # slices_ms: refine's own work, building the inserted slices.
+          row.update(
+            fit_ms=ms - sum(spent.values()),
+            slices_ms=spent["refine"],
+            repair_ms=spent["repair"],
+            certify_ms=spent["certify"],
+            repair_calls=calls["repair"],
+            certify_calls=calls["certify"],
+          )
+        fits.append(row)
+    f = warm.get("smileforge")
+    if f is not None and not isinstance(f, Exception):
+      q = f.status["published"]
       ts = []
-      for _ in range(reps):
+      for _ in range(n[r]):
+        clear_cache()
         t1 = time.perf_counter()
-        certify(sf.grid, sf.parameters)
+        certify(q.grid, q.parameters)
         ts.append(1e3 * (time.perf_counter() - t1))
       certs.append(
         dict(
           input=key,
-          model=name,
+          model="smileforge",
           certify_ms=float(np.median(ts)),
-          expiries=len(sf.times),
+          slices=len(q.times),
+          expiries=len(f.pillars),
         )
       )
-    if not extra and (key == keys[0] or "BTC_ome-cache_20250701" in key):
-      for m in models:
-        try:
-          firsts.append(
-            dict(input=key, model=m.name, **first_call(key, m.name))
-          )
-        except Exception as exc:
-          firsts.append(dict(input=key, model=m.name, error=repr(exc)[:200]))
     print(f"timed {key}", flush=True)
-  seq = [] if extra else sequential()
-  res = dict(
-    cpu=cpu_info(),
-    fits=rows,
-    audits=audits,
-    queries=queries,
-    first=firsts,
-    certify=certs,
-    sequential=seq,
-  )
+  res = dict(cpu=cpu_info(), fits=fits, certify=certs)
   (Path(out) / f"{tag}.json").write_text(json.dumps(res, default=float))
-
-
-def sequential(n=12, reps=3):
-  """Successive noisy markets with fixed expiries; smileforge warm-start
-  variants."""
-  from .synthetic import market
-
-  rows = []
-  variants = ("cold", "start", "prior", "previous")
-  for v in variants:
-    prev = None
-    for i in range(n):
-      df, truth = market("smooth", "base", seed=100 + i)
-      mk = build_market(df, truth=truth)
-      prep = prepare(mk, np.ones(len(mk.groups), bool))
-      kw = (
-        {}
-        if prev is None or v == "cold"
-        else {
-          "start": dict(start=prev),
-          "prior": dict(prior_center=prev),
-          "previous": dict(previous=prev),
-        }[v]
-      )
-      ts = []
-      for _ in range(reps):
-        t1 = time.perf_counter()
-        f = Smileforge().fit(prep, **kw)
-        ts.append(1e3 * (time.perf_counter() - t1))
-      s = f.status["surface"]
-      t = prep.t
-      err = np.concatenate(
-        [
-          f.iv(prep.T[e], g.k.to_numpy()) - truth.iv(prep.T[e], g.k.to_numpy())
-          for e, g in t.groupby("e")
-        ]
-      )
-      rows.append(
-        dict(
-          variant=v,
-          step=i,
-          ms=float(np.median(ts)),
-          steps=f.status["steps"],
-          repairs=f.status["repairs"],
-          truth_rmse_bp=1e4 * float(np.sqrt(np.mean(err**2))),
-        )
-      )
-      prev = s
-  return rows
+  return res
