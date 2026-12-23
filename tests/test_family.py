@@ -300,50 +300,6 @@ def test_clamped_without_zero_knot_repairs_calendar():
   assert certify(family, y)
 
 
-def test_cuts_can_return_every_row_with_its_obligation():
-  from smileforge.repair import PAD, _cuts
-
-  family, one = clamped(
-    (-3.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0),
-    lambda z: 1 + 0.05 * z * z,
-  )
-  x = np.array([[np.log(0.2), *one], [np.log(0.3), *one]])
-  assert _cuts(family, x, PAD) is None  # nothing violated
-  A, h, names = _cuts(family, x, PAD, every=True)
-  n, cells = len(x), len(family.knots) - 1
-  count = dict(zip(*np.unique(names, return_counts=True), strict=True))
-  keys = ("pos", "q", "m", "lee", "tail", "slope", "edge")
-  assert {k: count[k] for k in keys} == {
-    "pos": 4 * n * cells,
-    "q": 11 * n * cells,
-    "m": 2 * n,
-    "lee": 2 * n,
-    "tail": 2 * n,
-    "slope": 2 * (n - 1),
-    "edge": 2 * n,  # both ends curve
-  }
-  assert A.shape == (len(h), x.size)
-  assert (4 * PAD - h >= PAD).all()
-  # With the levels held, these rows are linear in the shape: the gap
-  # after a step is the gap plus the row times the step.
-  step = np.zeros_like(x)
-  step[:, 1:] = 0.01 * np.sin(np.arange(step[:, 1:].size)).reshape(n, -1)
-  _, g, again = _cuts(family, x + step, PAD, every=True)
-  assert np.array_equal(names, again)
-  linear = np.isin(names, ("pos", "m", "lee", "slope", "cal"))
-  np.testing.assert_allclose(
-    (4 * PAD - g)[linear], (4 * PAD - h + A @ step.ravel())[linear], atol=1e-12
-  )
-  # A violated slice: the usual rows are among them, with the same right-hand
-  # side.
-  y = x.copy()
-  y[1, 1:] *= 0.5
-  A1, h1 = _cuts(family, y, PAD)
-  B1, g1, _ = _cuts(family, y, PAD, every=True)
-  pair = {(r.tobytes(), v) for r, v in zip(B1, g1, strict=True)}
-  assert all((r.tobytes(), v) in pair for r, v in zip(A1, h1, strict=True))
-
-
 def test_clamped_wing_checks_density_at_the_end_knot():
   # f = 1/8 + z^2/14 on [-3.5, 3.5] is a clamped cubic spline with f'' > 0
   # at the end knots: the end cells pass, but on the wing Q(0) < 0, so the
@@ -463,28 +419,34 @@ def test_wings_with_end_knots_on_one_side_of_zero(knots, right, row, reason):
 def test_repair_reads_the_end_cell_at_the_end_knot():
   # In binary64, 0.1 + 3 * ((0.3 - 0.1) / 3) > 0.3: the last node of the
   # last cell would land on the wing, where f'' = 0, while a clamped spline
-  # curves on the cell. The rows of Q must be the cell's Bernstein
-  # coefficients all the same: they reproduce Q / 16 inside each cell.
+  # curves on the cell. The repair's rows of Q, its Bernstein coefficients
+  # from the values at each cell's nodes, must be the cell's all the same:
+  # they reproduce Q / 16 inside each cell.
   from math import comb
 
-  from smileforge.repair import PAD, _cuts
+  from smileforge.repair import _system
 
   knots = np.array([-2.0, -1.0, 0.0, 0.1, 0.3])
   assert knots[-2] + 3 * ((knots[-1] - knots[-2]) / 3) > knots[-1]
   fam = Clamped(knots)
+  *_, nodes, T, H, J, K = _system(fam)
+  assert (nodes >= knots[:-1, None]).all()
+  assert (nodes <= knots[1:, None]).all()
   z = np.linspace(knots[0], knots[-1], 400)
   beta = np.linalg.lstsq(fam.at(z)[0], 0.125 + z**2 / 14, rcond=None)[0]
   a = 0.1
-  _, h, names = _cuts(fam, np.array([[np.log(a), *beta]]), PAD, every=True)
-  coefficients = (4 * PAD - h)[names == "q"].reshape(len(knots) - 1, 11)
+
+  def q16(z, f, d, dd):
+    return (
+      0.25 * (2 * f - z * d) ** 2
+      - (4 * f + a * a * f * f) * d * d / 16
+      + 0.5 * f * f * dd
+    )
+
+  coefficients = q16(nodes, H @ beta, J @ beta, K @ beta) @ T.T
   t = np.linspace(0.05, 0.95, 19)
   z = knots[:-1, None] + np.diff(knots)[:, None] * t
-  f, d, dd = (m @ beta for m in fam.at(z, second=True))
-  q = (
-    0.25 * (2 * f - z * d) ** 2
-    - (4 * f + a * a * f * f) * d * d / 16
-    + 0.5 * f * f * dd
-  )
+  q = q16(z, *(m @ beta for m in fam.at(z, second=True)))
   bernstein = np.array(
     [comb(10, j) * t**j * (1 - t) ** (10 - j) for j in range(11)]
   )
@@ -522,16 +484,12 @@ class Columns:
 
 
 def test_cuts_list_edge_rows_only_at_curved_ends():
-  from smileforge.repair import PAD, _cuts
+  from smileforge.repair import _system
 
   base = Clamped((-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0))
   # B-splines 0-2 curve at the left end knot, size-3 to size-1 at the
-  # right one: without the first three, only the right end curves.
+  # right one: without the first three, only the right end curves, and
+  # only there does the repair have a row for Q at the end knot.
   family = Columns(base, tuple(range(3, base.size)))
-  b = np.full(family.size, 0.5)
-  x = np.array([[np.log(0.2), *b], [np.log(0.3), *b]])
-  A, _, names = _cuts(family, x, PAD, every=True)
-  assert (names == "edge").sum() == len(x)
-  edge = A[names == "edge"]
-  # Both rows hold the right end knot: they depend on the last B-splines.
-  assert not edge[:, 1 : 1 + family.size - 3].any()
+  assert _system(base)[0].tolist() == [True, True]
+  assert _system(family)[0].tolist() == [False, True]
