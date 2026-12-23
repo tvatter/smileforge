@@ -950,13 +950,12 @@ surfaces, on all 126 SPX ones and on 12 of the 60 synthetic ones, each by
 a small amount: at most $9\times10^{-6}$ on BTC and $9\times10^{-5}$ on
 SPX, in negative mass or in normalized call price, with a largest negative
 mass of $3\times10^{-4}$ on synthetic markets. These violations sit
-between the constrained points: every convexity violation inside the knots
-and away from the money, and the largest calendar violation inside the
-knots of both expiries on most surfaces. Beyond the end knots, where the
-variance of CVI is affine like an LSCW wing, no convexity check fails at
-the expiries, and the conditions of \cref{lem:wing} hold on every wing of
-a fit whose passes have converged. The repository's benchmark notes give
-the details.
+between the constrained points: at the expiries, every convexity violation
+lies inside the knots and away from the money, and the largest calendar
+violation of most surfaces lies inside the knots of both expiries. Beyond
+the end knots, the variance of CVI is affine like an LSCW wing, and the
+conditions of \cref{lem:wing} hold on every wing of a fit whose passes
+have converged. The repository's benchmark notes give the details.
 
 \section{Conclusion}
 
