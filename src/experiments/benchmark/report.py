@@ -46,7 +46,6 @@ DATASETS = ("synthetic", "btc-test", "spx-test")
 BASE = "smileforge"
 ORDER = ["smileforge", "smileforge-r0", "CVI"]
 ORDER += ["CVI-r64", "CVI+layer"]  # cvi_layer.py
-ORDER += ["CVI-bern"]  # cvi_bern.py
 DESIGNS = ["strike_block", "wing", "expiry"]
 CHECKS = ["bounds", "slope", "convexity", "calendar"]
 BOOT, SEED = 2000, 0
@@ -263,10 +262,9 @@ def certification(f):
   """Per model, over all its fits: failures and the median fit time of the
   run (fit_ms, under the run's parallel load, not one core); for the
   models that certify, also whether the slices as fitted certify
-  (certified_first: CVI+layer's cvi_check is "", CVI-bern's certified;
-  smileforge repairs before any check), the fits whose fitted slices the
-  repair moves (repaired: a repair step for smileforge and CVI+layer,
-  CVI-bern's fallback repair), the check that rejects the slices as fitted
+  (certified_first: CVI+layer's cvi_check is ""; smileforge repairs
+  before any check), the fits whose fitted slices the repair moves
+  (repaired: a repair step), the check that rejects the slices as fitted
   (rejected_*), the gaps whose inserted slices needed a repair
   (gaps_repaired), and the medians of the time split recorded in the
   status (f_ms: fit and inserted slices; r_ms: repairs; c_ms: exact
@@ -287,10 +285,6 @@ def certification(f):
         st = st.assign(
           f_ms=st.cvi_ms + st.slices_ms, r_ms=st.repair_ms, c_ms=st.certify_ms
         )
-    elif "certified" in st:  # CVI-bern
-      first = st.check.dropna() if "check" in st else pd.Series([], dtype=str)
-      r["certified_first"] = int(st.certified.eq(True).sum())
-      r["repaired"] = int(st.certified.eq(False).sum())
     elif "repairs" in st:  # smileforge
       first = pd.Series([], dtype=str)
       r["repaired"] = int(st.repairs.fillna(0).gt(0).sum())

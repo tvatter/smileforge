@@ -21,7 +21,7 @@ the paper reports Clarabel's 0.15 s. `calibrate` solves the same problem:
   (fewer nonzeros than quotes);
 - the program without C7 and C8 compiled once per fit, with no
   Parameters; each pass appends C7 and C8 as rows and calls Clarabel
-  directly (cvi_bern.Program);
+  directly (Program);
 - the basis's derivative matrices in one vectorized SciPy call, equal bit
   for bit to the solver's loop over basis functions.
 
@@ -37,6 +37,7 @@ from __future__ import annotations
 import contextlib
 import time
 from dataclasses import dataclass
+from importlib import import_module
 from typing import Any
 
 import cvxpy as cp
@@ -144,6 +145,61 @@ class FastBuilder(Builder):
     return []
 
 
+class Program:
+  """CVI's program compiled once (cvxpy to Clarabel's standard form); each
+  pass appends rows R w >= h on the expiries' weights and solves it with
+  Clarabel directly."""
+
+  def __init__(self, builder):
+    import scipy.sparse as sp
+
+    data, _, inverse = builder.problem.get_problem_data(cp.CLARABEL)
+    dims = data["dims"]
+    if dims.soc or dims.psd or dims.exp or dims.p3d:
+      raise ValueError("Expected a quadratic program")
+    # Offsets of the variables in the solver's vector: the last reduction
+    # that records them (matrix stuffing).
+    offsets = [i.var_offsets for i in inverse if hasattr(i, "var_offsets")][-1]
+    size = builder.basis.n_basis
+    self.columns = np.concatenate(
+      [offsets[builder.w[T].id] + np.arange(size) for T in builder.expiries]
+    )
+    self.P = sp.triu(data["P"]).tocsc()
+    self.q, self.A, self.b = data["c"], data["A"], data["b"]
+    self.zero, self.nonneg = dims.zero, dims.nonneg
+    self.offset = float(inverse[-1]["offset"])  # objective's constant
+    self.last: Any = None  # Clarabel's last solution
+    self.n, self.size = len(builder.expiries), size
+
+  def solve(self, rows):
+    """(status, the weights as an n x size array, or None)."""
+    import scipy.sparse as sp
+
+    # A compiled extension whose package hides its members from ty.
+    clarabel: Any = import_module("clarabel")
+
+    R, h = rows
+    R = sp.csr_array(R)
+    full = sp.csr_array(
+      (R.data, self.columns[R.indices], R.indptr),
+      shape=(R.shape[0], self.A.shape[1]),
+    )
+    A = sp.vstack([self.A, -full]).tocsc()
+    b, nonneg = np.r_[self.b, -h], self.nonneg + len(h)
+    cones = []
+    if self.zero:
+      cones.append(clarabel.ZeroConeT(self.zero))
+    cones.append(clarabel.NonnegativeConeT(nonneg))
+    settings = clarabel.DefaultSettings()
+    settings.verbose = False
+    sol = clarabel.DefaultSolver(self.P, self.q, A, b, cones, settings).solve()
+    self.last = sol
+    status = str(sol.status)
+    if status not in ("Solved", "AlmostSolved"):
+      return status, None
+    return status, np.asarray(sol.x)[self.columns].reshape(self.n, self.size)
+
+
 def rows(builder):
   """C7 and C8 at the builder's current Parameter values, as R w >= h over
   the expiries' weights in order."""
@@ -168,13 +224,11 @@ def calibrate(slices, config):
   every pass; passes."""
   from cvi.solver import _relative_weight_change, check_butterfly_violations
 
-  from .cvi_bern import Program
-
   t0 = time.perf_counter()
   basis = Basis(config.knots)
   builder = FastBuilder(basis, slices, config)
   t1 = time.perf_counter()
-  program = Program(builder, np.ones(len(builder.expiries)))
+  program = Program(builder)
   status: dict[str, Any] = dict(
     converged=False,
     build_ms=1e3 * (t1 - t0),

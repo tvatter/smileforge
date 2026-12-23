@@ -368,142 +368,6 @@ def test_cvi_fit_is_the_pinned_solver_fit():
     np.testing.assert_allclose(fa.iv(T, k), fb.iv(T, k), atol=1e-6)
 
 
-def test_cvi_bern_certifies_cvi_program_with_smileforge_rows():
-  import cvxpy as cp
-  from cvi.types import CVIConfig
-
-  from experiments.benchmark.cvi_bern import (
-    LINEAR,
-    Basis,
-    CVIBern,
-    Program,
-    _builder,
-    dyadic,
-  )
-  from smileforge import Clamped, certify
-
-  mk = build_market(market("skew", "outliers", seed=0)[0])
-  prep = prepare(mk, np.ones(len(mk.groups), bool))
-  m = CVIBern()
-  raw = m.knots_for(prep)
-  knots = dyadic(raw)
-  assert 0.0 in knots
-  assert np.array_equal(knots * 64, np.round(knots * 64))
-  assert np.abs(knots - raw).max() <= 1 / 128
-  # The compiled program, solved directly, is CVI's program (with C1 only
-  # among its constraints) as cvxpy solves it.
-  sl = m.slices(prep, raw)
-  sig = np.array([s.sigma_star for s in sl])
-  b = _builder(Basis(Clamped(knots)), sl, CVIConfig(knots=knots))
-  status, theta = Program(b, sig).solve()
-  assert status == "Solved"
-  b.problem.solve(solver=cp.CLARABEL)
-  w = np.array([b.w[T].value for T in b.expiries])
-  np.testing.assert_allclose(theta * sig[:, None] ** 2, w, atol=1e-9)
-
-  f = m.fit(prep)
-  assert f.ok
-  st = f.status
-  s, q = st["surface"], st["published"]
-  assert s.family == Clamped(knots)
-  # Two passes, the paper's: here the butterfly needs one repair.
-  assert st["passes"] == 2
-  assert st["certified"] or st["repair_steps"] > 0
-  assert all(st[c] > 0 for c in ("cvi_total_ms", "compile_ms", "solve_ms"))
-  assert st["rows"].keys() == {
-    "cal",
-    "edge",
-    "lee",
-    "m",
-    "pos",
-    "q",
-    "slope",
-    "tail",
-  }
-  # The level is CVI's a = sigma* sqrt(T), held.
-  p = np.array([x.T for x in sl])
-  np.testing.assert_array_equal(np.array(s.parameters)[:, 0], sig * np.sqrt(p))
-  assert set(s.times) <= set(q.times)
-  assert len(q.times) - len(s.times) == 4 * (len(p) - 1 - st["refine_rejected"])
-  assert certify(q.family, q.parameters)
-  k = np.linspace(-0.3, 0.3, 7)
-  np.testing.assert_array_equal(f.iv(p[2], k), s.iv(p[2], k))
-  assert np.isfinite(f.iv(0.5 * (p[2] + p[3]), k)).all()
-  # The first pass alone leaves the butterfly to one repair, levels held.
-  g = CVIBern(max_iter=1).fit(prep)
-  assert g.ok
-  assert g.status["passes"] == 1
-  assert set(LINEAR) == set(g.status["rows"])
-  assert not g.status["certified"]
-  assert g.status["check"] == "butterfly"
-  assert g.status["repair_steps"] > 0
-  assert (
-    np.array(g.status["surface"].parameters)[:, 0].tobytes()
-    == (sig * np.sqrt(p)).tobytes()
-  )
-  assert all(g.status[c] >= 0 for c in ("f_ms", "r_ms", "c_ms"))
-
-
-def test_cvi_bern_repair_metric_is_the_cvi_objective_hessian():
-  from experiments.benchmark.cvi_bern import Basis, CVIBern, dyadic
-  from experiments.benchmark.cvi_layer import metric
-  from smileforge import Clamped
-
-  mk = build_market(market("skew", "outliers", seed=0)[0])
-  prep = prepare(mk, np.ones(len(mk.groups), bool))
-  m = CVIBern()
-  raw = m.knots_for(prep)
-  family = Clamped(dyadic(raw))
-  sl = sorted(m.slices(prep, raw), key=lambda s: s.T)
-  rng = np.random.default_rng(0)
-  theta = 1 + 0.1 * rng.normal(size=(len(sl), family.size))
-  M = m.metric(family, sl, theta)
-  assert np.all(np.linalg.eigvalsh(M) > 0)
-  assert (M[:, 0] == np.eye(1 + family.size)[0]).all()
-  # The Hessian block is cvi_layer's, ridges aside.
-  basis = Basis(family)
-  w = {s.T: t * s.sigma_star**2 for s, t in zip(sl, theta)}
-  L = metric(basis, sl, w, m.lambda_reg)[:, 1:, 1:]
-  H, G = M[:, 1:, 1:], L
-  for j in range(len(sl)):
-    eye = np.eye(family.size)
-    h = H[j] - (H[j] - G[j]).trace() / family.size * eye
-    np.testing.assert_allclose(
-      h, G[j], rtol=1e-9, atol=1e-9 * np.abs(G[j]).max()
-    )
-  # And it is the second derivative of CVI's objective in theta (the
-  # roughness by its quadratic counterpart), along random directions.
-  for j, s in enumerate(sl):
-    vs = s.sigma_star**2
-    B2 = basis.design_matrix(basis.knots, deriv=2)
-    D = np.diff(B2, axis=0) / vs
-
-    def f(t, s=s, vs=vs, D=D):
-      x = vs * t
-      both = s.has_bid & s.has_ask
-      p = 1 / np.maximum(s.v_ask[both] - s.v_bid[both], 1e-10) ** 2
-      r = basis.design_matrix(s.z[both]) @ x - s.v_mid[both]
-      out, q = p @ r**2 / both.sum(), p.sum()
-      for only, v, vega, sign in (
-        (s.has_ask & ~s.has_bid, s.v_ask, s.vega_ask, 1),
-        (s.has_bid & ~s.has_ask, s.v_bid, s.vega_bid, -1),
-      ):
-        if only.any():
-          e = np.maximum(
-            sign * (basis.design_matrix(s.z[only]) @ x - v[only]), 0
-          )
-          wt = q * vega[only] / (vega[only].sum() + 1e-20)
-          out += wt @ e**2 / only.sum()
-      return out + m.lambda_reg * np.sum((D @ x) ** 2)
-
-    for d in rng.normal(size=(3, family.size)):
-      eps = 1e-4
-      fd = (
-        f(theta[j] + eps * d) - 2 * f(theta[j]) + f(theta[j] - eps * d)
-      ) / eps**2
-      assert d @ G[j] @ d == pytest.approx(fd, rel=1e-4)
-
-
 def test_wing_lemma_matches_the_density_on_the_wing():
   from experiments.benchmark.diagnose import wing
 
@@ -595,9 +459,9 @@ def test_stages_are_timed_and_scored_for_every_certified_arm():
     next(d for d in designs if d[0] == x)
     for x in ("strike_block", "wing", "expiry")
   ]
-  arms = build_models("smileforge,CVI+layer,CVI-bern")
+  arms = build_models("smileforge,CVI+layer")
   t, f, s = run_snapshot(mk, arms, "syn", designs, do_audit=False)
-  for arm in ("smileforge", "CVI+layer", "CVI-bern"):
+  for arm in ("smileforge", "CVI+layer"):
     g = f[f.model == arm]
     assert g.ok.all()
     for _, r in g.iterrows():
@@ -622,12 +486,9 @@ def test_stages_are_timed_and_scored_for_every_certified_arm():
       assert len(y) == len(final)
       assert np.isfinite(y.pred_iv).mean() > 0.9
   # The certificate of the slices as fitted is the arm's own when it ran
-  # one: CVI+layer's cvi_check, CVI-bern's certified.
+  # one: CVI+layer's cvi_check.
   g = f[f.model == "CVI+layer"]
   check = g.status.map(lambda x: json.loads(x)["cvi_check"] == "")
-  assert (g.certifies_fit == check).all()
-  g = f[f.model == "CVI-bern"]
-  check = g.status.map(lambda x: json.loads(x)["certified"])
   assert (g.certifies_fit == check).all()
 
 
