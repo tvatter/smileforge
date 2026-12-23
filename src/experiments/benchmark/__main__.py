@@ -8,8 +8,8 @@
         --match KEY --name NAME]
     python -m experiments.benchmark report
 
-DATASET: synthetic, spx, spx-dev, spx-test, crypto-live, crypto-dev,
-crypto-test. Snapshots are read from $SMILEFORGE_DATA (default: the
+DATASET: synthetic, spx, spx-dev, spx-dev3, spx-test, crypto-live,
+crypto-dev, crypto-test. Snapshots are read from $SMILEFORGE_DATA (default: the
 repository's data/), results go to $SMILEFORGE_DATA/results/NAME. Thread
 pools are capped at one thread.
 """
@@ -82,6 +82,8 @@ def keys(dataset):
 
   if dataset == "spx":
     return rel((snap / "spx").glob("*yfinance*"))
+  if dataset == "spx-dev3":  # every third development day, for comparators
+    return keys("spx-dev")[::3]
   if dataset in ("spx-dev", "spx-test"):
     return rel(p for p in spx_2025(snap) if (dataset == "spx-dev") == dev(p))
   if dataset == "crypto-live":
