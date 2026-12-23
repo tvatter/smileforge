@@ -8,7 +8,7 @@
         [--tag TAG]
     python -m experiments.benchmark report [DATASET ...] [--out DIR]
     python -m experiments.benchmark diagnose [DATASET ...] [--workers N]
-        [--max-iter N] [--model NAME] [--out DIR]
+        [--max-iter N] [--model NAME] [--points N] [--out DIR]
 
 DATASET: synthetic, btc-dev, btc-test, crypto-dev, crypto-test, spx-dev,
 spx-dev3, spx-test. Snapshots are read from $SMILEFORGE_DATA (default: the
@@ -144,6 +144,7 @@ def main(argv=None):
   d.add_argument("--workers", type=int, default=6)
   d.add_argument("--max-iter", type=int, help="default: the model's passes")
   d.add_argument("--model", default="CVI")
+  d.add_argument("--points", type=int, help="default: the model's points")
   d.add_argument("--limit", type=int)
   d.add_argument("--out", help="default: $SMILEFORGE_DATA/results/report")
   a = ap.parse_args(argv)
@@ -200,7 +201,7 @@ def main(argv=None):
     from .report import DATASETS, fmt
 
     for ds in a.datasets or DATASETS:
-      diagnose(ds, a.workers, a.max_iter, a.limit, a.model)
+      diagnose(ds, a.workers, a.max_iter, a.limit, a.model, a.points)
     dest = Path(a.out) if a.out else out / "report"
     dest.mkdir(parents=True, exist_ok=True)
     tab = table(out)

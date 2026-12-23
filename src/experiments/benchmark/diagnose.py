@@ -22,7 +22,11 @@ quotes of each snapshot, as in `run`, and audited on the same grid
   strikes (`near`), and its size in premium units against the half-spread
   and tick of the nearest quote (`quote`);
 - the exact certificate on CVI's slices as fitted (`certificate`): the
-  failed check, its witness and the size there in floating point.
+  failed check, its witness and the size there in floating point;
+- for a wing that fails the lemma, the failed condition (`wing_fail`) and
+  the negative mass beyond the end knot (`wing_mass`); per slice and pair,
+  the density factor and calendar excess at CVI's constrained strikes and
+  on a dense grid of the knot range (`at_points`); CVI's times.
 
 `diagnose` writes one JSON record per snapshot to
 $SMILEFORGE_DATA/results/cvi-diagnosis/DATASET.json; `summary` turns them
@@ -72,10 +76,11 @@ def where(zs, zl, lo, hi):
   return "beyond longer only" if zl < lo or zl > hi else "inside"
 
 
-def surface(key, max_iter=None, model="CVI"):
+def surface(key, max_iter=None, model="CVI", points=None):
   """Fit CVI (or another CVI-family model by name, e.g. CVI+layer) to all
-  the quotes of one snapshot and locate its violations; max_iter, if
-  given, replaces the model's number of passes."""
+  the quotes of one snapshot and locate its violations; max_iter and
+  points, if given, replace the model's number of passes and of strikes
+  per discretized constraint."""
   from .__main__ import load
   from .models import CVI, build_models
   from .prep import prepare
@@ -86,6 +91,8 @@ def surface(key, max_iter=None, model="CVI"):
   (m,) = build_models(model)
   if max_iter is not None:
     m.max_iter = max_iter
+  if points is not None:
+    m.points = points
   weights = None
   if type(m).fit is CVI.fit:  # CVI itself: keep its weights
     knots, sl, weights, st = m.calibrate(prep)
@@ -95,6 +102,7 @@ def surface(key, max_iter=None, model="CVI"):
   st = f.status
   r = dict(key=key, ok=bool(f.ok), converged=bool(st.get("converged")))
   r["iterations"] = st.get("iterations")
+  r.update({c: st.get(c) for c in ("cvi_total_ms", "solve_ms", "passes")})
   if not f.ok:
     return r
   sig = pillar_sigma(prep, f)
@@ -106,6 +114,8 @@ def surface(key, max_iter=None, model="CVI"):
   assert np.allclose(times[::2], p)
   scale = sig * np.sqrt(p)
   lo, hi = st["z_range"]
+  r["z_range"] = (lo, hi)
+  e = np.abs(prep.T[:, None] - p[None, :]).argmin(axis=0)
   conv = audit.convexity(C, k)
   z = k[1:-1][None, :] / scale[:, None]
   bad = conv[::2] > TOL
@@ -128,16 +138,119 @@ def surface(key, max_iter=None, model="CVI"):
       kk = scale[j] * np.array([ze, ze + np.sign(ze)])
       v, v1 = T * f.iv(T, kk) ** 2 / scale[j] ** 2
       ok, s, g0, g = wing(scale[j], ze, v, v1 - v)
-      wings.append(
-        dict(j=j, side=side, ok=bool(ok), s=float(s), g0=float(g0), g=float(g))
-      )
+      q = dict(j=j, side=side, ok=bool(ok), s=float(s), g0=float(g0))
+      q.update(g=float(g), k_end=float(kk[0]), days=365 * float(T))
+      q["in_grid"] = bool(abs(kk[0]) <= k[-1])
+      if not ok:
+        q["fail"] = wing_fail(scale[j], ze, v, v1 - v)
+        mass, k1, k2, bf = wing_mass(scale[j], ze, v, v1 - v)
+        q.update(mass=mass, k1=k1, k2=k2, bf=bf * prep.scale[e[j]])
+        q.update(quote(prep, e[j], kk[0]))
+      wings.append(q)
   r["wings"] = wings
-  e = np.abs(prep.T[:, None] - p[None, :]).argmin(axis=0)
   r["kmax"] = float(k[-1])
   r["conv_runs"], r["cal_runs"] = runs_of(prep, e, m.points, lo, hi, k, C)
   if weights is not None:
     r["cert"] = certificate(knots, sl, weights)
+    r["points"] = at_points(knots, sl, weights, m.points)
   return r
+
+
+def wing_fail(a, ze, v, m):
+  """The first condition of the wing lemma that fails: v (v > 0), slope
+  (a m >= 0), lee (a m < 2), Q0 (Q_0 >= 0) or Q1 (Q_1 >= 0 or
+  Q_1^2 <= 4 Q_2 Q_0); "" if none."""
+  u = 2 * v - abs(ze) * m
+  q2 = 4 - (a * m) ** 2
+  q1 = 8 * u - (4 + 2 * a * a * v) * m * m
+  q0 = 4 * u * u - (4 * v + a * a * v * v) * m * m
+  for name, ok in (
+    ("v", v > 0),
+    ("slope", a * m >= 0),
+    ("lee", a * m < 2),
+    ("Q0", q0 >= 0),
+    ("Q1", q1 >= 0 or q1 * q1 <= 4 * q2 * q0),
+  ):
+    if not ok:
+      return name
+  return ""
+
+
+def wing_mass(a, ze, v, m, n=20001):
+  """Along the affine wing beyond end knot ze (scale a, shape value v,
+  outward slope m), in floating point: the negative mass of the density
+  of k, the strikes k1, k2 that bound the negative density, and the
+  normalized 1:-2:1 butterfly on k1, the middle strike in K/F and k2
+  (negative: an arbitrage), all NaN if variance reaches zero first."""
+  from . import black
+
+  u = np.r_[0.0, np.geomspace(1e-9, 1e3, n)]
+  sgn = np.sign(ze)
+  k, w = a * (ze + sgn * u), a * a * (v + m * u)
+  if not (w > 0).all():
+    return (np.nan,) * 4
+  wp = sgn * a * m
+  g = (1 - k * wp / (2 * w)) ** 2 - wp**2 / 4 * (1 / w + 0.25)
+  d2 = -k / np.sqrt(w) - np.sqrt(w) / 2
+  dens = g / np.sqrt(2 * np.pi * w) * np.exp(-d2 * d2 / 2)
+  neg = np.flatnonzero(dens < 0)
+  if not len(neg):
+    return 0.0, np.nan, np.nan, 0.0
+  mass = -a * np.trapezoid(np.minimum(dens, 0), u)
+  k1, k2 = k[neg[0]], k[neg[-1]]
+  km = np.log((np.exp(k1) + np.exp(k2)) / 2)
+  kb = np.array([k1, km, k2])
+  wb = a * a * (v + m * np.abs(kb / a - ze))
+  bf = black.otm(kb, wb) @ np.array([1.0, -2.0, 1.0])
+  return float(mass), float(k1), float(k2), float(bf)
+
+
+def shapes(knots, sl, weights):
+  """CVI's slices as smileforge rows on Clamped(knots): (family, a,
+  theta), and w(i, k), the total variance of slice i and its first two
+  derivatives in k, in floating point."""
+  from smileforge import Clamped
+
+  fam = Clamped(knots)
+  sig = np.array([s.sigma_star for s in sl])
+  a = sig * np.sqrt([s.T for s in sl])
+  th = np.array([weights[s.T] / s.sigma_star**2 for s in sl])
+
+  def w(i, k):
+    v, d1, d2 = fam.at(np.asarray(k, float) / a[i], second=True)
+    return a[i] ** 2 * v @ th[i], a[i] * d1 @ th[i], d2 @ th[i]
+
+  return fam, a, th, w
+
+
+def gj(k, W, W1, W2):
+  """Gatheral and Jacquier's density factor g."""
+  return (1 - k * W1 / (2 * W)) ** 2 - W1**2 / 4 * (1 / W + 0.25) + W2 / 2
+
+
+def at_points(knots, sl, weights, points, n=4001):
+  """Per slice, the smallest g at CVI's butterfly points and on n points
+  of the knot range (with its z); per consecutive pair, the largest
+  excess w_i - w_i+1 of total variance at CVI's calendar points (the
+  shorter expiry's z) and on n points of the shorter's knot range (with
+  its z)."""
+  _, a, _, w = shapes(knots, sl, weights)
+  lo, hi = knots[0], knots[-1]
+  zb = np.linspace(lo, hi, points + 2)[1:-1]
+  zc, zd = np.linspace(lo, hi, points), np.linspace(lo, hi, n)
+  out: dict[str, list] = dict(g_points=[], g_dense=[], cal_points=[])
+  out["cal_dense"] = []
+  for i in range(len(sl)):
+    gp = gj(a[i] * zb, *w(i, a[i] * zb))
+    gd = gj(a[i] * zd, *w(i, a[i] * zd))
+    out["g_points"].append(float(gp.min()))
+    out["g_dense"].append((float(gd.min()), float(zd[gd.argmin()])))
+    if i + 1 < len(sl):
+      cp = w(i, a[i] * zc)[0] - w(i + 1, a[i] * zc)[0]
+      cd = w(i, a[i] * zd)[0] - w(i + 1, a[i] * zd)[0]
+      out["cal_points"].append(float(cp.max()))
+      out["cal_dense"].append((float(cd.max()), float(zd[cd.argmax()])))
+  return out
 
 
 def runs(v, tol=TOL):
@@ -233,12 +346,9 @@ def certificate(knots, sl, weights):
   w_i - w_i-1 for calendar; for tail order, on the witness's side, the
   outward slopes dw/dk of both slices, the gap at the outer end knot and
   the k where the affine wings cross."""
-  from smileforge import Clamped, Rejected, certify
+  from smileforge import Rejected, certify
 
-  fam = Clamped(knots)
-  sig = np.array([s.sigma_star for s in sl])
-  a = sig * np.sqrt([s.T for s in sl])
-  th = np.array([weights[s.T] / s.sigma_star**2 for s in sl])
+  fam, a, th, w = shapes(knots, sl, weights)
   try:
     certify(fam, np.c_[a, th])
     return dict(check="")
@@ -249,14 +359,9 @@ def certificate(knots, sl, weights):
       return r
     i, kw = exc.slice, exc.k
 
-  def w(i, k):  # total variance of slice i and its k-derivatives
-    v, d1, d2 = fam.at(np.asarray(k, float) / a[i], second=True)
-    return a[i] ** 2 * v @ th[i], a[i] * d1 @ th[i], d2 @ th[i]
-
   if r["check"] in ("butterfly", "positivity"):
     W, W1, W2 = w(i, kw)
-    g = (1 - kw * W1 / (2 * W)) ** 2 - W1**2 / 4 * (1 / W + 0.25) + W2 / 2
-    r.update(w=float(W), g=float(g))
+    r.update(w=float(W), g=float(gj(kw, W, W1, W2)))
   elif r["check"] == "calendar" and np.isfinite(kw):
     r["gap"] = float(w(i, kw)[0] - w(i - 1, kw)[0])
   elif r["check"] == "tail order":
@@ -273,16 +378,19 @@ def _surface(args):
   return surface(*args)
 
 
-def diagnose(dataset, workers=6, max_iter=None, limit=None, model="CVI"):
+def diagnose(
+  dataset, workers=6, max_iter=None, limit=None, model="CVI", points=None
+):
   from .__main__ import ROOT, keys
 
   ks = keys(dataset)[:limit]
   name = dataset if max_iter is None else f"{dataset}-iter{max_iter}"
   name += "" if model == "CVI" else f"-{model}"
+  name += "" if points is None else f"-pts{points}"
   dest = ROOT / "results" / "cvi-diagnosis" / f"{name}.json"
   dest.parent.mkdir(parents=True, exist_ok=True)
   print(f"{len(ks)} snapshots -> {dest}", flush=True)
-  jobs = [(q, max_iter, model) for q in ks]
+  jobs = [(q, max_iter, model, points) for q in ks]
   out = []
   with ProcessPoolExecutor(workers) as ex:
     for r in ex.map(_surface, jobs):

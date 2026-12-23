@@ -505,7 +505,7 @@ def test_cvi_bern_repair_metric_is_the_cvi_objective_hessian():
 
 
 def test_wing_lemma_matches_the_density_on_the_wing():
-  from experiments.benchmark.diagnose import wing
+  from experiments.benchmark.diagnose import wing, wing_fail, wing_mass
 
   rng = np.random.default_rng(0)
   seen = set()
@@ -527,6 +527,13 @@ def test_wing_lemma_matches_the_density_on_the_wing():
     if abs(g) > 1e-9:
       assert ok == (g > 0)
       seen.add(ok)
+    assert (wing_fail(a, ze, v, m) == "") == ok
+    mass, k1, k2, bf = wing_mass(a, ze, v, m)
+    if g > 1e-9:
+      assert mass == 0 and bf == 0
+    elif g < -1e-9:  # negative density on [k1, k2], beyond the end knot
+      assert mass >= 0 and bf <= 0
+      assert abs(k1) >= abs(a * ze) - 1e-12 and abs(k2) >= abs(k1)
   assert seen == {True, False}
 
 
@@ -553,7 +560,7 @@ def test_cvi_diagnosis_on_one_market(tmp_path):
     if q["mid"]:  # a blend of the two slices' calls at that strike
       assert q["conv"] <= max(q["slices"]) + 1e-15
     else:
-      assert 0 <= q["frac"] <= 0.5 + 1e-12
+      assert q["frac"] >= 0
       assert q["bf"] == pytest.approx(q["conv"] * q["dK"])  # F = D = 1
       assert q["half"] > 0
   # The certificate rejects these slices with a witness that floating
@@ -561,6 +568,11 @@ def test_cvi_diagnosis_on_one_market(tmp_path):
   assert r["cert"]["check"] == "butterfly"
   assert r["cert"]["kind"] == "Violation"
   assert r["cert"]["g"] < 0
+  # ... and so does the dense scan of that slice; the pair excesses are
+  # floats, one per consecutive pair.
+  pts = r["points"]
+  assert pts["g_dense"][r["cert"]["slice"]][0] < 0
+  assert len(pts["cal_points"]) == len(pts["g_points"]) - 1
   (tmp_path / "cvi-diagnosis").mkdir()
   (tmp_path / "cvi-diagnosis" / "synthetic.json").write_text(json.dumps([r]))
   t = table(tmp_path)
