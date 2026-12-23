@@ -233,7 +233,9 @@ def repair(family, raw, metric, fixed=None, fixed_level=False):
     if fixed is not None:
       fixed = np.asarray(fixed, bool)
       if fixed.shape != (n,):
-        raise ValueError("Expected one flag per slice and a per-slice metric")
+        raise ValueError(
+          f"Expected one fixed flag per slice ({n}), not shape {fixed.shape}"
+        )
       mask[fixed] = False
     if fixed_level:
       mask[:, 0] = False
