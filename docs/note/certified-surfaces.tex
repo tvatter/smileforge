@@ -488,17 +488,21 @@ nonnegative least-squares problem
 $\min_{\mu\ge0}\lVert L^\top\mu-L^{-1}(\eta-\gamma(\psi))\rVert$, with
 $J_\gamma M^{-1}J_\gamma^\top=LL^\top$
 \citep{lawson1974solving}. Only violated or nearly active rows enter, and
-a row stays in the set once it has. The constraints $\gamma$, evaluated
-in floating point, are:
+a row stays in the set once it has. The vector $\gamma$ stacks, computed
+in floating point, quantities that the conditions require to be
+nonnegative:
 \begin{itemize}
   \item the Bernstein coefficients of $f$ on each cell;
-  \item $s_\pm$ and $2-s_\pm$;
-  \item $q_1\ge0$ in \eqref{eq:wing}, which is sufficient given $q_0\ge0$;
+  \item $s_\pm$ and $2-s_\pm$ in each wing;
+  \item $q_1$ of \eqref{eq:wing} in each wing, since $q_1\ge0$ and
+    $q_0\ge0$ imply the condition of \cref{lem:wing}, and $q_0$ is the
+    value of $Q$ at the end knot;
   \item the Bernstein coefficients of $Q$ on each cell, recovered from its
     values at eleven Chebyshev--Lobatto nodes;
-  \item the slope order \eqref{eq:order}, and the Bernstein coefficients
-    of $\Delta$ on the merged partition, each cell split once,
-    with the motion of the breakpoints $a_iz_j$ included in the gradient.
+  \item for consecutive slices, $s'_\pm-s_\pm$ and the Bernstein
+    coefficients of $\Delta$ on the merged partition, each cell split
+    once, with the motion of the breakpoints $a_iz_j$ included in the
+    gradient.
 \end{itemize}
 The repair runs on every fit and changes nothing when every constraint
 already holds with margin. Since the gradient of \eqref{eq:objective}
