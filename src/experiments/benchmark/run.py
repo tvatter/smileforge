@@ -44,6 +44,14 @@ def _strata(prep_full):
   )
 
 
+def pillar_sigma(prep, fitted):
+  """ATM vol at each fitted expiry, for the audit's grid. A model may skip
+  expiries (the comparators need five training quotes), so its pillars can
+  be fewer than the expiries with a training quote."""
+  p = np.asarray(fitted.pillars, float)
+  return prep.sigma_star[np.abs(prep.T[:, None] - p[None, :]).argmin(axis=0)]
+
+
 def run_snapshot(market, models, snapshot_id, splits=None, do_audit=True):
   g = market.groups
   full = prepare(market, np.ones(len(g), bool))
@@ -99,9 +107,7 @@ def run_snapshot(market, models, snapshot_id, splits=None, do_audit=True):
       if name == "full" and do_audit and rec["ok"]:
         t2 = time.perf_counter()
         try:
-          a = audit_mod.audit(
-            fitted, prep.sigma_star[np.isfinite(prep.sigma_star)]
-          )
+          a = audit_mod.audit(fitted, pillar_sigma(prep, fitted))
           for c in ("bounds", "slope", "convexity", "calendar"):
             rec[f"audit_{c}_n"] = a[c]["count"]
             rec[f"audit_{c}_worst"] = a[c]["worst"]

@@ -144,12 +144,13 @@ def main(out, reps=15, models=None, match=None, tag="timing"):
           )
         )
     from .audit import audit
+    from .run import pillar_sigma
 
     for name, f in fitted.items():
       if isinstance(f, Exception) or not f.ok:
         continue
       t1 = time.perf_counter()
-      audit(f, prep.sigma_star[np.isfinite(prep.sigma_star)])
+      audit(f, pillar_sigma(prep, f))
       audits.append(
         dict(input=key, model=name, audit_ms=1e3 * (time.perf_counter() - t1))
       )

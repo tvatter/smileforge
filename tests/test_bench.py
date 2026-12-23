@@ -14,6 +14,7 @@ from experiments.benchmark.models import (  # noqa: E402
   cvi_paper_knots,
 )
 from experiments.benchmark.prep import build_market, prepare  # noqa: E402
+from experiments.benchmark.run import pillar_sigma  # noqa: E402
 from experiments.benchmark.synthetic import Truth, market, ssvi_w  # noqa: E402
 
 
@@ -161,6 +162,21 @@ def test_audit_flags_known_arbitrage():
 
   r = audit.audit(Fitted("bf", True, p, dip), np.full(3, 0.5))
   assert r["convexity"]["count"] > 0
+
+
+def test_audit_covers_a_model_that_skips_an_expiry():
+  mk = build_market(market("skew", seed=0)[0])
+  prep = prepare(mk, np.ones(len(mk.groups), bool))
+  full = Smileforge().fit(prep)
+  finite = prep.sigma_star[np.isfinite(prep.sigma_star)]
+  assert np.array_equal(pillar_sigma(prep, full), finite)
+  # The comparators fit only the expiries with five training quotes; the
+  # audit's grid must follow their pillars.
+  p = full.pillars[1:]
+  part = Fitted("part", True, p, lambda j, k: full.iv(p[j], k))
+  sigma = pillar_sigma(prep, part)
+  assert np.array_equal(sigma, finite[1:])
+  assert not audit.audit(part, sigma)["any"]
 
 
 def test_controls_reproduce_reference():
