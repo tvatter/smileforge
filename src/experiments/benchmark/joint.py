@@ -285,10 +285,13 @@ def certify_once(times, grid, x, h, slices, mode):
   T, R = np.concatenate(T), np.concatenate(R)
   owner = np.concatenate(owner)
   fitted = owner < 0
-  if mode == "J2":
+  windows, before = [], R.copy()
+  if mode.startswith("J2"):
     # One joint repair, restricted to the slices that may need to move:
     # each run of gaps with a violated float row, extended by one gap on
-    # each side, its outer fitted slices held fixed where extended.
+    # each side, its outer fitted slices held fixed where extended. J2 and
+    # J2r flag a row within repair's margin (gap < pad, as repair stops),
+    # J2b only a violated one (gap < 0).
     from smileforge.repair import _cuts
 
     X = R.copy()
@@ -299,7 +302,9 @@ def certify_once(times, grid, x, h, slices, mode):
     at = np.flatnonzero(fitted)
     if cuts is not None:
       A, rhs = cuts
-      touched = np.unique(np.nonzero(A[rhs > 3 * pad])[1] // d)
+      # Rows are 4 pad - gap.
+      flag = 4 * pad if mode == "J2b" else 3 * pad
+      touched = np.unique(np.nonzero(A[rhs > flag])[1] // d)
       for j in touched:
         # An inserted slice flags its gap; a fitted slice (a row on two
         # fitted slices: a gap without inserted slices) both its gaps.
@@ -311,6 +316,7 @@ def certify_once(times, grid, x, h, slices, mode):
     L = _dense(h, n, d) if flagged else None
     for lo, hi, left, right in _windows(flagged, n - 1):
       a, b = at[lo], at[hi + 1]
+      windows.append((a, b))
       index = np.where(fitted[a : b + 1], np.cumsum(fitted)[a : b + 1] - 1, -1)
       fixed = np.zeros(b - a + 1, bool)
       fixed[0], fixed[-1] = left, right
@@ -334,7 +340,17 @@ def certify_once(times, grid, x, h, slices, mode):
     surface = Surface(T, R, grid)
   except Rejected:
     # The rare path: certify gap by gap, a failing gap keeps the blend.
+    # J2r and J2b first certify each window of the joint repair and undo
+    # the repair of a window that fails, so that the fitted slices there
+    # are fit's again, whose pairs the default certifies.
     info["rare_path"] = True
+    if mode in ("J2r", "J2b"):
+      for a, b in windows:
+        try:
+          Surface(T[a : b + 1], R[a : b + 1], grid)
+        except Rejected:
+          R[a : b + 1] = before[a : b + 1]
+          info["undone"] = info.get("undone", 0) + 1
     keep = np.ones(len(T), bool)
     at = np.flatnonzero(fitted)
     for i in range(n - 1):
@@ -425,6 +441,7 @@ class Joint(Smileforge):
       refine_repaired=info["repaired"],
       joint_steps=info["joint_steps"],
       rare_path=info["rare_path"],
+      undone=info.get("undone", 0),
       gaps=len(p) - 1,
       **_timing(clock, total),
     )
@@ -458,6 +475,18 @@ def joint_models():
     Default("smileforge"),
     Joint("smileforge-J1", "J1"),
     Joint("smileforge-J2", "J2"),
+  ]
+
+
+def joint2_models():
+  """Second round: the default, J2 as in the first, J2r (J2 with a rare
+  path that undoes a failing window's repair) and J2b (J2r flagging only
+  violated rows, not rows within the margin)."""
+  return [
+    Default("smileforge"),
+    Joint("smileforge-J2", "J2"),
+    Joint("smileforge-J2r", "J2r"),
+    Joint("smileforge-J2b", "J2b"),
   ]
 
 

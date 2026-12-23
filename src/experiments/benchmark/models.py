@@ -553,10 +553,16 @@ def _joint_models():
   return joint_models()
 
 
+def _joint2_models():
+  from .joint import joint2_models
+
+  return joint2_models()
+
+
 def build_models(spec="default"):
   """default, all (default and smileforge-r0), fast (default without
-  SVI), tuning, sweep, cvi-knots, joint (branch exp/joint-repair), or a
-  comma list of names from those."""
+  SVI), tuning, sweep, cvi-knots, joint and joint2 (branch
+  exp/joint-repair), or a comma list of names from those."""
   specs = {
     "all": all_models,
     "default": default_models,
@@ -564,6 +570,7 @@ def build_models(spec="default"):
     "sweep": sweep_models,
     "cvi-knots": cvi_knot_models,
     "joint": _joint_models,
+    "joint2": _joint2_models,
   }
   if spec in specs:
     return specs[spec]()
