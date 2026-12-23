@@ -117,7 +117,8 @@ class CVILayer(CVIr64):
   are; checked after the timed fit, which repairs either way, as
   smileforge.fit does), the failed check of a failed fit (check),
   refine's counts as for smileforge (refine_rejected, refine_checks,
-  refine_repaired), and the time split: cvi_ms (CVI's fit
+  refine_repaired) and the length in days of each gap that keeps the
+  plain blend (refine_days), and the time split: cvi_ms (CVI's fit
   and the conversion to rows), repair_ms, certify_ms, slices_ms (building
   the inserted slices), each measured as timing.stopwatch does."""
 
@@ -210,6 +211,10 @@ class CVILayer(CVIr64):
       q, status["refine_rejected"] = rf.surface, len(rf.rejected)
       status["refine_checks"] = ",".join(rf.checks)
       status["refine_repaired"] = int(sum(n != 0 for n in rf.repairs))
+      # Length in days of each gap left on the plain blend.
+      status["refine_days"] = [
+        365 * float(p[i + 1] - p[i]) for i in rf.rejected
+      ]
     status["published"] = q
     fitted = Fitted(
       self.name,
