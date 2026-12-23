@@ -2,8 +2,8 @@
 
 smileforge (LSCW) and CVI+ops run the same pipeline after their own fit,
 the three operations (repair, insert, certify), each stage timed with
-time.perf_counter into a trace (a dict; smileforge.fit and
-smileforge.refine fill it with trace=):
+the stopwatch of smileforge.fit and smileforge.refine (refine._lap) into
+a trace (a dict; they fill it with trace=):
 
 1. fit: the model's own fit;
 2. repair: the repair of the fitted slices (CVI+ops: with the
@@ -22,8 +22,6 @@ intermediate surfaces are not certified, so they are evaluated by Draft,
 which uses the code of smileforge.Surface without its certificate, and
 are never published.
 """
-
-import time
 
 import numpy as np
 
@@ -46,13 +44,6 @@ COUNTS = ("gaps", "spacing", "failing", "rescued", "blend")
 # Surfaces scored: as fitted, as repaired (both joined by the plain blend),
 # with the inserted slices as built, and as published.
 SCORED = ("fit", "repair", "insert", "final")
-
-
-def lap(trace, key, t0):
-  """Add the wall time since t0 (ms) to trace[key]; return the time now."""
-  now = time.perf_counter()
-  trace[key] = trace.get(key, 0.0) + 1e3 * (now - t0)
-  return now
 
 
 def record(status, trace):

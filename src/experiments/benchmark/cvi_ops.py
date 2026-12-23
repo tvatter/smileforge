@@ -130,8 +130,7 @@ class CVIOps(CVI):
 
     import smileforge
     import smileforge.repair as rp
-
-    from .stages import lap
+    from smileforge.refine import _lap as lap
 
     t0 = time.perf_counter()
     knots, sl, weights, status = self.calibrate(prep)
