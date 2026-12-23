@@ -212,20 +212,22 @@ $w'=af'(z)$ and $w''=f''(z)$ in \eqref{eq:g} gives $Q=16f^2g$, so that,
 given $f>0$, $g\ge0$ if and only if $Q\ge0$.
 \end{proof}
 
-With the coordinate $t=(z-z_j)/(z_{j+1}-z_j)\in[0,1]$, $f$ is a cubic in
-$t$ and, since $2f-zf'$ is cubic too, $Q$ is a polynomial of degree at most
-ten, the degree being reached by $f^2f'^2$. To check the conditions of
-Lemma~\ref{lem:cell}, write a polynomial $P$ of degree $d$ in the
-Bernstein basis (Farouki 2012),
+To check the conditions of \cref{lem:cell}, consider a polynomial $p$ of
+degree at most $d$ on $[0,1]$. Let $\boldsymbol{m}_d(p)$ and
+$\boldsymbol{b}_d(p)$ denote its monomial and Bernstein coefficient
+vectors, respectively:
 \[
-  P(t)=\sum_{i=0}^dp_it^i
-  =\sum_{j=0}^d\widetilde p_j\binom dj t^j(1-t)^{d-j},
+  p(\xi)=\sum_{j=0}^d m_{d,j}(p)\,\xi^j
+  =\sum_{j=0}^d b_{d,j}(p)\binom dj\xi^j(1-\xi)^{d-j},
 \]
-with $\widetilde p_j=\sum_{i=0}^jp_i\binom ji/\binom di$. If every
-$\widetilde p_j\ge0$, then $P\ge0$ on $[0,1]$, and if every
-$\widetilde p_j>0$, then $P>0$. On each cell, positive coefficients of $f$
-($d=3$) and nonnegative coefficients of $Q$ ($d=10$) thus prove the
-conditions of Lemma~\ref{lem:cell}. The test is sufficient but not
+with $b_{d,j}(p)=\sum_{i=0}^j m_{d,i}(p)\binom ji/\binom di$. If
+$\boldsymbol{b}_d(p)\ge0$, then $p\ge0$, and if $\boldsymbol{b}_d(p)>0$,
+then $p>0$, the inequalities on vectors holding componentwise. With the
+coordinate $\xi=(z-z_j)/(z_{j+1}-z_j)\in[0,1]$, $f$ is a cubic in $\xi$
+and, since $2f-zf'$ is cubic too, $Q$ is a polynomial of degree at most
+ten, the degree being reached by $f^2f'^2$. On each cell,
+$\boldsymbol{b}_3(f)>0$ and $\boldsymbol{b}_{10}(Q)\ge0$ thus prove the
+conditions of \cref{lem:cell}. The test is sufficient but not
 necessary; the certificate refines it by subdivision (see Fit and
 Certify). It underlies the Bernstein algorithm for bounding the range of a
 polynomial (Garloff 1993). Sign conditions on Bernstein or B-spline
@@ -241,7 +243,8 @@ zero.
 \begin{lemma}[Wings]\label{lem:wing}
 Let $v:=f(\hat z)$ be the value and $m:=\operatorname{sgn}(\hat z)\,
 f'(\hat z)$ the outward slope of a wing at its end knot. The wing
-satisfies $w>0$, $g\ge0$ and its limit in (ii) if and only if $v>0$, $0\le a\,m<2$, $q_0\ge0$, and
+satisfies $w>0$, $g\ge0$ and its limit in (ii) if and only if $v>0$,
+$0\le a\,m<2$, $q_0\ge0$, and
 either $q_1\ge0$ or $q_1^2\le4q_2q_0$, where $q_0$, $q_1$ and $q_2$,
 given in \eqref{eq:wing}, are polynomials in $a$, $|\hat z|$, $v$ and $m$.
 \end{lemma}
