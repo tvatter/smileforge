@@ -1,63 +1,76 @@
 # Certified volatility-surface fitting: benchmark note
 
 *Status: working note for a later paper. All numbers come from `python -m experiments.benchmark report`,
-which writes the full tables and per-snapshot CSVs to `data/results/report/` (not tracked).
-Data snapshots are listed with their SHA-256 in [`../data/manifest.csv`](../data/manifest.csv).*
+which writes the full tables and per-snapshot CSVs to `data/results/report/` (not tracked), and from
+the paired weekly-block comparisons described in §2. Data snapshots are listed with their SHA-256 in
+[`../data/manifest.csv`](../data/manifest.csv).*
 
 ## Decision in brief
 
-- **The method (December 2026).** `fit`'s defaults are the configuration chosen in §8a:
+- **The method (December 2026).** `fit`'s defaults are the configuration chosen in §8a and §8b:
   - the coverage grid built from the quotes: knots at 0 and ±0.5, then doubling out to the most
     extreme quoted z of any expiry;
   - a prior on the roughness $\int f''^2$ of each smile (sd 3), over a weak prior on the shape
     parameters (sd 3);
-  - term smoothing that grows with the square root of the gap between expiries (0.5 per
-    square-root year, about 0.15 over a month);
+  - term smoothing that grows with the square root of the gap between expiries (0.35 per
+    square-root year, about 0.1 over a month);
+  - a start and prior center at the central total variance of each expiry; an expiry quoted on
+    one side of the forward only takes the central variance rate w/T interpolated in time from
+    the expiries quoted on both sides;
   - four certified slices inserted per gap, repaired when they fail.
 
   The benchmark labels it `smileforge`, and `smileforge-r0` is the same fit without inserted
-  slices. The draft method of the first benchmark (fixed G5, G7, G8 or W10 grid, shape prior
-  sd 0.5, no roughness prior, flat term smoothing) is kept as the `legacy` models. All results
-  below come from one rerun of every model on every dataset with the same code (§6).
+  slices. Its results come from runs of the final code (§6). CVI and the other comparators do not
+  depend on these defaults: their results are those of the earlier run, except on the 2025 test
+  sets, where CVI was run again next to the default. The draft method of the first benchmark
+  (fixed grids, flat term smoothing) is no longer reported, except where §7 and §8a explain a
+  choice.
 - **Accuracy.** smileforge is closer to the quotes than CVI on every dataset and every held-out
   design. Paired per-snapshot differences, smileforge minus CVI, in half-spreads with 95%
   weekly-block-bootstrap intervals:
 
-  | | strike blocks | wings | expiries |
-  |---|---|---|---|
-  | crypto test (368 snapshots) | −0.049 [−0.057, −0.041] | −0.127 [−0.150, −0.103] | −3.03 [−3.20, −2.87] |
-  | crypto development (26 snapshots) | −0.082 [−0.127, −0.035] | −0.151 [−0.260, −0.052] | −4.04 [−4.43, −3.66] |
-  | SPX (3 snapshots of one day) | −1.61 | −4.09 | −1.44 |
+  | | all | strike blocks | wings | expiries |
+  |---|---|---|---|---|
+  | SPX 2025 test (126 days) | −1.047 [−1.127, −0.962] | −0.851 [−0.920, −0.776] | −2.537 [−2.688, −2.374] | −0.874 [−0.947, −0.795] |
+  | SPX 2025 development (52 days) | −0.921 [−1.127, −0.691] | −0.739 [−0.925, −0.531] | −2.303 [−2.652, −1.921] | −0.766 [−0.960, −0.550] |
+  | crypto test (368 snapshots) | −1.249 [−1.317, −1.185] | −0.047 [−0.055, −0.038] | −0.112 [−0.135, −0.088] | −3.03 [−3.20, −2.87] |
+  | crypto development (26 snapshots) | −1.649 [−1.817, −1.486] | −0.080 [−0.126, −0.031] | −0.145 [−0.257, −0.047] | −4.04 [−4.43, −3.66] |
+  | SPX 2026 (3 snapshots of one day) | −1.78 | −1.61 | −4.07 | −1.50 |
 
-  On synthetic markets the truth error falls by 19 bp on strike blocks, 27 bp on wings and
-  135 bp on expiries, with snapshot-bootstrap intervals that exclude zero. The crypto test dates
-  were used only for confirmation, never for a choice, and agree with the development dates on
-  every design. smileforge is also ahead of the unconstrained spline on crypto test quotes
-  (0.14 [0.09, 0.18] half-spreads on common support).
-- **Arbitrage.** No smileforge fit failed or was flagged by the independent audit: 457 audited
-  surfaces (60 synthetic, 26 + 368 crypto, 3 SPX) and every held-out fit certified. CVI is
-  flagged on every crypto and SPX surface, and the spline on every audited surface.
+  On synthetic markets the truth error falls by 91 bp overall [82, 100], 22 bp on strike blocks
+  [12, 33], 31 bp on wings [13, 52] and 136 bp on expiries [122, 150], with intervals from a
+  bootstrap over markets. Every maturity class of both test sets favors smileforge; expiries under
+  a week are its weakest on SPX (0.67 half-spreads against 1.47 for CVI). The test sets were
+  scored once, with the final defaults; they played no part in any choice. smileforge is also
+  ahead of the unconstrained spline on crypto test quotes (0.13 [0.08, 0.18] half-spreads on
+  common support).
+- **Arbitrage.** No smileforge fit failed or was flagged by the independent audit: 704 audited
+  surfaces (60 synthetic, 26 + 368 crypto, 121 + 126 SPX 2025, 3 SPX 2026), and every held-out
+  fit certified. CVI is flagged on every crypto surface, on 125 of 126 SPX 2025 test surfaces and
+  on every SPX 2026 surface; the spline on every audited surface.
 - **Speed** (one core of an AMD Threadripper 2990WX, median fit from observations to a certified
-  surface): 35 ms on crypto, 36 ms on synthetic markets and 1.2 s on a full SPX chain of 54
-  expiries, against 537 ms, 592 ms and 9.1 s for CVI. That is 15×, 16× and 8× faster, or 51×,
-  55× and 12× without inserted slices.
+  surface): 34 ms on crypto, 36 ms on synthetic markets, 331 ms on SPX 2025 chains of 52–56
+  expiries and 838 ms on the SPX 2026 chain of 54, against 537 ms, 592 ms, 8.9 s and 9.1 s for CVI:
+  16×, 16×, 27× and 11× faster.
 - **What it costs.**
-  - Knots at ±0.5 were needed for every SPX fit to certify (§8a). On crypto they cost
+  - The term scale of 0.35 was chosen on the development sets (§8b). On the crypto test, scored
+    afterwards, it costs 0.004 [0.003, 0.005] half-spreads overall and 0.015 [0.010, 0.020] on
+    wings (0.208 → 0.223) against the previous 0.5. It is reported as a held-out finding and the
+    default was not revised: revising it after the test would contaminate the test.
+  - Knots at ±0.5 were needed for every SPX 2026 fit to certify (§8a). On crypto they cost
     +0.018 half-spreads on development strike blocks ([+0.003, +0.036]), from deep-put
-    extrapolation; on the test dates strike blocks went from 0.066 (knots at ±1) to 0.072.
-    smileforge stays ahead of CVI there.
+    extrapolation. smileforge stays ahead of CVI there.
   - On the replay fixture the coverage grid's held-out error is higher than G8's (pooled MAE
-    0.283 → 0.308, max 1.66 → 3.16 errors).
-  - On synthetic outliers the draft method is better (102 bp against 123 on strike blocks and
-    wings), as is SSVI (95).
-  - On SPX, fits take 7× longer than with the draft's fixed G8 grid (1.2 s against 166 ms), and
-    174 of 1,911 gaps (9%) keep no inserted slice and fall back to the plain blend of calls,
+    0.299 → 0.308, max 1.75 → 3.16 errors; the replay's grid tests keep a term scale of 0.5).
+  - On synthetic outliers SSVI is better (95 bp against 113 on strike blocks and wings), as was the
+    draft method (102).
+  - On SPX 2025, 1.7% of the gaps keep no inserted slice and fall back to the plain blend of calls,
     which is arbitrage-free but loses the refinement's accuracy between those expiries.
 - **Where simpler models win.**
   - SSVI on surfaces of its own family: 27–29 bp truth RMSE on the smooth and skew SSVI truths,
-    against 44–79 bp for smileforge, and slightly on synthetic expiry holdouts (−4 bp,
-    [−10, −1]). It is correctly specified there.
-  - CVI on clean synthetic smiles: 31 bp against 34 in the base mode, 25 against 28 with a
+    against 72 and 40 bp for smileforge. It is correctly specified there. On synthetic expiry
+    holdouts it is level with smileforge (−3 bp, [−9, 0]).
+  - CVI on clean synthetic smiles: 31 bp against 33 in the base mode, 25 against 28 with a
     missing call wing.
   - The unconstrained spline is the fastest fit (4 ms on crypto), but it violates static
     arbitrage on every fit and prices 93% of the crypto test targets.
@@ -66,15 +79,16 @@ Data snapshots are listed with their SHA-256 in [`../data/manifest.csv`](../data
 
 | Model | Implementation | Guarantee | Time interpolation |
 |---|---|---|---|
-| smileforge | this repository, `fit` defaults: coverage grid (h = 0.5), roughness prior (sd 3), term smoothing (0.5 per square-root year), 4 inserted slices per gap, repaired when they fail | **continuous certificate**: exact rational check of every slice (positivity, density on each cubic cell, both affine wings) and of adjacent pairs (merged-partition gaps, tail-slope order), inserted slices included | normalized calls at fixed K/F, exact ATM-variance weight (after Gatheral–Jacquier Lemma 5.1), between inserted slices |
+| smileforge | this repository, `fit` defaults: coverage grid (h = 0.5), roughness prior (sd 3), term smoothing (0.35 per square-root year), one-sided expiries started from the interpolated central variance rate, 4 inserted slices per gap, repaired when they fail | **continuous certificate**: exact rational check of every slice (positivity, density on each cubic cell, both affine wings) and of adjacent pairs (merged-partition gaps, tail-slope order), inserted slices included | normalized calls at fixed K/F, exact ATM-variance weight (after Gatheral–Jacquier Lemma 5.1), between inserted slices |
 | smileforge-r0 | as above, `slices=0` | same certificate | as above, between fitted expiries |
-| smileforge-G5/G7/G8/W10 (± `-smooth`, ± `-r4`) | the draft method (`legacy`): fixed grid, shape prior sd 0.5, no roughness prior; `-smooth` adds term smoothing of 0.15 per gap whatever its length; `-r4` inserts 4 slices per gap as above | same certificate | as above |
 | CVI | vol-surface-cvi @401a12b, cvxpy 1.8.2, Clarabel 0.11.1 | **finite grid**: linearized butterfly on 50 points per slice (iterated), calendar on 20 points at fixed strike, positivity on the first expiry | none native; benchmark blend (as smileforge), labeled |
 | SVI | fast-vollib @ea4f7dd, raw SVI per slice | **none** (optional soft butterfly penalty) | native, linear in w at fixed k |
 | SSVI | fast-vollib, power-law φ | **analytic sufficient condition** as implemented (θ monotone; φ bounds) | native |
 | Spline | fast-vollib tensor P-spline in w(k, T) | **none** | native |
 
-Our adapters keep native objectives, constraints and diagnostics; see
+The draft method of the first benchmark (`legacy` in the code: fixed G5, G7, G8 or W10 grid, shape
+prior sd 0.5, no roughness prior, optional flat term smoothing of 0.15 per gap) appears only in §7
+and §8a. Our adapters keep native objectives, constraints and diagnostics; see
 [`models.py`](../src/experiments/benchmark/models.py). The smileforge certificate concerns the mathematical spline.
 Floating-point evaluation and IV inversion were tested separately, in three ways:
 - float against rational spline values;
@@ -98,10 +112,18 @@ Floating-point evaluation and IV inversion were tested separately, in three ways
   - Development dates: January–June, every 14th day (26 snapshots).
   - Test dates: every day from July to December (368 snapshots).
   - Six live snapshots from the public API (21 Dec 2026) give a current-regime check.
-- **SPX**: three yfinance snapshots of ^SPX on 21 Dec 2026, about 59 listed expiries each.
-  - Forwards and discount factors come from a robust put–call parity fit on training strikes only.
+- **SPX 2025**: ThetaData end-of-day SPX chains, every trading day of 2025 (247 days; the
+  early-close sessions of 3 July, 28 November and 24 December are excluded, their end-of-day
+  chains being near empty), 52–57 expiries per day.
+  - Development: the 121 days of ISO weeks 1–26 (2 January–27 June). Test: the 126 days from ISO
+    week 27 (30 June–31 December). The split falls between ISO weeks, like the blocks of the
+    bootstrap, and was committed before any result.
+  - Forwards and discount factors come from a robust put–call parity fit on training strikes
+    only, as for SPX 2026.
+  - The raw quotes stay out of git; derived results may be published.
+- **SPX 2026**: three yfinance snapshots of ^SPX on 21 Dec 2026, about 59 listed expiries each.
   - Yahoo quotes are delayed and not synchronized across strikes.
-  - There is no date split, so SPX results are a single-day check.
+  - There is no date split, so these results are a single-day check.
 - **Held-out designs**, grouping calls and puts at the same (K, T):
   - contiguous strike blocks (five folds of four strikes);
   - whole wings (outer 25% of each side);
@@ -116,12 +138,15 @@ Floating-point evaluation and IV inversion were tested separately, in three ways
 
   Also reported: share inside the spread, IV error in bp, coverage, reliability counts, and
   common-support figures (targets every model prices).
+- **Comparisons.** Paired per-snapshot differences in mean distance on common support, with 95%
+  intervals from a bootstrap over ISO weeks (2,000 resamples); on synthetic markets, per-market
+  differences in truth RMSE with a bootstrap over markets.
 - **Tuning.** In the first benchmark each comparator family had an equal budget of four
   configurations, selected on the crypto development dates and frozen in
   [`frozen.json`](../src/experiments/benchmark/configs/frozen.json) before scoring the test dates.
   The tuned choices changed test results by ≤ 0.03 half-spreads, so defaults are reported. The
-  method itself was chosen on the development dates and synthetic markets (§8a); the test dates
-  were scored only in confirmation runs.
+  method itself was chosen on the development dates and synthetic markets (§8a, §8b); the test
+  dates were scored only once the defaults were final.
 
 ## 3. Reproducibility checks
 
@@ -181,18 +206,29 @@ the repository's code, not the paper.
 
 ## 6. Results
 
-All accuracy results come from one run of every model on every dataset with the code of this
-branch (rx `20261223-005248-final-accuracy-1254`, 12 worker processes with one BLAS thread each).
-Timings come from a separate single-process run (Speed, below). The tables pool all held-out
-targets; the paired differences average per snapshot first, so the two differ slightly.
+The runs (rx ids on the workstation; accuracy runs with 12–16 worker processes and one BLAS thread
+each, timings in separate single-core runs):
+- the default and `smileforge-r0` on synthetic markets, crypto development and SPX 2026,
+  `smileforge-r0` on crypto test, and the timings of §6 (Speed):
+  `20261223-053952-pr10-rerun-13c9`;
+- the default and CVI on the SPX 2025 and crypto test sets, run once:
+  `20261223-035326-spx25-test-ac07`;
+- SPX 2025 development: the default `20261223-034337-spx25-checks2-d318`, CVI on every third day
+  `20261223-030311-spx25-dev2-4dd5` and `20261223-031737-spx25-dev3-1af5`, the sweeps of §8b
+  `20261223-023619-spx25-dev-50f1` and `20261223-030311-spx25-dev2-4dd5`;
+- the comparators on synthetic markets, crypto and SPX 2026: `20261223-005248-final-accuracy-1254`,
+  timings `20261223-013504-final-timing-407e`.
+
+The tables pool all held-out targets; the paired differences average per snapshot first, so the
+two differ slightly.
 
 ![held-out error against fit latency](figures/error_vs_latency.png)
 
-*Latency is the single-core median from the timing run (interleaved, 15 repetitions); bars run to
+*Latency is the single-core median from the timing runs (interleaved, 15 repetitions); bars run to
 p95. Error is the held-out mean over all splits: truth RMSE for synthetic data, distance outside
-the spread for markets.*
+the spread for markets. The SPX panel is SPX 2026, the one chain all comparators were timed on.*
 
-**Crypto test dates** (368 snapshots, 232k held-out targets per model). Columns:
+**SPX 2025 test** (126 days, 3.1 million held-out targets per model). Columns:
 - coverage: share of targets the model prices;
 - inside: share inside the spread over all targets, with unpriced targets counted as outside;
 - mean distance and IV MAD: on common support (targets every model prices);
@@ -200,12 +236,46 @@ the spread for markets.*
 
 | model | coverage | inside | mean distance | strike blocks | wings | expiries | IV MAD bp |
 |:--|--:|--:|--:|--:|--:|--:|--:|
-| **smileforge** | 1.00 | 0.78 | 0.28 | 0.07 | 0.21 | 0.55 | 25.8 |
-| smileforge-r0 | 1.00 | 0.61 | 1.57 | 0.07 | 0.21 | 3.56 | 41.7 |
-| smileforge-G8-smooth-r4 (draft) | 1.00 | 0.70 | 0.39 | 0.24 | 0.52 | 0.59 | 31.9 |
-| smileforge-W10-smooth-r4 (draft) | 1.00 | 0.73 | 0.36 | 0.20 | 0.61 | 0.56 | 26.9 |
-| smileforge-G7-smooth (draft) | 1.00 | 0.59 | 1.60 | 0.17 | 0.40 | 3.49 | 47.1 |
-| smileforge-G5 (draft) | 1.00 | 0.34 | 2.05 | 0.96 | 1.32 | 3.44 | 110.3 |
+| **smileforge** | 1.00 | 0.86 | 0.19 | 0.00 | 0.29 | 0.35 | 3.6 |
+| CVI | 1.00 | 0.63 | 1.23 | 0.85 | 2.82 | 1.22 | 6.5 |
+
+Per snapshot, by held-out design and by time to expiry (mean distance in half-spreads; CVI minus
+smileforge with 95% weekly-block intervals; share inside the spread):
+
+| | smileforge | CVI | CVI − smileforge | inside, smileforge / CVI |
+|:--|--:|--:|--:|--:|
+| all | 0.188 | 1.235 | +1.047 [+0.962, +1.127] | 86.5% / 63.3% |
+| strike blocks | 0.001 | 0.852 | +0.851 [+0.776, +0.920] | 99.7% / 79.2% |
+| wings | 0.289 | 2.825 | +2.537 [+2.374, +2.688] | 73.7% / 31.4% |
+| expiries | 0.354 | 1.228 | +0.874 [+0.795, +0.947] | 76.2% / 55.1% |
+| < 7 days | 0.673 | 1.469 | +0.797 [+0.694, +0.911] | |
+| 7–30 days | 0.326 | 1.250 | +0.924 [+0.835, +1.008] | |
+| 30–90 days | 0.152 | 1.398 | +1.246 [+1.127, +1.358] | |
+| 90 days–1 year | 0.075 | 1.239 | +1.163 [+1.068, +1.253] | |
+| > 1 year | 0.027 | 0.295 | +0.268 [+0.235, +0.304] | |
+
+- **Certification.** All 1,638 smileforge fits certified (126 full fits and 1,512 held-out
+  fits). CVI failed one fit, hit its 5-iteration cap without meeting its 10⁻⁶ convergence test on
+  1,637, and is flagged by the audit on 125 of 126 full surfaces: convexity on the median surface
+  at 720 of about 87,000 checks (0.8%), with a largest negative mass of 2.6% (2.9% at worst), and
+  calendar order on 125, by at most 5×10⁻⁵. smileforge's worst audit residual is 5×10⁻¹³.
+- **Inserted slices.** On the full fits, 716 of about 6,800 gaps needed a repaired slice and 115
+  (1.7%) kept none; 39% of the days have at least one such gap. Those gaps fail on calendar order,
+  a few on butterfly.
+- **Development.** On the 121 development days the default scores 0.166 overall (0.001 / 0.298 /
+  0.302 on strike blocks / wings / expiries). On the 52 days where CVI was also run, CVI minus
+  smileforge is +0.921 [+0.691, +1.127]: development and test agree.
+- **Speed** (one core, every 18th test day, 7 days of 52–56 expiries; the default the median of
+  three fits after a warm-up, CVI one fit): smileforge 331 ms (306–511), of which the certificate
+  of the fitted slices takes 40 ms (38–41); CVI 8.9 s (8.0–11.1). Over every 6th test day (21
+  days) the default's median is 324 ms (261–639).
+
+**Crypto test dates** (368 snapshots, 232k held-out targets per model; same columns):
+
+| model | coverage | inside | mean distance | strike blocks | wings | expiries | IV MAD bp |
+|:--|--:|--:|--:|--:|--:|--:|--:|
+| **smileforge** | 1.00 | 0.77 | 0.28 | 0.07 | 0.22 | 0.55 | 26.0 |
+| smileforge-r0 | 1.00 | 0.61 | 1.57 | 0.07 | 0.22 | 3.56 | 42.4 |
 | CVI | 1.00 | 0.60 | 1.59 | 0.12 | 0.33 | 3.52 | 45.6 |
 | SVI | 1.00 | 0.69 | 1.58 | 0.67 | 1.92 | 3.06 | 33.2 |
 | SSVI | 1.00 | 0.36 | 1.16 | 1.02 | 1.34 | 1.26 | 90.2 |
@@ -213,138 +283,130 @@ the spread for markets.*
 
 Paired per-snapshot differences against smileforge, on common support, with 95% intervals from a
 weekly block bootstrap (positive favors smileforge):
-- CVI: +1.34 [+1.27, +1.41] overall; +0.04 [+0.04, +0.05] on strike blocks, +0.20 [+0.17, +0.22]
-  on wings, +3.04 [+2.88, +3.21] on expiries.
-- Spline: +0.14 [+0.09, +0.18] overall. It is level with smileforge only for 30–90 days
-  (−0.12 [−0.25, 0.00]).
-- The draft G8-smooth-r4: +0.11 [+0.10, +0.13] overall, +0.38 on wings.
-- smileforge-r0: +3.08 on expiries, 0 elsewhere. Without inserted slices, expiry holdouts are
-  slightly worse than CVI's (+0.040 [+0.029, +0.052], per snapshot over all targets).
+- CVI: +1.249 [+1.185, +1.317] overall; +0.047 [+0.038, +0.055] on strike blocks, +0.112
+  [+0.088, +0.135] on wings, +3.03 [+2.87, +3.20] on expiries. By time to expiry: +0.40 under 7
+  days, +1.19 for 7–30 days, +1.90 for 30–90 days, +1.07 for 90 days–1 year, every interval above
+  zero.
+- Spline: +0.13 [+0.08, +0.18] overall, +0.07 on strike blocks, +0.26 on wings.
+- smileforge-r0: +3.07 on expiries, 0 elsewhere. Without inserted slices, expiry holdouts are
+  slightly worse than CVI's.
+- The previous default (term scale 0.5, run before the change): −0.004 [−0.005, −0.003] overall,
+  −0.015 [−0.020, −0.010] on wings (see Decision in brief).
 
 **Crypto development dates** (26 snapshots; strike blocks / wings / expiries): smileforge
-0.13 / 0.23 / 0.49, CVI 0.21 / 0.41 / 4.54, spline 0.11 / 0.36 / 0.69, SSVI 1.42 / 1.72 / 1.52.
+0.13 / 0.24 / 0.49, CVI 0.21 / 0.41 / 4.54, spline 0.11 / 0.36 / 0.69, SSVI 1.42 / 1.72 / 1.52.
 The spline's edge on development strike blocks comes from the 9% of targets it does not price; on
-common support smileforge is ahead by 0.05 [0.02, 0.07].
+common support smileforge is ahead by 0.05 [0.02, 0.08].
 
 The full stratified tables are in `data/results/report/RESULTS.md` after running the report.
 
-**SPX, 21 Dec 2026** (3 snapshots, 76k held-out targets per model; same columns):
+**SPX 2026, 21 Dec 2026** (3 snapshots, 76k held-out targets per model; same columns):
 
 | model | coverage | inside | mean distance | strike blocks | wings | expiries | IV MAD bp |
 |:--|--:|--:|--:|--:|--:|--:|--:|
-| **smileforge** | 1.00 | 0.71 | 1.17 | 0.31 | 0.98 | 2.18 | 3.2 |
-| smileforge-r0 | 1.00 | 0.69 | 1.21 | 0.31 | 0.98 | 2.24 | 3.4 |
-| smileforge-G8-smooth-r4 (draft) | 1.00 | 0.36 | 2.39 | 1.37 | 4.60 | 3.00 | 9.5 |
-| smileforge-W10-smooth-r4 (draft) | 1.00 | 0.58 | 1.40 | 0.47 | 2.22 | 2.29 | 4.3 |
-| smileforge-G7-smooth (draft) | 1.00 | 0.29 | 2.90 | 1.79 | 5.95 | 3.47 | 11.9 |
-| smileforge-G5 (draft) | 1.00 | 0.08 | 6.40 | 5.33 | 11.31 | 6.38 | 29.0 |
+| **smileforge** | 1.00 | 0.72 | 1.15 | 0.31 | 0.88 | 2.16 | 3.1 |
+| smileforge-r0 | 1.00 | 0.69 | 1.20 | 0.31 | 0.88 | 2.24 | 3.4 |
 | CVI | 1.00 | 0.49 | 2.94 | 1.92 | 5.07 | 3.61 | 5.6 |
 | SVI | 1.00 | 0.17 | 5.00 | 2.81 | 15.72 | 6.35 | 18.6 |
-| SSVI | 1.00 | 0.06 | 9.51 | 8.64 | 13.99 | 9.42 | 47.7 |
+| SSVI | 1.00 | 0.06 | 9.50 | 8.64 | 13.99 | 9.42 | 47.7 |
 | Spline | 0.97 | 0.41 | 3.41 | 0.80 | 1.99 | 6.43 | 8.8 |
 
-smileforge is best on each of the three snapshots and each design; with three snapshots of one
-day, no interval is given. The hand-chosen W10 grid of the first benchmark, picked after seeing
-this day, is beaten by the coverage grid, which reads the knot range off the quotes.
+smileforge is best on each design; with three snapshots of one day, no interval is given.
 
 **Synthetic** (60 markets; truth IV RMSE in bp, by held-out design):
 
 | model | expiries | strike blocks | wings | inside |
 |:--|--:|--:|--:|--:|
-| **smileforge** | 221 | 60 | 103 | 0.89 |
-| smileforge-r0 | 346 | 60 | 103 | 0.71 |
-| smileforge-G8-smooth-r4 (draft) | 216 | 56 | 110 | 0.88 |
-| smileforge-W10-smooth-r4 (draft) | 217 | 79 | 168 | 0.84 |
-| smileforge-G5 (draft) | 355 | 79 | 126 | 0.64 |
+| **smileforge** | 221 | 55 | 97 | 0.89 |
+| smileforge-r0 | 346 | 55 | 97 | 0.72 |
 | CVI | 350 | 98 | 163 | 0.68 |
-| SVI | 1821 | 253 | 218 | 0.78 |
+| SVI | 1821 | 253 | 218 | 0.77 |
 | SSVI | 217 | 75 | 118 | 0.86 |
 | Spline | 384 | 146 | 300 | 0.70 |
 
 The interior-expiry RMSE is dominated by the event truth: no time interpolation can recover a jump
 between two listed expiries. On strike blocks and wings together:
-- by mode (smileforge / CVI / SSVI / draft G8-smooth-r4): base 34 / 31 / 83 / 50, missing call
-  wing 28 / 25 / 75 / 50, sparse wings 32 / 34 / 82 / 58, outliers 123 / 211 / 95 / 102. CVI is
-  best on clean smiles; SSVI and the draft hold outliers better;
-- by truth family: SSVI is best on its own families (smooth 27 bp, skew 29, against 79 and 44 for
-  smileforge), where it is correctly specified. On the event family the draft is best (67 bp),
-  then smileforge (82), CVI (118) and SSVI (144).
+- by mode (smileforge / CVI / SSVI): base 33 / 31 / 83, missing call wing 28 / 25 / 75, sparse
+  wings 32 / 34 / 82, outliers 113 / 211 / 95. CVI is best on clean smiles; SSVI holds outliers
+  better;
+- by truth family: SSVI is best on its own families (smooth 27 bp, skew 29, against 72 and 40 for
+  smileforge), where it is correctly specified. On the event family smileforge is best (78 bp),
+  then CVI (118) and SSVI (144).
 
 **Reliability and guarantee scope** (all attempted fits; audit = full fits flagged on bounds,
-slope, convexity or calendar on the common grid, tolerance 10⁻¹⁰):
+slope, convexity or calendar on the common grid, tolerance 10⁻¹⁰; fits / failed / audit-flagged):
 
-| | synthetic fits / failed / audit-flagged | crypto test | SPX | worst audit violation (crypto test) |
-|---|---|---|---|---|
-| smileforge, smileforge-r0 | 780 / 0 / 0 of 60 | 4784 / 0 / 0 of 368 | 39 / 0 / 0 of 3 | 5×10⁻¹³ (rounding) |
-| draft smileforge models | 780 / 0–1 / 0 of 60 | 4784 / 0 / 0 of 368 | 39 / 0 / 0 of 3 | 5×10⁻¹³ |
-| CVI | 780 / 3 / 45 of 60 | 4784 / 0 / 368 of 368 | 39 / 0 / 3 of 3 | convexity 0.013 |
-| SVI | 780 / 0 / 41 of 60 | 4784 / 0 / 362 of 368 | 39 / 0 / 3 of 3 | convexity 1.1, calendar 0.95 |
-| SSVI | 780 / 0 / 0 of 60 | 4784 / 0 / 0 of 368 | 39 / 0 / 0 of 3 | rounding |
-| Spline | 780 / 0 / 60 of 60 | 4784 / 0 / 368 of 368 | 39 / 0 / 3 of 3 | convexity 8.0 |
+| | synthetic | crypto test | SPX 2025 test | SPX 2026 | worst audit violation (crypto test) |
+|---|---|---|---|---|---|
+| smileforge, smileforge-r0 | 780 / 0 / 0 of 60 | 4784 / 0 / 0 of 368 | 1638 / 0 / 0 of 126 | 39 / 0 / 0 of 3 | 5×10⁻¹³ (rounding) |
+| CVI | 780 / 3 / 45 of 60 | 4784 / 0 / 368 of 368 | 1638 / 1 / 125 of 126 | 39 / 0 / 3 of 3 | convexity 0.013 |
+| SVI | 780 / 0 / 41 of 60 | 4784 / 0 / 362 of 368 | – | 39 / 0 / 3 of 3 | convexity 1.1, calendar 0.95 |
+| SSVI | 780 / 0 / 0 of 60 | 4784 / 0 / 0 of 368 | – | 39 / 0 / 0 of 3 | rounding |
+| Spline | 780 / 0 / 60 of 60 | 4784 / 0 / 368 of 368 | – | 39 / 0 / 3 of 3 | convexity 8.0 |
 
 Further reliability notes:
-- The one failed draft fit is smileforge-W10 without smoothing on a synthetic market: the
-  certificate rejected it and no surface was published.
-- On the development dates, too, no smileforge fit failed or was flagged (338 fits, 26 audited);
-  CVI was flagged on all 26 and SVI on 24.
+- On the development dates, too, no smileforge fit failed or was flagged (338 crypto fits, 26
+  audited; 1,573 SPX 2025 fits, 121 audited); CVI was flagged on all 26 crypto surfaces and SVI
+  on 24.
 - CVI hit its default 5-iteration cap without meeting its 10⁻⁶ convergence test on 4,696 of 4,784
-  crypto test fits and on all 39 SPX fits; its solver status was always optimal.
+  crypto test fits and on all 39 SPX 2026 fits; its solver status was always optimal.
 - SVI reported solver flags on 29 crypto test fits, 358 of 780 synthetic fits and 28 of 39 SPX
-  fits.
+  2026 fits.
 - The spline leaves 3–9% of targets unpriced, outside its fitted domain; they count as failures
   in "inside".
 - No failed fit was ever replaced by a previous surface.
 - **Inserted slices.** smileforge repairs an inserted slice that fails; a gap whose slices still
-  fail keeps none and falls back to the plain blend of calls, which is arbitrage-free:
+  fail keeps none and falls back to the plain blend of calls, which is arbitrage-free. On the full
+  fits:
 
   | | gaps | repaired | kept no slice |
   |---|--:|--:|--:|
-  | crypto development | 2,282 | 40 (1.8%) | 0 |
-  | crypto test | 38,576 | 412 (1.1%) | 16 (0.04%) |
-  | SPX | 1,911 | 626 (33%) | 174 (9.1%) |
-  | synthetic | 7,980 | 30 (0.4%) | 15 (0.2%) |
+  | synthetic | 660 | 1 | 0 |
+  | crypto development | 188 | 3 | 0 |
+  | crypto test | 3,184 | 28 (0.9%) | 1 (0.03%) |
+  | SPX 2025 development | 6,505 | 464 (7.1%) | 70 (1.1%) |
+  | SPX 2025 test | 6,833 | 716 (10%) | 115 (1.7%) |
+  | SPX 2026 | 159 | 38 (24%) | 7 (4.4%) |
 
-  Every gap that kept no slice failed on calendar order, except five synthetic gaps that failed
-  on butterfly. With the draft method and no term smoothing (G8-r4), 1,659 crypto test gaps kept
-  no slice; term smoothing (G8-smooth-r4) brought that to 0.
+  Gaps are counted from the expiries quoted in the strike-block designs, so the SPX 2025 counts
+  are close approximations. Gaps that keep no slice fail on calendar order, a few on butterfly.
 
-**Speed** (rx `20261223-013504-final-timing-407e`: one process pinned to one core of an AMD
-Ryzen Threadripper 2990WX workstation, schedutil governor, Python 3.12.11, NumPy 2.3.5, SciPy
-1.17.0, one BLAS thread, no other run of ours on the machine; median ms over 15 interleaved
-repetitions, p90 in parentheses, from observations to a usable surface; inputs: three crypto
-snapshots, three synthetic markets and the first SPX snapshot, 54 expiries):
+**Speed** (rx `20261223-053952-pr10-rerun-13c9` for smileforge, `20261223-013504-final-timing-407e`
+for the comparators, whose code is unchanged: one process pinned to one core of an AMD Ryzen
+Threadripper 2990WX workstation, schedutil governor, Python 3.12.11, NumPy 2.3.5, SciPy 1.17.0, one
+BLAS thread; median ms over 15 interleaved repetitions, p90 in parentheses, from observations to a
+usable surface; inputs: three crypto snapshots, three synthetic markets and the first SPX 2026
+snapshot, 54 expiries; SPX 2025 above):
 
-| model | crypto | synthetic | SPX |
+| model | crypto | synthetic | SPX 2026 |
 |:--|--:|--:|--:|
-| **smileforge** | 35 (39) | 36 (37) | 1,156 (1,236) |
-| smileforge-r0 | 10.5 (11.5) | 10.7 (11.9) | 737 (771) |
-| smileforge-G8-smooth-r4 (draft) | 26 (27) | 30 (31) | 166 (177) |
+| **smileforge** | 34 (34) | 36 (38) | 838 (857) |
+| smileforge-r0 | 10.3 (10.4) | 11.1 (11.7) | 466 (469) |
 | CVI | 537 (577) | 592 (714) | 9,120 (9,682) |
 | SVI | 1,654 (1,815) | 432 (6,851) | 55,273 (56,790) |
 | SSVI | 49 (50) | 65 (151) | 2,348 (2,523) |
 | Spline | 4.2 (4.5) | 5.6 (5.8) | 541 (570) |
 
-smileforge is 15×, 16× and 8× faster than CVI; without inserted slices, 51×, 55× and 12×. On SPX
-it is 7× slower than the draft method. Most of that is the fit itself (737 ms without slices, on
-about 13 knots against 8, with near-money cells that need repair), not the inserted slices.
+smileforge is 16×, 16× and 11× faster than CVI; without inserted slices, 52×, 53× and 20×.
 
 Other timing results:
-- **Certificate.** 5–6 ms on crypto and synthetic fits: 14–17% of the refined fit, about half of
-  the unrefined one. On SPX, 43 ms: 4% of the refined fit, 6% of the unrefined one.
-- **Queries.** 10,000 strikes cost 1.8 ms at an expiry and 8.2 ms between expiries for
+- **Certificate.** 5–6 ms on crypto and synthetic fits: 16–18% of the refined fit, about half of
+  the unrefined one. On SPX 2026, 44 ms: 5% of the refined fit, 9% of the unrefined one; on SPX
+  2025, 40 ms, 12% of the fit.
+- **Queries.** 10,000 strikes cost 1.4–2.3 ms at an expiry and 7.1–8.6 ms between expiries for
   smileforge, where each price is inverted from blended calls; 0.6–5.9 ms for the native
   SSVI/SVI/spline models; 38 ms for CVI with the benchmark blend.
-- **External audit.** Timed separately, at 6–70 ms.
-- **First call** in a fresh process: about 530 ms for imports and preparation, after which
-  smileforge's first fit takes 40–43 ms (14 ms without inserted slices).
+- **External audit.** Timed separately, at 14–87 ms on smileforge surfaces.
+- **First call** in a fresh process: about 520–540 ms for imports and preparation, after which
+  smileforge's first fit takes 35–40 ms (14 ms without inserted slices).
 - **Sequential updates and warm starts**, over 12 successive synthetic markets:
 
   | variant | ms per update | Newton steps | truth RMSE (bp) |
   |---|---|---|---|
-  | cold start | 37.8 | 5 | 11.9 |
-  | numerical start only | 37.5 | 4.1 | 11.9 |
-  | prior center only | 37.5 | 5 | 12.1 |
-  | both (`previous`) | 37.1 | 4.2 | 12.1 |
+  | cold start | 37.9 | 5 | 11.3 |
+  | numerical start only | 36.7 | 4.2 | 11.3 |
+  | prior center only | 37.1 | 5 | 11.5 |
+  | both (`previous`) | 36.6 | 4.3 | 11.5 |
 
   Warm starts save about one Newton step, which the inserted slices dwarf. Centring the prior on
   the previous surface is a statistical choice; it slightly hurt here on independent draws. No
@@ -390,21 +452,26 @@ Other timing results:
     weekly block bootstrap; the same on the development dates and with W10), for a fifth to a
     quarter of the time. Four stays the default. On SPX, with dense expiries, the slice count
     changes nothing.
-  - On SPX, where expiries are dense, refinement barely matters. There the residual expiry error
+  - On SPX, where expiries are dense, refinement matters less (2.24 → 2.16 on SPX 2026 expiry
+    holdouts). There the residual expiry error
     is shared by all models and includes the forward and discount interpolated for the missing
     expiry.
 - **Missing wings and outliers.** smileforge's Huber loss, priors and term smoothing keep shapes
   stable. CVI's QP fits the quotes it is given closely: best in clean data, worst under outliers.
   The spline extrapolates freely: 300 bp in synthetic wings and arbitrage in every fit.
 - **Parametric fit.** SSVI is unbeatable when the truth is SSVI, as a correctly specified model
-  should be, and poor otherwise: 9.5 half-spreads on SPX, and a 269 bp floor on the event smile.
+  should be, and poor otherwise: 9.5 half-spreads on SPX 2026, and a 269 bp floor on the event
+  smile.
 - **Knot range.** Among the fixed grids of the draft, G5 is too stiff everywhere, and G7 against G8
   depends on the market: G7 is better on crypto, G8 on SPX. SPX puts extend to z ≈ −26 ATM
   standard deviations, past G8's last knot at −3.5; a knot at −6 (W10) halves the SPX wing error.
-  The coverage grid reads the range off the quotes instead, and beats W10 on SPX wings (0.98
-  against 2.22 half-spreads) without being chosen on that day.
+  The coverage grid reads the range off the quotes instead, and beats W10 on SPX 2026 wings (0.88
+  against 2.22 half-spreads, the draft from the earlier run) without being chosen on that day.
 
 ## 8a. Choosing the grid and the prior
+
+This choice predates the SPX 2025 data; SPX in this section is SPX 2026. The term scale it
+mentions was revised in §8b.
 
 On the crypto development dates (26 snapshots) and the synthetic markets, 61 configurations
 crossed knot grids with prior structures, all with term smoothing and four inserted slices:
@@ -458,46 +525,84 @@ Together, on the hub, before the confirmation rerun:
   −0.009 [−0.033, +0.016]; expiries −0.004 [−0.012, +0.005]. Still ahead of CVI on all three.
 - Synthetic, truth error: wings 65.0 → 55.8 bp, strike blocks and expiries unchanged.
 
-**Confirmation** (the final run of §6, method frozen; per-snapshot means, strike blocks / wings /
-expiries, half-spreads):
 
-- crypto test: 0.072 / 0.208 / 0.567, against CVI 0.122 / 0.335 / 3.60. A
-  confirmation with knots at ±1, run before the change, gave 0.066 / 0.210 / 0.562.
-- crypto development: 0.133 / 0.232 / 0.483, against CVI 0.215 / 0.383 / 4.53. The test dates
-  agree with the development dates on every design.
-- SPX: 39 of 39 fits certified; 0.31 / 0.98 / 2.18, against 0.47 / 2.22 / 2.29 for the draft on
-  W10 and 1.92 / 5.07 / 3.61 for CVI.
-- Synthetic, pooled truth RMSE in bp: 60 / 103 / 221, against CVI 98 / 163 / 350.
+## 8b. SPX 2025 development: the scales and the one-sided start
+
+On the 121 SPX 2025 development days and the 26 crypto development dates, one setting at a time
+moved around the defaults of §8a (h = 0.5, roughness sd 3, term scale 0.5 per square-root year).
+Paired per-snapshot differences in mean distance, variant minus reference, in 10⁻³ half-spreads
+with 95% weekly-block intervals; the last column counts the SPX gaps left without inserted slices,
+per day:
+
+| change | SPX, all | SPX, wings | crypto, all | crypto, wings | SPX gaps |
+|:--|--:|--:|--:|--:|--:|
+| h = 0.375 | −3.0 [−15.6, +10.1] | −25.2 [−140.0, +92.5] | +7.6 [−1.1, +17.2] | +18.0 [−24.7, +62.1] | 0.91 |
+| h = 0.75 | +4.8 [−7.6, +18.0] | +22.3 [−92.8, +143.5] | +5.0 [−4.2, +13.7] | +19.5 [−27.4, +65.7] | 1.12 |
+| roughness sd 1.5 | −0.5 [−1.1, +0.1] | −2.2 [−7.6, +2.7] | −1.9 [−5.0, +1.1] | −3.4 [−12.3, +6.4] | 0.85 |
+| roughness sd 6 | +0.2 [−0.2, +0.5] | +2.5 [+1.0, +4.1] | +1.8 [−0.0, +4.4] | +2.1 [−0.6, +4.7] | 0.87 |
+| term 0.125 | −4.1 [−13.9, +3.6] | −34.6 [−81.2, +13.4] | +18.5 [+7.7, +29.4] | +50.7 [+30.8, +72.9] | 0.13 |
+| term 0.25 | −9.2 [−15.1, −4.8] | −69.3 [−95.2, −43.7] | +4.0 [−0.9, +9.3] | +11.6 [+2.8, +20.2] | 0.38 |
+| term 0.35 | −6.5 [−9.7, −3.9] | −49.8 [−64.8, −34.7] | +1.5 [−1.2, +4.3] | +5.2 [+0.3, +9.7] | 0.58 |
+| term 1 | +16.5 [+12.6, +21.3] | +137.9 [+107.8, +166.9] | +2.5 [−5.4, +9.4] | +11.7 [−5.5, +29.6] | 2.50 |
+| reference | 177 | 348 | 282 | 232 | 0.77 |
+
+- **Grid spacing and roughness.** Neither moves the error over all designs by 0.01 half-spreads.
+  h = 0.75 costs SPX strike blocks (+1.7 [+1.0, +2.5]) and expiries (+3.4 [+1.1, +6.6]) and leaves
+  more gaps without slices; h = 0.375 adds knots for no clear gain. Both stay.
+- **Term scale.** The two markets pull apart: SPX, with dense expiries and tight quotes, prefers
+  less smoothing, crypto more. 0.35 keeps most of the SPX gain of 0.25 at less than half its cost
+  on crypto wings; 0.125 costs crypto everywhere, 1 costs SPX wings. The default became 0.35,
+  about 0.1 over a month.
+- **One-sided start.** An expiry quoted on one side of the forward only (on SPX, a far expiry
+  with a single deep put) took its start and prior level from that quote. On 2025-01-10, with the
+  707-day expiry held out, the 1,071-day slice then carried the long end to 47% ATM vol against
+  13–16% quoted. Such an expiry now takes the central variance rate w/T interpolated in time from
+  the two-sided expiries. Over the SPX development days the > 1 year error fell from 0.180 to
+  0.090 half-spreads (term scale 0.5 in both); crypto development is unchanged.
+- **Both changes together** (the final default against the same fit with term scale 0.5, both
+  with the one-sided start): SPX development −5.3 [−7.1, −3.5] overall and −49.8 [−64.9, −34.8]
+  on wings, 0.58 gaps without slices per day against 0.77; crypto development as in the table
+  (the one-sided start changes nothing there). On the replay's synthetic markets the truth RMSE falls
+  (smooth 13.1 → 12.8 bp, sparse 32.6 → 25.7, event 13.7 → 13.4, outliers 16.8 → 16.3).
+
+The test sets were scored only after this choice, once (§6).
 
 ## 8. Recommendation and the cost of the certificate
 
 - Use `fit`'s defaults: the coverage grid, the roughness prior, gap-scaled term smoothing and four
   inserted slices per gap. `slices=0` is the fast path when only the listed expiries matter
-  (10.5 ms against 35 ms on crypto, identical at those expiries). Between expiries it is no better
+  (10 ms against 34 ms on crypto, identical at those expiries). Between expiries it is no better
   than CVI, so it should not be used there.
-- The certificate takes 5–6 ms per crypto or synthetic fit: 14–17% of the refined fit and about
-  half of the unrefined one. On SPX it takes 43 ms, 4% of the fit. A floating-point pre-screen
-  would only speed up rejections, which the fit rarely produces. What pays is not proving a slice
-  or pair twice: proofs are cached on the exact stored numbers, so the fitted slices inside a
-  refined surface, and the re-checks of a gap whose slices were repaired, cost a lookup.
+- The certificate takes 5–6 ms per crypto or synthetic fit: 16–18% of the refined fit and about
+  half of the unrefined one. On SPX it takes about 40 ms for 52–56 expiries, 5–12% of the fit. A
+  floating-point pre-screen would only speed up rejections, which the fit rarely produces. What
+  pays is not proving a slice or pair twice: proofs are cached on the exact stored numbers, so the
+  fitted slices inside a refined surface, and the re-checks of a gap whose slices were repaired,
+  cost a lookup.
 - It has not cost held-out accuracy in these data. The conservative time interpolation did, and
   refinement recovers most of that.
 - What the certificate buys is a guarantee no comparator offers here:
-  - CVI's finite-grid constraints left convexity violations on every crypto test surface;
+  - CVI's finite-grid constraints left convexity violations on every crypto test surface and on
+    125 of 126 SPX 2025 test surfaces;
   - the spline and SVI violate static arbitrage on nearly every fit.
-- Open: the SPX fit time. Most of the 1.2 s is the fit and its repair on about 13 knots
-  (737 ms without inserted slices), so that is where to look next.
+- Open: expiries under a week, the default's weakest SPX class (0.67 half-spreads, still ahead of
+  CVI's 1.47), and the SPX 2026 fit time (838 ms, of which 466 ms without inserted slices).
 
 ## 9. Limitations
 
-- **SPX** is three snapshots of one day of delayed, unsynchronized quotes. Knots at ±0.5 and the
-  gap-scaled term smoothing were adopted after SPX fits failed (§8a), so SPX is not an
-  independent test of them; new SPX dates are.
+- **SPX 2026** is three snapshots of one day of delayed, unsynchronized quotes. Knots at ±0.5 were
+  adopted after SPX 2026 fits failed (§8a), so it is not an independent test of them; SPX 2025
+  is.
+- **SPX 2025** uses end-of-day quotes of one vendor; the test covers the second half of one year.
+  Its development days chose the term scale and revealed the one-sided start (§8b).
+- **Term scale on crypto.** The held-out crypto test prefers the previous term scale by 0.004
+  half-spreads (0.015 on wings); the default was chosen before and not revised.
 - **Crypto** comes from cached 5-minute quotes; snapshots are synchronized only up to that
   resolution.
 - **Timing** ran on one pinned core of a shared Threadripper 2990WX workstation under the
-  schedutil governor. Models were interleaved to share any drift. The accuracy run's fit times
-  (12 parallel workers) are not comparable to these.
+  schedutil governor. Models were interleaved to share any drift. The comparators' timings come
+  from an earlier run on the same machine and core. The accuracy runs' fit times (12–16 parallel
+  workers) are not comparable to these.
 - **CVI** ran at library defaults. Its tuned variants (λ ∈ {0.01, 0.05, 0.2}, 12 or 20 knots) were
   scored in the first benchmark and changed its results by ≤ 0.03 half-spreads; they were not
   rerun.
@@ -513,8 +618,12 @@ snapshots listed in `data/manifest.csv` under `data/snapshots/`, and BLAS limite
 bench() { uv run python -m experiments.benchmark "$@"; }
 bench controls && bench calendar
 for d in crypto-dev crypto-test spx synthetic; do
-  bench run $d --models all --name $d-default --workers 12   # the method, the draft, comparators
+  bench run $d --models smileforge,smileforge-r0,CVI,SVI,SSVI,Spline --name $d-default --workers 12
 done
+bench run spx-test --models smileforge,CVI --name spx-test-default --workers 16
+bench run spx-dev --models sweep --name spx-dev-sweep --workers 16       # §8b
+bench run crypto-dev --models sweep --name crypto-dev-sweep --workers 16
+bench run spx-dev3 --models smileforge,CVI --name spx-dev3 --workers 16
 bench run crypto-dev --models tuning --name crypto-dev-tuning   # the first benchmark's tuning
 taskset -c 2 uv run python -m experiments.benchmark timing --reps 15
 bench report
