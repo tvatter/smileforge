@@ -293,3 +293,15 @@ def test_cuts_can_return_every_row_with_its_obligation():
   B1, g1, _ = _cuts(family, y, PAD, every=True)
   pair = {(r.tobytes(), v) for r, v in zip(B1, g1, strict=True)}
   assert all((r.tobytes(), v) in pair for r, v in zip(A1, h1, strict=True))
+
+
+def test_clamped_wing_checks_density_at_the_end_knot():
+  # f = 1/8 + z^2/14 on [-3.5, 3.5] is a clamped cubic spline with f'' > 0
+  # at the end knots: the end cells pass, but on the wing Q(0) < 0, so the
+  # density is negative just beyond the end knot (Q_0 < 0 <= Q_1).
+  fam = Clamped((-3.5, -1.0, 0.0, 1.0, 3.5))
+  z = np.linspace(-3.5, 3.5, 200)
+  beta = np.linalg.lstsq(fam.at(z)[0], 0.125 + z**2 / 14, rcond=None)[0]
+  with pytest.raises(Rejected) as e:
+    certify(fam, [(0.1, *map(float, beta))])
+  assert e.value.check == "wing"
