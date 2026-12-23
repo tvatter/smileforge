@@ -53,11 +53,11 @@
 An options desk marks, hedges and quotes from an implied volatility
 surface fitted to the listed quotes, and asks four things of it. The
 surface must sit inside the bid-ask spreads, which are tight where the
-market is liquid. It must be free of static arbitrage at every strike and
-every time up to the last expiry, not only at the points of a grid. It
-must be refitted as the quotes move, in milliseconds. And it must bend
-into the shapes that a market takes around events: before an earnings
-date, a slice of total variance can be non-convex in log-strike.
+market is liquid. It must be refitted as the quotes move, in milliseconds.
+It must bend into the shapes that a market takes around events: before an
+earnings date, a slice of total variance can be non-convex in log-strike.
+And it must be free of static arbitrage at every strike and every time up
+to the last expiry, not only at the points of a grid.
 
 Existing methods give up at least one of the four. Parametric families
 such as SVI \citep{gatheral2004parsimonious} and SSVI
@@ -107,13 +107,14 @@ outside the spread of 0.188 half-spreads, against 1.235;
 % TODO(numbers): update after the CVI and SSVI/spline reruns
 on the crypto test, 77.4\% against 59.8\%, and 0.289 against 1.539.
 % TODO(numbers): update after the CVI and SSVI/spline reruns
-SSVI and the spline are further from the market quotes as well. Every LSCW
-surface is certified, and an independent audit on a fine grid of strikes
-flags none.
+SSVI and the spline are further from the market quotes as well.
 % TODO(numbers): update after the CVI and SSVI/spline reruns
 From the quotes to a certified surface, the method takes 34\,ms on a
 crypto chain and 331\,ms on an SPX chain of more than fifty expiries, 16
 to 27 times faster than CVI (\cref{tab:time}).
+% TODO(numbers): update after the CVI and SSVI/spline reruns
+Every LSCW surface is certified, and an independent audit on a fine grid
+of strikes flags none.
 
 The contributions are:
 \begin{enumerate}
