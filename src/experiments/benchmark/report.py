@@ -651,7 +651,7 @@ def main(results, datasets=None, dest=None):
     diag.to_csv(dest / "cvi_diagnosis.csv")
     md += [
       "## Where the audit flags CVI, and its wings (`diagnose`)\n",
-      fmt(diag.T),
+      fmt(diag),
       "\n",
     ]
   (dest / "RESULTS.md").write_text("\n".join(md))

@@ -505,7 +505,7 @@ def test_cvi_bern_repair_metric_is_the_cvi_objective_hessian():
 
 
 def test_wing_lemma_matches_the_density_on_the_wing():
-  from experiments.benchmark.diagnose import wing, wing_fail, wing_mass
+  from experiments.benchmark.diagnose import wing, wing_fail
 
   rng = np.random.default_rng(0)
   seen = set()
@@ -527,58 +527,72 @@ def test_wing_lemma_matches_the_density_on_the_wing():
     if abs(g) > 1e-9:
       assert ok == (g > 0)
       seen.add(ok)
-    assert (wing_fail(a, ze, v, m) == "") == ok
-    mass, k1, k2, bf = wing_mass(a, ze, v, m)
-    if g > 1e-9:
-      assert mass == 0 and bf == 0
-    elif g < -1e-9:  # negative density on [k1, k2], beyond the end knot
-      assert mass >= 0 and bf <= 0
-      assert abs(k1) >= abs(a * ze) - 1e-12 and abs(k2) >= abs(k1)
+    # The first failed condition: here only Q_0 or Q_1 can fail.
+    fail = wing_fail(a, ze, v, m)
+    assert fail == ("" if ok else "Q0" if g0 < 0 else "Q1")
   assert seen == {True, False}
+  assert wing_fail(1.0, 2.0, 0.5, -1e-12) == "slope"
+  assert wing_fail(1.0, 2.0, 0.5, 2.0) == "lee"
 
 
 def test_cvi_diagnosis_on_one_market(tmp_path):
+  import copy
   import json
 
-  from experiments.benchmark.diagnose import surface, table
+  from experiments.benchmark.diagnose import SOLVER_TOL, surface, table
 
   r = surface("syn/smooth/outliers/0")
   assert r["ok"]
+  assert r["converged"]
   # Every convexity violation is at an expiry or at a midpoint.
   assert r["conv_n"] + r["conv_mid_n"] == r["convexity_n"]
   assert r["conv_n"] > 0
-  assert r["conv_outside"] == 0
-  assert len(r["wings"]) % 2 == 0
-  assert r["converged"]
-  assert all(q["ok"] for q in r["wings"])
-  # The runs cover every violating point, at expiries and midpoints.
+  assert r["conv_mid_n"] == r["cal_n"] == 0
+  # The worst butterfly, per unit of strike spacing, is the audit's worst
+  # negative mass (F = D = 1 here).
   runs = r["conv_runs"]
-  assert sum(q["n"] for q in runs if not q["mid"]) == r["conv_n"]
-  assert sum(q["n"] for q in runs if q["mid"]) == r["conv_mid_n"]
-  assert sum(q["n"] for q in r["cal_runs"]) == r["cal_n"]
-  for q in runs:
-    if q["mid"]:  # a blend of the two slices' calls at that strike
-      assert q["conv"] <= max(q["slices"]) + 1e-15
-    else:
-      assert q["frac"] >= 0
-      assert q["bf"] == pytest.approx(q["conv"] * q["dK"])  # F = D = 1
-      assert q["half"] > 0
-  # The certificate rejects these slices with a witness that floating
-  # point confirms: a negative density factor there.
-  assert r["cert"]["check"] == "butterfly"
-  assert r["cert"]["kind"] == "Violation"
-  assert r["cert"]["g"] < 0
-  # ... and so does the dense scan of that slice; the pair excesses are
-  # floats, one per consecutive pair.
-  pts = r["points"]
-  assert pts["g_dense"][r["cert"]["slice"]][0] < 0
+  assert 0 < len(runs) <= r["conv_n"]
+  bf = max(q["bf"] / q["dK"] for q in runs)
+  assert bf == pytest.approx(r["convexity_worst"], rel=1e-12)
+  assert all(q["half"] > 0 and q["tick"] > 0 for q in runs)
+  assert not r["cal_runs"]
+  assert all(q["ok"] and q["fail"] == "" for q in r["wings"])
+  # The certificate rejects these slices with a witness where floating
+  # point confirms a negative density, as does the dense scan of that
+  # slice; calendar order holds at CVI's own calendar strikes.
+  cert, pts = r["cert"], r["points"]
+  assert (cert["check"], cert["kind"]) == ("butterfly", "Violation")
+  assert cert["size"] < -SOLVER_TOL
+  assert pts["g_dense"][cert["slice"]] < 0
   assert len(pts["cal_points"]) == len(pts["g_points"]) - 1
-  (tmp_path / "cvi-diagnosis").mkdir()
-  (tmp_path / "cvi-diagnosis" / "synthetic.json").write_text(json.dumps([r]))
+  assert max(pts["cal_points"]) < 1e-12
+  # Two made-up records that the audit does not flag: one rejected at the
+  # solver's tolerance, one not.
+  quiet = []
+  for size in (1e-12, -1e-3):
+    q = copy.deepcopy(r)
+    q["flagged"] = False
+    q["cert"]["size"] = size
+    quiet.append(q)
+  d = tmp_path / "cvi-diagnosis"
+  d.mkdir()
+  (d / "synthetic.json").write_text(json.dumps([r, *quiet]))
+  (d / "old.json").write_text(json.dumps([dict(key="x", ok=True)]))
   t = table(tmp_path)
-  assert t.loc["synthetic", "flagged"] == 1
-  assert t.loc["synthetic", "conv_points"] == r["conv_n"]
-  assert t.loc["synthetic", "wings"] == len(r["wings"])
+  assert list(t.columns) == ["synthetic"]  # the old format is skipped
+  c = t["synthetic"]
+  assert c.surfaces == 3
+  assert c.flagged == 1
+  assert c.conv_surfaces == 3
+  assert c.conv_runs == 3 * len(runs)
+  assert c.conv_bf_worst == max(q["bf"] for q in runs)
+  assert c.slices == 3 * len(pts["g_points"])
+  assert c.wings == 3 * len(r["wings"])
+  assert c.wings_fail == 0
+  assert c.cert_rejected == 3
+  assert c.cert_rejected_not_flagged == 2
+  assert c.cert_not_flagged_tolerance == 1
+  assert c.cert_not_flagged_narrow_or_outside == 1
 
 
 def test_timing_runs_once(tmp_path):

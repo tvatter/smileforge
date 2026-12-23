@@ -206,7 +206,7 @@ def main(argv=None):
     dest.mkdir(parents=True, exist_ok=True)
     tab = table(out)
     tab.to_csv(dest / "cvi_diagnosis.csv")
-    print(fmt(tab.T))
+    print(fmt(tab))
 
 
 if __name__ == "__main__":
