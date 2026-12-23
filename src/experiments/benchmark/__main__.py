@@ -191,7 +191,7 @@ def main(argv=None):
     report(out, a.datasets or None, a.out)
   elif a.cmd == "diagnose":
     from .diagnose import diagnose, table
-    from .report import DATASETS
+    from .report import DATASETS, fmt
 
     for ds in a.datasets or DATASETS:
       diagnose(ds, a.workers, a.max_iter, a.limit)
@@ -199,7 +199,7 @@ def main(argv=None):
     dest.mkdir(parents=True, exist_ok=True)
     tab = table(out)
     tab.to_csv(dest / "cvi_diagnosis.csv")
-    print(tab.T.to_string())
+    print(fmt(tab.T))
 
 
 if __name__ == "__main__":

@@ -34,7 +34,7 @@ from . import audit
 
 CHECKS = ("bounds", "slope", "convexity", "calendar")
 TOL = audit.TOL
-WING_TOL = 1e-10  # g above -WING_TOL counts as holding up to rounding
+WING_TOL = 1e-10  # g and slope above -WING_TOL: holding up to rounding
 
 
 def wing(a, ze, v, m):
@@ -152,8 +152,14 @@ def summary(path):
   ok = [r for r in res if r["ok"]]
   cal = [r for r in ok if r["cal_n"]]
   w = pd.DataFrame(
-    [dict(q, converged=r["converged"]) for r in ok for q in r["wings"]]
+    [
+      dict(q, key=r["key"], converged=r["converged"])
+      for r in ok
+      for q in r["wings"]
+    ]
   )
+  # The lemma up to rounding: slope in [-WING_TOL, 2), g >= -WING_TOL.
+  w["fail"] = (w.g < -WING_TOL) | (w.s < -WING_TOL) | (w.s >= 2)
   wc, wn = w[w.converged], w[~w.converged]
   conv_z = [r["conv_min_abs_z"] for r in ok if r["conv_n"]]
 
@@ -176,16 +182,13 @@ def summary(path):
       for c in ("inside", "beyond shorter", "beyond longer only")
     },
     wings=len(w),
-    wings_slope_fail=int((~((w.s >= 0) & (w.s < 2))).sum()),
     wings_lemma_fail=int((~w.ok).sum()),
-    wings_fail_tol=int((w.g < -WING_TOL).sum()),
-    surfaces_fail_tol=int(
-      sum(
-        (pd.Series([q["g"] for q in r["wings"]]) < -WING_TOL).any() for r in ok
-      )
-    ),
+    wings_fail_tol=int(w.fail.sum()),
+    surfaces_fail_tol=w.key[w.fail].nunique(),
+    min_slope=float(w.s.min()),
+    max_slope=float(w.s.max()),
     converged_wings_lemma_fail=int((~wc.ok).sum()),
-    converged_wings_fail_tol=int((wc.g < -WING_TOL).sum()),
+    converged_wings_fail_tol=int(wc.fail.sum()),
     worst_g_converged=worst(wc),
     worst_g_not_converged=worst(wn),
   )
@@ -195,4 +198,4 @@ def table(results):
   """Summaries of every stored diagnosis, one row per file."""
   d = Path(results) / "cvi-diagnosis"
   rows = {p.stem: summary(p) for p in sorted(d.glob("*.json"))}
-  return pd.DataFrame(rows).T
+  return pd.DataFrame.from_dict(rows, orient="index")
