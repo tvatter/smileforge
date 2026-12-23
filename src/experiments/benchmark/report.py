@@ -21,6 +21,8 @@ RUNS = {
   "crypto-test": ["crypto-test-default"],
   "crypto-test-tuned": ["crypto-test-tuned"],
   "spx": ["spx-default"],
+  "spx-dev": ["spx-dev-default"],
+  "spx-test": ["spx-test-default"],
 }
 
 DEST = DATA / "results" / "report"
@@ -389,7 +391,7 @@ def main(results):
       fmt(aud),
       "\n",
     ]
-    if label in ("crypto-test", "crypto-dev"):
+    if label in ("crypto-test", "crypto-dev", "spx-test", "spx-dev"):
       md += paired(held[ok.to_numpy()], label)
     if label == "crypto-dev-tuning":
       md += tuning(held)

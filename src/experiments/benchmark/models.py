@@ -11,6 +11,7 @@ never substitutes another surface.
 
 from __future__ import annotations
 
+import copy
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -488,6 +489,39 @@ def tuning_models():
   ]
 
 
+class CoverageH(Smileforge):
+  """Smileforge on the coverage grid of the training quotes with inner
+  spacing h instead of the default."""
+
+  def __init__(self, name, h, **kw):
+    super().__init__(name, **kw)
+    self.h = h
+
+  def fit(self, prep, start=None, prior_center=None, previous=None):
+    from smileforge import coverage_grid
+
+    t = _train(prep, 1)
+    m = copy.copy(self)
+    m.grid = coverage_grid(np.c_[t["T"], t.k, t.mid_iv], self.h)
+    return Smileforge.fit(m, prep, start, prior_center, previous)
+
+
+def sweep_models():
+  """The default and one-at-a-time changes of its grid spacing (h 0.5),
+  term scale (0.35 per square-root year) and roughness scale (3)."""
+  return [
+    Smileforge("smileforge"),
+    CoverageH("smileforge-h0.375", 0.375),
+    CoverageH("smileforge-h0.75", 0.75),
+    Smileforge("smileforge-term0.125", term_sd=0.125),
+    Smileforge("smileforge-term0.25", term_sd=0.25),
+    Smileforge("smileforge-term0.5", term_sd=0.5),
+    Smileforge("smileforge-term1", term_sd=1.0),
+    Smileforge("smileforge-rough1.5", roughness_sd=1.5),
+    Smileforge("smileforge-rough6", roughness_sd=6.0),
+  ]
+
+
 def all_models():
   """Every model of the published benchmark: default, refined, legacy and
   wide, each once."""
@@ -499,8 +533,8 @@ def all_models():
 
 
 def build_models(spec="default"):
-  """default, all, fast (no SVI), legacy, tuning, refined, wide, slices, or
-  a comma list of names from those."""
+  """default, all, fast (no SVI), legacy, tuning, refined, wide, slices,
+  sweep, or a comma list of names from those."""
   specs = {
     "all": all_models,
     "default": default_models,
@@ -509,6 +543,7 @@ def build_models(spec="default"):
     "refined": refined_models,
     "wide": wide_models,
     "slices": slice_models,
+    "sweep": sweep_models,
   }
   if spec in specs:
     return specs[spec]()
