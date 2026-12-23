@@ -7,7 +7,13 @@ pd = pytest.importorskip("pandas", reason="benchmark group not installed")
 pytest.importorskip("cvi", reason="benchmark group not installed")
 
 from experiments.benchmark import audit, black, controls, splits  # noqa: E402
-from experiments.benchmark.models import Fitted, Smileforge, legacy  # noqa: E402
+from experiments.benchmark.models import (  # noqa: E402
+  CVI,
+  Fitted,
+  Smileforge,
+  cvi_paper_knots,
+  legacy,
+)
 from experiments.benchmark.prep import build_market, prepare  # noqa: E402
 from experiments.benchmark.synthetic import Truth, market, ssvi_w  # noqa: E402
 from experiments.grids import G8  # noqa: E402
@@ -206,3 +212,40 @@ def test_refinement_is_certified_and_reduces_blend_bias():
     return np.sqrt(np.mean((f.iv(t, k) - truth) ** 2))
 
   assert err(fine) < 0.5 * err(plain)
+
+
+def test_cvi_paper_knots_span_the_quotes_with_zero():
+  rng = np.random.default_rng(0)
+  z = np.r_[rng.normal(-1.0, 3.0, 300), 4.2]
+  for n, spacing in ((20, "even"), (20, "asinh"), (20, "quantile")):
+    k = cvi_paper_knots(z, n, spacing)
+    assert len(k) == n
+    assert np.all(np.diff(k) > 0)
+    assert 0.0 in k
+    np.testing.assert_allclose([k[0], k[-1]], [z.min(), z.max()], rtol=1e-12)
+  k = cvi_paper_knots(np.array([0.5, 2.0, 3.0]), 15, "asinh")
+  assert len(k) == 15
+  assert k[0] == -1.0
+  assert 0.0 in k
+
+
+def test_cvi_follows_the_paper():
+  mk = build_market(market("skew", seed=0, mu=0.5)[0])
+  prep = prepare(mk, np.ones(len(mk.groups), bool))
+  m = CVI()
+  knots = m.knots_for(prep)
+  sl = m.slices(prep, knots)
+  z = np.concatenate([s.z for s in sl])
+  assert knots[0] <= z.min()
+  assert z.max() <= knots[-1]
+  assert 0.0 in knots
+  assert all(s.F == 1.0 for s in sl)  # calendar order at fixed K/F
+  f = m.fit(prep)
+  assert f.ok
+  assert f.status["solver_status"] == "optimal"
+  j = len(f.pillars) - 1
+  scale = sl[j].sigma_star * np.sqrt(sl[j].T)
+  zs = knots[-1] + np.array([1.0, 2.0, 3.0])
+  v = f.iv(f.pillars[j], zs * scale) ** 2  # linear in z beyond the knots
+  assert abs(v[2] - 2 * v[1] + v[0]) < 1e-12
+  assert v[2] >= v[0]

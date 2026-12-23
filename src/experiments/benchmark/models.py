@@ -230,7 +230,9 @@ class CVI:
   leaves a choice to the caller or departs from the paper, the paper's rule
   is used (paper=True):
   - knots: n_knots per surface, spanning every training quote's
-    z = k / (sigma* sqrt(T)), with 0 among them (cvi_paper_knots);
+    z = k / (sigma* sqrt(T)), with 0 among them (cvi_paper_knots); 15
+    evenly in asinh(z) by default, chosen on the development sets among
+    the placements of cvi_knot_models;
   - calendar order at fixed K/F, the paper's eq. (1): every slice gets
     F = 1. The solver uses F only to shift log-strikes between expiries by
     log(F_i / F_i+1), which compares a fixed absolute strike; with F = 1 the
@@ -255,8 +257,8 @@ class CVI:
   def __init__(
     self,
     name="CVI",
-    n_knots=20,
-    spacing="even",
+    n_knots=15,
+    spacing="asinh",
     lambda_reg=0.05,
     max_iter=5,
     paper=True,
@@ -610,7 +612,7 @@ def cvi_knot_models():
   """The four knot placements of the paper-faithful CVI compared on the
   development sets (the paper fixes neither n nor the spacing): 20 knots
   evenly, 20 evenly in asinh(z), 20 at quantiles of the quoted z, and 15
-  evenly in asinh(z)."""
+  evenly in asinh(z), the default."""
   return [
     CVI("CVI-even20", 20, "even"),
     CVI("CVI-asinh20", 20, "asinh"),
