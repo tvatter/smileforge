@@ -226,7 +226,7 @@ $h=0.5$, then doubling, $\pm2h,\pm4h,\dots$, out to an end knot on each
 side that covers the most extreme quoted $z$ of any expiry, rounded up to
 one of $2,3,4,6,8,12,16,24,32$ and capped at $32$. Beyond the end knots a
 slice is affine, so the end knots must reach the quotes; doubling keeps the
-number of knots logarithmic in that range, and 14 knots reach $z=-32$ on
+number of knots logarithmic in that range, and 13 knots reach $z=-32$ on
 the SPX surface of \cref{fig:slices}. The knots at $\pm h$ follow tight
 long-dated quotes, which curve within $\lvert z\rvert<1$.
 
@@ -693,77 +693,134 @@ and 4 to every pair of consecutive slices.}
 
 \section{Numerical Evidence}
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=\textwidth]{note-smiles}
-\caption{Certified fits with the default settings against bid-ask quotes,
-in total variance $w=T\sigma^2$. Left: a synthetic earnings slice, three
-days to expiry: a power-law SSVI law scaled by a jump of $\pm8\%$, quoted
-with a fixed premium spread and tick, so that the spreads widen in the
-wings; dashed, the truth. Bars running off the axis have a zero bid and are
-not fitted. Middle: the whole SPX surface of 21 December 2026 from Yahoo
-(54 expiries, 11{,}508 quotes), with seven expiries drawn and at most 40 of
-their quotes; Yahoo quotes are delayed and unsynchronized, and the bars far
-from their curve, inconsistent with their neighbors and likely stale, are
-discounted by the Huber loss. Right: the whole BTC surface of 15 September
-2025 (9 expiries). Curves of consecutive expiries never cross: there is no
-calendar arbitrage. The grids reach $z=-32$ for SPX and $z=-8$ for BTC. The
-fits are inside the spread for 96\%, 98\% and 98\% of the quotes, in
-sample.}
-\label{fig:slices}
-\end{figure*}
+We compare four methods out of sample. Each is fitted to a part of the
+quotes of an option chain, the \emph{training quotes}, and scored on the
+others, the \emph{held-out quotes}; every method sees the same training
+quotes. The methods are:
+\begin{itemize}
+  \item \emph{LSCW}, the method of this note, with the default settings of
+    the previous sections and four inserted slices per gap. It fits one
+    LSCW slice per expiry, enforces the conditions of \cref{prop:surface}
+    through the repair, and guarantees them at every strike and every time
+    up to the last expiry through the certificate.
+  \item \emph{CVI} \citep{deschatres2026convex}, in the open-source
+    implementation vol-surface-cvi \citep[commit 401a12b]{mathisv2026cvi},
+    solved by Clarabel through cvxpy; it is not the code of the author of
+    CVI. It fits the implied variance of each expiry, a cubic spline in
+    normalized moneyness with affine wings, in one quadratic program over
+    all expiries; it constrains the linearized butterfly condition at 50
+    points of each slice and at its end knots, and the calendar order at
+    20 strikes; it guarantees nothing between and beyond these points.
+    % TODO(numbers): CVI paper rerun
+    It is run with 20 knots evenly spaced on $z\in[-6,6]$ (the nearest
+    moved to 0), a regularization weight of $0.05$ and at most five
+    linearization passes, and between expiries it uses our blend
+    \eqref{eq:blend}.
+  \item \emph{SSVI}, the power-law family of
+    \citet[eq.~4.5]{gatheral2014arbitrage}, as implemented in fast-vollib
+    \citep[version 0.2.51]{saqur2026fastvollib}. It fits one surface to
+    all expiries, with an ATM total variance per expiry and three shared
+    parameters, by least squares on residuals in total variance
+    standardized as $r_q$; it constrains the ATM total variance to be
+    nondecreasing in time and bounds the shared parameters; by
+    Theorems~4.1 and~4.2 of \citeauthor{gatheral2014arbitrage}, this
+    guarantees the absence of calendar arbitrage and the first of their
+    two sufficient conditions for the absence of butterfly arbitrage, not
+    the second.
+  \item \emph{Spline}, an unconstrained spline, also from fast-vollib. It
+    fits the total variance by a tensor-product cubic B-spline in $(k,T)$,
+    by penalized least squares on the same residuals; it constrains and
+    guarantees nothing, and gives no price outside the range of
+    moneyness and expiry of its training quotes.
+\end{itemize}
 
-\Cref{fig:slices} shows three fits. We then compared the LSCW surface,
-fitted with the default settings and four inserted slices per gap, with
-CVI\footnote{The open-source implementation
-\href{https://github.com/Mathis-14/vol-surface-cvi}{vol-surface-cvi} at
-commit 401a12b, solved by Clarabel 0.11.1 through cvxpy 1.8.2, with 20
-knots evenly spaced on $z\in[-6,6]$ (the nearest moved to 0),
-$\lambda=0.05$ and at most five linearization passes. It is not the
-author's code. Between expiries it uses our blend \eqref{eq:blend}. SVI,
-SSVI and an unconstrained spline are compared in the repository.} on three
-data sets, every model seeing the same frozen quotes:
+\paragraph{Data} There are three data sets, each made of \emph{snapshots},
+the option chain of one underlying at one time:
 \begin{itemize}
   \item \emph{Synthetic}: 60 markets of 12 expiries and 36 strikes, three
     truths (two power-law SSVI surfaces and a lognormal law with a
     $\pm10\%$ jump at 20 days, non-convex in $k$) crossed with four quote
     modes (base, sparse wings, outliers, a missing call wing) and five
-    seeds, scored against the truth;
-  \item \emph{Crypto}: Deribit BTC and ETH options at noon UTC, every 14th
-    day of January to June 2025 for development (26 snapshots), every day
-    of July to December 2025 for the test (368);
-  \item \emph{SPX 2025}: end-of-day SPX chains from ThetaData, every
-    trading day of 2025 but three early closes, with 52 to 57 expiries per
-    day: the 121 days up to 27 June for development, the 126 days from 30
-    June for the test, a split fixed before any result.
+    seeds;
+  \item \emph{Crypto}: Deribit BTC and ETH options at noon UTC in 2025,
+    one snapshot per coin and day: 26 for development, from every 14th
+    day of January to June (13 days), and 368 for the test, from every
+    day of July to December (184 days);
+  \item \emph{SPX}: end-of-day SPX options from ThetaData on the trading
+    days of 2025, 250 less three early closes (3 July, 28 November and
+    24 December), with 52 to 58 expiries per day: 121 days for
+    development, from 2 January to 27 June, and 126 for the test, from
+    30 June to 31 December, a split fixed before any result.
 \end{itemize}
-Each quote is the option out of the money against spot, kept when its bid
-is positive and its ask above its bid, at expiries from two days to three
-years; crypto quotes stale by an hour or more are dropped. Forwards and
-discount factors come from the training quotes only: for SPX, a robust
-put--call parity regression per expiry; for Deribit, whose premiums are in
-forward units, $D_T=1$ and $F_T$ is the quoted future where one exists,
-else a parity fit. The error $\varepsilon_q$ is the half-spread, floored at
-half a tick, over vega.
+Each strike of each expiry gives one quote, the option that is out of the
+money against the spot, kept when its bid is positive and its ask above
+its bid, at expiries from two days to three years; Deribit quotes not
+updated for an hour or more are dropped. For each fit, the forward $F_T$
+and the discount factor $D_T$ of an expiry are implied by put--call parity
+from the calls and puts at its near-the-money strikes among the training
+quotes: for SPX, by a robust linear regression of the call-minus-put mid
+price on the strike; for Deribit, whose premiums are in units of the
+coin, $D_T=1$ and $F_T$ is the price of the Deribit future of that expiry
+where one is listed, else the parity estimate. An expiry without such
+strikes, a held-out expiry in particular, takes both interpolated in time,
+so that held-out quotes never inform a fit. Synthetic markets are quoted
+like Deribit, with a future at every expiry. The implied volatility
+$\hat\sigma_q$ inverts the mid price, and the error $\varepsilon_q$ is the
+half-spread, floored at half a tick, over vega.
 
-Each fit held out one fold of one design, with calls and puts at the same
-$(K,T)$ together: blocks of four consecutive strikes of each expiry, dealt
-round robin into five folds; the outer quarter of the quotes on the put
-side of each expiry, or on the call side (two fits); or the interior
-expiries, dealt round robin into five folds, the first and last expiries
-never held out. The score of a predicted price $\hat P$ is its distance
-outside the bid-ask spread $[B,A]$, $\max(B-\hat P,0,\hat P-A)$, in
-half-spreads of at least half a tick, and on synthetic markets the
-implied-volatility error against the truth. Two models are compared by the
-mean over snapshots of the per-snapshot difference in mean distance, on
-the quotes both price, with a 95\% percentile interval from 2,000
-bootstrap resamples of whole ISO weeks, which keep the BTC and ETH
-snapshots of a date together; on synthetic markets, by per-market
-differences in truth error, resampled by market.
+Each snapshot is fitted once on all its quotes, for the audit below, and
+twelve times with a part of them held out, calls and puts at the same
+strike and expiry together. There are three held-out designs:
+\begin{itemize}
+  \item \emph{strike blocks}: blocks of four consecutive strikes of each
+    expiry, dealt round robin into five folds (five fits);
+  \item \emph{wings}: the outer quarter of the quotes on the put side of
+    each expiry, then on the call side (two fits);
+  \item \emph{expiries}: the interior expiries, dealt round robin into five
+    folds, the first and last expiries never being held out (five fits).
+\end{itemize}
+A price $\hat P$ predicted for a held-out quote with bid $B$ and ask $A$
+is scored by its \emph{distance outside the spread},
+$\max(B-\hat P,0,\hat P-A)$ in units of the half-spread $(A-B)/2$, itself
+floored at half a tick; the quote is priced \emph{inside the spread} when
+the distance is zero, and a quote that a method does not price counts as
+outside. We report the share of all held-out quotes priced inside the
+spread and the mean distance of each snapshot, averaged over snapshots;
+on synthetic markets, in place of the distance, the root mean squared
+error of the implied volatility against the truth, in basis points, over
+all held-out quotes. Two methods are compared by the mean over snapshots
+of the per-snapshot difference in mean distance, on the quotes that both
+price, with a 95\% percentile interval from 2,000 bootstrap resamples of
+whole ISO weeks, which keep the BTC and ETH snapshots of a date together;
+on synthetic markets, by per-market differences in truth error, resampled
+by market.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{note-smiles}
+\caption{Three certified LSCW fits with the default settings against
+bid-ask quotes, in total variance $w=T\sigma^2$, each to all the quotes of
+its snapshot. Left: a synthetic earnings slice, three days to expiry: a
+power-law SSVI law scaled by a jump of $\pm8\%$, quoted with a fixed
+premium spread and tick, so that the spreads widen in the wings; dashed,
+the truth. Bars running off the axis have a zero bid and are not fitted.
+Middle: the SPX surface of 15 September 2025, a test day (54 expiries,
+11{,}033 quotes), with seven expiries drawn and at most 40 of their
+quotes. Right: the BTC surface of the same day (9 expiries, 277 quotes),
+with every expiry drawn. Curves of consecutive expiries never cross: there
+is no calendar arbitrage. The grids span $z$ from $-32$ to $8$ for SPX and
+from $-8$ to $6$ for BTC. The fits are inside the spread for 96\%, 100\%
+(all but five) and 98\% of the quotes, in sample.}
+\label{fig:slices}
+\end{figure*}
+
+\Cref{fig:slices} shows three fits with the default parameters: a
+synthetic earnings slice, built for the figure, and the SPX and BTC
+snapshots of 15 September 2025, a test day.
 
 The grid and the prior were chosen on the crypto development set and the
 synthetic markets, which are thus in-sample for those choices; the grid
-spacing and the scales were then set on both development sets. The SPX 2025
+spacing and the scales were then set on both development sets. The SPX
 test was scored once, with the final defaults. The crypto test had been
 scored before, with earlier versions of the method and the previous term
 scale, but no setting was chosen on it.
@@ -775,23 +832,40 @@ scale, but no setting was chosen on it.
 \toprule
 & & All & Strikes & Wings & Expiries & In, \% \\
 \midrule
-Synthetic & LSCW & 148 & 55 & 97 & 221 & 89.1 \\
+% Bold: the best figure of each column within a data set, to be set again
+% when the rows below are filled.
+Synthetic & LSCW & \textbf{148} & \textbf{55} & \textbf{97}
+  & \textbf{221} & \textbf{89.1} \\
+% TODO(numbers): CVI paper rerun
 & CVI & 238 & 98 & 163 & 350 & 68.3 \\
+% TODO(numbers): SSVI, Spline
+& SSVI & -- & -- & -- & -- & -- \\
+& Spline & -- & -- & -- & -- & -- \\
 \addlinespace
-Crypto & LSCW & 0.289 & 0.075 & 0.223 & 0.569 & 77.4 \\
+Crypto & LSCW & \textbf{0.289} & \textbf{0.075} & \textbf{0.223}
+  & \textbf{0.569} & \textbf{77.4} \\
+% TODO(numbers): CVI paper rerun
 & CVI & 1.539 & 0.122 & 0.335 & 3.597 & 59.8 \\
+% TODO(numbers): SSVI, Spline
+& SSVI & -- & -- & -- & -- & -- \\
+& Spline & -- & -- & -- & -- & -- \\
 \addlinespace
-SPX & LSCW & 0.188 & 0.001 & 0.289 & 0.354 & 86.5 \\
+SPX & LSCW & \textbf{0.188} & \textbf{0.001} & \textbf{0.289}
+  & \textbf{0.354} & \textbf{86.5} \\
+% TODO(numbers): CVI paper rerun
 & CVI & 1.235 & 0.852 & 2.825 & 1.228 & 63.3 \\
+% TODO(numbers): SSVI, Spline
+& SSVI & -- & -- & -- & -- & -- \\
+& Spline & -- & -- & -- & -- & -- \\
 \bottomrule
 \end{tabular}
-\caption{Held-out error by design and over all three designs (All), for
-LSCW and CVI at its defaults. Synthetic (60 markets, in-sample for
-the grid and the prior): truth IV RMSE in basis points over all held-out
-quotes. Crypto test (368 snapshots) and SPX 2025 test (126 days):
-per-snapshot mean distance outside the spread, in half-spreads, averaged
-over snapshots. In: share of all held-out quotes priced inside the
-spread.}
+\caption{Held-out error by design and over all three designs (All).
+Synthetic (60 markets, in-sample for the grid and the prior): truth IV
+RMSE in basis points over all held-out quotes. Crypto test (368
+snapshots) and SPX test (126 days): per-snapshot mean distance outside
+the spread, in half-spreads, averaged over snapshots. In: share of all
+held-out quotes priced inside the spread. Bold: the best figure of each
+column within a data set.}
 \label{tab:results}
 \end{table}
 
@@ -802,19 +876,31 @@ spread.}
 \toprule
 & & $<7$d & 7--30d & 30--90d & 90d--1y & $>1$y \\
 \midrule
-Crypto & LSCW & 0.354 & 0.249 & 0.480 & 0.150 & -- \\
-& CVI & 0.750 & 1.436 & 2.377 & 1.219 & -- \\
+Crypto & LSCW & \textbf{0.354} & \textbf{0.249} & \textbf{0.480}
+  & \textbf{0.150} & \\
+% TODO(numbers): CVI paper rerun
+& CVI & 0.750 & 1.436 & 2.377 & 1.219 & \\
+% TODO(numbers): SSVI, Spline
+& SSVI & -- & -- & -- & -- & \\
+& Spline & -- & -- & -- & -- & \\
 \addlinespace
-SPX & LSCW & 0.673 & 0.326 & 0.152 & 0.075 & 0.027 \\
+SPX & LSCW & \textbf{0.673} & \textbf{0.326} & \textbf{0.152}
+  & \textbf{0.075} & \textbf{0.027} \\
+% TODO(numbers): CVI paper rerun
 & CVI & 1.469 & 1.250 & 1.398 & 1.239 & 0.295 \\
+% TODO(numbers): SSVI, Spline
+& SSVI & -- & -- & -- & -- & -- \\
+& Spline & -- & -- & -- & -- & -- \\
 \bottomrule
 \end{tabular}
 \caption{Held-out distance outside the spread on the test sets, in
 half-spreads, by time to expiry: per-snapshot mean, averaged over
-snapshots.}
+snapshots. No crypto expiry is beyond one year. Bold: the best figure of
+each column within a data set.}
 \label{tab:maturity}
 \end{table}
 
+% TODO(numbers): CVI paper rerun / SSVI, Spline
 \paragraph{Accuracy} LSCW is closer than this implementation of CVI at its
 defaults on every data set and every held-out design
 (\cref{tab:results}), and every paired interval excludes zero. CVI minus
@@ -843,7 +929,7 @@ of the days have at least one such gap.
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lrrrr@{}}
 \toprule
-& \multicolumn{2}{c}{SPX, 121 days} & \multicolumn{2}{c}{Crypto, 26} \\
+& \multicolumn{2}{c}{SPX (121)} & \multicolumn{2}{c}{Crypto (26)} \\
 \cmidrule(lr){2-3}\cmidrule(l){4-5}
 Change & all & wings & all & wings \\
 \midrule
@@ -860,10 +946,11 @@ $\tau=1$ & $\mathbf{+16.5}$ & $\mathbf{+137.9}$ & $+2.5$ & $+11.7$ \\
 Reference & 177 & 348 & 282 & 232 \\
 \bottomrule
 \end{tabular}
-\caption{Development sets: change in the per-snapshot mean held-out
-distance outside the spread, over all designs and on wings, in $10^{-3}$
-half-spreads, when one setting moves from the reference $h=0.5$,
-$\varsigma=3$, $\tau=0.5$. Bold: the 95\% interval excludes zero.
+\caption{Development sets, with their numbers of snapshots: change in the
+per-snapshot mean held-out distance outside the spread, over all designs
+and on wings, in $10^{-3}$ half-spreads, when one setting moves from the
+reference $h=0.5$, $\varsigma=3$, $\tau=0.5$. Bold: the 95\% interval
+excludes zero.
 Measured before one-sided expiries took their center from the
 interpolated variance rate; with that change, $\tau=0.35$ against $0.5$
 gives $-5.3$ on SPX and $+1.5$ on crypto, over all designs.}
@@ -884,6 +971,7 @@ all and $0.015$ $[0.010,0.020]$ on wings, against the previous default. We
 report this as a held-out finding and kept the default: revising it after
 seeing the test would contaminate the test.
 
+% TODO(numbers): CVI paper rerun / SSVI, Spline
 \paragraph{The audit} Arbitrage was checked independently of every model's
 own constraints, on normalized calls evaluated at 801 log-strikes across
 $\pm6$ ATM standard deviations of the longest expiry (at most $\lvert
@@ -922,27 +1010,32 @@ i.e.\ rounding.
 \begin{table}[t]
 \centering\small
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lrrrr@{}}
+\begin{tabular}{@{}lrrrrrr@{}}
 \toprule
-& \multicolumn{2}{c}{LSCW} & & \\
+& \multicolumn{2}{c}{LSCW} & & & & \\
 \cmidrule(lr){2-3}
-& fit & certificate & CVI & ratio \\
+& fit & certificate & CVI & SSVI & Spline & ratio \\
 \midrule
-Synthetic & 36 & 6 & 592 & 16 \\
-Crypto & 34 & 6 & 537 & 16 \\
-SPX & 331 & 40 & 8{,}924 & 27 \\
+% Bold: the fastest method of each row, to be set again when the SSVI and
+% Spline columns are filled.
+% TODO(numbers): CVI paper rerun / SSVI, Spline
+Synthetic & \textbf{36} & 6 & 592 & -- & -- & 16 \\
+Crypto & \textbf{34} & 6 & 537 & -- & -- & 16 \\
+SPX & \textbf{331} & 40 & 8{,}924 & -- & -- & 27 \\
 \bottomrule
 \end{tabular}
 \caption{Median single-core time in milliseconds, from the quotes to a
 usable surface. For LSCW, the fit includes the inserted slices and the
 certificate of the published surface; the certificate column times the
-observed slices alone, from a cold proof cache. CVI at its defaults. Three
-synthetic markets and three crypto snapshots, 15 interleaved repetitions;
-seven SPX 2025 test days of 52 to 56 expiries, the median of three fits
-for LSCW and one fit for CVI.}
+observed slices alone, from a cold proof cache. Ratio: CVI over the LSCW
+fit. Three synthetic markets and three crypto snapshots (two of BTC, one
+of ETH), 15 interleaved repetitions; seven SPX test days of 52 to 56
+expiries, the median of three fits for LSCW and one fit for CVI. Bold:
+the fastest method of each data set.}
 \label{tab:time}
 \end{table}
 
+% TODO(numbers): CVI paper rerun / SSVI, Spline
 \paragraph{Cost} The method is 16 to 27 times faster than this
 implementation of CVI (\cref{tab:time}). Certifying the observed slices
 takes about 6\,ms on crypto and synthetic surfaces of 9 to 12 expiries

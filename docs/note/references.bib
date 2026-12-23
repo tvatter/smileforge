@@ -4,7 +4,10 @@
 % their authors, titles and issues (May 2004, March 2011); the pages of
 % kahale2004arbitrage are those cited by Gatheral and Jacquier (2014), the
 % pages of andreasen2011volatility those cited by Risk itself ("Cutting Edge
-% introduction: Continuity error").
+% introduction: Continuity error"). The two software entries were checked
+% against their GitHub repositories (owner, pinned commit and its date) and,
+% for fast-vollib, against its CITATION.cff and the Zenodo record of version
+% 0.2.51, whose tag is the pinned commit ea4f7dd.
 
 @article{andreasen2011volatility,
   author  = {Andreasen, Jesper and Huge, Brian},
@@ -256,6 +259,17 @@
   doi     = {10.1137/20M1351060}
 }
 
+@misc{mathisv2026cvi,
+  author       = {{Mathis V.}},
+  title        = {{vol-surface-cvi}: From-scratch implementation of convex
+                  volatility interpolation ({D}esch{\^a}tres) for
+                  arbitrage-free vol surfaces},
+  howpublished = {GitHub repository of the user Mathis-14, commit 401a12b},
+  month        = apr,
+  year         = {2026},
+  url          = {https://github.com/Mathis-14/vol-surface-cvi}
+}
+
 @article{monteiro2008recovering,
   author  = {Monteiro, Ana Margarida and T{\"u}t{\"u}nc{\"u}, Reha H. and
              Vicente, Lu{\'\i}s N.},
@@ -299,4 +313,16 @@
   pages   = {287--449},
   year    = {2010},
   doi     = {10.1017/S096249291000005X}
+}
+
+@misc{saqur2026fastvollib,
+  author       = {Saqur, Raeid},
+  title        = {{fast-vollib}: Accelerated derivatives pricing, portfolio
+                  {P\&L}, and {Monte Carlo} simulation with {NumPy},
+                  {PyTorch}, and {JAX}},
+  howpublished = {Software, version 0.2.51},
+  month        = dec,
+  year         = {2026},
+  doi          = {10.5281/zenodo.25088623},
+  url          = {https://github.com/raeidsaqur/fast-vollib}
 }
