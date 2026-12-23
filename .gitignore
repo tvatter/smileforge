@@ -1,3 +1,6 @@
+# Credentials (THETADATA_API_KEY for experiments.collect.theta_spx)
+.env
+
 # Local-only material: references, preliminary drafts, raw outputs
 private/
 __pycache__/

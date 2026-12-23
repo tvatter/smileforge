@@ -52,7 +52,13 @@ dev = [
 ]
 # Snapshot collectors in src/experiments/collect (except ome_export, which
 # runs under the quote-cache project's own interpreter).
-collect = ["pandas>=2.2", "pyarrow>=17", "yfinance>=0.2.50"]
+collect = [
+  "pandas>=2.2",
+  "pyarrow>=17",
+  # ThetaData's client requires Python 3.12 or later.
+  "thetadata>=1.0.19; python_full_version >= '3.12'",
+  "yfinance>=0.2.50",
+]
 # The comparison harness in src/experiments/benchmark. uv.lock pins the
 # environment the numbers in docs/benchmark.md were measured with.
 bench = [
