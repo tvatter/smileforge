@@ -57,7 +57,7 @@ def keys(dataset):
     return sorted(str(p.relative_to(ROOT)) for p in ps)
 
   if dataset == "spx":
-    return rel((snap / "spx").glob("*.parquet"))
+    return rel((snap / "spx").glob("*yfinance*"))
   if dataset == "crypto-live":
     return rel(
       list((snap / "btc").glob("*deribit-public*"))

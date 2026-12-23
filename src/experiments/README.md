@@ -16,7 +16,7 @@ The pinned run used Python 3.12.16 on Linux x86-64. `uv.lock` reproduces that en
 uv sync --locked --python 3.12.16
 ```
 
-The dependencies live in two groups of `pyproject.toml`: `collect` (pandas, pyarrow, yfinance) and `bench` (`collect` plus the solvers and the comparators). Both are installed by default. CVI and fast-vollib come from git at pinned commits (`[tool.uv.sources]`). CVI's plotly dependency is dropped by an override, because only its unused plotting module needs it. CVI solves with cvxpy 1.8.2 and Clarabel 0.11.1, the versions in its own lock file. fast-vollib is installed as its core package only, without the torch, jax or numba extras.
+The dependencies live in two groups of `pyproject.toml`: `collect` (pandas, pyarrow, yfinance, and on Python 3.12+ the ThetaData client) and `bench` (`collect` plus the solvers and the comparators). Both are installed by default. CVI and fast-vollib come from git at pinned commits (`[tool.uv.sources]`). CVI's plotly dependency is dropped by an override, because only its unused plotting module needs it. CVI solves with cvxpy 1.8.2 and Clarabel 0.11.1, the versions in its own lock file. fast-vollib is installed as its core package only, without the torch, jax or numba extras.
 
 ## Data
 
@@ -30,6 +30,10 @@ Everything is read from and written to `$SMILEFORGE_DATA`, which defaults to the
 
 ```sh
 uv run python -m experiments.collect.yf_spx                    # ^SPX chain from Yahoo (US market hours)
+# daily end-of-day SPX and SPXW chains from ThetaData (THETADATA_API_KEY in the
+# environment or in the repository's untracked .env; the free tier covers
+# 2023-06-01 onward with a one-day delay). Resumes where an interrupted run stopped.
+uv run python -m experiments.collect.theta_spx --start 2025-01-01 --end 2025-12-31
 uv run python -m experiments.collect.deribit_public --currency BTC
 # daily 2025 Deribit snapshots from the OME quote caches. This collector runs
 # outside the uv environment, with OME's interpreter, which has the `ome` package:
