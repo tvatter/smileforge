@@ -35,7 +35,7 @@ uv run pytest                            # or: make test
 make replay                              # the regression benchmark
 ```
 
-The reference measurements in `data/fixtures/replay_measured.json` used Python 3.12.16, NumPy 2.3.5 and SciPy 1.17.0. `uv.lock` pins those versions on Python 3.12.
+The reference measurements in `data/fixtures/replay_measured.json` used Python 3.12.11, NumPy 2.3.5 and SciPy 1.17.0, with timings from one pinned core of an AMD Threadripper 2990WX. `uv.lock` pins those versions on Python 3.12.
 
 ```python
 from experiments.demo import synthetic
