@@ -241,10 +241,15 @@ def _tail(v, dp, h, tick, g, den, a, ad):
   if dp == 0:
     return True
   u = 2 * v * h - tick * dp
-  B = 8 * u * h * (den * ad) ** 2 - (4 * den * ad**2 + 2 * a * a * v) * m * m
-  if B >= 0:  # Q(0) already covered by the interior certificate.
-    return True
+  # C is Q at the end knot from the wing side. It equals the end cell's Q
+  # there only when f'' vanishes at the end knot (natural splines); a
+  # clamped spline can have Q(0) < 0 on the wing with Q >= 0 on the cell.
   C = 4 * (u * den * ad) ** 2 - (4 * v * den * ad**2 + (a * v) ** 2) * m * m
+  if C < 0:
+    return False
+  B = 8 * u * h * (den * ad) ** 2 - (4 * den * ad**2 + 2 * a * a * v) * m * m
+  if B >= 0:
+    return True
   return B * B <= 4 * A * C
 
 
