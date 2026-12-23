@@ -251,3 +251,15 @@ def test_clamped_without_zero_knot_repairs_calendar():
   assert y[1, 0] == x[1, 0]
   y[:, 0] = np.exp(y[:, 0])
   assert certify(family, y)
+
+
+def test_clamped_wing_checks_density_at_the_end_knot():
+  # f = 1/8 + z^2/14 on [-3.5, 3.5] is a clamped cubic spline with f'' > 0
+  # at the end knots: the end cells pass, but on the wing Q(0) < 0, so the
+  # density is negative just beyond the end knot (Q_0 < 0 <= Q_1).
+  fam = Clamped((-3.5, -1.0, 0.0, 1.0, 3.5))
+  z = np.linspace(-3.5, 3.5, 200)
+  beta = np.linalg.lstsq(fam.at(z)[0], 0.125 + z**2 / 14, rcond=None)[0]
+  with pytest.raises(Rejected) as e:
+    certify(fam, [(0.1, *map(float, beta))])
+  assert e.value.check == "wing"
