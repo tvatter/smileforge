@@ -62,7 +62,9 @@ Add or change a dependency with `uv add` (with `--group` for a group) so that
   K/F, linear extrapolation beyond the edge knots, 20 points per
   discretized constraint, two passes, a failed last solve counted as a
   failure), and solves the implementation's problem compiled once, without
-  its cvxpy overhead (`cvi_fast.py`). Snapshots are never overwritten, and
+  its cvxpy overhead (`cvi_fast.py`). Its knots are rounded outward to
+  multiples of 1/64, so that one fit serves CVI as fitted and CVI followed
+  by the three operations. Snapshots are never overwritten, and
   `data/manifest.csv` records each one with its SHA-256.
 - **Generated results stay out of git**, except the figures the note uses
   (`docs/figures/note-*.pdf`).

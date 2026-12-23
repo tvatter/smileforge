@@ -53,10 +53,10 @@ bench run spx-test                    # SPX, ISO weeks 27 to 53 of 2025
 taskset -c 2 uv run python -m experiments.benchmark timing   # single-core times, results/timing.json
 bench report                          # tables in results/report: synthetic, btc-test, spx-test
 bench controls                        # the two reproducibility controls
-bench calendar                        # CVI calendar-convention check
+bench calendar                        # CVI calendar convention: fixed K/F against fixed strike
 ```
 
-The settings were chosen on the development dates (January to June 2025): `bench run crypto-dev --models sweep` (and `spx-dev`) for smileforge's grid and prior, `bench run crypto-dev --models cvi-knots` (and `spx-dev3`) for CVI's knots; `bench report crypto-dev spx-dev spx-dev3` tabulates them.
+The settings were chosen on the development dates (January to June 2025): `bench run crypto-dev --models sweep` (and `spx-dev`) for smileforge's grid and prior, and CVI's knot placement among four candidates on the same dates; `bench report crypto-dev spx-dev` tabulates the sweep.
 
 Implementation notes:
 

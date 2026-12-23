@@ -65,10 +65,9 @@ def where(zs, zl, lo, hi):
   return "beyond longer only" if zl < lo or zl > hi else "inside"
 
 
-def surface(key, max_iter=None, model="CVI"):
-  """Fit CVI (or another CVI-family model by name, e.g. CVI+layer) to all
-  the quotes of one snapshot and locate its violations; max_iter, if
-  given, replaces the model's number of passes."""
+def surface(key, model="CVI"):
+  """Fit CVI (or another CVI-family model by name, e.g. CVI-fine) to all
+  the quotes of one snapshot and locate its violations."""
   from .__main__ import load
   from .models import build_models
   from .prep import prepare
@@ -77,8 +76,6 @@ def surface(key, max_iter=None, model="CVI"):
   mk = load(key)
   prep = prepare(mk, np.ones(len(mk.groups), bool))
   (m,) = build_models(model)
-  if max_iter is not None:
-    m.max_iter = max_iter
   f = m.fit(prep)
   st = f.status
   r = dict(key=key, ok=bool(f.ok), converged=bool(st.get("converged")))
@@ -127,16 +124,15 @@ def _surface(args):
   return surface(*args)
 
 
-def diagnose(dataset, workers=6, max_iter=None, limit=None, model="CVI"):
+def diagnose(dataset, workers=6, limit=None, model="CVI"):
   from .__main__ import ROOT, keys
 
   ks = keys(dataset)[:limit]
-  name = dataset if max_iter is None else f"{dataset}-iter{max_iter}"
-  name += "" if model == "CVI" else f"-{model}"
+  name = dataset + ("" if model == "CVI" else f"-{model}")
   dest = ROOT / "results" / "cvi-diagnosis" / f"{name}.json"
   dest.parent.mkdir(parents=True, exist_ok=True)
   print(f"{len(ks)} snapshots -> {dest}", flush=True)
-  jobs = [(q, max_iter, model) for q in ks]
+  jobs = [(q, model) for q in ks]
   out = []
   with ProcessPoolExecutor(workers) as ex:
     for r in ex.map(_surface, jobs):

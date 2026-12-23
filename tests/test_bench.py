@@ -14,8 +14,9 @@ from experiments.benchmark.models import (  # noqa: E402
   KNOT_SLACK,
   Fitted,
   Smileforge,
-  cvi_paper_knots,
-  cvi_repo,
+  _train,
+  cvi_knots,
+  dyadic,
 )
 from experiments.benchmark.prep import build_market, prepare  # noqa: E402
 from experiments.benchmark.run import pillar_sigma  # noqa: E402
@@ -232,19 +233,27 @@ def test_refinement_is_certified_and_reduces_blend_bias():
   assert err(fine) < 0.5 * err(plain)
 
 
-def test_cvi_paper_knots_span_the_quotes_with_zero():
+def test_cvi_knots_span_the_quotes_with_zero():
   rng = np.random.default_rng(0)
   z = np.r_[rng.normal(-1.0, 3.0, 300), 4.2]
-  for n, spacing in ((20, "even"), (20, "asinh"), (20, "quantile")):
-    k = cvi_paper_knots(z, n, spacing)
-    assert len(k) == n
-    assert np.all(np.diff(k) > 0)
-    assert 0.0 in k
-    np.testing.assert_allclose([k[0], k[-1]], [z.min(), z.max()], rtol=1e-12)
-  k = cvi_paper_knots(np.array([0.5, 2.0, 3.0]), 15, "asinh")
+  k = cvi_knots(z)
+  assert len(k) == 15
+  assert np.all(np.diff(k) > 0)
+  assert 0.0 in k
+  np.testing.assert_allclose([k[0], k[-1]], [z.min(), z.max()], rtol=1e-12)
+  # Evenly spaced in asinh(z) on each side of 0.
+  for u in (np.arcsinh(k[k <= 0]), np.arcsinh(k[k >= 0])):
+    np.testing.assert_allclose(np.diff(u), np.diff(u)[0], rtol=1e-9)
+  k = cvi_knots(np.array([0.5, 2.0, 3.0]))
   assert len(k) == 15
   assert k[0] == -1.0
   assert 0.0 in k
+  # Rounded to 1/64: the end knots outward, the others to the nearest.
+  z = np.array([-4.03740016, -0.3050794, 0.0, 0.26401468, 3.02805012])
+  r = dyadic(z)
+  np.testing.assert_array_equal(r, [-4.046875, -0.3125, 0, 0.265625, 3.03125])
+  assert r[0] <= z[0]  # still spans the quotes
+  assert r[-1] >= z[-1]
 
 
 def test_cvi_follows_the_paper():
@@ -252,14 +261,17 @@ def test_cvi_follows_the_paper():
   prep = prepare(mk, np.ones(len(mk.groups), bool))
   m = CVI()
   knots = m.knots_for(prep)
+  assert np.array_equal(knots * 64, np.round(knots * 64))
   sl = m.slices(prep, knots)
   z = np.concatenate([s.z for s in sl])
-  # The end knots are the outermost quotes up to rounding, so that no quote
-  # is left out of the penalties.
+  # The end knots span the quotes, so that no quote is left out of the
+  # penalties.
   assert knots[0] <= z.min() + KNOT_SLACK
   assert z.max() <= knots[-1] + KNOT_SLACK
-  raw = cvi_repo(knots=knots).slices(prep)
-  assert all(np.array_equal(a.has_bid, b.has_bid) for a, b in zip(sl, raw))
+  bids = [
+    np.isfinite(g.iv_bid.to_numpy()) for _, g in _train(prep).groupby("e")
+  ]
+  assert all(np.array_equal(s.has_bid, b) for s, b in zip(sl, bids))
   assert 0.0 in knots
   assert all(s.F == 1.0 for s in sl)  # calendar order at fixed K/F
   f = m.fit(prep)
@@ -335,37 +347,53 @@ def test_cvi_builder_places_points_as_the_solver():
 def test_cvi_fit_is_the_pinned_solver_fit():
   import cvi.solver
 
-  from experiments.benchmark.models import _train
+  from experiments.benchmark.cvi_fast import Builder
 
   mk = build_market(market("skew", seed=0, mu=0.5)[0])
   prep = prepare(mk, np.ones(len(mk.groups), bool))
-  a, b = CVI(), CVI(fast=False)
-  fa, fb = a.fit(prep), b.fit(prep)
-  assert cvi.solver.CVIQPBuilder.__name__ == "CVIQPBuilder"  # restored
+  m = CVI()
+  fa = m.fit(prep)
   assert fa.ok
-  assert fb.ok
-  sa, sb = fa.status, fb.status
-  assert sa["passes"] == sb["passes"] == sa["iterations"] == 2
-  assert sb["iterations"] == 2
-  for st in (sa, sb):
-    assert 0 < st["build_ms"] < st["compile_ms"] < st["cvi_total_ms"]
-    assert 0 < st["solve_ms"] < st["cvi_total_ms"]
-  assert sa["objective"] == pytest.approx(sb["objective"], rel=1e-7)
-  # The timed pinned fit is the pinned solver's own.
-  knots = b.knots_for(prep)
-  sl = sorted(b.slices(prep, knots), key=lambda s: s.T)
+  st = fa.status
+  assert st["passes"] == st["iterations"] == 2
+  assert 0 < st["build_ms"] < st["compile_ms"] < st["cvi_total_ms"]
+  assert 0 < st["solve_ms"] < st["cvi_total_ms"]
+  # The pinned solver itself, through cvxpy, on the same problem: its
+  # builder with C2 at the same points (Builder).
+  knots = m.knots_for(prep)
+  sl = sorted(m.slices(prep, knots), key=lambda s: s.T)
   with pytest.MonkeyPatch.context() as mp:
-    from experiments.benchmark.cvi_fast import Builder
-
     mp.setattr(cvi.solver, "CVIQPBuilder", Builder)
-    r = cvi.solver.CVISolver().calibrate(sl, b.config(knots))
-  assert r.objective_value == sb["objective"]
+    r = cvi.solver.CVISolver().calibrate(sl, m.config(knots))
+  assert r.solver_status == "optimal"
+  assert r.iterations == 2
+  assert st["objective"] == pytest.approx(r.objective_value, rel=1e-7)
   # The same fit to the solver's tolerance: implied volatilities on the
   # training quotes.
+  fb = m.fitted(knots, sl, r.weights, {})
   t = _train(prep)
   for T, (_, g) in zip(fa.pillars, t.groupby("e")):
     k = g.k.to_numpy()
     np.testing.assert_allclose(fa.iv(T, k), fb.iv(T, k), atol=1e-6)
+
+
+def test_cvi_fine_is_cvi_with_more_points_and_passes():
+  from experiments.benchmark.models import build_models
+
+  (m,) = build_models("cvi-fine")
+  assert m.name == "CVI-fine"
+  assert "CVI-fine" not in [x.name for x in build_models()]
+  mk = build_market(market("skew", "sparse", seed=0)[0])
+  prep = prepare(mk, np.ones(len(mk.groups), bool))
+  knots = m.knots_for(prep)
+  assert np.array_equal(knots, CVI().knots_for(prep))
+  cfg = m.config(knots)
+  assert cfg.n_positivity_points == cfg.n_calendar_strikes == 50
+  assert cfg.n_butterfly_points == 50
+  assert cfg.max_iter == 5
+  f = m.fit(prep)
+  assert f.ok
+  assert 2 <= f.status["passes"] <= 5
 
 
 def test_wing_lemma_matches_the_density_on_the_wing():
@@ -573,23 +601,18 @@ def test_report_tables(tmp_path):
 
 
 def test_cvi_layer_certifies_cvi_and_refines():
-  from experiments.benchmark.cvi_layer import CVILayer, CVIr64, dyadic
+  from experiments.benchmark.cvi_layer import CVILayer
   from experiments.benchmark.models import build_models
   from smileforge import Clamped, Surface, certify
 
-  assert [m.name for m in build_models("cvi-layer")] == ["CVI+layer", "CVI-r64"]
-  z = np.array([-4.03740016, -0.3050794, 0.0, 0.26401468, 3.02805012])
-  k = dyadic(z)
-  np.testing.assert_array_equal(k, [-4.046875, -0.3125, 0, 0.265625, 3.03125])
-  assert k[0] <= z[0]  # still spans the quotes
-  assert k[-1] >= z[-1]
+  assert [m.name for m in build_models("cvi-layer")] == ["CVI+layer"]
   mk = build_market(market("smooth", "outliers", seed=0)[0])
   prep = prepare(mk, np.ones(len(mk.groups), bool))
-  layer, plain = CVILayer().fit(prep), CVIr64().fit(prep)
+  layer, plain = CVILayer().fit(prep), CVI().fit(prep)
   assert layer.ok
   assert plain.ok
   st = layer.status
-  knots = CVIr64().knots_for(prep)
+  knots = CVI().knots_for(prep)
   assert np.all(knots * 64 == np.round(knots * 64))
   # CVI as fitted fails the butterfly check; the repair makes it certify.
   assert st["cvi_check"] == "butterfly"

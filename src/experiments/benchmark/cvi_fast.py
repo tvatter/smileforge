@@ -25,16 +25,16 @@ the paper reports Clarabel's 0.15 s. `calibrate` solves the same problem:
 - the basis's derivative matrices in one vectorized SciPy call, equal bit
   for bit to the solver's loop over basis functions.
 
-Its fits agree with the pinned solver's (`calibrate_pinned`) to the
-solver's tolerance; Clarabel's iterates differ with the formulation.
+Its fits agree with the pinned solver's (CVISolver.calibrate with its
+builder replaced by Builder; tests/test_bench.py) to the solver's
+tolerance; Clarabel's iterates differ with the formulation.
 
-Both take a `Config`: the solver's CVIConfig with the number of points of
+It takes a `Config`: the solver's CVIConfig with the number of points of
 the positivity constraint (C2), which the solver fixes at 100 (Builder).
 """
 
 from __future__ import annotations
 
-import contextlib
 import time
 from dataclasses import dataclass
 from importlib import import_module
@@ -263,69 +263,3 @@ def calibrate(slices, config):
     ),
   )
   return curr, status
-
-
-def calibrate_pinned(slices, config):
-  """calibrate through the pinned solver itself (CVISolver.calibrate, its
-  builder with C2 as Builder places it), with the same time split, rows_ms
-  aside (the solver updates its Parameters inside its passes)."""
-  from cvi.solver import CVISolver
-
-  with _clock() as status:
-    r = CVISolver().calibrate(slices, config)
-  status.update(
-    solver_status=r.solver_status,
-    converged=r.converged,
-    iterations=r.iterations,
-    objective=r.objective_value,
-    butterfly_violations=int(sum(r.butterfly_violations.values())),
-  )
-  solved = r.solver_status in ("optimal", "optimal_inaccurate")
-  ok = solved and bool(r.weights) and len(r.weights) == len(slices)
-  return (r.weights if ok else None), status
-
-
-@contextlib.contextmanager
-def _clock():
-  """While the block runs, the pinned solver builds its program through a
-  timed Builder whose problem records, at each solve, cvxpy's compile time
-  and Clarabel's own solve time; the passes are unchanged. Yields the
-  totals (ms) as calibrate's status names them."""
-  import cvi.solver
-
-  clock: dict[str, Any] = dict(build_ms=0.0, compile_ms=0.0, solve_ms=0.0)
-  clock["passes"] = 0
-  real = cvi.solver.CVIQPBuilder
-
-  class Problem:
-    def __init__(self, problem):
-      self._problem = problem
-
-    def solve(self, *a, **kw):
-      try:
-        return self._problem.solve(*a, **kw)
-      finally:
-        q = self._problem
-        clock["passes"] += 1
-        clock["compile_ms"] += 1e3 * (q.compilation_time or 0.0)
-        stats = q.solver_stats
-        clock["solve_ms"] += 1e3 * ((stats and stats.solve_time) or 0.0)
-
-    def __getattr__(self, name):
-      return getattr(self._problem, name)
-
-  class Timed(Builder):
-    def __init__(self, *a, **kw):
-      t0 = time.perf_counter()
-      super().__init__(*a, **kw)
-      ms = 1e3 * (time.perf_counter() - t0)
-      clock["build_ms"] += ms
-      clock["compile_ms"] += ms
-      self.problem = Problem(self.problem)
-
-  # ty takes the module attribute for the class itself, not its type.
-  cvi.solver.CVIQPBuilder = Timed  # ty: ignore[invalid-assignment]
-  try:
-    yield clock
-  finally:
-    cvi.solver.CVIQPBuilder = real

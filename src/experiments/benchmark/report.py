@@ -45,7 +45,8 @@ from .run import MLABEL
 DATASETS = ("synthetic", "btc-test", "spx-test")
 BASE = "smileforge"
 ORDER = ["smileforge", "smileforge-r0", "CVI"]
-ORDER += ["CVI-r64", "CVI+layer"]  # cvi_layer.py
+ORDER += ["CVI+layer"]  # cvi_layer.py
+ORDER += ["CVI-fine"]
 DESIGNS = ["strike_block", "wing", "expiry"]
 CHECKS = ["bounds", "slope", "convexity", "calendar"]
 BOOT, SEED = 2000, 0
