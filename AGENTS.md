@@ -2,8 +2,8 @@
 
 Conventions and invariants for contributors and coding agents. The method and
 its guarantee are in [README.md](README.md) and
-[docs/certificate.md](docs/certificate.md); the benchmark findings are in
-[docs/benchmark.md](docs/benchmark.md).
+[docs/certificate.md](docs/certificate.md); the benchmark findings are in the
+note [docs/note/certified-surfaces.tex](docs/note/certified-surfaces.tex).
 
 ## Layout
 
@@ -57,7 +57,8 @@ Add or change a dependency with `uv add` (with `--group` for a group) so that
   K/F, linear extrapolation beyond the edge knots, a failed last solve
   counted as a failure). Snapshots are never overwritten, and
   `data/manifest.csv` records each one with its SHA-256.
-- **Generated results stay out of git**, except the figure the note uses.
+- **Generated results stay out of git**, except the figures the note uses
+  (`docs/figures/note-*.pdf`).
 
 ## Style
 

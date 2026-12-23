@@ -1,8 +1,8 @@
 """Aggregate result directories into committed tables and figures.
 
 Reads $SMILEFORGE_DATA/results/<run>/*.{targets,fits}.parquet and writes
-$SMILEFORGE_DATA/results/report/*.csv, *.md and figures. Only the plot used by
-docs/benchmark.md is also written into the repository (docs/figures).
+$SMILEFORGE_DATA/results/report/*.csv, *.md and figures. Nothing is written
+into the repository.
 """
 
 import json
@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .. import DATA, REPO
+from .. import DATA
 
 RUNS = {
   "synthetic": ["synthetic-default"],
@@ -26,7 +26,6 @@ RUNS = {
 }
 
 DEST = DATA / "results" / "report"
-FIGURES = REPO / "docs" / "figures"
 ORDER = [
   "smileforge",
   "smileforge-r0",
@@ -489,6 +488,4 @@ def plot(summary, lat):
     ax.grid(alpha=0.3)
   fig.tight_layout()
   fig.savefig(DEST / "error_vs_latency.png", dpi=150)
-  FIGURES.mkdir(parents=True, exist_ok=True)
-  fig.savefig(FIGURES / "error_vs_latency.png", dpi=150)
   fig.savefig(DEST / "error_vs_latency.pdf")

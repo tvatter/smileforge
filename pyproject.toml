@@ -60,7 +60,7 @@ collect = [
   "yfinance>=0.2.50",
 ]
 # The comparison harness in src/experiments/benchmark. uv.lock pins the
-# environment the numbers in docs/benchmark.md were measured with.
+# environment the numbers in the note (docs/note) were measured with.
 bench = [
   { include-group = "collect" },
   "matplotlib>=3.8",
