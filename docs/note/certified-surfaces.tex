@@ -15,6 +15,7 @@
 \usepackage{titlesec}
 \usepackage{xcolor}
 \usepackage[colorlinks,allcolors=blue!50!black]{hyperref}
+\usepackage[noabbrev,capitalize,nameinlink]{cleveref}
 
 \setcounter{secnumdepth}{0}
 \titleformat{\section}{\sffamily\Large}{}{0pt}{}
@@ -25,8 +26,21 @@
 
 \newtheorem{proposition}{Proposition}
 \newtheorem{lemma}{Lemma}
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}{Corollary}
+\newtheorem{definition}{Definition}
+\newtheorem{example}{Example}
 \theoremstyle{remark}
 \newtheorem*{remark}{Remark}
+
+\Crefname{theorem}{Theorem}{Theorems}
+\Crefname{corollary}{Corollary}{Corollaries}
+\Crefname{proposition}{Proposition}{Propositions}
+\Crefname{lemma}{Lemma}{Lemmas}
+\Crefname{definition}{Definition}{Definitions}
+\Crefname{example}{Example}{Examples}
+\Crefname{remark}{Remark}{Remarks}
+\Crefname{claim}{Claim}{Claims}
 
 \newcommand{\R}{\mathbb{R}}
 \newcommand{\dd}{\mathrm{d}}
@@ -101,7 +115,7 @@ variable. There are $N$ expiries $T_1<\dots<T_N$.
 Writing $d_{1,2}(k):=-k/\sqrt{w}\pm\sqrt{w}/2$, the normalized call is the
 Black price $c=\Phi(d_1)-x\,\Phi(d_2)$.
 
-\section{Level, Skew, Curvature, Wings}
+\section{Level, Skew, Curvature, Wings} \label{sec:slice}
 
 A slice, the total variance at one expiry, is written as
 \begin{equation}\label{eq:slice}
@@ -160,7 +174,7 @@ left and calls on the right.}
 \label{fig:basis}
 \end{figure}
 
-\section{Arbitrage-Free Slices}
+\section{Arbitrage-Free Slices} \label{sec:slice-noarb}
 
 A slice is free of butterfly arbitrage (Carr and Madan 2005; Roper 2010) if
 $x\mapsto c(T,x)$ is convex, with slope in $[-1,0]$, $(1-x)^+\le c\le1$ and
@@ -286,66 +300,68 @@ Black price increases with $w$ at fixed $k$, it holds if and only if
 $w(k,T)$ is nondecreasing in $T$ at every $k$ (Gatheral and Jacquier 2014,
 Lemma~2.1).
 
-Our surface is built from finitely many slices, fitted and inserted,
-$w_i(k)=a_i^2f_i(k/a_i)$ at times $T_1<T_2<\cdots$, all on one grid, with
-outward wing slopes in $k$, $s_{\pm,i}:=a_im$, with $m$ as in
-Lemma~\ref{lem:wing} on the right ($+$) and left ($-$) wings of $f_i$.
-Before the first slice, the surface scales it; between consecutive slices,
-it blends their calls at fixed $x$:
-\begin{align}
-  w(k,t)&=\lambda\,w_1(k),\qquad\lambda=t/T_1,\label{eq:short}\\
-  c(t,x)&=(1-\alpha_i(t))\,c(T_i,x)+\alpha_i(t)\,c(T_{i+1},x),
-    \label{eq:blend}
-\end{align}
-for $0<t\le T_1$ and $T_i\le t\le T_{i+1}$ respectively. Its components
-are:
+Our surface is built from finitely many slices sharing one grid, so that
+(iii) reduces to finitely many sign tests:
 \begin{itemize}
-  \item the \emph{weight}, which does not depend on the strike,
-    \[
-      \alpha_i(t)=\frac{\cATM(\theta(t))-\cATM(a_i^2)}
-        {\cATM(a_{i+1}^2)-\cATM(a_i^2)},
-    \]
-    where $\cATM(\theta)=\operatorname{erf}\bigl(\sqrt{\theta/8}\bigr)$ is
-    the Black ATM call at total variance $\theta$ and $\theta(t)$ is linear
-    from $a_i^2$ at $T_i$ to $a_{i+1}^2$ at $T_{i+1}$ ($\alpha_i$ is linear
-    in $t$ if $a_{i+1}=a_i$);
-  \item the \emph{fitted} slices, one per quoted expiry;
-  \item the \emph{inserted} slices, $S$ (four by default) in each
-    \emph{gap} between consecutive fitted slices $i$ and $i'=i+S+1$, at
-    $u=s/(S+1)$, $s=1,\dots,S$, where $u:=(t-T_i)/(T_{i'}-T_i)$:
+  \item the \emph{observed slices} $w_i(k)=a_i^2f_i(k/a_i)$ at the quoted
+    expiries $T_i$, $i=1,\dots,N$, parametrized as in
+    \cref{eq:slice,eq:basis}, with outward wing slopes in $k$
+    $s_{\pm,i}:=a_i\operatorname{sgn}(\hat z)\,f_i'(\hat z)$;
+  \item $S$ \emph{inserted slices} (four by default) in each gap between
+    them, at $T_{i,\ell}=(1-u_\ell)\,T_i+u_\ell\,T_{i+1}$ with
+    $u_\ell=\ell/(S+1)$, $\ell=1,\dots,S$:
     \begin{align*}
-      a(u)^2&=(1-u)\,a_i^2+u\,a_{i'}^2,\\
-      \beta(u)&=(1-u)\,\beta_i+u\,\beta_{i'}+\delta(u),
+      a_{i,\ell}^2&=(1-u_\ell)\,a_i^2+u_\ell\,a_{i+1}^2,\\
+      \beta_{i,\ell}&=(1-u_\ell)\,\beta_i+u_\ell\,\beta_{i+1}
+        +\delta_{i,\ell}.
     \end{align*}
-    where $\delta(u)$ is the change of $f$ of least norm
-    $\lVert\delta\rVert^2:=\sum_z\omega(z)
-    \bigl(\sum_r\delta_r\varphi_r(z)\bigr)^2$, over 81 equally spaced
-    points $z$ of $[z_{-p},z_q]$ with $\omega(z)=e^{-z^2/4.5}+10^{-3}$,
-    that makes both wing slopes linear in time,
-    $s_\pm(u)=(1-u)\,s_{\pm,i}+u\,s_{\pm,i'}$.
 \end{itemize}
+The correction $\delta_{i,\ell}$ is the change of shape of least norm
+$\lVert\delta\rVert^2:=\sum_z\omega(z)
+\bigl(\sum_r\delta_r\varphi_r(z)\bigr)^2$, over 81 equally spaced points
+$z$ of $[z_{-p},z_q]$ with $\omega(z)=e^{-z^2/4.5}+10^{-3}$, that makes
+the outward wing slopes linear in time:
+$s_{\pm,i,\ell}=(1-u_\ell)\,s_{\pm,i}+u_\ell\,s_{\pm,i+1}$.
 
-The weight increases from $0$ to $1$ and makes the ATM price
-$c(t,1)=\cATM(\theta(t))$ exactly consistent with ATM total variance linear
-in time. Gatheral and Jacquier (2014, Lemma~5.1) take it linear in
-$\sqrt\theta$, its short-maturity limit, as
+Ordered in time, the observed and inserted slices form one sequence. To
+interpolate in time, we distinguish two cases. For $0<t\le T_1$, we scale
+the first slice:
+\begin{equation}\label{eq:short}
+  w(k,t)=\lambda\,w_1(k),\qquad\lambda=t/T_1.
+\end{equation}
+For $T\le t\le T'$, between two consecutive slices $w$ at $T$ and $w'$ at
+$T'$, observed or inserted, we blend their calls with a weight that does
+not depend on the strike:
+\begin{equation}\label{eq:blend}
+  c(t,x)=(1-\alpha(t))\,c(T,x)+\alpha(t)\,c(T',x),
+\end{equation}
+where
+\[
+  \alpha(t)=\frac{\cATM(\theta(t))-\cATM(a^2)}{\cATM(a'^2)-\cATM(a^2)},
+\]
+with $\cATM(\theta)=\operatorname{erf}\bigl(\sqrt{\theta/8}\bigr)$ the
+Black ATM call at total variance $\theta$, and $\theta(t)$ linear from
+$a^2$ at $T$ to $a'^2$ at $T'$. The weight increases from $0$ to $1$ and
+makes the ATM price $c(t,1)=\cATM(\theta(t))$ exactly consistent with ATM
+total variance linear in time. Gatheral and Jacquier (2014, Lemma~5.1)
+take it linear in $\sqrt\theta$, its short-maturity limit, as
 $\cATM(\theta)\approx\sqrt{\theta/(2\pi)}$. Between two slices, $w(k,t)$
-lies between $w_i(k)$ and $w_{i+1}(k)$ and is recovered from
-\eqref{eq:blend} by Newton steps on the log price, kept inside this
-bracket. Inserted slices keep each blend short: in a wing, the blend is
-dominated by the later price, so between distant expiries the total
-variance tracks the later slice and wing implied volatilities are inflated
-(empirically, by 100--500\,bp on held-out expiries). The correction
-$\delta$ keeps their wing slopes in order: with $\delta=0$, $s_\pm(u)$ is
-the product of $a(u)$ and the outward slope of the shape, both monotone in
-$u$, which can rise and then fall within a gap when they move in opposite
-directions.
+lies between $w(k)$ and $w'(k)$ and is recovered from \eqref{eq:blend} by
+Newton steps on the log price, kept inside this bracket. Inserted slices
+keep each blend short: in a wing, the blend is dominated by the later
+price, so between distant expiries the total variance tracks the later
+slice and wing implied volatilities are inflated (empirically, by
+100--500\,bp on held-out expiries). The correction $\delta$ keeps their
+wing slopes in order: without it, the slope $s_{\pm,i,\ell}$ is the
+product of the level $a_{i,\ell}$ and the outward slope of the shape,
+both monotone in $u_\ell$, which can rise and then fall within a gap when
+they move in opposite directions.
 
 The scaling and the blend preserve the conditions of each slice
-(Lemmas~\ref{lem:short} and~\ref{lem:blend}), and calendar order between
-consecutive slices reduces to sign tests (Lemma~\ref{lem:calendar}).
+(\cref{lem:scale,lem:blend}), and calendar order between
+consecutive slices reduces to sign tests (\cref{lem:calendar}).
 
-\begin{lemma}[Short end]\label{lem:short}
+\begin{lemma}[Scaling]\label{lem:scale}
 If $w>0$ of class $C^2$ satisfies (i) and (ii), then so does $\lambda w$
 for $0<\lambda\le1$.
 \end{lemma}
@@ -377,29 +393,29 @@ $x\to0$) and $w>0$ (that is, $c>(1-x)^+$); and
 $\partial_\alpha c_\alpha=c_1-c_0\ge0$.
 \end{proof}
 
-At consecutive slices, (iii) reads $\Delta_i\ge0$ at every $k$, where the
-\emph{calendar spread} $\Delta_i:=w_{i+1}-w_i$ is piecewise cubic in $k$,
-with breakpoints $a_iz_j$ and $a_{i+1}z_j$. These form the \emph{merged
+At consecutive slices $w$ and $w'$, (iii) reads $\Delta\ge0$ at every
+$k$, where the \emph{calendar spread} $\Delta:=w'-w$ is piecewise cubic in
+$k$, with breakpoints $az_j$ and $a'z_j$. These form the \emph{merged
 partition}, whose \emph{cells} are the closed intervals between
 consecutive breakpoints.
 
 \begin{lemma}[Calendar order]\label{lem:calendar}
-$\Delta_i\ge0$ at every $k$ if and only if $\Delta_i\ge0$ on every cell of
+$\Delta\ge0$ at every $k$ if and only if $\Delta\ge0$ on every cell of
 the merged partition and the outward slopes are ordered in both wings,
 \begin{equation}\label{eq:order}
-  s_{\pm,i+1}\ \ge\ s_{\pm,i}.
+  s'_\pm\ \ge\ s_\pm.
 \end{equation}
 \end{lemma}
 
 \begin{proof}
 The cells cover the $k$-axis between the two outermost breakpoints. Beyond
 one of them, $\hat k$, both slices are affine: at distance $y\ge0$ from
-it, $\Delta_i=\Delta_i(\hat k)+(s_{\pm,i+1}-s_{\pm,i})\,y$, which is
-nonnegative for every $y$ if and only if \eqref{eq:order} holds and
-$\Delta_i(\hat k)\ge0$, a condition on the cell that $\hat k$ ends.
+it, $\Delta=\Delta(\hat k)+(s'_\pm-s_\pm)\,y$, which is nonnegative for
+every $y$ if and only if \eqref{eq:order} holds and $\Delta(\hat k)\ge0$,
+a condition on the cell that $\hat k$ ends.
 \end{proof}
 
-On each cell, $\Delta_i$ is a cubic, and its sign is checked on its
+On each cell, $\Delta$ is a cubic, and its sign is checked on its
 Bernstein coefficients ($d=3$), as for Lemma~\ref{lem:cell}.
 
 \begin{proposition}\label{prop:surface}
@@ -410,14 +426,14 @@ slices satisfy those of Lemma~\ref{lem:calendar}.
 \end{proposition}
 
 \begin{proof}
-Necessity: the surface at $T_i$ is $w_i$, so Proposition~\ref{prop:slice}
-gives (a) and, with (iii) at consecutive slices,
-Lemma~\ref{lem:calendar} gives (b). Sufficiency: by (a), every $w_i$ is
-positive and satisfies (i) and (ii). So does $\lambda w_1$ on $(0,T_1]$,
-by \eqref{eq:short} and Lemma~\ref{lem:short}, and it increases with
-$t$. On $[T_i,T_{i+1}]$, \eqref{eq:blend} holds with $\alpha_i$
-nondecreasing and, by (b) and
-Lemma~\ref{lem:calendar}, $c(T_i,\cdot)\le c(T_{i+1},\cdot)$: by
+Necessity: at each slice time, the surface is that slice, so
+Proposition~\ref{prop:slice} gives (a) and, with (iii) at consecutive
+slices, Lemma~\ref{lem:calendar} gives (b). Sufficiency: by (a), every
+slice is positive and satisfies (i) and (ii). So does $\lambda w_1$ on
+$(0,T_1]$, by \eqref{eq:short} and Lemma~\ref{lem:scale}, and it increases
+with $t$. Between consecutive slices, on $[T,T']$, \eqref{eq:blend} holds
+with $\alpha$ nondecreasing and, by (b) and Lemma~\ref{lem:calendar},
+$c(T,\cdot)\le c(T',\cdot)$: by
 Lemma~\ref{lem:blend}, every $c(t,\cdot)$ is free of butterfly arbitrage,
 with $w>0$ and no mass at zero, and nondecreasing in $t$. These intervals
 share their end points, so (iii) holds up to the last expiry.
@@ -495,7 +511,7 @@ once it has. The constraints $\gamma$, evaluated in floating point, are:
   \item the Bernstein coefficients of $Q$ on each cell, recovered from its
     values at eleven Chebyshev--Lobatto nodes;
   \item the slope order \eqref{eq:order}, and the Bernstein coefficients
-    of $\Delta_i$ on the merged partition, each cell split once,
+    of $\Delta$ on the merged partition, each cell split once,
     with the motion of the breakpoints $a_iz_j$ included in the gradient.
 \end{itemize}
 The repair runs on every fit and changes nothing when every constraint
@@ -513,7 +529,7 @@ arbitrage in traded prices of Cohen, Reisinger and Wang (2020).
 $p/2^e$. The basis functions of a grid are solved once over the
 rationals, as cubic coefficients on each cell. After clearing common
 denominators, the coefficients of $f$ on each cell, of $Q$, of the
-calendar spreads $\Delta_i$ and of the wing quadratics \eqref{eq:wing} are
+calendar spreads $\Delta$ and of the wing quadratics \eqref{eq:wing} are
 integers times known positive factors, and every test below runs in
 Python's arbitrary-precision integers. The certificate is thus a statement
 about the mathematical spline defined by the stored numbers, not about its
@@ -543,7 +559,7 @@ Obligation & Polynomial & Test \\
 1. $f>0$ on each cell & cubic in $t$ & $\widetilde p_j>0$ \\
 2. $g\ge0$ on each cell & $Q$, degree 10 & $\widetilde p_j\ge0$ \\
 3. Both wings & quadratic \eqref{eq:wing} & Lemma~\ref{lem:wing} \\
-4. Calendar, cells & $\Delta_i$, cubic & $\widetilde p_j\ge0$ \\
+4. Calendar, cells & $\Delta$, cubic & $\widetilde p_j\ge0$ \\
 \phantom{4. }Calendar, tails & slopes & \eqref{eq:order} \\
 \bottomrule
 \end{tabular}
