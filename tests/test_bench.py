@@ -413,7 +413,10 @@ def test_cvi_layer_certifies_cvi_and_refines():
     v = layer.iv(T, kk) ** 2 - plain.iv(T, kk) ** 2
     assert np.abs(v).max() <= sig[j] ** 2 * st["moved"] * (1 + 1e-9) + 1e-14
   assert len(q.times) > len(s.times)  # inserted slices
-  assert st["refine_rejected"] <= len(s.times) - 1
+  # One gap needs its repaired slices with one tail made linear in time
+  # again (refine's per-side option): every gap keeps its slices.
+  assert st["refine_rejected"] == 0
+  assert st["refine_repaired"] == 1
   T = 0.5 * (s.times[2] + s.times[3])
   assert np.isfinite(layer.iv(T, kk)).all()
   a = audit.audit(layer, pillar_sigma(prep, layer))
