@@ -1,7 +1,5 @@
 """Benchmark CLI. Run in the project environment (`uv run`).
 
-    python -m experiments.benchmark controls  # reproducibility controls
-    python -m experiments.benchmark calendar  # CVI calendar convention
     python -m experiments.benchmark run DATASET [--models SPEC] [--workers N]
         [--name NAME]
     python -m experiments.benchmark timing [--reps N] [--models SPEC]
@@ -11,7 +9,7 @@
         [--model NAME] [--out DIR]
 
 DATASET: synthetic, btc-dev, btc-test, crypto-dev, crypto-test, spx-dev,
-spx-dev3, spx-test. Snapshots are read from $SMILEFORGE_DATA (default: the
+spx-test. Snapshots are read from $SMILEFORGE_DATA (default: the
 repository's data/), results go to $SMILEFORGE_DATA/results/NAME (default
 DATASET-SPEC), the CVI diagnosis to results/cvi-diagnosis and the report
 to $SMILEFORGE_DATA/results/report. Thread
@@ -19,7 +17,6 @@ pools are capped at one thread.
 """
 
 import argparse
-import json
 import os
 import sys
 from pathlib import Path
@@ -32,8 +29,7 @@ for _v in (
 ):
   os.environ.setdefault(_v, "1")
 
-# Thread caps must precede the NumPy import.
-import numpy as np  # noqa: E402
+# Thread caps must precede the NumPy import (pandas imports it).
 import pandas as pd  # noqa: E402
 
 from .. import DATA as ROOT  # noqa: E402
@@ -85,8 +81,6 @@ def keys(dataset):
   def rel(ps):
     return sorted(str(p.relative_to(ROOT)) for p in ps)
 
-  if dataset == "spx-dev3":  # every third development day, for comparators
-    return keys("spx-dev")[::3]
   if dataset in ("spx-dev", "spx-test"):
     return rel(p for p in spx_2025(snap) if (dataset == "spx-dev") == dev(p))
   coin, _, part = dataset.partition("-")
@@ -113,7 +107,6 @@ DATASETS = (
   "crypto-dev",
   "crypto-test",
   "spx-dev",
-  "spx-dev3",
   "spx-test",
 )
 
@@ -123,9 +116,6 @@ def main(argv=None):
     prog="python -m experiments.benchmark", description=__doc__.splitlines()[0]
   )
   sub = ap.add_subparsers(dest="cmd", required=True)
-  sub.add_parser("controls")
-  c = sub.add_parser("calendar")
-  c.add_argument("--seeds", type=int, default=10)
   r = sub.add_parser("run")
   r.add_argument("dataset")
   r.add_argument("--models", default="default")
@@ -149,34 +139,7 @@ def main(argv=None):
   out = ROOT / "results"
   out.mkdir(parents=True, exist_ok=True)
 
-  if a.cmd == "controls":
-    from . import controls
-    from .models import CVI, Smileforge
-
-    res = controls.run([Smileforge("smileforge"), CVI()])
-    (out / "controls.json").write_text(json.dumps(res, indent=1, default=str))
-    for case, v in res.items():
-      print(case, "truth", np.round(v["truth"], 8))
-      for name, x in v.items():
-        if isinstance(x, dict):
-          print(f"  {name:12s} {x.get('errors_bp', x.get('error'))}")
-      if "convex_bound_bp" in v:
-        print(f"  SSVI convexity bound: {v['convex_bound_bp']:.2f} bp")
-  elif a.cmd == "calendar":
-    from . import calendar
-
-    frames = [
-      calendar.run(range(a.seeds), mu=mu).assign(mu=mu) for mu in (0.3, 1.0)
-    ]
-    df = pd.concat(frames)
-    df.to_csv(out / "calendar.csv", index=False)
-    print(
-      df.groupby(["mu", "case", "model"])
-      .mean(numeric_only=True)
-      .drop(columns="seed")
-      .to_string()
-    )
-  elif a.cmd == "run":
+  if a.cmd == "run":
     from .run import run_many
 
     ks = keys(a.dataset)[: a.limit]

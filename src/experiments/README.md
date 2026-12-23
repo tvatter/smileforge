@@ -52,8 +52,6 @@ bench run btc-test                    # BTC, July to December 2025 (crypto-test 
 bench run spx-test                    # SPX, ISO weeks 27 to 53 of 2025
 taskset -c 2 uv run python -m experiments.benchmark timing   # single-core times, results/timing.json
 bench report                          # tables in results/report: synthetic, btc-test, spx-test
-bench controls                        # the two reproducibility controls
-bench calendar                        # CVI calendar convention: fixed K/F against fixed strike
 ```
 
 The settings of both fits (smileforge's grid spacing and prior, CVI's knot placement) were chosen on development data, January to June 2025, which the test sets do not use.
