@@ -4,10 +4,11 @@
     python -m experiments.benchmark calendar  # CVI calendar convention
     python -m experiments.benchmark run DATASET [--models SPEC] [--workers N]
         [--name NAME]
-    python -m experiments.benchmark timing [--reps N]
+    python -m experiments.benchmark timing [--reps N] [--models SPEC]
+        [--tag TAG]
     python -m experiments.benchmark report [DATASET ...] [--out DIR]
     python -m experiments.benchmark diagnose [DATASET ...] [--workers N]
-        [--max-iter N] [--out DIR]
+        [--max-iter N] [--model NAME] [--out DIR]
 
 DATASET: synthetic, btc-dev, btc-test, crypto-dev, crypto-test, spx-dev,
 spx-dev3, spx-test. Snapshots are read from $SMILEFORGE_DATA (default: the
@@ -133,6 +134,8 @@ def main(argv=None):
   r.add_argument("--limit", type=int)
   t = sub.add_parser("timing")
   t.add_argument("--reps", type=int, default=15)
+  t.add_argument("--models", default="default")
+  t.add_argument("--tag", default="timing")
   p = sub.add_parser("report")
   p.add_argument("datasets", nargs="*", default=None)
   p.add_argument("--out", help="default: $SMILEFORGE_DATA/results/report")
@@ -140,6 +143,7 @@ def main(argv=None):
   d.add_argument("datasets", nargs="*", default=None)
   d.add_argument("--workers", type=int, default=6)
   d.add_argument("--max-iter", type=int, default=5)
+  d.add_argument("--model", default="CVI")
   d.add_argument("--limit", type=int)
   d.add_argument("--out", help="default: $SMILEFORGE_DATA/results/report")
   a = ap.parse_args(argv)
@@ -182,9 +186,10 @@ def main(argv=None):
     for key, n, err in run_many(load, ks, dest, a.models, a.workers):
       print(f"{key}: {n} target rows" + (f"\n{err}" if err else ""), flush=True)
   elif a.cmd == "timing":
+    from .models import build_models
     from .timing import main as timing
 
-    timing(out, a.reps)
+    timing(out, a.reps, tag=a.tag, models=build_models(a.models))
   elif a.cmd == "report":
     from .report import main as report
 
@@ -194,7 +199,7 @@ def main(argv=None):
     from .report import DATASETS, fmt
 
     for ds in a.datasets or DATASETS:
-      diagnose(ds, a.workers, a.max_iter, a.limit)
+      diagnose(ds, a.workers, a.max_iter, a.limit, a.model)
     dest = Path(a.out) if a.out else out / "report"
     dest.mkdir(parents=True, exist_ok=True)
     tab = table(out)

@@ -70,6 +70,8 @@ def stopwatch():
     (vars(mods["surface"]), "certify", "certify"),
     (vars(mods["fit"]), "repair", "repair"),
     (vars(mods["refine"]), "repair", "repair"),
+    # Callers that look repair up on its module (cvi_layer.CVILayer).
+    (vars(sys.modules["smileforge.repair"]), "repair", "repair"),
     (vars(smileforge), "refine", "refine"),
   ]
   ms = dict.fromkeys(("certify", "repair", "refine"), 0.0)
@@ -127,13 +129,19 @@ def cpu_info():
   return info
 
 
-def main(out, reps=15, spx_reps=3, keys=None, tag="timing"):
-  """Time every default model on every input (or on keys, as
+# Models whose fits are split into f, r and c like smileforge's: the
+# adapter's own work (the fit of the expiries), building the inserted
+# slices, every repair and every exact certificate.
+SPLIT = ("smileforge", "CVI+layer")
+
+
+def main(out, reps=15, spx_reps=3, keys=None, tag="timing", models=None):
+  """Time every default model (or models) on every input (or on keys, as
   (key, "reps" | "spx_reps") pairs) and write OUT/TAG.json."""
   from .__main__ import load
 
   n = dict(reps=reps, spx_reps=spx_reps)
-  models = default_models()
+  models = default_models() if models is None else models
   fits, certs = [], []
   rng = random.Random(0)
   for key, r in inputs() if keys is None else keys:
@@ -168,7 +176,7 @@ def main(out, reps=15, spx_reps=3, keys=None, tag="timing"):
           ms=ms,
           expiries=int(np.isfinite(prep.sigma_star).sum()),
         )
-        if m.name == "smileforge":
+        if m.name in SPLIT:
           # fit_ms: the rest, the fit of the expiries in the adapter (its
           # selection of training rows included, the common prep not);
           # slices_ms: refine's own work, building the inserted slices.
