@@ -9,9 +9,11 @@ pytest.importorskip("cvi", reason="benchmark group not installed")
 from experiments.benchmark import audit, black, controls, splits  # noqa: E402
 from experiments.benchmark.models import (  # noqa: E402
   CVI,
+  KNOT_SLACK,
   Fitted,
   Smileforge,
   cvi_paper_knots,
+  cvi_repo,
 )
 from experiments.benchmark.prep import build_market, prepare  # noqa: E402
 from experiments.benchmark.run import pillar_sigma  # noqa: E402
@@ -250,8 +252,12 @@ def test_cvi_follows_the_paper():
   knots = m.knots_for(prep)
   sl = m.slices(prep, knots)
   z = np.concatenate([s.z for s in sl])
-  assert knots[0] <= z.min()
-  assert z.max() <= knots[-1]
+  # The end knots are the outermost quotes up to rounding, so that no quote
+  # is left out of the penalties.
+  assert knots[0] <= z.min() + KNOT_SLACK
+  assert z.max() <= knots[-1] + KNOT_SLACK
+  raw = cvi_repo(knots=knots).slices(prep)
+  assert all(np.array_equal(a.has_bid, b.has_bid) for a, b in zip(sl, raw))
   assert 0.0 in knots
   assert all(s.F == 1.0 for s in sl)  # calendar order at fixed K/F
   f = m.fit(prep)

@@ -152,6 +152,11 @@ def cvi_knots(n=20, lo=-6.0, hi=6.0):
   return z
 
 
+# A quote counts as inside the knots up to this slack in z: an end knot is
+# sinh(arcsinh(z)) of the outermost quote, which can miss it by an ulp.
+KNOT_SLACK = 1e-12
+
+
 def cvi_paper_knots(z, n=20, spacing="even"):
   """n knots as the CVI paper asks: they span every quoted normalized
   log-moneyness z, and 0 is one of them. The n - 1 intervals are shared
@@ -273,7 +278,7 @@ class CVI:
       hb, ha = np.isfinite(vb), np.isfinite(va)
       if self.paper:
         # Outside the knots a quote only enters the above-ask penalty.
-        hb &= (z >= knots[0] - 1e-12) & (z <= knots[-1] + 1e-12)
+        hb &= (z >= knots[0] - KNOT_SLACK) & (z <= knots[-1] + KNOT_SLACK)
 
       def vega(v, F=F, T=T, k=k, g=g):
         return F * black.vega(
