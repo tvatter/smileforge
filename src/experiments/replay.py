@@ -9,10 +9,10 @@ from time import perf_counter_ns
 import numpy as np
 import scipy
 
-from smileforge import Rejected, Surface, certify, fit, project
+from smileforge import Rejected, certify, fit, project
 from smileforge.exact import clear_cache
 
-from . import REPO, legacy_projection
+from . import REPO
 from .demo import synthetic
 
 DATA = REPO / "data" / "fixtures"
@@ -116,15 +116,9 @@ def timing():
   def fast():
     return project(dates, p, FIXTURE_GRID)[0]
 
-  def slow():
-    return Surface(dates, legacy_projection.project(p), FIXTURE_GRID)
-
-  a, b = fast(), slow()
   out = {
     "projection_fast": elapsed(fast),
-    "projection_slsqp": elapsed(slow, 11),
-    "fast_cost": comparison(np.array(a.parameters), p),
-    "slsqp_cost": comparison(np.array(b.parameters), p),
+    "fast_cost": comparison(np.array(fast().parameters), p),
     "replay_fit": elapsed(lambda: fit(q)),  # refined
     "replay_fit_unrefined": elapsed(lambda: fit(q, slices=0)),
     "replay_certify": elapsed(lambda: certify(s.grid, s.parameters)),
