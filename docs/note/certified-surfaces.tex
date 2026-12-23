@@ -187,15 +187,15 @@ $f$ is a dimensionless function written
 \end{equation}
 where the basis functions are natural cubic splines on a
 grid of normalized knots
-$z_{-n_-}<\dots<z_{-1}<z_0=0<z_1<\dots<z_{n_+}$, with at least two knots in
-each wing ($n_-,n_+\ge2$) and symmetric nearest knots, $z_{-1}=-z_1$, and
+$z_{-n_-}<\dots<z_{-1}<z_0=0<z_1<\dots<z_{n_+}$, with at least two knots on
+each side ($n_-,n_+\ge2$) and symmetric nearest knots, $z_{-1}=-z_1$, and
 the parameters are read off the knot values of $f$:
 \begin{itemize}
   \item the \emph{skew} $\beta_s=(f(z_1)-f(z_{-1}))/(2z_1)$, with
     $\varphi_s$ a step, $-z_1$ at the knots left of zero, $z_1$ right of it;
   \item the \emph{curvature} $\beta_c=(f(z_1)-2+f(z_{-1}))/z_1^2$, with
     $\varphi_c$ a bump, $z_1^2/2$ at every knot but zero;
-  \item the \emph{wings}
+  \item the \emph{wing parameters}
     \[\beta^\pm_r=\frac{f(z_{\pm(r+1)})-f(z_{\pm r})}
       {\lvert z_{\pm(r+1)}-z_{\pm r}\rvert},\]
     $1\le r<n_-$ for puts ($-$) and $1\le r<n_+$ for calls ($+$), with
@@ -205,7 +205,7 @@ Each basis function vanishes at zero, so $f(0)=1$; \cref{fig:basis} draws
 them on an illustrative grid. Skew and curvature are
 the mean and the scaled difference of the slopes of the two cells next to
 the money; each wing parameter is the outward secant slope of one cell
-beyond $z_{\pm1}$.
+beyond $z_{\pm1}$, inside the end knots.
 Together with $a$, these $n:=n_-+n_+$ shape parameters, one per knot other
 than zero, fully characterize the slice. Where the kind does not matter, we
 write them $\beta_1,\dots,\beta_n$, with basis functions
@@ -283,14 +283,14 @@ given $f>0$, $g\ge0$ if and only if $Q\ge0$.
 \end{proof}
 
 To check the conditions of \cref{lem:cell}, consider a polynomial $R$ of
-degree at most $d$ in $\xi\in[0,1]$. Let $\boldsymbol{m}_d(R)$ and
+degree at most $d$ in $\xi\in[0,1]$. Let $\boldsymbol{p}_d(R)$ and
 $\boldsymbol{b}_d(R)$ denote its monomial and Bernstein coefficient
 vectors, respectively:
 \[
-  R(\xi)=\sum_{j=0}^d m_{d,j}(R)\,\xi^j
+  R(\xi)=\sum_{j=0}^d p_{d,j}(R)\,\xi^j
   =\sum_{j=0}^d b_{d,j}(R)\binom dj\xi^j(1-\xi)^{d-j},
 \]
-with $b_{d,j}(R)=\sum_{i=0}^j m_{d,i}(R)\binom ji/\binom di$. If
+with $b_{d,j}(R)=\sum_{i=0}^j p_{d,i}(R)\binom ji/\binom di$. If
 $\boldsymbol{b}_d(R)\ge0$, then $R\ge0$ on $[0,1]$, and if
 $\boldsymbol{b}_d(R)>0$, then $R>0$ on $[0,1]$, the inequalities on
 vectors holding componentwise. With the
@@ -315,19 +315,20 @@ from zero.
 Let $v:=f(\hat z)$ be the value and $m:=\operatorname{sgn}(\hat z)\,
 f'(\hat z)$ the outward slope of a wing at its end knot. The wing
 satisfies $w>0$, $g\ge0$ and its limit in (ii) if and only if $v>0$,
-$0\le a\,m<2$, $q_0\ge0$, and
-either $q_1\ge0$ or $q_1^2\le4q_2q_0$, where $q_0$, $q_1$ and $q_2$,
-given in \eqref{eq:wing}, are polynomials in $a$, $|\hat z|$, $v$ and $m$.
+$0\le a\,m<2$, $Q_0\ge0$, and
+either $Q_1\ge0$ or $Q_1^2\le4Q_2Q_0$, where $Q_0$, $Q_1$ and $Q_2$, the
+coefficients of the wing's quadratic given in \eqref{eq:wing}, are
+polynomials in $a$, $|\hat z|$, $v$ and $m$.
 \end{lemma}
 
 \begin{proof}
 On the wing, $f=v+y$ with $y:=m|z-\hat z|$, so $f'^2=m^2$, $f''=0$ and
 $2f-zf'=U+y$ with $U:=2v-|\hat z|\,m$. Then \eqref{eq:Q} is the
-quadratic $Q=q_2y^2+q_1y+q_0$, where
+quadratic $Q=Q_2y^2+Q_1y+Q_0$, where
 \begin{equation}\label{eq:wing}
   \begin{aligned}
-    q_2&=4-a^2m^2,\qquad q_1=8U-(4+2a^2v)\,m^2,\\
-    q_0&=4U^2-(4v+a^2v^2)\,m^2.
+    Q_2&=4-a^2m^2,\qquad Q_1=8U-(4+2a^2v)\,m^2,\\
+    Q_0&=4U^2-(4v+a^2v^2)\,m^2.
   \end{aligned}
 \end{equation}
 If $m<0$, $f$ reaches zero at a finite strike. If $m\ge0$, $f\ge v$ on the
@@ -337,21 +338,21 @@ $s:=a\,m$, $w$ grows like $s\lvert k\rvert$: if $0\le s<2$, then
 $d_1\to-\infty$, resp.\ $d_2\to+\infty$; if $s=2$, then $d_1\to0$, resp.\
 $d_2\to0$; if $s>2$, the limit is infinite with the wrong sign. The limit
 thus holds if and only if $s<2$, the bound of \citet{lee2004moment} made
-strict; then $q_2>0$. If $m=0$, then $y=0$, $Q=q_0=4U^2$ and
-$q_1=8U=16v$, so that, given $v>0$, $g\ge0$ and the conditions on the
-$q_j$ all hold. If $m>0$, $y$ covers $[0,\infty)$, and a quadratic with
-$q_2>0$ is nonnegative on $y\ge0$ if and only if $q_0\ge0$ and either its
-vertex lies at $y\le0$, that is $q_1\ge0$, or its discriminant is
-nonpositive, $q_1^2\le4q_2q_0$.
+strict; then $Q_2>0$. If $m=0$, then $y=0$, $Q=Q_0=4U^2$ and
+$Q_1=8U=16v$, so that, given $v>0$, $g\ge0$ and the conditions on the
+$Q_j$ all hold. If $m>0$, $y$ covers $[0,\infty)$, and a quadratic with
+$Q_2>0$ is nonnegative on $y\ge0$ if and only if $Q_0\ge0$ and either its
+vertex lies at $y\le0$, that is $Q_1\ge0$, or its discriminant is
+nonpositive, $Q_1^2\le4Q_2Q_0$.
 \end{proof}
 
-In \cref{prop:slice} below, $v>0$ and $q_0=Q(\hat z)\ge0$
+In \cref{prop:slice} below, $v>0$ and $Q_0=Q(\hat z)\ge0$
 already follow from \cref{lem:cell} on the cell that ends at the end knot,
-so each wing adds only the slope bound and the condition on $q_1$, both
+so each wing adds only the slope bound and the condition on $Q_1$, both
 exact and in closed form. For the density on a wing,
-\citet{deschatres2026convex} imposes only $q_0\ge0$, the density condition
+\citet{deschatres2026convex} imposes only $Q_0\ge0$, the density condition
 at the end knot; \cref{lem:wing} shows that the whole wing also needs the
-condition on $q_1$.
+condition on $Q_1$.
 
 \begin{proposition}\label{prop:slice}
 An LSCW slice has $w>0$ and is free of butterfly arbitrage, with no mass at
@@ -452,13 +453,13 @@ for $0<\lambda\le1$.
 \end{lemma}
 
 \begin{proof}
-In \eqref{eq:g}, the scaling leaves $A:=(1-kw'/2w)^2$ unchanged, scales
-$B:=w''/2-w'^2/(4w)$ by $\lambda$, and $C:=w'^2/16$ by $\lambda^2$.
-Hence $g$ becomes $g_\lambda=A+\lambda B-\lambda^2C$ with $A,C\ge0$, a
-concave function of $\lambda$; as $g_0=A\ge0$ and $g_1=g\ge0$,
-$g_\lambda\ge0$ on $[0,1]$. Since $\lambda\le1$, the scaling lowers $d_1$
-at every $k>0$ and raises $d_2$ at every $k<0$, so the limits in (ii)
-persist.
+In \eqref{eq:g}, the scaling leaves $G_0:=(1-kw'/2w)^2$ unchanged, scales
+$G_1:=w''/2-w'^2/(4w)$ by $\lambda$, and $G_2:=w'^2/16$ by $\lambda^2$.
+Hence $g$ becomes $g_\lambda=G_0+\lambda G_1-\lambda^2G_2$ with
+$G_0,G_2\ge0$, a concave function of $\lambda$; as $g_0=G_0\ge0$ and
+$g_1=g\ge0$, $g_\lambda\ge0$ on $[0,1]$. Since $\lambda\le1$, the scaling
+lowers $d_1$ at every $k>0$ and raises $d_2$ at every $k<0$, so the limits
+in (ii) persist.
 \end{proof}
 
 \citet[eq.~4.6]{clevenger2026wsvi} make the sibling observation at fixed
@@ -495,10 +496,11 @@ the merged partition and the outward slopes are ordered in both wings,
 
 \begin{proof}
 The cells cover the $k$-axis between the two outermost breakpoints. Beyond
-one of them, $\hat k$, both slices are affine: at distance $y\ge0$ from
-it, $\Delta=\Delta(\hat k)+(s^+_\pm-s_\pm)\,y$, which is nonnegative for
-every $y$ if and only if \eqref{eq:order} holds and $\Delta(\hat k)\ge0$,
-a condition on the cell that $\hat k$ ends.
+one of them, $\hat k$, both slices are affine: at distance
+$\lvert k-\hat k\rvert$ from it,
+$\Delta(k)=\Delta(\hat k)+(s^+_\pm-s_\pm)\,\lvert k-\hat k\rvert$, which
+is nonnegative for every such $k$ if and only if \eqref{eq:order} holds
+and $\Delta(\hat k)\ge0$, a condition on the cell that $\hat k$ ends.
 \end{proof}
 
 On each cell, $\Delta$ is a cubic, and its sign is checked on its
@@ -611,8 +613,8 @@ in floating point:
   \item the Bernstein coefficients of $f$ on each cell;
   \item the Bernstein coefficients of $Q$ on each cell, recovered from its
     values at eleven Chebyshev--Lobatto nodes;
-  \item in each wing, $s_\pm$, $2-s_\pm$ and $q_1$ of \eqref{eq:wing}:
-    with $q_0\ge0$, the value of $Q$ at the end knot, they imply the
+  \item in each wing, $s_\pm$, $2-s_\pm$ and $Q_1$ of \eqref{eq:wing}:
+    with $Q_0\ge0$, the value of $Q$ at the end knot, they imply the
     conditions of \cref{lem:wing};
   \item for consecutive slices, the Bernstein coefficients of $\Delta$ on
     the merged partition, each cell split once, with the motion of the
@@ -663,7 +665,7 @@ complete: a rejection is not a proof of arbitrage. It runs the tests of
 \paragraph{Implementation constants} The fit damps each expiry's step so
 that $\log a_i$ moves by at most $0.2$ and each shape parameter by at most
 $1$, and stops when the largest undamped step is below $2\times10^{-7}$,
-or after six steps. In the repair, the rows of $Q$ and $q_1$ are divided
+or after six steps. In the repair, the rows of $Q$ and $Q_1$ are divided
 by $16$, the rows $s_\pm$ by $a$, calendar rows by $(a^+)^2$ and
 slope-order rows by $a^+$. On rows so scaled, the entry threshold is
 $2\times10^{-7}$ and the margin $\eta=8\times10^{-7}$; when a slope-order
