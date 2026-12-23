@@ -95,25 +95,26 @@ defense, not the headline: the fit and the repair do the work, and the
 certificate makes the guarantee independent of rounding, of a repair that
 has not converged and of the fitting code.
 
-% TODO(numbers): update after the CVI and SSVI/spline reruns
+% TODO(numbers): update after the CVI rerun
 We compare the LSCW surface with CVI set up as its paper prescribes, with
 SSVI and with an unconstrained spline, on quotes held out of each fit: a
 year of daily SPX chains, 2025, whose second half is a test set fixed
 before any result; six months of daily BTC chains; and synthetic markets
 with a known truth (\cref{tab:results}).
-% TODO(numbers): update after the CVI and SSVI/spline reruns
+% TODO(numbers): update after the CVI rerun
 On the SPX test, the LSCW surface prices 86.5\% of the held-out quotes
 inside the bid-ask spread, against 63.3\% for CVI, at a mean distance
 outside the spread of 0.188 half-spreads, against 1.235;
-% TODO(numbers): update after the CVI and SSVI/spline reruns
+% TODO(numbers): update after the CVI rerun
 on the BTC test, 70.7\% against 55.8\%, and 0.426 against 1.831.
-% TODO(numbers): update after the CVI and SSVI/spline reruns
-SSVI and the spline are further from the market quotes as well.
-% TODO(numbers): update after the CVI and SSVI/spline reruns
+SSVI and the spline are further from the quotes as well, on both markets
+and in every design: they price 13.2\% and 72.1\% of the held-out SPX
+quotes inside the spread, and 29.6\% and 62.4\% of the BTC ones.
+% TODO(numbers): update after the CVI rerun
 From the quotes to a certified surface, the method takes 34\,ms on a BTC
 chain and 331\,ms on an SPX chain of more than fifty expiries, 16 to 27
 times faster than CVI (\cref{tab:time}).
-% TODO(numbers): update after the CVI and SSVI/spline reruns
+% TODO(numbers): update after the CVI rerun
 Every LSCW surface is certified, and an independent audit on a fine grid
 of strikes flags none.
 
@@ -806,24 +807,20 @@ A price $\hat P$ predicted for a held-out quote with bid $B$ and ask $A$
 is scored by its \emph{distance outside the spread},
 $\max(B-\hat P,0,\hat P-A)$ in units of the half-spread $(A-B)/2$, itself
 floored at half a tick; the quote is priced \emph{inside the spread} when
-the distance is zero. We report the share of all held-out quotes priced
-inside the spread, a quote that a method does not price counting as
-outside, and the mean distance of each snapshot, averaged over snapshots.
-So that the methods are compared on the same quotes, mean distances are
-taken on the \emph{common support}, the held-out quotes that every method
-prices.
-% TODO(numbers): the LSCW and CVI rows are on their common support, which
-% is every held-out BTC quote and 99.97% of the SPX ones. In an earlier
-% run, the spline priced 64% of the BTC wing quotes: when its rows are
-% filled, fix the support (pairwise with LSCW, or common to the four
-% methods) and say which here.
-On synthetic markets, the distance is replaced by the root mean squared
-error of the implied volatility against the truth, in basis points, over
-the held-out quotes that a method prices. Two methods are compared by the
-mean over snapshots of the per-snapshot difference in mean distance, with
-a 95\% percentile interval from 2,000 bootstrap resamples of whole ISO
-weeks; on synthetic markets, by per-market differences in truth error,
-resampled by market.
+the distance is zero. We report three figures for each method: its
+\emph{coverage}, the share of the held-out quotes that it prices; the
+share of all held-out quotes that it prices inside the spread, a quote
+that it does not price counting as outside; and its mean distance over the
+held-out quotes of a snapshot that it prices, averaged over snapshots. On
+synthetic markets, the distance is replaced by the root mean squared error
+of the implied volatility against the truth, in basis points, over the
+held-out quotes that a method prices.
+
+Each other method is compared with LSCW pairwise, on the held-out quotes
+that both price: by the mean over snapshots of the per-snapshot difference
+in mean distance, with a 95\% percentile interval from 2,000 bootstrap
+resamples of whole ISO weeks; on synthetic markets, by per-market
+differences in truth error, resampled by market.
 
 The grid and the prior were chosen on the BTC development days and the
 synthetic markets, which are thus in-sample for those choices; the grid
@@ -895,39 +892,40 @@ of the SPX gain of $\tau=0.25$.
 & & All & Strikes & Wings & Expiries & In, \% \\
 \midrule
 % Bold: the best figure of each column within a data set. TODO(numbers):
-% set the bold marks again when the CVI, SSVI and Spline rows are filled.
+% set the bold marks again when the CVI rows are replaced.
 Synthetic & LSCW & \textbf{148} & \textbf{55} & \textbf{97}
-  & \textbf{221} & \textbf{89.1} \\
+  & 221 & \textbf{89.1} \\
 % TODO(numbers): CVI paper rerun
 & CVI & 238 & 98 & 163 & 350 & 68.3 \\
-% TODO(numbers): SSVI, Spline
-& SSVI & -- & -- & -- & -- & -- \\
-& Spline & -- & -- & -- & -- & -- \\
+& SSVI & 152 & 75 & 118 & \textbf{217} & 86.0 \\
+& Spline & 282 & 146 & 300 & 384 & 69.7 \\
 \addlinespace
 BTC & LSCW & \textbf{0.426} & \textbf{0.108} & \textbf{0.266}
   & \textbf{0.856} & \textbf{70.7} \\
 % TODO(numbers): CVI paper rerun (BTC only)
 & CVI & 1.831 & 0.164 & 0.428 & 4.216 & 55.8 \\
-% TODO(numbers): SSVI, Spline (BTC only)
-& SSVI & -- & -- & -- & -- & -- \\
-& Spline & -- & -- & -- & -- & -- \\
+& SSVI & 1.463 & 1.267 & 1.532 & 1.683 & 29.6 \\
+& Spline & 0.545 & 0.182 & 0.491 & 0.972 & 62.4 \\
 \addlinespace
-SPX & LSCW & \textbf{0.188} & \textbf{0.001} & \textbf{0.289}
+SPX & LSCW & \textbf{0.188} & \textbf{0.001} & \textbf{0.288}
   & \textbf{0.354} & \textbf{86.5} \\
 % TODO(numbers): CVI paper rerun
 & CVI & 1.235 & 0.852 & 2.825 & 1.228 & 63.3 \\
-% TODO(numbers): SSVI, Spline
-& SSVI & -- & -- & -- & -- & -- \\
-& Spline & -- & -- & -- & -- & -- \\
+& SSVI & 4.011 & 3.498 & 7.423 & 3.676 & 13.2 \\
+& Spline & 3.049 & 0.036 & 0.467 & 6.754 & 72.1 \\
 \bottomrule
 \end{tabular}
-\caption{Held-out error by design and over all three designs (All).
-Synthetic (60 markets, in-sample for the grid and the prior): truth IV
-RMSE in basis points over the held-out quotes. BTC test (184 days) and SPX
-test (126 days): per-snapshot mean distance outside the spread, in
-half-spreads, averaged over snapshots. In: share of all held-out quotes
-priced inside the spread. Bold: the best figure of each column within a
-data set.}
+% TODO(numbers): CVI paper rerun (its coverage, in the last sentence but
+% one)
+\caption{Held-out error by design and over all three designs (All), each
+method over the held-out quotes that it prices. Synthetic (60 markets,
+in-sample for the grid and the prior): truth IV RMSE in basis points. BTC
+test (184 days) and SPX test (126 days): per-snapshot mean distance
+outside the spread, in half-spreads, averaged over snapshots. In: share of
+all held-out quotes priced inside the spread. Coverage is above 99.9\%
+except for the spline, at 96.2\%, 93.1\% and 97.3\% of the synthetic, BTC
+and SPX quotes, and for CVI on synthetic markets, at 99.6\%. Bold: the
+best figure of each column within a data set.}
 \label{tab:results}
 \end{table}
 
@@ -939,32 +937,30 @@ data set.}
 & & $<7$d & 7--30d & 30--90d & 90d--1y & $>1$y \\
 \midrule
 % Bold: the best figure of each column within a data set. TODO(numbers):
-% set the bold marks again when the CVI, SSVI and Spline rows are filled.
-BTC & LSCW & \textbf{0.347} & \textbf{0.313} & \textbf{0.827}
+% set the bold marks again when the CVI rows are replaced.
+BTC & LSCW & \textbf{0.347} & \textbf{0.313} & 0.827
   & \textbf{0.217} & \\
 % TODO(numbers): CVI paper rerun (BTC only)
 & CVI & 0.698 & 1.493 & 3.015 & 1.492 & \\
-% TODO(numbers): SSVI, Spline (BTC only)
-& SSVI & -- & -- & -- & -- & \\
-& Spline & -- & -- & -- & -- & \\
+& SSVI & 1.170 & 1.273 & 1.965 & 1.268 & \\
+& Spline & 0.666 & 0.431 & \textbf{0.493} & 0.655 & \\
 \addlinespace
-SPX & LSCW & \textbf{0.673} & \textbf{0.326} & \textbf{0.152}
+SPX & LSCW & \textbf{0.672} & \textbf{0.326} & \textbf{0.152}
   & \textbf{0.075} & \textbf{0.027} \\
 % TODO(numbers): CVI paper rerun
 & CVI & 1.469 & 1.250 & 1.398 & 1.239 & 0.295 \\
-% TODO(numbers): SSVI, Spline
-& SSVI & -- & -- & -- & -- & -- \\
-& Spline & -- & -- & -- & -- & -- \\
+& SSVI & 3.338 & 3.444 & 3.895 & 4.887 & 2.899 \\
+& Spline & 38.039 & 2.577 & 1.649 & 0.970 & 0.198 \\
 \bottomrule
 \end{tabular}
 \caption{Held-out distance outside the spread on the test sets, in
-half-spreads, by time to expiry: per-snapshot mean, averaged over
-snapshots. No BTC expiry is beyond one year. Bold: the best figure of each
-column within a data set.}
+half-spreads, by time to expiry: per-snapshot mean over the quotes that a
+method prices, averaged over snapshots. No BTC expiry is beyond one year.
+Bold: the best figure of each column within a data set.}
 \label{tab:maturity}
 \end{table}
 
-% TODO(numbers): CVI paper rerun / SSVI, Spline
+% TODO(numbers): CVI paper rerun
 \paragraph{Accuracy} LSCW is closer than this implementation of CVI at its
 defaults on every data set and every held-out design
 (\cref{tab:results}), and every paired interval excludes zero. CVI minus
@@ -972,13 +968,39 @@ LSCW is $+1.05$ $[0.96,1.13]$ half-spreads on the SPX test, $+1.40$
 $[1.35,1.46]$ on the BTC test, and $+91$ $[82,100]$\,bp of truth error on
 synthetic markets. The smallest gaps are on BTC strike blocks, $+0.056$
 $[0.044,0.069]$, and wings, $+0.16$ $[0.12,0.20]$. Every maturity class
-favors LSCW (\cref{tab:maturity}); it is weakest under a week on SPX and
-between 30 and 90 days on BTC. On the 52 SPX development days on which CVI
-was also run (every third day, and eleven more January days that an
-earlier, stopped run over every day had finished), the difference is
-$+0.92$ $[0.69,1.13]$, close to the test. CVI is ahead only on clean
+favors LSCW over CVI (\cref{tab:maturity}); LSCW is weakest under a week
+on SPX and between 30 and 90 days on BTC. On the 52 SPX development days
+on which CVI was also run (every third day, and eleven more January days
+that an earlier, stopped run over every day had finished), the difference
+is $+0.92$ $[0.69,1.13]$, close to the test. CVI is ahead only on clean
 synthetic smiles: on strike blocks and wings, LSCW is at 33\,bp against 31
 in the base mode, and at 28 against 25 with a missing call wing.
+
+SSVI is further from the market quotes than LSCW on every design and
+every maturity class of both test sets, and every interval excludes zero:
+SSVI minus LSCW is $+3.82$ $[3.58,4.06]$ half-spreads on the SPX test and
+$+1.04$ $[0.91,1.16]$ on the BTC test. On synthetic markets, where two
+truths of three are of its family, SSVI is ahead per market: SSVI minus
+LSCW is $-6.2$ $[-12.5,-0.5]$\,bp, although its pooled error is the
+higher, 152\,bp against 148, and no interval by design excludes zero. On
+strike blocks and wings, it is at 27 and 29\,bp on its two families,
+against 72 and 40 for LSCW, and at 95 against 113 with outliers; on the
+truth with a jump, LSCW is ahead, at 78 against 144.
+
+The spline is compared on the quotes that it prices, 97.3\% of the
+held-out SPX quotes and 93.1\% of the BTC ones (85\% and 64\% in the wing
+design). On the SPX test, it is further than LSCW on every design and
+every maturity class, by $+2.90$ $[2.53,3.28]$ over all designs, and
+every interval excludes zero: it is close on strike blocks, $+0.036$
+$[0.029,0.043]$, and far on held-out expiries, $+6.45$ $[5.61,7.31]$,
+those under a week being at 148 half-spreads. On the BTC test, the
+difference is $+0.12$ $[0.02,0.20]$. LSCW is ahead on strike blocks, on
+wings and in three maturity classes of four, with intervals that exclude
+zero. The spline is level on held-out expiries, $+0.113$
+$[-0.090,0.305]$, and ahead between 30 and 90 days, $-0.35$
+$[-0.59,-0.12]$, where its held-out expiries are at 0.81 half-spreads
+against 1.64 for LSCW. On synthetic markets, the spline is further by
+$+124$ $[106,143]$\,bp.
 
 The inserted slices carry the expiry holdouts. Without them, held-out BTC
 expiries are at 4.26 half-spreads instead of 0.86, and synthetic expiries
@@ -1004,12 +1026,11 @@ test would contaminate the test.
 \cmidrule(lr){2-3}
 & fit & certificate & CVI & SSVI & Spline & ratio \\
 \midrule
-% Bold: the fastest method of each row. TODO(numbers): set the bold marks
-% again when the SSVI and Spline columns are filled.
-% TODO(numbers): CVI paper rerun / SSVI, Spline
-Synthetic & \textbf{36} & 6 & 592 & -- & -- & 16 \\
-BTC & \textbf{34} & 6 & 528 & -- & -- & 16 \\
-SPX & \textbf{331} & 40 & 8{,}924 & -- & -- & 27 \\
+% Bold: the fastest method of each row.
+% TODO(numbers): CVI paper rerun (the CVI and ratio columns)
+Synthetic & 36 & 6 & 592 & 65 & \textbf{5.6} & 16 \\
+BTC & 34 & 6 & 528 & 49 & \textbf{4.1} & 16 \\
+SPX & \textbf{331} & 40 & 8{,}924 & 14{,}622 & 542 & 27 \\
 \bottomrule
 \end{tabular}
 \caption{Median single-core time in milliseconds, from the quotes to a
@@ -1018,15 +1039,19 @@ certificate of the published surface; the certificate column times the
 observed slices alone, from a cold proof cache. Ratio: CVI over the LSCW
 fit. Three synthetic markets and two BTC test days, 15 interleaved
 repetitions of each; seven SPX test days of 52 to 56 expiries, the median
-of three fits for LSCW and one fit for CVI. Bold: the fastest method of
-each data set.}
+of three fits for LSCW, SSVI and the spline and one fit for CVI. Bold: the
+fastest method of each data set.}
 \label{tab:time}
 \end{table}
 
-% TODO(numbers): CVI paper rerun / SSVI, Spline
+% TODO(numbers): CVI paper rerun
 \paragraph{Speed} From the quotes to a certified surface, LSCW takes
 34\,ms on a BTC chain and 331\,ms on an SPX chain, and is 16 to 27 times
-faster than this implementation of CVI (\cref{tab:time}). Certifying the
+faster than this implementation of CVI (\cref{tab:time}). The spline,
+which enforces nothing, is the fastest on BTC and synthetic chains, at 4
+to 6\,ms, and slower than LSCW on SPX, at 542\,ms. SSVI takes 49 and
+65\,ms on BTC and synthetic chains; on SPX, its time ranges from 2.1 to
+23.4\,s over the seven days, with a median of 14.6\,s. Certifying the
 observed slices takes about 6\,ms on BTC and synthetic surfaces of 9 to 12
 expiries and 40\,ms on the SPX surfaces of 52 to 56, under a millisecond
 per slice. The fit column also includes the certificate of the whole
@@ -1037,7 +1062,7 @@ the published surface takes 21 to 25\,ms and 160 to 190\,ms, most of the
 fit time. The certificate rejected no fit of the observed slices in the
 benchmark.
 
-% TODO(numbers): CVI paper rerun / SSVI, Spline
+% TODO(numbers): CVI paper rerun
 \paragraph{Audit} The certificate is internal to the method, so arbitrage
 is also checked from outside, independently of every method's own
 constraints: on the fit to all the quotes of each snapshot, normalized
@@ -1052,6 +1077,13 @@ negative probability mass.
 No LSCW surface is flagged, among 504 audited (60 synthetic, 13 and 184
 BTC, 121 and 126 SPX), and every held-out fit certified; the worst
 residual is $5\times10^{-13}$, i.e.\ rounding.
+
+No SSVI surface is flagged either, among the 370 of the synthetic markets
+and the two test sets. The spline is flagged on every synthetic and BTC
+surface and on 125 of the 126 SPX ones: on convexity each time, and on
+slopes and calendar order on most. Its violations are large: the largest
+negative mass is 98\% on the median BTC surface and 12\% on the median SPX
+one, and at worst 5.2 and 4.1 times the total mass.
 
 The audit flags all 184 CVI surfaces of the BTC test and 125 of the 126 of
 the SPX test. On the median BTC surface, 87 of about 15{,}200 convexity
