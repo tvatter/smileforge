@@ -289,8 +289,13 @@ def test_trivial_cases(ssvi_surface):
   assert refine(s, 0).surface is s
   one = Surface(s.times[:1], s.parameters[:1], s.grid)
   assert refine(one, 4).surface is one
-  with pytest.raises(ValueError, match="nonnegative integer"):
-    refine(s, -1)
+  # Whole numbers of any type are accepted; bools and fractions are not.
+  two = refine(s, 2).surface
+  for n in (2.0, np.int64(2), np.float64(2)):
+    assert refine(s, n).surface == two
+  for bad in (-1, 2.5, np.inf, np.nan, True, np.True_):
+    with pytest.raises(ValueError, match="nonnegative integer"):
+      refine(s, bad)
 
 
 def test_repair_holds_fixed_slices():
@@ -352,8 +357,10 @@ def test_fit_refines_by_default():
   a = fit(q, previous=r.surface, slices=0).surface
   b = fit(q, previous=r.fitted, slices=0).surface
   assert a.parameters == b.parameters
-  with pytest.raises(ValueError, match="nonnegative integer"):
-    fit(q, slices=-1)
+  assert fit(q, slices=1.0).surface == fit(q, slices=1).surface
+  for bad in (-1, 1.5, True):
+    with pytest.raises(ValueError, match="nonnegative integer"):
+      fit(q, slices=bad)
 
 
 def test_expiries_ulps_apart_keep_the_plain_blend():

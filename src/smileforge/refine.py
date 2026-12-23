@@ -35,6 +35,18 @@ class Refined:
   repairs: tuple = ()
 
 
+def _count(slices):
+  """slices as an int, once checked to be a nonnegative whole number."""
+  if (
+    isinstance(slices, (bool, np.bool_))
+    or not np.isfinite(slices)
+    or slices < 0
+    or int(slices) != slices
+  ):
+    raise ValueError("slices must be a nonnegative integer")
+  return int(slices)
+
+
 def refine(surface, slices=4):
   """Insert `slices` certified slices between each pair of fitted expiries.
 
@@ -57,8 +69,7 @@ def refine(surface, slices=4):
   strictly increasing order, with the check "spacing". Slices at the fitted
   expiries are unchanged.
   """
-  if slices < 0 or int(slices) != slices:
-    raise ValueError("slices must be a nonnegative integer")
+  slices = _count(slices)
   t, P, g = np.array(surface.times), np.array(surface.parameters), surface.grid
   if slices == 0 or len(t) < 2:
     return Refined(surface, surface.times, ())

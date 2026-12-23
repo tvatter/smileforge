@@ -6,7 +6,7 @@ import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 
 from .exact import Rejected, validate_grid
-from .refine import Refined, refine
+from .refine import Refined, _count, refine
 from .repair import repair
 from .surface import Surface, basis
 
@@ -244,8 +244,7 @@ def fit(
     or max_steps < 1
   ):
     raise ValueError("Expected positive Huber threshold and step budget")
-  if slices < 0 or int(slices) != slices:
-    raise ValueError("slices must be a nonnegative integer")
+  slices = _count(slices)
   if grid is None:
     given = [
       s for s in (previous, start, prior_center) if isinstance(s, Surface)
@@ -289,9 +288,12 @@ def fit(
     raise ValueError("Expected a positive, finite roughness scale")
   rough = np.zeros((m, m))
   rough[1:, 1:] = roughness(grid) / roughness_sd**2
-  ts = np.broadcast_to(np.asarray(term_sd, float), (max(n - 1, 0), m - 1))
-  if np.isnan(ts).any() or np.any(ts <= 0):
+  # Check term_sd before broadcasting: with one expiry it broadcasts to an
+  # empty array, on which any test passes.
+  ts = np.asarray(term_sd, float)
+  if np.isnan(ts).any() or (ts <= 0).any():
     raise ValueError("Expected positive term scales")
+  ts = np.broadcast_to(ts, (n - 1, m - 1))
   if n > 1:
     ts = ts * np.sqrt(np.diff(times))[:, None]
     wt = np.column_stack([np.zeros(n - 1), 1 / ts**2])
