@@ -443,10 +443,10 @@ total variance and standardized by the delta method:
   r_q=\frac{a_i^2f_i(k_q/a_i)-T_i\hat\sigma_q^2}
     {2T_i\hat\sigma_q\varepsilon_q}.
 \end{equation*}
-With $x_i:=(\log a_i,\beta_i)$, we minimize
+With $\psi_i:=(\log a_i,\beta_i)$, we minimize
 \begin{equation}\label{eq:objective}
   \sum_q\rho(r_q)
-  +\frac12\sum_i\lVert x_i-\bar x_i\rVert^2_{\Sigma^{-1}}
+  +\frac12\sum_i\lVert\psi_i-\bar\psi_i\rVert^2_{\Sigma^{-1}}
   +\frac12\sum_{i<N}\bigl\lVert\beta_{i+1}-\beta_i
     \bigr\rVert^2_{\mathrm T^{-1}},
 \end{equation}
@@ -456,9 +456,10 @@ where $\rho$ is the Huber loss \citep{huber1964robust} with threshold $3$.
 % function continues with slope ~1.3 and the one before it tilts the
 % asymptotic slope by ~-0.4, so the wing slopes s_pm depend mostly on the
 % last two wing parameters on each side.
-The Gaussian prior has center $\bar x_i$ and diagonal covariance $\Sigma$, with standard
+The Gaussian prior has center $\bar\psi_i$ and diagonal covariance
+$\Sigma$, with standard
 deviations $0.15$ for $\log a$ and $0.5$ for each shape parameter. By default
-$\bar x_i$ is a flat shape, $\beta=0$, at the ATM total variance
+$\bar\psi_i$ is a flat shape, $\beta=0$, at the ATM total variance
 interpolated from the quotes; a previous surface can serve instead. The last
 term smooths shapes across adjacent expiries; $\mathrm T$ is diagonal with
 standard deviations $0.15$, and an infinite entry decouples two expiries
@@ -470,23 +471,22 @@ squares, using $\partial w/\partial\log a=a^2(2f-zf')$ and
 $\partial w/\partial\beta_r=a^2\varphi_r(z)$. The normal equations are
 block tridiagonal, with blocks of size $n+1$ coupled only through the
 shapes, and are solved by a banded Cholesky factorization in time linear in
-$N$. Steps are damped to $\lvert\Delta\log a_i\rvert\le0.2$ and
-$\lVert\Delta\beta_i\rVert_\infty\le1$, for at most six iterations.
+$N$. Steps are damped so that no $\log a_i$ moves by more than $0.2$ and
+no shape parameter by more than $1$, for at most six iterations.
 
 \paragraph{Repair} Let $M$ be the last Gauss--Newton Hessian of
 \eqref{eq:objective}, coupling included. The repair takes successive steps
 that are smallest in the metric of $M$ subject to linearized constraints:
-at the current iterate $x$, with $\gamma(x)\ge\eta$ the vector of constraints
-below and a small margin $\eta$,
+at the current iterate $\psi$, with $\gamma(\psi)\ge\eta$ the vector of
+constraints below and a small margin $\eta$,
 \begin{equation*}
-  \min_\delta\ \tfrac12\,\delta^\top M\delta\quad\text{s.t.}\quad
-  \gamma(x)+J_\gamma(x)\,\delta\ \ge\ \eta.
+  \min_\nu\ \tfrac12\,\nu^\top M\nu\quad\text{s.t.}\quad
+  \gamma(\psi)+J_\gamma(\psi)\,\nu\ \ge\ \eta.
 \end{equation*}
-Its dual is $\delta=M^{-1}J_\gamma^\top\lambda$ with $\lambda\ge0$
-minimizing $\frac12\lambda^\top G\lambda-h^\top\lambda$, where
-$G=J_\gamma M^{-1}J_\gamma^\top=LL^\top$ and $h=\eta-\gamma(x)$: the
+Its dual gives $\nu=M^{-1}J_\gamma^\top\mu$, where $\mu\ge0$ solves the
 nonnegative least-squares problem
-$\min_{\lambda\ge0}\lVert L^\top\lambda-L^{-1}h\rVert$
+$\min_{\mu\ge0}\lVert L^\top\mu-L^{-1}(\eta-\gamma(\psi))\rVert$, with
+$J_\gamma M^{-1}J_\gamma^\top=LL^\top$
 \citep{lawson1974solving}. Only violated or nearly active rows enter, and
 a row stays in the set once it has. The constraints $\gamma$, evaluated
 in floating point, are:
