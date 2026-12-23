@@ -194,7 +194,7 @@ def fit(
   prior_sd=None,
   max_steps=6,
   huber=3.0,
-  term_sd=0.5,
+  term_sd=0.35,
   start=None,
   prior_center=None,
   slices=4,
@@ -210,14 +210,16 @@ def fit(
   separate the two effects pass start (numerical initialization only) or
   prior_center (prior only) instead; each is a matched Surface or a
   parameter array. The default for either is the data-based start:
-  interpolated central total variance and a flat shape. prior_sd broadcasts
+  interpolated central total variance and a flat shape. An expiry quoted on
+  one side of the forward only takes the central variance rate (w/T)
+  interpolated in time from the other expiries. prior_sd broadcasts
   to (terms, knots) in [log(level), skew, curv, ...] coordinates; by default
   0.15 on log(level) and 3 on the shape parameters. roughness_sd adds a
   prior on the roughness of each shape, the integral of f''(z)^2 over the
   knots divided by 2 roughness_sd^2. term_sd penalizes changes in shape
   between adjacent expiries as a random walk in time: the scale between T_i
-  and T_(i+1) is term_sd * sqrt(T_(i+1) - T_i), so 0.5 per square-root year
-  is about 0.15 over a month. It broadcasts to (terms-1, knots-1). Set an
+  and T_(i+1) is term_sd * sqrt(T_(i+1) - T_i), so 0.35 per square-root
+  year is about 0.1 over a month. It broadcasts to (terms-1, knots-1). Set an
   entry to +inf to allow an event discontinuity.
   slices certified slices are inserted between adjacent expiries by
   `refine` (0 keeps the plain blend between fitted expiries); a warm start
@@ -259,8 +261,16 @@ def fit(
     raise ValueError("Pass previous, or start and prior_center, not both")
   if previous is None:
     x = np.zeros((n, m))
-    for j, (lo, hi) in enumerate(zip(split, np.r_[split[1:], len(t)])):
-      x[j, 0] = 0.5 * np.log(np.interp(0.0, k[lo:hi], w[lo:hi]))
+    ends = list(zip(split, np.r_[split[1:], len(t)]))
+    central = np.array([np.interp(0.0, k[a:b], w[a:b]) for a, b in ends])
+    # An expiry quoted on one side of the forward only says little about
+    # its central variance: interpolate the variance rate w/T in time from
+    # the expiries quoted on both sides, flat beyond them.
+    both = np.array([k[a] <= 0 <= k[b - 1] for a, b in ends])
+    if both.any():
+      rate = np.interp(times, times[both], central[both] / times[both])
+      central = np.where(both, central, times * rate)
+    x[:, 0] = 0.5 * np.log(central)
     prior = (
       x.copy() if prior_center is None else _matched(prior_center, grid, times)
     )
