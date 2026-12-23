@@ -337,12 +337,15 @@ on the cell that ends at the end knot. On that cell,
 $Q(\hat z)=Q_0+8v^2f''(\hat z)$, so $Q_0\ge0$ follows too when $f''$
 vanishes at the end knot, as for a natural spline; each wing then adds
 only the slope bound and the condition on $Q_1$, both exact and in closed
-form. For the density on a wing, \citet{deschatres2026convex} imposes a
-condition at the end knot only, in linearized form: a bound on the slope
-there, which implies $Q_0\ge0$. It argues that the condition extends to
-the wing when the end knots are far enough into the tails.
-\Cref{lem:wing} makes no such assumption: wherever the end knots are, the
-whole wing also needs the condition on $Q_1$.
+form. For the density on a wing, \citet{deschatres2026convex} bounds the
+slope at the end knot by $2U\ge m\sqrt{4v+a^2v^2}$, that is $Q_0\ge0$ with
+$U\ge0$, and assumes the end knots far enough into the tails that
+$d_1d_2>1$ there, $4\hat z^2>4v+a^2v^2$. Under that assumption, the bound
+implies all the conditions of \cref{lem:wing}, as that paper argues;
+without it, $Q_1$ can be negative with $Q_1^2>4Q_2Q_0$, and the density
+is then negative on part of the wing. CVI imposes the bound linearized in
+$v$ at the solution of its previous pass, so the bound itself holds only
+once the passes have converged.
 
 \begin{proposition}\label{prop:slice}
 A spline slice has $w>0$ and is free of butterfly arbitrage, with no mass
@@ -840,11 +843,13 @@ quotes}.
     the scales $\varsigma=3$ and $\tau=0.35$, and $S=4$ inserted slices per
     gap.
   \item \emph{CVI} \citep{deschatres2026convex}, as its paper prescribes:
-    one quadratic program over all expiries, solved twice, the second time
-    with the butterfly condition linearized at the first solution;
-    positive variance, calendar order at fixed $K/F$ and the butterfly
-    condition at 20 points each, and only conditions on the wing slopes at
-    and beyond the end knots; the regularization weight $0.05$; variance
+    one quadratic program over all expiries, solved in the two passes of
+    its numerical results, the first without the butterfly conditions and
+    the second with them, between the knots and at the end knots,
+    linearized once, at the solution of the first; positive variance,
+    calendar order at fixed $K/F$ and the butterfly condition at 20 points
+    each, and only conditions on the wing slopes at and beyond the end
+    knots; the regularization weight $0.05$; variance
     affine in $z$ beyond the end knots. For the knots, which the paper
     leaves open, we take 15, evenly spaced in $\operatorname{asinh}z$ on
     each side of 0 out to the outermost training quotes and rounded outward
