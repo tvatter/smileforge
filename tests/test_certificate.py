@@ -99,7 +99,7 @@ def test_outer_cells_are_checked():
     with pytest.raises(Violation) as ctx:
       certify(G8, rows)
     assert (ctx.value.check, ctx.value.slice) == ("calendar", 1)
-    assert abs(ctx.value.k - k) < 1e-12
+    assert ctx.value.k == pytest.approx(k, rel=0, abs=1e-12)
     assert w(rows[1], k) < w(rows[0], k)
   row = [0.852, 0, 0, 0, 0, 0, 0.75, 0.416]
   with pytest.raises(Violation) as ctx:
@@ -107,7 +107,7 @@ def test_outer_cells_are_checked():
   # The last cell is [a z_6, a z_7] = [1.065, 1.917].
   assert ctx.value.check == "butterfly"
   assert "interval 6" in str(ctx.value)
-  assert abs(ctx.value.k - 1.917) < 1e-12
+  assert ctx.value.k == pytest.approx(1.917, rel=0, abs=1e-12)
   assert density(G8, row, np.array([1.917]))[0] < 0
 
 
@@ -272,9 +272,11 @@ def test_unsmoothed_event_keeps_calendar():
   ts[n // 2] = np.inf
   s = fit(q, term_sd=ts).surface
   assert certify(s.grid, s.parameters)
-  for bad in (None, 0.0, np.nan):
-    with pytest.raises(ValueError, match="term scales"):
-      fit(q, term_sd=bad)
+  one = q[q[:, 0] == q[0, 0]]  # a single expiry: no gap to smooth
+  for bad in (None, 0.0, np.nan, [0.15, -1.0]):
+    for rows in (q, one):
+      with pytest.raises(ValueError, match="term scales"):
+        fit(rows, term_sd=bad)
   for bad in (None, np.inf, 0.0):
     with pytest.raises(ValueError, match="roughness scale"):
       fit(q, roughness_sd=bad)
