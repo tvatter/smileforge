@@ -493,16 +493,15 @@ in floating point, quantities that the conditions require to be
 nonnegative:
 \begin{itemize}
   \item the Bernstein coefficients of $f$ on each cell;
+  \item the Bernstein coefficients of $Q$ on each cell, recovered from its
+    values at eleven Chebyshev--Lobatto nodes;
   \item $s_\pm$ and $2-s_\pm$ in each wing;
   \item $q_1$ of \eqref{eq:wing} in each wing, since $q_1\ge0$ and
     $q_0\ge0$ imply the condition of \cref{lem:wing}, and $q_0$ is the
     value of $Q$ at the end knot;
-  \item the Bernstein coefficients of $Q$ on each cell, recovered from its
-    values at eleven Chebyshev--Lobatto nodes;
-  \item for consecutive slices, $s'_\pm-s_\pm$ and the Bernstein
-    coefficients of $\Delta$ on the merged partition, each cell split
-    once, with the motion of the breakpoints $a_iz_j$ included in the
-    gradient.
+  \item for consecutive slices, the Bernstein coefficients of $\Delta$ on
+    the merged partition, each cell split once, with the motion of the
+    breakpoints $a_iz_j$ included in the gradient, and $s'_\pm-s_\pm$.
 \end{itemize}
 The repair runs on every fit and changes nothing when every constraint
 already holds with margin. Since the gradient of \eqref{eq:objective}
