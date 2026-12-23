@@ -24,7 +24,9 @@ default):
 - the gaps where smileforge keeps no inserted slice.
 
 With results/timing.json (`timing`), also the single-core times (table
-tab:time) and the cost of certifying the published surface.
+tab:time) and the cost of certifying the published surface; with
+results/cvi-diagnosis (`diagnose`), where the audit flags CVI and whether
+its wings satisfy the wing lemma (paragraph Audit of the note).
 """
 
 import json
@@ -447,6 +449,16 @@ def main(results, datasets=None, dest=None):
       "\n### Certifying the published surface (median ms; share of the "
       "median smileforge fit)\n",
       fmt(cert) if len(cert) else "none",
+      "\n",
+    ]
+  if (results / "cvi-diagnosis").is_dir():
+    from .diagnose import table
+
+    diag = table(results)
+    diag.to_csv(dest / "cvi_diagnosis.csv")
+    md += [
+      "## Where the audit flags CVI, and its wings (`diagnose`)\n",
+      fmt(diag.T),
       "\n",
     ]
   (dest / "RESULTS.md").write_text("\n".join(md))
