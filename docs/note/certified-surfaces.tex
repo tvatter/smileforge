@@ -175,11 +175,11 @@ linearizes them, or guarantees them by construction in price or density
 space; we are not aware of an exact certificate for a fitted surface in
 implied variance.
 
-\paragraph{Outline} The next two sections define spline slices, of which
-LSCW and CVI slices are instances, and characterize those that are free of
+\paragraph{Outline} The next section defines spline slices, of which CVI
+and LSCW slices are instances, and characterizes those that are free of
 butterfly arbitrage. Two more assemble the surface and describe the repair
 and the certificate, for any family of spline slices. The last two define
-LSCW slices and their fit, and report the evidence.
+the LSCW slice and its fit, and report the evidence.
 
 \paragraph{Notation and setting} We price European options under
 deterministic discounting $D_T$, proportional carry and a positive forward
@@ -217,16 +217,9 @@ $\varphi_r$ are such splines, and the \emph{shape vector}
 $\bbeta:=(\beta_r)_r$ collects the shape parameters. Such splines form a
 vector space, so $f$ is one of them, with coefficients affine in $\bbeta$.
 The level is a parameter of the slice in some families and data in others.
-We consider two families.
-
-\paragraph{LSCW} An LSCW slice has $\varphi_0=1$ and, as basis functions,
-natural cubic splines that vanish at zero, on a grid with a knot there,
-$z_0=0$. Hence $f(0)=1$, and the level
-$a=\sqrt{w(0)}=\sigma_{\mathrm{ATM}}\sqrt{T}$, the ATM total standard
-deviation, is a parameter. The $n$ shape parameters are a skew, a
-curvature and wing parameters, read off the knot values of $f$ (see
-\nameref{sec:lscw}). The second derivative of a natural spline vanishes at
-its end knots, so the shape is of class $C^2$.
+We consider two families: CVI, described next, and LSCW, defined in
+\nameref{sec:lscw}, whose shape is a natural cubic spline with $f(0)=1$
+and whose level is a parameter, the ATM total standard deviation.
 
 \paragraph{CVI} \citet{deschatres2026convex} fits the implied variance
 $\sigma^2$ of an expiry $T$ as a cubic spline in
@@ -240,9 +233,7 @@ $f(0)$ is free. CVI sets $f''$ to zero at the end knots through two linear
 constraints, which its solver meets up to a tolerance: at an end knot, the
 spline that the fitted weights define is of class $C^1$, not $C^2$.
 
-\section{Arbitrage-Free Slices} \label{sec:slice-noarb}
-
-A slice is free of butterfly arbitrage
+\paragraph{Arbitrage-free slices} A slice is free of butterfly arbitrage
 \citep{carr2005note,roper2010arbitrage} if $x\mapsto c(T,x)$ is convex,
 with slope in $[-1,0]$, $(1-x)^+\le c\le1$ and $c\to0$ as $x\to\infty$.
 In total variance, for $w>0$ of class $C^2$, this holds with no mass at zero
@@ -264,10 +255,10 @@ The knots $az_j$ of a spline slice split the $k$-axis into closed
 intervals, the \emph{knot cells}, and two half-lines beyond the end knots,
 the \emph{wings}. The slice is of class $C^1$, and of class $C^2$ on each
 knot cell and each wing, with one-sided second derivatives at the knots:
-where $w''$ jumps, (i) is read on each side. This section shows that
-$w>0$, (i) and (ii) still characterize such a slice, and reduces them to
-finitely many sign tests on polynomials on each knot cell and wing and on
-the outward slopes of the wings.
+where $w''$ jumps, (i) is read on each side. The rest of this section
+shows that $w>0$, (i) and (ii) still characterize such a slice, and
+reduces them to finitely many sign tests on polynomials on each knot cell
+and wing and on the outward slopes of the wings.
 
 \begin{lemma}[Knot cells]\label{lem:cell}
 On the knot cell $[az_j,az_{j+1}]$, $w>0$ and $g\ge0$ if and only if
@@ -675,7 +666,7 @@ pair of consecutive slices.}
 \label{tab:obligations}
 \end{table}
 
-\section{Level, Skew, Curvature, Wings} \label{sec:lscw}
+\section{The LSCW Slice} \label{sec:lscw}
 
 The slices that we fit are spline slices \eqref{eq:slice} on a grid of
 normalized knots
@@ -689,8 +680,8 @@ Their level is a parameter, and their shape is written
      +\sum_{r=1}^{n_+-1}\beta^+_r\varphi^+_r(z),
   \end{aligned}
 \end{equation}
-where the basis functions are natural cubic splines on the grid and
-the parameters are read off the knot values of $f$:
+where the basis functions are natural cubic splines on the grid that
+vanish at zero, and the parameters are read off the knot values of $f$:
 \begin{itemize}
     \item the \emph{skew parameter} $\beta_s=(f(z_1)-f(z_{-1}))/(2z_1)$, with
     $\varphi_s$ a step, $\operatorname{sgn}(z_j)\,z_1$ at each knot $z_j$;
@@ -710,14 +701,17 @@ basis functions, the superscript denotes a side; elsewhere, $+$ marks the
 later of two consecutive slices.
 Together with $a$, these $n$ shape parameters, one per knot other
 than zero, fully characterize the slice, whose shape is the natural spline
-through its knot values. Where the kind does not matter, we
-write them $\beta_1,\dots,\beta_n$, with basis functions
-$\varphi_1,\dots,\varphi_n$, as in \eqref{eq:family} with $\varphi_0=1$
-and $\bbeta=(\beta_1,\dots,\beta_n)$. We call \eqref{eq:slice} with the shape
-\eqref{eq:basis} an \emph{LSCW slice}, after its parameters: level, skew,
-curvature and wings. These are the parameters of each slice, not the level,
-skew and curvature principal components of the daily moves of a surface
-\citep{cont2002dynamics}.
+through its knot values. As the basis functions vanish at zero, $f(0)=1$,
+and the level $a=\sqrt{w(0)}=\sigma_{\mathrm{ATM}}\sqrt{T}$ is the ATM
+total standard deviation. The second derivative of a natural spline
+vanishes at its end knots, so the shape is of class $C^2$. Where the kind
+does not matter, we write the shape parameters $\beta_1,\dots,\beta_n$,
+with basis functions $\varphi_1,\dots,\varphi_n$, as in \eqref{eq:family}
+with $\varphi_0=1$ and $\bbeta=(\beta_1,\dots,\beta_n)$. We call
+\eqref{eq:slice} with the shape \eqref{eq:basis} an \emph{LSCW slice},
+after its parameters: level, skew, curvature and wings. These are the
+parameters of each slice, not the level, skew and curvature principal
+components of the daily moves of a surface \citep{cont2002dynamics}.
 
 By default, the grid is built from the quotes: knots at $0$ and $\pm h$,
 $h=0.5$, then doubling, $\pm2h,\pm4h,\dots$, out to an end knot on each
