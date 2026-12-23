@@ -1,7 +1,8 @@
 """Thin adapters with one interface: fit(prepared) -> Fitted.
 
 Every adapter receives only training targets of a Prepared snapshot and keeps
-the native objective, constraints and diagnostics of its implementation. A
+the native objective, constraints and diagnostics of its implementation (CVI
+with its paper's rules where its implementation departs from them, see CVI). A
 Fitted evaluates IV at any training expiry (native) and between them: natively
 where the library interpolates in time, else by the benchmark interpolation of
 normalized calls at fixed K/F with a strike-independent weight (labeled

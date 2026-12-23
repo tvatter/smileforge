@@ -3,7 +3,7 @@
 This package supports the research around `smileforge` and is never imported by it.
 
 - `collect/`: collectors that freeze option snapshots in one schema (`collect/common.py`). They never fit, filter or fill quotes.
-- `benchmark/`: compares smileforge with CVI and with fast-vollib's SVI, SSVI and spline fitters. All models get the same frozen observations, and the harness keeps each implementation's own objective, constraints and diagnostics.
+- `benchmark/`: compares smileforge with CVI and with fast-vollib's SVI, SSVI and spline fitters. All models get the same frozen observations, and the harness keeps each implementation's own objective, constraints and diagnostics. The one exception is stated: CVI's pinned implementation is not its author's, and the adapter follows the paper where the implementation departs from it or leaves a choice (knot range, calendar convention, extrapolation; `benchmark/models.py`, `docs/benchmark.md` §8c).
 - `demo.py`: small synthetic markets. `replay.py`: the regression benchmark on `data/fixtures` (its non-timing outputs must match `replay_measured.json`).
 
 Third-party code is only needed here. The `smileforge` package itself depends on NumPy and SciPy alone. All commands below run from the repository root in the project environment (`uv run`, or with it activated).
@@ -50,7 +50,8 @@ bench() { uv run python -m experiments.benchmark "$@"; }
 bench controls                        # the two reproducibility controls
 bench calendar                        # CVI calendar-convention check
 bench run synthetic --models all --name synthetic-default   # default and smileforge-r0; also: crypto-dev, crypto-test, spx
-bench run crypto-dev --models tuning --name crypto-dev-tuning   # the comparators' tuning
+bench run crypto-dev --models cvi-knots --name cvip-dev-crypto   # CVI's knot placements (also on spx-dev3)
+bench run crypto-dev --models tuning --name crypto-dev-tuning   # the first benchmark's tuning of the comparators
 bench run crypto-test --models <frozen choice> --name crypto-test-tuned
 taskset -c 2 uv run python -m experiments.benchmark timing   # latency on one pinned core
 bench report                          # tables in data/results/report, plot in docs/figures
