@@ -356,6 +356,27 @@ def test_fit_refines_by_default():
     fit(q, slices=-1)
 
 
+def test_expiries_ulps_apart_keep_the_plain_blend():
+  # 0.1 + 0.2 is one ulp above 0.3: no slice fits strictly between them.
+  rows = [
+    [T, k, ssvi_iv(T, k), 0.002]
+    for T in (0.1 + 0.2, 0.3, 0.5)
+    for k in 0.5 * np.sqrt(T) * np.linspace(-3.0, 2.5, 30)
+  ]
+  r, plain = fit(rows), fit(rows, slices=0)
+  assert r.refinement is not None
+  assert r.fitted.parameters == plain.surface.parameters
+  assert r.refinement.rejected == (0,)
+  assert r.refinement.checks == ("spacing",)
+  assert r.refinement.repairs == (0, 0)
+  T = r.fitted.times
+  assert T == (0.3, 0.1 + 0.2, 0.5)
+  assert r.surface.times[:2] == T[:2]
+  np.testing.assert_allclose(
+    r.surface.times[2:-1], np.linspace(T[1], 0.5, 6)[1:-1]
+  )
+
+
 # Default grid and prior
 def test_coverage_grid_knots():
   # a = 0.2 at T = 1 and 0.1 at T = 0.25: quoted z in [-2.5, 1.5] and
