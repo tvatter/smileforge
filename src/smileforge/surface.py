@@ -115,9 +115,16 @@ class Surface:
 
   @property
   def grid(self) -> tuple[float, ...]:
-    """The knot grid of a natural-spline (LSCW) surface."""
+    """The knot grid of a natural-spline (LSCW) surface, family.knots.
+
+    Other families have no grid: for them it raises AttributeError, as a
+    grid means the natural spline wherever a family is expected
+    (Surface(times, parameters, surface.grid) is then the same surface)."""
     if not isinstance(self.family, Natural):
-      raise AttributeError("Only a Natural family has a grid; use family")
+      name = type(self.family).__name__
+      raise AttributeError(
+        f"Only a Natural family has a grid, not {name}; use family.knots"
+      )
     return self.family.knots
 
   def _at(self, i, k):
