@@ -78,6 +78,10 @@ def plain(status):
   return {k: v for k, v in status.items() if k not in drop}
 
 
+# Slices inserted in each gap between expiries by the certified arms.
+SLICES = 4
+
+
 def _train(prep, min_per_expiry=5):
   t = prep.t[prep.train & np.isfinite(prep.t.mid_iv.to_numpy())]
   counts = t.groupby("e").size()
@@ -87,9 +91,9 @@ def _train(prep, min_per_expiry=5):
 class Smileforge:
   """smileforge.fit on the training quotes, on fit's default grid: the grid
   of a warm start, else the coverage grid of the training quotes. fit_kw go
-  to fit. Refinement is applied separately (refine slices), so
-  that it is timed and counted apart. Every stage is timed and its
-  parameters kept (stages.record)."""
+  to fit. The SLICES inserted slices per gap are applied separately
+  (refine), so that they are timed and counted apart. Every stage is timed
+  and its parameters kept (stages.record)."""
 
   family, guarantee, time_interp = (
     "smileforge",
@@ -97,8 +101,8 @@ class Smileforge:
     "native",
   )
 
-  def __init__(self, name="smileforge", refine=4, **fit_kw):
-    self.name, self.refine, self.fit_kw = name, refine, fit_kw
+  def __init__(self, name="smileforge", **fit_kw):
+    self.name, self.fit_kw = name, fit_kw
     self.grid = None  # fit's default; CoverageH sets its own
 
   def fit(self, prep, start=None, prior_center=None, previous=None):
@@ -125,15 +129,13 @@ class Smileforge:
     status = dict(
       steps=r.steps, repairs=r.repairs, surface=s, knots=len(s.family.knots)
     )
-    q = s
-    if self.refine:
-      from smileforge import refine
+    from smileforge import refine
 
-      r = refine(s, self.refine, trace=trace)
-      q, status["refine_rejected"] = r.surface, len(r.rejected)
-      # For counting failures by obligation and the repair's work.
-      status["refine_checks"] = ",".join(r.checks)
-      status["refine_repaired"] = int(sum(n != 0 for n in r.repairs))
+    r = refine(s, SLICES, trace=trace)
+    q, status["refine_rejected"] = r.surface, len(r.rejected)
+    # For counting failures by obligation and the repair's work.
+    status["refine_checks"] = ",".join(r.checks)
+    status["refine_repaired"] = int(sum(n != 0 for n in r.repairs))
     status["published"] = q
     record(status, trace)
     return Fitted(
@@ -350,11 +352,6 @@ def default_models():
   return [Smileforge("smileforge"), CVI()]
 
 
-def all_models():
-  """The default models and the method without its inserted slices."""
-  return [*default_models(), Smileforge("smileforge-r0", refine=0)]
-
-
 class CoverageH(Smileforge):
   """Smileforge on the coverage grid of the training quotes with inner
   spacing h instead of the default."""
@@ -396,10 +393,9 @@ def cvi_layer_models():
 
 
 def build_models(spec="default"):
-  """default, all (default and smileforge-r0), sweep, cvi-layer, cvi-fine,
-  or a comma list of names from those."""
+  """default, sweep, cvi-layer, cvi-fine, or a comma list of names from
+  those."""
   specs = {
-    "all": all_models,
     "default": default_models,
     "sweep": sweep_models,
     "cvi-layer": cvi_layer_models,

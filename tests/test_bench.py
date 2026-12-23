@@ -216,21 +216,19 @@ def test_refinement_is_certified_and_reduces_blend_bias():
   mk = build_market(df, truth=tr)
   g = mk.groups
   prep = prepare(mk, np.ones(len(g), bool))
-  plain, fine = Smileforge(refine=0).fit(prep), Smileforge(refine=4).fit(prep)
-  s = plain.status["surface"]
+  fine = Smileforge().fit(prep)
+  s = fine.status["surface"]  # the fitted expiries, without the slices
   assert fine.status["refine_rejected"] == 0
   k = np.linspace(-0.4, 0.4, 41)
   for j in range(len(s.times)):  # pillars unchanged
-    np.testing.assert_array_equal(
-      plain.iv(s.times[j], k), fine.iv(s.times[j], k)
-    )
+    np.testing.assert_array_equal(s.iv(s.times[j], k), fine.iv(s.times[j], k))
   t = 0.5 * (s.times[3] + s.times[4])
   truth = tr.iv(t, k)
 
   def err(f):
     return np.sqrt(np.mean((f.iv(t, k) - truth) ** 2))
 
-  assert err(fine) < 0.5 * err(plain)
+  assert err(fine) < 0.5 * err(s)
 
 
 def test_cvi_knots_span_the_quotes_with_zero():

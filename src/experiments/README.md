@@ -47,8 +47,8 @@ Thread pools are capped at one thread. The note's evidence comes from these runs
 
 ```sh
 bench() { uv run python -m experiments.benchmark "$@"; }
-bench run synthetic --models all      # smileforge, CVI and smileforge-r0 -> results/synthetic-all
-bench run btc-test --models all       # BTC, July to December 2025 (crypto-test adds ETH)
+bench run synthetic                   # smileforge and CVI -> results/synthetic-default
+bench run btc-test                    # BTC, July to December 2025 (crypto-test adds ETH)
 bench run spx-test                    # SPX, ISO weeks 27 to 53 of 2025
 taskset -c 2 uv run python -m experiments.benchmark timing   # single-core times, results/timing.json
 bench report                          # tables in results/report: synthetic, btc-test, spx-test

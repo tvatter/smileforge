@@ -30,7 +30,7 @@ import numpy as np
 
 from smileforge import Clamped, Rejected, Surface, certify
 
-from .models import CVI, Fitted
+from .models import CVI, SLICES, Fitted
 
 
 def metric(basis, sl, weights, lambda_reg):
@@ -103,9 +103,8 @@ class CVILayer(CVI):
 
   family, guarantee, time_interp = "CVI", "continuous certificate", "native"
 
-  def __init__(self, name="CVI+layer", refine=4):
+  def __init__(self, name="CVI+layer"):
     super().__init__(name)
-    self.refine = refine
 
   def fit(self, prep):
     from .stages import record
@@ -172,16 +171,13 @@ class CVILayer(CVI):
       status["check"] = e.check
       return Fitted(self.name, False, np.array([]), status=status), raw
     lap(trace, "certify_ms", t0)
-    status["surface"] = q = s
-    if self.refine:
-      rf = smileforge.refine(s, self.refine, fixed_level=True, trace=trace)
-      q, status["refine_rejected"] = rf.surface, len(rf.rejected)
-      status["refine_checks"] = ",".join(rf.checks)
-      status["refine_repaired"] = int(sum(n != 0 for n in rf.repairs))
-      # Length in days of each gap left on the plain blend.
-      status["refine_days"] = [
-        365 * float(p[i + 1] - p[i]) for i in rf.rejected
-      ]
+    status["surface"] = s
+    rf = smileforge.refine(s, SLICES, fixed_level=True, trace=trace)
+    q, status["refine_rejected"] = rf.surface, len(rf.rejected)
+    status["refine_checks"] = ",".join(rf.checks)
+    status["refine_repaired"] = int(sum(n != 0 for n in rf.repairs))
+    # Length in days of each gap left on the plain blend.
+    status["refine_days"] = [365 * float(p[i + 1] - p[i]) for i in rf.rejected]
     status["published"] = q
     fitted = Fitted(
       self.name,
