@@ -22,9 +22,9 @@ from smileforge import (
   refine,
 )
 from smileforge.exact import _density, _segment, _tail
+from smileforge.family import basis
 from smileforge.fit import _central, _term_step, roughness
 from smileforge.repair import STEPS, repair
-from smileforge.surface import basis
 
 
 def replay(panel="b"):

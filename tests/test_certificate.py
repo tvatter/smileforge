@@ -22,7 +22,8 @@ from smileforge import (
   fit,
 )
 from smileforge.exact import _scan, _tail, basis_coefficients, clear_cache
-from smileforge.surface import _log_time_value, basis
+from smileforge.family import basis
+from smileforge.surface import _log_time_value
 
 
 def replay(panel="b"):
