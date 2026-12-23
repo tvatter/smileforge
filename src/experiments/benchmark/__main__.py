@@ -1,6 +1,5 @@
 """Benchmark CLI. Run in the project environment (`uv run`).
 
-    python -m experiments.benchmark controls  # reproducibility controls
     python -m experiments.benchmark run DATASET [--models SPEC] [--workers N]
         [--name NAME]
     python -m experiments.benchmark timing [--reps N] [--models SPEC]
@@ -18,7 +17,6 @@ pools are capped at one thread.
 """
 
 import argparse
-import json
 import os
 import sys
 from pathlib import Path
@@ -31,8 +29,7 @@ for _v in (
 ):
   os.environ.setdefault(_v, "1")
 
-# Thread caps must precede the NumPy import.
-import numpy as np  # noqa: E402
+# Thread caps must precede the NumPy import (pandas imports it).
 import pandas as pd  # noqa: E402
 
 from .. import DATA as ROOT  # noqa: E402
@@ -119,7 +116,6 @@ def main(argv=None):
     prog="python -m experiments.benchmark", description=__doc__.splitlines()[0]
   )
   sub = ap.add_subparsers(dest="cmd", required=True)
-  sub.add_parser("controls")
   r = sub.add_parser("run")
   r.add_argument("dataset")
   r.add_argument("--models", default="default")
@@ -143,20 +139,7 @@ def main(argv=None):
   out = ROOT / "results"
   out.mkdir(parents=True, exist_ok=True)
 
-  if a.cmd == "controls":
-    from . import controls
-    from .models import CVI, Smileforge
-
-    res = controls.run([Smileforge("smileforge"), CVI()])
-    (out / "controls.json").write_text(json.dumps(res, indent=1, default=str))
-    for case, v in res.items():
-      print(case, "truth", np.round(v["truth"], 8))
-      for name, x in v.items():
-        if isinstance(x, dict):
-          print(f"  {name:12s} {x.get('errors_bp', x.get('error'))}")
-      if "convex_bound_bp" in v:
-        print(f"  SSVI convexity bound: {v['convex_bound_bp']:.2f} bp")
-  elif a.cmd == "run":
+  if a.cmd == "run":
     from .run import run_many
 
     ks = keys(a.dataset)[: a.limit]

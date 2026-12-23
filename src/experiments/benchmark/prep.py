@@ -267,7 +267,7 @@ def price_of(prep, idx, iv):
 
 
 def from_iv(T, k, iv, err, F=None):
-  """A Prepared for IV quotes given directly (controls, unit tests).
+  """A Prepared for IV quotes given directly (unit tests).
 
   T, k, iv and err are per quote; bid and ask IVs are iv -/+ err. F defaults
   to 1 for every expiry; sigma_star interpolates the quotes at k = 0."""

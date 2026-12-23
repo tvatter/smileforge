@@ -8,7 +8,7 @@ import pytest
 pd = pytest.importorskip("pandas", reason="benchmark group not installed")
 pytest.importorskip("cvi", reason="benchmark group not installed")
 
-from experiments.benchmark import audit, black, controls, splits  # noqa: E402
+from experiments.benchmark import audit, black, splits  # noqa: E402
 from experiments.benchmark.models import (  # noqa: E402
   CVI,
   KNOT_SLACK,
@@ -182,19 +182,6 @@ def test_audit_covers_a_model_that_skips_an_expiry():
   sigma = pillar_sigma(prep, part)
   assert np.array_equal(sigma, finite[1:])
   assert not audit.audit(part, sigma)["any"]
-
-
-def test_controls_reproduce_reference():
-  res = controls.run([Smileforge()])
-  np.testing.assert_allclose(
-    res["event"]["truth"], [0.40080064, 0.44582122, 0.38303962], atol=5e-9
-  )
-  np.testing.assert_allclose(
-    res["event"]["smileforge"]["errors_bp"], [2.19, 13.07, 2.47], atol=0.01
-  )
-  # Same rule as unittest's assertAlmostEqual(places=2).
-  assert round(res["event"]["convex_bound_bp"] - 269.03, 2) == 0
-  assert round(res["smooth"]["smileforge"]["max_bp"] - 0.14, 2) == 0
 
 
 def test_sloped_forwards_keep_normalized_smiles():
