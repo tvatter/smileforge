@@ -109,7 +109,7 @@ The criterion follows Gatheral and Jacquier, [Arbitrage-free SVI volatility surf
 Everything else supports the research and is never imported by `smileforge`:
 
 - `src/experiments/`: data collection and benchmarks ([src/experiments/README.md](src/experiments/README.md)).
-    - `collect/`: snapshot collectors (SPX from Yahoo, Deribit public API, frozen quote caches).
+    - `collect/`: snapshot collectors (SPX from Yahoo and ThetaData, Deribit public API, frozen quote caches).
     - `benchmark/`: the comparison against CVI and fast-vollib, with its own pinned environment.
     - `demo.py`: controlled synthetic markets; `replay.py` and `legacy_projection.py`: the regression benchmark and an earlier SLSQP projection kept for comparison.
 - `docs/`: [certificate.md](docs/certificate.md) (the obligations and the arbitrage conditions they enforce), [benchmark.md](docs/benchmark.md) (findings and the recommended configuration) and [note/certified-surfaces.tex](docs/note/certified-surfaces.tex) (a short LaTeX note with the mathematics of the method; `make note` builds the PDF, and `python -m experiments.note_figure` regenerates its figure, `docs/figures/note-smiles.pdf`).

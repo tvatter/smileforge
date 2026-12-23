@@ -41,7 +41,7 @@ def _inputs(root):
   from .__main__ import load
 
   keys = list(INPUTS)
-  spx = sorted((root / "snapshots" / "spx").glob("*.parquet"))
+  spx = sorted((root / "snapshots" / "spx").glob("*yfinance*"))
   if spx:
     keys.append(str(spx[0].relative_to(root)))
   return [k for k in keys if k.startswith("syn/") or (root / k).exists()], load
