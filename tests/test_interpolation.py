@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from experiments.demo import synthetic
-from smileforge import Surface, certify, fit
+from smileforge import Surface, Violation, certify, fit
 from smileforge.exact import (
   _aligned,
   _between,
@@ -196,3 +196,34 @@ def test_surface_tries_only_flagged_gaps():
   np.testing.assert_array_equal(b.iv(t, k), s.iv(t, k))
   with pytest.raises(ValueError, match="one interpolation flag per gap"):
     Surface(s.times, s.parameters, s.grid, linear=flags[1:])
+
+
+def test_linear_mixture_of_valid_slices_can_fail():
+  # Found by differential evolution: both slices and the pair certify, but
+  # halfway in time the linear mixture has negative density near the outer
+  # knot of the first slice, where its own density nearly vanishes.
+  grid = (-4.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 4.0)
+  rows = [
+    [0.08115746, -0.13138909, 0.80627126, 0.6610578, 0.29282849],
+    [0.16205609, -0.61996873, 0.81399391, 0.84368935, 0.15458985],
+  ]
+  rows[0] += [0.7119641, 0.9515871, 1.13472309, 1.51673471]
+  rows[1] += [0.87425765, 0.93870613, 1.03217672, 1.38032581]
+  assert certify(grid, rows)
+  (e,) = certify_gaps(grid, rows)
+  assert isinstance(e, Violation)
+  assert (e.check, e.slice) == ("interpolation", 1)
+  # Independent check of the witness in rational arithmetic.
+  w0, w1 = exact_slice(grid, rows[0]), exact_slice(grid, rows[1])
+  k, u = F(e.k), F(1, 2)
+  mix = ((1 - u) * x + u * y for x, y in zip(w0(k), w1(k)))
+  assert q_exact(*mix, k) < 0
+  assert q_exact(*w0(k), k) > 0
+  assert q_exact(*w1(k), k) > 0
+  # The surface blends calls in that gap instead, which stays convex.
+  s = Surface((0.5, 1.0), rows, grid)
+  assert s.linear == (False,)
+  k = np.linspace(-1.0, 1.5, 2001)
+  x = np.exp(k)
+  for t in (0.6, 0.75, 0.9):
+    assert np.min(np.diff(np.diff(s.call(t, k)) / np.diff(x))) >= -1e-12
