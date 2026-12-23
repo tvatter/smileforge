@@ -140,6 +140,12 @@ class Smileforge:
       # For counting failures by obligation and the repair's work.
       status["refine_checks"] = ",".join(r.checks)
       status["refine_repaired"] = int(sum(n != 0 for n in r.repairs))
+    # Gaps that blend calls because obligation 5 failed, and why.
+    from smileforge.exact import certify_gaps
+
+    failed = [e for e in certify_gaps(q.grid, q.parameters) if e is not None]
+    status["blend_gaps"] = len(failed)
+    status["blend_checks"] = ",".join(type(e).__name__ for e in failed)
     return Fitted(
       self.name,
       True,
@@ -486,6 +492,16 @@ def tuning_models():
   ]
 
 
+def interp_models():
+  """Total variance linear in time between certified slices: B without
+  inserted slices, C with four per gap; CVI as the reference."""
+  return [
+    Smileforge("smileforge-B", refine=0),
+    Smileforge("smileforge-C", refine=4),
+    CVI(),
+  ]
+
+
 def build_models(spec="default"):
   """default, fast (no SVI), legacy, tuning, refined, wide, slices, or a
   comma list of names from those."""
@@ -496,6 +512,7 @@ def build_models(spec="default"):
     "refined": refined_models,
     "wide": wide_models,
     "slices": slice_models,
+    "interp": interp_models,
   }
   if spec in specs:
     return specs[spec]()
