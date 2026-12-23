@@ -137,8 +137,8 @@ def test_repair_can_hold_levels():
   assert y[:, 0].tobytes() == x[:, 0].tobytes()
   y[:, 0] = np.exp(y[:, 0])
   assert certify(g, y)
-  with pytest.raises(ValueError, match="level flag"):
-    repair(g, x, metric, fixed_level=[True, False])
+  with pytest.raises(TypeError, match="bool"):
+    repair(g, x, metric, fixed_level=[True, True, True])
   with pytest.raises(ValueError, match="per-slice metric"):
     repair(g, x, np.eye(3 * m), fixed_level=True)
   # Holding nothing needs no per-slice metric: the banded factor of a
@@ -146,10 +146,9 @@ def test_repair_can_hold_levels():
   band = np.zeros((m + 1, 3 * m))
   band[0] = 1
   y, steps = repair(g, x, band)
-  for none in (False, [False] * 3):
-    z, again = repair(g, x, band, fixed=[False] * 3, fixed_level=none)
-    assert steps == again > 0
-    assert y.tobytes() == z.tobytes()
+  z, again = repair(g, x, band, fixed=[False] * 3)
+  assert steps == again > 0
+  assert y.tobytes() == z.tobytes()
 
 
 def test_fit_and_project_take_a_natural_family():

@@ -208,7 +208,7 @@ def _cuts(family, x, pad, history=None):
   return np.vstack(rows), np.concatenate(rhs)
 
 
-def repair(family, raw, metric, fixed=None, fixed_level=None):
+def repair(family, raw, metric, fixed=None, fixed_level=False):
   """Project onto local tangent halfspaces. A dual NNLS solve works on the
   selected rows. Regularize redundant rows and re-evaluate after each step.
 
@@ -217,39 +217,35 @@ def repair(family, raw, metric, fixed=None, fixed_level=None):
 
   `fixed` optionally marks slices that must not move. Their rows come back
   unchanged; constraints that involve them and a free slice still apply,
-  and constraints on fixed slices alone are left out. `fixed_level`, one
-  flag per slice or one for all, holds only the level of the slices it
-  marks (as for a family whose level is data, not a parameter): their
-  shapes move in the metric restricted to the shape. Holding anything
-  needs a per-slice (three-dimensional) metric.
+  and constraints on fixed slices alone are left out. `fixed_level=True`
+  holds only the level of every slice (as for a family whose level is
+  data, not a parameter): the shapes move in the metric restricted to the
+  shape. Holding anything needs a per-slice (three-dimensional) metric.
   """
   family = family_of(family)
   x = raw.copy()
   n, d = x.shape
   free = None
-  if fixed is not None or fixed_level is not None:
+  if not isinstance(fixed_level, (bool, np.bool_)):
+    raise TypeError("fixed_level must be a bool")
+  if fixed is not None or fixed_level:
     mask = np.ones((n, d), bool)
-    level = np.zeros(n, bool)
     if fixed is not None:
       fixed = np.asarray(fixed, bool)
       if fixed.shape != (n,):
         raise ValueError("Expected one flag per slice and a per-slice metric")
       mask[fixed] = False
-    if fixed_level is not None:
-      level = np.asarray(fixed_level, bool)
-      if level.shape not in ((), (n,)):
-        raise ValueError("Expected one level flag per slice, or one")
-      level = np.broadcast_to(level, (n,))
-      mask[level, 0] = False
+    if fixed_level:
+      mask[:, 0] = False
     if not mask.all() and metric.ndim != 3:
       raise ValueError("Fixed slices or levels need a per-slice metric")
-    if level.any():
+    if fixed_level:
       # Decouple the held levels in the metric, so that a step on the shape
       # alone stays on the shape: its inverse block is then the inverse of
       # the shape block, the metric restricted to the shape.
       metric = np.array(metric)
-      metric[level, 0, 1:] = 0
-      metric[level, 1:, 0] = 0
+      metric[:, 0, 1:] = 0
+      metric[:, 1:, 0] = 0
     free = mask.ravel()
   pad = PAD
   transform = None

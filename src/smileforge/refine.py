@@ -163,7 +163,7 @@ def refine(surface, slices=4, fixed_level=False, trace=None):
     try:
       with np.errstate(over="raise", invalid="raise", divide="raise"):
         y, steps = repair(
-          family, x, metric, fixed=fixed, fixed_level=fixed_level or None
+          family, x, metric, fixed=fixed, fixed_level=fixed_level
         )
     except (
       ValueError,
