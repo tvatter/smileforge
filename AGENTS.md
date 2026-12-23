@@ -33,6 +33,7 @@ benchmarks. On Python 3.12 the lock reproduces the reference stack (NumPy
 | `make test-lowest` | core tests against the lowest allowed NumPy and SciPy |
 | `make replay` | the regression benchmark |
 | `make build` | sdist and wheel |
+| `make note` | typesets the note `docs/note/certified-surfaces.tex` (latexmk) |
 
 Add or change a dependency with `uv add` (with `--group` for a group) so that
 `uv.lock` follows; the `uv-lock` hook and CI refuse a stale lock.
