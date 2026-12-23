@@ -26,7 +26,7 @@ note [docs/note/certified-surfaces.tex](docs/note/certified-surfaces.tex).
 [uv](https://docs.astral.sh/uv/) manages the environment from `uv.lock`.
 The default groups (`dev`, `bench`) give one environment for tests, lint and
 benchmarks. On Python 3.12 the lock reproduces the reference stack (NumPy
-2.3.5, SciPy 1.17.0, the pinned comparators).
+2.3.5, SciPy 1.17.0, the pinned CVI and its solvers).
 
 | Command | What it runs |
 |---|---|
