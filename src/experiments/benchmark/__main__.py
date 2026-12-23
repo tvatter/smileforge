@@ -8,9 +8,10 @@
         --match KEY --name NAME]
     python -m experiments.benchmark report
 
-DATASET: synthetic, spx, crypto-live, crypto-dev, crypto-test. Snapshots are
-read from $SMILEFORGE_DATA (default: the repository's data/), results
-go to $SMILEFORGE_DATA/results/NAME. Thread pools are capped at one thread.
+DATASET: synthetic, spx, spx-dev, spx-test, crypto-live, crypto-dev,
+crypto-test. Snapshots are read from $SMILEFORGE_DATA (default: the
+repository's data/), results go to $SMILEFORGE_DATA/results/NAME. Thread
+pools are capped at one thread.
 """
 
 import argparse
@@ -48,6 +49,29 @@ def load(key):
   return build_market(pd.read_parquet(ROOT / key))
 
 
+# Early-close sessions (13:00 ET): their end-of-day chains are near empty.
+EARLY_CLOSE = ("20250703", "20251128", "20251224")
+# Whole ISO weeks on each side, like the weekly blocks of the bootstrap.
+SPX_TEST_FROM = pd.Timestamp("2025-06-30")  # Monday of ISO week 2025-W27
+
+
+def spx_2025(snap):
+  """ThetaData SPX end-of-day chains of 2025, early-close days excluded."""
+  return [
+    p
+    for p in (snap / "spx").glob("*thetadata_2025*")
+    if p.stem.split("_")[-1][:8] not in EARLY_CLOSE
+  ]
+
+
+def dev(p):
+  """Development dates: ISO weeks 1 to 26 of 2025 (2025-01-02..06-27),
+  every trading day; test: ISO weeks from 27 on (2025-06-30..12-31). As for
+  crypto, the first half of the year is for development, the second for
+  the test; the split falls between ISO weeks."""
+  return pd.Timestamp(p.stem.split("_")[-1][:8]) < SPX_TEST_FROM
+
+
 def keys(dataset):
   if dataset == "synthetic":
     return [f"syn/{k}/{m}/{s}" for k in KINDS for m in MODES for s in range(5)]
@@ -58,6 +82,8 @@ def keys(dataset):
 
   if dataset == "spx":
     return rel((snap / "spx").glob("*yfinance*"))
+  if dataset in ("spx-dev", "spx-test"):
+    return rel(p for p in spx_2025(snap) if (dataset == "spx-dev") == dev(p))
   if dataset == "crypto-live":
     return rel(
       list((snap / "btc").glob("*deribit-public*"))
