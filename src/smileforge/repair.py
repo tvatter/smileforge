@@ -29,7 +29,9 @@ def _system(family):
   )
   # Recover degree-ten Bernstein coefficients from eleven Lobatto samples.
   t = (1 - np.cos(np.arange(11) * np.pi / 10)) / 2
-  nodes = z[:-1, None] + 3 * e * t
+  # Rounding can put a cell's last node just beyond its right knot: beyond
+  # the end knot that is the wing, where f'' = 0 whatever the cell's.
+  nodes = np.minimum(z[:-1, None] + 3 * e * t, z[1:, None])
   matrix = np.stack(
     [comb(10, j) * t**j * (1 - t) ** (10 - j) for j in range(11)], axis=1
   )

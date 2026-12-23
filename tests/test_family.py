@@ -411,3 +411,34 @@ def test_wings_with_end_knots_on_one_side_of_zero(knots, right, row, reason):
     certify(family, [row])
   assert e.value.check == "wing"
   assert e.value.k == row[0] * knots[-1 if right else 0]
+
+
+def test_repair_reads_the_end_cell_at_the_end_knot():
+  # In binary64, 0.1 + 3 * ((0.3 - 0.1) / 3) > 0.3: the last node of the
+  # last cell would land on the wing, where f'' = 0, while a clamped spline
+  # curves on the cell. The rows of Q must be the cell's Bernstein
+  # coefficients all the same: they reproduce Q / 16 inside each cell.
+  from math import comb
+
+  from smileforge.repair import PAD, _cuts
+
+  knots = np.array([-2.0, -1.0, 0.0, 0.1, 0.3])
+  assert knots[-2] + 3 * ((knots[-1] - knots[-2]) / 3) > knots[-1]
+  fam = Clamped(knots)
+  z = np.linspace(knots[0], knots[-1], 400)
+  beta = np.linalg.lstsq(fam.at(z)[0], 0.125 + z**2 / 14, rcond=None)[0]
+  a = 0.1
+  _, h, names = _cuts(fam, np.array([[np.log(a), *beta]]), PAD, every=True)
+  coefficients = (4 * PAD - h)[names == "q"].reshape(len(knots) - 1, 11)
+  t = np.linspace(0.05, 0.95, 19)
+  z = knots[:-1, None] + np.diff(knots)[:, None] * t
+  f, d, dd = (m @ beta for m in fam.at(z, second=True))
+  q = (
+    0.25 * (2 * f - z * d) ** 2
+    - (4 * f + a * a * f * f) * d * d / 16
+    + 0.5 * f * f * dd
+  )
+  bernstein = np.array(
+    [comb(10, j) * t**j * (1 - t) ** (10 - j) for j in range(11)]
+  )
+  np.testing.assert_allclose(coefficients @ bernstein, q, rtol=0, atol=1e-13)
