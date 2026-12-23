@@ -14,6 +14,8 @@
 \usepackage{microtype}
 \usepackage{titlesec}
 \usepackage{xcolor}
+\usepackage[round]{natbib}
+\setcitestyle{aysep={}}
 \usepackage[colorlinks,allcolors=blue!50!black]{hyperref}
 \usepackage[noabbrev,capitalize,nameinlink]{cleveref}
 
@@ -26,21 +28,9 @@
 
 \newtheorem{proposition}{Proposition}
 \newtheorem{lemma}{Lemma}
-\newtheorem{theorem}{Theorem}
-\newtheorem{corollary}{Corollary}
-\newtheorem{definition}{Definition}
-\newtheorem{example}{Example}
-\theoremstyle{remark}
-\newtheorem*{remark}{Remark}
 
-\Crefname{theorem}{Theorem}{Theorems}
-\Crefname{corollary}{Corollary}{Corollaries}
 \Crefname{proposition}{Proposition}{Propositions}
 \Crefname{lemma}{Lemma}{Lemmas}
-\Crefname{definition}{Definition}{Definitions}
-\Crefname{example}{Example}{Examples}
-\Crefname{remark}{Remark}{Remarks}
-\Crefname{claim}{Claim}{Claims}
 
 \newcommand{\R}{\mathbb{R}}
 \newcommand{\dd}{\mathrm{d}}
@@ -55,14 +45,15 @@
 \maketitle
 
 Fitted implied-volatility surfaces are usually made arbitrage-free on a
-finite set of points. Price-space smoothing (Fengler 2009) gets convexity in
-strike from constraints at its knots, but orders maturities only at those
-knots. The convex volatility interpolation (CVI) of Deschâtres (2026)
-imposes linearized butterfly and calendar conditions at a finite set of
-strikes. Nothing is enforced between and beyond those points, and small
-violations do survive there. Parametric families such as SVI and SSVI
-(Gatheral 2004; Gatheral and Jacquier 2014) come with analytic sufficient
-conditions, but cannot represent every market shape: a slice that is
+finite set of points. Price-space smoothing \citep{fengler2009arbitrage}
+gets convexity in strike from constraints at its knots, but orders
+maturities only at those knots. The convex volatility interpolation (CVI)
+of \citet{deschatres2026convex} imposes linearized butterfly and calendar
+conditions at a finite set of strikes. Nothing is enforced between and
+beyond those points, and small violations do survive there. Parametric
+families such as SVI and SSVI
+\citep{gatheral2004parsimonious,gatheral2014arbitrage} come with analytic
+sufficient conditions, but cannot represent every market shape: a slice that is
 non-convex in log-strike before an event is out of reach.
 
 This note reduces the conditions for the absence of static arbitrage, at
@@ -77,32 +68,33 @@ surface is published only when the certificate succeeds; on failure,
 nothing is.
 
 The model follows CVI in its form: each slice is a natural cubic spline in
-normalized log-moneyness with affine wings, and, as in WSVI (Clevenger and
-Wan 2026), total variance factors into a level and a dimensionless shape,
-$w=a^2f(k/a)$. The contribution is on the verification side:
+normalized log-moneyness with affine wings, and, as in WSVI
+\citep{clevenger2026wsvi}, total variance factors into a level and a
+dimensionless shape, $w=a^2f(k/a)$. The contribution is on the
+verification side:
 \begin{enumerate}
   \item the butterfly condition at every strike reduces to the sign of a
     polynomial of degree ten on each knot cell and of an exact quadratic
     along each affine wing, and the calendar condition to cubics on a
-    merged partition and an order of tail slopes;
+    merged partition and an order of wing slopes;
   \item these signs are enforced in floating point by the repair, through
     Bernstein coefficients that are sufficient on whole intervals, and
     decided exactly by the certificate: stored binary64 parameters are
     dyadic rationals, so the spline they define is exactly representable in
-    integers, and Bernstein coefficients with subdivision (Lane and
-    Riesenfeld 1981; Garloff 1993; Farouki 2012) return a proof, a
-    violation with a witness strike, or an inconclusive test, in the
-    propose-then-verify pattern of verified computation (Rump 2010;
-    Peyrl and Parrilo 2008);
+    integers, and Bernstein coefficients with subdivision
+    \citep{lane1981bounds,garloff1993bernstein,farouki2012bernstein} return
+    a proof, a violation with a witness strike, or an inconclusive test, in
+    the propose-then-verify pattern of verified computation
+    \citep{rump2010verification,peyrl2008computing};
   \item the wing quadratic shows where finite-point methods leave
     violations: just beyond their outermost check.
 \end{enumerate}
 To our knowledge, earlier work enforces the conditions at finitely many
 points, linearizes them, or guarantees them by construction in price or
-density space (Fengler 2009; Fengler and Hin 2015; Monteiro, Tütüncü and
-Vicente 2008); we are not aware of an exact certificate for a fitted
+density space \citep*{fengler2009arbitrage,fengler2015semi,
+monteiro2008recovering}; we are not aware of an exact certificate for a fitted
 implied-variance surface. Between expiries, the surface interpolates level
-and shape at a few inserted slices, certified like the fitted ones, and
+and shape at a few inserted slices, certified like the observed ones, and
 blends calls between them, which preserves the guarantee with no further
 check.
 
@@ -176,12 +168,9 @@ left and calls on the right.}
 
 \section{Arbitrage-Free Slices} \label{sec:slice-noarb}
 
-A slice is free of butterfly arbitrage (Carr and Madan 2005; Roper 2010) if
-$x\mapsto c(T,x)$ is convex, with slope in $[-1,0]$, $(1-x)^+\le c\le1$ and
-$c\to0$ as $x\to\infty$.
-% TODO(lit): check the theorem numbers of Roper (2010) (2.1 and 2.9 were
-% cited for the whole surface; for one slice perhaps only one applies) and
-% the lemma numbers of the published Gatheral and Jacquier (2014).
+A slice is free of butterfly arbitrage
+\citep{carr2005note,roper2010arbitrage} if $x\mapsto c(T,x)$ is convex,
+with slope in $[-1,0]$, $(1-x)^+\le c\le1$ and $c\to0$ as $x\to\infty$.
 In total variance, for $w>0$ of class $C^2$, this holds with no mass at zero
 if and only if (i) $g(k)\ge0$ at every $k$, where
 \begin{equation}\label{eq:g}
@@ -190,8 +179,8 @@ if and only if (i) $g(k)\ge0$ at every $k$, where
 \end{equation}
 and (ii) $d_1(k)\to-\infty$ as $k\to\infty$ and $d_2(k)\to+\infty$ as
 $k\to-\infty$. Up to the positive factor $e^{-d_2^2/2}/\sqrt{2\pi w}$, $g$
-is the risk-neutral density of $k$ (Gatheral and Jacquier 2014,
-Lemma~2.2).
+is the risk-neutral density of $k$
+\citep[Lemma~2.2]{gatheral2014arbitrage}.
 For our spline, the slice \eqref{eq:slice} is of class $C^2$, and its knots
 $az_j$ split the $k$-axis into closed intervals, the \emph{knot cells}, and
 two half-lines beyond the end knots, the \emph{wings}. This section reduces
@@ -228,13 +217,13 @@ and, since $2f-zf'$ is cubic too, $Q$ is a polynomial of degree at most
 ten, the degree being reached by $f^2f'^2$. On each cell,
 $\boldsymbol{b}_3(f)>0$ and $\boldsymbol{b}_{10}(Q)\ge0$ thus prove the
 conditions of \cref{lem:cell}. The test is sufficient but not
-necessary; the certificate refines it by subdivision (see Fit,
-Repair, and Certify). It underlies the Bernstein algorithm for bounding
-the range of a polynomial (Garloff 1993). Sign conditions on Bernstein or B-spline
-coefficients have been imposed on call prices, where convexity and
-monotonicity in strike are linear in the coefficients (Fengler and Hin
-2015; Kundu et al.\ 2016); here the polynomials are nonlinear in the
-parameters.
+necessary; the certificate refines it by subdivision (see
+\nameref{sec:fit}). It underlies the Bernstein algorithm for bounding the
+range of a polynomial \citep{garloff1993bernstein}. Sign conditions on
+Bernstein or B-spline coefficients have been imposed on call prices, where
+convexity and monotonicity in strike are linear in the coefficients
+\citep{fengler2015semi,kundu2016call}; here the polynomials are nonlinear
+in the parameters.
 
 Beyond the end knots, the limits in (ii) must hold as well. Each wing
 starts at an end knot $\hat z\in\{z_{-p},z_q\}$ and extends away from
@@ -264,51 +253,51 @@ $Q=4U^2$, and the conditions on the $q_j$ hold. If $m>0$, $y$ covers
 $[0,\infty)$, and $f>0$ if and only if $v>0$. The limit in (ii) is that of
 $d_1$ on the right and of $d_2$ on the left. With $s=a\,m$, if $s>2$, then
 $q_2<0$ and $Q\to-\infty$; if $s=2$, the limit is finite; if $0\le s<2$,
-it is infinite, the bound of Lee (2004) made strict, and $q_2>0$. A
+it is infinite, the bound of \citet{lee2004moment} made strict, and $q_2>0$. A
 quadratic with $q_2>0$ is nonnegative on $y\ge0$ if and only if $q_0\ge0$
 and either its vertex lies at $y\le0$, that is $q_1\ge0$, or its
 discriminant is nonpositive, $q_1^2\le4q_2q_0$.
 \end{proof}
 
-In Proposition~\ref{prop:slice} below, $v>0$ and $q_0=Q(\hat z)\ge0$
-already follow from Lemma~\ref{lem:cell} on the outermost cell, so each
+In \cref{prop:slice} below, $v>0$ and $q_0=Q(\hat z)\ge0$
+already follow from \cref{lem:cell} on the outermost cell, so each
 wing adds only the slope bound and the condition on $q_1$, both exact and
-in closed form. Deschâtres (2026) imposes only $q_0\ge0$, the density
-condition at the edge knot; Lemma~\ref{lem:wing} shows that the whole wing
+in closed form. \citet{deschatres2026convex} imposes only $q_0\ge0$, the density
+condition at the edge knot; \cref{lem:wing} shows that the whole wing
 also needs the condition on $q_1$.
 
 \begin{proposition}\label{prop:slice}
 The slice \eqref{eq:slice} has $w>0$ and is free of butterfly arbitrage,
 with no mass at zero, if and only if (a) every knot cell satisfies the
-conditions of Lemma~\ref{lem:cell}, and (b) both wings satisfy those of
-Lemma~\ref{lem:wing}.
+conditions of \cref{lem:cell}, and (b) both wings satisfy those of
+\cref{lem:wing}.
 \end{proposition}
 
 \begin{proof}
 The slice is of class $C^2$, so the conditions (i) and (ii) apply. The
 knot cells and the two wings cover the $k$-axis: $w>0$ and (i) hold
 everywhere if and only if they hold on each cell and each wing, and (ii)
-concerns only the wings. Lemmas~\ref{lem:cell} and~\ref{lem:wing} give
-the result.
+concerns only the wings. \Cref{lem:cell,lem:wing} give the result.
 \end{proof}
 
 \section{From Slices to Surface}
 
-A surface is free of static arbitrage (Carr and Madan 2005; Roper 2010,
-Theorems~2.1 and~2.9) if, for every $T>0$, the slice $c(T,\cdot)$ is free
-of butterfly arbitrage and (iii) $T\mapsto c(T,x)$ is nondecreasing for
-every $x>0$: there is no calendar arbitrage. With proportional carry, (iii)
-is stated at fixed $x=K/F_T$ (Fengler 2009, Proposition~2.1); since the
+A surface is free of static arbitrage
+\citep[Theorems~2.1 and~2.9]{carr2005note,roper2010arbitrage} if, for
+every $T>0$, the slice $c(T,\cdot)$ is free of butterfly arbitrage and
+(iii) $T\mapsto c(T,x)$ is nondecreasing for every $x>0$: there is no
+calendar arbitrage. With proportional carry, (iii) is stated at fixed
+$x=K/F_T$ \citep[Proposition~2.1]{fengler2009arbitrage}; since the
 Black price increases with $w$ at fixed $k$, it holds if and only if
-$w(k,T)$ is nondecreasing in $T$ at every $k$ (Gatheral and Jacquier 2014,
-Lemma~2.1).
+$w(k,T)$ is nondecreasing in $T$ at every $k$
+\citep[Lemma~2.1]{gatheral2014arbitrage}.
 
 Our surface is built from finitely many slices sharing one grid, so that
 (iii) reduces to finitely many sign tests:
 \begin{itemize}
   \item the \emph{observed slices} $w_i(k)=a_i^2f_i(k/a_i)$ at the quoted
     expiries $T_i$, $i=1,\dots,N$, parametrized as in
-    \cref{eq:slice,eq:basis}, with outward wing slopes in $k$
+    \eqref{eq:slice} and~\eqref{eq:basis}, with outward wing slopes in $k$
     $s_{\pm,i}:=a_i\operatorname{sgn}(\hat z)\,f_i'(\hat z)$;
   \item $S$ \emph{inserted slices} in each gap between them (four by
     default, none in a gap where they cannot be certified), at
@@ -350,7 +339,7 @@ with $\cATM(\theta)=\operatorname{erf}\bigl(\sqrt{\theta/8}\bigr)$ the
 Black ATM call at total variance $\theta$, and $\theta(t)$ linear from
 $a^2$ at $T$ to $a'^2$ at $T'$. The weight increases from $0$ to $1$ and
 makes the ATM price $c(t,1)=\cATM(\theta(t))$ exactly consistent with ATM
-total variance linear in time; Gatheral and Jacquier (2014, Lemma~5.1)
+total variance linear in time; \citet[Lemma~5.1]{gatheral2014arbitrage}
 take it linear in $\sqrt\theta$, its short-maturity limit. The inserted
 slices keep each blend short: in a wing, the blended price is dominated by
 the later one, so a blend between distant expiries inflates the wing
@@ -371,7 +360,7 @@ a gap that fails this test rejects no fit.
 
 The scaling and the blend preserve the conditions of each slice
 (\cref{lem:scale,lem:blend}); calendar order between consecutive slices,
-and (i) along \cref{eq:linear}, reduce to sign tests
+and (i) along \eqref{eq:linear}, reduce to sign tests
 (\cref{lem:calendar,lem:linear}).
 
 \begin{lemma}[Scaling]\label{lem:scale}
@@ -389,7 +378,7 @@ at every $k>0$ and raises $d_2$ at every $k<0$, so the limits in (ii)
 persist.
 \end{proof}
 
-Clevenger and Wan (2026, eq.~4.6) make the sibling observation at fixed
+\citet[eq.~4.6]{clevenger2026wsvi} make the sibling observation at fixed
 $z$, where $g$ is affine and nonincreasing in $a^2$, by \eqref{eq:Q}.
 
 \begin{lemma}[Blend]\label{lem:blend}
@@ -429,11 +418,11 @@ a condition on the cell that $\hat k$ ends.
 \end{proof}
 
 On each cell, $\Delta$ is a cubic, and its sign is checked on its
-Bernstein coefficients ($d=3$), as for Lemma~\ref{lem:cell}.
+Bernstein coefficients ($d=3$), as for \cref{lem:cell}.
 
-Along \cref{eq:linear}, the surface is a mixture of the two slices,
+Along \eqref{eq:linear}, the surface is a mixture of the two slices,
 $w_u:=(1-u)\,w+u\,w'$ with $0\le u\le1$. Let $g_u$ be given by
-\cref{eq:g} for $w_u$, and $Q_u:=16\,w_u^2\,g_u$, which is \cref{eq:Q}
+\eqref{eq:g} for $w_u$, and $Q_u:=16\,w_u^2\,g_u$, which is \eqref{eq:Q}
 with $a=1$ and $f=w_u$.
 
 \begin{lemma}[Linear interpolation]\label{lem:linear}
@@ -445,7 +434,7 @@ and, at both outermost breakpoints $\hat k$,
 \begin{equation}\label{eq:linwing}
   q_2y^2+q_1y+q_0\ \ge\ 0\quad\text{for every }y\ge0,
 \end{equation}
-with $q_0$, $q_1$ and $q_2$ as in \cref{eq:wing} for $a=1$,
+with $q_0$, $q_1$ and $q_2$ as in \eqref{eq:wing} for $a=1$,
 $\lvert\hat z\rvert=\lvert\hat k\rvert$, $v=w_u(\hat k)$ and
 $m=(1-u)\,s_\pm+u\,s'_\pm$.
 \end{lemma}
@@ -460,7 +449,7 @@ Beyond $\hat k$, $w_u$ is affine, with value $v$ at $\hat k$ and outward
 slope $m\ge0$: as in the proof of \cref{lem:wing},
 $Q_u=q_2y^2+q_1y+q_0$ with $y=m\,\lvert k-\hat k\rvert$. If $m>0$, $y$
 covers $[0,\infty)$. If $m=0$, then $Q_u=16v^2$ and the left side of
-\cref{eq:linwing} is $4(2v+y)^2$: both conditions hold.
+\eqref{eq:linwing} is $4(2v+y)^2$: both conditions hold.
 \end{proof}
 
 The mixtures thus inherit positivity, (ii) and (iii), but not (i):
@@ -472,9 +461,9 @@ the earlier one (parameters in the repository).
 On a cell, $w$ and $w'$ are cubics in $k$, so $Q_u$ is a polynomial of
 degree at most ten in $k$ and four in $u$. Its sign on the cell, for all
 $u\in[0,1]$, is checked on its tensor-product Bernstein coefficients, with
-subdivision in either variable, as for \cref{lem:cell} (Garloff 1986,
-1993). In \cref{eq:linwing}, $q_0$, $q_1$ and $q_2$ are polynomials in
-$u$, and $y=x/(1-x)$ maps $[0,1)$ onto $[0,\infty)$: the left side times
+subdivision in either variable, as for \cref{lem:cell}
+\citep{garloff1986convergent,garloff1993bernstein}. In
+\eqref{eq:linwing}, $q_0$, $q_1$ and $q_2$ are polynomials in $u$, and $y=x/(1-x)$ maps $[0,1)$ onto $[0,\infty)$: the left side times
 $(1-x)^2$ is a quadratic in $x$ with Bernstein coefficients $q_0$,
 $q_1/2$ and $q_2$, so the same test covers the whole wing, with no
 truncation.
@@ -483,29 +472,29 @@ truncation.
 The surface has $w>0$ and is free of static arbitrage up to the last
 expiry, with no mass at zero, if and only if (a) every slice satisfies the
 conditions of \cref{prop:slice}, (b) every two consecutive slices satisfy
-those of \cref{lem:calendar}, and (c) where \cref{eq:linear} applies,
+those of \cref{lem:calendar}, and (c) where \eqref{eq:linear} applies,
 they also satisfy those of \cref{lem:linear}.
 \end{proposition}
 
 \begin{proof}
 Necessity: at each slice time, the surface is that slice, so
-Proposition~\ref{prop:slice} gives (a) and, with (iii) at consecutive
-slices, \cref{lem:calendar} gives (b); along \cref{eq:linear}, the
+\cref{prop:slice} gives (a) and, with (iii) at consecutive
+slices, \cref{lem:calendar} gives (b); along \eqref{eq:linear}, the
 surface is $w_u$, so (i) and \cref{lem:linear} give (c).
 Sufficiency: by (a), every
 slice is positive and satisfies (i) and (ii). So does $\lambda w_1$ on
-$(0,T_1]$, by \eqref{eq:short} and Lemma~\ref{lem:scale}, and it increases
+$(0,T_1]$, by \eqref{eq:short} and \cref{lem:scale}, and it increases
 with $t$. Between consecutive slices, on $[T,T']$, \eqref{eq:blend} holds
-with $\alpha$ nondecreasing and, by (b) and Lemma~\ref{lem:calendar},
+with $\alpha$ nondecreasing and, by (b) and \cref{lem:calendar},
 $c(T,\cdot)\le c(T',\cdot)$: by
-Lemma~\ref{lem:blend}, every $c(t,\cdot)$ is free of butterfly arbitrage,
+\cref{lem:blend}, every $c(t,\cdot)$ is free of butterfly arbitrage,
 with $w>0$ and no mass at zero, and nondecreasing in $t$. Where
-\cref{eq:linear} holds instead, \cref{lem:linear} gives the same by
+\eqref{eq:linear} holds instead, \cref{lem:linear} gives the same by
 (a)--(c). These intervals
 share their end points, so (iii) holds up to the last expiry.
 \end{proof}
 
-\section{Fit, Repair, and Certify}
+\section{Fit, Repair, and Certify} \label{sec:fit}
 
 A fit has three steps: a robust fit to the quotes without constraints, a
 repair onto sufficient forms of the conditions, and the certificate. The
@@ -528,7 +517,7 @@ With $x_i:=(\log a_i,\beta_i)$, we minimize
   +\frac12\sum_{i<N}\bigl\lVert\beta_{i+1}-\beta_i
     \bigr\rVert^2_{\mathrm T^{-1}},
 \end{equation}
-where $\rho$ is the Huber loss (Huber 1964) with threshold $3$.
+where $\rho$ is the Huber loss \citep{huber1964robust} with threshold $3$.
 % TODO(prior): the prior (form, center and scales) once chosen.
 % Rationale to place here: beyond the end knots the outermost wing basis
 % function continues with slope ~1.3 and the one before it tilts the
@@ -564,9 +553,10 @@ Its dual is $\delta=M^{-1}J_\gamma^\top\lambda$ with $\lambda\ge0$
 minimizing $\frac12\lambda^\top G\lambda-h^\top\lambda$, where
 $G=J_\gamma M^{-1}J_\gamma^\top=LL^\top$ and $h=\eta-\gamma(x)$: the
 nonnegative least-squares problem
-$\min_{\lambda\ge0}\lVert L^\top\lambda-L^{-1}h\rVert$ (Lawson and Hanson
-1974). Only violated or nearly active rows enter, and a row stays in the set
-once it has. The constraints $\gamma$, evaluated in floating point, are:
+$\min_{\lambda\ge0}\lVert L^\top\lambda-L^{-1}h\rVert$
+\citep{lawson1974solving}. Only violated or nearly active rows enter, and
+a row stays in the set once it has. The constraints $\gamma$, evaluated
+in floating point, are:
 \begin{itemize}
   \item the Bernstein coefficients of $f$ on each cell;
   \item $s_\pm$ and $2-s_\pm$;
@@ -586,7 +576,7 @@ after at most ten steps. It carries no convergence or optimality claim: its
 output is certified once, and a rejection fails the fit. With a diagonal
 metric, the same repair projects parameters supplied by the user. It
 repairs the fitted parameters, not the quotes, unlike the repair of
-arbitrage in traded prices of Cohen, Reisinger and Wang (2020). Inserted
+arbitrage in traded prices of \citet*{cohen2020detecting}. Inserted
 slices that fail are repaired the same way, with the observed slices held
 fixed, in the norm of $\delta$ plus a heavy weight on $\log a$, so that the
 ATM variance barely moves, and their wing slopes are then made linear in
@@ -604,7 +594,7 @@ its floating-point evaluation. It runs the tests of \cref{tab:obligations}:
   \item \emph{Subdivision.} Where a Bernstein test is not decided, the
     interval is halved by de Casteljau's algorithm, with child coefficients
     scaled by $2^d$ to stay integer; the bounds converge to the range of the
-    polynomial (Lane and Riesenfeld 1981; Garloff 1986).
+    polynomial \citep{lane1981bounds,garloff1986convergent}.
   \item \emph{Outcomes.} A test ends in a \emph{proof}; a
     \emph{violation}, with an exact witness strike where an end coefficient
     is negative (or $k=\pm\infty$ for reversed wing slopes or a breached
@@ -626,9 +616,9 @@ Obligation & Polynomial & Test \\
 \midrule
 1. $f>0$ on each cell & cubic in $\xi$ & $\boldsymbol b_3(f)>0$ \\
 2. $g\ge0$ on each cell & $Q$, degree 10 & $\boldsymbol b_{10}(Q)\ge0$ \\
-3. Both wings & quadratic \eqref{eq:wing} & Lemma~\ref{lem:wing} \\
+3. Both wings & quadratic \eqref{eq:wing} & \cref{lem:wing} \\
 4. Calendar, cells & $\Delta$, cubic & $\boldsymbol b_3(\Delta)\ge0$ \\
-\phantom{4. }Calendar, tails & slopes & \eqref{eq:order} \\
+\phantom{4. }Calendar, wings & slopes & \eqref{eq:order} \\
 \bottomrule
 \end{tabular}
 \caption{The proof obligations. Obligations 1--3 apply to every slice,
@@ -658,7 +648,7 @@ the quotes.}
 \label{fig:slices}
 \end{figure*}
 
-Figure~\ref{fig:slices} shows three fits. We then compared the
+\Cref{fig:slices} shows three fits. We then compared the
 method with CVI,\footnote{The open-source implementation
 \href{https://github.com/Mathis-14/vol-surface-cvi}{vol-surface-cvi} at
 commit 401a12b, solved by Clarabel 0.11.1 through cvxpy 1.8.2, with 20 knots
@@ -671,7 +661,7 @@ $w(k,T)$, on synthetic markets, on Deribit BTC and ETH options at noon each
 day of the second half of 2025 (368 test snapshots) and on SPX quotes from a
 single day. Every model saw the same frozen quotes, and all were scored on
 held-out strike blocks, wings and whole expiries by the distance outside the
-bid-ask spread in half-spreads. Table~\ref{tab:results} summarizes; the full
+bid-ask spread in half-spreads. \Cref{tab:results} summarizes; the full
 protocol, tables and limitations are in the repository.
 
 % TODO(rerun): the refinement results predate repairing the inserted slices
@@ -713,15 +703,16 @@ concerns 78 of about 13{,}600 points (0.5\%) and the largest negative mass is
 0.3\%, reaching 1.3\% at worst. The flags are not a tolerance effect: 97\%
 of CVI surfaces still fail at $10^{-3}$, and 2\% at $10^{-2}$. Nor, as far
 as we can tell, are they an artifact of the implementation: its butterfly
-bound and edge roots are equations (2)--(4) of Deschâtres (2026), and the
-flags persist with 50 linearization passes instead of five. On six BTC dates
-of July 2025 the negative densities sat at the outer knots $z=\pm6$, three
-quarters of them beyond the quoted strikes. Some lay between the last of the
-50 interior check points and the knot; most lay just beyond it. The method's
-edge constraint is the point condition $q_0\ge0$ of \eqref{eq:wing} at the
+bound and edge roots are equations (2)--(4) of
+\citet{deschatres2026convex}, and the flags persist with 50 linearization
+passes instead of five. On six BTC dates of July 2025 the negative
+densities sat at the outer knots $z=\pm6$, three quarters of them beyond
+the quoted strikes. Some lay between the last of the 50 interior check
+points and the knot; most lay just beyond it. The method's edge
+constraint is the point condition $q_0\ge0$ of \eqref{eq:wing} at the
 knot, and the wing beyond is argued to follow when the knots are far enough
 out. When that constraint
-binds and $q_1<0$, Lemma~\ref{lem:wing} shows that the density turns
+binds and $q_1<0$, \cref{lem:wing} shows that the density turns
 negative just past the knot, which is what we observe. Calendar order failed
 on 22\% of CVI surfaces, by at most $2\times10^{-5}$. No surface of ours failed
 or was flagged, in any of the 431 audited per configuration; the worst
@@ -740,7 +731,7 @@ by 0.1--0.2 half-spreads. On SPX the knot range is the main lever: the
 benchmark grid ends at $z=-3.5$, while 10-day puts are quoted down to
 $z\approx-19$. A tenth knot at $z=-6$ lowered the SPX error from 2.41 to
 1.44, the best of any model, and the SPX surface of
-Figure~\ref{fig:slices}, with knots out to $z=-24$, is inside the spread for
+\cref{fig:slices}, with knots out to $z=-24$, is inside the spread for
 98\% of the quotes, in sample. Those grids were chosen after seeing the data and await
 confirmation on fresh dates.
 
@@ -753,7 +744,7 @@ and calendar conditions to polynomial signs on whole cells and wings; a
 repair that enforces sufficient forms of these signs in floating point; a
 Bernstein certificate in integer arithmetic that decides them for the stored
 numbers; and an interpolation in time, through inserted slices certified like
-fitted slices, that inherits the guarantee. The repair does the work; the
+observed slices, that inherits the guarantee. The repair does the work; the
 certificate makes the guarantee independent of rounding and of the fitting
 code.
 
@@ -764,97 +755,9 @@ tested separately. A certified fit can still fit poorly where few strikes are
 quoted, and the repair offers no optimality. Open questions are the choice
 of outer knots from the quoted moneyness range and discrete dividends.
 
-\begin{thebibliography}{99}
-\small\setlength{\itemsep}{0.4ex}
-
-\bibitem{carr} Carr P and Madan D, 2005\\
-  A note on sufficient conditions for no arbitrage\\
-  \emph{Finance Research Letters} 2(3), pages 125--130
-
-\bibitem{wsvi} Clevenger and Wan, 2026\\
-  WSVI: a dimensionless shape family for implied volatility and its static
-  no-arbitrage structure\\
-  Preprint, arXiv:2608.22620
-% TODO(lit): first names and initials of Clevenger and Wan.
-
-\bibitem{crw} Cohen S, Reisinger C and Wang S, 2020\\
-  Detecting and repairing arbitrage in traded option prices\\
-  \emph{Applied Mathematical Finance} 27(5), pages 345--373
-
-\bibitem{cvi} Deschâtres F, 2026\\
-  Convex volatility interpolation\\
-  \emph{Risk}, Cutting Edge, February; SSRN 4831218
-
-\bibitem{farouki} Farouki R, 2012\\
-  The Bernstein polynomial basis: a centennial retrospective\\
-  \emph{Computer Aided Geometric Design} 29(6), pages 379--419
-
-\bibitem{fengler} Fengler M, 2009\\
-  Arbitrage-free smoothing of the implied volatility surface\\
-  \emph{Quantitative Finance} 9(4), pages 417--428
-
-\bibitem{fh} Fengler M and Hin L-Y, 2015\\
-  Semi-nonparametric estimation of the call-option price surface under
-  strike and time-to-expiry no-arbitrage constraints\\
-  \emph{Journal of Econometrics} 184(2), pages 242--261
-
-\bibitem{garloff86} Garloff J, 1986\\
-  Convergent bounds for the range of multivariate polynomials\\
-  In Nickel K (ed.), \emph{Interval Mathematics 1985}, Lecture Notes in
-  Computer Science 212, Springer, Berlin, pages 37--56
-
-\bibitem{garloff93} Garloff J, 1993\\
-  The Bernstein algorithm\\
-  \emph{Interval Computations} 1993(2), pages 154--168
-
-\bibitem{svi} Gatheral J, 2004\\
-  A parsimonious arbitrage-free implied volatility parameterization with
-  application to the valuation of volatility derivatives\\
-  Presentation at Global Derivatives \& Risk Management, Madrid, May
-
-\bibitem{gj} Gatheral J and Jacquier A, 2014\\
-  Arbitrage-free SVI volatility surfaces\\
-  \emph{Quantitative Finance} 14(1), pages 59--71
-
-\bibitem{huber} Huber P, 1964\\
-  Robust estimation of a location parameter\\
-  \emph{Annals of Mathematical Statistics} 35(1), pages 73--101
-
-\bibitem{kundu} Kundu A, Kumar S, Tomar N and Gupta S, 2016\\
-  Call option price function in Bernstein polynomial basis with
-  no-arbitrage inequality constraints\\
-  \emph{Journal of Inequalities and Applications} 2016:153
-% TODO(lit): first names of Kundu, Kumar, Tomar and Gupta.
-
-\bibitem{lr} Lane J and Riesenfeld R, 1981\\
-  Bounds on a polynomial\\
-  \emph{BIT} 21(1), pages 112--117
-
-\bibitem{lh} Lawson C and Hanson R, 1974\\
-  \emph{Solving Least Squares Problems}\\
-  Prentice-Hall, Englewood Cliffs; reprinted by SIAM, 1995
-
-\bibitem{lee} Lee R, 2004\\
-  The moment formula for implied volatility at extreme strikes\\
-  \emph{Mathematical Finance} 14(3), pages 469--480
-
-\bibitem{mtv} Monteiro A, Tütüncü R and Vicente L, 2008\\
-  Recovering risk-neutral probability density functions from options
-  prices using cubic splines and ensuring nonnegativity\\
-  \emph{European Journal of Operational Research} 187(2), pages 525--542
-
-\bibitem{pp} Peyrl H and Parrilo P, 2008\\
-  Computing sum of squares decompositions with rational coefficients\\
-  \emph{Theoretical Computer Science} 409(2), pages 269--281
-
-\bibitem{roper} Roper M, 2010\\
-  Arbitrage free implied volatility surfaces\\
-  Preprint, School of Mathematics and Statistics, University of Sydney
-
-\bibitem{rump} Rump S, 2010\\
-  Verification methods: rigorous results using floating-point arithmetic\\
-  \emph{Acta Numerica} 19, pages 287--449
-
-\end{thebibliography}
+{\small\raggedright\setlength{\bibsep}{0.4ex plus 0.2ex}
+\bibliographystyle{plainnat}
+\bibliography{references}
+}
 
 \end{document}
