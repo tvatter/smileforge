@@ -535,6 +535,27 @@ def test_draft_evaluates_as_the_surface():
   assert len(T) == len(P) == len(q.times)
 
 
+def test_stage_times_groups_are_medians_of_per_fit_sums():
+  from experiments.benchmark import report
+  from experiments.benchmark.stages import STAGES
+
+  rng = np.random.default_rng(0)
+  x = pd.DataFrame({f"{s}_ms": rng.exponential(size=7) for s in STAGES}).assign(
+    model=["a"] * 4 + ["b"] * 3
+  )
+  x["ms"] = x.filter(like="_ms").sum(axis=1) + 1.0
+  x["other_ms"] = 1.0
+  out = report.stage_times(x, "model")
+  for m, g in x.groupby("model"):
+    for k, stages in report.GROUPS.items():
+      want = g[[f"{s}_ms" for s in stages]].sum(axis=1).median()
+      assert out.loc[m, k] == want
+    # Not the sum of the medians, which the stage columns give.
+    assert out.loc[m, "total"] == g.ms.median()
+    assert out.loc[m, "repair"] == g.repair_ms.median()
+  assert list(out.columns[-4:]) == ["checks", "other", "total", "fits"]
+
+
 def test_report_tables(tmp_path):
   from experiments.benchmark import report, timing
   from experiments.benchmark.__main__ import load
