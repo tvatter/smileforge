@@ -108,8 +108,8 @@ On the BTC test, the gap is wide: 70.7\% against 56.0\%, and 0.426 against
 SSVI is further from the quotes than the LSCW surface, on both markets and
 in every design: it prices 13.2\% of the held-out SPX quotes inside the
 spread, and 29.6\% of the BTC ones.
-From the quotes to a certified surface, the method takes 34\,ms on a BTC
-chain and 331\,ms on an SPX chain of more than fifty expiries, 13 and 20
+From the quotes to a certified surface, the method takes 33\,ms on a BTC
+chain and 334\,ms on an SPX chain of more than fifty expiries, 14 and 20
 times faster than CVI (\cref{tab:time}).
 Every LSCW surface is certified, and an independent audit on a fine grid
 of strikes flags none.
@@ -908,7 +908,7 @@ $+0.049$ $[0.042,0.058]$ half-spreads over all designs, and only wings
 show a sizable gap, $+0.27$ $[0.22,0.33]$. LSCW is weakest under a week on
 SPX and between 30 and 90 days on BTC. On synthetic markets, where two
 truths of three are of its family, SSVI is ahead per market: SSVI minus
-LSCW is $-6.2$ $[-12.5,-0.5]$\,bp, although its pooled error is the
+LSCW is $-6.2$ $[-12.8,-0.5]$\,bp, although its pooled error is the
 higher. On strike blocks and wings, it leads on those two truths and with
 outliers, and LSCW on the truth with a jump.
 
@@ -919,32 +919,35 @@ of the gaps keep no inserted slice and fall back to that blend.
 
 \begin{table}[t]
 \centering\small
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lrrr@{}}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lrrrrrr@{}}
 \toprule
-& LSCW & CVI & SSVI \\
+& LSCW$_f$ & LSCW$_r$ & LSCW$_c$ & LSCW & CVI & SSVI \\
 \midrule
-% Bold: the fastest method of each row.
-Synthetic & \textbf{36} & 473 & 65 \\
-BTC & \textbf{34} & 449 & 49 \\
-SPX & \textbf{331} & 6{,}733 & 14{,}622 \\
+% Bold: the fastest method of each row, LSCW by its total. The parts are
+% medians too, so they need not add up to it.
+Synthetic & 4.7 & 0.6 & 30.9 & \textbf{36} & 470 & 65 \\
+BTC & 4.7 & 1.1 & 27.1 & \textbf{33} & 443 & 47 \\
+SPX & 41.0 & 85.4 & 215.2 & \textbf{334} & 6{,}665 & 13{,}500 \\
 \bottomrule
 \end{tabular}
-\caption{Median single-core time in milliseconds, from the quotes to a
-usable surface; for LSCW, to a certified surface, with the fit, the
-inserted slices and the certificate of the published surface. Three
-synthetic markets and two BTC test days, 15 repetitions of each; seven
-SPX test days of 52 to 56 expiries, the median of three fits for LSCW and
-SSVI and one fit for CVI. Bold: the fastest method of each data set.}
+\caption{Median time in milliseconds on one core, from the quotes to a usable
+surface, certified for LSCW. LSCW$_f$: its fit and the construction of the
+inserted slices; LSCW$_r$: its repairs, of the fitted slices and of the
+inserted slices of failing gaps; LSCW$_c$: its exact checks, including those
+that choose the inserted slices of each gap. Each column is a median over
+fits: 15 for each of three synthetic markets and two BTC test days, 3 for each
+of seven SPX test days of 52 to 56 expiries. AMD Ryzen Threadripper 2990WX,
+Python 3.12, NumPy 2.3.5, SciPy 1.17.0. Bold: the fastest method.}
 \label{tab:time}
 \end{table}
 
-\paragraph{Speed} From the quotes to a certified surface, LSCW is about 20
-times faster than this implementation of CVI on SPX chains, and 13 times
-on BTC and synthetic ones (\cref{tab:time}). Certifying the published
-surface, inserted slices included, takes most of that time on BTC and
-about half on SPX, at under a millisecond per slice. SSVI is slow and
-erratic on SPX, from 2.1 to 23.4\,s over the seven days.
+\paragraph{Speed} LSCW is 13 to 20 times faster than this implementation of
+CVI (\cref{tab:time}). The exact checks take most of its time, about 85\% on
+synthetic and BTC chains and 64\% on SPX, where a surface takes about 60 of
+them and 3 repairs; certifying the published surface once costs 0.48 to
+0.75\,ms per slice. SSVI is slow and erratic on SPX, from 2.0 to 22.2\,s over
+the seven days.
 
 \paragraph{Audit} The certificate is internal to the method, so arbitrage
 is also checked from outside, independently of every method's own
