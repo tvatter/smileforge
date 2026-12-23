@@ -62,8 +62,20 @@ class CVIr64(CVI):
 
 
 def metric(basis, sl, weights, lambda_reg):
+  """Per-slice repair metric in (log a, theta): the identity in the level,
+  which the repair holds, and hessian(...) in theta, with a relative ridge
+  that keeps the repair's Cholesky factor defined."""
+  out = []
+  for H in hessian(basis, sl, weights, lambda_reg):
+    m = np.eye(1 + basis.n_basis)
+    m[1:, 1:] = H + 1e-12 * np.trace(H) * np.eye(basis.n_basis)
+    out.append(m)
+  return np.array(out)
+
+
+def hessian(basis, sl, weights, lambda_reg):
   """Per-slice Hessian of CVI's objective (cvi.qp_builder._build_objective)
-  in (log a, theta), theta = w / sigma*^2, at CVI's weights w.
+  in theta = w / sigma*^2, at CVI's weights w ({T: w}).
 
   The objective of slice T, in w: the spread-weighted least squares on the
   mid variance (1/N) sum (B w - v_mid)^2 / spread^2 over two-sided quotes,
@@ -75,8 +87,7 @@ def metric(basis, sl, weights, lambda_reg):
   counterpart lambda sum (D w)^2 stands in for it, so that directions the
   quotes leave free (cells without quotes) cost what CVI's roughness makes
   them cost rather than nothing. With w = sigma*^2 theta, the Hessian in
-  theta is sigma*^4 times the one in w. The level is held during the
-  repair, so its row is the identity and is never used."""
+  theta is sigma*^4 times the one in w."""
   B2 = basis.design_matrix(basis.knots, deriv=2)
   out = []
   for s in sl:
@@ -100,11 +111,7 @@ def metric(basis, sl, weights, lambda_reg):
         H += 2 / only.sum() * B[act].T @ (wt[act, None] * B[act])
     D = np.diff(B2, axis=0) / vs
     H += 2 * lambda_reg * D.T @ D
-    H *= vs * vs
-    m = np.eye(1 + basis.n_basis)
-    # A relative ridge keeps the Cholesky factor of the repair defined.
-    m[1:, 1:] = H + 1e-12 * np.trace(H) * np.eye(basis.n_basis)
-    out.append(m)
+    out.append(H * vs * vs)
   return np.array(out)
 
 

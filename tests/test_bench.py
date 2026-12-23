@@ -444,6 +444,66 @@ def test_cvi_bern_certifies_cvi_program_with_smileforge_rows():
   assert all(g.status[c] >= 0 for c in ("f_ms", "r_ms", "c_ms"))
 
 
+def test_cvi_bern_repair_metric_is_the_cvi_objective_hessian():
+  from experiments.benchmark.cvi_bern import Basis, CVIBern, dyadic
+  from experiments.benchmark.cvi_layer import metric
+  from smileforge import Clamped
+
+  mk = build_market(market("skew", "outliers", seed=0)[0])
+  prep = prepare(mk, np.ones(len(mk.groups), bool))
+  m = CVIBern()
+  raw = m.knots_for(prep)
+  family = Clamped(dyadic(raw))
+  sl = sorted(m.slices(prep, raw), key=lambda s: s.T)
+  rng = np.random.default_rng(0)
+  theta = 1 + 0.1 * rng.normal(size=(len(sl), family.size))
+  M = m.metric(family, sl, theta)
+  assert np.all(np.linalg.eigvalsh(M) > 0)
+  assert (M[:, 0] == np.eye(1 + family.size)[0]).all()
+  # The Hessian block is cvi_layer's, ridges aside.
+  basis = Basis(family)
+  w = {s.T: t * s.sigma_star**2 for s, t in zip(sl, theta)}
+  L = metric(basis, sl, w, m.lambda_reg)[:, 1:, 1:]
+  H, G = M[:, 1:, 1:], L
+  for j in range(len(sl)):
+    eye = np.eye(family.size)
+    h = H[j] - (H[j] - G[j]).trace() / family.size * eye
+    np.testing.assert_allclose(
+      h, G[j], rtol=1e-9, atol=1e-9 * np.abs(G[j]).max()
+    )
+  # And it is the second derivative of CVI's objective in theta (the
+  # roughness by its quadratic counterpart), along random directions.
+  for j, s in enumerate(sl):
+    vs = s.sigma_star**2
+    B2 = basis.design_matrix(basis.knots, deriv=2)
+    D = np.diff(B2, axis=0) / vs
+
+    def f(t, s=s, vs=vs, D=D):
+      x = vs * t
+      both = s.has_bid & s.has_ask
+      p = 1 / np.maximum(s.v_ask[both] - s.v_bid[both], 1e-10) ** 2
+      r = basis.design_matrix(s.z[both]) @ x - s.v_mid[both]
+      out, q = p @ r**2 / both.sum(), p.sum()
+      for only, v, vega, sign in (
+        (s.has_ask & ~s.has_bid, s.v_ask, s.vega_ask, 1),
+        (s.has_bid & ~s.has_ask, s.v_bid, s.vega_bid, -1),
+      ):
+        if only.any():
+          e = np.maximum(
+            sign * (basis.design_matrix(s.z[only]) @ x - v[only]), 0
+          )
+          wt = q * vega[only] / (vega[only].sum() + 1e-20)
+          out += wt @ e**2 / only.sum()
+      return out + m.lambda_reg * np.sum((D @ x) ** 2)
+
+    for d in rng.normal(size=(3, family.size)):
+      eps = 1e-4
+      fd = (
+        f(theta[j] + eps * d) - 2 * f(theta[j]) + f(theta[j] - eps * d)
+      ) / eps**2
+      assert d @ G[j] @ d == pytest.approx(fd, rel=1e-4)
+
+
 def test_wing_lemma_matches_the_density_on_the_wing():
   from experiments.benchmark.diagnose import wing
 

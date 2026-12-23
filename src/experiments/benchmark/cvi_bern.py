@@ -36,8 +36,10 @@ passes all of them, linearized at the previous pass.
 
 After the last pass the rows (a, theta) must pass the certificate
 (Surface). If they do not, one repair with the level held, in the metric
-of the program's Hessian in theta (plus a small ridge), then the
-certificate again; a surface that still fails is a failed fit (no
+of the Hessian of CVI's objective in theta at the last pass
+(cvi_layer.hessian: the least squares, the active above-ask and below-bid
+terms and the quadratic counterpart of the roughness), plus a small ridge,
+then the certificate again; a surface that still fails is a failed fit (no
 uncertified fallback). Then refine(surface, 4, fixed_level=True) inserts
 four certified slices in each gap, as for smileforge. The surface is
 interpolated in time natively (smileforge's Surface).
@@ -64,7 +66,7 @@ CVI's knots rounded to 1/64, objective, lambda 0.05, C1 and pass count
 smileforge.repair._cuts (margin repair.PAD) with the level a = sigma* sqrt T
 held, the linear rows in the first pass, all rows linearized at the
 previous pass in the later ones; then the certificate, one level-held
-repair in the program's Hessian if it fails, the certificate again (a
+repair in the Hessian of CVI's objective if it fails, the certificate again (a
 failure is a failed fit), and refine(slices=4, fixed_level=True). It is
 reported as is: accuracy by design and maturity, paired differences
 against smileforge (LSCW) and CVI on pairwise support with the report's
@@ -136,7 +138,6 @@ class Program:
     self.columns = np.concatenate(
       [offsets[builder.w[T].id] + np.arange(size) for T in builder.expiries]
     )
-    self.hess = sp.csr_array(data["P"])  # the objective is x'Px / 2 + q'x
     self.P = sp.triu(data["P"]).tocsc()
     self.q, self.A, self.b = data["c"], data["A"], data["b"]
     self.zero, self.nonneg = dims.zero, dims.nonneg
@@ -146,12 +147,6 @@ class Program:
     # theta = w / sigma*^2, so a row on theta acts on w through 1 / sigma*^2.
     self.sigma = np.asarray(sigma, float)
     self.scale = np.repeat(1 / self.sigma**2, size)
-
-  def hessian(self):
-    """Per-slice Hessian of the objective in theta (the w block of P)."""
-    c = self.columns.reshape(self.n, self.size)
-    H = np.stack([self.hess[i][:, i].toarray() for i in c])
-    return H * (self.sigma**4)[:, None, None]
 
   def solve(self, rows=None):
     """(status, theta as an n x size array, or None)."""
@@ -226,7 +221,7 @@ class CVIBern(CVI):
 
     t0 = time.perf_counter()
     raw = self.knots_for(prep)
-    sl = self.slices(prep, raw)
+    sl = sorted(self.slices(prep, raw), key=lambda s: s.T)
     knots = dyadic(raw)
     family = Clamped(knots)
     cfg = CVIConfig(
@@ -268,7 +263,7 @@ class CVIBern(CVI):
     status["qp_ms"] = qp_ms = 1e3 * (time.perf_counter() - t0)
     status["cvi_total_ms"] = qp_ms
     with stopwatch() as (spent, calls):
-      s, repair_ms = self._certified(family, p, a, theta, program, status)
+      s, repair_ms = self._certified(family, p, a, theta, sl, status)
       q = s
       if s is not None and self.refine:
         r = smileforge.refine(s, self.refine, fixed_level=True)
@@ -295,8 +290,22 @@ class CVIBern(CVI):
       status,
     )
 
-  @staticmethod
-  def _certified(family, p, a, theta, program, status):
+  def metric(self, family, sl, theta):
+    """The repair metric at the rows theta of the slices sl (in expiry
+    order): the identity in the level, which the repair holds, and the
+    Hessian of CVI's objective in theta (cvi_layer.hessian) plus RIDGE
+    times its mean diagonal."""
+    from .cvi_layer import hessian
+
+    weights = {s.T: t * s.sigma_star**2 for s, t in zip(sl, theta)}
+    H = hessian(Basis(family), sl, weights, self.lambda_reg)
+    ridge = RIDGE * max(np.mean(np.diagonal(H, axis1=1, axis2=2)), 1e-12)
+    m = np.zeros((len(sl), 1 + family.size, 1 + family.size))
+    m[:, 0, 0] = 1.0  # unused: the level is held
+    m[:, 1:, 1:] = H + ridge * np.eye(family.size)
+    return m
+
+  def _certified(self, family, p, a, theta, sl, status):
     """The certified surface of the rows (a, theta), after one repair with
     the level held if they fail; None if the repair fails too. Also the
     repair's time (ms)."""
@@ -310,12 +319,7 @@ class CVIBern(CVI):
     else:
       status["certified"] = True
       return s, 0.0
-    H = program.hessian()
-    ridge = RIDGE * max(np.mean(np.diagonal(H, axis1=1, axis2=2)), 1e-12)
-    m = 1 + family.size
-    metric = np.zeros((len(p), m, m))
-    metric[:, 0, 0] = 1.0  # unused: the level is held
-    metric[:, 1:, 1:] = H + ridge * np.eye(family.size)
+    metric = self.metric(family, sl, theta)
     t1 = time.perf_counter()
     try:
       with np.errstate(over="raise", invalid="raise", divide="raise"):
