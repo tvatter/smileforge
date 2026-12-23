@@ -5,7 +5,11 @@ adapter's own preparation (slices, containers, z, vegas), solver
 construction, repairs and mandatory validation are inside the timer; for
 smileforge, that is the fit, the inserted slices and the exact certificate
 of the published surface. The common preparation is timed apart, and so is
-certifying the published surface alone, from an empty proof cache.
+certifying the published surface alone, from an empty proof cache. Each
+smileforge fit also records the time spent in exact certification, every
+call of the Surface constructor's certificate counted (those of rejected
+candidates, which refine retries per gap, included), so that its total
+splits into certification and the rest (fit, repair, inserted slices).
 
 Inputs: three synthetic markets and two BTC test days, `reps` fits of each
 model; the SPX test days spx-test[::18] (seven days of 52 to 56 expiries),
@@ -13,6 +17,7 @@ model; the SPX test days spx-test[::18] (seven days of 52 to 56 expiries),
 whole command pinned to one core, e.g. taskset -c 2.
 """
 
+import contextlib
 import json
 import os
 import platform
@@ -45,6 +50,30 @@ def inputs():
   spx = keys("spx-test")[::18]
   out = [(k, "reps") for k in SMALL] + [(k, "spx_reps") for k in spx]
   return [(k, r) for k, r in out if k.startswith("syn/") or (DATA / k).exists()]
+
+
+@contextlib.contextmanager
+def certificate_clock():
+  """Accumulate the time and calls of every exact certificate. Every Surface
+  certifies through smileforge.surface.certify, wrapped here; the method is
+  unchanged."""
+  import smileforge.surface as S
+
+  real, spent = S.certify, [0.0, 0]
+
+  def timed(grid, parameters):
+    t = time.perf_counter()
+    try:
+      return real(grid, parameters)
+    finally:
+      spent[0] += 1e3 * (time.perf_counter() - t)
+      spent[1] += 1
+
+  vars(S)["certify"] = timed
+  try:
+    yield spent
+  finally:
+    vars(S)["certify"] = real
 
 
 def cpu_info():
@@ -98,22 +127,25 @@ def main(out, reps=15, spx_reps=3, keys=None, tag="timing"):
       rng.shuffle(order)
       for m in order:
         clear_cache()  # time every certificate from scratch
-        t1 = time.perf_counter()
-        try:
-          ok = bool(m.fit(prep).ok)
-        except Exception:
-          ok = False
-        fits.append(
-          dict(
-            input=key,
-            model=m.name,
-            rep=rep,
-            ok=ok,
-            prep_ms=prep_ms,
-            ms=1e3 * (time.perf_counter() - t1),
-            expiries=int(np.isfinite(prep.sigma_star).sum()),
-          )
+        with certificate_clock() as spent:
+          t1 = time.perf_counter()
+          try:
+            ok = bool(m.fit(prep).ok)
+          except Exception:
+            ok = False
+          ms = 1e3 * (time.perf_counter() - t1)
+        row = dict(
+          input=key,
+          model=m.name,
+          rep=rep,
+          ok=ok,
+          prep_ms=prep_ms,
+          ms=ms,
+          expiries=int(np.isfinite(prep.sigma_star).sum()),
         )
+        if m.name == "smileforge":
+          row.update(certify_ms=spent[0], certify_calls=spent[1])
+        fits.append(row)
     f = warm.get("smileforge")
     if f is not None and not isinstance(f, Exception):
       q = f.status["published"]

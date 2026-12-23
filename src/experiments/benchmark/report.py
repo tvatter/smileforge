@@ -117,7 +117,7 @@ def accuracy(t):
   out = out.join(level(t, ("split",)).unstack("split")[DESIGNS])
   g = t.groupby("model", observed=True)
   out["inside_pct"] = 100 * g.inside.mean()
-  out["priced_pct"] = 100 * g.pred_iv.apply(lambda x: np.isfinite(x).mean())
+  out["unpriced"] = g.pred_iv.apply(lambda x: int((~np.isfinite(x)).sum()))
   out["quotes"] = g.size()
   return out.reindex(models_in(t))
 
@@ -328,8 +328,10 @@ def data_summary(t, f, dataset):
 
 def timing(path):
   """Table tab:time: median single-core ms per data set and model, over
-  every timed fit; SSVI's range of per-day medians on SPX; the cost of
-  certifying the published surface."""
+  every timed fit, and smileforge's split into exact certification
+  (certify_ms, every call within the fit) and the rest (rest_ms: fit,
+  repair, inserted slices), each a median of its own; per-input ranges;
+  the cost of certifying the published surface alone."""
   tj = json.loads(Path(path).read_text())
   fits = pd.DataFrame(tj["fits"])
   fits["set"] = np.select(
@@ -339,9 +341,16 @@ def timing(path):
   )
   med = fits.groupby(["set", "model"]).ms.median().unstack("model")
   med = med.reindex(index=["synthetic", "btc", "spx"], columns=models_in(fits))
-  ratio = med.div(med[BASE], axis=0).drop(columns=BASE)
+  ratio = med[models_in(fits)].div(med[BASE], axis=0).drop(columns=BASE)
   day = fits.groupby(["set", "input", "model"]).ms.median()
   spread = day.groupby(["set", "model"]).agg(["min", "max"])
+  sf = fits[fits.model == BASE]
+  if "certify_ms" in sf:
+    sf = sf.assign(rest_ms=sf.ms - sf.certify_ms)
+    split = sf.groupby("set")[["ms", "rest_ms", "certify_ms"]].median()
+    split["certify_calls"] = sf.groupby("set").certify_calls.median()
+    split["certify_share"] = (sf.certify_ms / sf.ms).groupby(sf.set).median()
+    med = med.join(split.drop(columns="ms").add_prefix(f"{BASE}_"), how="left")
   cert = pd.DataFrame(tj.get("certify", []))
   if len(cert):
     fit_ms = fits[fits.model == BASE].groupby("input").ms.median()
@@ -394,7 +403,8 @@ def main(results, datasets=None, dest=None):
       f"{info['snapshots']} of {info['expected']} snapshots; "
       f"{info['expiries_min']} to {info['expiries_max']} expiries and "
       f"{info['quotes_min']} to {info['quotes_max']} quotes each.\n",
-      f"### Accuracy ({unit}; inside and priced: % of all held-out quotes)\n",
+      f"### Accuracy ({unit}; inside: % of all held-out quotes; "
+      "unpriced: count)\n",
       fmt(acc),
       "\n### By maturity class\n",
       fmt(mat),

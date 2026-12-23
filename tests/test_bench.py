@@ -281,6 +281,10 @@ def test_timing_runs_once(tmp_path):
     "smileforge",
   ]
   assert all(r["ok"] for r in res["fits"])
+  (sf,) = [r for r in res["fits"] if r["model"] == "smileforge"]
+  # The fitted surface and the published one at least, inside the fit.
+  assert sf["certify_calls"] >= 2
+  assert 0 < sf["certify_ms"] < sf["ms"]
   (cert,) = res["certify"]
   # The published surface, with its inserted slices, is certified.
   assert cert["slices"] == cert["expiries"] + 4 * (cert["expiries"] - 1)
@@ -302,6 +306,7 @@ def test_report_tables(tmp_path):
   report.main(tmp_path, ["synthetic"], tmp_path / "report")
   med = pd.read_csv(tmp_path / "report" / "timing.csv", index_col=0)
   assert med.loc["synthetic", "smileforge"] > 0
+  assert med.loc["synthetic", "smileforge_certify_ms"] > 0
   acc = pd.read_csv(tmp_path / "report" / "synthetic_accuracy.csv", index_col=0)
   assert list(acc.index) == ["smileforge", "SSVI"]
   pair = pd.read_csv(tmp_path / "report" / "synthetic_paired.csv")
