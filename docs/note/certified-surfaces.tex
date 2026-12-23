@@ -1136,9 +1136,9 @@ synthetic surfaces (1, 11 and 3 for a nonpositive total variance), and CVI on
 93, 126 and 12.
 % cvi_diagnosis.csv, columns spx-test-LSCW-fit and spx-test:
 % conv_price_worst, cal_price_worst.
-On SPX, the worst butterfly on any three audited strikes is worth 0.67
-index points for LSCW and 0.38 for CVI, the worst calendar inversion 0.12
-and 1.1.
+On SPX, where the variance is positive, the worst butterfly on any three
+audited strikes is worth 0.67 index points for LSCW and 0.38 for CVI, the
+worst calendar inversion 0.12 and 1.1.
 % cvi_diagnosis.csv, every column: conv_over_cost_max, cal_over_cost_max;
 % column spx-test-LSCW-fit: conv_over_cost_surfaces, conv_over_cost_max,
 % conv_over_cost_quoted_surfaces, conv_over_cost_quoted_max.
@@ -1149,7 +1149,7 @@ and on one of them 1.2 times even within the quotes of its expiry.
 % cvi_diagnosis.csv: cal_points_max_w; column spx-test:
 % conv_butterflies_edge_segment / conv_butterflies.
 CVI loses calendar order only off its constrained strikes, and two thirds
-of its SPX butterflies are centered beyond them.
+of its SPX butterflies are centered beyond the outermost ones.
 % cvi_diagnosis.csv, columns *-CVI-fine, row flagged.
 With 50 strikes and up to five passes, it is flagged on 90, 126 and 12.
 % cvi_diagnosis.csv: cert_rejected, cert_rejected_not_flagged,

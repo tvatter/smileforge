@@ -439,8 +439,8 @@ def summary(path):
   - wings, those failing the wing lemma, by first failed condition, and
     at tolerance; wings_g0_min, the smallest g at an end knot;
   - cert_rejected (surfaces), those not flagged, and among these the ones
-    at tolerance (`depth`); the others are violations narrower than the
-    audit's spacing or outside its range.
+    at the solver's tolerance (`depth`); the audit misses the others: they
+    lie between its strikes or beyond them, or are below its tolerance.
   Rows on CVI's constrained strikes are empty for LSCW, which has none."""
   res = json.loads(Path(path).read_text())
   ok = [r for r in res if r["ok"]]
@@ -497,7 +497,7 @@ def summary(path):
   quiet = [r for r in rej if not r["flagged"]]
   tol = sum(depth(r) < SOLVER_TOL for r in quiet)
   out.update(cert_rejected=len(rej), cert_rejected_not_flagged=len(quiet))
-  out["cert_not_flagged_narrow_or_outside"] = len(quiet) - tol
+  out["cert_not_flagged_missed"] = len(quiet) - tol
   out["cert_not_flagged_tolerance"] = tol
   return out
 

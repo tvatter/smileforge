@@ -513,7 +513,7 @@ def test_cvi_diagnosis_on_one_market(tmp_path):
   assert c.cert_rejected == 4
   assert c.cert_rejected_not_flagged == 3
   assert c.cert_not_flagged_tolerance == 1
-  assert c.cert_not_flagged_narrow_or_outside == 2
+  assert c.cert_not_flagged_missed == 2
 
 
 def test_lscw_diagnosis_audits_the_raw_slices(tmp_path):
