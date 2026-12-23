@@ -69,9 +69,9 @@ conditions at finitely many points, if at all. Price-space smoothing
 its knots, but orders maturities only at those knots. The convex
 volatility interpolation (CVI) of \citet{deschatres2026convex} imposes
 linearized butterfly and calendar conditions at a finite set of strikes.
-Nothing is enforced between and beyond those points, and violations
-survive there: on the CVI surfaces that we audit, small ones between the
-checked strikes.
+It enforces nothing between those strikes and, beyond the outermost, only
+conditions on the wing slopes. Violations survive: on the CVI surfaces
+that we audit, small ones between the checked strikes.
 
 We propose a parametrization of the surface and a method to fit it. An
 \emph{LSCW slice} writes the total variance at one expiry as a level times
@@ -83,16 +83,17 @@ and of a few slices inserted between them, joined in time by blending
 calls. The key fact is that, in this parametrization, the absence of
 static arbitrage at every strike and every time up to the last expiry is
 equivalent to finitely many polynomial sign conditions: for every slice,
-on a polynomial of degree ten on each knot cell and on a quadratic along
-each wing; for every two consecutive slices, on cubics and on the order of
-their wing slopes. The method builds on this fact in three steps. A fast
-robust fit ignores the conditions. A repair then enforces sufficient forms
-of them through small quadratic programs. The \emph{certificate}, an exact
-check in rational arithmetic, finally proves them for the numbers actually
-stored, or rejects the surface. The certificate is the last line of
-defense, not the headline: the fit and the repair do the work, and the
-certificate makes the guarantee independent of rounding, of a repair that
-has not converged and of the fitting code.
+on a cubic and a polynomial of degree ten on each knot cell, and on the
+slope of each wing and a quadratic along it; for every two consecutive
+slices, on cubics and on the order of their wing slopes. The method builds
+on this fact in three steps. A fast robust fit ignores the conditions. A
+repair then enforces sufficient forms of them through small quadratic
+programs. The \emph{certificate}, an exact check in rational arithmetic,
+finally proves them for the numbers actually stored, or rejects the
+surface. The certificate is the last line of defense, not the headline:
+the fit and the repair do the work, and the certificate makes the
+guarantee independent of rounding, of a repair that has not converged and
+of the fitting code.
 
 We compare the LSCW surface with CVI set up as its paper prescribes and
 with SSVI, on quotes held out of each fit: six months of daily SPX chains,
@@ -104,9 +105,9 @@ outside the spread of 0.188 half-spreads, against 0.237: the two are
 close, and the LSCW surface is ahead in every design and maturity class.
 On the BTC test, the gap is wide: 70.7\% against 56.0\%, and 0.426 against
 1.828.
-SSVI is further from the quotes, on both markets and in every design: it
-prices 13.2\% of the held-out SPX quotes inside the spread, and 29.6\% of
-the BTC ones.
+SSVI is further from the quotes than the LSCW surface, on both markets and
+in every design: it prices 13.2\% of the held-out SPX quotes inside the
+spread, and 29.6\% of the BTC ones.
 From the quotes to a certified surface, the method takes 34\,ms on a BTC
 chain and 331\,ms on an SPX chain of more than fifty expiries, 13 and 20
 times faster than CVI (\cref{tab:time}).
@@ -163,8 +164,9 @@ normalized call is $c(T,x):=C(K,T)/(D_TF_T)$ and the total implied variance
 is $w(k,T):=T\sigma^2(k,T)$; ATM refers to the forward, $k=0$. Primes
 denote derivatives in the strike variable. There are $N$ expiries
 $T_1<\dots<T_N$.
-Writing $d_{1,2}(k):=-k/\sqrt{w}\pm\sqrt{w}/2$, the normalized call is the
-Black price $c=\Phi(d_1)-x\,\Phi(d_2)$.
+Writing $d_{1,2}(k):=-k/\sqrt{w}\pm\sqrt{w}/2$ and $\Phi$ for the standard
+normal distribution function, the normalized call is the Black price
+$c=\Phi(d_1)-x\,\Phi(d_2)$.
 
 \section{Level, Skew, Curvature, Wings} \label{sec:slice}
 
@@ -235,7 +237,8 @@ long-dated quotes, which curve within $\lvert z\rvert<1$.
 \caption{The basis functions of an illustrative grid,
 $(-4,-2,-1,-0.5,0,0.5,1,2,4)$; dots mark the knot values.
 Left: skew and curvature. Right: the wing functions $r=1,2,3$, puts on the
-left and calls on the right.}
+left and calls on the right. The dashed polylines join the knot values and
+continue their outermost segments beyond the end knots.}
 \label{fig:basis}
 \end{figure}
 
@@ -404,8 +407,9 @@ $s_{\pm,i,\ell}$ is the product of the level $a_{i,\ell}$ and the outward
 slope of the shape, both monotone in $u_\ell$, and can rise and then fall
 within a gap when they move in opposite directions. The slopes stay linear
 in time in every gap whose inserted slices certify as built; in a gap that
-needs a repair (see \nameref{sec:fit}), only if the repaired slices certify in
-that form.
+needs a repair (see \nameref{sec:fit}), the repaired slices are kept as
+they are if they certify, and their slopes are made linear again only if
+they do not.
 
 Ordered in time, the observed and inserted slices form one sequence, which
 the LSCW surface interpolates in time. We distinguish two cases. For
@@ -512,8 +516,9 @@ Necessity: at each slice time, the surface is that slice, so
 \cref{prop:slice} gives (a) and, with (iii) at consecutive
 slices, \cref{lem:calendar} gives (b). Sufficiency: by (a), every
 slice is positive and satisfies (i) and (ii). So does $\lambda w_1$ on
-$(0,T_1]$, by \eqref{eq:short} and \cref{lem:scale}, and it increases
-with $t$. Between consecutive slices, on $[T,T^+]$, \eqref{eq:blend} holds
+$(0,T_1]$, by \eqref{eq:short} and \cref{lem:scale}; it increases with
+$t$ and vanishes as $t\to0$, where $c(t,x)\to(1-x)^+$. Between
+consecutive slices, on $[T,T^+]$, \eqref{eq:blend} holds
 with $\alpha$ nondecreasing and, by (b) and \cref{lem:calendar},
 $c(T,\cdot)\le c(T^+,\cdot)$: by
 \cref{lem:blend}, every $c(t,\cdot)$ is free of butterfly arbitrage,
@@ -598,9 +603,10 @@ nonnegative least-squares problem
 $\min_{\bmu\ge0}\lVert L^\top\bmu-L^{-1}(\eta-\bgamma(\bpsi))\rVert$, with
 $LL^\top$ the Cholesky factorization of the Gram matrix
 $J_{\bgamma}M^{-1}J_{\bgamma}^\top$ plus a small ridge, as active rows can
-be dependent \citep{lawson1974solving}. Only violated or nearly active rows
-enter, and a row stays in the set once it has. The vector $\bgamma$ stacks,
-computed in floating point:
+be dependent \citep{lawson1974solving}. Only violated or nearly active
+rows enter, those below an \emph{entry threshold} smaller than $\eta$, and
+a row stays in the set once it has. The vector $\bgamma$ stacks, computed
+in floating point:
 \begin{itemize}
   \item the Bernstein coefficients of $f$ on each cell;
   \item the Bernstein coefficients of $Q$ on each cell, recovered from its
@@ -613,12 +619,11 @@ computed in floating point:
     breakpoints $az_j$ and $a^+z_j$ included in the gradient, and
     $s^+_\pm-s_\pm$.
 \end{itemize}
-The repair runs on every fit and changes nothing when every constraint
-already holds with margin. It stops when none is below the margin, or after
-ten steps. It carries no convergence or optimality claim: its output is
-certified once, and a rejection fails the fit. It repairs the fitted
-parameters, not the quotes, unlike the repair of arbitrage in traded prices
-of \citet*{cohen2020detecting}.
+The repair runs on every fit and changes nothing when no row is below the
+entry threshold. It stops when none is, or after ten steps. It carries no
+convergence or optimality claim: its output is certified once, and a
+rejection fails the fit. It repairs the fitted parameters, not the quotes,
+unlike the repair of arbitrage in traded prices of \citet*{cohen2020detecting}.
 
 Inserted slices that fail are repaired the same way, with the observed
 slices held fixed, in the norm of $\bdelta$ plus a heavy weight on $\log a$,
@@ -658,11 +663,13 @@ complete: a rejection is not a proof of arbitrage. It runs the tests of
 \paragraph{Implementation constants} The fit damps each expiry's step so
 that $\log a_i$ moves by at most $0.2$ and each shape parameter by at most
 $1$, and stops when the largest undamped step is below $2\times10^{-7}$,
-or after six steps. In the repair, a row enters when its value falls below
-$2\times10^{-7}$, and the step targets $\eta=8\times10^{-7}$. Calendar
-rows are divided by $(a^+)^2$ and slope-order rows by $a^+$, and
-every row by its norm in the metric $M^{-1}$; the Gram matrix gets a ridge
-of $10^{-8}$, and at most twice as many rows as parameters, the most
+or after six steps. In the repair, the rows of $Q$ and $q_1$ are divided
+by $16$, the rows $s_\pm$ by $a$, calendar rows by $(a^+)^2$ and
+slope-order rows by $a^+$. On rows so scaled, the entry threshold is
+$2\times10^{-7}$ and the margin $\eta=8\times10^{-7}$; when a slope-order
+row is below the threshold, all those of its side enter. Every row is
+then divided by its norm in the metric $M^{-1}$; the Gram matrix gets a
+ridge of $10^{-8}$, and at most twice as many rows as parameters, the most
 violated, enter a step. Each step is damped so that $\log a$ moves by at
 most $0.2$ and each shape parameter by at most $0.7$, for at most ten
 steps. The norm of $\bdelta$ sums over 81 points, with
@@ -706,8 +713,9 @@ and scored on the others, the \emph{held-out quotes}.
     quadratic program over all expiries, solved again as the butterfly
     condition is linearized; it constrains that condition at 50 points of
     each slice and at its end knots, and the calendar order at 20 strikes;
-    it guarantees nothing between and beyond these points. We use the
-    open-source implementation vol-surface-cvi
+    between these points it guarantees nothing, and beyond the end knots
+    it constrains only the sign, the Lee bound and the order of the wing
+    slopes. We use the open-source implementation vol-surface-cvi
     \citep[commit 401a12b]{mathisv2026cvi}, solved by Clarabel through
     cvxpy, which is not the code of the author of CVI, with four changes
     that follow the paper: the knots span the training quotes, from the
@@ -717,11 +725,11 @@ and scored on the others, the \emph{held-out quotes}.
     whose last solve fails counts as failed. The constrained points are
     evenly spaced in $z$ between the end knots, in the numbers of the
     implementation. The paper fixes neither the number of knots nor their
-    spacing: we take 15, evenly spaced in $\operatorname{asinh}z$. The
-    knots end at the outermost quotes, the narrowest range that the paper
-    allows. The regularization weight is the paper's, $0.05$; there are at
-    most five passes, where the paper's examples stop after two; and
-    between expiries CVI uses our blend \eqref{eq:blend}.
+    spacing: we take 15, evenly spaced in $\operatorname{asinh}z$ on each
+    side of 0. The knots end at the outermost quotes, the narrowest range
+    that the paper allows. The regularization weight is the paper's,
+    $0.05$; there are at most five passes, where the paper's examples stop
+    after two; and between expiries CVI uses our blend \eqref{eq:blend}.
   \item \emph{SSVI}, the power-law family of
     \citet[eq.~4.5]{gatheral2014arbitrage}, as implemented in fast-vollib
     \citep[version 0.2.51]{saqur2026fastvollib}. It fits one surface to
@@ -766,7 +774,9 @@ the \emph{test sets}:
     modes (base, sparse wings, outliers, a missing call wing) and five
     seeds;
   \item \emph{BTC}: Deribit BTC options at noon UTC on every day from
-    1 July to 31 December 2025: 184 days, with 8 to 11 expiries each;
+    1 July to 31 December 2025: 184 days, with 8 to 11 expiries each (ETH
+    options, collected the same way, were used in development and are not
+    reported);
   \item \emph{SPX}: end-of-day SPX options from ThetaData on the trading
     days from 30 June to 31 December 2025, less three early closes
     (3 July, 28 November and 24 December): 126 days, with 52 to 57
@@ -930,33 +940,33 @@ SSVI and one fit for CVI. Bold: the fastest method of each data set.}
 \paragraph{Speed} From the quotes to a certified surface, LSCW is about 20
 times faster than this implementation of CVI on SPX chains, and 13 times
 on BTC and synthetic ones (\cref{tab:time}). Certifying the published
-surface, inserted slices included, takes most of that time, at under a
-millisecond per slice. SSVI is slow and erratic on SPX, from 2.1 to
-23.4\,s over the seven days.
+surface, inserted slices included, takes most of that time on BTC and
+about half on SPX, at under a millisecond per slice. SSVI is slow and
+erratic on SPX, from 2.1 to 23.4\,s over the seven days.
 
 \paragraph{Audit} The certificate is internal to the method, so arbitrage
 is also checked from outside, independently of every method's own
 constraints. On the fit to all the quotes of each snapshot, normalized
 calls are evaluated at 801 log-strikes across $\pm6$ ATM standard
-deviations of the longest expiry, at every expiry and every midpoint
-between expiries, and tested for bounds, slopes in $[-1,0]$, convexity and
-calendar order at fixed $K/F$, with an absolute tolerance of $10^{-10}$; a
-convexity violation is a negative probability mass between neighboring
-strikes.
+deviations of the longest expiry, capped at $\lvert k\rvert\le2.5$, at
+every expiry and every midpoint between expiries, and tested for bounds,
+slopes in $[-1,0]$, convexity and calendar order at fixed $K/F$, with an
+absolute tolerance of $10^{-10}$; a convexity violation is a negative
+probability mass between neighboring strikes.
 
 No LSCW surface is flagged, among the 370 of the synthetic markets and the
 two test sets, and every fit was certified, held-out fits included. No
 SSVI surface is flagged either. CVI is flagged on 93 of the 184 BTC
 surfaces, on all 126 SPX ones and on 12 of the 60 synthetic ones, each by
 a small amount: at most $9\times10^{-6}$ on BTC and $9\times10^{-5}$ on
-SPX, in negative mass or in normalized call price, with a largest negative
-mass of $3\times10^{-4}$ on synthetic markets. These violations sit
-between the constrained points: at the expiries, every convexity violation
-lies inside the knots and away from the money, and the largest calendar
-violation of most surfaces lies inside the knots of both expiries. Beyond
-the end knots, the variance of CVI is affine like an LSCW wing, and the
-conditions of \cref{lem:wing} hold on every wing of a fit whose passes
-have converged.
+SPX, in negative mass or in the decrease of a normalized call between
+consecutive audit times, with a largest negative mass of $3\times10^{-4}$
+on synthetic markets. These violations sit between the constrained points:
+at the expiries, every convexity violation lies inside the knots and away
+from the money, and the largest calendar violation of most surfaces lies
+inside the knots of both expiries. Beyond the end knots, the variance of
+CVI is affine like an LSCW wing, and the conditions of \cref{lem:wing}
+hold, up to rounding, on every wing of a fit whose passes have converged.
 
 \section{Conclusion}
 
