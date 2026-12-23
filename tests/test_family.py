@@ -519,3 +519,41 @@ def test_cuts_list_edge_rows_only_at_curved_ends():
   family = Columns(base, tuple(range(3, base.size)))
   assert _system(base)[0].tolist() == [True, True]
   assert _system(family)[0].tolist() == [False, True]
+
+
+def test_clamped_certificate_is_sound_on_random_rows():
+  # Whenever the certificate accepts a random slice, a dense float check
+  # of f > 0 and of the density factor g, on every cell and far into both
+  # wings, finds nothing negative. Knot sets with 0 inside, at an end
+  # and outside (k = 0 on a wing).
+  rng = np.random.default_rng(0)
+  far = np.geomspace(1e-9, 1e4, 300)
+  for knots in (
+    (-2.0, -1.0, 0.0, 1.0, 2.0),
+    (-3.0, -0.75, 0.0, 0.5, 2.0),
+    (0.25, 0.75, 1.5, 3.0),
+    (-2.5, -1.25, -0.5, 0.0),
+  ):
+    family = Clamped(knots)
+    z = np.linspace(knots[0], knots[-1], 41)
+    zd = np.r_[np.linspace(knots[0], knots[-1], 4001), z[0] - far, z[-1] + far]
+    at = family.at(zd, second=True)
+    seen = {True: 0, False: 0}
+    for _ in range(60):
+      a = rng.uniform(0.05, 0.8)
+      smile = 1 + rng.uniform(-0.4, 0.4) * z + rng.uniform(0, 0.15) * z * z
+      beta = np.linalg.lstsq(family.at(z)[0], smile, rcond=None)[0]
+      noise = rng.choice([0.0, 0.02, 0.1, 0.3])
+      beta += rng.normal(scale=noise, size=family.size)
+      try:
+        certify(family, [[a, *beta]])
+      except Rejected:
+        seen[False] += 1
+        continue
+      seen[True] += 1
+      f, d, dd = (m @ beta for m in at)
+      w, wp, k = a * a * f, a * d, a * zd
+      g = (1 - k * wp / (2 * w)) ** 2 - wp**2 / 4 * (1 / w + 0.25) + dd / 2
+      assert f.min() > 0
+      assert g.min() > -1e-10
+    assert min(seen.values()) > 5  # both outcomes, often
