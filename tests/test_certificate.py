@@ -193,9 +193,21 @@ def test_iv_price_round_trip():
       assert abs(np.sqrt(w / t) / vv - 1.0) <= 1e-12
 
 
-def test_times_next_to_an_expiry():
+@pytest.fixture
+def blended(monkeypatch):
+  """Surfaces built in the test blend calls in every gap, as when
+  obligation 5 fails."""
+
+  def reject(grid, rows):
+    return (Rejected("not proven", "interpolation"),) * (len(rows) - 1)
+
+  monkeypatch.setattr("smileforge.surface.certify_gaps", reject)
+
+
+def test_times_next_to_an_expiry(blended):
   # One ulp beyond an expiry the weight rounds to 0 or 1: price that slice.
   s = fit(to_iv(bars()), term_sd=0.15).surface
+  assert not any(s.linear)
   k = np.linspace(-0.25, 0.25, 11)
   for T in s.times[1:-1]:
     for t in (np.nextafter(T, 0), np.nextafter(T, 2 * T)):
@@ -327,12 +339,13 @@ def bisect_w(s, t, k):
   return 0.5 * (lo + hi)
 
 
-def test_iv_between_expiries_matches_bisection():
+def test_iv_between_expiries_matches_bisection(blended):
   _, q, _ = synthetic("event")
   for s in (
     fit(to_iv(bars()), term_sd=0.15, slices=0).surface,
     fit(q, term_sd=0.15).surface,
   ):
+    assert not any(s.linear)
     for i in range(len(s.times) - 1):
       a = s.parameters[i][0]
       k = a * np.linspace(-8.0, 6.0, 701)

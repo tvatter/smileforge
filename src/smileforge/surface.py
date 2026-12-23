@@ -11,7 +11,7 @@ from typing import SupportsFloat
 import numpy as np
 from scipy.special import log_ndtr
 
-from .exact import basis_coefficients, certify, validate_grid
+from .exact import basis_coefficients, certify, certify_gaps, validate_grid
 
 _LOG_SQRT2PI = 0.5 * np.log(2 * np.pi)
 
@@ -97,11 +97,18 @@ class Surface:
 
   Normalized prices are in units of discounted forward. Supported terms
   start at zero and end at the final knot. No extrapolation after that.
+
+  Between adjacent slices, total variance is linear in time at fixed k
+  where the density of every such mixture is proven nonnegative
+  (certify_gaps); linear[i] says so for the gap between times[i] and
+  times[i+1]. A gap without that proof blends normalized calls instead
+  (Gatheral-Jacquier Lemma 5.1), which needs no further proof.
   """
 
   times: tuple[float, ...]
   parameters: tuple[tuple[float, ...], ...]
   grid: tuple[float, ...]
+  linear: tuple[bool, ...]
 
   def __init__(
     self,
@@ -123,7 +130,9 @@ class Surface:
         "Expected one row per positive, strictly increasing maturity"
       )
     certify(grid, p)
+    linear = tuple(e is None for e in certify_gaps(grid, p))
     object.__setattr__(self, "grid", grid)
+    object.__setattr__(self, "linear", linear)
     object.__setattr__(self, "times", times)
     object.__setattr__(self, "parameters", p)
 
@@ -141,6 +150,9 @@ class Surface:
     if i == 0:
       return right * (t / self.times[0]), None, None
     left = self._at(i - 1, k)
+    if self.linear[i - 1]:
+      u = (t - self.times[i - 1]) / (self.times[i] - self.times[i - 1])
+      return (1 - u) * left + u * right, None, None
     alpha = self.weight(t, i)
     if not np.isfinite(alpha):
       raise FloatingPointError("Time outside representable interpolation range")
@@ -156,7 +168,8 @@ class Surface:
     return left, right, tv
 
   def weight(self, t, i):
-    """Strike-independent weight of expiry i at T_{i-1} < t < T_i.
+    """Strike-independent weight of expiry i at T_{i-1} < t < T_i, in a gap
+    that blends normalized calls.
 
     Blend normalized calls as in Gatheral-Jacquier (2014, Lemma 5.1), with
     alpha matching the ATM call c(theta) = erf(sqrt(theta/8)) at theta(t),
@@ -197,7 +210,8 @@ class Surface:
     return np.exp(tv if tv is not None else _log_time_value(k, w))
 
   def iv(self, t, k):
-    """Black IV, in decimals. Between maturities invert the normalized call."""
+    """Black IV, in decimals. In a gap that blends normalized calls, invert
+    the blended call."""
     k = np.asarray(k, dtype=float)
     lo, hi, tv = self._slice(t, k)
     if hi is not None:

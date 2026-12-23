@@ -4,6 +4,7 @@ certified slices, checked against independent rational arithmetic."""
 from fractions import Fraction as F
 from itertools import pairwise
 
+import numpy as np
 import pytest
 
 from experiments.demo import synthetic
@@ -15,6 +16,7 @@ from smileforge.exact import (
   _scan2,
   _segment,
   basis_coefficients,
+  certify_gaps,
 )
 
 
@@ -152,3 +154,29 @@ def test_scan2_three_outcomes():
   assert status is None
   assert abs(s - F(1, 3)) < F(1, 2**8)
   assert abs(u - F(1, 3)) < F(1, 2**8)
+
+
+def test_surface_interpolates_variance(pair):
+  _, q, _ = synthetic("event")
+  s = fit(q, slices=0).surface
+  assert all(e is None for e in certify_gaps(s.grid, s.parameters))
+  assert all(s.linear)
+  k = np.linspace(-0.6, 0.6, 1201)
+  for i in range(len(s.times) - 1):
+    lo, hi = s.times[i], s.times[i + 1]
+    w0, w1 = lo * s.iv(lo, k) ** 2, hi * s.iv(hi, k) ** 2
+    for u in (1e-9, 0.3, 0.5, 0.9):
+      t = lo + u * (hi - lo)
+      v = (t - lo) / (hi - lo)
+      np.testing.assert_allclose(
+        t * s.iv(t, k) ** 2, (1 - v) * w0 + v * w1, rtol=1e-13
+      )
+  # Calls stay ordered in time and convex in strike on a fine grid.
+  x = np.exp(k)
+  prev = np.maximum(1 - x, 0)
+  for t in np.linspace(s.times[0] / 2, s.times[-1], 97):
+    c = s.call(t, k)
+    assert np.min(c - prev) >= -1e-14
+    assert np.min(np.diff(c) / np.diff(x)) >= -1 - 1e-12
+    assert np.min(np.diff(np.diff(c) / np.diff(x))) >= -1e-12
+    prev = c

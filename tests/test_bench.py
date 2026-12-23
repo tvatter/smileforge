@@ -10,7 +10,7 @@ from experiments.benchmark import audit, black, controls, splits  # noqa: E402
 from experiments.benchmark.models import Fitted, Smileforge, legacy  # noqa: E402
 from experiments.benchmark.prep import build_market, prepare  # noqa: E402
 from experiments.benchmark.synthetic import Truth, market, ssvi_w  # noqa: E402
-from smileforge import G8  # noqa: E402
+from smileforge import G8, Rejected  # noqa: E402
 
 
 def usd_market(D=0.98, F=102.0, S=100.0, seed=0, n=6):
@@ -186,7 +186,14 @@ def test_sloped_forwards_keep_normalized_smiles():
   np.testing.assert_allclose(sa.parameters, sb.parameters, rtol=1e-7)
 
 
-def test_refinement_is_certified_and_reduces_blend_bias():
+def test_refinement_is_certified_and_reduces_blend_bias(monkeypatch):
+  # In gaps that blend calls (obligation 5 not proven for any gap here).
+  monkeypatch.setattr(
+    "smileforge.surface.certify_gaps",
+    lambda grid, rows: (
+      (Rejected("not proven", "interpolation"),) * (len(rows) - 1)
+    ),
+  )
   df, tr = market("smooth", seed=2)
   mk = build_market(df, truth=tr)
   g = mk.groups
