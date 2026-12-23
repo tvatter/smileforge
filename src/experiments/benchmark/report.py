@@ -46,6 +46,7 @@ BASE = "smileforge"
 ORDER = ["smileforge", "smileforge-r0", "CVI", "SSVI"]
 ORDER += ["CVI-r64", "CVI+layer"]  # cvi_layer.py
 ORDER += ["CVI-bern"]  # cvi_bern.py
+ORDER += ["CVI-fast"]  # cvi_fast.py
 DESIGNS = ["strike_block", "wing", "expiry"]
 CHECKS = ["bounds", "slope", "convexity", "calendar"]
 BOOT, SEED = 2000, 0
