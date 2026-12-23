@@ -4,7 +4,7 @@ This package supports the research around `smileforge` and is never imported by 
 
 - `collect/`: collectors that freeze option snapshots in one schema (`collect/common.py`). They never fit, filter or fill quotes.
 - `benchmark/`: compares smileforge with CVI and with fast-vollib's SVI, SSVI and spline fitters. All models get the same frozen observations, and the harness keeps each implementation's own objective, constraints and diagnostics.
-- `demo.py`: small synthetic markets. `replay.py`: the regression benchmark on `data/fixtures` (its non-timing outputs must match `replay_measured.json`). `legacy_projection.py`: an earlier projection, kept as a comparison in the replay.
+- `demo.py`: small synthetic markets. `replay.py`: the regression benchmark on `data/fixtures` (its non-timing outputs must match `replay_measured.json`). `legacy_projection.py`: an earlier projection, kept as a comparison in the replay. `grids.py`: the named fixed grids (`G5`, `G7`, `G8`, `W10`, `GRIDS`) of the draft method, used by the benchmark, the replay and the tests.
 
 Third-party code is only needed here. The `smileforge` package itself depends on NumPy and SciPy alone. All commands below run from the repository root in the project environment (`uv run`, or with it activated).
 

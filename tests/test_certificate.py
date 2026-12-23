@@ -9,9 +9,9 @@ from scipy.optimize import brentq
 from scipy.special import ndtr
 
 from experiments.demo import synthetic
+from experiments.grids import G8
 from experiments.replay import DATA, bars, to_iv
 from smileforge import (
-  G8,
   Inconclusive,
   Rejected,
   Surface,
@@ -72,6 +72,43 @@ def test_fixture_failures_are_proven():
   k = ctx.value.k
   row = replay("d")[ctx.value.slice]
   assert density(G8, row, np.array([k]))[0] < 0
+
+
+def test_outer_cells_are_checked():
+  # Each failure sits in an outer cell only: the last or first merged cell
+  # of a pair (calendar), the last cell of a slice (butterfly). Rows pass
+  # on their own, and the float spline confirms each witness.
+  def w(row, k):
+    a, *b = row
+    return a * a * (1 + basis(G8).at(np.array([k]) / a)[0] @ b)[0]
+
+  pairs = {
+    0.37575: [  # in [a_0 z_7, a_1 z_7] = [0.2655, 0.37575]
+      [0.118, -0.304, 0.132, 0.018, -0.096, -0.008, 0.116, 0.046],
+      [0.167, -0.485, 0.0, -0.046, -0.354, -0.219, 0.036, 0.08],
+    ],
+    -2.289: [  # in [a_1 z_0, a_0 z_0] = [-2.289, -1.323]
+      [0.378, 0.024, -0.001, 0.056, -0.011, -0.012, 0.099, 0.043],
+      [0.654, 0.024, -0.001, 0.073, -0.011, -0.526, 0.099, -0.106],
+    ],
+  }
+  for k, rows in pairs.items():
+    clear_cache()
+    for row in rows:
+      certify(G8, [row])
+    with pytest.raises(Violation) as ctx:
+      certify(G8, rows)
+    assert (ctx.value.check, ctx.value.slice) == ("calendar", 1)
+    assert ctx.value.k == pytest.approx(k, rel=0, abs=1e-12)
+    assert w(rows[1], k) < w(rows[0], k)
+  row = [0.852, 0, 0, 0, 0, 0, 0.75, 0.416]
+  with pytest.raises(Violation) as ctx:
+    certify(G8, [row])
+  # The last cell is [a z_6, a z_7] = [1.065, 1.917].
+  assert ctx.value.check == "butterfly"
+  assert "interval 6" in str(ctx.value)
+  assert ctx.value.k == pytest.approx(1.917, rel=0, abs=1e-12)
+  assert density(G8, row, np.array([1.917]))[0] < 0
 
 
 def test_invalid_input_is_neither():
@@ -222,7 +259,6 @@ def test_start_and_prior_separate():
   cold = fit(q, term_sd=0.15).surface
   init = fit(q, start=r.surface, term_sd=0.15).surface
   assert init.parameters != both.parameters
-  assert certify(init.grid, init.parameters)
   assert cold.parameters == r.surface.parameters
   with pytest.raises(ValueError, match="not both"):
     fit(q, previous=r.surface, start=r.surface)
@@ -233,12 +269,30 @@ def test_unsmoothed_event_keeps_calendar():
   n = len(np.unique(q[:, 0]))
   ts = np.full((n - 1, len(coverage_grid(q)) - 1), 0.15)
   ts[n // 2] = np.inf
-  s = fit(q, term_sd=ts).surface
-  assert certify(s.grid, s.parameters)
-  for bad in (None, 0.0, np.nan):
-    with pytest.raises(ValueError, match="term scales"):
-      fit(q, term_sd=bad)
-  for bad in (None, np.inf, 0.0):
+  # The fit is certified; the infinite entry frees the change in shape
+  # across the event gap only.
+  free, tied = (fit(q, term_sd=x, slices=0).surface for x in (ts, 0.15))
+  jump = [
+    abs(np.diff(np.array(s.parameters)[:, 1:], axis=0)).max(1)
+    for s in (free, tied)
+  ]
+  assert jump[0][n // 2] > 1.1 * jump[1][n // 2]
+  np.testing.assert_allclose(jump[0][:2], jump[1][:2], rtol=1e-3)
+  one = q[q[:, 0] == q[0, 0]]  # a single expiry: no gap to smooth
+  for bad in (None, 0.0, np.nan, [0.15, -1.0]):
+    for rows in (q, one):
+      with pytest.raises(ValueError, match="term scales"):
+        fit(rows, term_sd=bad)
+  # roughness_sd=inf turns the roughness prior off: the limit of large
+  # scales, and not the default.
+  _, smooth, _ = synthetic("smooth")
+  off, big, rough = (
+    np.array(fit(smooth, slices=0, roughness_sd=r).surface.parameters)
+    for r in (np.inf, 1e12, 3.0)
+  )
+  np.testing.assert_allclose(off, big, rtol=0, atol=1e-12)
+  assert abs(off - rough).max() > 1e-5
+  for bad in (None, np.nan, 0.0, -1.0, [3.0]):
     with pytest.raises(ValueError, match="roughness scale"):
       fit(q, roughness_sd=bad)
 

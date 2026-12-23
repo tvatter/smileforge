@@ -155,8 +155,8 @@ class Smileforge:
 
 def legacy(name, grid, term_sd=np.inf, refine=0, prior_sd=0.5):
   """The draft method of the first benchmark: a fixed grid, independent
-  priors (sd 0.5 on the shape parameters), no roughness prior (a scale of
-  1e6, negligible), and term smoothing and refinement only where named.
+  priors (sd 0.5 on the shape parameters), no roughness prior
+  (roughness_sd=inf), and term smoothing and refinement only where named.
   Its term_sd is one scale per gap, whatever the gap's length, as in the
   draft; fit's own term_sd grows with the square root of the gap."""
   return Smileforge(
@@ -165,7 +165,7 @@ def legacy(name, grid, term_sd=np.inf, refine=0, prior_sd=0.5):
     refine=refine,
     flat_term_sd=term_sd,
     prior_sd=prior_sd,
-    roughness_sd=1e6,
+    roughness_sd=np.inf,
   )
 
 
@@ -399,7 +399,7 @@ def default_models():
   """The method as published (coverage grid, roughness prior, term
   smoothing, four inserted slices), the draft method as a reference, and
   the comparators."""
-  from smileforge import G8
+  from ..grids import G8
 
   return [
     Smileforge("smileforge"),
@@ -413,7 +413,7 @@ def default_models():
 
 def legacy_models():
   """The first benchmark's smileforge rows and comparators."""
-  from smileforge import G5, G7, G8
+  from ..grids import G5, G7, G8
 
   return [
     legacy("smileforge-G8", G8),
@@ -431,7 +431,7 @@ def legacy_models():
 def refined_models():
   """The method without its inserted slices, and the draft method with
   certified time refinement."""
-  from smileforge import G8
+  from ..grids import G8
 
   return [
     Smileforge("smileforge-r0", refine=0),
@@ -442,7 +442,7 @@ def refined_models():
 
 def wide_models():
   """Wider knot range (diagnostic for far equity put wings)."""
-  from smileforge import W10
+  from ..grids import W10
 
   return [
     legacy("smileforge-W10", W10),
@@ -452,7 +452,7 @@ def wide_models():
 
 def slice_models():
   """Certified refinement with 1, 2 and 4 inserted slices per gap."""
-  from smileforge import G8, W10
+  from ..grids import G8, W10
 
   return [
     legacy(f"smileforge-{g}-smooth-r{n}", grid, term_sd=0.15, refine=n)
@@ -463,7 +463,7 @@ def slice_models():
 
 def tuning_models():
   """Equal budget: four configurations per family (defaults first)."""
-  from smileforge import G8, W10
+  from ..grids import G8, W10
 
   return [
     legacy("smileforge-G8", G8),

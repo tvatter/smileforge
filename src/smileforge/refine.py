@@ -24,13 +24,29 @@ class Refined:
   expiries: tuple  # the fitted expiries, unchanged
   # Gaps i, between expiries[i] and expiries[i+1], left on the plain blend.
   rejected: tuple
-  # The failed obligation of each rejected gap, aligned with `rejected`.
-  checks: tuple = ()
-  # Repair steps on each gap's inserted slices: 0 when they were not
-  # repaired (they passed the certificate, or the float constraints found
-  # nothing to change), 10 when the step budget ran out, -1 when the
-  # projection could not be solved.
-  repairs: tuple = ()
+  # The failed obligation of each rejected gap, aligned with `rejected`;
+  # "spacing" when the expiries are too close (a few ulps) for slices
+  # strictly between them.
+  checks: tuple
+  # Repair steps on the inserted slices of each gap, one entry per gap
+  # (none with one expiry): 0 when they were not repaired (no slices, they
+  # passed the certificate as interpolated, the gap is too short, or the
+  # float constraints found nothing to change), -1 when the projection
+  # could not be solved, and otherwise the steps taken, up to repair.STEPS
+  # (10), which is also the count when the budget ran out.
+  repairs: tuple
+
+
+def _count(slices):
+  """slices as an int, once checked to be a nonnegative whole number."""
+  if (
+    isinstance(slices, (bool, np.bool_))
+    or not np.isfinite(slices)
+    or slices < 0
+    or int(slices) != slices
+  ):
+    raise ValueError("slices must be a nonnegative integer")
+  return int(slices)
 
 
 def refine(surface, slices=4):
@@ -50,21 +66,23 @@ def refine(surface, slices=4):
   the fitted slices held fixed, in the same center-weighted norm of f, and
   certified again, also with their tails made linear in time again; a gap
   that still fails keeps the plain blend and is reported in `rejected`,
-  with the check that failed last. Slices at the fitted
+  with the check that failed last. So is a gap whose expiries are so close
+  (a few ulps) that the inserted times do not lie strictly between them in
+  strictly increasing order, with the check "spacing". Slices at the fitted
   expiries are unchanged.
   """
-  if slices < 0 or int(slices) != slices:
-    raise ValueError("slices must be a nonnegative integer")
+  slices = _count(slices)
   t, P, g = np.array(surface.times), np.array(surface.parameters), surface.grid
   if slices == 0 or len(t) < 2:
-    return Refined(surface, surface.times, ())
+    return Refined(surface, surface.times, (), (), (0,) * (len(t) - 1))
   B = basis(g)
 
   def at(z):
     return B.at(np.array([float(z)]))[0][0]
 
-  # Outward wing slopes of f in z, linear in the shape coefficients; in k they
-  # are these divided by a. Tail order needs them nondecreasing in time.
+  # Outward wing slopes of f in z, linear in the shape coefficients. The
+  # outward slopes of w(k) = a^2 f(k/a) in k are these multiplied by a; tail
+  # order needs those nondecreasing in time.
   G = np.array([at(g[0] - 1) - at(g[0]), at(g[-1] + 1) - at(g[-1])])
   z = np.linspace(g[0], g[-1], 81)
   omega = np.exp(-0.5 * (z / 1.5) ** 2) + 1e-3
@@ -130,6 +148,14 @@ def refine(surface, slices=4):
 
   gaps = range(len(t) - 1)
   candidates = [inserted(i) for i in gaps]
+  # Expiries a few ulps apart leave no room for slices: rounding can put
+  # the inserted times on an expiry or out of order. Such gaps keep the
+  # plain blend.
+  checks = {
+    i: "spacing"
+    for i in gaps
+    if not (np.diff(np.r_[t[i], candidates[i][0], t[i + 1]]) > 0).all()
+  }
 
   def build(ok):
     T, Q = [t[:1]], [P[:1]]
@@ -141,16 +167,28 @@ def refine(surface, slices=4):
       tuple(np.concatenate(T)), tuple(map(tuple, np.concatenate(Q))), g
     )
 
+  def result(ok, repairs):
+    rejected = tuple(sorted(checks))
+    return Refined(
+      build(ok),
+      surface.times,
+      rejected,
+      tuple(checks[i] for i in rejected),
+      tuple(repairs),
+    )
+
   try:
-    return Refined(build(set(gaps)), surface.times, (), (), (0,) * len(gaps))
+    return result(set(gaps) - set(checks), [0] * len(gaps))
   except Rejected:
     pass
   # Repair only the gaps whose interpolated slices fail: the float
   # constraints are stricter than the certificate (a margin, no
   # subdivision), and repairing slices that already pass would only move
   # them.
-  ok, checks, repairs = set(), {}, [0] * len(gaps)
+  ok, repairs = set(), [0] * len(gaps)
   for i in gaps:
+    if i in checks:
+      continue
     try:
       gap(i, candidates[i][1])
     except Rejected as e:
@@ -169,11 +207,4 @@ def refine(surface, slices=4):
       candidates[i] = (candidates[i][0], q)
       ok.add(i)
       break
-  rejected = tuple(sorted(checks))
-  return Refined(
-    build(ok),
-    surface.times,
-    rejected,
-    tuple(checks[i] for i in rejected),
-    tuple(repairs),
-  )
+  return result(ok, repairs)

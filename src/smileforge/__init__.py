@@ -1,11 +1,6 @@
 """Certified normalized-variance splines for European options."""
 
 from .exact import (
-  G5,
-  G7,
-  G8,
-  GRIDS,
-  W10,
   Inconclusive,
   Rejected,
   Violation,
@@ -17,11 +12,6 @@ from .refine import Refined, refine
 from .surface import Surface
 
 __all__ = [
-  "G5",
-  "G7",
-  "G8",
-  "GRIDS",
-  "W10",
   "Inconclusive",
   "Refined",
   "Rejected",

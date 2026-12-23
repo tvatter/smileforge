@@ -2,7 +2,9 @@
 
 import numpy as np
 
-from smileforge import G8, Surface, fit, parameter_names
+from smileforge import Surface, fit, parameter_names
+
+from .grids import G8
 
 
 def synthetic(kind="smooth", n=12, seed=17):

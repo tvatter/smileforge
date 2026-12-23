@@ -6,7 +6,7 @@ import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 
 from .exact import Rejected, validate_grid
-from .refine import Refined, refine
+from .refine import Refined, _count, refine
 from .repair import repair
 from .surface import Surface, basis
 
@@ -68,44 +68,69 @@ def project(times, parameters, grid, scale=None):
   return Surface(times, out, grid), it
 
 
+def _central(t, k, w):
+  """Central total variance, the ATM a^2, of each expiry.
+
+  t, k and w are the quotes' times, log-moneyness and total variances,
+  sorted by (t, k); the result follows np.unique(t). The variance at k = 0
+  is interpolated from each expiry's quotes. An expiry quoted on one side
+  of the forward only says little about its central variance: its rate
+  w/T is interpolated in time from the expiries quoted on both sides, flat
+  beyond them. With no such expiry, the nearest quote's variance is kept.
+  Both fit's start and coverage_grid use it."""
+  times, split = np.unique(t, return_index=True)
+  ends = list(zip(split, np.r_[split[1:], len(t)]))
+  central = np.array([np.interp(0.0, k[a:b], w[a:b]) for a, b in ends])
+  both = np.array([k[a] <= 0 <= k[b - 1] for a, b in ends])
+  if both.any():
+    rate = np.interp(times, times[both], central[both] / times[both])
+    central = np.where(both, central, times * rate)
+  return central
+
+
 RUNGS = (2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0)
 
 
-def coverage_grid(quotes, h=0.5, q=1.0):
+def coverage_grid(quotes, h=0.5):
   """Knot grid that covers the quoted moneyness.
 
   Knots at 0 and +-h, then doubling (2h, 4h, ...) out to an outer knot on
-  each side: the q-quantile over expiries (q = 1, the maximum, by default)
-  of each expiry's most extreme quoted z = k/a, rounded up to RUNGS. a is
-  the ATM total standard deviation interpolated from the quotes, as in
-  fit's start. Rows are [T, k, IV, error], as for fit.
+  each side: the most extreme quoted z = k/a over all expiries, rounded up
+  to the next of RUNGS. The outer knot is capped at the last rung, 32:
+  quotes beyond z = +-32 lie on the affine wing past it. a is each
+  expiry's ATM total standard deviation, estimated as fit's start does,
+  so that an expiry quoted on one side of the forward takes its level from
+  the others. Rows are [T, k, IV, ...], as for fit: finite, with T and IV
+  positive.
   """
   rows = np.asarray(quotes, float)
-  if rows.ndim != 2 or rows.shape[1] < 3 or not len(rows):
-    raise ValueError("Expected [T, k, IV, ...] rows")
-  if not (np.isfinite(h) and 0 < h < RUNGS[0] and 0 <= q <= 1):
-    raise ValueError(f"Expected 0 < h < {RUNGS[0]} and 0 <= q <= 1")
-  t, k, iv = rows[:, 0], rows[:, 1], rows[:, 2]
-  far = []
-  for T in np.unique(t):
-    m = t == T
-    o = np.argsort(k[m])
-    kk, ww = k[m][o], T * iv[m][o] ** 2
-    z = kk / np.sqrt(np.interp(0.0, kk, ww))
-    far.append((-z[0], z[-1]))
+  if (
+    rows.ndim != 2
+    or rows.shape[1] < 3
+    or not len(rows)
+    or not np.isfinite(rows).all()
+    or (rows[:, [0, 2]] <= 0).any()
+  ):
+    raise ValueError(
+      "Expected finite [T, k, IV, ...] rows with T and IV positive"
+    )
+  if not (np.isfinite(h) and 0 < h < RUNGS[0]):
+    raise ValueError(f"Expected 0 < h < {RUNGS[0]}")
+  t, k, iv = rows[np.lexsort((rows[:, 1], rows[:, 0]))][:, :3].T
+  _, idx = np.unique(t, return_inverse=True)
+  z = k / np.sqrt(_central(t, k, t * iv**2))[idx.reshape(-1)]
 
-  def side(extremes):
-    e = np.quantile(extremes, q)
-    edge = next((r for r in RUNGS if r >= e), RUNGS[-1])
+  def side(extreme):
+    edge = next((r for r in RUNGS if r >= extreme), RUNGS[-1])
     out, v = [h], 2 * h
     while v < edge:
       out.append(v)
       v *= 2
-    if edge > out[-1]:
-      out.append(edge)
+    # out[-1] < edge: h < RUNGS[0], and every later v appended was < edge.
+    out.append(edge)
     return out
 
-  put, call = side([p for p, _ in far]), side([c for _, c in far])
+  put, call = side(-z.min()), side(z.max())
   return validate_grid((*(-x for x in put[::-1]), 0.0, *call))
 
 
@@ -204,23 +229,26 @@ def fit(
 
   All vols are absolute decimals. grid defaults to the grid of a previous,
   start or prior_center Surface, so that a sequence of fits keeps one grid,
-  and otherwise to coverage_grid(quotes). The optional previous surface, with
-  identical expiries and grid, supplies the initial parameters and prior
-  center. To
-  separate the two effects pass start (numerical initialization only) or
-  prior_center (prior only) instead; each is a matched Surface or a
-  parameter array. The default for either is the data-based start:
-  interpolated central total variance and a flat shape. An expiry quoted on
-  one side of the forward only takes the central variance rate (w/T)
-  interpolated in time from the other expiries. prior_sd broadcasts
-  to (terms, knots) in [log(level), skew, curv, ...] coordinates; by default
-  0.15 on log(level) and 3 on the shape parameters. roughness_sd adds a
-  prior on the roughness of each shape, the integral of f''(z)^2 over the
-  knots divided by 2 roughness_sd^2. term_sd penalizes changes in shape
-  between adjacent expiries as a random walk in time: the scale between T_i
-  and T_(i+1) is term_sd * sqrt(T_(i+1) - T_i), so 0.35 per square-root
-  year is about 0.1 over a month. It broadcasts to (terms-1, knots-1). Set an
-  entry to +inf to allow an event discontinuity.
+  and otherwise to coverage_grid(quotes). The optional previous surface,
+  with identical expiries and grid, supplies the initial parameters and
+  prior center. To separate the two effects pass start (numerical
+  initialization only) or prior_center (prior only) instead; each is a
+  matched Surface or a parameter array. The default for either is the
+  data-based start: interpolated central total variance and a flat shape.
+  An expiry quoted on one side of the forward only takes the central
+  variance rate (w/T) interpolated in time from the expiries quoted on
+  both sides.
+
+  prior_sd broadcasts to (terms, knots) in [log(level), skew, curv, ...]
+  coordinates; by default 0.15 on log(level) and 3 on the shape
+  parameters. roughness_sd adds a prior on the roughness of each shape,
+  the integral of f''(z)^2 over the knots divided by 2 roughness_sd^2;
+  +inf turns it off. term_sd penalizes changes in shape between adjacent
+  expiries as a random walk in time: the scale between T_i and T_(i+1) is
+  term_sd * sqrt(T_(i+1) - T_i), so 0.35 per square-root year is about 0.1
+  over a month. It broadcasts to (terms-1, knots-1); +inf turns it off,
+  and an entry of +inf allows an event discontinuity in that gap.
+
   slices certified slices are inserted between adjacent expiries by
   `refine` (0 keeps the plain blend between fitted expiries); a warm start
   from a refined surface uses its rows at the expiries.
@@ -244,8 +272,7 @@ def fit(
     or max_steps < 1
   ):
     raise ValueError("Expected positive Huber threshold and step budget")
-  if slices < 0 or int(slices) != slices:
-    raise ValueError("slices must be a nonnegative integer")
+  slices = _count(slices)
   if grid is None:
     given = [
       s for s in (previous, start, prior_center) if isinstance(s, Surface)
@@ -261,16 +288,7 @@ def fit(
     raise ValueError("Pass previous, or start and prior_center, not both")
   if previous is None:
     x = np.zeros((n, m))
-    ends = list(zip(split, np.r_[split[1:], len(t)]))
-    central = np.array([np.interp(0.0, k[a:b], w[a:b]) for a, b in ends])
-    # An expiry quoted on one side of the forward only says little about
-    # its central variance: interpolate the variance rate w/T in time from
-    # the expiries quoted on both sides, flat beyond them.
-    both = np.array([k[a] <= 0 <= k[b - 1] for a, b in ends])
-    if both.any():
-      rate = np.interp(times, times[both], central[both] / times[both])
-      central = np.where(both, central, times * rate)
-    x[:, 0] = 0.5 * np.log(central)
+    x[:, 0] = 0.5 * np.log(_central(t, k, w))
     prior = (
       x.copy() if prior_center is None else _matched(prior_center, grid, times)
     )
@@ -285,13 +303,17 @@ def fit(
   if not np.isfinite(sd).all() or (sd <= 0).any():
     raise ValueError("Expected positive, finite prior scales")
   roughness_sd = np.asarray(roughness_sd, float)
-  if roughness_sd.ndim or not np.isfinite(roughness_sd) or roughness_sd <= 0:
-    raise ValueError("Expected a positive, finite roughness scale")
+  if roughness_sd.ndim or np.isnan(roughness_sd) or roughness_sd <= 0:
+    raise ValueError("Expected a positive roughness scale")
   rough = np.zeros((m, m))
-  rough[1:, 1:] = roughness(grid) / roughness_sd**2
-  ts = np.broadcast_to(np.asarray(term_sd, float), (max(n - 1, 0), m - 1))
-  if np.isnan(ts).any() or np.any(ts <= 0):
+  if np.isfinite(roughness_sd):  # +inf: no roughness prior
+    rough[1:, 1:] = roughness(grid) / roughness_sd**2
+  # Check term_sd before broadcasting: with one expiry it broadcasts to an
+  # empty array, on which any test passes.
+  ts = np.asarray(term_sd, float)
+  if np.isnan(ts).any() or (ts <= 0).any():
     raise ValueError("Expected positive term scales")
+  ts = np.broadcast_to(ts, (n - 1, m - 1))
   if n > 1:
     ts = ts * np.sqrt(np.diff(times))[:, None]
     wt = np.column_stack([np.zeros(n - 1), 1 / ts**2])
