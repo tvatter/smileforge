@@ -31,7 +31,7 @@ the paired weekly-block comparisons described in §2. Data snapshots are listed 
 
   | | all | strike blocks | wings | expiries |
   |---|---|---|---|---|
-  | SPX 2025 test (126 days) | −0.049 [−0.058, −0.042] | −0.0004 [−0.0008, −0.0002] | −0.274 [−0.339, −0.216] | −0.044 [−0.053, −0.035] |
+  | SPX 2025 test (126 days) | −0.049 [−0.058, −0.042] | −0.0004 [−0.0008, −0.0002] | −0.272 [−0.333, −0.215] | −0.044 [−0.053, −0.035] |
   | SPX 2025 development (41 days) | −0.072 [−0.089, −0.055] | −0.001 [−0.001, −0.001] | −0.485 [−0.640, −0.332] | −0.042 [−0.052, −0.033] |
   | crypto test (368 snapshots) | −1.249 [−1.319, −1.182] | −0.047 [−0.058, −0.037] | −0.082 [−0.109, −0.054] | −3.04 [−3.20, −2.87] |
   | crypto development (26 snapshots) | −1.676 [−1.852, −1.504] | −0.120 [−0.159, −0.078] | −0.218 [−0.384, −0.084] | −4.04 [−4.43, −3.65] |
@@ -53,10 +53,10 @@ the paired weekly-block comparisons described in §2. Data snapshots are listed 
   30–90 days on crypto (by 0.12 [0.00, 0.25]).
 - **Arbitrage.** No smileforge fit failed or was flagged by the independent audit: 704 audited
   surfaces (60 synthetic, 26 + 368 crypto, 121 + 126 SPX 2025, 3 SPX 2026), and every held-out
-  fit certified. CVI is flagged on 121 of 368 crypto test surfaces, on 125 of 126 SPX 2025 test
+  fit certified. CVI is flagged on 121 of 368 crypto test surfaces, on all 126 SPX 2025 test
   surfaces and on every SPX 2026 surface, by small margins (worst convexity residual 4×10⁻⁵ on
-  SPX 2025, against 0.029 under its previous rules); the spline on every audited surface but one
-  of the SPX 2025 test (582 of 583); SSVI on none.
+  SPX 2025, against 0.029 under its previous rules); the spline on every audited surface (583);
+  SSVI on none.
 - **Speed** (one core of an AMD Threadripper 2990WX, median fit from observations to a certified
   surface): 34 ms on crypto, 36 ms on synthetic markets, 331 ms on SPX 2025 chains of 52–56
   expiries and 838 ms on the SPX 2026 chain of 54, against 447 ms, 473 ms, 6.7 s and 7.0 s for CVI:
@@ -83,7 +83,7 @@ the paired weekly-block comparisons described in §2. Data snapshots are listed 
     against 28 with a missing call wing. Following its paper, CVI scores 34 and 32 there.
   - The unconstrained spline is the fastest fit on crypto and synthetic chains (4 and 6 ms; on
     SPX 2025 chains it takes 542 ms, against 331 for smileforge) and is ahead for 30–90 days on
-    crypto, but it violates static arbitrage on every audited surface but one and prices 93% of
+    crypto, but it violates static arbitrage on every audited surface and prices 93% of
     the crypto and 97% of the SPX 2025 test targets.
 
 ## 1. What was compared
@@ -261,7 +261,8 @@ each, timings in separate single-core runs):
 - CVI as in its paper (§8c): the knot placements on the development sets
   `20261223-083038-cvip-dev-5a9e`; the chosen one on the test sets, synthetic markets and SPX
   2026, run once, with the calendar check, the controls and its timings:
-  `20261223-095909-cvip-test-696c`.
+  `20261223-095909-cvip-test-696c`; where its audit flags sit, its wings and 50 passes (§8c):
+  `20261223-113949-cvi-diag-d9cc`.
 
 The tables pool all held-out targets; the paired differences average per snapshot first, so the
 two differ slightly.
@@ -295,17 +296,18 @@ days, scored before §8c) CVI had 0.63 inside, 1.23 mean distance (0.85 / 2.82 /
 and 6.5 bp on the 99.97% it priced.
 
 Per-snapshot mean distance in half-spreads, averaged over snapshots, by held-out design and by
-time to expiry; CVI minus smileforge with 95% weekly-block intervals; share inside the spread,
-pooled over all targets. The note's tables use these per-snapshot means:
+time to expiry, each model over the targets it prices (all but 4 for smileforge and 21 for CVI);
+CVI minus smileforge on the targets both price, with 95% weekly-block intervals; share inside the
+spread, pooled over all targets. The note's tables use these per-snapshot means:
 
 | | smileforge | CVI | CVI − smileforge | inside, smileforge / CVI |
 |:--|--:|--:|--:|--:|
 | all | 0.188 | 0.237 | +0.049 [+0.042, +0.058] | 86.5% / 83.2% |
 | strike blocks | 0.001 | 0.001 | +0.0004 [+0.0002, +0.0008] | 99.7% / 99.6% |
-| wings | 0.289 | 0.563 | +0.274 [+0.216, +0.339] | 73.7% / 56.3% |
+| wings | 0.288 | 0.560 | +0.272 [+0.215, +0.333] | 73.8% / 56.3% |
 | expiries | 0.354 | 0.397 | +0.044 [+0.035, +0.053] | 76.2% / 73.2% |
-| < 7 days | 0.673 | 0.761 | +0.088 [+0.064, +0.115] | |
-| 7–30 days | 0.326 | 0.342 | +0.016 [+0.012, +0.021] | |
+| < 7 days | 0.672 | 0.761 | +0.089 [+0.064, +0.116] | |
+| 7–30 days | 0.326 | 0.342 | +0.016 [+0.012, +0.022] | |
 | 30–90 days | 0.152 | 0.184 | +0.033 [+0.020, +0.045] | |
 | 90 days–1 year | 0.075 | 0.149 | +0.074 [+0.061, +0.088] | |
 | > 1 year | 0.027 | 0.144 | +0.116 [+0.105, +0.128] | |
@@ -342,15 +344,17 @@ blocks and 0.52 on wings of the same class.
 - **Certification.** All 1,638 smileforge fits certified (126 full fits and 1,512 held-out
   fits). CVI failed none; every solve was optimal. 300 of its 1,638 fits met the solver's 10⁻⁶
   convergence test within 2–4 passes, 187 at the fifth, and 1,151 stopped at the 5-pass cap. It
-  is flagged by the audit on 125 of 126 full surfaces: calendar order on 125, by at most
-  8.5×10⁻⁵, and convexity on 84, at a median 6 of about 87,000 checks, by at most 4×10⁻⁵. Under
-  its previous rules convexity failed on 125, at a median 720 checks (0.8%) by up to 0.029, with
-  a largest negative mass of 2.6% (2.9% at worst). smileforge's worst audit residual is 5×10⁻¹³.
-  No SSVI or spline fit failed. No SSVI surface is flagged (worst residual 5×10⁻¹¹, on calendar
-  order). The spline is flagged on 125 of 126 full surfaces, on slope, convexity and calendar
-  order each: convexity on the median surface at 4,558 of about 87,000 checks (5.2%), with a
-  largest negative mass of 12% (405% at worst), slopes outside [−1, 0] by up to 3.0 and calendar
-  order by up to 0.022.
+  is flagged by the audit on all 126 full surfaces (the stored run audited 125 of them, see †
+  under the reliability table): calendar order on 126, at a median 788 of about 86,500 checks
+  (0.9%) by at most 8.5×10⁻⁵, and convexity on 85, at a median 6 of about 87,000 checks, by at
+  most 4×10⁻⁵. At a tolerance of 10⁻⁶ instead of 10⁻¹⁰, 83 surfaces still fail; at 10⁻⁵, 17; at
+  10⁻⁴, none. Under its previous rules convexity failed on the 125 surfaces audited, at a median
+  720 checks (0.8%) by up to 0.029, with a largest negative mass of 2.6% (2.9% at worst).
+  smileforge's worst audit residual is 5×10⁻¹³. No SSVI or spline fit failed. No SSVI surface is
+  flagged (worst residual 5×10⁻¹¹, on calendar order). The spline is flagged on all 126 full
+  surfaces, on slope, convexity and calendar order each: convexity on the median surface at
+  about 4,570 of about 87,000 checks (5.2%), with a largest negative mass of 12% (405% at
+  worst), slopes outside [−1, 0] by up to 3.0 and calendar order by up to 0.056.
 - **Inserted slices.** On the full fits, 716 of about 6,800 gaps needed a repaired slice and 115
   (1.7%) kept none; 39% of the days have at least one such gap. Those gaps fail on calendar order,
   a few on butterfly.
@@ -458,17 +462,28 @@ slope, convexity or calendar on the common grid, tolerance 10⁻¹⁰; fits / fa
 | | synthetic | crypto test | SPX 2025 test | SPX 2026 | worst audit violation (crypto test) |
 |---|---|---|---|---|---|
 | smileforge, smileforge-r0 | 780 / 0 / 0 of 60 | 4784 / 0 / 0 of 368 | 1638 / 0 / 0 of 126 | 39 / 0 / 0 of 3 | 5×10⁻¹³ (rounding) |
-| CVI | 780 / 0 / 12 of 60 | 4784 / 0 / 121 of 368 | 1638 / 0 / 125 of 126 | 39 / 1 / 3 of 3 | convexity 9×10⁻⁶, calendar 8×10⁻⁶ |
-| CVI, previous rules | 780 / 3 / 45 of 60 | 4784 / 0 / 368 of 368 | 1638 / 1 / 125 of 126 | 39 / 0 / 3 of 3 | convexity 0.013 |
+| CVI | 780 / 0 / 12 of 60 | 4784 / 0 / 121 of 368 | 1638 / 0 / 126 of 126† | 39 / 1 / 3 of 3 | convexity 9×10⁻⁶, calendar 8×10⁻⁶ |
+| CVI, previous rules | 780 / 3 / 45 of 60 | 4784 / 0 / 368 of 368 | 1638 / 1 / 125 of 125† | 39 / 0 / 3 of 3 | convexity 0.013 |
 | SVI | 780 / 0 / 41 of 60 | 4784 / 0 / 362 of 368 | – | 39 / 0 / 3 of 3 | convexity 1.1, calendar 0.95 |
-| SSVI | 780 / 0 / 0 of 60 | 4784 / 0 / 0 of 368 | 1638 / 0 / 0 of 126 | 39 / 0 / 0 of 3 | rounding |
-| Spline | 780 / 0 / 60 of 60 | 4784 / 0 / 368 of 368 | 1638 / 0 / 125 of 126 | 39 / 0 / 3 of 3 | convexity 8.0 |
+| SSVI | 780 / 0 / 0 of 60 | 4784 / 0 / 0 of 368 | 1638 / 0 / 0 of 126† | 39 / 0 / 0 of 3 | rounding |
+| Spline | 780 / 0 / 60 of 60 | 4784 / 0 / 368 of 368 | 1638 / 0 / 126 of 126† | 39 / 0 / 3 of 3 | convexity 8.0 |
+
+†The runs audited 125 of the comparators' 126 SPX 2025 test surfaces. On 17 December two
+expiries have fewer than five training quotes; CVI, SSVI and the spline skip them, and the audit,
+whose grid then took the ATM vols of every expiry, failed on their surfaces, which were recorded
+without an audit. The grid now takes the ATM vols of the fitted expiries (`pillar_sigma`), and
+that surface was audited again for CVI as in its paper (flagged: convexity at 49 checks by up to
+6×10⁻⁷, calendar order at 1,240 by up to 9×10⁻⁶; rx `20261223-113949-cvi-diag-d9cc`), SSVI (not
+flagged) and the spline (flagged on slope, convexity and calendar order, by up to 1.6, 0.62 and
+0.056), the last two in a one-day run of the full fit on the hub, in the locked environment. CVI
+under its previous rules was not audited again on that day.
 
 Further reliability notes:
 - On the development dates, too, no smileforge fit failed or was flagged (338 crypto fits, 26
   audited; 1,573 SPX 2025 fits, 121 audited); CVI was flagged on 8 of 26 crypto surfaces (all 26
-  under its previous rules) and on 32 of the 41 SPX 2025 surfaces it was run on, and SVI on 24
-  crypto surfaces.
+  under its previous rules) and on all 32 of its SPX 2025 development surfaces that were audited
+  (of 41: the audit failed on the other 9, see † above; they were not audited again), and SVI on
+  24 crypto surfaces.
 - CVI stopped at its 5-pass cap without meeting its 10⁻⁶ convergence test on 3,794 of 4,784
   crypto test fits, 33 of 38 SPX 2026 fits and 18 of 780 synthetic fits (4,696, 39 and 264 under
   its previous rules); every solve it finished was optimal. The paper's examples stop after the
@@ -758,6 +773,37 @@ Audit flags shrink in size everywhere (worst convexity residual 4×10⁻⁵ agai
 against 45). Single-core fits are slightly faster than before (447 against 537 ms on crypto,
 6.7 against 8.9 s on SPX 2025; see Speed).
 
+**Where the audit flags sit** (rx `20261223-113949-cvi-diag-d9cc`: the full fit of every SPX
+2025 and BTC test day and of every synthetic market refitted, every violation located, and the
+audit fixed as in † of §6, so that all 126 SPX surfaces are audited):
+
+- **Between the check points, inside the knots.** The solver's check points are evenly spaced
+  in z between the edge knots: on the median SPX surface, whose knots span z ∈ [−24, 4.7], the 50
+  butterfly points are 0.57 apart and the 20 calendar points 1.5 apart (0.24 and 0.65 on BTC,
+  knots over [−6.6, 5.6]). At the expiries, every convexity violation lies inside the knots
+  (2,199 grid points on 85 SPX surfaces, 164 on 33 BTC surfaces, 20 on 4 synthetic ones),
+  between two check points and away from the money: |z| ≥ 2.4 on SPX (median 3.8, 99% on the
+  call side) and |z| ≥ 3.9 on BTC (median 6.4, 87% on the put side); 85% and 73% of them are at
+  strikes beyond the quotes of their own expiry, which the knots cover because they span the
+  quotes of all expiries. The largest calendar violation of a surface lies inside the knots of
+  both expiries on 124 of 126 SPX surfaces and on 50 of the 73 flagged BTC ones, and beyond the
+  edge knot of the shorter expiry on the others.
+- **Beyond the edge knots.** No convexity check fails there, although more than half of the
+  audit grid lies beyond the knots on the median surface. The variance is affine in k there,
+  so the certificate's wing conditions (obligation 3 in [`certificate.md`](certificate.md)) apply
+  exactly: on all 17,466 wings of the two test sets the slope is below 2 and q₁ ≥ 0, so a wing
+  is sound if and only if q₀ ≥ 0, the density condition at the edge knot, which CVI imposes in
+  linearized form. It holds on every BTC wing
+  (g ≥ −2×10⁻¹² at the knot) and fails on 169 of 13,914 SPX wings (1.2%), all on the call side
+  and all on the 92 surfaces whose passes had not converged, by at most 1.4×10⁻⁴ in g: the
+  density is negative over at most 0.002 in z beyond the knot, with a mass of at most 3×10⁻¹⁰,
+  below what the audit resolves.
+- **More passes.** With a cap of 50 passes instead of 5, on every BTC test day and every sixth
+  SPX test day (21): 145 of 184 BTC fits and all 21 SPX fits meet the convergence test (median
+  7 and 6 passes, at most 27 on SPX); the same 93 BTC surfaces and all 21 SPX surfaces are
+  flagged, with the same worst residuals; the edge-knot defects of the SPX wings vanish
+  (g ≥ −4×10⁻¹³; 16 wings on 7 of these surfaces had them with 5 passes).
+
 ## 8. Recommendation and the cost of the certificate
 
 - Use `fit`'s defaults: the coverage grid, the roughness prior, gap-scaled term smoothing and four
@@ -775,8 +821,8 @@ against 45). Single-core fits are slightly faster than before (447 against 537 m
   refinement recovers most of that.
 - What the certificate buys is a guarantee no comparator offers here:
   - CVI's finite-grid constraints left small violations (convexity or calendar order, at most
-    9×10⁻⁶ on crypto and 9×10⁻⁵ on SPX 2025) on 121 of 368 crypto test surfaces and on 125 of
-    126 SPX 2025 test surfaces;
+    9×10⁻⁶ on crypto and 9×10⁻⁵ on SPX 2025) on 121 of 368 crypto test surfaces and on all 126
+    SPX 2025 test surfaces;
   - the spline and SVI violate static arbitrage on nearly every fit.
 - Open: expiries under a week, the default's weakest SPX class (0.67 half-spreads, still ahead of
   CVI's 0.76), and the SPX 2026 fit time (838 ms, of which 466 ms without inserted slices).
@@ -804,8 +850,8 @@ against 45). Single-core fits are slightly faster than before (447 against 537 m
   paper's 0.05 (under the previous rules, λ ∈ {0.01, 0.05, 0.2} and 12 or 20 knots changed results
   by ≤ 0.03 half-spreads in the first benchmark). The discretized constraints are the
   implementation's (50 butterfly points, 20 calendar points, evenly in z between the edge
-  knots), denser than the paper's 20 strikes but coarse near the money when the knots span
-  z ∈ [−36, 6], which may explain most of its remaining audit flags.
+  knots), denser than the paper's 20 strikes but sparse when the knots span z ∈ [−36, 6]; its
+  remaining audit flags lie between these points (§8c).
 
 ## Reproduce
 
