@@ -73,57 +73,81 @@ It enforces nothing between those strikes and, beyond the outermost, only
 conditions on the wing slopes. Violations survive: on the CVI surfaces
 that we audit, small ones between the checked strikes.
 
-We propose a parametrization of the surface and a method to fit it. An
-\emph{LSCW slice} writes the total variance at one expiry as a level times
-a dimensionless shape, a natural cubic spline in normalized moneyness with
-affine wings, in which each group of parameters has one role: the level,
-the skew and the curvature at the money, and the slopes of the wings. The
-\emph{LSCW surface} consists of the slices fitted at the quoted expiries
-and of a few slices inserted between them, joined in time by blending
-calls. The key fact is that, in this parametrization, the absence of
-static arbitrage at every strike and every time up to the last expiry is
-equivalent to finitely many polynomial sign conditions: for every slice,
-on a cubic and a polynomial of degree ten on each knot cell, and on the
-slope of each wing and a quadratic along it; for every two consecutive
-slices, on cubics and on the order of their wing slopes. The method builds
-on this fact in three steps. A fast robust fit ignores the conditions. A
-repair then enforces sufficient forms of them through small quadratic
-programs. The \emph{certificate}, an exact check in rational arithmetic,
-finally proves them for the numbers actually stored, or rejects the
-surface. The certificate is the last line of defense, not the headline:
-the fit and the repair do the work, and the certificate makes the
-guarantee independent of rounding, of a repair that has not converged and
-of the fitting code.
+Yet for slices of the form that CVI uses, the conditions need not be
+sampled. In a \emph{spline slice}, the total variance at one expiry is
+$w(k)=a^2f(k/a)$, with a level $a$ and a dimensionless shape $f$: a cubic
+spline of class $C^1$ in the normalized moneyness $k/a$, continued along
+its tangents beyond its end knots, in the two wings. For a surface made of
+spline slices on shared knots, whatever the basis of the splines, and
+joined in time by blending calls, the absence of static arbitrage at every
+strike and every time up to the last expiry is equivalent to finitely many
+polynomial sign conditions: for every slice, on a cubic and a polynomial
+of degree ten on each knot cell, and on the slope of each wing and a
+quadratic along it; for every two consecutive slices, on cubics and on the
+order of their wing slopes. Three steps build on this fact and take the
+slices as they are fitted, by any method. \emph{Insert} places a few
+slices between consecutive expiries, built from their neighbors, so that
+calls are blended across short gaps only. \emph{Repair} enforces
+sufficient forms of the conditions on the parameters, through small
+quadratic programs that move them the least in a metric taken from the
+fit. \emph{Certify}, an exact check in rational arithmetic, proves the
+conditions for the numbers actually stored, or rejects the surface. Fitted
+slices are repaired, then certified; inserted slices are certified as
+built, and repaired only where they fail. The certificate is the last line
+of defense, not the headline: the fit and the repair do the work, and the
+certificate makes the guarantee independent of rounding, of a repair that
+has not converged and of the fitting code.
 
+The three steps apply to existing models whose slices are spline slices,
+CVI among them. We also propose a model built for them. An \emph{LSCW
+slice} is a spline slice whose shape is a natural cubic spline, equal to
+one at the money, in which each group of parameters has one role: the
+level, the skew and the curvature at the money, and the slopes toward each
+wing. Its fit is robust and ignores the conditions, at a cost linear in
+the number of expiries, and the Hessian of its objective is the metric of
+the repair. The \emph{LSCW surface} consists of the repaired slices at the
+quoted expiries and of the inserted slices, certified together.
+
+% TODO CVI arms: add the two arms to this comparison once they are in the
+% evidence: CVI followed by the three steps, and CVI with our Bernstein,
+% wing and calendar rows in its quadratic program.
 We compare the LSCW surface with CVI set up as its paper prescribes and
 with SSVI, on quotes held out of each fit: six months of daily SPX chains,
 a test set fixed before any result; six months of daily BTC chains; and
 synthetic markets with a known truth (\cref{tab:results}).
+% TODO numbers: 86.5, 83.2, 0.188, 0.237 (SPX test, LSCW against CVI).
 On the SPX test, the LSCW surface prices 86.5\% of the held-out quotes
 inside the bid-ask spread, against 83.2\% for CVI, at a mean distance
 outside the spread of 0.188 half-spreads, against 0.237: the two are
 close, and the LSCW surface is ahead in every design and maturity class.
+% TODO numbers: 70.7, 56.0, 0.426, 1.828 (BTC test, LSCW against CVI).
 On the BTC test, the gap is wide: 70.7\% against 56.0\%, and 0.426 against
 1.828.
+% TODO CVI arms: one sentence on what the two arms show, against CVI as
+% fitted and against LSCW: accuracy, share certified, audit and time; and
+% so how much of each gap the three steps close and how much LSCW does.
+% TODO numbers: 13.2, 29.6 (SSVI, share inside the spread).
 SSVI is further from the quotes than the LSCW surface, on both markets and
 in every design: it prices 13.2\% of the held-out SPX quotes inside the
 spread, and 29.6\% of the BTC ones.
+% TODO numbers: 33, 334, 14, 20 (time to a certified surface, and ratios).
 From the quotes to a certified surface, the method takes 33\,ms on a BTC
 chain and 334\,ms on an SPX chain of more than fifty expiries, 14 and 20
 times faster than CVI (\cref{tab:time}).
+% TODO numbers: "every" and "none" (certified fits, audit flags).
 Every LSCW surface is certified, and an independent audit on a fine grid
 of strikes flags none.
 
 The contributions are:
 \begin{enumerate}
-  \item the LSCW parametrization: parameters that are read off the smile,
-    shapes flexible enough for events, and affine wings compatible with
-    the bound of \citet{lee2004moment};
-  \item the reduction of the absence of static arbitrage on the whole
-    surface, inserted slices and blend included, to finitely many sign
-    tests (\cref{prop:slice,prop:surface});
-  \item the method (fit, repair, certify) and an out-of-sample protocol
-    for the evidence, on SPX and BTC options.
+  \item insert, repair and certify, for any surface of spline slices and
+    so for existing models such as CVI: the reduction of the absence of
+    static arbitrage, inserted slices and blend of calls included, to
+    finitely many sign tests (\cref{prop:slice,prop:surface}); a repair
+    onto sufficient forms of these tests; and an exact certificate;
+  \item LSCW, a parametrization and a robust fit that make the three
+    steps fast: parameters that are read off the smile, shapes flexible
+    enough for events, and a fit that leaves the conditions to the repair.
 \end{enumerate}
 
 \paragraph{Related work} In price space, the conditions are linear in the
@@ -138,11 +162,8 @@ nonnegative everywhere. In implied variance, the conditions are nonlinear.
 They are analytic for the parametric families: sufficient for SSVI
 \citep{gatheral2014arbitrage}, necessary and sufficient for a raw SVI
 slice \citep{martini2022no}. WSVI \citep{clevenger2026wsvi} factors total
-variance into a level and a dimensionless shape, as an LSCW slice does. An
-LSCW slice follows CVI \citep{deschatres2026convex} in its form, a cubic
-spline in normalized moneyness with affine wings; the conditions, which
-CVI linearizes at a finite set of strikes, are here reduced to sign tests
-on whole cells and wings. These tests use Bernstein coefficients, which
+variance into a level and a dimensionless shape, as a spline slice does.
+Our sign tests, on whole cells and wings, use Bernstein coefficients, which
 bound a polynomial on an interval and converge under subdivision
 \citep{lane1981bounds,garloff1993bernstein,farouki2012bernstein}, in the
 propose-then-verify pattern of verified computation
@@ -155,9 +176,9 @@ implied variance.
 
 \paragraph{Outline} The next two sections define spline slices, of which
 LSCW and CVI slices are instances, and characterize those that are free of
-butterfly arbitrage. The following two assemble the surface and describe
-the repair and the certificate, for any family of spline slices. The last
-ones define LSCW slices and their fit, and report the evidence.
+butterfly arbitrage. Two more assemble the surface and describe the repair
+and the certificate, for any family of spline slices. The last two define
+LSCW slices and their fit, and report the evidence.
 
 \paragraph{Notation and setting} We price European options under
 deterministic discounting $D_T$, proportional carry and a positive forward
@@ -402,10 +423,8 @@ $s_{\pm,i,\ell}=(1-u_\ell)\,s_{\pm,i}+u_\ell\,s_{\pm,i+1}$. Without it,
 $s_{\pm,i,\ell}$ is the product of the level $a_{i,\ell}$ and the outward
 slope of the shape, both monotone in $u_\ell$, and can rise and then fall
 within a gap when they move in opposite directions. The slopes stay linear
-in time in every gap whose inserted slices certify as built; in a gap that
-needs a repair (see \nameref{sec:repair}), the repaired slices are kept as
-they are if they certify, and their slopes are made linear again only if
-they do not.
+in time in every gap whose inserted slices certify as built; the other
+gaps are repaired (see \nameref{sec:repair}).
 
 Ordered in time, the observed and inserted slices form one sequence, which
 the spline surface interpolates in time. We distinguish two cases. For
@@ -527,12 +546,10 @@ share their end points, so (iii) holds up to the last expiry.
 
 \section{Repair and Certify} \label{sec:repair}
 
-The method has three steps: a fit to the quotes, a repair onto sufficient
-forms of the conditions, and the certificate. The inserted slices are then
-built from the observed slices and certified, after a repair where they
-fail. Only the fit depends on the family: the other steps apply to the
-slices of any family, however fitted, and take from the fit a metric
-besides the slices. This section describes them; the LSCW fit is in
+The observed slices come from a fit to the quotes, which alone depends on
+the family: the repair and the certificate apply to the slices of any
+family, observed or inserted, however fitted, and take from the fit a
+metric besides the slices. This section describes them; the LSCW fit is in
 \nameref{sec:lscw}. Here $i=1,\dots,N$ indexes the observed expiries only.
 
 \paragraph{Repair} Let $\bpsi_i:=(\log a_i,\bbeta_i)$ be the parameters of
@@ -566,9 +583,11 @@ in floating point:
   \item the Bernstein coefficients of $Q$ on each cell, recovered from its
     values at eleven Chebyshev--Lobatto nodes;
   \item in each wing, $s_\pm$, $2-s_\pm$ and $Q_1$ of \eqref{eq:wing}:
-    with $Q_0\ge0$, they imply the conditions of \cref{lem:wing}. Where
-    $f''$ vanishes at the end knot, $Q_0$ is the value of $Q$ there, a
-    coefficient of the previous item; elsewhere, it is one more row;
+    with $v>0$ from the first item and $Q_0\ge0$, they imply the
+    conditions of \cref{lem:wing}. At an end knot where the second
+    derivative of every basis function vanishes, as in a natural spline,
+    $Q_0$ is the value of $Q$ there, a coefficient of the previous item;
+    at any other end knot, $Q_0$ is one more row;
   \item for consecutive slices, the Bernstein coefficients of $\Delta$ on
     the merged partition, each cell split once, with the motion of the
     breakpoints $az_j$ and $a^+z_j$ included in the gradient, and
@@ -582,11 +601,11 @@ unlike the repair of arbitrage in traded prices of \citet*{cohen2020detecting}.
 
 Inserted slices that fail are repaired the same way, with the observed
 slices held fixed, in the norm of $\bdelta$ plus a heavy weight on $\log a$,
-so that the level barely moves. Two candidates are then certified in
-turn: the repaired slices as they are, and the same slices with their wing
-slopes made linear in time again by the correction $\bdelta$; the first that
-certifies is kept, and both are needed in practice. A gap where neither
-certifies keeps no inserted slice.
+so that the level barely moves; a level that is data is held. Two
+candidates are then certified in turn: the repaired slices as they are,
+and the same slices with their wing slopes made linear in time again by
+the correction $\bdelta$; the first that certifies is kept, and both are
+needed in practice. A gap where neither certifies keeps no inserted slice.
 
 \paragraph{Certify} The certificate proves the conditions of
 \cref{prop:surface} for the spline that the stored numbers define, not for
@@ -596,37 +615,40 @@ complete: a rejection is not a proof of arbitrage. It runs the tests of
 \begin{itemize}
   \item \emph{Exact arithmetic.} Every binary64 number is a dyadic
     rational, and the cubic coefficients of each basis function on each
-    cell are computed once over the rationals.
+    cell are computed once over the rationals, then checked to join with
+    class $C^1$ at the knots, as \cref{prop:slice} requires.
     After clearing denominators, the coefficients of $f$, $Q$, $\Delta$
     and the wing quadratics are integers times known positive factors, and
     every test runs in arbitrary-precision integers.
   \item \emph{Subdivision.} Where a Bernstein test is not decided, the
     interval is halved by de Casteljau's algorithm, with child coefficients
     scaled by $2^d$ to stay integer; the bounds converge to the range of the
-    polynomial \citep{lane1981bounds,garloff1986convergent}.
+    polynomial \citep{lane1981bounds,garloff1986convergent}. The wing test
+    of \cref{lem:wing} needs none: the signs of $m$, $Q_2$, $Q_0$, $Q_1$
+    and, if $Q_1<0$, of $4Q_2Q_0-Q_1^2$ decide it. The sign of $Q_0$ is
+    tested whether or not the end cell implies it.
   \item \emph{Outcomes.} A test ends in a \emph{proof}; a
     \emph{violation}; or, after nine levels of subdivision, an
     \emph{inconclusive} test, as at a tangency, where the density touches
     zero. A violation on a cell comes with an exact witness strike, where an
-    end coefficient, a value of the polynomial, is negative; reversed tail
-    slopes are reported at $k=\pm\infty$. A breached Lee bound, a negative
-    outward slope or a failing wing quadratic is reported at the end knot,
-    where the conditions still hold, so that strike is not a witness. Both
-    violations and inconclusive tests are rejections, and there is no
-    fallback to an uncertified or stale surface.
+    end coefficient, a value of the polynomial, is negative; wing slopes
+    out of order are reported at $k=\pm\infty$. A failing wing is reported
+    at its end knot: the conditions fail at or beyond it, so that strike
+    need not be a witness. Both violations and inconclusive tests are
+    rejections, and there is no fallback to an uncertified or stale
+    surface.
 \end{itemize}
 
-\paragraph{Implementation constants} In the repair, the rows of $Q$ and
-$Q_1$ are divided
-by $16$, the rows $s_\pm$ by $a$, calendar rows by $(a^+)^2$ and
-slope-order rows by $a^+$. On rows so scaled, the entry threshold is
-$2\times10^{-7}$ and the margin $\eta=8\times10^{-7}$; when a slope-order
-row is below the threshold, all those of its side enter. Every row is
-then divided by its norm in the metric $M^{-1}$; the Gram matrix gets a
-ridge of $10^{-8}$, and at most twice as many rows as parameters, the most
-violated, enter a step. Each step is damped so that $\log a$ moves by at
-most $0.2$ and each shape parameter by at most $0.7$, for at most ten
-steps. The norm of $\bdelta$ sums over 81 points, with
+\paragraph{Implementation constants} In the repair, the rows of $Q$, $Q_0$
+and $Q_1$ are divided by $16$, the rows $s_\pm$ by $a$, calendar rows by
+$(a^+)^2$ and slope-order rows by $a^+$. On rows so scaled, the entry
+threshold is $2\times10^{-7}$ and the margin $\eta=8\times10^{-7}$; when a
+slope-order row is below the threshold, all those of its side enter. Every
+row is then divided by its norm in the metric $M^{-1}$; the Gram matrix
+gets a ridge of $10^{-8}$, and at most twice as many rows as parameters,
+the most violated, enter a step. Each step is damped so that $\log a$
+moves by at most $0.2$ and each shape parameter by at most $0.7$, for at
+most ten steps. The norm of $\bdelta$ sums over 81 points, with
 $\omega(z)=e^{-z^2/4.5}+10^{-3}$ and a ridge of $10^{-10}$; repairing
 inserted slices, the weight on $\log a$ is $400\sum_z\omega(z)$.
 
@@ -677,15 +699,15 @@ the parameters are read off the knot values of $f$:
     $1\le r<n_-$ for puts ($-$) and $1\le r<n_+$ for calls ($+$), with
     $\varphi^\pm_r$ a ramp, $0$ up to $z_{\pm r}$, the cell width beyond.
 \end{itemize}
-Each basis function vanishes at zero, so $f(0)=1$; \cref{fig:basis} draws
-them on an illustrative grid. Skew and curvature are
+\Cref{fig:basis} draws them on an illustrative grid. Skew and curvature are
 the mean and the scaled difference of the slopes of the two cells next to
 the money; each wing parameter is the outward secant slope of one cell
 beyond $z_{\pm1}$, inside the end knots. On the wing parameters and their
 basis functions, the superscript denotes a side; elsewhere, $+$ marks the
 later of two consecutive slices.
 Together with $a$, these $n$ shape parameters, one per knot other
-than zero, fully characterize the slice. Where the kind does not matter, we
+than zero, fully characterize the slice, whose shape is the natural spline
+through its knot values. Where the kind does not matter, we
 write them $\beta_1,\dots,\beta_n$, with basis functions
 $\varphi_1,\dots,\varphi_n$, as in \eqref{eq:family} with $\varphi_0=1$
 and $\bbeta=(\beta_1,\dots,\beta_n)$. We call \eqref{eq:slice} with the shape
@@ -693,10 +715,6 @@ and $\bbeta=(\beta_1,\dots,\beta_n)$. We call \eqref{eq:slice} with the shape
 curvature and wings. These are the parameters of each slice, not the level,
 skew and curvature principal components of the daily moves of a surface
 \citep{cont2002dynamics}.
-
-Natural splines on a fixed grid, continued along their tangents, form a
-vector space, so $f$ is itself one such spline, the one through its knot
-values, of class $C^2$ on the whole line.
 
 By default, the grid is built from the quotes: knots at $0$ and $\pm h$,
 $h=0.5$, then doubling, $\pm2h,\pm4h,\dots$, out to an end knot on each
@@ -1058,14 +1076,19 @@ hold, to within $10^{-11}$, on every wing of a fit whose passes have converged.
 
 A flexible implied volatility surface can be fitted in a fraction of a
 second and be free of static arbitrage at every strike, rather than on a
-grid. The ingredients are the LSCW slice, a natural spline in normalized
-moneyness with affine wings; an exact reduction of the butterfly and
-calendar conditions to polynomial signs on whole cells and wings; a fast
-fit and a repair that enforces sufficient forms of these signs in floating
+grid. Four ingredients hold for any spline slice, a cubic spline in
+normalized moneyness with affine wings: an exact reduction of the
+butterfly and calendar conditions to polynomial signs on whole cells and
+wings; a repair that enforces sufficient forms of these signs in floating
 point; a Bernstein certificate in integer arithmetic that proves them for
-the stored numbers, or rejects the surface, at a cost under a millisecond
-per slice; and an interpolation in time, through inserted slices certified
-like observed slices, that inherits the guarantee.
+the stored numbers, or rejects the surface; and an interpolation in time,
+through inserted slices certified like observed slices, that inherits the
+guarantee.
+% TODO CVI arms: one sentence on what these four bring to CVI.
+% TODO numbers: "under a millisecond per slice" (0.48 to 0.75 ms, Speed).
+The LSCW slice, a natural spline with a fast fit that ignores the
+conditions, completes them into a method, certified at a cost under a
+millisecond per slice.
 
 The guarantee has a stated scope: deterministic rates, proportional carry,
 maturities up to the last expiry, and the spline defined by the stored
