@@ -134,7 +134,7 @@ def main(argv=None):
   r.add_argument("--limit", type=int)
   t = sub.add_parser("timing")
   t.add_argument("--reps", type=int, default=15)
-  t.add_argument("--models", default="default")
+  t.add_argument("--models", help="default: timing.ARMS")
   t.add_argument("--tag", default="timing")
   p = sub.add_parser("report")
   p.add_argument("datasets", nargs="*", default=None)
@@ -189,7 +189,8 @@ def main(argv=None):
     from .models import build_models
     from .timing import main as timing
 
-    timing(out, a.reps, tag=a.tag, models=build_models(a.models))
+    models = build_models(a.models) if a.models else None
+    timing(out, a.reps, tag=a.tag, models=models)
   elif a.cmd == "report":
     from .report import main as report
 

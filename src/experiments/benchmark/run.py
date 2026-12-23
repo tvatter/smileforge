@@ -3,6 +3,12 @@ rows.
 
 A failed fit (exception or Fitted.ok False) yields no predictions: its test
 targets count as unavailable, never as predictions from another surface.
+
+For a successful fit of a certified arm, the surfaces after the stages of
+its pipeline (stages.SCORED) are scored on the same targets after the fit,
+outside its timer, into per-stage target rows (column stage; "final" is
+the published surface, the rows of the targets themselves), and whether
+each certifies goes to the fit's row (certifies_{stage}).
 """
 
 from __future__ import annotations
@@ -24,6 +30,7 @@ from . import audit as audit_mod
 from . import splits as splits_mod
 from .models import plain
 from .prep import prepare, price_of
+from .stages import drafts
 
 MATURITY = [0, 7, 30, 90, 365, 1e9]
 MLABEL = ["<7d", "7-30d", "30-90d", "90d-1y", ">1y"]
@@ -53,6 +60,35 @@ def pillar_sigma(prep, fitted):
   return prep.sigma_star[np.abs(prep.T[:, None] - p[None, :]).argmin(axis=0)]
 
 
+def _predict(prep, idx, fitted):
+  """IV of fitted at the targets idx; NaN where it does not price."""
+  iv = np.full(len(idx), np.nan)
+  t = prep.t.iloc[idx]
+  for e in np.unique(t.e):
+    m = (t.e == e).to_numpy()
+    with np.errstate(all="ignore"), contextlib.suppress(Exception):
+      iv[m] = fitted.iv(prep.T[e], t.k.to_numpy()[m])
+  return iv
+
+
+def _scored(base, half, prep, idx, iv):
+  """Target rows: base, and the price, IV, inside and distance (in
+  half-spreads) of the predictions iv."""
+  with np.errstate(all="ignore"):
+    P = price_of(prep, idx, np.where(np.isfinite(iv), iv, 0.0))
+  P = np.where(np.isfinite(iv), P, np.nan)
+  B, A = base["bid"], base["ask"]
+  row = dict(base, pred=P)
+  row.update(
+    pred_iv=iv,
+    inside=(P >= B) & (P <= A),
+    dist=np.maximum.reduce([B - P, np.zeros_like(P), P - A]) / half,
+  )
+  if "true_iv" in base:  # last, as before
+    row["true_iv"] = row.pop("true_iv")
+  return pd.DataFrame(row)
+
+
 def run_snapshot(market, models, snapshot_id, splits=None, do_audit=True):
   g = market.groups
   full = prepare(market, np.ones(len(g), bool))
@@ -61,7 +97,7 @@ def run_snapshot(market, models, snapshot_id, splits=None, do_audit=True):
   designs += (
     splits_mod.all_splits(g, market.expiries) if splits is None else splits
   )
-  targets, fits = [], []
+  targets, fits, staged = [], [], []
   for name, fold, test in designs:
     t0 = time.perf_counter()
     prep = prepare(market, ~test)
@@ -96,12 +132,16 @@ def run_snapshot(market, models, snapshot_id, splits=None, do_audit=True):
         rec["error_class"] = type(exc).__name__
       iv = np.full(len(idx), np.nan)
       if fitted is not None and rec["ok"] and len(idx):
-        t = prep.t.iloc[idx]
-        for e in np.unique(t.e):
-          m = (t.e == e).to_numpy()
-          with np.errstate(all="ignore"), contextlib.suppress(Exception):
-            iv[m] = fitted.iv(prep.T[e], t.k.to_numpy()[m])
+        iv = _predict(prep, idx, fitted)
       rec["n_pred"] = int(np.isfinite(iv).sum())
+      # After the fit and its timer: the surfaces after each stage.
+      stage_iv = {}
+      for stage, (draft, ok) in (drafts(fitted) if fitted else {}).items():
+        rec[f"certifies_{stage}"] = ok
+        if len(idx):
+          stage_iv[stage] = (
+            iv if stage == "final" else _predict(prep, idx, draft)
+          )
       if name == "full" and do_audit and rec["ok"]:
         t2 = time.perf_counter()
         try:
@@ -119,12 +159,8 @@ def run_snapshot(market, models, snapshot_id, splits=None, do_audit=True):
       if not len(idx):
         continue
       t = prep.t.iloc[idx]
-      with np.errstate(all="ignore"):
-        P = price_of(prep, idx, np.where(np.isfinite(iv), iv, 0.0))
-      P = np.where(np.isfinite(iv), P, np.nan)
-      B, A, tick = t.bid.to_numpy(), t.ask.to_numpy(), t.tick.to_numpy()
-      half = np.maximum((A - B) / 2, tick / 2)
-      row = dict(
+      B, A = t.bid.to_numpy(), t.ask.to_numpy()
+      base = dict(
         snapshot=snapshot_id,
         split=name,
         fold=fold,
@@ -138,22 +174,23 @@ def run_snapshot(market, models, snapshot_id, splits=None, do_audit=True):
         side=t.side.to_numpy(),
         bid=B,
         ask=A,
-        pred=P,
+        pred=None,
         mid_iv=t.mid_iv.to_numpy(),
-        pred_iv=iv,
-        inside=(P >= B) & (P <= A),
-        dist=np.maximum.reduce([B - P, np.zeros_like(P), P - A]) / half,
       )
       if market.truth is not None:
         tv = np.full(len(idx), np.nan)
         for e in np.unique(t.e):
           m = (t.e == e).to_numpy()
           tv[m] = market.truth.iv(prep.T[e], t.k.to_numpy()[m])
-        row["true_iv"] = tv
-      targets.append(pd.DataFrame(row))
+        base["true_iv"] = tv
+      half = np.maximum((A - B) / 2, t.tick.to_numpy() / 2)
+      targets.append(_scored(base, half, prep, idx, iv))
+      for stage, x in stage_iv.items():
+        staged.append(_scored(base, half, prep, idx, x).assign(stage=stage))
   return (
     pd.concat(targets, ignore_index=True) if targets else pd.DataFrame(),
     pd.DataFrame(fits),
+    pd.concat(staged, ignore_index=True) if staged else pd.DataFrame(),
   )
 
 
@@ -164,9 +201,11 @@ def _worker(args):
 
   try:
     market = load(key)
-    t, f = run_snapshot(market, build_models(model_spec), key)
+    t, f, s = run_snapshot(market, build_models(model_spec), key)
     stem = Path(out) / key.replace("/", "_")
     t.to_parquet(f"{stem}.targets.parquet", index=False)
+    if len(s):
+      s.to_parquet(f"{stem}.stages.parquet", index=False)
     f.to_parquet(f"{stem}.fits.parquet", index=False)
     return key, len(t), None
   except Exception:

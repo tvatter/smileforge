@@ -219,8 +219,9 @@ class CVIBern(CVI):
     import smileforge
     from smileforge import Clamped
 
-    from .timing import stopwatch
+    from .stages import lap, record
 
+    trace = {}
     t0 = time.perf_counter()
     raw = self.knots_for(prep)
     sl = self.slices(prep, raw)
@@ -244,6 +245,8 @@ class CVIBern(CVI):
       status.update(passes=it + 1, solver_status=solver, rows=count)
       if new is None:
         status["qp_ms"] = 1e3 * (time.perf_counter() - t0)
+        lap(trace, "fit_ms", t0)
+        record(status, trace)
         return Fitted(self.name, False, np.array([]), status=status)
       if it > 0:
         change = _relative_weight_change(
@@ -255,21 +258,17 @@ class CVIBern(CVI):
           theta = new
           break
       theta = new
-    status["qp_ms"] = qp_ms = 1e3 * (time.perf_counter() - t0)
-    with stopwatch() as (spent, calls):
-      s, repair_ms = self._certified(family, p, a, theta, program, status)
-      q = s
-      if s is not None and self.refine:
-        r = smileforge.refine(s, self.refine, fixed_level=True)
-        q, status["refine_rejected"] = r.surface, len(r.rejected)
-        status["refine_checks"] = ",".join(r.checks)
-        status["refine_repaired"] = int(sum(n != 0 for n in r.repairs))
-    status.update(
-      f_ms=qp_ms + spent["refine"],
-      r_ms=repair_ms + spent["repair"],
-      c_ms=spent["certify"],
-      certify_calls=calls["certify"],
-    )
+    status["qp_ms"] = 1e3 * (time.perf_counter() - t0)
+    lap(trace, "fit_ms", t0)
+    trace.update(times=p, fitted=np.c_[a, theta])
+    s = self._certified(family, p, a, theta, program, status, trace)
+    q = s
+    if s is not None and self.refine:
+      r = smileforge.refine(s, self.refine, fixed_level=True, trace=trace)
+      q, status["refine_rejected"] = r.surface, len(r.rejected)
+      status["refine_checks"] = ",".join(r.checks)
+      status["refine_repaired"] = int(sum(n != 0 for n in r.repairs))
+    record(status, trace)
     if s is None or q is None:
       return Fitted(self.name, False, np.array([]), status=status)
     status.update(surface=s, published=q)
@@ -285,41 +284,52 @@ class CVIBern(CVI):
     )
 
   @staticmethod
-  def _certified(family, p, a, theta, program, status):
+  def _certified(family, p, a, theta, program, status, trace):
     """The certified surface of the rows (a, theta), after one repair with
-    the level held if they fail; None if the repair fails too. Also the
-    repair's time (ms)."""
+    the level held if they fail; None if the repair fails too. The stages
+    (repair, certify) and the repaired rows go to trace."""
     from smileforge import Rejected, Surface
     from smileforge.repair import repair
 
+    from .stages import lap
+
+    t0 = time.perf_counter()
     try:
       s = Surface(p, np.c_[a, theta], family)
     except Rejected as e:
+      t0 = lap(trace, "certify_ms", t0)
       status.update(certified=False, check=e.check, check_slice=e.slice)
     else:
+      lap(trace, "certify_ms", t0)
       status["certified"] = True
-      return s, 0.0
+      trace["repaired"] = trace["fitted"]
+      return s
     H = program.hessian()
     ridge = RIDGE * max(np.mean(np.diagonal(H, axis1=1, axis2=2)), 1e-12)
     m = 1 + family.size
     metric = np.zeros((len(p), m, m))
     metric[:, 0, 0] = 1.0  # unused: the level is held
     metric[:, 1:, 1:] = H + ridge * np.eye(family.size)
-    t1 = time.perf_counter()
     try:
       with np.errstate(over="raise", invalid="raise", divide="raise"):
         x = np.c_[np.log(a), theta]
         y, steps = repair(family, x, metric, fixed_level=True)
     except (ValueError, np.linalg.LinAlgError, FloatingPointError) as e:
+      lap(trace, "repair_ms", t0)
       status["repair_steps"] = type(e).__name__
-      return None, 1e3 * (time.perf_counter() - t1)
-    repair_ms = 1e3 * (time.perf_counter() - t1)
+      return None
+    lap(trace, "repair_ms", t0)
     status["repair_steps"] = steps
+    trace["repaired"] = np.c_[a, y[:, 1:]]
+    t0 = time.perf_counter()
     try:
-      return Surface(p, np.c_[a, y[:, 1:]], family), repair_ms
+      s = Surface(p, trace["repaired"], family)
     except Rejected as e:
+      lap(trace, "certify_ms", t0)
       status["recheck"] = e.check
-      return None, repair_ms
+      return None
+    lap(trace, "certify_ms", t0)
+    return s
 
 
 def cvi_bern_models():

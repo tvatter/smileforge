@@ -28,7 +28,8 @@ default):
   inserted slice.
 
 With results/timing.json (`timing`), also the single-core times (table
-tab:time) and the cost of certifying the published surface; with
+tab:time, with the fit / repair / certify split of the certified arms)
+and the cost of certifying the published surface; with
 results/cvi-diagnosis (`diagnose`), where the audit flags CVI and whether
 its wings satisfy the wing lemma (paragraph Audit of the note).
 """
@@ -269,7 +270,7 @@ def certification(f):
   (rejected_*), the gaps whose inserted slices needed a repair
   (gaps_repaired), and the medians of the time split recorded in the
   status (f_ms: fit and inserted slices; r_ms: repairs; c_ms: exact
-  checks)."""
+  checks; stages.record)."""
   rows = {}
   for m, g in f.groupby("model"):
     st = pd.DataFrame(list(status(g)), index=g.index)
@@ -282,9 +283,10 @@ def certification(f):
       first = st.cvi_check.dropna()  # absent if CVI's own solve failed
       r["certified_first"] = int(first.eq("").sum())
       r["repaired"] = int(st.repairs.fillna(0).gt(0).sum())
-      st = st.assign(
-        f_ms=st.cvi_ms + st.slices_ms, r_ms=st.repair_ms, c_ms=st.certify_ms
-      )
+      if "cvi_ms" in st:  # before stages.record
+        st = st.assign(
+          f_ms=st.cvi_ms + st.slices_ms, r_ms=st.repair_ms, c_ms=st.certify_ms
+        )
     elif "certified" in st:  # CVI-bern
       first = st.check.dropna() if "check" in st else pd.Series([], dtype=str)
       r["certified_first"] = int(st.certified.eq(True).sum())
@@ -382,13 +384,103 @@ def data_summary(t, f, dataset):
   )
 
 
+def stage_load(results, dataset):
+  """Per-stage held-out targets (run.py's *.stages files) of the data
+  set's snapshots, as load reads the targets; None without any."""
+  from .__main__ import keys
+
+  want = set(keys(dataset))
+  cols = COLS + ["stage"] + (["true_iv"] if dataset == "synthetic" else [])
+  x = [
+    pd.read_parquet(p, columns=cols)
+    for d in run_dirs(results, dataset)
+    for p in sorted(d.glob("*.stages*"))
+  ]
+  x = [y[y.snapshot.isin(want) & (y.split != "full")] for y in x]
+  x = [y for y in x if len(y)]
+  if not x:
+    return None
+  t = pd.concat(x, ignore_index=True)
+  t = t.astype(dict(maturity=pd.CategoricalDtype(MLABEL)))
+  if "true_iv" in t:
+    t["se"] = (1e4 * (t.pred_iv - t.true_iv)) ** 2
+  return t
+
+
+def stage_accuracy(ts, f):
+  """Per model and stage (stages.SCORED): accuracy by design and by
+  maturity class on the held-out quotes, as tab:results and tab:maturity,
+  and the successful fits whose surface at that stage certifies
+  (certified, of fits)."""
+  from .stages import SCORED
+
+  out = []
+  for stage in SCORED:
+    x = ts[ts.stage == stage]
+    if not len(x):
+      continue
+    a = accuracy(x).join(by_maturity(x))
+    ok = f[f.ok.astype(bool)]
+    col = f"certifies_{stage}"
+    for m in a.index:
+      g = ok[ok.model == m]
+      a.loc[m, "fits"] = len(g)
+      if col in g:
+        a.loc[m, "certified"] = int(g[col].eq(True).sum())
+    out.append(a.assign(stage=stage))
+  t = pd.concat(out).rename_axis("model").reset_index()
+  order = {m: i for i, m in enumerate(models_in(ts))}
+  t["o"] = t.model.map(order)
+  t["s"] = t.stage.map({s: i for i, s in enumerate(SCORED)})
+  t = t.sort_values(["o", "s"]).drop(columns=["o", "s"])
+  return t.set_index(["model", "stage"])
+
+
+def stage_times(fits, by):
+  """Median ms of every stage (stages.STAGES), of the rest and of the
+  total per `by` groups of timed fits, with the counts of gaps summed."""
+  from .stages import COUNTS, STAGES
+
+  cols = [f"{s}_ms" for s in STAGES if f"{s}_ms" in fits]
+  if not cols:
+    return pd.DataFrame()
+  x = fits[fits[cols].notna().all(axis=1)]
+  g = x.groupby(by)
+  out = g[[*cols, "other_ms", "ms"]].median()
+  out.columns = [c.removesuffix("_ms") for c in cols] + ["other", "total"]
+  for c in COUNTS:
+    if c in x:
+      out[c] = g[c].sum()
+  out["fits"] = g.size()
+  return out
+
+
+def run_stage_times(f):
+  """stage_times of a data set's runs, from the stage times in the status
+  (under the run's parallel load; total: fit_ms less any diagnostic)."""
+  from .stages import COUNTS
+
+  st = pd.DataFrame(list(status(f)), index=f.index)
+  if "stages" not in st:
+    return pd.DataFrame()
+  st = st[st.stages.map(lambda d: isinstance(d, dict))]
+  x = pd.DataFrame(list(st.stages), index=st.index).add_suffix("_ms")
+  diag = st.diagnostic_ms.fillna(0) if "diagnostic_ms" in st else 0.0
+  x["ms"] = f.fit_ms[st.index] - diag
+  x["other_ms"] = x.ms - st.stages.map(lambda d: sum(d.values()))
+  for c in COUNTS:
+    if c in st:
+      x[c] = st[c]
+  x["model"] = f.model[st.index].astype(str)
+  return stage_times(x, "model").reindex(models_in(x))
+
+
 def timing(path):
   """Table tab:time: median single-core ms per data set and model, over
-  every timed fit; smileforge's split into f (fit of the expiries and
-  building the inserted slices), r (every repair) and c (every exact
-  certificate), each a median of its own (remainder_ms: the median total
-  minus the medians of the parts); per-input ranges; the cost of
-  certifying the published surface alone."""
+  every timed fit, with the stages of the certified arms (stage_times;
+  CVI and SSVI as totals only). Also the ratio of each total to
+  smileforge's, per-input ranges, and the cost of certifying the
+  published surface alone."""
   tj = json.loads(Path(path).read_text())
   fits = pd.DataFrame(tj["fits"])
   fits["set"] = np.select(
@@ -396,34 +488,28 @@ def timing(path):
     ["synthetic", "btc"],
     "spx",
   )
+  sets = ["synthetic", "btc", "spx"]
   med = fits.groupby(["set", "model"]).ms.median().unstack("model")
-  med = med.reindex(index=["synthetic", "btc", "spx"], columns=models_in(fits))
+  med = med.reindex(index=sets, columns=models_in(fits))
   ratio = med[models_in(fits)].div(med[BASE], axis=0).drop(columns=BASE)
   day = fits.groupby(["set", "input", "model"]).ms.median()
   spread = day.groupby(["set", "model"]).agg(["min", "max"])
-  # Every model whose fits are split (smileforge, CVI+layer).
-  split_models = (
-    fits[fits.repair_ms.notna()].model.unique() if "repair_ms" in fits else ()
+  tab = stage_times(fits, ["set", "model"])
+  total = fits.groupby(["set", "model"]).ms.median().rename("total")
+  tab = tab.combine_first(total.to_frame()) if len(tab) else total.to_frame()
+  idx = pd.MultiIndex.from_tuples(
+    [(s, m) for s in sets for m in models_in(fits) if (s, m) in total.index],
+    names=["set", "model"],
   )
-  for m in models_in(fits[fits.model.isin(split_models)]):
-    sf = fits[fits.model == m]
-    parts = ["fit_ms", "slices_ms", "repair_ms", "certify_ms"]
-    sf = sf.assign(f_ms=sf.fit_ms + sf.slices_ms)
-    g = sf.groupby("set")
-    split = g[["f_ms", *parts, "repair_calls", "certify_calls"]].median()
-    for c in ("f_ms", "repair_ms", "certify_ms"):
-      share = (sf[c] / sf.ms).groupby(sf.set).median()
-      split[c.replace("_ms", "_share")] = share
-    # The parts add up fit by fit; their medians need not add up.
-    split["remainder_ms"] = g.ms.median() - split[parts].sum(axis=1)
-    med = med.join(split.add_prefix(f"{m}_"), how="left")
+  cols = [c for c in tab.columns if c != "total"] + ["total"]
+  tab = tab.reindex(idx)[[c for c in cols if c in tab]]
   cert = pd.DataFrame(tj.get("certify", []))
   if len(cert):
     fit_ms = fits[fits.model == BASE].groupby("input").ms.median()
     cert["fit_ms"] = cert.input.map(fit_ms)
     cert["share"] = cert.certify_ms / cert.fit_ms
     cert["ms_per_slice"] = cert.certify_ms / cert.slices
-  return tj["cpu"], med, ratio, spread, cert, fits
+  return tj["cpu"], tab, ratio, spread, cert, fits
 
 
 def fmt(df, digits=4):
@@ -444,6 +530,7 @@ def main(results, datasets=None, dest=None):
     f"Paired intervals: {BOOT} resamples, numpy default_rng({SEED}) per "
     "comparison; blocks are ISO weeks (markets on synthetic data).\n"
   )
+  times = []  # per-stage times, of the runs and of the single-core step
   for ds in datasets or DATASETS:
     if not run_dirs(results, ds):
       md.append(f"## {ds}: no runs in {results}\n")
@@ -502,17 +589,43 @@ def main(results, datasets=None, dest=None):
       fmt(gap) if len(gap) else "none",
       "\n",
     ]
+    ts = stage_load(results, ds)
+    if ts is not None:
+      sa = stage_accuracy(ts, f)
+      sa.to_csv(dest / f"{ds}_stage_accuracy.csv")
+      md += [
+        "### Accuracy after each stage (fit, repair: fitted slices and "
+        "the plain blend; insert: inserted slices as built; final: as "
+        "published), and the fits whose surface certifies there\n",
+        fmt(sa),
+        "\n",
+      ]
+    rt = run_stage_times(f)
+    if len(rt):
+      times.append(
+        rt.assign(set=ds, source="run").set_index("set", append=True)
+      )
+      md += [
+        "### Time of each stage (ms, median over the run's fits, under "
+        "its parallel load)\n",
+        fmt(rt),
+        "\n",
+      ]
     print(f"reported {ds}", flush=True)
   path = results / "timing.json"
   if path.exists():
-    cpu, med, ratio, spread, cert, _ = timing(path)
-    med.to_csv(dest / "timing.csv")
+    cpu, tab, ratio, spread, cert, _ = timing(path)
+    tab.to_csv(dest / "timing.csv")
+    times.append(tab.assign(source="single core"))
     cert.to_csv(dest / "certificate_cost.csv", index=False)
     md += [
       "## Time (ms, median over every timed fit, one core)\n",
       f"CPU: {cpu.get('cpu')}; Python {cpu.get('python')}, NumPy "
-      f"{cpu.get('numpy')}, SciPy {cpu.get('scipy')}\n",
-      fmt(med),
+      f"{cpu.get('numpy')}, SciPy {cpu.get('scipy')}. Stages of the "
+      "certified arms (stages.STAGES) and the rest of the fit (other), "
+      "each a median, so they need not add up to the total; counts of "
+      "gaps summed over the fits\n",
+      fmt(tab),
       "\n### Ratio to smileforge\n",
       fmt(ratio),
       "\n### Range of per-input medians\n",
@@ -522,6 +635,9 @@ def main(results, datasets=None, dest=None):
       fmt(cert) if len(cert) else "none",
       "\n",
     ]
+  if times:
+    st = pd.concat([x.reset_index() for x in times], ignore_index=True)
+    st.to_csv(dest / "stage_time.csv", index=False)
   if (results / "cvi-diagnosis").is_dir():
     from .diagnose import table
 

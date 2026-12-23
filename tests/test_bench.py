@@ -397,30 +397,100 @@ def test_cvi_diagnosis_on_one_market(tmp_path):
 
 def test_timing_runs_once(tmp_path):
   from experiments.benchmark import timing
+  from experiments.benchmark.stages import STAGES
 
   res = timing.main(tmp_path, reps=1, keys=[("syn/skew/sparse/0", "reps")])
-  assert sorted(r["model"] for r in res["fits"]) == [
-    "CVI",
-    "SSVI",
-    "smileforge",
-  ]
+  assert sorted(r["model"] for r in res["fits"]) == sorted(
+    timing.ARMS.split(",")
+  )
   assert all(r["ok"] for r in res["fits"])
-  (sf,) = [r for r in res["fits"] if r["model"] == "smileforge"]
-  # The fitted surface and the published one at least, inside the fit.
-  assert sf["certify_calls"] >= 2
-  assert sf["repair_calls"] >= 1
-  parts = ("fit_ms", "slices_ms", "repair_ms", "certify_ms")
-  assert all(sf[c] > 0 for c in parts)
-  np.testing.assert_allclose(sum(sf[c] for c in parts), sf["ms"])
+  parts = [f"{s}_ms" for s in STAGES]
+  for r in res["fits"]:
+    if r["model"] in ("CVI", "SSVI"):
+      assert "fit_ms" not in r
+      continue
+    assert all(r[c] >= 0 for c in parts)
+    for c in ("fit_ms", "certify_ms", "insert_ms", "certify_inserted_ms"):
+      assert r[c] > 0
+    np.testing.assert_allclose(
+      sum(r[c] for c in parts) + r["other_ms"], r["ms"]
+    )
+    assert r["gaps"] == r["expiries"] - 1
   (cert,) = res["certify"]
   # The published surface, with its inserted slices, is certified.
   assert cert["slices"] == cert["expiries"] + 4 * (cert["expiries"] - 1)
   assert (tmp_path / "timing.json").exists()
 
 
+def test_stages_are_timed_and_scored_for_every_certified_arm():
+  from experiments.benchmark.__main__ import load
+  from experiments.benchmark.models import build_models
+  from experiments.benchmark.run import run_snapshot
+  from experiments.benchmark.stages import SCORED, STAGES
+
+  mk = load("syn/skew/sparse/0")
+  designs = splits.all_splits(mk.groups, mk.expiries)
+  designs = [
+    next(d for d in designs if d[0] == x)
+    for x in ("strike_block", "wing", "expiry")
+  ]
+  arms = build_models("smileforge,CVI+layer,CVI-bern")
+  t, f, s = run_snapshot(mk, arms, "syn", designs, do_audit=False)
+  for arm in ("smileforge", "CVI+layer", "CVI-bern"):
+    g = f[f.model == arm]
+    assert g.ok.all()
+    for _, r in g.iterrows():
+      st = json.loads(r.status)
+      assert set(st["stages"]) == set(STAGES)
+      assert st["stages"]["fit"] > 0
+      assert "trace" not in st
+      for stage in SCORED:
+        assert r[f"certifies_{stage}"] in (True, False)
+      assert r.certifies_repair
+      assert r.certifies_final
+      assert r.certifies_insert == (st["failing"] == 0)
+    x = s[s.model == arm]
+    assert set(x.stage) == set(SCORED)
+    # The final stage is the published surface: the targets themselves.
+    final = x[x.stage == "final"].drop(columns="stage").reset_index(drop=True)
+    pd.testing.assert_frame_equal(
+      final, t[t.model == arm].reset_index(drop=True)
+    )
+    for stage in SCORED:
+      y = x[x.stage == stage]
+      assert len(y) == len(final)
+      assert np.isfinite(y.pred_iv).mean() > 0.9
+  # The certificate of the slices as fitted is the arm's own when it ran
+  # one: CVI+layer's cvi_check, CVI-bern's certified.
+  g = f[f.model == "CVI+layer"]
+  check = g.status.map(lambda x: json.loads(x)["cvi_check"] == "")
+  assert (g.certifies_fit == check).all()
+  g = f[f.model == "CVI-bern"]
+  check = g.status.map(lambda x: json.loads(x)["certified"])
+  assert (g.certifies_fit == check).all()
+
+
+def test_draft_evaluates_as_the_surface():
+  from experiments.benchmark.stages import Draft
+  from smileforge import fit
+
+  mk = build_market(market("smooth", "outliers", seed=0)[0])
+  prep = prepare(mk, np.ones(len(mk.groups), bool))
+  tr = {}
+  t = prep.t[prep.train]
+  q = fit(np.c_[t["T"], t.k, t.mid_iv, t.err], trace=tr).surface
+  d = Draft(q.times, q.parameters, q.family)
+  k = np.linspace(-0.5, 0.5, 11)
+  for T in (q.times[0], 0.5 * (q.times[3] + q.times[4]), q.times[-1]):
+    np.testing.assert_array_equal(d.iv(T, k), q.iv(T, k))
+  T, P = tr["inserted"]
+  assert len(T) == len(P) == len(q.times)
+
+
 def test_report_tables(tmp_path):
   from experiments.benchmark import report, timing
   from experiments.benchmark.__main__ import load
+  from experiments.benchmark.models import build_models
   from experiments.benchmark.run import run_many
 
   out = tmp_path / "synthetic-test"
@@ -429,14 +499,33 @@ def test_report_tables(tmp_path):
   ):
     assert n
     assert err is None
-  timing.main(tmp_path, reps=2, keys=[("syn/skew/sparse/0", "reps")])
+  models = build_models("smileforge,SSVI")
+  timing.main(tmp_path, 2, keys=[("syn/skew/sparse/0", "reps")], models=models)
   report.main(tmp_path, ["synthetic"], tmp_path / "report")
-  med = pd.read_csv(tmp_path / "report" / "timing.csv", index_col=0)
-  assert med.loc["synthetic", "smileforge"] > 0
-  for c in ("f", "repair", "certify"):
-    assert med.loc["synthetic", f"smileforge_{c}_ms"] > 0
+  med = pd.read_csv(tmp_path / "report" / "timing.csv", index_col=[0, 1])
+  assert list(med.index) == [("synthetic", "smileforge"), ("synthetic", "SSVI")]
+  assert (med.total > 0).all()
+  assert np.isnan(med.loc[("synthetic", "SSVI"), "fit"])
+  tj = pd.DataFrame(json.loads((tmp_path / "timing.json").read_text())["fits"])
+  sf = tj[tj.model == "smileforge"]
+  for c in ("fit", "certify", "insert", "total"):
+    col = "ms" if c == "total" else f"{c}_ms"
+    np.testing.assert_allclose(
+      med.loc[("synthetic", "smileforge"), c], sf[col].median()
+    )
+  sa = pd.read_csv(
+    tmp_path / "report" / "synthetic_stage_accuracy.csv", index_col=[0, 1]
+  )
+  assert list(sa.index) == [
+    ("smileforge", s) for s in ("fit", "repair", "insert", "final")
+  ]
+  st = pd.read_csv(tmp_path / "report" / "stage_time.csv")
+  assert set(st.source) == {"run", "single core"}
   acc = pd.read_csv(tmp_path / "report" / "synthetic_accuracy.csv", index_col=0)
   assert list(acc.index) == ["smileforge", "SSVI"]
+  # The final stage is the published surface.
+  final = sa.xs("final", level="stage").loc["smileforge"]
+  np.testing.assert_allclose(final["all"], acc.loc["smileforge", "all"])
   pair = pd.read_csv(tmp_path / "report" / "synthetic_paired.csv")
   t = pd.concat(pd.read_parquet(p) for p in out.glob("*.targets.parquet"))
   t = t[t.split != "full"]
@@ -507,5 +596,6 @@ def test_cvi_layer_certifies_cvi_and_refines():
   assert np.isfinite(layer.iv(T, kk)).all()
   a = audit.audit(layer, pillar_sigma(prep, layer))
   assert not a["any"]
-  parts = ("cvi_ms", "slices_ms", "repair_ms", "certify_ms")
-  assert all(st[c] > 0 for c in parts)
+  parts = ("fit", "repair", "certify", "insert", "certify_inserted")
+  assert all(st["stages"][c] > 0 for c in parts)
+  assert st["failing"] == st["rescued"] == 1

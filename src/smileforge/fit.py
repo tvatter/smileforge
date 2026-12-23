@@ -1,5 +1,6 @@
 """Robust direct fit in normalized smile parameters, with exact final checks."""
 
+import time
 from dataclasses import dataclass
 
 import numpy as np
@@ -7,7 +8,7 @@ from scipy.linalg import cho_solve_banded, cholesky_banded
 
 from .exact import Rejected, validate_grid
 from .family import Natural, basis
-from .refine import Refined, _count, refine
+from .refine import Refined, _count, _lap, refine
 from .repair import repair
 from .surface import Surface
 
@@ -225,6 +226,7 @@ def fit(
   prior_center=None,
   slices=4,
   roughness_sd=3.0,
+  trace=None,
 ):
   """Fit rows [time in years, log(K/F), Black IV, one-sigma IV error].
 
@@ -254,7 +256,14 @@ def fit(
   `refine` (0 keeps the plain blend between fitted expiries); a warm start
   from a refined surface uses its rows at the expiries.
   The returned surface is always certified. A poor fit to quotes is possible.
+
+  trace, a dict, records for benchmarks the wall time (ms) of each stage:
+  fit_ms (from the call to the fitted parameters), repair_ms and
+  certify_ms (the certificate of the fitted slices), then refine's; the
+  expiries (times) and the parameter rows [a, beta] after the fit (fitted)
+  and after the repair (repaired). It changes no result.
   """
+  t0 = time.perf_counter()
   rows = np.asarray(quotes, float)
   if (
     rows.ndim != 2
@@ -333,14 +342,20 @@ def fit(
       x -= step / damp[:, None]
       if abs(step).max() < 2e-7:
         break
+    t0 = _lap(trace, "fit_ms", t0)
     # Hold the local curvature from the last iteration fixed during repair.
     out, repairs = _proposal(grid, x, h)
+    t0 = _lap(trace, "repair_ms", t0)
+    if trace is not None:
+      trace.update(times=times, fitted=_decode(x), repaired=out)
+      t0 = time.perf_counter()
     surface = Surface(times, out, grid)
+    _lap(trace, "certify_ms", t0)
     a = out[idx, 0]
     H = basis(grid).at(k / a)[0]
     f = 1 + np.einsum("ij,ij->i", H, out[idx, 1:])
     residual = a * np.sqrt(f / t) - iv
-  refined = refine(surface, slices) if slices else None
+  refined = refine(surface, slices, trace=trace) if slices else None
   return Result(
     refined.surface if refined else surface,
     iteration,

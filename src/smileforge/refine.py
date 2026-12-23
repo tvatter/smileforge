@@ -9,6 +9,7 @@ a whole. Inserted slices that fail are repaired with the fitted slices held
 fixed.
 """
 
+import time
 from dataclasses import dataclass
 
 import numpy as np
@@ -37,6 +38,15 @@ class Refined:
   repairs: tuple
 
 
+def _lap(trace, key, t0):
+  """Add the wall time since t0 (ms) to trace[key] when there is a trace;
+  return the time now."""
+  now = time.perf_counter()
+  if trace is not None:
+    trace[key] = trace.get(key, 0.0) + 1e3 * (now - t0)
+  return now
+
+
 def _count(slices):
   """slices as an int, once checked to be a nonnegative whole number."""
   if (
@@ -49,7 +59,7 @@ def _count(slices):
   return int(slices)
 
 
-def refine(surface, slices=4, fixed_level=False):
+def refine(surface, slices=4, fixed_level=False, trace=None):
   """Insert `slices` certified slices between each pair of fitted expiries.
 
   In each gap, ATM total variance a^2 and the shape coefficients are linear in
@@ -76,12 +86,28 @@ def refine(surface, slices=4, fixed_level=False):
   `fixed_level`, the repair holds the levels of the inserted slices at
   their interpolated values and moves their shapes only, for a family
   whose level is data rather than a parameter.
+
+  trace, a dict, records for benchmarks the wall time (ms) of each stage:
+  insert_ms (building the inserted slices), certify_inserted_ms (the
+  certificate of the surface with all of them, then of each gap on its
+  own if it is rejected), gap_repair_ms and gap_certify_ms (the repair of
+  the failing gaps and the certificates of their candidates and of the
+  result, summed over gaps); the inserted slices as built (inserted: times
+  and rows, before any repair), whether they certify as built
+  (inserted_certified), and the counts of gaps, of gaps too short for
+  slices (spacing), of gaps failing on their own (failing), rescued by
+  the repair (rescued) and left on the plain blend (blend). It changes no
+  result.
   """
+  t0 = time.perf_counter()
   slices = _count(slices)
   t, P = np.array(surface.times), np.array(surface.parameters)
   family = surface.family
   g = family.knots
   if slices == 0 or len(t) < 2:
+    if trace is not None:
+      trace.update(inserted=(t, P), inserted_certified=True)
+      trace.update(gaps=0, spacing=0, failing=0, rescued=0, blend=0)
     return Refined(surface, surface.times, (), (), (0,) * (len(t) - 1))
 
   def at(z):
@@ -173,15 +199,17 @@ def refine(surface, slices=4, fixed_level=False):
     if not (np.diff(np.r_[t[i], candidates[i][0], t[i + 1]]) > 0).all()
   }
 
-  def build(ok):
+  def rows(ok):
     T, Q = [t[:1]], [P[:1]]
     for i in gaps:
       if i in ok:
         T.append(candidates[i][0]), Q.append(candidates[i][1])
       T.append(t[i + 1 : i + 2]), Q.append(P[i + 1 : i + 2])
-    return Surface(
-      tuple(np.concatenate(T)), tuple(map(tuple, np.concatenate(Q))), family
-    )
+    return np.concatenate(T), np.concatenate(Q)
+
+  def build(ok):
+    T, Q = rows(ok)
+    return Surface(tuple(T), tuple(map(tuple, Q)), family)
 
   def result(ok, repairs):
     rejected = tuple(sorted(checks))
@@ -193,15 +221,26 @@ def refine(surface, slices=4, fixed_level=False):
       tuple(repairs),
     )
 
+  t0 = _lap(trace, "insert_ms", t0)
+  if trace is not None:
+    trace.update(inserted=rows(set(gaps) - set(checks)))
+    trace.update(gaps=len(gaps), spacing=len(checks), failing=0, rescued=0)
+    t0 = time.perf_counter()
   try:
-    return result(set(gaps) - set(checks), [0] * len(gaps))
+    out = result(set(gaps) - set(checks), [0] * len(gaps))
   except Rejected:
-    pass
+    t0 = _lap(trace, "certify_inserted_ms", t0)
+  else:
+    _lap(trace, "certify_inserted_ms", t0)
+    if trace is not None:
+      trace.update(inserted_certified=True, blend=len(out.rejected))
+    return out
   # Repair only the gaps whose interpolated slices fail: the float
   # constraints are stricter than the certificate (a margin, no
   # subdivision), and repairing slices that already pass would only move
   # them.
   ok, repairs = set(), [0] * len(gaps)
+  failing = rescued = 0
   for i in gaps:
     if i in checks:
       continue
@@ -211,8 +250,12 @@ def refine(surface, slices=4, fixed_level=False):
       checks[i] = e.check
     else:
       ok.add(i)
+      t0 = _lap(trace, "certify_inserted_ms", t0)
       continue
+    t0 = _lap(trace, "certify_inserted_ms", t0)
+    failing += 1
     options, repairs[i] = repaired(i, candidates[i][1])
+    t0 = _lap(trace, "gap_repair_ms", t0)
     for q in options:
       try:
         gap(i, q)
@@ -222,5 +265,12 @@ def refine(surface, slices=4, fixed_level=False):
       del checks[i]
       candidates[i] = (candidates[i][0], q)
       ok.add(i)
+      rescued += 1
       break
-  return result(ok, repairs)
+    t0 = _lap(trace, "gap_certify_ms", t0)
+  out = result(ok, repairs)
+  _lap(trace, "gap_certify_ms", t0)
+  if trace is not None:
+    trace.update(inserted_certified=False, blend=len(out.rejected))
+    trace.update(failing=failing, rescued=rescued)
+  return out

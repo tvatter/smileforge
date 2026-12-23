@@ -597,3 +597,28 @@ def test_default_fit_keeps_one_grid():
     assert s.grid == r.surface.grid
   with pytest.raises(ValueError, match="matching maturities and grid"):
     fit(q, grid=FIXTURE_GRID, previous=r.surface)
+
+
+def test_trace_records_the_stages_and_changes_nothing():
+  q = to_iv(bars())
+  tr = {}
+  r, plain = fit(q, trace=tr), fit(q)
+  assert r.surface.parameters == plain.surface.parameters
+  assert r.surface.times == plain.surface.times
+  for s in ("fit", "repair", "certify", "insert", "certify_inserted"):
+    assert tr[f"{s}_ms"] > 0
+  assert tr["gap_repair_ms"] > 0
+  assert tr["gap_certify_ms"] > 0
+  np.testing.assert_array_equal(tr["repaired"], r.fitted.parameters)
+  assert tr["fitted"].shape == tr["repaired"].shape
+  T, P = tr["inserted"]
+  assert len(T) == len(P) == len(r.surface.times)
+  # Gaps 1, 4, 6, 8 and 9 fail as interpolated and are repaired
+  # (test_fit_refines_by_default).
+  assert not tr["inserted_certified"]
+  assert (tr["gaps"], tr["failing"], tr["rescued"], tr["blend"]) == (
+    len(r.fitted.times) - 1,
+    5,
+    5,
+    0,
+  )

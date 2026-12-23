@@ -71,8 +71,10 @@ class Fitted:
 
 
 def plain(status):
-  """A status without the surfaces that smileforge's adapter keeps in it."""
-  return {k: v for k, v in status.items() if k not in ("surface", "published")}
+  """A status without the surfaces and the stage trace (stages.record) that
+  the certified arms keep in it."""
+  drop = ("surface", "published", "trace")
+  return {k: v for k, v in status.items() if k not in drop}
 
 
 def _train(prep, min_per_expiry=5):
@@ -85,7 +87,8 @@ class Smileforge:
   """smileforge.fit on the training quotes, on fit's default grid: the grid
   of a warm start, else the coverage grid of the training quotes. fit_kw go
   to fit. Refinement is applied separately (refine slices), so
-  that it is timed and counted apart."""
+  that it is timed and counted apart. Every stage is timed and its
+  parameters kept (stages.record)."""
 
   family, guarantee, time_interp = (
     "smileforge",
@@ -100,6 +103,9 @@ class Smileforge:
   def fit(self, prep, start=None, prior_center=None, previous=None):
     from smileforge import fit
 
+    from .stages import record
+
+    trace = {}
     t = _train(prep, 1)
     rows = np.c_[t["T"], t.k, t.mid_iv, t.err]
     r = fit(
@@ -109,6 +115,7 @@ class Smileforge:
       prior_center=prior_center,
       previous=previous,
       slices=0,  # refined below, timed and labeled apart
+      trace=trace,
       **self.fit_kw,
     )
     s = r.surface
@@ -121,12 +128,13 @@ class Smileforge:
     if self.refine:
       from smileforge import refine
 
-      r = refine(s, self.refine)
+      r = refine(s, self.refine, trace=trace)
       q, status["refine_rejected"] = r.surface, len(r.rejected)
       # For counting failures by obligation and the repair's work.
       status["refine_checks"] = ",".join(r.checks)
       status["refine_repaired"] = int(sum(n != 0 for n in r.repairs))
     status["published"] = q
+    record(status, trace)
     return Fitted(
       self.name,
       True,

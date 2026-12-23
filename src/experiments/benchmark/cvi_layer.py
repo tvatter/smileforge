@@ -118,9 +118,9 @@ class CVILayer(CVIr64):
   smileforge.fit does), the failed check of a failed fit (check),
   refine's counts as for smileforge (refine_rejected, refine_checks,
   refine_repaired) and the length in days of each gap that keeps the
-  plain blend (refine_days), and the time split: cvi_ms (CVI's fit
-  and the conversion to rows), repair_ms, certify_ms, slices_ms (building
-  the inserted slices), each measured as timing.stopwatch does."""
+  plain blend (refine_days), the time of every stage of the pipeline
+  (stages.record; fit: CVI's fit and the conversion to rows) and that of
+  the cvi_check diagnostic (diagnostic_ms), which is in none."""
 
   family, guarantee, time_interp = "CVI", "continuous certificate", "native"
 
@@ -129,12 +129,12 @@ class CVILayer(CVIr64):
     self.refine = refine
 
   def fit(self, prep):
-    from .timing import stopwatch
+    from .stages import record
 
-    with stopwatch() as (spent, calls):
-      t0 = time.perf_counter()
-      fitted, raw = self._fit(prep)
-      ms = 1e3 * (time.perf_counter() - t0)
+    trace = {}
+    fitted, raw = self._fit(prep, trace)
+    record(fitted.status, trace)
+    t1 = time.perf_counter()
     if raw is not None:
       # Outside the timer: whether CVI's slices as fitted certify.
       try:
@@ -142,17 +142,11 @@ class CVILayer(CVIr64):
         fitted.status["cvi_check"] = ""
       except Rejected as e:
         fitted.status["cvi_check"] = e.check
-    fitted.status.update(
-      cvi_ms=ms - sum(spent.values()),
-      slices_ms=spent["refine"],
-      repair_ms=spent["repair"],
-      certify_ms=spent["certify"],
-      repair_calls=calls["repair"],
-      certify_calls=calls["certify"],
-    )
+    # For timing.main, which times the whole call.
+    fitted.status["diagnostic_ms"] = 1e3 * (time.perf_counter() - t1)
     return fitted
 
-  def _fit(self, prep):
+  def _fit(self, prep, trace):
     from cvi.basis import CVIBasis
     from cvi.solver import CVISolver
     from cvi.types import CVIConfig
@@ -160,6 +154,9 @@ class CVILayer(CVIr64):
     import smileforge
     import smileforge.repair as rp
 
+    from .stages import lap
+
+    t0 = time.perf_counter()
     knots = self.knots_for(prep)
     sl = sorted(self.slices(prep, knots), key=lambda s: s.T)
     cfg = CVIConfig(
@@ -177,6 +174,7 @@ class CVILayer(CVIr64):
     )
     solved = r.solver_status in ("optimal", "optimal_inaccurate")
     if not solved or not r.weights or len(r.weights) != len(sl):
+      lap(trace, "fit_ms", t0)
       return Fitted(self.name, False, np.array([]), status=status), None
     family = Clamped(knots)
     p = np.array([s.T for s in sl])
@@ -184,6 +182,7 @@ class CVILayer(CVIr64):
     a = sig * np.sqrt(p)
     theta = np.array([r.weights[s.T] / s.sigma_star**2 for s in sl])
     raw = family, np.c_[a, theta]
+    t0 = lap(trace, "fit_ms", t0)
     H = metric(CVIBasis(knots), sl, r.weights, self.lambda_reg)
     try:
       with np.errstate(over="raise", invalid="raise", divide="raise"):
@@ -196,18 +195,24 @@ class CVILayer(CVIr64):
       np.linalg.LinAlgError,
       FloatingPointError,
     ) as exc:
+      lap(trace, "repair_ms", t0)
       status["check"] = f"repair: {type(exc).__name__}"
       return Fitted(self.name, False, np.array([]), status=status), raw
+    t0 = lap(trace, "repair_ms", t0)
+    # The level is held: use a itself, not exp(log a).
+    trace.update(times=p, fitted=raw[1], repaired=np.c_[a, y[:, 1:]])
     status["moved"] = float(np.max(np.abs(y[:, 1:] - theta)))
+    t0 = time.perf_counter()
     try:
-      # The level is held: use a itself, not exp(log a).
-      s = Surface(p, np.c_[a, y[:, 1:]], family)
+      s = Surface(p, trace["repaired"], family)
     except Rejected as e:
+      lap(trace, "certify_ms", t0)
       status["check"] = e.check
       return Fitted(self.name, False, np.array([]), status=status), raw
+    lap(trace, "certify_ms", t0)
     status["surface"] = q = s
     if self.refine:
-      rf = smileforge.refine(s, self.refine, fixed_level=True)
+      rf = smileforge.refine(s, self.refine, fixed_level=True, trace=trace)
       q, status["refine_rejected"] = rf.surface, len(rf.rejected)
       status["refine_checks"] = ",".join(rf.checks)
       status["refine_repaired"] = int(sum(n != 0 for n in rf.repairs))

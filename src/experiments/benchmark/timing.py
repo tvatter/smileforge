@@ -3,27 +3,30 @@
 Measured from common prepared observations (forwards, IVs), so each
 adapter's own preparation (slices, containers, z, vegas), solver
 construction, repairs and mandatory validation are inside the timer; for
-smileforge, that is the fit, the inserted slices and the exact certificate
-of the published surface. The common preparation is timed apart, and so is
-certifying the published surface alone, from an empty proof cache. Each
-smileforge fit is also split (stopwatch) into the fit of the expiries
-(fit_ms), building the inserted slices (slices_ms), every repair, of the
-fitted slices and of each gap's inserted slices (repair_ms), and every
-exact certificate, refine's per-gap re-checks included (certify_ms); the
-four add up to the fit's time.
+the certified arms, that is the fit, the inserted slices and the exact
+certificate of the published surface. A diagnostic that an adapter runs
+after its method, and reports as status["diagnostic_ms"] (CVI+layer:
+whether CVI's slices as fitted certify), is taken out of the time. The
+common preparation is timed apart, and so is certifying smileforge's
+published surface alone, from an empty proof cache.
+
+The arms (ARMS): smileforge (LSCW), CVI, CVI+layer, CVI-bern and SSVI. For
+the certified ones, each fit also records the time of every stage of the
+pipeline (stages.STAGES, as `{stage}_ms`, timed by the adapters and
+smileforge's trace), their counts, and other_ms, the rest of the fit
+(the adapter's selection of training rows, the fit's own residuals). CVI
+and SSVI are single totals. No surface is scored here.
 
 Inputs: three synthetic markets and two BTC test days, `reps` fits of each
 model; the SPX test days spx-test[::18] (seven days of 52 to 56 expiries),
 `spx_reps` fits. One warm-up fit per model and input comes first. Run the
-whole command pinned to one core, e.g. taskset -c 2.
+whole command pinned to one core, e.g. taskset -c 2, alone on the machine.
 """
 
-import contextlib
 import json
 import os
 import platform
 import random
-import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -33,8 +36,9 @@ import numpy as np
 from smileforge.exact import certify, clear_cache
 
 from .. import DATA
-from .models import default_models
+from .models import build_models
 from .prep import prepare
+from .stages import COUNTS
 
 SMALL = [
   "syn/smooth/base/0",
@@ -52,55 +56,6 @@ def inputs():
   spx = keys("spx-test")[::18]
   out = [(k, "reps") for k in SMALL] + [(k, "spx_reps") for k in spx]
   return [(k, r) for k, r in out if k.startswith("syn/") or (DATA / k).exists()]
-
-
-@contextlib.contextmanager
-def stopwatch():
-  """Exclusive time (ms) and calls of smileforge's repair, refine and exact
-  certificate, every call counted. Every Surface certifies through
-  smileforge.surface.certify, every repair is smileforge.repair.repair as
-  fit and refine call it, and the adapter calls smileforge.refine: those
-  names are wrapped while the block runs; the method is unchanged."""
-  import smileforge
-
-  mods = {
-    m: sys.modules[f"smileforge.{m}"] for m in ("surface", "fit", "refine")
-  }
-  wrap = [
-    (vars(mods["surface"]), "certify", "certify"),
-    (vars(mods["fit"]), "repair", "repair"),
-    (vars(mods["refine"]), "repair", "repair"),
-    # Callers that look repair up on its module (cvi_layer.CVILayer).
-    (vars(sys.modules["smileforge.repair"]), "repair", "repair"),
-    (vars(smileforge), "refine", "refine"),
-  ]
-  ms = dict.fromkeys(("certify", "repair", "refine"), 0.0)
-  calls = dict.fromkeys(ms, 0)
-  stack = []  # [label, start, time in nested wrapped calls]
-
-  def timed(label, real):
-    def call(*a, **kw):
-      stack.append([label, time.perf_counter(), 0.0])
-      try:
-        return real(*a, **kw)
-      finally:
-        _, t0, inner = stack.pop()
-        spent = 1e3 * (time.perf_counter() - t0)
-        ms[label] += spent - inner
-        calls[label] += 1
-        if stack:
-          stack[-1][2] += spent
-
-    return call
-
-  saved = [(ns, name, ns[name]) for ns, name, _ in wrap]
-  for ns, name, label in wrap:
-    ns[name] = timed(label, ns[name])
-  try:
-    yield ms, calls
-  finally:
-    for ns, name, real in saved:
-      ns[name] = real
 
 
 def cpu_info():
@@ -129,19 +84,17 @@ def cpu_info():
   return info
 
 
-# Models whose fits are split into f, r and c like smileforge's: the
-# adapter's own work (the fit of the expiries), building the inserted
-# slices, every repair and every exact certificate.
-SPLIT = ("smileforge", "CVI+layer")
+# The timed arms (a build_models spec).
+ARMS = "smileforge,CVI,CVI+layer,CVI-bern,SSVI"
 
 
 def main(out, reps=15, spx_reps=3, keys=None, tag="timing", models=None):
-  """Time every default model (or models) on every input (or on keys, as
+  """Time the ARMS (or models) on every input (or on keys, as
   (key, "reps" | "spx_reps") pairs) and write OUT/TAG.json."""
   from .__main__ import load
 
   n = dict(reps=reps, spx_reps=spx_reps)
-  models = default_models() if models is None else models
+  models = build_models(ARMS) if models is None else models
   fits, certs = [], []
   rng = random.Random(0)
   for key, r in inputs() if keys is None else keys:
@@ -160,13 +113,15 @@ def main(out, reps=15, spx_reps=3, keys=None, tag="timing", models=None):
       rng.shuffle(order)
       for m in order:
         clear_cache()  # time every certificate from scratch
-        with stopwatch() as (spent, calls):
-          t1 = time.perf_counter()
-          try:
-            ok = bool(m.fit(prep).ok)
-          except Exception:
-            ok = False
-          ms = 1e3 * (time.perf_counter() - t1)
+        t1 = time.perf_counter()
+        try:
+          fitted = m.fit(prep)
+          ok = bool(fitted.ok)
+        except Exception:
+          fitted, ok = None, False
+        ms = 1e3 * (time.perf_counter() - t1)
+        st = {} if fitted is None else fitted.status
+        ms -= st.get("diagnostic_ms", 0.0)
         row = dict(
           input=key,
           model=m.name,
@@ -176,18 +131,10 @@ def main(out, reps=15, spx_reps=3, keys=None, tag="timing", models=None):
           ms=ms,
           expiries=int(np.isfinite(prep.sigma_star).sum()),
         )
-        if m.name in SPLIT:
-          # fit_ms: the rest, the fit of the expiries in the adapter (its
-          # selection of training rows included, the common prep not);
-          # slices_ms: refine's own work, building the inserted slices.
-          row.update(
-            fit_ms=ms - sum(spent.values()),
-            slices_ms=spent["refine"],
-            repair_ms=spent["repair"],
-            certify_ms=spent["certify"],
-            repair_calls=calls["repair"],
-            certify_calls=calls["certify"],
-          )
+        if "stages" in st:
+          row.update({f"{k}_ms": v for k, v in st["stages"].items()})
+          row["other_ms"] = ms - sum(st["stages"].values())
+          row.update({c: st[c] for c in COUNTS if c in st})
         fits.append(row)
     f = warm.get("smileforge")
     if f is not None and not isinstance(f, Exception):
