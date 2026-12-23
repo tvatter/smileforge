@@ -136,7 +136,7 @@ def surface(path, days=None, per_slice=40, xlim=None):
     outside=int((~ins).sum()),
     expiries=len(prep.T),
     quotes=len(t),
-    z=(s.grid[0], s.grid[-1]),
+    z=(s.family.knots[0], s.family.knots[-1]),
   )
 
 

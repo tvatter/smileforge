@@ -7,7 +7,7 @@ import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 
 from .exact import Rejected, validate_grid
-from .family import Natural, basis
+from .family import Natural, basis, family_of
 from .refine import Refined, _count, _lap, refine
 from .repair import repair
 from .surface import Surface
@@ -44,12 +44,25 @@ def _proposal(grid, x, metric):
   return _decode(y), it
 
 
+def _grid(grid):
+  """The knots of a natural-spline family or of a bare grid (which means
+  that family). fit and project only know LSCW's natural spline."""
+  family = family_of(grid)
+  if not isinstance(family, Natural):
+    raise ValueError(
+      "fit and project support natural-spline grids only, not "
+      + type(family).__name__
+    )
+  return family.knots
+
+
 def project(times, parameters, grid, scale=None):
   """Repair existing parameters, measured in log-level and shape scales.
 
+  grid is a knot grid or a Natural family.
   Returns (verified Surface, number of correction steps). No optimality claim.
   """
-  grid = validate_grid(grid)
+  grid = _grid(grid)
   x = np.array(parameters, dtype=float, copy=True)
   if (
     x.ndim != 2
@@ -142,7 +155,7 @@ def roughness(grid):
   f'' is linear on each cell and zero beyond the end knots, so the integral
   is exact: h (a^2 + a b + b^2) / 3 on a cell of width h with end values a
   and b. Linear shapes are in its null space."""
-  B = basis(validate_grid(grid))
+  B = basis(_grid(grid))
   z = B.z
   c = B.at(z, second=True)[2]  # f'' at the knots, zero at both ends
   a, b, h = c[:-1], c[1:], np.diff(z)
@@ -230,7 +243,8 @@ def fit(
 ):
   """Fit rows [time in years, log(K/F), Black IV, one-sigma IV error].
 
-  All vols are absolute decimals. grid defaults to the grid of a previous,
+  All vols are absolute decimals. grid, a knot grid or a Natural family
+  (fit only fits LSCW's natural spline), defaults to the grid of a previous,
   start or prior_center Surface, so that a sequence of fits keeps one grid,
   and otherwise to coverage_grid(quotes). The optional previous surface,
   with identical expiries and grid, supplies the initial parameters and
@@ -283,12 +297,14 @@ def fit(
   ):
     raise ValueError("Expected positive Huber threshold and step budget")
   slices = _count(slices)
+  given = [s for s in (previous, start, prior_center) if isinstance(s, Surface)]
+  if any(not isinstance(s.family, Natural) for s in given):
+    raise ValueError(
+      "A warm start needs a natural-spline surface: fit only fits Natural"
+    )
   if grid is None:
-    given = [
-      s for s in (previous, start, prior_center) if isinstance(s, Surface)
-    ]
     grid = given[0].family.knots if given else coverage_grid(rows)
-  grid = validate_grid(grid)
+  grid = _grid(grid)
   t, k, iv, e = rows[np.lexsort((rows[:, 1], rows[:, 0]))].T
   times, split, idx = np.unique(t, return_index=True, return_inverse=True)
   idx = idx.reshape(-1)

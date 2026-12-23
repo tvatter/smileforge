@@ -71,10 +71,11 @@ def _cuts(family, x, pad, history=None, every=False):
   rows, rhs, keys = [], [], []
   use = {}
 
-  def active(key, bad):
+  def active(key, bad, where=True):
+    # where: the rows that exist at all (every lists only those).
     use[key] = bad
     if every:
-      return np.nonzero(np.ones_like(bad))
+      return np.nonzero(np.broadcast_to(where, bad.shape))
     if history is None:
       return np.where(bad)
     if key in history:
@@ -121,7 +122,7 @@ def _cuts(family, x, pad, history=None, every=False):
     # own where the basis curves at the end knot.
     w = v - 0.5 * ab * m
     edge = w * w - (4 + a[:, None] ** 2 * v) * v * m * m / 16
-    i, j = active("edge", curved & (edge < pad))
+    i, j = active("edge", curved & (edge < pad), curved)
     if i.size:
       dv = 2 * w - (4 + 2 * a[:, None] ** 2 * v) * m * m / 16
       dm = -ab * w - (4 + a[:, None] ** 2 * v) * v * m / 8
@@ -228,17 +229,16 @@ def repair(family, raw, metric, fixed=None, fixed_level=None):
   and constraints on fixed slices alone are left out. `fixed_level`, one
   flag per slice or one for all, holds only the level of the slices it
   marks (as for a family whose level is data, not a parameter): their
-  shapes move in the metric restricted to the shape. Either needs a
-  per-slice (three-dimensional) metric.
+  shapes move in the metric restricted to the shape. Holding anything
+  needs a per-slice (three-dimensional) metric.
   """
   family = family_of(family)
   x = raw.copy()
   n, d = x.shape
   free = None
   if fixed is not None or fixed_level is not None:
-    if metric.ndim != 3:
-      raise ValueError("Fixed slices or levels need a per-slice metric")
     mask = np.ones((n, d), bool)
+    level = np.zeros(n, bool)
     if fixed is not None:
       fixed = np.asarray(fixed, bool)
       if fixed.shape != (n,):
@@ -250,6 +250,9 @@ def repair(family, raw, metric, fixed=None, fixed_level=None):
         raise ValueError("Expected one level flag per slice, or one")
       level = np.broadcast_to(level, (n,))
       mask[level, 0] = False
+    if not mask.all() and metric.ndim != 3:
+      raise ValueError("Fixed slices or levels need a per-slice metric")
+    if level.any():
       # Decouple the held levels in the metric, so that a step on the shape
       # alone stays on the shape: its inverse block is then the inverse of
       # the shape block, the metric restricted to the shape.

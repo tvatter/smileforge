@@ -17,6 +17,7 @@ from smileforge import (
   Violation,
   certify,
   fit,
+  project,
   refine,
 )
 from smileforge.exact import (
@@ -68,6 +69,11 @@ def test_families_are_hashable_values():
   assert family_of(FIXTURE_GRID) == one
   with pytest.raises(AttributeError):
     one.knots = ()  # ty: ignore[invalid-assignment] (frozen on purpose)
+  # Built from its knots, positionally or by name, as its repr shows.
+  assert Natural(knots=FIXTURE_GRID) == one
+  assert eval(repr(one)) == one
+  with pytest.raises(TypeError, match="knot grid, not a Natural family"):
+    Natural(one)  # ty: ignore[invalid-argument-type] (refused on purpose)
 
 
 def test_certify_same_with_grid_or_family():
@@ -135,6 +141,37 @@ def test_repair_can_hold_levels():
     repair(g, x, metric, fixed_level=[True, False])
   with pytest.raises(ValueError, match="per-slice metric"):
     repair(g, x, np.eye(3 * m), fixed_level=True)
+  # Holding nothing needs no per-slice metric: the banded factor of a
+  # coupled metric (here the identity) is fine, and nothing changes.
+  band = np.zeros((m + 1, 3 * m))
+  band[0] = 1
+  y, steps = repair(g, x, band)
+  for none in (False, [False] * 3):
+    z, again = repair(g, x, band, fixed=[False] * 3, fixed_level=none)
+    assert steps == again > 0
+    assert y.tobytes() == z.tobytes()
+
+
+def test_fit_and_project_take_a_natural_family():
+  q = to_iv(bars())
+  r = fit(q, slices=0)
+  g = r.surface.grid
+  assert fit(q, grid=Natural(g), slices=0) == r
+  p = replay("a")
+  t = np.arange(1, len(p) + 1)
+  assert project(t, p, Natural(FIXTURE_GRID)) == project(t, p, FIXTURE_GRID)
+  family = Clamped((-3.0, -1.0, 0.0, 1.0, 3.0))
+  with pytest.raises(ValueError, match="natural-spline grids only"):
+    fit(q, grid=family)
+  with pytest.raises(ValueError, match="natural-spline grids only"):
+    project(t, p, family)
+  # A warm start from another family says so, whatever grid is given.
+  row = [1.0] * family.size
+  s = Surface(r.surface.times[:2], [[0.1, *row], [0.2, *row]], family)
+  for key in ("previous", "start", "prior_center"):
+    for grid in (None, g):
+      with pytest.raises(ValueError, match="warm start needs a natural"):
+        fit(q, grid=grid, **{key: s})
 
 
 @dataclass(frozen=True)
@@ -145,6 +182,8 @@ class Edited:
   base: Natural
   rows: tuple = ()
   constant: object = 1
+  scale: int = 1  # multiplies the exact knots' numerators and denominator
+  shift: int = 0  # added to the numerator of the last exact knot
 
   @property
   def knots(self):
@@ -162,13 +201,16 @@ class Edited:
 
   def exact(self):
     g, ticks, div, rows = self.base.exact()
-    return g, ticks, div, self.rows or rows
+    ticks = tuple(t * self.scale for t in ticks)
+    ticks = (*ticks[:-1], ticks[-1] + self.shift)
+    return g * self.scale, ticks, div, self.rows or rows
 
 
 def test_certificate_refuses_invalid_families():
   rows = replay("b")[:2]
   base = Natural(FIXTURE_GRID)
   assert certify(Edited(base), rows)
+  assert certify(Edited(base, scale=3), rows)  # the same knots, exactly
   exact = list(map(list, base.exact()[3]))
   kink = [r.copy() for r in exact]
   kink[5][0] += 1  # slope of phi_0 at the start of cell 1
@@ -178,6 +220,9 @@ def test_certificate_refuses_invalid_families():
     (Edited(base, tuple(map(tuple, short))), "Invalid spline family"),
     (Edited(base, constant=0.5), "Invalid spline family"),
     (Edited(base, constant=2), "Invalid spline family"),
+    # Exact knots other than family.knots, which Surface and repair read.
+    (Edited(base, shift=1), "knots differ"),
+    (Edited(base, scale=3, shift=-1), "knots differ"),
   ]:
     with pytest.raises(Rejected, match=match):
       certify(bad, rows)
@@ -267,13 +312,15 @@ def test_cuts_can_return_every_row_with_its_obligation():
   A, h, names = _cuts(family, x, PAD, every=True)
   n, cells = len(x), len(family.knots) - 1
   count = dict(zip(*np.unique(names, return_counts=True), strict=True))
-  assert {k: count[k] for k in ("pos", "q", "m", "lee", "tail", "slope")} == {
+  keys = ("pos", "q", "m", "lee", "tail", "slope", "edge")
+  assert {k: count[k] for k in keys} == {
     "pos": 4 * n * cells,
     "q": 11 * n * cells,
     "m": 2 * n,
     "lee": 2 * n,
     "tail": 2 * n,
     "slope": 2 * (n - 1),
+    "edge": 2 * n,  # both ends curve
   }
   assert A.shape == (len(h), x.size)
   assert (4 * PAD - h >= PAD).all()
@@ -442,3 +489,49 @@ def test_repair_reads_the_end_cell_at_the_end_knot():
     [comb(10, j) * t**j * (1 - t) ** (10 - j) for j in range(11)]
   )
   np.testing.assert_allclose(coefficients @ bernstein, q, rtol=0, atol=1e-13)
+
+
+@dataclass(frozen=True)
+class Columns:
+  """Some basis functions of a family, as a family of its own."""
+
+  base: Clamped
+  keep: tuple
+
+  @property
+  def knots(self):
+    return self.base.knots
+
+  @property
+  def size(self):
+    return len(self.keep)
+
+  @property
+  def constant(self):
+    return self.base.constant
+
+  def names(self):
+    return ("level", *(self.base.names()[1 + r] for r in self.keep))
+
+  def at(self, z, second=False):
+    return tuple(m[..., list(self.keep)] for m in self.base.at(z, second))
+
+  def exact(self):
+    g, ticks, div, rows = self.base.exact()
+    return g, ticks, div, tuple(tuple(r[c] for c in self.keep) for r in rows)
+
+
+def test_cuts_list_edge_rows_only_at_curved_ends():
+  from smileforge.repair import PAD, _cuts
+
+  base = Clamped((-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0))
+  # B-splines 0-2 curve at the left end knot, size-3 to size-1 at the
+  # right one: without the first three, only the right end curves.
+  family = Columns(base, tuple(range(3, base.size)))
+  b = np.full(family.size, 0.5)
+  x = np.array([[np.log(0.2), *b], [np.log(0.3), *b]])
+  A, _, names = _cuts(family, x, PAD, every=True)
+  assert (names == "edge").sum() == len(x)
+  edge = A[names == "edge"]
+  # Both rows hold the right end knot: they depend on the last B-splines.
+  assert not edge[:, 1 : 1 + family.size - 3].any()

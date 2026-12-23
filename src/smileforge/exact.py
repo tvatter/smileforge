@@ -287,10 +287,11 @@ def _segment(ks, coeff, a, l, r):
 @lru_cache(maxsize=32)
 def _exact(family):
   """The family's exact coefficients, once checked to describe a C^1
-  piecewise cubic: integers, positive scales, increasing knots, one row
-  per cell coefficient with one entry per parameter, and value and slope
-  continuous at the interior knots (a kink would put an atom in the
-  density, which the cell and wing tests do not see)."""
+  piecewise cubic: integers, positive scales, increasing knots equal to
+  family.knots, one row per cell coefficient with one entry per
+  parameter, and value and slope continuous at the interior knots (a kink
+  would put an atom in the density, which the cell and wing tests do not
+  see)."""
   out = family.exact()
   g, ticks, div, rows = out
   n, size, c = len(ticks) - 1, family.size, family.constant
@@ -309,6 +310,14 @@ def _exact(family):
     and all(len(r) == size and ints(*r) for r in rows)
   ):
     raise Rejected("Invalid spline family")
+  # The float evaluation (Surface, repair) reads family.knots: they must be
+  # the knots proven here, exactly.
+  try:
+    knots = tuple(F(*x.as_integer_ratio()) for x in family.knots)
+  except (AttributeError, TypeError, ValueError, OverflowError):
+    knots = None  # not numbers, or not finite
+  if knots is None or knots != tuple(F(t, g) for t in ticks):
+    raise Rejected("Spline family knots differ from its exact knots")
   for j in range(1, n):
     h0, h1 = ticks[j] - ticks[j - 1], ticks[j + 1] - ticks[j]
     for r in range(size):
