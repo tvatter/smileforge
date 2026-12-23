@@ -47,60 +47,114 @@
 \begin{document}
 \maketitle
 
-Fitted implied-volatility surfaces are usually made arbitrage-free on a
-finite set of points. Price-space smoothing \citep{fengler2009arbitrage}
-gets convexity in strike from constraints at its knots, but orders
-maturities only at those knots. The convex volatility interpolation (CVI)
-of \citet{deschatres2026convex} imposes linearized butterfly and calendar
-conditions at a finite set of strikes. Nothing is enforced between and
-beyond those points, and small violations do survive there. Parametric
-families come with analytic conditions: sufficient ones for SSVI
-\citep{gatheral2014arbitrage}, necessary and sufficient ones for a raw SVI
-slice \citep{gatheral2004parsimonious,martini2022no}. But they cannot
-represent every market shape: a slice that is non-convex in log-strike
-before an event is out of reach.
+An options desk marks, hedges and quotes from an implied volatility
+surface fitted to the listed quotes, and asks four things of it. The
+surface must sit inside the bid-ask spreads, which are tight where the
+market is liquid. It must be free of static arbitrage at every strike and
+every time up to the last expiry, not only at the points of a grid. It
+must be refitted as the quotes move, in milliseconds. And it must bend
+into the shapes that a market takes around events: before an earnings
+date, a slice of total variance can be non-convex in log-strike.
 
-This note reduces the conditions for the absence of static arbitrage, at
-every strike and from time zero to the last expiry, to finitely many
-polynomial signs on whole knot cells and wings, and uses that reduction
-twice. In floating point, a repair moves a fast robust fit onto conditions
-that are sufficient on whole intervals. In exact rational arithmetic, a
-certificate then proves the signs for the numbers actually stored, or
-rejects the surface. The repair does the work; the certificate makes the
-guarantee independent of rounding, of a repair that has not converged and
-of the fitting code. A surface is published only when the certificate
-succeeds.
+Existing methods give up at least one of the four. Parametric families
+such as SVI \citep{gatheral2004parsimonious} and SSVI
+\citep{gatheral2014arbitrage} come with analytic conditions for the absence
+of static arbitrage, but their shapes are limited: a slice that is
+non-convex in log-strike is out of reach. Flexible methods enforce the
+conditions at finitely many points, if at all. Price-space smoothing
+\citep{fengler2009arbitrage} gets convexity in strike from constraints at
+its knots, but orders maturities only at those knots. The convex
+volatility interpolation (CVI) of \citet{deschatres2026convex} imposes
+linearized butterfly and calendar conditions at a finite set of strikes. A
+spline fitted without constraints imposes none. Nothing is enforced
+between and beyond those points, and violations survive there: on the CVI
+surfaces that we audit, mostly just beyond the last checked strike.
 
-The model follows CVI in its form: each slice is a natural cubic spline in
-normalized log-moneyness with affine wings, and, as in WSVI
-\citep{clevenger2026wsvi}, total variance factors into a level and a
-dimensionless shape, $w=a^2f(k/a)$. The contribution is on the
-verification side:
+We propose a parametrization of the surface and a method to fit it. An
+\emph{LSCW slice} writes the total variance at one expiry as a level times
+a dimensionless shape, a natural cubic spline in normalized moneyness with
+affine wings, in which each group of parameters has one role: the level,
+the skew and the curvature at the money, and the slopes of the wings. The
+\emph{LSCW surface} consists of the slices fitted at the quoted expiries
+and of a few slices inserted between them, joined in time by blending
+calls. The key fact is that, in this parametrization, the absence of
+static arbitrage at every strike and every time up to the last expiry is
+equivalent to finitely many polynomial sign conditions: for every slice,
+on a polynomial of degree ten on each knot cell and on a quadratic along
+each wing; for every two consecutive slices, on cubics and on the order of
+their wing slopes. The method builds on this fact in three steps. A fast
+robust fit ignores the conditions. A repair then enforces sufficient forms
+of them through small quadratic programs. The \emph{certificate}, an exact
+check in rational arithmetic, finally proves them for the numbers actually
+stored, or rejects the surface. The certificate is the last line of
+defense, not the headline: the fit and the repair do the work, and the
+certificate makes the guarantee independent of rounding, of a repair that
+has not converged and of the fitting code.
+
+% TODO(numbers): update after the CVI and SSVI/spline reruns
+We compare the LSCW surface with CVI set up as its paper prescribes, with
+SSVI and with an unconstrained spline, on quotes held out of each fit: a
+year of daily SPX chains, 2025, whose second half is a test set fixed
+before any result; six months of daily BTC and ETH chains; and synthetic
+markets with a known truth (\cref{tab:results}).
+% TODO(numbers): update after the CVI and SSVI/spline reruns
+On the SPX test, the LSCW surface prices 86.5\% of the held-out quotes
+inside the bid-ask spread, against 63.3\% for CVI, at a mean distance
+outside the spread of 0.188 half-spreads, against 1.235;
+% TODO(numbers): update after the CVI and SSVI/spline reruns
+on the crypto test, 77.4\% against 59.8\%, and 0.289 against 1.539.
+% TODO(numbers): update after the CVI and SSVI/spline reruns
+SSVI and the spline are further from the market quotes as well. Every LSCW
+surface is certified, and an independent audit on a fine grid of strikes
+flags none.
+% TODO(numbers): update after the CVI and SSVI/spline reruns
+From the quotes to a certified surface, the method takes 34\,ms on a
+crypto chain and 331\,ms on an SPX chain of more than fifty expiries, 16
+to 27 times faster than CVI (\cref{tab:time}).
+
+The contributions are:
 \begin{enumerate}
-  \item the butterfly condition at every strike reduces to the sign of a
-    polynomial of degree ten on each knot cell and of an exact quadratic
-    along each affine wing, and the calendar condition to cubics on a
-    merged partition and an order of wing slopes;
-  \item these signs are enforced in floating point by the repair, through
-    Bernstein coefficients that are sufficient on whole intervals, and
-    proved exactly by the certificate: stored binary64 parameters are
-    dyadic rationals, so the spline they define is exactly representable in
-    integers, and Bernstein coefficients with subdivision
-    \citep{lane1981bounds,garloff1993bernstein,farouki2012bernstein} return
-    a proof, a violation or an inconclusive test, in the
-    propose-then-verify pattern of verified computation
-    \citep{rump2010verification,peyrl2008computing};
-  \item the wing quadratic shows where finite-point methods leave
-    violations: just beyond their last checked point.
+  \item the LSCW parametrization: parameters that are read off the smile,
+    shapes flexible enough for events, and affine wings compatible with
+    the bound of \citet{lee2004moment};
+  \item the reduction of the absence of static arbitrage on the whole
+    surface, inserted slices and blend included, to finitely many sign
+    tests (\cref{prop:slice,prop:surface});
+  \item the method (fit, repair, certify) and an out-of-sample protocol
+    for the evidence, on SPX and crypto options.
 \end{enumerate}
-To our knowledge, earlier work enforces the conditions at finitely many
-points, linearizes them, or guarantees them by construction in price or
-density space \citep*{fengler2009arbitrage,fengler2015semi,
-monteiro2008recovering}; we are not aware of an exact certificate for a fitted
-implied-variance surface. Between expiries, the surface interpolates level
-and shape at a few inserted slices, certified like the observed ones, and
-blends calls between them, which preserves the guarantee with no further
-check.
+
+\paragraph{Related work} In price space, the conditions are linear in the
+prices. \citet{kahale2004arbitrage} interpolates call prices that are
+already free of arbitrage; \citet{fengler2009arbitrage} smooths call
+prices with a natural cubic spline under linear constraints, and
+\citet{fengler2015semi} constrain the B-spline coefficients of the whole
+call surface; \citet{andreasen2011volatility} obtain prices from one
+implicit finite-difference step of a local volatility model per expiry;
+\citet*{monteiro2008recovering} recover a cubic-spline density that is
+nonnegative everywhere. In implied variance,
+the conditions are nonlinear. They are analytic for the parametric
+families: sufficient for SSVI \citep{gatheral2014arbitrage}, necessary and
+sufficient for a raw SVI slice \citep{martini2022no}. WSVI
+\citep{clevenger2026wsvi} factors total variance into a level and a
+dimensionless shape, as an LSCW slice does. An LSCW slice follows CVI
+\citep{deschatres2026convex} in its form, a cubic spline in normalized
+log-moneyness with affine wings; the conditions, which CVI linearizes at a
+finite set of strikes, are here reduced to sign tests on whole cells and
+wings. These tests use Bernstein coefficients, which bound a polynomial on
+an interval and converge under subdivision
+\citep{lane1981bounds,garloff1993bernstein,farouki2012bernstein}, in the
+propose-then-verify pattern of verified computation
+\citep{rump2010verification,peyrl2008computing}: floating point proposes,
+exact arithmetic verifies. To our knowledge, outside the parametric
+families, earlier work enforces the conditions at finitely many points,
+linearizes them, or guarantees them by construction in price or density
+space; we are not aware of an exact certificate for a fitted surface in
+implied variance.
+
+\paragraph{Outline} The next two sections define LSCW slices and
+characterize those that are free of butterfly arbitrage; the following
+ones assemble the surface, describe the method and report the evidence.
 
 \paragraph{Notation and setting} We price European options under
 deterministic discounting $D_T$, proportional carry and a positive forward
@@ -851,7 +905,9 @@ check points and the knot; most lay just beyond it. CVI's edge
 constraint is the point condition $q_0\ge0$ of \eqref{eq:wing} at the
 knot, and the wing beyond is argued to follow when the knots are far enough
 out. When that constraint binds and $q_1<0$, \cref{lem:wing} shows that the
-density turns negative just past the knot, which is what we observe.
+density turns negative just past the knot, which is what we observe. The
+wing quadratic thus shows where finite-point methods leave violations: just
+beyond their last checked point.
 Calendar order failed on 22\% of the crypto CVI surfaces and 99\% of the
 SPX ones, by at most $5\times10^{-5}$; the pinned implementation
 constrains calendar order at fixed strike rather than at fixed $K/F$, so
