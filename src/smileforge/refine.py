@@ -49,6 +49,54 @@ def _count(slices):
   return int(slices)
 
 
+def _insertion(t, P, g, slices):
+  """The interpolation of refine for fitted rows P (level, shape) at t.
+
+  Returns the repair metric block of one inserted slice in (log a, shape),
+  inserted(i), the times and rows of gap i, and linear_tails(i, a, shape),
+  the rows a and shape of gap i with their tails made linear in time."""
+  B = basis(g)
+
+  def at(z):
+    return B.at(np.array([float(z)]))[0][0]
+
+  # Outward wing slopes of f in z, linear in the shape coefficients. The
+  # outward slopes of w(k) = a^2 f(k/a) in k are these multiplied by a; tail
+  # order needs those nondecreasing in time.
+  G = np.array([at(g[0] - 1) - at(g[0]), at(g[-1] + 1) - at(g[-1])])
+  z = np.linspace(g[0], g[-1], 81)
+  omega = np.exp(-0.5 * (z / 1.5) ** 2) + 1e-3
+  H = B.at(z)[0] * np.sqrt(omega)[:, None]
+  Mi = np.linalg.inv(H.T @ H + 1e-10 * np.eye(H.shape[1]))
+  K = Mi @ G.T @ np.linalg.inv(G @ Mi @ G.T)
+  u = np.arange(1, slices + 1) / (slices + 1)
+  # Repair metric per slice, in (log a, beta). The shape block is the same
+  # center-weighted norm of the change in f. A change e in log a moves total
+  # variance by about 2e at every z, as a change 2e of f would, which costs
+  # 4 e^2 sum(omega) in that norm; the level weight is 100 times that, so
+  # the repair moves shapes and leaves the interpolated ATM variance nearly
+  # untouched.
+  block = np.zeros((len(g), len(g)))
+  block[0, 0] = 400 * omega.sum()
+  block[1:, 1:] = H.T @ H + 1e-10 * np.eye(H.shape[1])
+
+  def linear_tails(i, a, shape):
+    # The least change of f, in that norm, that makes both outward slopes
+    # in k linear in time between the fitted slices of gap i.
+    target = (
+      (1 - u)[:, None] * P[i, 0] * (G @ P[i, 1:])
+      + u[:, None] * P[i + 1, 0] * (G @ P[i + 1, 1:])
+    ) / a[:, None]
+    return np.c_[a, shape + (target - shape @ G.T) @ K.T]
+
+  def inserted(i):
+    a = np.sqrt((1 - u) * P[i, 0] ** 2 + u * P[i + 1, 0] ** 2)
+    shape = (1 - u)[:, None] * P[i, 1:] + u[:, None] * P[i + 1, 1:]
+    return t[i] + u * (t[i + 1] - t[i]), linear_tails(i, a, shape)
+
+  return block, inserted, linear_tails
+
+
 def refine(surface, slices=4):
   """Insert `slices` certified slices between each pair of fitted expiries.
 
@@ -75,46 +123,9 @@ def refine(surface, slices=4):
   t, P, g = np.array(surface.times), np.array(surface.parameters), surface.grid
   if slices == 0 or len(t) < 2:
     return Refined(surface, surface.times, (), (), (0,) * (len(t) - 1))
-  B = basis(g)
-
-  def at(z):
-    return B.at(np.array([float(z)]))[0][0]
-
-  # Outward wing slopes of f in z, linear in the shape coefficients. The
-  # outward slopes of w(k) = a^2 f(k/a) in k are these multiplied by a; tail
-  # order needs those nondecreasing in time.
-  G = np.array([at(g[0] - 1) - at(g[0]), at(g[-1] + 1) - at(g[-1])])
-  z = np.linspace(g[0], g[-1], 81)
-  omega = np.exp(-0.5 * (z / 1.5) ** 2) + 1e-3
-  H = B.at(z)[0] * np.sqrt(omega)[:, None]
-  Mi = np.linalg.inv(H.T @ H + 1e-10 * np.eye(H.shape[1]))
-  K = Mi @ G.T @ np.linalg.inv(G @ Mi @ G.T)
-  u = np.arange(1, slices + 1) / (slices + 1)
-  # Repair metric per slice, in (log a, beta). The shape block is the same
-  # center-weighted norm of the change in f. A change e in log a moves total
-  # variance by about 2e at every z, as a change 2e of f would, which costs
-  # 4 e^2 sum(omega) in that norm; the level weight is 100 times that, so
-  # the repair moves shapes and leaves the interpolated ATM variance nearly
-  # untouched.
-  block = np.zeros((len(g), len(g)))
-  block[0, 0] = 400 * omega.sum()
-  block[1:, 1:] = H.T @ H + 1e-10 * np.eye(H.shape[1])
+  block, inserted, linear_tails = _insertion(t, P, g, slices)
   metric = np.broadcast_to(block, (slices + 2, *block.shape))
   fixed = np.r_[True, np.zeros(slices, bool), True]
-
-  def linear_tails(i, a, shape):
-    # The least change of f, in that norm, that makes both outward slopes
-    # in k linear in time between the fitted slices of gap i.
-    target = (
-      (1 - u)[:, None] * P[i, 0] * (G @ P[i, 1:])
-      + u[:, None] * P[i + 1, 0] * (G @ P[i + 1, 1:])
-    ) / a[:, None]
-    return np.c_[a, shape + (target - shape @ G.T) @ K.T]
-
-  def inserted(i):
-    a = np.sqrt((1 - u) * P[i, 0] ** 2 + u * P[i + 1, 0] ** 2)
-    shape = (1 - u)[:, None] * P[i, 1:] + u[:, None] * P[i + 1, 1:]
-    return t[i] + u * (t[i + 1] - t[i]), linear_tails(i, a, shape)
 
   def repaired(i, q):
     """Candidates for gap i after a repair, and the steps it took."""

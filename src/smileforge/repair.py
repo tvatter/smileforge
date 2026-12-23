@@ -184,14 +184,19 @@ def repair(grid, raw, metric, fixed=None):
   `fixed` optionally marks slices that must not move. Their rows come back
   unchanged; constraints that involve them and a free slice still apply,
   and constraints on fixed slices alone are left out. It needs a
-  per-slice (three-dimensional) metric.
+  per-slice (three-dimensional) metric or a callable one.
+
+  metric is a banded Cholesky factor of the coupled normal equations (two
+  dimensions), per-slice blocks (three dimensions), or a callable taking
+  the rows A to A times the inverse metric (with `fixed`, A is zero on
+  the fixed slices, and so must its image be).
   """
   x = raw.copy()
   n, d = x.shape
   free = None
   if fixed is not None:
     fixed = np.asarray(fixed, bool)
-    if fixed.shape != (n,) or metric.ndim != 3:
+    if fixed.shape != (n,) or not (callable(metric) or metric.ndim == 3):
       raise ValueError("Expected one flag per slice and a per-slice metric")
     free = np.repeat(~fixed, d)
   pad = 2e-7
@@ -208,14 +213,16 @@ def repair(grid, raw, metric, fixed=None):
       cuts = (A[keep], h[keep]) if (h[keep] > 3 * pad).any() else None
     if cuts is None:
       return x, it
-    if transform is None and metric.ndim == 3:
+    if transform is None and not callable(metric) and metric.ndim == 3:
       transform = np.linalg.inv(np.linalg.cholesky(metric)).transpose(0, 2, 1)
     A, h = cuts
     # Cap dense work in pathological cases. Rebuild constraints next step.
     if len(h) > 2 * n * d:
       ix = np.argpartition(-h, 2 * n * d)[: 2 * n * d]
       A, h = A[ix], h[ix]
-    if metric.ndim == 2:
+    if callable(metric):
+      HA = metric(A)
+    elif metric.ndim == 2:
       # Cholesky band of the coupled normal equations.
       HA = cho_solve_banded((metric, True), A.T).T
     else:

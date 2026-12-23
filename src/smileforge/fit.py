@@ -212,48 +212,26 @@ def _matched(source, grid, times):
   return x
 
 
-def fit(
+def _estimate(
   quotes,
-  grid=None,
-  previous=None,
-  prior_sd=None,
-  max_steps=6,
-  huber=3.0,
-  term_sd=0.35,
-  start=None,
-  prior_center=None,
-  slices=4,
-  roughness_sd=3.0,
+  grid,
+  previous,
+  prior_sd,
+  max_steps,
+  huber,
+  term_sd,
+  start,
+  prior_center,
+  slices,
+  roughness_sd,
 ):
-  """Fit rows [time in years, log(K/F), Black IV, one-sigma IV error].
+  """fit's checks and Gauss-Newton steps, before the repair.
 
-  All vols are absolute decimals. grid defaults to the grid of a previous,
-  start or prior_center Surface, so that a sequence of fits keeps one grid,
-  and otherwise to coverage_grid(quotes). The optional previous surface,
-  with identical expiries and grid, supplies the initial parameters and
-  prior center. To separate the two effects pass start (numerical
-  initialization only) or prior_center (prior only) instead; each is a
-  matched Surface or a parameter array. The default for either is the
-  data-based start: interpolated central total variance and a flat shape.
-  An expiry quoted on one side of the forward only takes the central
-  variance rate (w/T) interpolated in time from the expiries quoted on
-  both sides.
-
-  prior_sd broadcasts to (terms, knots) in [log(level), skew, curv, ...]
-  coordinates; by default 0.15 on log(level) and 3 on the shape
-  parameters. roughness_sd adds a prior on the roughness of each shape,
-  the integral of f''(z)^2 over the knots divided by 2 roughness_sd^2;
-  +inf turns it off. term_sd penalizes changes in shape between adjacent
-  expiries as a random walk in time: the scale between T_i and T_(i+1) is
-  term_sd * sqrt(T_(i+1) - T_i), so 0.35 per square-root year is about 0.1
-  over a month. It broadcasts to (terms-1, knots-1); +inf turns it off,
-  and an entry of +inf allows an event discontinuity in that gap.
-
-  slices certified slices are inserted between adjacent expiries by
-  `refine` (0 keeps the plain blend between fitted expiries); a warm start
-  from a refined surface uses its rows at the expiries.
-  The returned surface is always certified. A poor fit to quotes is possible.
-  """
+  Returns the expiries, the grid, the parameters x in (log a, shape), the
+  metric of the last step (the banded Cholesky factor of the coupled
+  normal equations, or per-expiry blocks with one expiry), the steps
+  taken, the checked slice count, and the sorted quotes (expiry index,
+  t, k, iv, error) for the residuals."""
   rows = np.asarray(quotes, float)
   if (
     rows.ndim != 2
@@ -332,6 +310,65 @@ def fit(
       x -= step / damp[:, None]
       if abs(step).max() < 2e-7:
         break
+  return times, grid, x, h, iteration, slices, idx, t, k, iv, e
+
+
+def fit(
+  quotes,
+  grid=None,
+  previous=None,
+  prior_sd=None,
+  max_steps=6,
+  huber=3.0,
+  term_sd=0.35,
+  start=None,
+  prior_center=None,
+  slices=4,
+  roughness_sd=3.0,
+):
+  """Fit rows [time in years, log(K/F), Black IV, one-sigma IV error].
+
+  All vols are absolute decimals. grid defaults to the grid of a previous,
+  start or prior_center Surface, so that a sequence of fits keeps one grid,
+  and otherwise to coverage_grid(quotes). The optional previous surface,
+  with identical expiries and grid, supplies the initial parameters and
+  prior center. To separate the two effects pass start (numerical
+  initialization only) or prior_center (prior only) instead; each is a
+  matched Surface or a parameter array. The default for either is the
+  data-based start: interpolated central total variance and a flat shape.
+  An expiry quoted on one side of the forward only takes the central
+  variance rate (w/T) interpolated in time from the expiries quoted on
+  both sides.
+
+  prior_sd broadcasts to (terms, knots) in [log(level), skew, curv, ...]
+  coordinates; by default 0.15 on log(level) and 3 on the shape
+  parameters. roughness_sd adds a prior on the roughness of each shape,
+  the integral of f''(z)^2 over the knots divided by 2 roughness_sd^2;
+  +inf turns it off. term_sd penalizes changes in shape between adjacent
+  expiries as a random walk in time: the scale between T_i and T_(i+1) is
+  term_sd * sqrt(T_(i+1) - T_i), so 0.35 per square-root year is about 0.1
+  over a month. It broadcasts to (terms-1, knots-1); +inf turns it off,
+  and an entry of +inf allows an event discontinuity in that gap.
+
+  slices certified slices are inserted between adjacent expiries by
+  `refine` (0 keeps the plain blend between fitted expiries); a warm start
+  from a refined surface uses its rows at the expiries.
+  The returned surface is always certified. A poor fit to quotes is possible.
+  """
+  times, grid, x, h, iteration, slices, idx, t, k, iv, e = _estimate(
+    quotes,
+    grid,
+    previous,
+    prior_sd,
+    max_steps,
+    huber,
+    term_sd,
+    start,
+    prior_center,
+    slices,
+    roughness_sd,
+  )
+  with np.errstate(over="raise", invalid="raise", divide="raise"):
     # Hold the local curvature from the last iteration fixed during repair.
     out, repairs = _proposal(grid, x, h)
     surface = Surface(times, out, grid)
