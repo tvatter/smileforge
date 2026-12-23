@@ -327,7 +327,7 @@ slope of the shape, both monotone in $u_\ell$, and can rise and then fall
 within a gap when they move in opposite directions.
 
 Ordered in time, the observed and inserted slices form one sequence. To
-interpolate in time, we distinguish two cases. For $0<t\le T_1$, we scale
+interpolate in time, we distinguish three cases. For $0<t\le T_1$, we scale
 the first slice:
 \begin{equation}\label{eq:short}
   w(k,t)=\lambda\,w_1(k),\qquad\lambda=t/T_1.
@@ -352,9 +352,21 @@ slices keep each blend short: in a wing, the blended price is dominated by
 the later one, so a blend between distant expiries inflates the wing
 implied volatilities.
 
+The third case is a gap that keeps no inserted slice (see Fit and
+Certify), where $w$ and $w'$ are both observed and the blend would be
+long. There, we interpolate total variance linearly in time at fixed $k$,
+\begin{equation}\label{eq:linear}
+  w(k,t)=(1-u)\,w(k)+u\,w'(k),\quad u=\frac{t-T}{T'-T},
+\end{equation}
+if the conditions of \cref{lem:linear} hold, and blend calls otherwise.
+This avoids the inflation but is only a fallback: at fixed $k$, it ignores
+that smiles widen in $k$ like $\sqrt T$, whereas the inserted slices
+interpolate the shape at fixed $k/a$.
+
 The scaling and the blend preserve the conditions of each slice
-(\cref{lem:scale,lem:blend}), and calendar order between
-consecutive slices reduces to sign tests (\cref{lem:calendar}).
+(\cref{lem:scale,lem:blend}); calendar order between consecutive slices,
+and (i) along \cref{eq:linear}, reduce to sign tests
+(\cref{lem:calendar,lem:linear}).
 
 \begin{lemma}[Scaling]\label{lem:scale}
 If $w>0$ of class $C^2$ satisfies (i) and (ii), then so does $\lambda w$
@@ -413,24 +425,77 @@ a condition on the cell that $\hat k$ ends.
 On each cell, $\Delta$ is a cubic, and its sign is checked on its
 Bernstein coefficients ($d=3$), as for Lemma~\ref{lem:cell}.
 
+Along \cref{eq:linear}, the surface is a mixture of the two slices,
+$w_u:=(1-u)\,w+u\,w'$ with $0\le u\le1$. Let $g_u$ be given by
+\cref{eq:g} for $w_u$, and $Q_u:=16\,w_u^2\,g_u$, which is \cref{eq:Q}
+with $a=1$ and $f=w_u$.
+
+\begin{lemma}[Linear interpolation]\label{lem:linear}
+Let $w$ and $w'$ satisfy the conditions of \cref{prop:slice} and of
+\cref{lem:calendar}. Then $w_u$ is positive, satisfies (ii) and is
+nondecreasing in $u$. It satisfies (i) for every $u\in[0,1]$ if and only
+if, for every such $u$, $Q_u\ge0$ on every cell of the merged partition
+and, at both outermost breakpoints $\hat k$,
+\begin{equation}\label{eq:linwing}
+  q_2y^2+q_1y+q_0\ \ge\ 0\quad\text{for every }y\ge0,
+\end{equation}
+with $q_0$, $q_1$ and $q_2$ as in \cref{eq:wing} for $a=1$,
+$\lvert\hat z\rvert=\lvert\hat k\rvert$, $v=w_u(\hat k)$ and
+$m=(1-u)\,s_\pm+u\,s'_\pm$.
+\end{lemma}
+
+\begin{proof}
+A convex combination of positive functions is positive, and
+$\partial_uw_u=\Delta\ge0$. Hence $w_u\le w'$: compared with $w'$, $d_1$
+is no higher at any $k>0$ and $d_2$ no lower at any $k<0$, so the limits
+in (ii) persist. Since $w_u>0$ is of class $C^2$, (i) reads $Q_u\ge0$ at
+every $k$, that is on every cell and beyond both outermost breakpoints.
+Beyond $\hat k$, $w_u$ is affine, with value $v$ at $\hat k$ and outward
+slope $m\ge0$: as in the proof of \cref{lem:wing},
+$Q_u=q_2y^2+q_1y+q_0$ with $y=m\,\lvert k-\hat k\rvert$. If $m>0$, $y$
+covers $[0,\infty)$. If $m=0$, then $Q_u=16v^2$ and the left side of
+\cref{eq:linwing} is $4(2v+y)^2$: both conditions hold.
+\end{proof}
+
+The mixtures thus inherit positivity, (ii) and (iii), but not (i):
+$g\ge0$ is not a convex condition on $w$ and its derivatives. On the grid
+of \cref{fig:basis}, two slices satisfy the hypotheses of
+\cref{lem:linear} while $g_{1/2}<0$ near $k=0.324$, at the outer knot of
+the earlier one (parameters in the repository).
+
+On a cell, $w$ and $w'$ are cubics in $k$, so $Q_u$ is a polynomial of
+degree at most ten in $k$ and four in $u$. Its sign on the cell, for all
+$u\in[0,1]$, is checked on its tensor-product Bernstein coefficients, with
+subdivision in either variable, as for \cref{lem:cell} (Garloff 1986,
+1993). In \cref{eq:linwing}, $q_0$, $q_1$ and $q_2$ are polynomials in
+$u$, and $y=x/(1-x)$ maps $[0,1)$ onto $[0,\infty)$: the left side times
+$(1-x)^2$ is a quadratic in $x$ with Bernstein coefficients $q_0$,
+$q_1/2$ and $q_2$, so the same test covers the whole wing, with no
+truncation.
+
 \begin{proposition}\label{prop:surface}
 The surface has $w>0$ and is free of static arbitrage up to the last
 expiry, with no mass at zero, if and only if (a) every slice satisfies the
-conditions of Proposition~\ref{prop:slice}, and (b) every two consecutive
-slices satisfy those of Lemma~\ref{lem:calendar}.
+conditions of \cref{prop:slice}, (b) every two consecutive slices satisfy
+those of \cref{lem:calendar}, and (c) where \cref{eq:linear} applies,
+they also satisfy those of \cref{lem:linear}.
 \end{proposition}
 
 \begin{proof}
 Necessity: at each slice time, the surface is that slice, so
 Proposition~\ref{prop:slice} gives (a) and, with (iii) at consecutive
-slices, Lemma~\ref{lem:calendar} gives (b). Sufficiency: by (a), every
+slices, \cref{lem:calendar} gives (b); along \cref{eq:linear}, the
+surface is $w_u$, so (i) and \cref{lem:linear} give (c).
+Sufficiency: by (a), every
 slice is positive and satisfies (i) and (ii). So does $\lambda w_1$ on
 $(0,T_1]$, by \eqref{eq:short} and Lemma~\ref{lem:scale}, and it increases
 with $t$. Between consecutive slices, on $[T,T']$, \eqref{eq:blend} holds
 with $\alpha$ nondecreasing and, by (b) and Lemma~\ref{lem:calendar},
 $c(T,\cdot)\le c(T',\cdot)$: by
 Lemma~\ref{lem:blend}, every $c(t,\cdot)$ is free of butterfly arbitrage,
-with $w>0$ and no mass at zero, and nondecreasing in $t$. These intervals
+with $w>0$ and no mass at zero, and nondecreasing in $t$. Where
+\cref{eq:linear} holds instead, \cref{lem:linear} gives the same by
+(a)--(c). These intervals
 share their end points, so (iii) holds up to the last expiry.
 \end{proof}
 
@@ -577,9 +642,13 @@ gap where they fail, the repair runs on them with the fitted slices held
 fixed, in the weighted norm of $\delta$ plus a heavy weight on $\log a$, so
 that the interpolated ATM variance barely moves; if they still fail,
 $\delta$ is applied to them once more. A gap whose slices still fail keeps
-none ($S=0$ there): by Proposition~\ref{prop:surface}, its blend between
-two certified fitted slices is still arbitrage-free.
+none ($S=0$ there) and uses \cref{eq:linear} if the certificate proves
+the conditions of \cref{lem:linear}, the blend otherwise: by
+\cref{prop:surface}, the surface between its two certified fitted slices
+is arbitrage-free either way, so this test rejects no fit.
 % TODO(rerun): how often gaps are repaired and how often they keep no slice.
+% TODO(spx2025): of the gaps that keep no slice, how many are linear in
+% total variance and how many blend calls.
 
 \section{Numerical Evidence}
 
@@ -677,6 +746,8 @@ third of a crypto fit without inserted slices, and it rejected no repaired
 fit in the benchmark.
 % TODO(rerun): with inserted slices repaired, report how many gaps keep no
 % inserted slice, and the refined fit time.
+% TODO(spx2025): of those gaps, how many are linear in total variance
+% (\cref{lem:linear}) and how many blend calls, and what the test costs.
 SSVI wins on synthetic markets drawn from
 its own family, and CVI is best on crypto held-out strike blocks and wings,
 by 0.1--0.2 half-spreads. On SPX the knot range is the main lever: the
