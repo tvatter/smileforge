@@ -15,22 +15,10 @@ from __future__ import annotations
 import copy
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
 
 import numpy as np
 
 from . import black
-
-GUARANTEE = {
-  "continuous certificate": (
-    "exact proof for all strikes and times through the last expiry"
-  ),
-  "analytic sufficient": (
-    "parameter restrictions sufficient for some conditions"
-  ),
-  "finite grid": "constraints imposed on a finite set of points",
-  "none": "no arbitrage constraint",
-}
 
 
 @dataclass
@@ -82,6 +70,11 @@ class Fitted:
     return np.sqrt(black.implied_w(k, (1 - a) * lo + a * hi) / T)
 
 
+def plain(status):
+  """A status without the surfaces that smileforge's adapter keeps in it."""
+  return {k: v for k, v in status.items() if k not in ("surface", "published")}
+
+
 def _train(prep, min_per_expiry=5):
   t = prep.t[prep.train & np.isfinite(prep.t.mid_iv.to_numpy())]
   counts = t.groupby("e").size()
@@ -120,6 +113,7 @@ class Smileforge:
     )
     s = r.surface
     p = np.array(s.times)
+    # surface: the fitted expiries; published: with the inserted slices.
     status = dict(
       steps=r.steps, repairs=r.repairs, surface=s, knots=len(s.grid)
     )
@@ -132,6 +126,7 @@ class Smileforge:
       # For counting failures by obligation and the repair's work.
       status["refine_checks"] = ",".join(r.checks)
       status["refine_repaired"] = int(sum(n != 0 for n in r.repairs))
+    status["published"] = q
     return Fitted(
       self.name,
       True,
@@ -348,7 +343,7 @@ def cvi_repo(name="CVI-repo", **kw):
   return CVI(name, paper=False, **kw)
 
 
-def _observations(prep, weighted=True):
+def _observations(prep):
   from fast_vollib.surface import SurfaceObservations
 
   t = _train(prep)
@@ -356,29 +351,28 @@ def _observations(prep, weighted=True):
   # Same scaling as smileforge: residual in total variance over
   # 2 T sigma dsigma.
   wt = 1 / (2 * T * iv * t.err.to_numpy()) ** 2
-  return SurfaceObservations(
-    k=k, T=T, iv=iv, weight=wt / wt.mean() if weighted else None
-  )
+  return SurfaceObservations(k=k, T=T, iv=iv, weight=wt / wt.mean())
 
 
-class _FVL:
-  time_interp = "native"
-  name: str
-  kw: dict[str, Any]
+class SSVI:
+  """fast-vollib's SSVI calibrator: the power-law family with its
+  sufficient no-butterfly restrictions enforced, three starts."""
 
-  def calibrator(self) -> Any:
-    raise NotImplementedError
+  family, guarantee, time_interp = "SSVI", "analytic sufficient", "native"
 
-  def diagnostics(self, s) -> dict:
-    raise NotImplementedError
+  def __init__(self, name="SSVI"):
+    self.name = name
 
   def fit(self, prep):
     from fast_vollib.surface import SurfacePoints
+    from fast_vollib.surface.fitting import SSVICalibrator
 
     obs = _observations(prep)
-    s = self.calibrator().fit(obs)
+    s = SSVICalibrator(
+      phi_family="power_law", n_starts=3, enforce_no_butterfly=True
+    ).fit(obs)
     p = np.unique(np.asarray(obs.T))
-    # SVI/SSVI key pillars by T rounded to 9 decimals and only evaluate a
+    # SSVI keys pillars by T rounded to 9 decimals and only evaluates a
     # lone pillar at its stored key, so evaluate pillars at those keys.
     keys = np.asarray(getattr(s, "maturities", p), float)
     keys = keys if len(keys) == len(p) else p
@@ -397,108 +391,35 @@ class _FVL:
       self.diagnostics(s),
     )
 
-
-class SVI(_FVL):
-  family, guarantee = "SVI", "none"
-
-  def __init__(self, name="SVI", butterfly_penalty=0.0, n_starts=3):
-    self.name, self.kw = (
-      name,
-      dict(butterfly_penalty=butterfly_penalty, n_starts=n_starts),
-    )
-    if butterfly_penalty > 0:
-      self.guarantee = "finite grid"
-
-  def calibrator(self):
-    from fast_vollib.surface.fitting import SVICalibrator
-
-    return SVICalibrator(**self.kw)
-
-  def diagnostics(self, s):
-    d = [x.to_dict() for x in s.diagnostics]
-    return dict(
-      cost=float(sum(x["cost"] for x in d)),
-      status=[int(x["status"]) for x in d],
-      min_g=float(min(x["min_durrleman_g"] for x in d)),
-      starts=self.kw["n_starts"],
-      butterfly_penalty=self.kw["butterfly_penalty"],
-    )
-
-
-class SSVI(_FVL):
-  family, guarantee = "SSVI", "analytic sufficient"
-
-  def __init__(
-    self,
-    name="SSVI",
-    phi_family="power_law",
-    enforce_no_butterfly=True,
-    n_starts=3,
-  ):
-    self.name, self.kw = (
-      name,
-      dict(
-        phi_family=phi_family,
-        n_starts=n_starts,
-        enforce_no_butterfly=enforce_no_butterfly,
-      ),
-    )
-
-  def calibrator(self):
-    from fast_vollib.surface.fitting import SSVICalibrator
-
-    return SSVICalibrator(**self.kw)
-
   def diagnostics(self, s):
     d = dict(s.diagnostics)
-    out = dict(
-      cost=float(d.get("cost", np.nan)),
-      status=int(d.get("status", -99)),
-      min_g=float(d.get("min_durrleman_g", np.nan)),
-      phi=self.kw["phi_family"],
-    )
     try:
-      out["sufficient"] = [
+      sufficient = [
         bool(
           np.all(np.asarray(list(s.sufficient_butterfly_condition(T).values())))
         )
         for T in s.maturities
       ]
     except Exception as exc:  # diagnostics only
-      out["sufficient"] = repr(exc)
-    return out
+      sufficient = repr(exc)
+    return dict(
+      cost=float(d.get("cost", np.nan)),
+      status=int(d.get("status", -99)),
+      min_g=float(d.get("min_durrleman_g", np.nan)),
+      phi="power_law",
+      sufficient=sufficient,
+    )
 
 
 def default_models():
   """The method as published (coverage grid, roughness prior, term
   smoothing, four inserted slices) and the comparators."""
-  return [Smileforge("smileforge"), CVI(), SVI(), SSVI()]
+  return [Smileforge("smileforge"), CVI(), SSVI()]
 
 
 def all_models():
   """The default models and the method without its inserted slices."""
   return [*default_models(), Smileforge("smileforge-r0", refine=0)]
-
-
-def tuning_models():
-  """The first benchmark's equal budget: four configurations per comparator
-  family (defaults first). CVI then ran with the implementation's own rules;
-  its rows, labeled CVI, CVI-l0.01, CVI-l0.2 and CVI-n12 in frozen.json, are
-  the CVI-repo ones here."""
-  return [
-    cvi_repo(),
-    cvi_repo("CVI-repo-l0.01", lambda_reg=0.01),
-    cvi_repo("CVI-repo-l0.2", lambda_reg=0.2),
-    cvi_repo("CVI-repo-n12", knots=cvi_knots(12)),
-    SVI(),
-    SVI("SVI-pen1", butterfly_penalty=1.0),
-    SVI("SVI-s6", n_starts=6),
-    SVI("SVI-pen1-s6", butterfly_penalty=1.0, n_starts=6),
-    SSVI(),
-    SSVI("SSVI-free", enforce_no_butterfly=False),
-    SSVI("SSVI-heston", phi_family="heston_like"),
-    SSVI("SSVI-s6", n_starts=6),
-  ]
 
 
 def cvi_knot_models():
@@ -548,18 +469,15 @@ def sweep_models():
 
 
 def build_models(spec="default"):
-  """default, all (default and smileforge-r0), fast (default without
-  SVI), tuning, sweep, cvi-knots, or a comma list of names from those."""
+  """default, all (default and smileforge-r0), sweep, cvi-knots, or a comma
+  list of names from those."""
   specs = {
     "all": all_models,
     "default": default_models,
-    "tuning": tuning_models,
     "sweep": sweep_models,
     "cvi-knots": cvi_knot_models,
   }
   if spec in specs:
     return specs[spec]()
-  if spec == "fast":
-    return [m for m in default_models() if m.family != "SVI"]
   pool = {m.name: m for make in specs.values() for m in make()}
   return [pool[n] for n in spec.split(",")]

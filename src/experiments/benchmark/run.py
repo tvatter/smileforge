@@ -22,6 +22,7 @@ from smileforge.exact import clear_cache
 
 from . import audit as audit_mod
 from . import splits as splits_mod
+from .models import plain
 from .prep import prepare, price_of
 
 MATURITY = [0, 7, 30, 90, 365, 1e9]
@@ -87,10 +88,7 @@ def run_snapshot(market, models, snapshot_id, splits=None, do_audit=True):
         fitted = model.fit(prep)
         rec["fit_ms"] = (time.perf_counter() - t1) * 1e3
         rec["ok"] = bool(fitted.ok)
-        rec["status"] = json.dumps(
-          {k: v for k, v in fitted.status.items() if k != "surface"},
-          default=str,
-        )
+        rec["status"] = json.dumps(plain(fitted.status), default=str)
       except Exception as exc:
         rec["fit_ms"] = (time.perf_counter() - t1) * 1e3
         rec["ok"], fitted = False, None

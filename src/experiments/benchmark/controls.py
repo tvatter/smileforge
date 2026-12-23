@@ -1,4 +1,4 @@
-"""Section-3 reproducibility controls: one 30-day slice, three withheld strikes.
+"""Reproducibility controls: one 30-day slice, three withheld strikes.
 
 T = 30/365, k = j/40 for -12 <= j <= 12; withhold j = -4, 0, 4 and train on the
 other 22 noiseless IVs with error scale 0.001. smileforge is the default fit
@@ -9,7 +9,7 @@ same quotes (bid/ask IV = IV -/+ 0.001 for CVI).
   the Black calls with forwards 0.9 and 1.1 at strike e^k, invert at forward 1.
 - smooth: SSVI slice, theta = 0.16 T, rho = -0.4, phi = 5.
 
-For the event slice, convexity of SVI/SSVI total variance in k bounds the
+For the event slice, convexity of SSVI total variance in k bounds the
 maximum absolute IV error at the three withheld points from below by
 (s0^2 - (s-^2 + s+^2)/2) / (2 s0 + s- + s+).
 """
@@ -17,6 +17,7 @@ maximum absolute IV error at the three withheld points from below by
 import numpy as np
 
 from . import black
+from .models import plain
 from .prep import from_iv
 from .synthetic import mixture_call
 
@@ -65,7 +66,7 @@ def run(models):
         if not fitted.ok:
           raise RuntimeError(f"not ok: {fitted.status}")
         err = 1e4 * (fitted.iv(T, K[HELD]) - iv[HELD])
-        st = {k: v for k, v in fitted.status.items() if k != "surface"}
+        st = plain(fitted.status)
         res[m.name] = dict(
           errors_bp=np.round(err, 2).tolist(),
           max_bp=float(np.max(np.abs(err))),

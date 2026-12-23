@@ -65,7 +65,3 @@ def implied_w(k, price, iterations=200):
   # Reject prices that hit the search bounds (unrepresentable).
   ok &= (lo > np.log(1e-12) + 1e-9) & (hi < np.log(50.0) - 1e-9)
   return np.where(ok, w, np.nan)
-
-
-def implied_vol(k, price, T):
-  return np.sqrt(implied_w(k, price) / T)
