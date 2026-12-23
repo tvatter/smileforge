@@ -49,7 +49,7 @@ So $f_i$ is of class $C^1$, cubic on each cell and affine on each wing, and its 
 | `Natural(grid)`, which a bare grid means | natural cubic splines on a grid with a knot at zero, one per shape parameter of an LSCW slice (skew, curvature, wing parameters) | 1, so $f(0)=1$ and $a$ is the ATM total standard deviation | zero: $f$ is of class $C^2$ |
 | `Clamped(knots)` | the cubic B-splines of the knots, each end knot repeated four times (CVI's basis) | 0, so $f(0)$ is free | free: $f$ is only $C^1$ there |
 
-A CVI slice fits the implied variance $\sigma^2$ as such a B-spline in $z=k/(\sigma^*\sqrt{T})$: it is the row with level $a=\sigma^*\sqrt{T}$ and shape $f=\sigma^2/\sigma^{*2}$, that is, CVI's weights divided by $\sigma^{*2}$.
+A CVI slice fits the implied variance $\sigma^2$ as such a B-spline in $z=k/(\sigma^\ast\sqrt{T})$: it is the row with level $a=\sigma^\ast\sqrt{T}$ and shape $f=\sigma^2/\sigma^{\ast2}$, that is, CVI's weights divided by $\sigma^{\ast2}$.
 
 Every binary64 parameter is read as an exact dyadic rational. A family gives the certificate the exact cubic coefficients of each basis function on each cell (`family.exact()`), computed once over the rationals: by solving the spline system for `Natural`, by the Cox–de Boor recursion for `Clamped`. All later tests use Python integers. The certificate therefore concerns the mathematical spline that the stored floats define exactly.
 

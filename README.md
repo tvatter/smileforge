@@ -84,9 +84,9 @@ Each observation enters the loss on its own.
 `fit` produces LSCW slices. The steps after it need less: a slice $w(k)=a^2f(k/a)$ whose shape $f$ is a cubic spline of class $C^1$ in $z=k/a$, continued along its tangent lines beyond its end knots. A *family* (`smileforge.family`) fixes the knots and the basis functions of such shapes, $f=\varphi_0+\sum_r\beta_r\varphi_r$ with $\varphi_0$ equal to 0 or 1, and a row of parameters is `[level, beta_1, ..., beta_size]`; `family.names()` gives the column order.
 
 - `Natural(grid)` is the default: the LSCW basis of the [Model](#model) section, with $\varphi_0=1$. A bare grid means `Natural(grid)` wherever a family is expected, so nothing changes for LSCW surfaces.
-- `Clamped(knots)` is the clamped cubic B-spline basis that CVI uses, with each end knot repeated four times and $\varphi_0=0$, on at least four increasing knots. A CVI slice, the implied variance $\sigma^2$ as a B-spline in $z=k/(\sigma^*\sqrt{T})$, is the row with level $\sigma^*\sqrt{T}$ and CVI's weights divided by $\sigma^{*2}$.
+- `Clamped(knots)` is the clamped cubic B-spline basis that CVI uses, with each end knot repeated four times and $\varphi_0=0$, on at least four increasing knots. A CVI slice, the implied variance $\sigma^2$ as a B-spline in $z=k/(\sigma^\ast\sqrt{T})$, is the row with level $\sigma^\ast\sqrt{T}$ and CVI's weights divided by $\sigma^{\ast2}$.
 - `certify(family, rows)`, `Surface(times, rows, family)` and `refine(surface, slices)` accept either, as does `smileforge.repair.repair(family, rows, metric)`, on rows `[log level, beta]`. `s.family` is the family of a surface. `fit`, `project` and `s.grid` are for `Natural` only.
-- `fixed_level=True`, in `refine` and `repair`, is for a model whose level is data and not a parameter, such as CVI's $\sigma^*\sqrt{T}$: a repair then holds the levels and moves the shapes only.
+- `fixed_level=True`, in `refine` and `repair`, is for a model whose level is data and not a parameter, such as CVI's $\sigma^\ast\sqrt{T}$: a repair then holds the levels and moves the shapes only.
 - Any object with the interface of `smileforge.Family` is a family. The certificate first checks that its exact coefficients describe a $C^1$ spline, and rejects it otherwise.
 
 ```python
@@ -104,7 +104,7 @@ r = refine(s, slices=4, fixed_level=True)  # a repair would hold the levels
 print(family.names()[:3], r.surface.iv(0.3, [-0.1, 0.0, 0.1]))
 ```
 
-[docs/certificate.md](docs/certificate.md) says what the certificate proves for any family, and where a family whose shape curves at its end knots needs one more wing condition than a natural spline.
+[docs/certificate.md](docs/certificate.md) says what the certificate proves for any family, including the wing condition $Q_0\ge0$, which a natural spline gets from its end cells and a `Clamped` shape does not.
 
 ## Scope of the guarantee
 
