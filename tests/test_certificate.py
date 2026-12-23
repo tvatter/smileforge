@@ -74,6 +74,43 @@ def test_fixture_failures_are_proven():
   assert density(G8, row, np.array([k]))[0] < 0
 
 
+def test_outer_cells_are_checked():
+  # Each failure sits in an outer cell only: the last or first merged cell
+  # of a pair (calendar), the last cell of a slice (butterfly). Rows pass
+  # on their own, and the float spline confirms each witness.
+  def w(row, k):
+    a, *b = row
+    return a * a * (1 + basis(G8).at(np.array([k]) / a)[0] @ b)[0]
+
+  pairs = {
+    0.37575: [  # in [a_0 z_7, a_1 z_7] = [0.2655, 0.37575]
+      [0.118, -0.304, 0.132, 0.018, -0.096, -0.008, 0.116, 0.046],
+      [0.167, -0.485, 0.0, -0.046, -0.354, -0.219, 0.036, 0.08],
+    ],
+    -2.289: [  # in [a_1 z_0, a_0 z_0] = [-2.289, -1.323]
+      [0.378, 0.024, -0.001, 0.056, -0.011, -0.012, 0.099, 0.043],
+      [0.654, 0.024, -0.001, 0.073, -0.011, -0.526, 0.099, -0.106],
+    ],
+  }
+  for k, rows in pairs.items():
+    clear_cache()
+    for row in rows:
+      certify(G8, [row])
+    with pytest.raises(Violation) as ctx:
+      certify(G8, rows)
+    assert (ctx.value.check, ctx.value.slice) == ("calendar", 1)
+    assert abs(ctx.value.k - k) < 1e-12
+    assert w(rows[1], k) < w(rows[0], k)
+  row = [0.852, 0, 0, 0, 0, 0, 0.75, 0.416]
+  with pytest.raises(Violation) as ctx:
+    certify(G8, [row])
+  # The last cell is [a z_6, a z_7] = [1.065, 1.917].
+  assert ctx.value.check == "butterfly"
+  assert "interval 6" in str(ctx.value)
+  assert abs(ctx.value.k - 1.917) < 1e-12
+  assert density(G8, row, np.array([1.917]))[0] < 0
+
+
 def test_invalid_input_is_neither():
   with pytest.raises(Rejected) as ctx:
     certify(G8, [[-0.1] + [0] * 7])
