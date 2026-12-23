@@ -282,12 +282,13 @@ Theorems~2.1 and~2.9) if, for every $T>0$, the slice $c(T,\cdot)$ is free
 of butterfly arbitrage and (iii) $T\mapsto c(T,x)$ is nondecreasing for
 every $x>0$: there is no calendar arbitrage. Proportional carry lets (iii)
 be stated at fixed $x=K/F_T$ (Fengler 2009, Proposition~2.1); since the
-Black price increases with $w$ at fixed $k$, it is also $\partial_Tw\ge0$
-at every $k$ (Gatheral and Jacquier 2014, Lemma~2.1). This section builds
-the surface from finitely many slices, fitted and inserted, then reduces
-$w>0$, (i), (ii) and (iii) up to the last expiry to the conditions of
-Proposition~\ref{prop:slice} on each slice and, for consecutive slices, the
-sign of a cubic on finitely many cells and the order of their wing slopes.
+Black price increases with $w$ at fixed $k$, it also reads: $w(k,T)$ is
+nondecreasing in $T$ at every $k$ (Gatheral and Jacquier 2014, Lemma~2.1).
+This section builds the surface from finitely many slices, fitted and
+inserted, then reduces $w>0$, (i), (ii) and (iii) up to the last expiry to
+the conditions of Proposition~\ref{prop:slice} on each slice and, for
+consecutive slices, the sign of a cubic on finitely many cells and the
+order of their wing slopes.
 
 \paragraph{Slices} The slices are $w_i(k)=a_i^2f_i(k/a_i)$ at times
 $T_1<T_2<\cdots$, with parameters $(a_i,\beta_i)$; in this section, $i$
@@ -320,9 +321,11 @@ weighted norm, $\lVert\delta\rVert^2:=\sum_z\omega(z)
 spaced points $z$ of $[z_{-p},z_q]$, with $\omega(z)=e^{-z^2/4.5}+10^{-3}$.
 The slopes then move monotonically from one fitted slice to the next, and
 stay under the bound $s_\pm<2$ of Lemma~\ref{lem:wing}. With $\delta=0$
-instead, since $a(u)$ is concave in $u$, a slope can rise and then fall
-within a gap: two consecutive slices then have slopes out of order, the
-later one ends below the earlier one in that wing, and (iii) fails.
+instead, $s_\pm(u)$ is the product of the level $a(u)$ and the outward
+slope $m$ of the shape, affine in $u$ like $\beta(u)$: both are monotone,
+but when they move in opposite directions the product can rise and then
+fall within a gap. Two consecutive slices then have slopes out of order,
+the later one ends below the earlier one in that wing, and (iii) fails.
 
 \paragraph{In time} The surface is $w_i$ at $T_i$, and elsewhere:
 \begin{itemize}
@@ -370,7 +373,7 @@ persist.
 \end{proof}
 
 Clevenger and Wan (2026, eq.~4.6) make the sibling observation at fixed
-$z$, where $g$ is affine and nonincreasing in the level.
+$z$, where $g$ is affine and nonincreasing in $a^2$, by \eqref{eq:Q}.
 
 \begin{lemma}[Blend]\label{lem:blend}
 Let $c_0\le c_1$ be the normalized calls of two slices, each free of
