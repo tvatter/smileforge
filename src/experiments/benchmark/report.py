@@ -436,18 +436,32 @@ def stage_accuracy(ts, f):
   return t.set_index(["model", "stage"])
 
 
+# Stages grouped as tab:time reports them, each the median of the per-fit
+# sum: every repair (of the fitted slices and of failing gaps) and every
+# exact check (of the fitted slices, with the inserted slices, of the gaps).
+GROUPS = {
+  "repairs": ("repair", "gap_repair"),
+  "checks": ("certify", "certify_inserted", "gap_certify"),
+}
+
+
 def stage_times(fits, by):
-  """Median ms of every stage (stages.STAGES), of the rest and of the
-  total per `by` groups of timed fits, with the counts of gaps summed."""
+  """Median ms of every stage (stages.STAGES), of the GROUPS of stages (the
+  median of the per-fit sum), of the rest and of the total per `by` groups
+  of timed fits, with the counts of gaps summed."""
   from .stages import COUNTS, STAGES
 
   cols = [f"{s}_ms" for s in STAGES if f"{s}_ms" in fits]
   if not cols:
     return pd.DataFrame()
-  x = fits[fits[cols].notna().all(axis=1)]
+  x = fits[fits[cols].notna().all(axis=1)].copy()
+  sums = [k for k, v in GROUPS.items() if all(f"{s}_ms" in fits for s in v)]
+  for k in sums:
+    x[f"{k}_ms"] = x[[f"{s}_ms" for s in GROUPS[k]]].sum(axis=1)
   g = x.groupby(by)
-  out = g[[*cols, "other_ms", "ms"]].median()
-  out.columns = [c.removesuffix("_ms") for c in cols] + ["other", "total"]
+  out = g[[*cols, *(f"{k}_ms" for k in sums), "other_ms", "ms"]].median()
+  names = [c.removesuffix("_ms") for c in cols]
+  out.columns = [*names, *sums, "other", "total"]
   for c in COUNTS:
     if c in x:
       out[c] = g[c].sum()
