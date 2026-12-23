@@ -3,8 +3,7 @@
  "choice": {
   "CVI": "CVI-l0.01",
   "SSVI": "SSVI-free",
-  "SVI": "SVI-pen1-s6",
-  "Spline": "Spline"
+  "SVI": "SVI-pen1-s6"
  },
  "scores": {
   "CVI": 0.2479,
@@ -18,10 +17,6 @@
   "SVI": 1.2065,
   "SVI-pen1": 1.2063,
   "SVI-pen1-s6": 1.2063,
-  "SVI-s6": 1.2065,
-  "Spline": 0.1374,
-  "Spline-k10": 0.2716,
-  "Spline-s1e-1": 2.9445,
-  "Spline-s1e-3": 0.4548
+  "SVI-s6": 1.2065
  }
 }

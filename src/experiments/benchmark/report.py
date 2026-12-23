@@ -33,7 +33,6 @@ ORDER = [
   "CVI",
   "SVI",
   "SSVI",
-  "Spline",
 ]
 
 
@@ -200,7 +199,6 @@ def paired(h, label, base=BASE):
         "smileforge-r0",
         "CVI",
         "SSVI",
-        "Spline",
       ]
     )
   ]
@@ -424,8 +422,14 @@ def plot(summary, lat):
 
   matplotlib.use("Agg")
   import matplotlib.pyplot as plt
+  from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter
 
   pick = {"synthetic": "syn/", "crypto-test": "ome-cache", "spx": "spx/"}
+  titles = {
+    "synthetic": "synthetic markets",
+    "crypto-test": "crypto test",
+    "spx": "SPX 2026 (one day)",
+  }
   panels = [k for k in pick if k in summary]
   fig, axes = plt.subplots(
     1, len(panels), figsize=(4.2 * len(panels), 3.6), squeeze=False
@@ -435,7 +439,6 @@ def plot(summary, lat):
     "CVI": "#c0392b",
     "SVI": "#7f8c8d",
     "SSVI": "#27ae60",
-    "Spline": "#8e44ad",
   }
   for ax, label in zip(axes[0], panels):
     acc = summary[label]
@@ -465,7 +468,8 @@ def plot(summary, lat):
         m.replace("smileforge-", ""),
         (x, y),
         fontsize=7,
-        xytext=(3, 3),
+        # smileforge's labels below its points, the others' above
+        xytext=(4, -9) if m.startswith("smileforge") else (4, 3),
         textcoords="offset points",
       )
     ax.set_xscale("log")
@@ -476,7 +480,12 @@ def plot(summary, lat):
       else "held-out distance outside spread\n(mean, half-spreads)"
     )
     ax.set_yscale("log")
-    ax.set_title(label)
+    ax.yaxis.set_major_locator(LogLocator(subs=(1, 2, 5)))
+    for axis in (ax.xaxis, ax.yaxis):
+      axis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}"))
+      axis.set_minor_formatter(NullFormatter())
+    ax.margins(x=0.15, y=0.12)
+    ax.set_title(titles[label])
     ax.grid(alpha=0.3)
   fig.tight_layout()
   fig.savefig(DEST / "error_vs_latency.png", dpi=150)

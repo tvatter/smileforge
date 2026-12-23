@@ -469,31 +469,10 @@ class SSVI(_FVL):
     return out
 
 
-class Spline(_FVL):
-  family, guarantee = "spline", "none"
-
-  def __init__(self, name="Spline", **kw):
-    self.name, self.kw = name, kw
-
-  def calibrator(self):
-    from fast_vollib.surface.fitting import SplineSurfaceCalibrator
-
-    return SplineSurfaceCalibrator(**self.kw)
-
-  def diagnostics(self, s):
-    return dict(
-      n_basis=(int(s.n_basis_k), int(s.n_basis_t)),
-      smoothing=(
-        self.kw.get("smoothing_k", 1e-6),
-        self.kw.get("smoothing_t", 1e-6),
-      ),
-    )
-
-
 def default_models():
   """The method as published (coverage grid, roughness prior, term
   smoothing, four inserted slices) and the comparators."""
-  return [Smileforge("smileforge"), CVI(), SVI(), SSVI(), Spline()]
+  return [Smileforge("smileforge"), CVI(), SVI(), SSVI()]
 
 
 def all_models():
@@ -519,10 +498,6 @@ def tuning_models():
     SSVI("SSVI-free", enforce_no_butterfly=False),
     SSVI("SSVI-heston", phi_family="heston_like"),
     SSVI("SSVI-s6", n_starts=6),
-    Spline(),
-    Spline("Spline-s1e-3", smoothing_k=1e-3, smoothing_t=1e-3),
-    Spline("Spline-s1e-1", smoothing_k=1e-1, smoothing_t=1e-1),
-    Spline("Spline-k10", n_interior_knots_k=10),
   ]
 
 
