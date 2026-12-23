@@ -663,7 +663,7 @@ def analyze(spx, btc, syn):
     print(f"\n## {name}: reliability, repairs, certificate, timings (ms)\n")
     print(summary(f).T.to_string(float_format=lambda v: f"{v:.4g}"))
   eligible = [m for m in models if verdict[m][0]]
-  pick = sorted(eligible, key=lambda m: (not m.endswith("J2"), -verdict[m][1]))
+  pick = sorted(eligible, key=lambda m: ("J2" not in m, -verdict[m][1]))
   print(f"\nverdict: {pick[0] if pick else 'keep the default'}")
 
 
