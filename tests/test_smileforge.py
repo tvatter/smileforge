@@ -9,8 +9,7 @@ from scipy.optimize import least_squares
 from scipy.special import ndtr
 
 from experiments.demo import synthetic
-from experiments.grids import G5, G7, G8, W10
-from experiments.replay import DATA, bars, to_iv
+from experiments.replay import DATA, FIXTURE_GRID, bars, to_iv
 from smileforge import (
   Rejected,
   Surface,
@@ -29,10 +28,6 @@ from smileforge.surface import basis
 
 def replay(panel="b"):
   return np.loadtxt(DATA / f"replay_parameters_{panel}.csv", delimiter=",")
-
-
-# The draft method's prior on G8, for tests that pin its behavior.
-LEGACY = dict(grid=G8, prior_sd=[0.15] + [0.5] * 7, roughness_sd=np.inf)
 
 
 # Proof
@@ -91,29 +86,29 @@ def test_ray_identity():
 def test_between_knots():
   first = [0.2] + [0] * 7
   later = [0.2] + [0] * 5 + [0.08, 0.08]
-  s = Surface((1,), [later], G8)
-  assert s.iv(1, 0.2 * np.array(G8)).min() >= 0.2 - 1e-15
+  s = Surface((1,), [later], FIXTURE_GRID)
+  assert s.iv(1, 0.2 * np.array(FIXTURE_GRID)).min() >= 0.2 - 1e-15
   assert s.iv(1, -0.376) < 0.2
   with pytest.raises(Rejected, match="Calendar"):
-    Surface((1, 2), [first, later], G8)
+    Surface((1, 2), [first, later], FIXTURE_GRID)
 
 
 def test_one_ulp():
   rows = [[0.2] + [0.0] * 7, [np.nextafter(0.2, 0.0)] + [0.0] * 7]
   with pytest.raises(Rejected):
-    Surface((0.1, 0.2), rows, G8)
-  assert certify(G8, rows[::-1])
+    Surface((0.1, 0.2), rows, FIXTURE_GRID)
+  assert certify(FIXTURE_GRID, rows[::-1])
 
 
 def test_modes():
-  assert certify(G8, replay())
+  assert certify(FIXTURE_GRID, replay())
   with pytest.raises(Rejected, match="tail slopes"):
-    certify(G8, replay("a"))
+    certify(FIXTURE_GRID, replay("a"))
   with pytest.raises(Rejected, match="Butterfly"):
-    certify(G8, replay("d"))
+    certify(FIXTURE_GRID, replay("d"))
   for pg in "abcd":
     p = replay(pg)
-    s, steps = project(np.arange(len(p)) + 1, p, G8)
+    s, steps = project(np.arange(len(p)) + 1, p, FIXTURE_GRID)
     # Only the certified panel b needs no step, and it comes back as is.
     assert (steps == 0) == (pg == "b")
     if pg == "b":
@@ -123,7 +118,12 @@ def test_modes():
 # Engine
 def test_basis_vs_independent_scipy():
   rng = np.random.default_rng(31)
-  for grid in (G5, G7, G8, W10, (-2.0, -0.6, 0.0, 0.6, 1.7, 4.0)):
+  for grid in (
+    (-1.0, -0.5, 0.0, 0.5, 1.0),
+    FIXTURE_GRID,
+    (-12.0, -8.0, -4.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0),
+    (-2.0, -0.6, 0.0, 0.6, 1.7, 4.0),
+  ):
     beta = rng.normal(size=len(grid) - 1)
     z = np.array(grid)
     j = grid.index(0)
@@ -169,7 +169,7 @@ def test_banded():
 
 
 def test_time_interpolation():
-  s = Surface(range(1, 12), replay(), G8)
+  s = Surface(range(1, 12), replay(), FIXTURE_GRID)
   k = np.log(np.linspace(0.70, 1.30, 1401))
   prev = s.call(0, k)
   for t in np.linspace(0.05, 11, 33):
@@ -193,7 +193,7 @@ def test_time_interpolation():
 
 def test_immutable_snapshot():
   p = replay()
-  s = Surface(range(1, 12), p, G8)
+  s = Surface(range(1, 12), p, FIXTURE_GRID)
   p[:] = 0
   assert s.parameters[0][0] > 0.0
   with pytest.raises(AttributeError):
@@ -201,13 +201,11 @@ def test_immutable_snapshot():
 
 
 def test_fits_and_warm_start():
-  # G5 is too stiff for the replay smiles; the wider grids fit 99% of
-  # the quotes within their error.
+  # The default fit puts 99% of the replay quotes within their error.
   q = to_iv(bars())
-  for grid in (G5, G7, G8, W10):
-    r = fit(q, grid=grid)
-    assert r.surface.grid == grid
-    assert (r.within_error > 0.99) == (grid != G5)
+  r = fit(q)
+  assert r.surface.grid == coverage_grid(q)
+  assert r.within_error > 0.99
   # A warm start from a fit moves its fitted rows only a little.
   for k in ("smooth", "event", "sparse", "outliers"):
     _, q, _ = synthetic(k)
@@ -304,9 +302,9 @@ def test_invalid_data():
     ):
       fit(q)
   with pytest.raises(ValueError, match="strictly increasing"):
-    Surface((0.2, 0.1), replay()[:2], G8)
+    Surface((0.2, 0.1), replay()[:2], FIXTURE_GRID)
   with pytest.raises(Rejected):
-    Surface((0.2,), [[0.4] + [np.nan] * 7], G8)
+    Surface((0.2,), [[0.4] + [np.nan] * 7], FIXTURE_GRID)
 
 
 def ssvi_iv(T, k, rho=-0.35):
@@ -402,40 +400,41 @@ def test_trivial_cases(ssvi_surface):
 
 
 def test_repair_holds_fixed_slices():
-  s = fit(to_iv(bars()), slices=0, **LEGACY).surface
+  s = fit(to_iv(bars()), slices=0).surface
+  g, m = s.grid, len(s.grid)
   x = np.array(s.parameters[3:6])
   x[1] = 0.5 * (x[0] + x[2])
   x[1, 0] = 1.02 * x[2, 0]  # above the later level
   with pytest.raises(Rejected):
-    certify(G8, x)
+    certify(g, x)
   x[:, 0] = np.log(x[:, 0])
-  metric = np.broadcast_to(np.diag([100.0] + [1.0] * 7), (3, 8, 8))
-  y, steps = repair(G8, x, metric, fixed=[True, False, True])
+  metric = np.broadcast_to(np.diag([100.0] + [1.0] * (m - 1)), (3, m, m))
+  y, steps = repair(g, x, metric, fixed=[True, False, True])
   assert steps > 0
   assert y[[0, 2]].tobytes() == x[[0, 2]].tobytes()
   y[:, 0] = np.exp(y[:, 0])
-  assert certify(G8, y)
+  assert certify(g, y)
   with pytest.raises(ValueError, match="per-slice metric"):
-    repair(G8, x, metric, fixed=[True, False])
+    repair(g, x, metric, fixed=[True, False])
   # A flat fixed slice has zero wing slopes: its own float rows (slopes at
   # least the margin) stay violated, and the free slice cannot move them.
   # The repair stops once the free slice's rows hold, before the budget.
   x = np.array(s.parameters[3:6])
-  x[0] = [0.5 * x[2, 0]] + [0.0] * 7
+  x[0] = [0.5 * x[2, 0]] + [0.0] * (m - 1)
   x[1] = 0.5 * (x[0] + x[2])
   x[1, 0] = 1.02 * x[2, 0]
-  certify(G8, x[[0, 2]])
+  certify(g, x[[0, 2]])
   x[:, 0] = np.log(x[:, 0])
-  y, steps = repair(G8, x, metric, fixed=[True, False, True])
+  y, steps = repair(g, x, metric, fixed=[True, False, True])
   assert 0 < steps < STEPS
   y[:, 0] = np.exp(y[:, 0])
-  assert certify(G8, y)
+  assert certify(g, y)
 
 
 def test_refinement_repairs_rejected_gaps(monkeypatch):
   # Without term smoothing the long replay gaps leave interpolated slices
   # that fail the calendar check; repairing them recovers most gaps.
-  s = fit(to_iv(bars()), slices=0, term_sd=np.inf, **LEGACY).surface
+  s = fit(to_iv(bars()), slices=0, term_sd=np.inf).surface
   module = importlib.import_module("smileforge.refine")
   monkeypatch.setattr(module, "repair", lambda g, x, m, **kw: (x, 0))
   plain = refine(s, 4)
@@ -551,7 +550,11 @@ def test_coverage_grid_knots():
 
 def test_roughness_is_the_integral_of_curvature():
   rng = np.random.default_rng(12)
-  for grid in (G8, W10, (-12.0, -8.0, -4.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0)):
+  for grid in (
+    FIXTURE_GRID,
+    (-6.0, -4.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0),
+    (-12.0, -8.0, -4.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0),
+  ):
     z = np.array(grid)
     R = roughness(grid)
     for _ in range(3):
@@ -593,4 +596,4 @@ def test_default_fit_keeps_one_grid():
     s = fit(near, slices=0, **kw).surface
     assert s.grid == r.surface.grid
   with pytest.raises(ValueError, match="matching maturities and grid"):
-    fit(q, grid=G8, previous=r.surface)
+    fit(q, grid=FIXTURE_GRID, previous=r.surface)

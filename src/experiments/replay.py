@@ -14,11 +14,10 @@ from smileforge.exact import clear_cache
 
 from . import REPO, legacy_projection
 from .demo import synthetic
-from .grids import G8, GRIDS
 
 DATA = REPO / "data" / "fixtures"
-# fit's default coverage grid (None), then the named presets.
-GRIDS = {"coverage": None, **GRIDS}
+# The knots of the parameter fixtures replay_parameters_*.csv.
+FIXTURE_GRID = (-3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25)
 
 
 def bars():
@@ -34,7 +33,10 @@ def to_iv(data):
   return np.c_[rank, k, np.sqrt(w / rank), error / (2 * np.sqrt(rank * w))]
 
 
-def scores(grid, term_sd):
+def scores(term_sd):
+  """Five-fold held-out errors on the replay quotes, in quote errors, and
+  the share of training quotes within their error: the default fit with
+  term scale term_sd."""
   b = bars()
   folds = np.concatenate(
     [(np.arange(sum(b[:, 0] == j)) // 2) % 5 for j in np.unique(b[:, 0])]
@@ -42,7 +44,7 @@ def scores(grid, term_sd):
   out = np.zeros(len(b))
   train = np.zeros_like(out)
   for f in range(-1, 5):
-    surface = fit(to_iv(b[folds != f]), grid=grid, term_sd=term_sd).surface
+    surface = fit(to_iv(b[folds != f]), term_sd=term_sd).surface
     test = (folds == f) if f >= 0 else (folds >= 0)
     target = out if f >= 0 else train
     for t in np.unique(b[:, 0]):
@@ -108,14 +110,14 @@ def comparison(out, base):
 def timing():
   q = to_iv(bars())
   s = fit(q).fitted
-  p = np.loadtxt(DATA / "replay_parameters_a.csv", delimiter=",")  # on G8
+  p = np.loadtxt(DATA / "replay_parameters_a.csv", delimiter=",")
   dates = np.arange(1, len(p) + 1)
 
   def fast():
-    return project(dates, p, G8)[0]
+    return project(dates, p, FIXTURE_GRID)[0]
 
   def slow():
-    return Surface(dates, legacy_projection.project(p), G8)
+    return Surface(dates, legacy_projection.project(p), FIXTURE_GRID)
 
   a, b = fast(), slow()
   out = {
@@ -143,14 +145,9 @@ def main():
     "python": platform.python_version(),
     "numpy": np.__version__,
     "scipy": scipy.__version__,
-    "grid_tests": {},
+    "held_out": {"separate": scores(np.inf), "pooled": scores(0.5)},
     "synthetic": {},
   }
-  for name, grid in GRIDS.items():
-    info["grid_tests"][name] = {
-      "separate": scores(grid, np.inf),
-      "pooled": scores(grid, 0.5),
-    }
   for case in ("smooth", "sparse", "event", "outliers"):
     info["synthetic"][case] = experiment(case)
   info["time_ms"] = timing()

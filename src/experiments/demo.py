@@ -4,7 +4,8 @@ import numpy as np
 
 from smileforge import Surface, fit, parameter_names
 
-from .grids import G8
+# The knots of the synthetic truth.
+TRUTH_GRID = (-3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25)
 
 
 def synthetic(kind="smooth", n=12, seed=17):
@@ -16,7 +17,7 @@ def synthetic(kind="smooth", n=12, seed=17):
   if kind == "event":
     # Common scale everywhere, a genuinely nonconvex variance smile.
     beta[:] = [-0.055, -0.65, -0.115, -0.145, 0.13, 0.12, 0.35]
-  truth = Surface(times, np.c_[atf * np.sqrt(times), beta], G8)
+  truth = Surface(times, np.c_[atf * np.sqrt(times), beta], TRUTH_GRID)
   train, test = [], []
   for j, t in enumerate(times):
     a = truth.parameters[j][0]

@@ -9,8 +9,7 @@ from scipy.optimize import brentq
 from scipy.special import ndtr
 
 from experiments.demo import synthetic
-from experiments.grids import G8
-from experiments.replay import DATA, bars, to_iv
+from experiments.replay import DATA, FIXTURE_GRID, bars, to_iv
 from smileforge import (
   Inconclusive,
   Rejected,
@@ -64,14 +63,14 @@ def test_scan_three_outcomes():
 
 def test_fixture_failures_are_proven():
   with pytest.raises(Violation) as ctx:
-    certify(G8, replay("a"))
+    certify(FIXTURE_GRID, replay("a"))
   assert ctx.value.check == "tail order"
   with pytest.raises(Violation) as ctx:
-    certify(G8, replay("d"))
+    certify(FIXTURE_GRID, replay("d"))
   assert ctx.value.check == "butterfly"
   k = ctx.value.k
   row = replay("d")[ctx.value.slice]
-  assert density(G8, row, np.array([k]))[0] < 0
+  assert density(FIXTURE_GRID, row, np.array([k]))[0] < 0
 
 
 def test_outer_cells_are_checked():
@@ -80,7 +79,7 @@ def test_outer_cells_are_checked():
   # on their own, and the float spline confirms each witness.
   def w(row, k):
     a, *b = row
-    return a * a * (1 + basis(G8).at(np.array([k]) / a)[0] @ b)[0]
+    return a * a * (1 + basis(FIXTURE_GRID).at(np.array([k]) / a)[0] @ b)[0]
 
   pairs = {
     0.37575: [  # in [a_0 z_7, a_1 z_7] = [0.2655, 0.37575]
@@ -95,25 +94,25 @@ def test_outer_cells_are_checked():
   for k, rows in pairs.items():
     clear_cache()
     for row in rows:
-      certify(G8, [row])
+      certify(FIXTURE_GRID, [row])
     with pytest.raises(Violation) as ctx:
-      certify(G8, rows)
+      certify(FIXTURE_GRID, rows)
     assert (ctx.value.check, ctx.value.slice) == ("calendar", 1)
     assert ctx.value.k == pytest.approx(k, rel=0, abs=1e-12)
     assert w(rows[1], k) < w(rows[0], k)
   row = [0.852, 0, 0, 0, 0, 0, 0.75, 0.416]
   with pytest.raises(Violation) as ctx:
-    certify(G8, [row])
+    certify(FIXTURE_GRID, [row])
   # The last cell is [a z_6, a z_7] = [1.065, 1.917].
   assert ctx.value.check == "butterfly"
   assert "interval 6" in str(ctx.value)
   assert ctx.value.k == pytest.approx(1.917, rel=0, abs=1e-12)
-  assert density(G8, row, np.array([1.917]))[0] < 0
+  assert density(FIXTURE_GRID, row, np.array([1.917]))[0] < 0
 
 
 def test_invalid_input_is_neither():
   with pytest.raises(Rejected) as ctx:
-    certify(G8, [[-0.1] + [0] * 7])
+    certify(FIXTURE_GRID, [[-0.1] + [0] * 7])
   assert not isinstance(ctx.value, (Violation, Inconclusive))
 
 
@@ -125,13 +124,13 @@ def test_lee_boundary():
   # A steep call wing fails as an exact violation, never as inconclusive.
   row = [0.2] + [0] * 6 + [12.0]
   with pytest.raises(Violation):
-    certify(G8, [row])
+    certify(FIXTURE_GRID, [row])
 
 
 def test_surface_refuses_both():
   for rows in (replay("a"), replay("d")):
     with pytest.raises(Rejected):
-      Surface(range(1, len(rows) + 1), rows, G8)
+      Surface(range(1, len(rows) + 1), rows, FIXTURE_GRID)
 
 
 # Short end
@@ -142,7 +141,7 @@ def test_linear_scaling_keeps_density():
   _, q, _ = synthetic("event")
   fits = [fit(to_iv(bars())).surface, fit(q).surface]
   for grid, rows in (
-    (G8, replay("b")),
+    (FIXTURE_GRID, replay("b")),
     *((s.grid, s.parameters) for s in fits),
   ):
     certify(grid, rows)
@@ -155,7 +154,7 @@ def test_linear_scaling_keeps_density():
 
 
 def test_short_end_prices():
-  s = Surface(range(1, 12), replay("b"), G8)
+  s = Surface(range(1, 12), replay("b"), FIXTURE_GRID)
   x = np.linspace(0.6, 1.6, 2001)
   prev = np.maximum(1 - x, 0)
   for t in np.linspace(0.01, 1.0, 25):
@@ -168,10 +167,10 @@ def test_short_end_prices():
 # Numerics
 def test_float_matches_rational_spline():
   rng = np.random.default_rng(3)
-  g, ticks, div, rows = basis_coefficients(G8)
+  g, ticks, div, rows = basis_coefficients(FIXTURE_GRID)
   knots = [F(t, g) for t in ticks]
   for _ in range(20):
-    beta = rng.normal(size=len(G8) - 1)
+    beta = rng.normal(size=len(FIXTURE_GRID) - 1)
     for z in rng.uniform(-5, 4, 25):
       zf = F(float(z))
       j = min(
@@ -194,7 +193,7 @@ def test_float_matches_rational_spline():
       else:
         t = (zf - knots[j]) / h
         exact = ((coef[3] * t + coef[2]) * t + coef[1]) * t + coef[0]
-      approx = basis(G8).at(np.array([z]))[0][0] @ beta
+      approx = basis(FIXTURE_GRID).at(np.array([z]))[0][0] @ beta
       assert abs(approx - float(exact)) < 1e-13 * (1 + abs(float(exact)))
 
 
@@ -241,7 +240,7 @@ def test_times_next_to_an_expiry():
 
 def test_far_wings_stay_in_bounds():
   # Log-space time values keep far wings finite, positive and below bounds.
-  s = Surface((0.01,), [[0.01] + [0.0] * 7], G8)
+  s = Surface((0.01,), [[0.01] + [0.0] * 7], FIXTURE_GRID)
   for k in (-5.0, -1.0, 1.0, 5.0):
     c = s.call(0.01, k)
     assert np.isfinite(c)
@@ -298,7 +297,7 @@ def test_unsmoothed_event_keeps_calendar():
 
 
 # Cached proofs
-def outcome(rows, grid=G8):
+def outcome(rows, grid=FIXTURE_GRID):
   try:
     return certify(grid, rows)
   except Rejected as e:
@@ -342,7 +341,7 @@ def test_cached_failures_name_their_position():
   # A failing row or pair reports the index where it sits in this call.
   good, bad = replay("b")[0], replay("d")[0]
   clear_cache()
-  certify(G8, [good])
+  certify(FIXTURE_GRID, [good])
   _, check, i, k, text = outcome([good, bad])
   assert (check, i) == ("butterfly", 1)
   assert "on slice 1 near" in text

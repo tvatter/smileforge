@@ -7,10 +7,9 @@ pd = pytest.importorskip("pandas", reason="benchmark group not installed")
 pytest.importorskip("cvi", reason="benchmark group not installed")
 
 from experiments.benchmark import audit, black, controls, splits  # noqa: E402
-from experiments.benchmark.models import Fitted, Smileforge, legacy  # noqa: E402
+from experiments.benchmark.models import Fitted, Smileforge  # noqa: E402
 from experiments.benchmark.prep import build_market, prepare  # noqa: E402
 from experiments.benchmark.synthetic import Truth, market, ssvi_w  # noqa: E402
-from experiments.grids import G8  # noqa: E402
 
 
 def usd_market(D=0.98, F=102.0, S=100.0, seed=0, n=6):
@@ -160,16 +159,16 @@ def test_audit_flags_known_arbitrage():
 
 
 def test_controls_reproduce_reference():
-  res = controls.run([legacy("smileforge-G8", G8)])
+  res = controls.run([Smileforge()])
   np.testing.assert_allclose(
     res["event"]["truth"], [0.40080064, 0.44582122, 0.38303962], atol=5e-9
   )
   np.testing.assert_allclose(
-    res["event"]["smileforge-G8"]["errors_bp"], [19.29, -3.80, 37.46], atol=0.01
+    res["event"]["smileforge"]["errors_bp"], [2.19, 13.07, 2.47], atol=0.01
   )
   # Same rule as unittest's assertAlmostEqual(places=2).
   assert round(res["event"]["convex_bound_bp"] - 269.03, 2) == 0
-  assert round(res["smooth"]["smileforge-G8"]["max_bp"] - 1.92, 2) == 0
+  assert round(res["smooth"]["smileforge"]["max_bp"] - 0.14, 2) == 0
 
 
 def test_sloped_forwards_keep_normalized_smiles():

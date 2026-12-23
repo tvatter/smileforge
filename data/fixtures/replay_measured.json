@@ -2,86 +2,20 @@
   "python": "3.12.11",
   "numpy": "2.3.5",
   "scipy": "1.17.0",
-  "grid_tests": {
-    "coverage": {
-      "separate": {
-        "fit_fraction": 0.9904534606205251,
-        "held_n": 408,
-        "held_total": 419,
-        "held_mae": 0.32041474043026463,
-        "held_max": 2.701400272513274
-      },
-      "pooled": {
-        "fit_fraction": 0.9952267303102625,
-        "held_n": 408,
-        "held_total": 419,
-        "held_mae": 0.308447103152845,
-        "held_max": 3.1592011492028305
-      }
+  "held_out": {
+    "separate": {
+      "fit_fraction": 0.9904534606205251,
+      "held_n": 408,
+      "held_total": 419,
+      "held_mae": 0.32041474043026463,
+      "held_max": 2.701400272513274
     },
-    "G5": {
-      "separate": {
-        "fit_fraction": 0.5536992840095465,
-        "held_n": 206,
-        "held_total": 419,
-        "held_mae": 1.5773866955649258,
-        "held_max": 12.234857298207258
-      },
-      "pooled": {
-        "fit_fraction": 0.5536992840095465,
-        "held_n": 206,
-        "held_total": 419,
-        "held_mae": 1.5820201843174033,
-        "held_max": 12.47489527244392
-      }
-    },
-    "G7": {
-      "separate": {
-        "fit_fraction": 0.9952267303102625,
-        "held_n": 409,
-        "held_total": 419,
-        "held_mae": 0.31245328274649653,
-        "held_max": 1.8687027523860371
-      },
-      "pooled": {
-        "fit_fraction": 0.9904534606205251,
-        "held_n": 410,
-        "held_total": 419,
-        "held_mae": 0.3131325784919692,
-        "held_max": 2.3441068998911714
-      }
-    },
-    "G8": {
-      "separate": {
-        "fit_fraction": 0.9976133651551312,
-        "held_n": 404,
-        "held_total": 419,
-        "held_mae": 0.32163272399040405,
-        "held_max": 2.3157893466376915
-      },
-      "pooled": {
-        "fit_fraction": 0.9976133651551312,
-        "held_n": 409,
-        "held_total": 419,
-        "held_mae": 0.29869808143017873,
-        "held_max": 1.7474208025398992
-      }
-    },
-    "W10": {
-      "separate": {
-        "fit_fraction": 0.9952267303102625,
-        "held_n": 404,
-        "held_total": 419,
-        "held_mae": 0.3185589977944074,
-        "held_max": 4.0359694521857525
-      },
-      "pooled": {
-        "fit_fraction": 0.9976133651551312,
-        "held_n": 410,
-        "held_total": 419,
-        "held_mae": 0.2810784631752677,
-        "held_max": 1.4193156091130081
-      }
+    "pooled": {
+      "fit_fraction": 0.9952267303102625,
+      "held_n": 408,
+      "held_total": 419,
+      "held_mae": 0.308447103152845,
+      "held_max": 3.1592011492028305
     }
   },
   "synthetic": {

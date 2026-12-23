@@ -30,15 +30,6 @@ FIGURES = REPO / "docs" / "figures"
 ORDER = [
   "smileforge",
   "smileforge-r0",
-  "smileforge-G8",
-  "smileforge-G8-smooth",
-  "smileforge-G8-r4",
-  "smileforge-G8-smooth-r4",
-  "smileforge-W10",
-  "smileforge-W10-smooth-r4",
-  "smileforge-G7",
-  "smileforge-G7-smooth",
-  "smileforge-G5",
   "CVI",
   "SVI",
   "SSVI",
@@ -158,7 +149,7 @@ def audit_table(f):
   return pd.DataFrame(rows).T
 
 
-def per_snapshot(t, base="smileforge-G8"):
+def per_snapshot(t, base="smileforge"):
   s = (
     t.groupby(["snapshot", "model"])
     .agg(dist=("dist", "mean"), inside=("inside", "mean"))
@@ -207,9 +198,6 @@ def paired(h, label, base=BASE):
     ci.model.isin(
       [
         "smileforge-r0",
-        "smileforge-G8-smooth-r4",
-        "smileforge-W10-smooth-r4",
-        "smileforge-G7-smooth",
         "CVI",
         "SSVI",
         "Spline",
@@ -405,12 +393,9 @@ def tuning(held):
   """Choose per family on development dates by mean distance on strike and
   wing splits."""
 
-  def fam(m):
-    return "smileforge" if m.startswith("smileforge") else m.split("-")[0]
-
   h = held[held.split.isin(["strike_block", "wing"])]
   score = h.groupby("model").dist.mean()
-  choice = score.groupby(score.index.map(fam)).idxmin()
+  choice = score.groupby(score.index.str.split("-").str[0]).idxmin()
   (Path(__file__).parent / "configs").mkdir(exist_ok=True)
   (Path(__file__).parent / "configs" / "frozen.json").write_text(
     json.dumps(

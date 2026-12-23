@@ -4,8 +4,7 @@
   "CVI": "CVI-l0.01",
   "SSVI": "SSVI-free",
   "SVI": "SVI-pen1-s6",
-  "Spline": "Spline",
-  "smileforge": "smileforge-G8-smooth"
+  "Spline": "Spline"
  },
  "scores": {
   "CVI": 0.2479,
@@ -23,10 +22,6 @@
   "Spline": 0.1374,
   "Spline-k10": 0.2716,
   "Spline-s1e-1": 2.9445,
-  "Spline-s1e-3": 0.4548,
-  "smileforge-G8": 0.798,
-  "smileforge-G8-loose": 0.72,
-  "smileforge-G8-smooth": 0.5197,
-  "smileforge-W10": 0.8366
+  "Spline-s1e-3": 0.4548
  }
 }

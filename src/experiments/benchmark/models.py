@@ -88,11 +88,10 @@ def _train(prep, min_per_expiry=5):
 
 
 class Smileforge:
-  """smileforge.fit on the training quotes. Without grid, fit's default:
-  the grid of a warm start, else the coverage grid of the training quotes.
-  fit_kw go to fit; a scalar prior_sd is the shape scale (the level keeps
-  0.15). Refinement is applied separately (refine slices), so that it is
-  timed and counted apart."""
+  """smileforge.fit on the training quotes, on fit's default grid: the grid
+  of a warm start, else the coverage grid of the training quotes. fit_kw go
+  to fit. Refinement is applied separately (refine slices), so
+  that it is timed and counted apart."""
 
   family, guarantee, time_interp = (
     "smileforge",
@@ -100,24 +99,15 @@ class Smileforge:
     "native",
   )
 
-  def __init__(self, name="smileforge", grid=None, refine=4, **fit_kw):
+  def __init__(self, name="smileforge", refine=4, **fit_kw):
     self.name, self.refine, self.fit_kw = name, refine, fit_kw
-    self.grid = None if grid is None else tuple(grid)
+    self.grid = None  # fit's default; CoverageH sets its own
 
   def fit(self, prep, start=None, prior_center=None, previous=None):
     from smileforge import fit
 
     t = _train(prep, 1)
     rows = np.c_[t["T"], t.k, t.mid_iv, t.err]
-    kw = dict(self.fit_kw)
-    flat = kw.pop("flat_term_sd", None)
-    if flat is not None:  # one scale per gap, whatever its length
-      kw["term_sd"] = flat / np.sqrt(np.diff(np.unique(rows[:, 0])))[:, None]
-    sd = kw.get("prior_sd")
-    if sd is not None and np.ndim(sd) == 0:
-      if self.grid is None:
-        raise ValueError("A scalar prior_sd needs an explicit grid")
-      kw["prior_sd"] = [0.15] + [float(sd)] * (len(self.grid) - 1)
     r = fit(
       rows,
       grid=self.grid,
@@ -125,7 +115,7 @@ class Smileforge:
       prior_center=prior_center,
       previous=previous,
       slices=0,  # refined below, timed and labeled apart
-      **kw,
+      **self.fit_kw,
     )
     s = r.surface
     p = np.array(s.times)
@@ -151,22 +141,6 @@ class Smileforge:
       ),
       status,
     )
-
-
-def legacy(name, grid, term_sd=np.inf, refine=0, prior_sd=0.5):
-  """The draft method of the first benchmark: a fixed grid, independent
-  priors (sd 0.5 on the shape parameters), no roughness prior
-  (roughness_sd=inf), and term smoothing and refinement only where named.
-  Its term_sd is one scale per gap, whatever the gap's length, as in the
-  draft; fit's own term_sd grows with the square root of the gap."""
-  return Smileforge(
-    name,
-    grid,
-    refine=refine,
-    flat_term_sd=term_sd,
-    prior_sd=prior_sd,
-    roughness_sd=np.inf,
-  )
 
 
 def cvi_knots(n=20, lo=-6.0, hi=6.0):
@@ -397,79 +371,19 @@ class Spline(_FVL):
 
 def default_models():
   """The method as published (coverage grid, roughness prior, term
-  smoothing, four inserted slices), the draft method as a reference, and
-  the comparators."""
-  from ..grids import G8
-
-  return [
-    Smileforge("smileforge"),
-    legacy("smileforge-G8-smooth-r4", G8, term_sd=0.15, refine=4),
-    CVI(),
-    SVI(),
-    SSVI(),
-    Spline(),
-  ]
+  smoothing, four inserted slices) and the comparators."""
+  return [Smileforge("smileforge"), CVI(), SVI(), SSVI(), Spline()]
 
 
-def legacy_models():
-  """The first benchmark's smileforge rows and comparators."""
-  from ..grids import G5, G7, G8
-
-  return [
-    legacy("smileforge-G8", G8),
-    legacy("smileforge-G8-smooth", G8, term_sd=0.15),
-    legacy("smileforge-G7", G7),
-    legacy("smileforge-G7-smooth", G7, term_sd=0.15),
-    legacy("smileforge-G5", G5),
-    CVI(),
-    SVI(),
-    SSVI(),
-    Spline(),
-  ]
-
-
-def refined_models():
-  """The method without its inserted slices, and the draft method with
-  certified time refinement."""
-  from ..grids import G8
-
-  return [
-    Smileforge("smileforge-r0", refine=0),
-    legacy("smileforge-G8-r4", G8, refine=4),
-    legacy("smileforge-G8-smooth-r4", G8, term_sd=0.15, refine=4),
-  ]
-
-
-def wide_models():
-  """Wider knot range (diagnostic for far equity put wings)."""
-  from ..grids import W10
-
-  return [
-    legacy("smileforge-W10", W10),
-    legacy("smileforge-W10-smooth-r4", W10, term_sd=0.15, refine=4),
-  ]
-
-
-def slice_models():
-  """Certified refinement with 1, 2 and 4 inserted slices per gap."""
-  from ..grids import G8, W10
-
-  return [
-    legacy(f"smileforge-{g}-smooth-r{n}", grid, term_sd=0.15, refine=n)
-    for g, grid in (("G8", G8), ("W10", W10))
-    for n in (1, 2, 4)
-  ]
+def all_models():
+  """The default models and the method without its inserted slices."""
+  return [*default_models(), Smileforge("smileforge-r0", refine=0)]
 
 
 def tuning_models():
-  """Equal budget: four configurations per family (defaults first)."""
-  from ..grids import G8, W10
-
+  """Equal budget: four configurations per comparator family (defaults
+  first)."""
   return [
-    legacy("smileforge-G8", G8),
-    legacy("smileforge-G8-smooth", G8, term_sd=0.15),
-    legacy("smileforge-W10", W10),
-    legacy("smileforge-G8-loose", G8, prior_sd=1.0),
     CVI(),
     CVI("CVI-l0.01", lambda_reg=0.01),
     CVI("CVI-l0.2", lambda_reg=0.2),
@@ -522,27 +436,13 @@ def sweep_models():
   ]
 
 
-def all_models():
-  """Every model of the published benchmark: default, refined, legacy and
-  wide, each once."""
-  pool = {}
-  for make in (default_models, refined_models, legacy_models, wide_models):
-    for m in make():
-      pool.setdefault(m.name, m)
-  return list(pool.values())
-
-
 def build_models(spec="default"):
-  """default, all, fast (no SVI), legacy, tuning, refined, wide, slices,
-  sweep, or a comma list of names from those."""
+  """default, all (default and smileforge-r0), fast (default without
+  SVI), tuning, sweep, or a comma list of names from those."""
   specs = {
     "all": all_models,
     "default": default_models,
-    "legacy": legacy_models,
     "tuning": tuning_models,
-    "refined": refined_models,
-    "wide": wide_models,
-    "slices": slice_models,
     "sweep": sweep_models,
   }
   if spec in specs:
