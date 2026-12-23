@@ -35,6 +35,8 @@
 \newcommand{\R}{\mathbb{R}}
 \newcommand{\dd}{\mathrm{d}}
 \newcommand{\cATM}{c_{\mathrm{ATM}}}
+\newcommand{\bbeta}{\boldsymbol{\beta}}
+\newcommand{\bdelta}{\boldsymbol{\delta}}
 
 \title{Fit, Repair, Certify: Fast Arbitrage-Free Implied Volatility
   Surfaces\thanks{Working note. Code:
@@ -123,15 +125,15 @@ $f$ is a dimensionless function written
 \begin{equation}\label{eq:basis}
   \begin{aligned}
     f(z)={}&1+\beta_s\varphi_s(z)+\beta_c\varphi_c(z)\\
-    &+\sum_{r=1}^{p-1}\beta^-_r\varphi^-_r(z)
-     +\sum_{r=1}^{q-1}\beta^+_r\varphi^+_r(z),
+    &+\sum_{r=1}^{n_--1}\beta^-_r\varphi^-_r(z)
+     +\sum_{r=1}^{n_+-1}\beta^+_r\varphi^+_r(z),
   \end{aligned}
 \end{equation}
 where the basis functions are natural cubic splines on a
-grid of normalized knots $z_{-p}<\dots<z_{-1}<z_0=0<z_1<\dots<z_q$, with
-at least two knots in each wing ($p,q\ge2$) and symmetric nearest knots,
-$z_{-1}=-z_1$, and the parameters are read off
-the knot values of $f$:
+grid of normalized knots
+$z_{-n_-}<\dots<z_{-1}<z_0=0<z_1<\dots<z_{n_+}$, with at least two knots in
+each wing ($n_-,n_+\ge2$) and symmetric nearest knots, $z_{-1}=-z_1$, and
+the parameters are read off the knot values of $f$:
 \begin{itemize}
   \item the \emph{skew} $\beta_s=(f(z_1)-f(z_{-1}))/(2z_1)$, with
     $\varphi_s$ a step, $-z_1$ at the knots left of zero, $z_1$ right of it;
@@ -140,17 +142,18 @@ the knot values of $f$:
   \item the \emph{wings}
     \[\beta^\pm_r=\frac{f(z_{\pm(r+1)})-f(z_{\pm r})}
       {\lvert z_{\pm(r+1)}-z_{\pm r}\rvert},\]
-    $1\le r<p$ for puts ($-$) and $1\le r<q$ for calls ($+$), with
+    $1\le r<n_-$ for puts ($-$) and $1\le r<n_+$ for calls ($+$), with
     $\varphi^\pm_r$ a ramp, $0$ up to $z_{\pm r}$, the cell width beyond.
 \end{itemize}
 Each basis function vanishes at zero, so $f(0)=1$. Skew and curvature are
 the mean and the scaled difference of the slopes of the two cells next to
 the money; each wing parameter is the outward secant slope of one cell
 beyond $z_{\pm1}$.
-Together with $a$, these $n:=p+q$ shape parameters, one per knot other than
-zero, fully characterize the slice. Where the kind does not matter, we
+Together with $a$, these $n:=n_-+n_+$ shape parameters, one per knot other
+than zero, fully characterize the slice. Where the kind does not matter, we
 write them $\beta_1,\dots,\beta_n$, with basis functions
-$\varphi_1,\dots,\varphi_n$. We call \eqref{eq:slice} with the shape
+$\varphi_1,\dots,\varphi_n$, and $\bbeta:=(\beta_1,\dots,\beta_n)$ is the
+\emph{shape vector}. We call \eqref{eq:slice} with the shape
 \eqref{eq:basis} an \emph{LSCW slice}, after its parameters: level, skew,
 curvature and wings. These are the parameters of each slice, not the level,
 skew and curvature principal components of the daily moves of a surface
@@ -159,7 +162,7 @@ skew and curvature principal components of the daily moves of a surface
 Natural splines on a fixed grid, continued along their tangents, form a
 vector space, so $f$ is itself one such spline, the one through its knot
 values: of class $C^2$ on the whole line, cubic on each cell and affine
-beyond the end knots, with coefficients affine in $\beta$. No convexity in
+beyond the end knots, with coefficients affine in $\bbeta$. No convexity in
 $k$ is assumed: $f$ may be W-shaped, as before an earnings date.
 
 By default, the grid is built from the quotes: knots at $0$ and $\pm h$,
@@ -221,17 +224,17 @@ $w'=af'(z)$ and $w''=f''(z)$ in \eqref{eq:g} gives $Q=16f^2g$, so that,
 given $f>0$, $g\ge0$ if and only if $Q\ge0$.
 \end{proof}
 
-To check the conditions of \cref{lem:cell}, consider a polynomial $p$ of
-degree at most $d$ in $\xi\in[0,1]$. Let $\boldsymbol{m}_d(p)$ and
-$\boldsymbol{b}_d(p)$ denote its monomial and Bernstein coefficient
+To check the conditions of \cref{lem:cell}, consider a polynomial $\pi$ of
+degree at most $d$ in $\xi\in[0,1]$. Let $\boldsymbol{m}_d(\pi)$ and
+$\boldsymbol{b}_d(\pi)$ denote its monomial and Bernstein coefficient
 vectors, respectively:
 \[
-  p(\xi)=\sum_{j=0}^d m_{d,j}(p)\,\xi^j
-  =\sum_{j=0}^d b_{d,j}(p)\binom dj\xi^j(1-\xi)^{d-j},
+  \pi(\xi)=\sum_{j=0}^d m_{d,j}(\pi)\,\xi^j
+  =\sum_{j=0}^d b_{d,j}(\pi)\binom dj\xi^j(1-\xi)^{d-j},
 \]
-with $b_{d,j}(p)=\sum_{i=0}^j m_{d,i}(p)\binom ji/\binom di$. If
-$\boldsymbol{b}_d(p)\ge0$, then $p\ge0$ on $[0,1]$, and if
-$\boldsymbol{b}_d(p)>0$, then $p>0$ on $[0,1]$, the inequalities on
+with $b_{d,j}(\pi)=\sum_{i=0}^j m_{d,i}(\pi)\binom ji/\binom di$. If
+$\boldsymbol{b}_d(\pi)\ge0$, then $\pi\ge0$ on $[0,1]$, and if
+$\boldsymbol{b}_d(\pi)>0$, then $\pi>0$ on $[0,1]$, the inequalities on
 vectors holding componentwise. With the
 coordinate $\xi=(z-z_j)/(z_{j+1}-z_j)\in[0,1]$, $f$ is a cubic in $\xi$
 and, since $2f-zf'$ is cubic too, $Q$ is a polynomial of degree at most
@@ -247,8 +250,8 @@ convexity and monotonicity in strike are linear in the coefficients
 in the parameters.
 
 Beyond the end knots, the limits in (ii) must hold as well. Each wing
-starts at an end knot $\hat z\in\{z_{-p},z_q\}$ and extends away from
-zero.
+starts at an end knot $\hat z\in\{z_{-n_-},z_{n_+}\}$ and extends away
+from zero.
 
 \begin{lemma}[Wings]\label{lem:wing}
 Let $v:=f(\hat z)$ be the value and $m:=\operatorname{sgn}(\hat z)\,
@@ -322,7 +325,8 @@ grid, so that (iii) reduces to finitely many sign tests:
 \begin{itemize}
   \item the \emph{observed slices} $w_i(k)=a_i^2f_i(k/a_i)$ at the quoted
     expiries $T_i$, $i=1,\dots,N$, parametrized as in
-    \eqref{eq:slice} and~\eqref{eq:basis}, with outward wing slopes in $k$
+    \eqref{eq:slice} and~\eqref{eq:basis} with shape vector $\bbeta_i$,
+    with outward wing slopes in $k$
     $s_{\pm,i}:=a_i\operatorname{sgn}(\hat z)\,f_i'(\hat z)$;
   \item $S$ \emph{inserted slices} in each gap between them (four by
     default, none in a gap where they cannot be certified), at
@@ -330,14 +334,15 @@ grid, so that (iii) reduces to finitely many sign tests:
     $u_\ell=\ell/(S+1)$, $\ell=1,\dots,S$:
     \begin{align*}
       a_{i,\ell}^2&=(1-u_\ell)\,a_i^2+u_\ell\,a_{i+1}^2,\\
-      \beta_{i,\ell}&=(1-u_\ell)\,\beta_i+u_\ell\,\beta_{i+1}
-        +\delta_{i,\ell}.
+      \bbeta_{i,\ell}&=(1-u_\ell)\,\bbeta_i+u_\ell\,\bbeta_{i+1}
+        +\bdelta_{i,\ell}.
     \end{align*}
 \end{itemize}
-The correction $\delta_{i,\ell}$ is the change of shape of least norm
-$\lVert\delta\rVert^2:=\sum_z\omega(z)
+The correction $\bdelta_{i,\ell}$ is the change of shape of least norm
+$\lVert\bdelta\rVert^2:=\sum_z\omega(z)
 \bigl(\sum_r\delta_r\varphi_r(z)\bigr)^2$, over equally spaced points $z$
-of $[z_{-p},z_q]$ with a weight $\omega$ that favors the center, that makes
+of $[z_{-n_-},z_{n_+}]$ with a weight $\omega$ that favors the center, that
+makes
 the outward wing slopes linear in time:
 $s_{\pm,i,\ell}=(1-u_\ell)\,s_{\pm,i}+u_\ell\,s_{\pm,i+1}$. Without it,
 $s_{\pm,i,\ell}$ is the product of the level $a_{i,\ell}$ and the outward
@@ -353,20 +358,24 @@ $0<t\le T_1$, we scale the first slice:
 \begin{equation}\label{eq:short}
   w(k,t)=\lambda\,w_1(k),\qquad\lambda=t/T_1.
 \end{equation}
-For $T\le t\le T'$, between two consecutive slices $w$ at $T$ and $w'$ at
-$T'$, observed or inserted, we blend their calls with a weight that does
-not depend on the strike:
+Let $w$ at $T$ and $w^+$ at $T^+>T$ be two consecutive slices, observed or
+inserted, with levels $a$ and $a^+$ and outward wing slopes $s_\pm$ and
+$s^+_\pm$: the superscript $+$ marks the later slice, and denotes a side
+only on the wing parameters $\beta^\pm_r$ and their basis functions
+$\varphi^\pm_r$. For $T\le t\le T^+$, we blend their calls with a weight
+that does not depend on the strike:
 \begin{equation}\label{eq:blend}
-  c(t,x)=(1-\alpha(t))\,c(T,x)+\alpha(t)\,c(T',x),
+  c(t,x)=(1-\alpha(t))\,c(T,x)+\alpha(t)\,c(T^+,x),
 \end{equation}
 where
 \[
-  \alpha(t)=\frac{\cATM(\theta(t))-\cATM(a^2)}{\cATM(a'^2)-\cATM(a^2)},
+  \alpha(t)=\frac{\cATM(\theta(t))-\cATM(a^2)}
+    {\cATM\bigl((a^+)^2\bigr)-\cATM(a^2)},
 \]
 with $\cATM(\theta)=\operatorname{erf}\bigl(\sqrt{\theta/8}\bigr)$ the
 Black ATM call at total variance $\theta$, and $\theta(t)$ linear from
-$a^2$ at $T$ to $a'^2$ at $T'$; when $a'=a$, the ratio is undefined and
-$\alpha$ is linear in $t$. The weight increases from $0$ to $1$ and
+$a^2$ at $T$ to $(a^+)^2$ at $T^+$; when $a^+=a$, the ratio is undefined
+and $\alpha$ is linear in $t$. The weight increases from $0$ to $1$ and
 makes the ATM price $c(t,1)=\cATM(\theta(t))$ exactly consistent with ATM
 total variance linear in time; \citet[Lemma~5.1]{gatheral2014arbitrage}
 take it linear in $\sqrt\theta$, its short-maturity limit. The inserted
@@ -411,9 +420,9 @@ $x\to0$) and $w>0$ (that is, $c>(1-x)^+$); and
 $\partial_\alpha c_\alpha=c_1-c_0\ge0$.
 \end{proof}
 
-At consecutive slices $w$ and $w'$, (iii) reads $\Delta\ge0$ at every
-$k$, where the \emph{calendar spread} $\Delta:=w'-w$ is piecewise cubic in
-$k$, with breakpoints $az_j$ and $a'z_j$. These form the \emph{merged
+At consecutive slices $w$ and $w^+$, (iii) reads $\Delta\ge0$ at every
+$k$, where the \emph{calendar spread} $\Delta:=w^+-w$ is piecewise cubic in
+$k$, with breakpoints $az_j$ and $a^+z_j$. These form the \emph{merged
 partition}, whose \emph{cells} are the closed intervals between
 consecutive breakpoints.
 
@@ -421,14 +430,14 @@ consecutive breakpoints.
 $\Delta\ge0$ at every $k$ if and only if $\Delta\ge0$ on every cell of
 the merged partition and the outward slopes are ordered in both wings,
 \begin{equation}\label{eq:order}
-  s'_\pm\ \ge\ s_\pm.
+  s^+_\pm\ \ge\ s_\pm.
 \end{equation}
 \end{lemma}
 
 \begin{proof}
 The cells cover the $k$-axis between the two outermost breakpoints. Beyond
 one of them, $\hat k$, both slices are affine: at distance $y\ge0$ from
-it, $\Delta=\Delta(\hat k)+(s'_\pm-s_\pm)\,y$, which is nonnegative for
+it, $\Delta=\Delta(\hat k)+(s^+_\pm-s_\pm)\,y$, which is nonnegative for
 every $y$ if and only if \eqref{eq:order} holds and $\Delta(\hat k)\ge0$,
 a condition on the cell that $\hat k$ ends.
 \end{proof}
@@ -449,9 +458,9 @@ Necessity: at each slice time, the surface is that slice, so
 slices, \cref{lem:calendar} gives (b). Sufficiency: by (a), every
 slice is positive and satisfies (i) and (ii). So does $\lambda w_1$ on
 $(0,T_1]$, by \eqref{eq:short} and \cref{lem:scale}, and it increases
-with $t$. Between consecutive slices, on $[T,T']$, \eqref{eq:blend} holds
+with $t$. Between consecutive slices, on $[T,T^+]$, \eqref{eq:blend} holds
 with $\alpha$ nondecreasing and, by (b) and \cref{lem:calendar},
-$c(T,\cdot)\le c(T',\cdot)$: by
+$c(T,\cdot)\le c(T^+,\cdot)$: by
 \cref{lem:blend}, every $c(t,\cdot)$ is free of butterfly arbitrage,
 with $w>0$ and no mass at zero, and nondecreasing in $t$. These intervals
 share their end points, so (iii) holds up to the last expiry.
@@ -473,21 +482,22 @@ total variance and standardized by the delta method:
   r_q=\frac{a_i^2f_i(k_q/a_i)-T_i\hat\sigma_q^2}
     {2T_i\hat\sigma_q\varepsilon_q}.
 \end{equation*}
-With $\psi_i:=(\log a_i,\beta_i)$, we minimize
+With $\psi_i:=(\log a_i,\bbeta_i)$, we minimize
 \begin{equation}\label{eq:objective}
   \begin{aligned}
     &\sum_q\rho(r_q)
-    +\frac12\sum_i\lVert\psi_i-\bar\psi_i\rVert^2_{\Sigma^{-1}}
-    +\frac12\sum_{i<N}\bigl\lVert\beta_{i+1}-\beta_i
-      \bigr\rVert^2_{\mathrm T_i^{-1}}\\
-    &+\frac1{2\varsigma^2}\sum_i\int_{z_{-p}}^{z_q}f_i''(z)^2\,\dd z,
+    +\frac12\sum_i\lVert\psi_i-\bar\psi_i\rVert^2_{\Sigma^{-1}}\\
+    &+\frac12\sum_{i<N}\bigl\lVert\bbeta_{i+1}-\bbeta_i
+      \bigr\rVert^2_{\Lambda_i^{-1}}
+    +\frac1{2\varsigma^2}\sum_i\int_{z_{-n_-}}^{z_{n_+}}f_i''(z)^2\,\dd z,
   \end{aligned}
 \end{equation}
 where $\rho$ is the Huber loss \citep{huber1964robust} with threshold $3$.
 The Gaussian prior has center $\bar\psi_i$ and diagonal covariance
 $\Sigma$, with standard deviations $0.15$ for $\log a$ and $3$, a weak
 bound, for each shape parameter. By default $\bar\psi_i$, which is also
-the starting point, is a flat shape, $\beta=0$, at the central total
+the starting point, is a flat shape, $\bbeta_i=\boldsymbol{0}$, at the
+central total
 variance interpolated from the quotes at $k=0$. An expiry quoted on one
 side of the forward only, such as a far SPX expiry with a single deep put,
 says little about its center: it takes instead the central variance rate
@@ -495,15 +505,16 @@ $w/T$ interpolated in time from the expiries quoted on both sides, flat
 beyond them. A previous surface can serve as center instead.
 
 The third term smooths shapes across consecutive expiries as a random walk
-in time: $\mathrm T_i$ is diagonal with standard deviations
+in time: $\Lambda_i$ is diagonal with standard deviations
 $\tau\sqrt{T_{i+1}-T_i}$, $\tau=0.35$ per square-root year, about $0.1$
 over a month. An infinite entry decouples two expiries across an event; the
 calendar constraint applies there all the same. The last term penalizes the
 roughness of each shape, with $\varsigma=3$. As $f''$ is linear on each
 cell and vanishes beyond the end knots, it is an exact quadratic form in
-$\beta_i$, and the natural spline is the curve that minimizes it between
+$\bbeta_i$, and the natural spline is the curve that minimizes it between
 its knot values. It lets unquoted cells continue the trend of the quoted
-ones instead of flattening toward $\beta=0$, which matters since the wing
+ones instead of flattening toward $\bbeta_i=\boldsymbol{0}$, which matters
+since the wing
 slopes $s_\pm$ depend mostly on the last wing parameters on each side. The
 grid spacing $h$ and the scales $\varsigma$ and $\tau$ were chosen on
 development data (\cref{tab:sweep}).
@@ -545,7 +556,8 @@ computed in floating point:
     conditions of \cref{lem:wing};
   \item for consecutive slices, the Bernstein coefficients of $\Delta$ on
     the merged partition, each cell split once, with the motion of the
-    breakpoints $a_iz_j$ included in the gradient, and $s'_\pm-s_\pm$.
+    breakpoints $az_j$ and $a^+z_j$ included in the gradient, and
+    $s^+_\pm-s_\pm$.
 \end{itemize}
 The repair runs on every fit and changes nothing when every constraint
 already holds with margin. It stops when none is below the margin, or after
@@ -555,10 +567,10 @@ parameters, not the quotes, unlike the repair of arbitrage in traded prices
 of \citet*{cohen2020detecting}.
 
 Inserted slices that fail are repaired the same way, with the observed
-slices held fixed, in the norm of $\delta$ plus a heavy weight on $\log a$,
+slices held fixed, in the norm of $\bdelta$ plus a heavy weight on $\log a$,
 so that the ATM variance barely moves. Two candidates are then certified in
 turn: the repaired slices as they are, and the same slices with their wing
-slopes made linear in time again by the correction $\delta$; the first that
+slopes made linear in time again by the correction $\bdelta$; the first that
 certifies is kept, and both are needed in practice. A gap where neither
 certifies keeps no inserted slice.
 
@@ -594,12 +606,12 @@ that $\log a_i$ moves by at most $0.2$ and each shape parameter by at most
 $1$, and stops when the largest undamped step is below $2\times10^{-7}$,
 or after six steps. In the repair, a row enters when its value falls below
 $2\times10^{-7}$, and the step targets $\eta=8\times10^{-7}$. Calendar
-rows are divided by $a_{i+1}^2$ and slope-order rows by $a_{i+1}$, and
+rows are divided by $(a^+)^2$ and slope-order rows by $a^+$, and
 every row by its norm in the metric $M^{-1}$; the Gram matrix gets a ridge
 of $10^{-8}$, and at most twice as many rows as parameters, the most
 violated, enter a step. Each step is damped so that $\log a$ moves by at
 most $0.2$ and each shape parameter by at most $0.7$, for at most ten
-steps. The norm of $\delta$ sums over 81 points, with
+steps. The norm of $\bdelta$ sums over 81 points, with
 $\omega(z)=e^{-z^2/4.5}+10^{-3}$ and a ridge of $10^{-10}$; repairing
 inserted slices, the weight on $\log a$ is $400\sum_z\omega(z)$.
 
