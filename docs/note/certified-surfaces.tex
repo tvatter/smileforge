@@ -1047,7 +1047,8 @@ both price, by the mean per-snapshot difference, with a 95\% percentile
 interval from 2,000 bootstrap resamples of whole ISO weeks, or of markets
 on synthetic data. The SPX test scored a single version of LSCW; the BTC
 test had been scored before with earlier ones, but no setting was chosen
-there.
+there. CVI had been scored on both with 50 strikes for the butterfly
+condition and up to five passes, before we took the design of its paper.
 
 % *_stage_accuracy.csv, stage fit of smileforge and CVI+ops, columns expiry
 % and certified / fits; cvi_diagnosis.csv, column synthetic, rows
@@ -1056,13 +1057,14 @@ there.
 the held-out expiries, which dominate the error over all designs; the
 certificate accepts 39 to 73\% of their synthetic and BTC surfaces, but
 only 5 and none of the 1,638 SPX ones (\cref{tab:results}). On the
-synthetic fits to all the quotes, 24 of its 36 rejections of CVI as fitted
-are within the tolerance of the solver.
+synthetic fits to all the quotes, 24 of the 36 rejections of CVI as fitted
+are within the tolerance of its solver.
 % *_stage_accuracy.csv, stages fit and repair of smileforge and CVI+ops,
 % columns all, wing and certified; *_audit.csv, rows smileforge and CVI+ops,
 % column failed.
 The repair moves the error over all designs by about one percent or less,
-and lowers that of LSCW in the wings by 5 to 8\%; every repaired surface
+lowers that of LSCW in the wings by 5 to 8\% and raises it on the SPX
+strike blocks, from 0.0008 to 0.0009 half-spreads; every repaired surface
 certifies, and no fit fails.
 % *_stage_accuracy.csv, stages repair and final of smileforge and CVI+ops,
 % column expiry.
