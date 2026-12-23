@@ -39,7 +39,7 @@
 \title{Certified Arbitrage-Free Volatility Surfaces\thanks{Working note. Code:
   \href{https://github.com/tvatter/smileforge}{github.com/tvatter/smileforge}.}}
 \author{Thibault Vatter}
-\date{December 22, 2026}
+\date{December 23, 2026}
 
 \begin{document}
 \maketitle
@@ -117,7 +117,6 @@ where $a=\sqrt{w(0)}=\sigma_{\mathrm{ATF}}\sqrt{T}$ is the
 at-the-forward total standard deviation and $z:=k/a$ is the moneyness in
 units of it. The \emph{level} $a$ carries the scale of the total variance;
 the \emph{shape} $f$ is a dimensionless function
-% TODO(grid): the default grid and its rationale (range and density).
 written
 \begin{equation}\label{eq:basis}
   \begin{aligned}
@@ -155,6 +154,17 @@ vector space, so $f$ is itself one such spline, the one through its knot
 values: of class $C^2$ on the whole line, cubic on each cell and affine
 beyond the end knots, with coefficients linear in $\beta$. No convexity in
 $k$ is assumed: $f$ may be W-shaped, as before an earnings date.
+
+By default, the grid is built from the quotes: knots at $0$ and $\pm h$,
+$h=0.5$, then doubling, $\pm2h,\pm4h,\dots$, out to an outer knot on each
+side that covers the most extreme quoted $z$ of any expiry, rounded up to
+one of $2,3,4,6,8,12,16,24,32$. Beyond the end knots a slice is affine, so
+the outer knots must reach the quotes; doubling keeps the number of knots
+logarithmic in that range, and 14 knots reach $z=-32$ on the SPX surface of
+\cref{fig:slices}. The knots at $\pm h$ follow tight long-dated quotes,
+which curve within $\lvert z\rvert<1$: with knots at $0$ and $\pm1$ only,
+some SPX fits bent the inner cells by moving unquoted outer knots, and left
+more violations than the repair clears.
 
 \begin{figure}[t]
 \centering
@@ -445,25 +455,38 @@ total variance and standardized by the delta method:
 \end{equation*}
 With $\psi_i:=(\log a_i,\beta_i)$, we minimize
 \begin{equation}\label{eq:objective}
-  \sum_q\rho(r_q)
-  +\frac12\sum_i\lVert\psi_i-\bar\psi_i\rVert^2_{\Sigma^{-1}}
-  +\frac12\sum_{i<N}\bigl\lVert\beta_{i+1}-\beta_i
-    \bigr\rVert^2_{\mathrm T^{-1}},
+  \begin{aligned}
+    &\sum_q\rho(r_q)
+    +\frac12\sum_i\lVert\psi_i-\bar\psi_i\rVert^2_{\Sigma^{-1}}
+    +\frac12\sum_{i<N}\bigl\lVert\beta_{i+1}-\beta_i
+      \bigr\rVert^2_{\mathrm T_i^{-1}}\\
+    &+\frac1{2\varsigma^2}\sum_i\int_{z_{-p}}^{z_q}f_i''(z)^2\,\dd z,
+  \end{aligned}
 \end{equation}
 where $\rho$ is the Huber loss \citep{huber1964robust} with threshold $3$.
-% TODO(prior): the prior (form, center and scales) once chosen.
-% Rationale to place here: beyond the end knots the outermost wing basis
-% function continues with slope ~1.3 and the one before it tilts the
-% asymptotic slope by ~-0.4, so the wing slopes s_pm depend mostly on the
-% last two wing parameters on each side.
 The Gaussian prior has center $\bar\psi_i$ and diagonal covariance
-$\Sigma$, with standard
-deviations $0.15$ for $\log a$ and $0.5$ for each shape parameter. By default
-$\bar\psi_i$ is a flat shape, $\beta=0$, at the ATM total variance
-interpolated from the quotes; a previous surface can serve instead. The last
-term smooths shapes across adjacent expiries; $\mathrm T$ is diagonal with
-standard deviations $0.15$, and an infinite entry decouples two expiries
-across an event. The calendar constraint applies there all the same.
+$\Sigma$, with standard deviations $0.15$ for $\log a$ and $3$, a weak
+bound, for each shape parameter. By default $\bar\psi_i$, which is also
+the starting point, is a flat shape, $\beta=0$, at the central total
+variance interpolated from the quotes at $k=0$. An expiry quoted on one
+side of the forward only, such as a far SPX expiry with a single deep put,
+says little about its center: it takes instead the central variance rate
+$w/T$ interpolated in time from the expiries quoted on both sides, flat
+beyond them. A previous surface can serve as center instead.
+
+The third term penalizes the roughness of each shape, with $\varsigma=3$.
+As $f''$ is linear on each cell and vanishes beyond the end knots, it is an
+exact quadratic form in $\beta_i$, and the natural spline is the curve that
+minimizes it between its knot values. It lets unquoted outer cells continue
+the trend of the quoted ones instead of flattening toward $\beta=0$, which
+matters since the wing slopes $s_\pm$ depend mostly on the last wing
+parameters on each side. The last term smooths shapes across adjacent
+expiries as a random walk in time: $\mathrm T_i$ is diagonal with standard
+deviations $\tau\sqrt{T_{i+1}-T_i}$, $\tau=0.35$ per square-root year,
+about $0.1$ over a month. An infinite entry decouples two expiries across an
+event; the calendar constraint applies there all the same. The grid spacing
+$h$ and the scales $\varsigma$ and $\tau$ were chosen on development data
+(\cref{tab:sweep}).
 
 We minimize \eqref{eq:objective} by Gauss--Newton steps with the
 reweighting $\min(1,3/\lvert r_q\rvert)$ of iteratively reweighted least
@@ -566,127 +589,242 @@ obligation 4 to every pair of adjacent slices.}
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{note-smiles}
-\caption{Certified fits against bid-ask quotes, in total variance
-$w=T\sigma^2$. Left: a synthetic
-earnings slice, three days to expiry: a power-law SSVI law scaled by a jump
-of $\pm8\%$, quoted with a fixed premium spread and tick, so that the
-spreads widen in the wings; dashed, the truth. Bars running off the axis
-have a zero bid and are not fitted. Middle: the whole SPX surface of 21
-December 2026 (54 expiries, 11{,}508 quotes), with seven expiries drawn and
-at most 40 of their quotes; Yahoo quotes are delayed and unsynchronized, and
-the bars far from their curve are stale quotes, inconsistent with their
-neighbors, which the Huber loss discounts. Right: the whole BTC surface of
-15 September 2025 (9 expiries). Curves of successive expiries never cross: there is no
-calendar arbitrage. Knots cover the quoted moneyness, out to
-$z=-24$ for SPX. The fits are inside the spread for 100\%, 98\% and 98\% of
-the quotes.}
+\caption{Certified fits with the default settings against bid-ask quotes,
+in total variance $w=T\sigma^2$. Left: a synthetic earnings slice, three
+days to expiry: a power-law SSVI law scaled by a jump of $\pm8\%$, quoted
+with a fixed premium spread and tick, so that the spreads widen in the
+wings; dashed, the truth. Bars running off the axis have a zero bid and are
+not fitted. Middle: the whole SPX surface of 21 December 2026 from Yahoo
+(54 expiries, 11{,}508 quotes), with seven expiries drawn and at most 40 of
+their quotes; Yahoo quotes are delayed and unsynchronized, and the bars far
+from their curve are stale quotes, inconsistent with their neighbors, which
+the Huber loss discounts. Right: the whole BTC surface of 15 September 2025
+(9 expiries). Curves of successive expiries never cross: there is no
+calendar arbitrage. The grids reach $z=-32$ for SPX and $z=-8$ for BTC. The
+fits are inside the spread for 96\%, 98\% and 98\% of the quotes, in
+sample.}
 \label{fig:slices}
 \end{figure*}
 
-\Cref{fig:slices} shows three fits. We then compared the
-method with CVI,\footnote{The open-source implementation
+\Cref{fig:slices} shows three fits. We then compared the method, with its
+default settings and four inserted slices per gap, with
+CVI\footnote{The open-source implementation
 \href{https://github.com/Mathis-14/vol-surface-cvi}{vol-surface-cvi} at
-commit 401a12b, solved by Clarabel 0.11.1 through cvxpy 1.8.2, with 20 knots
-evenly spaced on $z\in[-6,6]$ (the nearest moved to 0), $\lambda=0.05$ and at most five
-linearization passes. It is not the author's code. SVI, SSVI and the
-P-spline are those of
-\href{https://github.com/raeidsaqur/fast-vollib}{fast-vollib} at commit
-ea4f7dd.} raw SVI, power-law SSVI and an unconstrained tensor P-spline in
-$w(k,T)$, on synthetic markets, on Deribit BTC and ETH options at noon each
-day of the second half of 2025 (368 test snapshots) and on SPX quotes from a
-single day. Every model saw the same frozen quotes, and all were scored on
-held-out strike blocks, wings and whole expiries by the distance outside the
-bid-ask spread in half-spreads. \Cref{tab:results} summarizes; the full
-protocol, tables and limitations are in the repository.
+commit 401a12b, solved by Clarabel 0.11.1 through cvxpy 1.8.2, with 20
+knots evenly spaced on $z\in[-6,6]$ (the nearest moved to 0),
+$\lambda=0.05$ and at most five linearization passes. It is not the
+author's code. Between expiries it uses our blend \eqref{eq:blend}. SVI,
+SSVI and an unconstrained spline are compared in the repository.} on three
+data sets, every model seeing the same frozen quotes:
+\begin{itemize}
+  \item \emph{Synthetic}: 60 markets of 12 expiries and 36 strikes, three
+    truths (two power-law SSVI surfaces and a lognormal law with a
+    $\pm10\%$ jump at 20 days, non-convex in $k$) crossed with four quote
+    modes (base, sparse wings, outliers, a missing call wing) and five
+    seeds, scored against the truth;
+  \item \emph{Crypto}: Deribit BTC and ETH options at noon UTC, every 14th
+    day of January to June 2025 for development (26 snapshots), every day
+    of July to December 2025 for the test (368);
+  \item \emph{SPX 2025}: end-of-day SPX chains from ThetaData, every
+    trading day of 2025 but three early closes, with 52 to 57 expiries:
+    the 121 days up to 27 June for development, the 126 days from 30 June
+    for the test, a split fixed before any result.
+\end{itemize}
+Each fit held out contiguous strike blocks (five folds of four strikes),
+whole wings (the outer quarter of each side) or whole interior expiries
+(five folds dealt round robin), with calls and puts at the same $(K,T)$
+together. The score of a predicted price $\hat P$ is its distance outside
+the bid-ask spread $[B,A]$, $\max(B-\hat P,0,\hat P-A)$, in half-spreads
+of at least half a tick, and on synthetic markets the implied-volatility
+error against the truth. Differences are paired per snapshot, with 95\%
+intervals from a bootstrap over ISO weeks (over markets for synthetic
+data). The grid spacing and the scales were chosen on the development sets
+and the synthetic markets; each test set was scored once, with the final
+defaults.
 
-% TODO(rerun): the refinement results predate repairing the inserted slices
-% and inserting them by default.
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+& & All & Strikes & Wings & Expiries & In, \% \\
+\midrule
+Synthetic & This note & 148 & 55 & 97 & 221 & 89.1 \\
+& CVI & 238 & 98 & 163 & 350 & 68.3 \\
+\addlinespace
+Crypto & This note & 0.289 & 0.075 & 0.223 & 0.569 & 77.4 \\
+& CVI & 1.539 & 0.122 & 0.335 & 3.597 & 59.8 \\
+\addlinespace
+SPX & This note & 0.188 & 0.001 & 0.289 & 0.354 & 86.5 \\
+& CVI & 1.235 & 0.852 & 2.825 & 1.228 & 63.3 \\
+\bottomrule
+\end{tabular}
+\caption{Held-out error on the test sets, by held-out design and over
+all: synthetic, truth IV RMSE in basis points (60 markets); crypto (368
+snapshots) and SPX 2025 (126 days), mean distance outside the spread in
+half-spreads. In: share of held-out quotes priced inside the spread.}
+\label{tab:results}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+& & $<7$d & 7--30d & 30--90d & 90d--1y & $>1$y \\
+\midrule
+Crypto & This note & 0.354 & 0.249 & 0.480 & 0.150 & -- \\
+& CVI & 0.750 & 1.436 & 2.377 & 1.219 & -- \\
+\addlinespace
+SPX & This note & 0.673 & 0.326 & 0.152 & 0.075 & 0.027 \\
+& CVI & 1.469 & 1.250 & 1.398 & 1.239 & 0.295 \\
+\bottomrule
+\end{tabular}
+\caption{Mean held-out distance outside the spread on the test sets, in
+half-spreads, by time to expiry.}
+\label{tab:maturity}
+\end{table}
+
+\paragraph{Accuracy} The method is closer than CVI on every data set and
+every held-out design (\cref{tab:results}), and every paired interval
+excludes zero. CVI minus the method is $+1.05$ $[0.96,1.13]$ half-spreads
+on the SPX test, $+1.25$ $[1.19,1.32]$ on the crypto test, and $+91$
+$[82,100]$\,bp of truth error on synthetic markets. The smallest gaps are
+on crypto strike blocks, $+0.047$ $[0.038,0.055]$, and wings, $+0.11$
+$[0.09,0.14]$. Every maturity class favors the method
+(\cref{tab:maturity}); expiries under a week are its weakest on SPX. On the
+52 SPX development days on which CVI was also run, the difference is
+$+0.92$ $[0.69,1.13]$, close to the test. CVI is ahead only on clean
+synthetic smiles: on strike blocks and wings, 31 against 33\,bp in the base
+mode and 25 against 28 with a missing call wing.
+
+The inserted slices carry the expiry holdouts. Without them, held-out
+crypto expiries are at 3.64 half-spreads instead of 0.57, and synthetic
+expiries at 346 instead of 221\,bp, no better than CVI under the same
+blend; at the quoted expiries the two fits coincide. On SPX, 1.7\% of the
+gaps keep no inserted slice and fall back to the plain blend, which is
+arbitrage-free.
+
 \begin{table}[t]
 \centering\small
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lrrrrr@{}}
+\begin{tabular}{@{}lrrrr@{}}
 \toprule
-& \multicolumn{3}{c}{Crypto, 368 days} & \multicolumn{2}{c}{SPX, 1 day} \\
-\cmidrule(lr){2-4}\cmidrule(l){5-6}
-Model & error & ms & arb. & error & ms \\
+& \multicolumn{2}{c}{SPX, 121 days} & \multicolumn{2}{c}{Crypto, 26} \\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Change & all & wings & all & wings \\
 \midrule
-This note & 0.39 & 29 & 0\% & 2.38 & 214 \\
-CVI & 1.59 & 512 & 100\% & 2.92 & 11{,}711 \\
-SVI & 1.58 & 1{,}368 & 98\% & 4.98 & 41{,}452 \\
-SSVI & 1.16 & 41 & 0\% & 9.53 & 2{,}658 \\
-P-spline & 0.35 & 5 & 100\% & 3.51 & 620 \\
+$h=0.375$ & $-3.0$ & $-25.2$ & $+7.6$ & $+18.0$ \\
+$h=0.75$ & $+4.8$ & $+22.3$ & $+5.0$ & $+19.5$ \\
+$\varsigma=1.5$ & $-0.5$ & $-2.2$ & $-1.9$ & $-3.4$ \\
+$\varsigma=6$ & $+0.2$ & $\mathbf{+2.5}$ & $+1.8$ & $+2.1$ \\
+$\tau=0.125$ & $-4.1$ & $-34.6$ & $\mathbf{+18.5}$ & $\mathbf{+50.7}$ \\
+$\tau=0.25$ & $\mathbf{-9.2}$ & $\mathbf{-69.3}$ & $+4.0$
+  & $\mathbf{+11.6}$ \\
+$\tau=0.35$ & $\mathbf{-6.5}$ & $\mathbf{-49.8}$ & $+1.5$ & $\mathbf{+5.2}$ \\
+$\tau=1$ & $\mathbf{+16.5}$ & $\mathbf{+137.9}$ & $+2.5$ & $+11.7$ \\
+\midrule
+Reference & 177 & 348 & 282 & 232 \\
 \bottomrule
 \end{tabular}
-\caption{Error: mean held-out distance outside the spread, in half-spreads.
-ms: median single-core fit time. Arb.: share of fitted surfaces with at
-least one violation above $10^{-10}$ in the independent audit described in
-the text. This note: eight knots, term smoothing and four inserted slices
-per gap. The
-P-spline leaves 7\% of the crypto targets unpriced.}
-\label{tab:results}
+\caption{Development sets: change in the mean held-out distance outside
+the spread, over all designs and on wings, in $10^{-3}$ half-spreads, when
+one setting moves from the reference $h=0.5$, $\varsigma=3$, $\tau=0.5$.
+Bold: the 95\% interval excludes zero.}
+\label{tab:sweep}
 \end{table}
+
+\paragraph{Choosing the defaults} \Cref{tab:sweep} moves one setting at a
+time on both development sets, around the previous term scale $\tau=0.5$.
+The grid spacing and the roughness scale matter little: no change moves
+the error over all designs by $0.01$ half-spreads, and $h=0.75$ also leaves
+more gaps without an inserted slice on SPX. The term scale pulls the two
+markets apart: SPX, with dense expiries and tight quotes, prefers less
+smoothing, crypto more. We took $\tau=0.35$, which keeps most of the SPX
+gain of $\tau=0.25$ at less than half its cost on crypto wings. On the
+crypto test, scored afterwards, it cost $0.004$ $[0.003,0.005]$
+half-spreads over all and $0.015$ $[0.010,0.020]$ on wings, against the
+previous default. We report this as a held-out finding and kept the
+default: revising it after seeing the test would contaminate the test.
 
 \paragraph{The audit} Arbitrage was checked independently of every model's
 own constraints, on normalized calls evaluated at 801 log-strikes across
 $\pm6$ ATM standard deviations of the longest expiry (at most $\lvert
-k\rvert\le2.5$), at every expiry and every midpoint between expiries: bounds,
-slopes in $[-1,0]$, convexity, and calendar order at fixed $K/F$, with an
-absolute tolerance of $10^{-10}$. A convexity violation is a decrease of the
-slope $\partial_xc$ between neighboring grid points, that is a negative
-probability mass. Every CVI surface has one; on the median surface it
-concerns 78 of about 13{,}600 points (0.5\%) and the largest negative mass is
-0.3\%, reaching 1.3\% at worst. The flags are not a tolerance effect: 97\%
-of CVI surfaces still fail at $10^{-3}$, and 2\% at $10^{-2}$. Nor, as far
-as we can tell, are they an artifact of the implementation: its butterfly
-bound and edge roots are equations (2)--(4) of
-\citet{deschatres2026convex}, and the flags persist with 50 linearization
-passes instead of five. On six BTC dates of July 2025 the negative
-densities sat at the outer knots $z=\pm6$, three quarters of them beyond
-the quoted strikes. Some lay between the last of the 50 interior check
-points and the knot; most lay just beyond it. The method's edge
+k\rvert\le2.5$), at every expiry and every midpoint between expiries:
+bounds, slopes in $[-1,0]$, convexity, and calendar order at fixed $K/F$,
+with an absolute tolerance of $10^{-10}$. A convexity violation is a
+decrease of the slope $\partial_xc$ between neighboring grid points, that
+is a negative probability mass. It flags all 368 CVI surfaces of the crypto
+test and 125 of the 126 of the SPX test. On the median crypto surface it
+concerns 78 of about 15{,}200 checks (0.5\%) and the largest negative mass
+is 0.3\%, reaching 1.3\% at worst; on the median SPX surface, 720 of about
+87{,}000 checks (0.8\%), and the largest negative mass is 2.6\%, reaching
+2.9\%. The flags are not a tolerance effect: 97\% of the crypto surfaces
+still fail at $10^{-3}$, and 2\% at $10^{-2}$; 99\% of the SPX surfaces
+still fail at $10^{-2}$. Nor, as far as we can tell, are they an artifact
+of the implementation: its butterfly bound and edge roots are equations
+(2)--(4) of \citet{deschatres2026convex}, and the flags persist with 50
+linearization passes instead of five. On six BTC dates of July 2025 the
+negative densities sat at the outer knots $z=\pm6$, three quarters of them
+beyond the quoted strikes. Some lay between the last of the 50 interior
+check points and the knot; most lay just beyond it. The method's edge
 constraint is the point condition $q_0\ge0$ of \eqref{eq:wing} at the
 knot, and the wing beyond is argued to follow when the knots are far enough
-out. When that constraint
-binds and $q_1<0$, \cref{lem:wing} shows that the density turns
-negative just past the knot, which is what we observe. Calendar order failed
-on 22\% of CVI surfaces, by at most $2\times10^{-5}$. No surface of ours failed
-or was flagged, in any of the 431 audited per configuration; the worst
-residual was $5\times10^{-13}$, i.e.\ rounding.
+out. When that constraint binds and $q_1<0$, \cref{lem:wing} shows that the
+density turns negative just past the knot, which is what we observe.
+Calendar order failed on 22\% of the crypto CVI surfaces and 99\% of the
+SPX ones, by at most $5\times10^{-5}$. No surface of ours was flagged,
+among 701 audited (60 synthetic, 26 and 368 crypto, 121 and 126 SPX), and
+every held-out fit certified; the worst residual was $5\times10^{-13}$,
+i.e.\ rounding.
 
-\paragraph{Cost and accuracy} The certificate costs 2.5--4.6\,ms, about a
-third of a crypto fit without inserted slices, and it rejected no repaired
-fit in the benchmark.
-% TODO(rerun): with inserted slices repaired, report how many gaps keep no
-% inserted slice, and the refined fit time.
-SSVI wins on synthetic markets drawn from
-its own family, and CVI is best on crypto held-out strike blocks and wings,
-by 0.1--0.2 half-spreads. On SPX the knot range is the main lever: the
-benchmark grid ends at $z=-3.5$, while 10-day puts are quoted down to
-$z\approx-19$. A tenth knot at $z=-6$ lowered the SPX error from 2.41 to
-1.44, the best of any model, and the SPX surface of
-\cref{fig:slices}, with knots out to $z=-24$, is inside the spread for
-98\% of the quotes, in sample. Those grids were chosen after seeing the data and await
-confirmation on fresh dates.
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+& \multicolumn{2}{c}{This note} & & \\
+\cmidrule(lr){2-3}
+& fit & certificate & CVI & ratio \\
+\midrule
+Synthetic & 36 & 6 & 592 & 16 \\
+Crypto & 34 & 6 & 537 & 16 \\
+SPX & 331 & 40 & 8{,}924 & 27 \\
+\bottomrule
+\end{tabular}
+\caption{Median single-core time in milliseconds, from the quotes to a
+usable surface; for this note, certified with inserted slices, and the
+certificate of its fitted slices alone. Three synthetic markets and three
+crypto snapshots, 15 interleaved repetitions; seven SPX test days, the
+median of three fits for this note and one fit for CVI.}
+\label{tab:time}
+\end{table}
+
+\paragraph{Cost} The method is 16 to 27 times faster than CVI
+(\cref{tab:time}). The certificate takes 5--6\,ms on crypto and synthetic
+surfaces of 9 to 12 expiries and 40\,ms on SPX surfaces of 52 to 56, under
+a millisecond per slice and a sixth to an eighth of the fit. It rejected no
+repaired fit in the benchmark.
 
 \section{Conclusion}
 
 Static arbitrage can be guaranteed at every strike, rather than on a grid,
-at a cost of milliseconds. The ingredients are a natural spline in
-normalized moneyness with affine wings; an exact reduction of the butterfly
-and calendar conditions to polynomial signs on whole cells and wings; a
-repair that enforces sufficient forms of these signs in floating point; a
-Bernstein certificate in integer arithmetic that decides them for the stored
-numbers; and an interpolation in time, through inserted slices certified like
-observed slices, that inherits the guarantee. The repair does the work; the
-certificate makes the guarantee independent of rounding and of the fitting
-code.
+at a cost under a millisecond per slice. The ingredients are a natural
+spline in normalized moneyness with affine wings; an exact reduction of the
+butterfly and calendar conditions to polynomial signs on whole cells and
+wings; a repair that enforces sufficient forms of these signs in floating
+point; a Bernstein certificate in integer arithmetic that decides them for
+the stored numbers; and an interpolation in time, through inserted slices
+certified like observed slices, that inherits the guarantee. The repair
+does the work; the certificate makes the guarantee independent of rounding
+and of the fitting code.
 
 The guarantee has a stated scope: deterministic rates, proportional carry,
 maturities up to the last expiry, and the spline defined by the stored
 numbers; floating-point evaluation and implied-volatility inversion are
 tested separately. A certified fit can still fit poorly where few strikes are
-quoted, and the repair offers no optimality. Open questions are the choice
-of outer knots from the quoted moneyness range and discrete dividends.
+quoted, and the repair offers no optimality. Open questions are expiries
+under a week, where the fit is weakest, and discrete dividends.
 
 {\small\raggedright\setlength{\bibsep}{0.4ex plus 0.2ex}
 \bibliographystyle{plainnat}
