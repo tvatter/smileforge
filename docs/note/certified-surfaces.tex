@@ -310,8 +310,8 @@ Our surface is built from finitely many slices sharing one grid, so that
     expiries $T_i$, $i=1,\dots,N$, parametrized as in
     \cref{eq:slice,eq:basis}, with outward wing slopes in $k$
     $s_{\pm,i}:=a_i\operatorname{sgn}(\hat z)\,f_i'(\hat z)$;
-  \item $S$ \emph{inserted slices} (four by default) in each gap between
-    them, at $T_{i,\ell}=(1-u_\ell)\,T_i+u_\ell\,T_{i+1}$ with
+  \item $S$ \emph{inserted slices} in each gap between them (four by
+    default, none in a gap where they cannot be certified), at $T_{i,\ell}=(1-u_\ell)\,T_i+u_\ell\,T_{i+1}$ with
     $u_\ell=\ell/(S+1)$, $\ell=1,\dots,S$:
     \begin{align*}
       a_{i,\ell}^2&=(1-u_\ell)\,a_i^2+u_\ell\,a_{i+1}^2,\\
@@ -521,7 +521,11 @@ after at most ten steps. It carries no convergence or optimality claim: its
 output is certified once, and a rejection fails the fit. With a diagonal
 metric, the same repair projects parameters supplied by the user. It
 repairs the fitted parameters, not the quotes, unlike the repair of
-arbitrage in traded prices of Cohen, Reisinger and Wang (2020).
+arbitrage in traded prices of Cohen, Reisinger and Wang (2020). Inserted
+slices that fail are repaired the same way, with the observed slices held
+fixed, in the norm of $\delta$ plus a heavy weight on $\log a$, so that the
+ATM variance barely moves, and their wing slopes are then made linear in
+time again.
 
 \paragraph{Exact arithmetic} Every binary64 number is a dyadic rational
 $p/2^e$. The basis functions of a grid are solved once over the
@@ -554,10 +558,10 @@ where the polynomial is tangent to zero. For strict positivity,
 \toprule
 Obligation & Polynomial & Test \\
 \midrule
-1. $f>0$ on each cell & cubic in $t$ & $\widetilde p_j>0$ \\
-2. $g\ge0$ on each cell & $Q$, degree 10 & $\widetilde p_j\ge0$ \\
+1. $f>0$ on each cell & cubic in $\xi$ & $\boldsymbol b_3(f)>0$ \\
+2. $g\ge0$ on each cell & $Q$, degree 10 & $\boldsymbol b_{10}(Q)\ge0$ \\
 3. Both wings & quadratic \eqref{eq:wing} & Lemma~\ref{lem:wing} \\
-4. Calendar, cells & $\Delta$, cubic & $\widetilde p_j\ge0$ \\
+4. Calendar, cells & $\Delta$, cubic & $\boldsymbol b_3(\Delta)\ge0$ \\
 \phantom{4. }Calendar, tails & slopes & \eqref{eq:order} \\
 \bottomrule
 \end{tabular}
@@ -574,15 +578,6 @@ touching zero. A surface object can only be constructed from parameters that
 pass all obligations. Violation and inconclusive outcomes are both
 rejections. A rejected fit publishes nothing: there is no fallback to an
 uncertified or stale surface.
-
-\paragraph{Inserted slices} These are certified like fitted slices. In a
-gap where they fail, the repair runs on them with the fitted slices held
-fixed, in the weighted norm of $\delta$ plus a heavy weight on $\log a$, so
-that the interpolated ATM variance barely moves; if they still fail,
-$\delta$ is applied to them once more. A gap whose slices still fail keeps
-none ($S=0$ there): by Proposition~\ref{prop:surface}, its blend between
-two certified fitted slices is still arbitrage-free.
-% TODO(rerun): how often gaps are repaired and how often they keep no slice.
 
 \section{Numerical Evidence}
 
