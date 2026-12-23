@@ -40,8 +40,11 @@ the paired weekly-block comparisons described in §2. Data snapshots are listed 
   On synthetic markets the truth error falls by 91 bp overall [82, 100], 22 bp on strike blocks
   [12, 33], 31 bp on wings [13, 52] and 136 bp on expiries [122, 150], with intervals from a
   bootstrap over markets. Every maturity class of both test sets favors smileforge; expiries under
-  a week are its weakest on SPX (0.67 half-spreads against 1.47 for CVI). The test sets were
-  scored once, with the final defaults; they played no part in any choice. smileforge is also
+  a week are its weakest on SPX (0.67 half-spreads against 1.47 for CVI), 30–90 days on crypto
+  (0.48 against 2.38). The SPX 2025 test was scored once, with the final defaults. The crypto test
+  had been scored before, with earlier versions of the method and the previous term scale, but no
+  setting was chosen on it. The synthetic markets helped choose the grid and the prior (§8a), so
+  they are in-sample for those choices. smileforge is also
   ahead of the unconstrained spline on crypto test quotes (0.13 [0.08, 0.18] half-spreads on
   common support).
 - **Arbitrage.** No smileforge fit failed or was flagged by the independent audit: 704 audited
@@ -138,15 +141,19 @@ Floating-point evaluation and IV inversion were tested separately, in three ways
 
   Also reported: share inside the spread, IV error in bp, coverage, reliability counts, and
   common-support figures (targets every model prices).
-- **Comparisons.** Paired per-snapshot differences in mean distance on common support, with 95%
-  intervals from a bootstrap over ISO weeks (2,000 resamples); on synthetic markets, per-market
-  differences in truth RMSE with a bootstrap over markets.
+- **Comparisons.** Paired per-snapshot differences in mean distance on common support: the
+  statistic is the mean over snapshots of the per-snapshot difference, with a 95% percentile
+  interval from 2,000 bootstrap resamples of whole ISO weeks (the BTC and ETH snapshots of a date
+  share a block); on synthetic markets, per-market differences in truth RMSE with a bootstrap
+  over markets.
 - **Tuning.** In the first benchmark each comparator family had an equal budget of four
   configurations, selected on the crypto development dates and frozen in
   [`frozen.json`](../src/experiments/benchmark/configs/frozen.json) before scoring the test dates.
   The tuned choices changed test results by ≤ 0.03 half-spreads, so defaults are reported. The
-  method itself was chosen on the development dates and synthetic markets (§8a, §8b); the test
-  dates were scored only once the defaults were final.
+  method itself was chosen on the development dates and synthetic markets (§8a, §8b). The SPX
+  2025 test dates were scored only once the defaults were final; the crypto test dates had been
+  scored with earlier versions (no choice was made on them) and were scored again with the final
+  defaults.
 
 ## 3. Reproducibility checks
 
@@ -154,7 +161,7 @@ Floating-point evaluation and IV inversion were tested separately, in three ways
   benchmark, to ≤ 10⁻¹⁴ relative.
 - Renaming and the certificate changes left those outputs bit-identical.
 - Section-3 controls (T = 30/365, 22 training strikes, 3 held out, IV error scale 0.001, G8 with
-  default priors):
+  the draft priors: shape sd 0.5, no roughness prior, no term smoothing):
 
 | Control | smileforge-G8 | CVI | SVI / SSVI | Spline |
 |---|---|---|---|---|
@@ -169,8 +176,11 @@ smileforge on both controls.
 
 The certificate was checked against Gatheral–Jacquier §§2–5; details are in
 [`certificate.md`](certificate.md). The audit settled these points:
-- **Rejection outcomes.** A rejection is either a `Violation`, which carries an exact witness
-  (check, slice, k), or `Inconclusive` (subdivision depth exhausted). Neither builds a `Surface`.
+- **Rejection outcomes.** A rejection is either a `Violation`, which carries the check, the slice
+  and a strike k (an exact witness on a cell, ±∞ for reversed tail slopes, the end knot for a
+  failed wing, which is not a witness), or `Inconclusive` (subdivision depth exhausted). Neither
+  builds a `Surface`. The certificate is sound but not complete: a rejection is not a proof of
+  arbitrage.
 - **Fixtures.** Of the replay fixtures, one certifies, one fails tail order (a proven violation),
   and two fail the density test with a negative density at k ≈ −0.18.
 - **Short end.** Scaling the first slice linearly in t preserves g ≥ 0, because g is concave in
@@ -197,7 +207,11 @@ forwards exp(μT), across 10 seeds, and scored at common k:
 | sloped F, μ = 0.3 | 15.2 | 217 | 70 | 0/10 |
 | sloped F, μ = 1.0 | 49.8 | 360 | 182 | 1/10 (cvxpy error) |
 | fixed-k patch (labeled variant) | 15.3 | 143 | 70 | 0/10 |
-| smileforge-G8 (any F) | 36.3 | 0 | 0 | 0/10 |
+| smileforge, default fit (any F) | 18.6 | 0 | 0 | 0/10 |
+
+`bench calendar` now runs the default fit; the row above is from a rerun on 23 Dec 2026, in
+which the CVI rows reproduced exactly. The draft G8 fit of the first run scored 36.3 bp, also
+with no crossing or flag.
 
 The magnitudes are small (worst crossing below 4×10⁻⁴ in total variance). Even with flat forwards,
 crossings occur between the 20 constrained points. With steep forward slopes, however, the
@@ -234,13 +248,16 @@ the spread for markets. The SPX panel is SPX 2026, the one chain all comparators
 - mean distance and IV MAD: on common support (targets every model prices);
 - by split: mean distance per held-out design, over all priced targets.
 
+All columns pool the targets of every snapshot.
+
 | model | coverage | inside | mean distance | strike blocks | wings | expiries | IV MAD bp |
 |:--|--:|--:|--:|--:|--:|--:|--:|
 | **smileforge** | 1.00 | 0.86 | 0.19 | 0.00 | 0.29 | 0.35 | 3.6 |
 | CVI | 1.00 | 0.63 | 1.23 | 0.85 | 2.82 | 1.22 | 6.5 |
 
-Per snapshot, by held-out design and by time to expiry (mean distance in half-spreads; CVI minus
-smileforge with 95% weekly-block intervals; share inside the spread):
+Per-snapshot mean distance in half-spreads, averaged over snapshots, by held-out design and by
+time to expiry; CVI minus smileforge with 95% weekly-block intervals; share inside the spread,
+pooled over all targets. The note's tables use these per-snapshot means:
 
 | | smileforge | CVI | CVI − smileforge | inside, smileforge / CVI |
 |:--|--:|--:|--:|--:|
@@ -263,14 +280,20 @@ smileforge with 95% weekly-block intervals; share inside the spread):
   (1.7%) kept none; 39% of the days have at least one such gap. Those gaps fail on calendar order,
   a few on butterfly.
 - **Development.** On the 121 development days the default scores 0.166 overall (0.001 / 0.298 /
-  0.302 on strike blocks / wings / expiries). On the 52 days where CVI was also run, CVI minus
-  smileforge is +0.921 [+0.691, +1.127]: development and test agree.
+  0.302 on strike blocks / wings / expiries; per-snapshot means). CVI was run on 52 of them:
+  every third day (41, `spx-dev3`) and 11 more January days that an earlier run over every day
+  had finished before it was stopped. On those 52 days CVI minus smileforge is +0.921 [+0.691,
+  +1.127]: development and test agree.
 - **Speed** (one core, every 18th test day, 7 days of 52–56 expiries; the default the median of
-  three fits after a warm-up, CVI one fit): smileforge 331 ms (306–511), of which the certificate
-  of the fitted slices takes 40 ms (38–41); CVI 8.9 s (8.0–11.1). Over every 6th test day (21
-  days) the default's median is 324 ms (261–639).
+  three fits after a warm-up, CVI one fit): smileforge 331 ms (306–511); CVI 8.9 s (8.0–11.1).
+  Certifying the fitted slices alone, from a cold cache, takes 40 ms (38–41); the fit also
+  certifies the inserted slices, and the whole published surface (236–276 slices) takes 160–190
+  ms on its own (measured on one core of an Intel Core Ultra 9 285H, where the fitted slices
+  take 35–38 ms), most of the fit. Over every 6th test day (21 days) the default's median is
+  324 ms (261–639).
 
-**Crypto test dates** (368 snapshots, 232k held-out targets per model; same columns):
+**Crypto test dates** (368 snapshots, 232k held-out targets per model; same pooled columns; the
+note reports per-snapshot means, e.g. 0.289 overall and 0.569 on expiries for smileforge):
 
 | model | coverage | inside | mean distance | strike blocks | wings | expiries | IV MAD bp |
 |:--|--:|--:|--:|--:|--:|--:|--:|
@@ -293,7 +316,7 @@ weekly block bootstrap (positive favors smileforge):
 - The previous default (term scale 0.5, run before the change): −0.004 [−0.005, −0.003] overall,
   −0.015 [−0.020, −0.010] on wings (see Decision in brief).
 
-**Crypto development dates** (26 snapshots; strike blocks / wings / expiries): smileforge
+**Crypto development dates** (26 snapshots; pooled, strike blocks / wings / expiries): smileforge
 0.13 / 0.24 / 0.49, CVI 0.21 / 0.41 / 4.54, spline 0.11 / 0.36 / 0.69, SSVI 1.42 / 1.72 / 1.52.
 The spline's edge on development strike blocks comes from the 9% of targets it does not price; on
 common support smileforge is ahead by 0.05 [0.02, 0.08].
@@ -390,9 +413,13 @@ snapshot, 54 expiries; SPX 2025 above):
 smileforge is 16×, 16× and 11× faster than CVI; without inserted slices, 52×, 53× and 20×.
 
 Other timing results:
-- **Certificate.** 5–6 ms on crypto and synthetic fits: 16–18% of the refined fit, about half of
-  the unrefined one. On SPX 2026, 44 ms: 5% of the refined fit, 9% of the unrefined one; on SPX
-  2025, 40 ms, 12% of the fit.
+- **Certificate.** The `certify` timing covers the fitted slices only, from a cold cache: 5–6 ms
+  on crypto and synthetic fits, about half of the unrefined fit; 44 ms on SPX 2026 (9% of the
+  unrefined fit); 40 ms on SPX 2025. The refined fit also certifies the inserted slices. Certifying
+  the whole published surface, four to five times as many slices at about the same cost per
+  slice, takes 21–25 ms on crypto and synthetic fits and 160–190 ms on SPX 2025 (one core of an
+  Intel Core Ultra 9 285H, where the fitted slices take 4.7–5.4 and 35–38 ms): most of the refined
+  fit.
 - **Queries.** 10,000 strikes cost 1.4–2.3 ms at an expiry and 7.1–8.6 ms between expiries for
   smileforge, where each price is inverted from blended calls; 0.6–5.9 ms for the native
   SSVI/SVI/spline models; 38 ms for CVI with the benchmark blend.
@@ -530,6 +557,10 @@ Together, on the hub, before the confirmation rerun:
 
 On the 121 SPX 2025 development days and the 26 crypto development dates, one setting at a time
 moved around the defaults of §8a (h = 0.5, roughness sd 3, term scale 0.5 per square-root year).
+The sweep ran before the one-sided start (below) was in place; with it, the chosen term scale
+0.35 against 0.5 is −5.3 on SPX development and +1.5 on crypto development, over all designs
+(last bullet). The sweep set in the code now moves around the default 0.35, so it does not
+reproduce this table.
 Paired per-snapshot differences in mean distance, variant minus reference, in 10⁻³ half-spreads
 with 95% weekly-block intervals; the last column counts the SPX gaps left without inserted slices,
 per day:
@@ -549,8 +580,9 @@ per day:
 - **Grid spacing and roughness.** Neither moves the error over all designs by 0.01 half-spreads.
   h = 0.75 costs SPX strike blocks (+1.7 [+1.0, +2.5]) and expiries (+3.4 [+1.1, +6.6]) and leaves
   more gaps without slices; h = 0.375 adds knots for no clear gain. Both stay.
-- **Term scale.** The two markets pull apart: SPX, with dense expiries and tight quotes, prefers
-  less smoothing, crypto more. 0.35 keeps most of the SPX gain of 0.25 at less than half its cost
+- **Term scale.** The two markets pull apart. The coupling weight is 1/τ², so a smaller term
+  scale smooths more: SPX, with dense expiries and tight quotes, prefers more smoothing across
+  expiries, crypto less. 0.35 keeps most of the SPX gain of 0.25 at less than half its cost
   on crypto wings; 0.125 costs crypto everywhere, 1 costs SPX wings. The default became 0.35,
   about 0.1 over a month.
 - **One-sided start.** An expiry quoted on one side of the forward only (on SPX, a far expiry
@@ -565,7 +597,8 @@ per day:
   (the one-sided start changes nothing there). On the replay's synthetic markets the truth RMSE falls
   (smooth 13.1 → 12.8 bp, sparse 32.6 → 25.7, event 13.7 → 13.4, outliers 16.8 → 16.3).
 
-The test sets were scored only after this choice, once (§6).
+The SPX 2025 test was scored only after this choice, once (§6); the crypto test, scored before
+with earlier versions, was scored again with the final defaults.
 
 ## 8. Recommendation and the cost of the certificate
 
@@ -573,8 +606,9 @@ The test sets were scored only after this choice, once (§6).
   inserted slices per gap. `slices=0` is the fast path when only the listed expiries matter
   (10 ms against 34 ms on crypto, identical at those expiries). Between expiries it is no better
   than CVI, so it should not be used there.
-- The certificate takes 5–6 ms per crypto or synthetic fit: 16–18% of the refined fit and about
-  half of the unrefined one. On SPX it takes about 40 ms for 52–56 expiries, 5–12% of the fit. A
+- Certifying the fitted slices takes 5–6 ms per crypto or synthetic fit and about 40 ms for
+  52–56 SPX expiries; certifying the whole published surface, inserted slices included, takes
+  about five times as long and most of the refined fit (see Speed). A
   floating-point pre-screen would only speed up rejections, which the fit rarely produces. What
   pays is not proving a slice or pair twice: proofs are cached on the exact stored numbers, so the
   fitted slices inside a refined surface, and the re-checks of a gap whose slices were repaired,
@@ -621,9 +655,10 @@ for d in crypto-dev crypto-test spx synthetic; do
   bench run $d --models smileforge,smileforge-r0,CVI,SVI,SSVI,Spline --name $d-default --workers 12
 done
 bench run spx-test --models smileforge,CVI --name spx-test-default --workers 16
-bench run spx-dev --models sweep --name spx-dev-sweep --workers 16       # §8b
+# one-at-a-time changes around the default (the §8b table moved around 0.5)
+bench run spx-dev --models sweep --name spx-dev-sweep --workers 16
 bench run crypto-dev --models sweep --name crypto-dev-sweep --workers 16
-bench run spx-dev3 --models smileforge,CVI --name spx-dev3 --workers 16
+bench run spx-dev3 --models smileforge,CVI --name spx-dev3 --workers 16   # 41 of the 52 days
 bench run crypto-dev --models tuning --name crypto-dev-tuning   # the first benchmark's tuning
 taskset -c 2 uv run python -m experiments.benchmark timing --reps 15
 bench report

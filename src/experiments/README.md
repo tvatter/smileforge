@@ -10,10 +10,10 @@ Third-party code is only needed here. The `smileforge` package itself depends on
 
 ## Environment
 
-The pinned run used Python 3.12.16 on Linux x86-64. `uv.lock` reproduces that environment on Python 3.12:
+The pinned runs used Python 3.12.11 on Linux x86-64, as recorded in `data/fixtures/replay_measured.json` and the timing runs. `uv.lock` reproduces that environment on any Python 3.12:
 
 ```sh
-uv sync --locked --python 3.12.16
+uv sync --locked --python 3.12
 ```
 
 The dependencies live in two groups of `pyproject.toml`: `collect` (pandas, pyarrow, yfinance, and on Python 3.12+ the ThetaData client) and `bench` (`collect` plus the solvers and the comparators). Both are installed by default. CVI and fast-vollib come from git at pinned commits (`[tool.uv.sources]`). CVI's plotly dependency is dropped by an override, because only its unused plotting module needs it. CVI solves with cvxpy 1.8.2 and Clarabel 0.11.1, the versions in its own lock file. fast-vollib is installed as its core package only, without the torch, jax or numba extras.

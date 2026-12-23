@@ -4,7 +4,7 @@ The smileforge package fits implied-volatility surfaces for European options. Ea
 
 ## Model
 
-Let $k=\log(K/F_T)$, $a_i=\sigma_{\mathrm{ATF},i}\sqrt{T_i}$ and $z=k/a_i$. Each expiry has total variance
+Let $k=\log(K/F_T)$, $a_i=\sigma_{\mathrm{ATM},i}\sqrt{T_i}$ (ATM at the forward, $k=0$) and $z=k/a_i$. Each expiry has total variance
 
 $$w_i(k)=T_i\,\sigma_i(k)^2=a_i^2 f_i(z),\qquad f_i(z)=1+\sum_r\beta_{i,r}\,\varphi_r(z).$$
 
@@ -14,7 +14,7 @@ The basis functions $\varphi_r$ are fixed functions of a grid of normalized knot
 - `skew` and `curv` are the central finite differences of $f$ at zero.
 - `put*` and `call*` are the successive outward secant slopes of the wings.
 
-So the shape parameters set the slope of $f$ on each cell. The basis functions are natural cubic splines, continued along their tangent lines outside the knots, which smooth the corners; on each cell, $f$ is a cubic whose coefficients are linear in $\beta$.
+So the shape parameters set the slope of $f$ on each cell. The basis functions are natural cubic splines, continued along their tangent lines outside the knots, which smooth the corners; on each cell, $f$ is a cubic whose coefficients are affine in $\beta$.
 
 `parameter_names(grid)` gives the column order. By default `fit` builds the grid from the quotes with `coverage_grid(quotes)`: knots at 0 and ±0.5, then doubling (±1, ±2, ±4, ...) out to an outer knot on each side that covers the most extreme quoted $z$ of any expiry, rounded up to 2, 3, 4, 6, 8, 12, 16, 24 or 32. The knots at ±0.5 follow tight long-dated quotes (SPX) whose curvature lies within $|z|<1$; without them the fit bends the inner cells by moving unquoted outer knots. The fixed grids of the benchmark are in `GRIDS` (`G5`, `G7`, `G8`, `W10`). Any custom grid also works if it increases strictly, contains zero, has at least two knots on each side, and has its two knots nearest zero placed symmetrically.
 
@@ -95,10 +95,10 @@ It holds for every positive strike, from time zero to the last fitted expiry. It
     - both infinite affine wings are valid;
     - total variance does not decrease between adjacent expiries, at common $k$ over the merged knot partitions and the tails.
 - A failed obligation raises a subclass of `Rejected`:
-    - `Violation` when the exact spline provably breaks the condition. The exception's `k` attribute gives a witness strike.
-    - `Inconclusive` when the sufficient test runs out of subdivisions (depth nine) without finding a witness.
+    - `Violation` when the exact spline provably breaks the condition. The exception's `k` attribute is a witness strike for a failed cell (the polynomial is negative there) and $\pm\infty$ for reversed tail slopes; for a failed wing (Lee bound, outward slope or wing quadratic) it is the end knot where the wing starts, which is not itself a witness.
+    - `Inconclusive` when the sufficient test runs out of subdivisions (depth nine) without finding a witness, for example at a tangency.
 
-  Invalid input raises plain `Rejected`. In every case, treat the exception as a failed update and never publish a fallback surface. [docs/certificate.md](docs/certificate.md) maps each obligation to the arbitrage conditions it enforces.
+  The certificate is sound but not complete: a rejection is not a proof of arbitrage. Invalid input raises plain `Rejected`. In every case, treat the exception as a failed update and never publish a fallback surface. [docs/certificate.md](docs/certificate.md) maps each obligation to the arbitrage conditions it enforces.
 - A certified fit can still fit the quotes poorly, especially where few strikes are quoted. The method is a bounded local search, with no guarantee of a global optimum.
 
 The criterion follows Gatheral and Jacquier, [Arbitrage-free SVI volatility surfaces](https://arxiv.org/abs/1204.0646).
@@ -106,7 +106,7 @@ The criterion follows Gatheral and Jacquier, [Arbitrage-free SVI volatility surf
 ## Code map
 
 - `src/smileforge/surface.py`: spline basis, smile evaluation, normalized calls and interpolation in time.
-- `src/smileforge/fit.py`: robust Gauss–Newton fit, priors, optional banded term smoothing, and projection.
+- `src/smileforge/fit.py`: robust Gauss–Newton fit, priors, banded term smoothing (on by default), and projection.
 - `src/smileforge/repair.py`: numerical proposals. It linearizes the active constraints and solves for corrections with a dual NNLS step.
 - `src/smileforge/exact.py`: the independent all-strike certificate, in Python integers and fractions, with proofs cached per slice and per adjacent pair.
 - `src/smileforge/refine.py`: certified refinement in time.
