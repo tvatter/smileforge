@@ -94,6 +94,37 @@ def test_exact_matches_scipy(knots):
         np.testing.assert_allclose(got, ref, rtol=0, atol=1e-12 * scale)
 
 
+def cox_de_boor(t, i, d, x):
+  """B_{i,d}(x) on the knot vector t, by the recursion itself, in
+  rationals; 0/0 terms are zero, and B_{i,0} is the indicator of
+  [t_i, t_{i+1})."""
+  if d == 0:
+    return F(int(t[i] <= x < t[i + 1]))
+  out = F(0)
+  if t[i + d] > t[i]:
+    out += (x - t[i]) / (t[i + d] - t[i]) * cox_de_boor(t, i, d - 1, x)
+  if t[i + d + 1] > t[i + 1]:
+    s = t[i + d + 1] - t[i + 1]
+    out += (t[i + d + 1] - x) / s * cox_de_boor(t, i + 1, d - 1, x)
+  return out
+
+
+@pytest.mark.parametrize("knots", KNOTS)
+def test_exact_matches_cox_de_boor_in_rationals(knots):
+  # An independent construction: the B-splines by the Cox-de Boor
+  # recursion over the clamped vector of the exact knots, evaluated at
+  # rational points of each cell, against exact()'s cell polynomials.
+  family = Clamped(knots)
+  z, cells = polynomials(family)
+  assert z == [F(x) for x in knots]
+  t = [z[0]] * 3 + z + [z[-1]] * 3
+  for j, (l, r) in enumerate(pairwise(z)):
+    for u in (F(0), F(1, 7), F(1, 3), F(1, 2), F(5, 6)):
+      x = l + u * (r - l)
+      want = [cox_de_boor(t, i, 3, x) for i in range(family.size)]
+      assert [horner(c, u) for c in cells[j]] == want
+
+
 @pytest.mark.parametrize("knots", KNOTS)
 def test_c2_across_interior_knots(knots):
   z, cells = polynomials(Clamped(knots))
