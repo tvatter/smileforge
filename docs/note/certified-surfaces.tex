@@ -282,26 +282,29 @@ Theorems~2.1 and~2.9) if, for every $T>0$, the slice $c(T,\cdot)$ is free
 of butterfly arbitrage and, for every $x>0$, $T\mapsto c(T,x)$ is
 nondecreasing: there is no calendar arbitrage. Our surface is built from
 finitely many slices: the fitted expiries and slices inserted between
-them. This section defines it, then reduces the definition to conditions
-on these slices.
+them, all sharing one grid, and hence one basis, so their $\beta$ are coordinates in
+the same functions. 
+A fitter can then penalize their differences across
+expiries, and inserted slices can interpolate them.
+
+
 
 \paragraph{Slices} The slices are $w_i(k)=a_i^2f_i(k/a_i)$ at times
 $T_1<T_2<\cdots$, with parameters $(a_i,\beta_i)$. Their outward wing
 slopes in $k$ are $s_{\pm,i}:=a_im$, with $m$ as in Lemma~\ref{lem:wing}
 on the right ($+$) and left ($-$) wings of $f_i$. In this section, $i$
 runs over the fitted expiries and the $S$ slices inserted in each gap
-between them (four by default). All
-slices share one grid, hence one basis, so their $\beta$ are coordinates in
-the same functions: the fit can penalize their differences across
-expiries, and inserted slices can interpolate them.
-
-\paragraph{In time} The slices are joined in time by scaling and blending.
-For $0<t<T_1$, the first slice is scaled: $w(k,t)=\lambda w_1(k)$ with
-$\lambda=t/T_1$. For $T_i<t<T_{i+1}$, normalized calls are blended at fixed
-$x$ with a weight that does not depend on the strike,
+between them (four by default).
+Interpolation in time is done as follows.
+\begin{itemize}
+  \item For $0<t<T_1$, the first slice is scaled $w(k,t)=\lambda w_1(k)$ with
+$\lambda=t/T_1$.
+  \item For $T_i<t<T_{i+1}$, slices are blended with a weight that does not depend on the strike,
 \begin{equation}\label{eq:blend}
   c(t,x)=(1-\alpha(t))\,c(T_i,x)+\alpha(t)\,c(T_{i+1},x).
 \end{equation}
+\end{itemize}
+ 
 With $\cATM(\theta)=\operatorname{erf}\bigl(\sqrt{\theta/8}\bigr)$ the Black
 ATM call at total variance $\theta$, and $\theta(t)$ linear from $a_i^2$ at
 $T_i$ to $a_{i+1}^2$ at $T_{i+1}$,
