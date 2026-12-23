@@ -180,9 +180,9 @@ implied variance.
 and LSCW slices are instances, and characterizes those that are free of
 butterfly arbitrage. The one after joins spline slices of one family into
 a surface and characterizes those that are free of static arbitrage. A
-third describes the three steps for any family, in the order in which
-they run: repair, insert, certify. The last two define the LSCW slice and
-its fit, and report the evidence.
+third describes the three steps for any family, repair, insert and
+certify, and the order in which they run. The last two define the LSCW
+slice and its fit, and report the evidence.
 
 \paragraph{Notation and setting} We price European options under
 deterministic discounting $D_T$, proportional carry and a positive forward
@@ -320,8 +320,9 @@ polynomials in $a$, $\hat z$, $v$ and $m$.
 On the wing, $f(z)=v+f'(\hat z)\,(z-\hat z)=v+y$ with
 $y:=m\,\lvert z-\hat z\rvert$, so $f'^2=m^2$, $f''=0$ and, as
 $(z-\hat z)\,f'(\hat z)=y$, $2f-zf'=U+y$ with
-$U:=2v-\hat z\,f'(\hat z)$, the value of $2f-zf'$ at the end knot. Then
-\eqref{eq:Q} is the quadratic $Q=Q_2y^2+Q_1y+Q_0$, where
+$U:=2v-\hat z\,f'(\hat z)$, the value of $2f-zf'$ at the end knot. As in
+the proof of \cref{lem:cell}, $Q=16f^2g$, and \eqref{eq:Q} is the
+quadratic $Q=Q_2y^2+Q_1y+Q_0$, where
 \begin{equation}\label{eq:wing}
   \begin{aligned}
     Q_2&=4-a^2m^2,\qquad Q_1=8U-(4+2a^2v)\,m^2,\\
@@ -522,8 +523,8 @@ vector $\bbeta_i$ at $T_i$: the \emph{fitted slices}, which form a spline
 surface. Only the fit depends on the family, and the LSCW fit is in
 \nameref{sec:lscw}: the three operations of this section apply to the
 slices of any family, however fitted, and take from the fit a metric
-besides the slices. They are described in the order in which they first
-run, then put together.
+besides the slices. They are described one by one, then put together in
+the order in which they run.
 
 \paragraph{Repair} Let $\bpsi_i:=(\log a_i,\bbeta_i)$ be the parameters of
 fitted slice $i$, or $\bpsi_i:=\bbeta_i$ in a family whose level is data,
@@ -647,12 +648,12 @@ complete: a rejection is not a proof of arbitrage. It runs the tests of
     \emph{violation}; or, after nine levels of subdivision, an
     \emph{inconclusive} test, as at a tangency, where the density touches
     zero. A violation on a cell comes with an exact witness strike, where an
-    end coefficient, a value of the polynomial, is negative; wing slopes
-    out of order are reported at $k=\pm\infty$. A failing wing is reported
-    at its end knot: the conditions fail at or beyond it, so that strike
-    need not be a witness. Both violations and inconclusive tests are
-    rejections, and there is no fallback to an uncertified or stale
-    surface.
+    end coefficient, a value of the polynomial, is negative, or zero in
+    the test of $f>0$; wing slopes out of order are reported at
+    $k=\pm\infty$. A failing wing is reported at its end knot: the
+    conditions fail at or beyond it, so that strike need not be a witness.
+    Both violations and inconclusive tests are rejections, and there is no
+    fallback to an uncertified or stale surface.
 \end{itemize}
 
 \paragraph{Putting things together} After the fit, the three operations
