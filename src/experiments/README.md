@@ -56,7 +56,7 @@ bench controls                        # the two reproducibility controls
 bench calendar                        # CVI calendar convention: fixed K/F against fixed strike
 ```
 
-The settings were chosen on the development dates (January to June 2025): `bench run crypto-dev --models sweep` (and `spx-dev`) for smileforge's grid and prior, and CVI's knot placement among four candidates on the same dates; `bench report crypto-dev spx-dev` tabulates the sweep.
+The settings of both fits (smileforge's grid spacing and prior, CVI's knot placement) were chosen on development data, January to June 2025, which the test sets do not use.
 
 Implementation notes:
 

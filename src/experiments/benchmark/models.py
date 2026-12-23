@@ -12,7 +12,6 @@ never substitutes another surface.
 
 from __future__ import annotations
 
-import copy
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -89,11 +88,11 @@ def _train(prep, min_per_expiry=5):
 
 
 class Smileforge:
-  """smileforge.fit on the training quotes, on fit's default grid: the grid
-  of a warm start, else the coverage grid of the training quotes. fit_kw go
-  to fit. The SLICES inserted slices per gap are applied separately
-  (refine), so that they are timed and counted apart. Every stage is timed
-  and its parameters kept (stages.record)."""
+  """smileforge.fit on the training quotes, with its defaults (the coverage
+  grid of the training quotes, the roughness prior, term smoothing). The
+  SLICES inserted slices per gap are applied separately (refine), so that
+  they are timed and counted apart. Every stage is timed and its
+  parameters kept (stages.record)."""
 
   family, guarantee, time_interp = (
     "smileforge",
@@ -101,36 +100,25 @@ class Smileforge:
     "native",
   )
 
-  def __init__(self, name="smileforge", **fit_kw):
-    self.name, self.fit_kw = name, fit_kw
-    self.grid = None  # fit's default; CoverageH sets its own
+  def __init__(self, name="smileforge"):
+    self.name = name
 
-  def fit(self, prep, start=None, prior_center=None, previous=None):
-    from smileforge import fit
+  def fit(self, prep):
+    from smileforge import fit, refine
 
     from .stages import record
 
     trace = {}
     t = _train(prep, 1)
     rows = np.c_[t["T"], t.k, t.mid_iv, t.err]
-    r = fit(
-      rows,
-      grid=self.grid,
-      start=start,
-      prior_center=prior_center,
-      previous=previous,
-      slices=0,  # refined below, timed and labeled apart
-      trace=trace,
-      **self.fit_kw,
-    )
+    # The slices are inserted below, timed and labeled apart.
+    r = fit(rows, slices=0, trace=trace)
     s = r.surface
     p = np.array(s.times)
     # surface: the fitted expiries; published: with the inserted slices.
     status = dict(
       steps=r.steps, repairs=r.repairs, surface=s, knots=len(s.family.knots)
     )
-    from smileforge import refine
-
     r = refine(s, SLICES, trace=trace)
     q, status["refine_rejected"] = r.surface, len(r.rejected)
     # For counting failures by obligation and the repair's work.
@@ -356,39 +344,6 @@ def default_models():
   return [Smileforge("smileforge"), CVI(), *cvi_ops()]
 
 
-class CoverageH(Smileforge):
-  """Smileforge on the coverage grid of the training quotes with inner
-  spacing h instead of the default."""
-
-  def __init__(self, name, h, **kw):
-    super().__init__(name, **kw)
-    self.h = h
-
-  def fit(self, prep, start=None, prior_center=None, previous=None):
-    from smileforge import coverage_grid
-
-    t = _train(prep, 1)
-    m = copy.copy(self)
-    m.grid = coverage_grid(np.c_[t["T"], t.k, t.mid_iv], self.h)
-    return Smileforge.fit(m, prep, start, prior_center, previous)
-
-
-def sweep_models():
-  """The default and one-at-a-time changes of its grid spacing (h 0.5),
-  term scale (0.35 per square-root year) and roughness scale (3)."""
-  return [
-    Smileforge("smileforge"),
-    CoverageH("smileforge-h0.375", 0.375),
-    CoverageH("smileforge-h0.75", 0.75),
-    Smileforge("smileforge-term0.125", term_sd=0.125),
-    Smileforge("smileforge-term0.25", term_sd=0.25),
-    Smileforge("smileforge-term0.5", term_sd=0.5),
-    Smileforge("smileforge-term1", term_sd=1.0),
-    Smileforge("smileforge-rough1.5", roughness_sd=1.5),
-    Smileforge("smileforge-rough6", roughness_sd=6.0),
-  ]
-
-
 def cvi_ops():
   """CVI followed by the three operations (cvi_ops.py)."""
   from .cvi_ops import models
@@ -397,11 +352,9 @@ def cvi_ops():
 
 
 def build_models(spec="default"):
-  """default, sweep, cvi-ops, cvi-fine, or a comma list of names from
-  those."""
+  """default, cvi-ops, cvi-fine, or a comma list of names from those."""
   specs = {
     "default": default_models,
-    "sweep": sweep_models,
     "cvi-ops": cvi_ops,
     "cvi-fine": cvi_fine,
   }
