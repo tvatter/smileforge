@@ -644,3 +644,9 @@ def test_blend_weight_uses_the_atm_variance_of_any_family():
   r = fit(to_iv(bars()), slices=0).surface
   assert all(r.atm(i) == r.parameters[i][0] ** 2 for i in range(len(r.times)))
 
+
+def test_refine_rejects_a_fixed_level_that_is_not_a_bool():
+  s = fit(to_iv(bars()), slices=0).surface
+  with pytest.raises(TypeError):
+    refine(s, 4, fixed_level=np.array([True, False]))
+  assert refine(s, 1, fixed_level=np.True_).surface.times

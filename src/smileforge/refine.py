@@ -101,6 +101,9 @@ def refine(surface, slices=4, fixed_level=False, trace=None):
   """
   t0 = time.perf_counter()
   slices = _count(slices)
+  if not isinstance(fixed_level, (bool, np.bool_)):
+    raise TypeError("fixed_level must be a bool")
+  fixed_level = bool(fixed_level)
   t, P = np.array(surface.times), np.array(surface.parameters)
   family = surface.family
   g = family.knots
