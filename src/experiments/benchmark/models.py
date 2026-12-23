@@ -123,7 +123,7 @@ class Smileforge:
     p = np.array(s.times)
     # surface: the fitted expiries; published: with the inserted slices.
     status = dict(
-      steps=r.steps, repairs=r.repairs, surface=s, knots=len(s.grid)
+      steps=r.steps, repairs=r.repairs, surface=s, knots=len(s.family.knots)
     )
     q = s
     if self.refine:
