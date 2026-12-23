@@ -1,16 +1,16 @@
 """Benchmark CLI. Run in the project environment (`uv run`).
 
-    python -m experiments.benchmark controls  # Section-3 controls
+    python -m experiments.benchmark controls  # reproducibility controls
     python -m experiments.benchmark calendar  # CVI calendar convention
     python -m experiments.benchmark run DATASET [--models SPEC] [--workers N]
         [--name NAME]
-    python -m experiments.benchmark timing [--reps N] [--models SPEC
-        --match KEY --name NAME]
-    python -m experiments.benchmark report
+    python -m experiments.benchmark timing [--reps N]
+    python -m experiments.benchmark report [DATASET ...] [--out DIR]
 
-DATASET: synthetic, spx, spx-dev, spx-dev3, spx-test, crypto-live,
-crypto-dev, crypto-test. Snapshots are read from $SMILEFORGE_DATA (default: the
-repository's data/), results go to $SMILEFORGE_DATA/results/NAME. Thread
+DATASET: synthetic, btc-dev, btc-test, crypto-dev, crypto-test, spx-dev,
+spx-dev3, spx-test. Snapshots are read from $SMILEFORGE_DATA (default: the
+repository's data/), results go to $SMILEFORGE_DATA/results/NAME (default
+DATASET-SPEC) and the report to $SMILEFORGE_DATA/results/report. Thread
 pools are capped at one thread.
 """
 
@@ -80,31 +80,37 @@ def keys(dataset):
   def rel(ps):
     return sorted(str(p.relative_to(ROOT)) for p in ps)
 
-  if dataset == "spx":
-    return rel((snap / "spx").glob("*yfinance*"))
   if dataset == "spx-dev3":  # every third development day, for comparators
     return keys("spx-dev")[::3]
   if dataset in ("spx-dev", "spx-test"):
     return rel(p for p in spx_2025(snap) if (dataset == "spx-dev") == dev(p))
-  if dataset == "crypto-live":
-    return rel(
-      list((snap / "btc").glob("*deribit-public*"))
-      + list((snap / "eth").glob("*deribit-public*"))
-    )
-  files = list((snap / "btc").glob("*ome-cache_2025*")) + list(
-    (snap / "eth").glob("*ome-cache_2025*")
-  )
+  coin, _, part = dataset.partition("-")
+  if coin not in ("btc", "crypto") or part not in ("dev", "test"):
+    raise SystemExit(f"Unknown dataset {dataset}")
+  files = list((snap / "btc").glob("*ome-cache_2025*"))
+  if coin == "crypto":
+    files += list((snap / "eth").glob("*ome-cache_2025*"))
 
   def day(p):
     return pd.Timestamp(p.stem.split("_")[-1])
 
-  if dataset == "crypto-dev":  # January to June, every 14th day
+  if part == "dev":  # January to June, every 14th day
     return rel(
       p for p in files if day(p).month <= 6 and (day(p).dayofyear - 1) % 14 == 0
     )
-  if dataset == "crypto-test":  # July to December, every day
-    return rel(p for p in files if day(p).month >= 7)
-  raise SystemExit(f"Unknown dataset {dataset}")
+  return rel(p for p in files if day(p).month >= 7)  # July to December
+
+
+DATASETS = (
+  "synthetic",
+  "btc-dev",
+  "btc-test",
+  "crypto-dev",
+  "crypto-test",
+  "spx-dev",
+  "spx-dev3",
+  "spx-test",
+)
 
 
 def main(argv=None):
@@ -123,29 +129,18 @@ def main(argv=None):
   r.add_argument("--limit", type=int)
   t = sub.add_parser("timing")
   t.add_argument("--reps", type=int, default=15)
-  t.add_argument("--models", help="extra run: build_models spec")
-  t.add_argument(
-    "--match", help="extra run: only inputs whose key contains this"
-  )
-  t.add_argument("--name", default="timing")
-  sub.add_parser("report")
+  p = sub.add_parser("report")
+  p.add_argument("datasets", nargs="*", default=None)
+  p.add_argument("--out", help="default: $SMILEFORGE_DATA/results/report")
   a = ap.parse_args(argv)
   out = ROOT / "results"
   out.mkdir(parents=True, exist_ok=True)
 
   if a.cmd == "controls":
     from . import controls
-    from .models import CVI, SSVI, SVI, Smileforge
+    from .models import CVI, SSVI, Smileforge
 
-    res = controls.run(
-      [
-        Smileforge("smileforge"),
-        CVI(),
-        SVI(),
-        SVI("SVI-pen1", butterfly_penalty=1.0),
-        SSVI(),
-      ]
-    )
+    res = controls.run([Smileforge("smileforge"), CVI(), SSVI()])
     (out / "controls.json").write_text(json.dumps(res, indent=1, default=str))
     for case, v in res.items():
       print(case, "truth", np.round(v["truth"], 8))
@@ -153,7 +148,7 @@ def main(argv=None):
         if isinstance(x, dict):
           print(f"  {name:12s} {x.get('errors_bp', x.get('error'))}")
       if "convex_bound_bp" in v:
-        print(f"  SVI/SSVI convexity bound: {v['convex_bound_bp']:.2f} bp")
+        print(f"  SSVI convexity bound: {v['convex_bound_bp']:.2f} bp")
   elif a.cmd == "calendar":
     from . import calendar
 
@@ -179,11 +174,11 @@ def main(argv=None):
   elif a.cmd == "timing":
     from .timing import main as timing
 
-    timing(out, a.reps, a.models, a.match, a.name)
+    timing(out, a.reps)
   elif a.cmd == "report":
     from .report import main as report
 
-    report(out)
+    report(out, a.datasets or None, a.out)
 
 
 if __name__ == "__main__":
