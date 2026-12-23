@@ -16,7 +16,13 @@ quotes of each snapshot, as in `run`, and audited on the same grid
   lemma on the value v, outward slope m and the quadratic Q_2 y^2 + Q_1 y +
   Q_0 of the note's eq. (wing), in floating point, and the smallest density
   factor g = Q / (16 f^2) along the wing;
-- whether the solver's linearization passes converged.
+- whether the solver's linearization passes converged;
+- each run of consecutive violating grid points (conv_runs, cal_runs): its
+  peak, where it lies against the knots and against CVI's constrained
+  strikes (`near`), and its size in premium units against the half-spread
+  and tick of the nearest quote (`quote`);
+- the exact certificate on CVI's slices as fitted (`certificate`): the
+  failed check, its witness and the size there in floating point.
 
 `diagnose` writes one JSON record per snapshot to
 $SMILEFORGE_DATA/results/cvi-diagnosis/DATASET.json; `summary` turns them
@@ -26,6 +32,7 @@ into one row per data set (cvi_diagnosis.csv in the report directory).
 import json
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -70,7 +77,7 @@ def surface(key, max_iter=None, model="CVI"):
   the quotes of one snapshot and locate its violations; max_iter, if
   given, replaces the model's number of passes."""
   from .__main__ import load
-  from .models import build_models
+  from .models import CVI, build_models
   from .prep import prepare
   from .run import pillar_sigma
 
@@ -79,7 +86,12 @@ def surface(key, max_iter=None, model="CVI"):
   (m,) = build_models(model)
   if max_iter is not None:
     m.max_iter = max_iter
-  f = m.fit(prep)
+  weights = None
+  if type(m).fit is CVI.fit:  # CVI itself: keep its weights
+    knots, sl, weights, st = m.calibrate(prep)
+    f = m.fitted(knots, sl, weights, st)
+  else:
+    f = m.fit(prep)
   st = f.status
   r = dict(key=key, ok=bool(f.ok), converged=bool(st.get("converged")))
   r["iterations"] = st.get("iterations")
@@ -120,6 +132,140 @@ def surface(key, max_iter=None, model="CVI"):
         dict(j=j, side=side, ok=bool(ok), s=float(s), g0=float(g0), g=float(g))
       )
   r["wings"] = wings
+  e = np.abs(prep.T[:, None] - p[None, :]).argmin(axis=0)
+  r["kmax"] = float(k[-1])
+  r["conv_runs"], r["cal_runs"] = runs_of(prep, e, m.points, lo, hi, k, C)
+  if weights is not None:
+    r["cert"] = certificate(knots, sl, weights)
+  return r
+
+
+def runs(v, tol=TOL):
+  """Maximal runs of consecutive entries of v above tol: (first, last,
+  peak) indices."""
+  d = np.diff(np.r_[False, v > tol, False].astype(int))
+  ends = np.flatnonzero(d == -1) - 1
+  return [
+    (int(a), int(b), int(a + np.argmax(v[a : b + 1])))
+    for a, b in zip(np.flatnonzero(d == 1), ends)
+  ]
+
+
+def near(kc, lo, hi, k):
+  """Whether a constrained strike of kc (evenly spaced) lies in [lo, hi],
+  and the distance from k to the nearest one in units of their spacing."""
+  at = bool(((kc >= lo) & (kc <= hi)).any())
+  return at, float(np.abs(kc - k).min() / (kc[1] - kc[0]))
+
+
+def quote(prep, e, k):
+  """Half-spread and tick (premium units) of the quote of expiry e
+  nearest to k, its distance in k, and the quoted range of k."""
+  t = prep.t[prep.t.e.to_numpy() == e]
+  q = t.iloc[int(np.abs(t.k.to_numpy() - k).argmin())]
+  return dict(
+    half=float((q.ask - q.bid) / 2),
+    tick=float(q.tick),
+    dk=float(k - q.k),
+    k_quoted=(float(t.k.min()), float(t.k.max())),
+  )
+
+
+def runs_of(prep, e, points, lo, hi, k, C):
+  """Runs of convexity violations at every audit time and of calendar
+  violations between consecutive expiries (shorter minus longer at fixed
+  K/F), located and sized. e maps pillars to the prepared expiries; CVI's
+  constrained strikes are its `points` butterfly points strictly inside
+  [lo, hi] and its calendar points on [lo, hi], in the shorter expiry's z.
+  Sizes: conv, the negative mass between neighboring grid strikes; bf, the
+  premium of the butterfly on those three strikes scaled to 1:-2:1 (wings
+  dK apart; minus its price); cal, the excess of the shorter call, and
+  price, that excess in premium units."""
+  T, scale = prep.T[e], prep.sigma_star[e] * np.sqrt(prep.T[e])
+  times = np.sort(np.r_[T, (T[1:] + T[:-1]) / 2])
+  prem, x = prep.scale[e], np.exp(k)
+  conv = audit.convexity(C, k)
+  zb = np.linspace(lo, hi, points + 2)[1:-1]
+  out = []
+  for i in range(len(C)):
+    j, mid = i // 2, bool(i % 2)
+    for a, b, q in runs(conv[i]):
+      c = q + 1  # middle strike of the worst butterfly
+      z = k[c] / scale[j]
+      days = 365 * float(times[i])
+      r: dict[str, Any] = dict(j=j, mid=mid, days=days)
+      r.update(k=float(k[c]), z=z, n=b - a + 1, conv=float(conv[i, q]))
+      r["inside"] = bool(lo <= z <= hi)
+      if mid:  # the two slices at the same strike
+        r["z_next"] = k[c] / scale[j + 1]
+        r["slices"] = [float(conv[2 * j, q]), float(conv[2 * j + 2, q])]
+      else:
+        r["at"], r["frac"] = near(zb * scale[j], k[a], k[b + 2], k[c])
+        dx = (x[q + 2] - x[q]) / 2
+        r.update(
+          bf=float(conv[i, q] * dx * prem[j]), dK=float(prep.F[e[j]] * dx)
+        )
+        r.update(quote(prep, e[j], k[c]))
+      out.append(r)
+  zc = np.linspace(lo, hi, points)
+  D = C[:-2:2] - C[2::2]
+  cal = []
+  for j in range(len(D)):
+    for a, b, q in runs(D[j]):
+      zs, zl = k[q] / scale[j], k[q] / scale[j + 1]
+      r: dict[str, Any] = dict(j=j, days=365 * float(T[j]))
+      r["days_next"] = 365 * float(T[j + 1])
+      r.update(k=float(k[q]), z=zs, z_next=zl, n=b - a + 1, cal=float(D[j, q]))
+      r["where"] = where(zs, zl, lo, hi)
+      bracket = k[max(a - 1, 0)], k[min(b + 1, len(k) - 1)]
+      r["at"], r["frac"] = near(zc * scale[j], *bracket, k[q])
+      r["price"] = float(D[j, q] * prem[j])
+      r["quotes"] = [quote(prep, e[i], k[q]) for i in (j, j + 1)]
+      cal.append(r)
+  return out, cal
+
+
+def certificate(knots, sl, weights):
+  """The exact certificate on CVI's slices as fitted (smileforge.certify,
+  as CVI+layer's cvi_check): the failed check ("" if they certify), its
+  kind, slice and witness k, and in floating point at the witness: g for
+  butterfly and positivity (GJ's density factor), the total-variance gap
+  w_i - w_i-1 for calendar; for tail order, on the witness's side, the
+  outward slopes dw/dk of both slices, the gap at the outer end knot and
+  the k where the affine wings cross."""
+  from smileforge import Clamped, Rejected, certify
+
+  fam = Clamped(knots)
+  sig = np.array([s.sigma_star for s in sl])
+  a = sig * np.sqrt([s.T for s in sl])
+  th = np.array([weights[s.T] / s.sigma_star**2 for s in sl])
+  try:
+    certify(fam, np.c_[a, th])
+    return dict(check="")
+  except Rejected as exc:
+    r: dict[str, Any] = dict(check=exc.check, kind=type(exc).__name__)
+    r.update(slice=exc.slice, k=exc.k)
+    if exc.slice is None or exc.k is None:
+      return r
+    i, kw = exc.slice, exc.k
+
+  def w(i, k):  # total variance of slice i and its k-derivatives
+    v, d1, d2 = fam.at(np.asarray(k, float) / a[i], second=True)
+    return a[i] ** 2 * v @ th[i], a[i] * d1 @ th[i], d2 @ th[i]
+
+  if r["check"] in ("butterfly", "positivity"):
+    W, W1, W2 = w(i, kw)
+    g = (1 - kw * W1 / (2 * W)) ** 2 - W1**2 / 4 * (1 / W + 0.25) + W2 / 2
+    r.update(w=float(W), g=float(g))
+  elif r["check"] == "calendar" and np.isfinite(kw):
+    r["gap"] = float(w(i, kw)[0] - w(i - 1, kw)[0])
+  elif r["check"] == "tail order":
+    sgn = np.sign(kw)
+    k0 = sgn * max(a[i - 1], a[i]) * abs(knots[-1 if sgn > 0 else 0])
+    (u, du, _), (v, dv, _) = w(i - 1, k0), w(i, k0)
+    r.update(slopes=[float(du), float(dv)], gap=float(v - u))
+    out = sgn * (dv - du)  # outward slope of the gap, < 0 here
+    r["k_cross"] = float(k0 + sgn * (v - u) / -out) if out < 0 else None
   return r
 
 

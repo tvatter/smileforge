@@ -544,6 +544,23 @@ def test_cvi_diagnosis_on_one_market(tmp_path):
   assert len(r["wings"]) % 2 == 0
   assert r["converged"]
   assert all(q["ok"] for q in r["wings"])
+  # The runs cover every violating point, at expiries and midpoints.
+  runs = r["conv_runs"]
+  assert sum(q["n"] for q in runs if not q["mid"]) == r["conv_n"]
+  assert sum(q["n"] for q in runs if q["mid"]) == r["conv_mid_n"]
+  assert sum(q["n"] for q in r["cal_runs"]) == r["cal_n"]
+  for q in runs:
+    if q["mid"]:  # a blend of the two slices' calls at that strike
+      assert q["conv"] <= max(q["slices"]) + 1e-15
+    else:
+      assert 0 <= q["frac"] <= 0.5 + 1e-12
+      assert q["bf"] == pytest.approx(q["conv"] * q["dK"])  # F = D = 1
+      assert q["half"] > 0
+  # The certificate rejects these slices with a witness that floating
+  # point confirms: a negative density factor there.
+  assert r["cert"]["check"] == "butterfly"
+  assert r["cert"]["kind"] == "Violation"
+  assert r["cert"]["g"] < 0
   (tmp_path / "cvi-diagnosis").mkdir()
   (tmp_path / "cvi-diagnosis" / "synthetic.json").write_text(json.dumps([r]))
   t = table(tmp_path)
