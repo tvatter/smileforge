@@ -40,7 +40,17 @@ Exact = tuple[int, tuple[int, ...], int, tuple[tuple[int, ...], ...]]
 
 
 class Family(Protocol):
-  """The interface of a spline family; see the module docstring."""
+  """The interface of a spline family; see the module docstring.
+
+  `exact()` and `at()` must describe the same spline, and nothing checks
+  that they do. The certificate proves the spline of `exact()`, which it
+  checks to be C^1, and never calls `at()`; Surface, repair and refine
+  evaluate `at()`. That the two agree is the family's responsibility: a
+  family whose `at()` is another spline gets a certificate that says
+  nothing about the surface it evaluates. Natural and Clamped are
+  consistent: `at()` matches the exact spline to about 2e-14, and
+  `exact()` an independent rational construction of the same basis.
+  """
 
   @property
   def knots(self) -> tuple[float, ...]: ...
