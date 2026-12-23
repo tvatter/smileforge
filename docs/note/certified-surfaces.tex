@@ -32,7 +32,6 @@
 \Crefname{proposition}{Proposition}{Propositions}
 \Crefname{lemma}{Lemma}{Lemmas}
 
-\newcommand{\R}{\mathbb{R}}
 \newcommand{\dd}{\mathrm{d}}
 \newcommand{\cATM}{c_{\mathrm{ATM}}}
 \newcommand{\bbeta}{\boldsymbol{\beta}}
@@ -281,17 +280,17 @@ $w'=af'(z)$ and $w''=f''(z)$ in \eqref{eq:g} gives $Q=16f^2g$, so that,
 given $f>0$, $g\ge0$ if and only if $Q\ge0$.
 \end{proof}
 
-To check the conditions of \cref{lem:cell}, consider a polynomial $\pi$ of
-degree at most $d$ in $\xi\in[0,1]$. Let $\boldsymbol{m}_d(\pi)$ and
-$\boldsymbol{b}_d(\pi)$ denote its monomial and Bernstein coefficient
+To check the conditions of \cref{lem:cell}, consider a polynomial $R$ of
+degree at most $d$ in $\xi\in[0,1]$. Let $\boldsymbol{m}_d(R)$ and
+$\boldsymbol{b}_d(R)$ denote its monomial and Bernstein coefficient
 vectors, respectively:
 \[
-  \pi(\xi)=\sum_{j=0}^d m_{d,j}(\pi)\,\xi^j
-  =\sum_{j=0}^d b_{d,j}(\pi)\binom dj\xi^j(1-\xi)^{d-j},
+  R(\xi)=\sum_{j=0}^d m_{d,j}(R)\,\xi^j
+  =\sum_{j=0}^d b_{d,j}(R)\binom dj\xi^j(1-\xi)^{d-j},
 \]
-with $b_{d,j}(\pi)=\sum_{i=0}^j m_{d,i}(\pi)\binom ji/\binom di$. If
-$\boldsymbol{b}_d(\pi)\ge0$, then $\pi\ge0$ on $[0,1]$, and if
-$\boldsymbol{b}_d(\pi)>0$, then $\pi>0$ on $[0,1]$, the inequalities on
+with $b_{d,j}(R)=\sum_{i=0}^j m_{d,i}(R)\binom ji/\binom di$. If
+$\boldsymbol{b}_d(R)\ge0$, then $R\ge0$ on $[0,1]$, and if
+$\boldsymbol{b}_d(R)>0$, then $R>0$ on $[0,1]$, the inequalities on
 vectors holding componentwise. With the
 coordinate $\xi=(z-z_j)/(z_{j+1}-z_j)\in[0,1]$, $f$ is a cubic in $\xi$
 and, since $2f-zf'$ is cubic too, $Q$ is a polynomial of degree at most
