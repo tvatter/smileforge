@@ -68,11 +68,11 @@ non-convex in log-strike is out of reach. Flexible methods enforce the
 conditions at finitely many points, if at all. Price-space smoothing
 \citep{fengler2009arbitrage} gets convexity in strike from constraints at
 its knots, but orders maturities only at those knots. The convex
-volatility interpolation (CVI) of \citet{deschatres2026convex} imposes
-linearized butterfly and calendar conditions at a finite set of strikes.
-It enforces nothing between those strikes and, beyond the outermost, only
-conditions on the wing slopes. Violations survive: on the CVI surfaces
-that we audit, small ones between the checked strikes.
+volatility interpolation (CVI) of \citet{deschatres2026convex} imposes a
+linearized butterfly condition and the calendar condition at finitely many
+strikes. It enforces nothing between those strikes and, beyond the
+outermost, only conditions on the wing slopes. Violations survive: on the
+CVI surfaces that we audit, small ones between the checked strikes.
 
 Yet for slices of the form that CVI uses, the conditions need not be
 sampled. In a \emph{spline slice}, the total variance at one expiry is
@@ -81,23 +81,23 @@ spline of class $C^1$ in the normalized moneyness $k/a$, continued along
 its tangents beyond its end knots, in the two wings. For a surface made of
 spline slices on shared knots, whatever the basis of the splines, and
 joined in time by blending calls, the absence of static arbitrage at every
-strike and every time up to the last expiry is equivalent to finitely many
-polynomial sign conditions: for every slice, on a cubic and a polynomial
-of degree ten on each knot cell, and on the slope of each wing and a
-quadratic along it; for every two consecutive slices, on cubics and on the
-order of their wing slopes. Three steps build on this fact and take the
-slices as they are fitted, by any method. \emph{Insert} places a few
-slices between consecutive expiries, built from their neighbors, so that
-calls are blended across short gaps only. \emph{Repair} enforces
-sufficient forms of the conditions on the parameters, through small
-quadratic programs that move them the least in a metric taken from the
-fit. \emph{Certify}, an exact check in rational arithmetic, proves the
-conditions for the numbers actually stored, or rejects the surface. Fitted
-slices are repaired, then certified; inserted slices are certified as
-built, and repaired only where they fail. The certificate is the last line
-of defense, not the headline: the fit and the repair do the work, and the
-certificate makes the guarantee independent of rounding, of a repair that
-has not converged and of the fitting code.
+strike and every time up to the last expiry, with no mass at zero, is
+equivalent to finitely many polynomial sign conditions: for every slice,
+on a cubic and a polynomial of degree ten on each knot cell, and on the
+slope of each wing and a quadratic along it; for every two consecutive
+slices, on cubics and on the order of their wing slopes. Three steps build
+on this fact and take the slices as they are fitted, by any method.
+\emph{Insert} places a few slices between consecutive expiries, built from
+their neighbors, so that calls are blended across short gaps only.
+\emph{Repair} enforces sufficient forms of the conditions on the
+parameters, through small quadratic programs that move them the least in a
+metric taken from the fit. \emph{Certify}, an exact check in rational
+arithmetic, proves the conditions for the numbers actually stored, or
+rejects the surface. Fitted slices are repaired, then certified; inserted
+slices are certified as built, and repaired only where they fail. The
+certificate is the last line of defense, not the headline: the fit and the
+repair do the work, and the certificate makes the guarantee independent of
+rounding, of a repair that has not converged and of the fitting code.
 
 The three steps apply to existing models whose slices are spline slices,
 CVI among them. We also propose a model built for them. An \emph{LSCW
@@ -164,8 +164,9 @@ They are analytic for the parametric families: sufficient for SSVI
 \citep{gatheral2014arbitrage}, necessary and sufficient for a raw SVI
 slice \citep{martini2022no}. WSVI \citep{clevenger2026wsvi} factors total
 variance into a level and a dimensionless shape, as a spline slice does.
-Our sign tests, on whole cells and wings, use Bernstein coefficients, which
-bound a polynomial on an interval and converge under subdivision
+Our sign tests hold on whole cells and wings. On cells, they use Bernstein
+coefficients, which bound a polynomial on an interval and converge under
+subdivision
 \citep{lane1981bounds,garloff1993bernstein,farouki2012bernstein}, in the
 propose-then-verify pattern of verified computation
 \citep{rump2010verification,peyrl2008computing}: floating point proposes,
@@ -347,10 +348,12 @@ on the cell that ends at the end knot. On that cell,
 $Q(\hat z)=Q_0+8v^2f''(\hat z)$, so $Q_0\ge0$ follows too when $f''$
 vanishes at the end knot, as for a natural spline; each wing then adds
 only the slope bound and the condition on $Q_1$, both exact and in closed
-form. For the density on a wing,
-\citet{deschatres2026convex} imposes only $Q_0\ge0$, the density condition
-at the end knot; \cref{lem:wing} shows that the whole wing also needs the
-condition on $Q_1$.
+form. For the density on a wing, \citet{deschatres2026convex} imposes a
+condition at the end knot only, in linearized form: a bound on the slope
+there, which implies $Q_0\ge0$. It argues that the condition extends to
+the wing when the end knots are far enough into the tails.
+\Cref{lem:wing} makes no such assumption: wherever the end knots are, the
+whole wing also needs the condition on $Q_1$.
 
 \begin{proposition}\label{prop:slice}
 A spline slice has $w>0$ and is free of butterfly arbitrage, with no mass
