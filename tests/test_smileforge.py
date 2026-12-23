@@ -31,7 +31,7 @@ def replay(panel="b"):
 
 
 # The draft method's prior on G8, for tests that pin its behavior.
-LEGACY = dict(grid=G8, prior_sd=[0.15] + [0.5] * 7, roughness_sd=1e6)
+LEGACY = dict(grid=G8, prior_sd=[0.15] + [0.5] * 7, roughness_sd=np.inf)
 
 
 # Proof

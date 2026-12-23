@@ -229,23 +229,26 @@ def fit(
 
   All vols are absolute decimals. grid defaults to the grid of a previous,
   start or prior_center Surface, so that a sequence of fits keeps one grid,
-  and otherwise to coverage_grid(quotes). The optional previous surface, with
-  identical expiries and grid, supplies the initial parameters and prior
-  center. To
-  separate the two effects pass start (numerical initialization only) or
-  prior_center (prior only) instead; each is a matched Surface or a
-  parameter array. The default for either is the data-based start:
-  interpolated central total variance and a flat shape. An expiry quoted on
-  one side of the forward only takes the central variance rate (w/T)
-  interpolated in time from the other expiries. prior_sd broadcasts
-  to (terms, knots) in [log(level), skew, curv, ...] coordinates; by default
-  0.15 on log(level) and 3 on the shape parameters. roughness_sd adds a
-  prior on the roughness of each shape, the integral of f''(z)^2 over the
-  knots divided by 2 roughness_sd^2. term_sd penalizes changes in shape
-  between adjacent expiries as a random walk in time: the scale between T_i
-  and T_(i+1) is term_sd * sqrt(T_(i+1) - T_i), so 0.35 per square-root
-  year is about 0.1 over a month. It broadcasts to (terms-1, knots-1). Set an
-  entry to +inf to allow an event discontinuity.
+  and otherwise to coverage_grid(quotes). The optional previous surface,
+  with identical expiries and grid, supplies the initial parameters and
+  prior center. To separate the two effects pass start (numerical
+  initialization only) or prior_center (prior only) instead; each is a
+  matched Surface or a parameter array. The default for either is the
+  data-based start: interpolated central total variance and a flat shape.
+  An expiry quoted on one side of the forward only takes the central
+  variance rate (w/T) interpolated in time from the expiries quoted on
+  both sides.
+
+  prior_sd broadcasts to (terms, knots) in [log(level), skew, curv, ...]
+  coordinates; by default 0.15 on log(level) and 3 on the shape
+  parameters. roughness_sd adds a prior on the roughness of each shape,
+  the integral of f''(z)^2 over the knots divided by 2 roughness_sd^2;
+  +inf turns it off. term_sd penalizes changes in shape between adjacent
+  expiries as a random walk in time: the scale between T_i and T_(i+1) is
+  term_sd * sqrt(T_(i+1) - T_i), so 0.35 per square-root year is about 0.1
+  over a month. It broadcasts to (terms-1, knots-1); +inf turns it off,
+  and an entry of +inf allows an event discontinuity in that gap.
+
   slices certified slices are inserted between adjacent expiries by
   `refine` (0 keeps the plain blend between fitted expiries); a warm start
   from a refined surface uses its rows at the expiries.
@@ -300,10 +303,11 @@ def fit(
   if not np.isfinite(sd).all() or (sd <= 0).any():
     raise ValueError("Expected positive, finite prior scales")
   roughness_sd = np.asarray(roughness_sd, float)
-  if roughness_sd.ndim or not np.isfinite(roughness_sd) or roughness_sd <= 0:
-    raise ValueError("Expected a positive, finite roughness scale")
+  if roughness_sd.ndim or np.isnan(roughness_sd) or roughness_sd <= 0:
+    raise ValueError("Expected a positive roughness scale")
   rough = np.zeros((m, m))
-  rough[1:, 1:] = roughness(grid) / roughness_sd**2
+  if np.isfinite(roughness_sd):  # +inf: no roughness prior
+    rough[1:, 1:] = roughness(grid) / roughness_sd**2
   # Check term_sd before broadcasting: with one expiry it broadcasts to an
   # empty array, on which any test passes.
   ts = np.asarray(term_sd, float)

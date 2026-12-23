@@ -155,8 +155,8 @@ class Smileforge:
 
 def legacy(name, grid, term_sd=np.inf, refine=0, prior_sd=0.5):
   """The draft method of the first benchmark: a fixed grid, independent
-  priors (sd 0.5 on the shape parameters), no roughness prior (a scale of
-  1e6, negligible), and term smoothing and refinement only where named.
+  priors (sd 0.5 on the shape parameters), no roughness prior
+  (roughness_sd=inf), and term smoothing and refinement only where named.
   Its term_sd is one scale per gap, whatever the gap's length, as in the
   draft; fit's own term_sd grows with the square root of the gap."""
   return Smileforge(
@@ -165,7 +165,7 @@ def legacy(name, grid, term_sd=np.inf, refine=0, prior_sd=0.5):
     refine=refine,
     flat_term_sd=term_sd,
     prior_sd=prior_sd,
-    roughness_sd=1e6,
+    roughness_sd=np.inf,
   )
 
 

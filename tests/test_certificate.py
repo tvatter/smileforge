@@ -277,7 +277,16 @@ def test_unsmoothed_event_keeps_calendar():
     for rows in (q, one):
       with pytest.raises(ValueError, match="term scales"):
         fit(rows, term_sd=bad)
-  for bad in (None, np.inf, 0.0):
+  # roughness_sd=inf turns the roughness prior off: the limit of large
+  # scales, and not the default.
+  _, smooth, _ = synthetic("smooth")
+  off, big, rough = (
+    np.array(fit(smooth, slices=0, roughness_sd=r).surface.parameters)
+    for r in (np.inf, 1e12, 3.0)
+  )
+  np.testing.assert_allclose(off, big, rtol=0, atol=1e-12)
+  assert abs(off - rough).max() > 1e-5
+  for bad in (None, np.nan, 0.0, -1.0, [3.0]):
     with pytest.raises(ValueError, match="roughness scale"):
       fit(q, roughness_sd=bad)
 
