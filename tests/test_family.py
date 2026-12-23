@@ -557,3 +557,28 @@ def test_clamped_certificate_is_sound_on_random_rows():
       assert f.min() > 0
       assert g.min() > -1e-10
     assert min(seen.values()) > 5  # both outcomes, often
+
+
+def test_refine_makes_a_squared_linear_when_f0_varies():
+  # For Clamped, f(0) is a parameter: the inserted slices interpolate a^2
+  # linearly in time, as refine's docstring says, so the ATM total
+  # variance a^2 f(0) of the inserted slices is not linear in time.
+  family, one = clamped(
+    (-3.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0),
+    lambda z: 1 + 0.05 * z * z,
+  )
+  _, two = clamped(family.knots, lambda z: 1.6 + 0.05 * z * z)
+  s = Surface([0.25, 0.5], [[0.2, *one], [0.3, *two]], family)
+  assert s.atm(0) == pytest.approx(0.04)
+  assert s.atm(1) == pytest.approx(0.09 * 1.6)
+  r = refine(s, 4)
+  assert r.rejected == ()
+  assert r.repairs == (0,)  # the levels are refine's, not a repair's
+  q = r.surface
+  t = np.array(q.times)
+  u = (t - 0.25) / 0.25
+  a = np.array(q.parameters)[:, 0]
+  np.testing.assert_allclose(a**2, (1 - u) * 0.04 + u * 0.09, rtol=1e-14)
+  theta = np.array([q.atm(i) for i in range(len(t))])
+  line = (1 - u) * theta[0] + u * theta[-1]
+  assert np.abs(theta - line)[1:-1].min() > 1e-3
