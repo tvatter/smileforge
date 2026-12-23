@@ -443,13 +443,14 @@ def test_cvi_diagnosis_on_one_market(tmp_path):
   assert pts["g_dense"][cert["slice"]] < 0
   assert len(pts["cal_points"]) == len(pts["g_points"]) - 1
   assert max(pts["cal_points"]) < 1e-12
-  # Two made-up records that the audit does not flag: one rejected at the
-  # solver's tolerance, one not.
+  # Three made-up records that the audit does not flag: a rejection at the
+  # solver's tolerance, one beyond it, and one whose witness is at the
+  # tolerance but whose dense scan is not.
   quiet = []
-  for size in (1e-12, -1e-3):
+  for size, low in ((-1e-12, 0.1), (-1e-3, 0.1), (-1e-12, -1e-3)):
     q = copy.deepcopy(r)
-    q["flagged"] = False
-    q["cert"]["size"] = size
+    q["flagged"], q["cert"]["size"] = False, size
+    q["points"]["g_dense"] = [low] * len(pts["g_dense"])
     quiet.append(q)
   d = tmp_path / "cvi-diagnosis"
   d.mkdir()
@@ -458,18 +459,21 @@ def test_cvi_diagnosis_on_one_market(tmp_path):
   t = table(tmp_path)
   assert list(t.columns) == ["synthetic"]  # the old format is skipped
   c = t["synthetic"]
-  assert c.surfaces == 3
+  assert c.surfaces == 4
   assert c.flagged == 1
-  assert c.conv_surfaces == 3
-  assert c.conv_runs == 3 * len(runs)
+  assert c.conv_surfaces == 4
+  assert c.conv_runs == 4 * len(runs)
   assert c.conv_bf_worst == max(q["bf"] for q in runs)
-  assert c.slices == 3 * len(pts["g_points"])
-  assert c.wings == 3 * len(r["wings"])
-  assert c.wings_fail == 0
-  assert c.cert_rejected == 3
-  assert c.cert_rejected_not_flagged == 2
+  assert c.slices == 4 * len(pts["g_points"])
+  assert c.wings == 4 * len(r["wings"])
+  assert c.wings_fail == c.cal_runs == 0
+  assert c.wings_g0_min == min(q["g0"] for q in r["wings"])
+  assert c.slices_g_points_neg == 0
+  assert c.slices_g_dense_neg == 1 + len(pts["g_dense"])
+  assert c.cert_rejected == 4
+  assert c.cert_rejected_not_flagged == 3
   assert c.cert_not_flagged_tolerance == 1
-  assert c.cert_not_flagged_narrow_or_outside == 1
+  assert c.cert_not_flagged_narrow_or_outside == 2
 
 
 def test_timing_runs_once(tmp_path):

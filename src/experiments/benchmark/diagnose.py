@@ -45,9 +45,8 @@ from . import audit
 
 CHECKS = ("bounds", "slope", "convexity", "calendar")
 TOL = audit.TOL
-# A certificate failure whose size at its witness is within this of zero
-# (in the check's own units: g, total variance, dw/dk) is at the solver's
-# tolerance: Clarabel's default tolerances are 1e-8.
+# A failure smaller than this (in the check's own units: g, total variance,
+# dw/dk) is at the solver's tolerance: Clarabel's defaults are 1e-8.
 SOLVER_TOL = 1e-8
 LEMMA = ("v", "slope", "lee", "Q0", "Q1")
 
@@ -129,9 +128,10 @@ def surface(key, model="CVI"):
     for side, ze in (("put", lo), ("call", hi)):
       kk = scale[j] * np.array([ze, ze + np.sign(ze)])
       v, v1 = T * f.iv(T, kk) ** 2 / scale[j] ** 2
-      ok, _, g0, _ = wing(scale[j], ze, v, v1 - v)
+      ok, s, g0, g = wing(scale[j], ze, v, v1 - v)
       fail = wing_fail(scale[j], ze, v, v1 - v)
-      wings.append(dict(j=j, side=side, ok=bool(ok), fail=fail, g0=float(g0)))
+      q = dict(j=j, side=side, ok=bool(ok), fail=fail, g0=float(g0))
+      wings.append(dict(q, size=float(min(v, s, 2 - s, g))))
   r["wings"] = wings
   if weights is not None:
     r["cert"] = certificate(knots, sl, weights)
@@ -233,8 +233,9 @@ def runs_of(prep, e, points, lo, hi, k, C):
   for j in range(len(D)):
     for _, _, q in runs(D[j]):
       (half, tick), (half2, _) = (quote(prep, e[i], k[q]) for i in (j, j + 1))
-      price = float(D[j, q] * prem[j])
-      cal.append(dict(price=price, half=half, half_next=half2, tick=tick))
+      r = dict(price=float(D[j, q] * prem[j]), half=half, half_next=half2)
+      z = k[q] / scale[j]
+      cal.append(dict(r, tick=tick, beyond=bool(z < lo or z > hi)))
   return out, cal
 
 
@@ -297,28 +298,41 @@ def diagnose(dataset, workers=6, limit=None, model="CVI"):
   return dest
 
 
+def depth(r):
+  """The largest failure of a record's slices, each in its own units: at
+  the certificate's witness (its first failure, not its worst), on the
+  dense scans and on the wings."""
+  low = [r["cert"]["size"], *r["points"]["g_dense"]]
+  low += [q["size"] for q in r["wings"]]
+  return max(*(-v for v in low), *r["points"]["cal_dense"])
+
+
 def summary(path):
-  """The facts of one stored diagnosis (prices in premium units: SPX index
-  points, coin or forward units otherwise; ticks and half-spreads of the
-  nearest quote of the shorter expiry):
-  - surfaces, failed fits, surfaces the audit flags, with a convexity
-    violation at an expiry (conv_surfaces) and a calendar inversion between
-    expiries (cal_surfaces);
-  - the worst butterfly: premium (conv_bf_worst) on grid strikes dK apart
-    (conv_dK), in ticks and over the half-spread; runs, and runs in the
-    last segment before an end knot (conv_runs_edge_segment);
-  - the worst calendar inversion and the median over surfaces of each
-    one's worst: price, ticks, over the half-spread;
-  - runs that exceed the cost of trading their legs: four half-spreads
-    for a butterfly, the two expiries' half-spreads for a calendar;
-  - the largest excess of total variance at CVI's calendar strikes and on
-    the dense scan; slices with g < 0 at CVI's butterfly strikes and on
-    the dense scan;
-  - wings failing the wing lemma, by first failed condition, and their
-    smallest g at the end knot;
-  - surfaces the certificate rejects; those of them the audit does not
-    flag, at the solver's tolerance (|size| < SOLVER_TOL) or not (narrower
-    than the audit's spacing, or outside its range)."""
+  """The facts of one stored diagnosis. Prices are premiums: index points
+  on SPX, coin on BTC, fractions of the forward on synthetic markets; ticks
+  and half-spreads are those of the nearest quote (the shorter expiry's,
+  for calendar order). SOLVER_TOL separates failures at the solver's
+  tolerance from the others.
+  - surfaces, failed (fits), flagged (by the audit), conv_surfaces (with a
+    butterfly violation at an expiry), cal_surfaces (with a calendar
+    inversion between expiries);
+  - conv_*_worst: the worst butterfly, its premium (bf) on grid strikes
+    conv_dK apart, in ticks and in half-spreads; conv_runs, those in the
+    last segment before an end knot, and those worth more than the four
+    half-spreads that trading the butterfly costs;
+  - cal_*: the worst inversion, and the median over the surfaces with one
+    of each one's worst; cal_runs, those beyond the shorter expiry's end
+    knots, where CVI constrains slopes only, and those worth more than the
+    two expiries' half-spreads;
+  - cal_points_max_w, cal_dense_max_w: the largest excess of the shorter
+    expiry's total variance at CVI's calendar strikes and between them;
+  - slices, and those with g < 0 (beyond tolerance) at CVI's butterfly
+    strikes and anywhere on the knots;
+  - wings, those failing the wing lemma, by first failed condition, and
+    at tolerance; wings_g0_min, the smallest g at an end knot;
+  - cert_rejected (surfaces), those the audit does not flag, and among
+    these the ones at tolerance (`depth`); the others are violations
+    narrower than the audit's spacing or outside its range."""
   res = json.loads(Path(path).read_text())
   ok = [r for r in res if r["ok"]]
   out: dict[str, Any] = dict(surfaces=len(res), failed=len(res) - len(ok))
@@ -331,7 +345,7 @@ def summary(path):
     return pd.DataFrame(rows, columns=["key", *cols.split()])
 
   E = frame("conv_runs", "z edge bf dK half tick")
-  K = frame("cal_runs", "price half half_next tick")
+  K = frame("cal_runs", "price half half_next tick beyond")
   E["ticks"], K["ticks"] = E.bf / E.tick, K.price / K.tick
   E["over_half"], K["over_half"] = E.bf / E.half, K.price / K.half
   if len(E):
@@ -347,6 +361,8 @@ def summary(path):
   out["conv_runs"] = len(E)
   out["conv_runs_edge_segment"] = int(E.edge.sum()) if len(E) else 0
   out["conv_runs_over_cost"] = int((E.bf > 4 * E.half).sum())
+  out["cal_runs"] = len(K)
+  out["cal_runs_beyond_knots"] = int(K.beyond.sum()) if len(K) else 0
   out["cal_runs_over_cost"] = int((K.price > K.half + K.half_next).sum())
   P = [r["points"] for r in ok if "points" in r]
   if P:
@@ -354,20 +370,18 @@ def summary(path):
     out["cal_points_max_w"] = flat["cal_points"].max(initial=-np.inf)
     out["cal_dense_max_w"] = flat["cal_dense"].max(initial=-np.inf)
     out["slices"] = len(flat["g_points"])
-    out["slices_g_points_neg"] = int((flat["g_points"] < 0).sum())
-    out["slices_g_dense_neg"] = int((flat["g_dense"] < 0).sum())
+    for c in ("g_points", "g_dense"):
+      out[f"slices_{c}_neg"] = int((flat[c] < -SOLVER_TOL).sum())
   W = pd.DataFrame([q for r in ok for q in r["wings"]])
   bad = W[~W.ok]
   out.update(wings=len(W), wings_fail=len(bad))
   out.update({f"wings_fail_{c}": int((bad.fail == c).sum()) for c in LEMMA})
-  out["wings_fail_g0_min"] = bad.g0.min() if len(bad) else None
-  cert = [(r["cert"], r["flagged"]) for r in ok if "cert" in r]
-  if cert:
-    rej = [(c, f) for c, f in cert if c["check"]]
-    quiet = [c for c, f in rej if not f]
-    tol = sum(
-      c["size"] is not None and abs(c["size"]) < SOLVER_TOL for c in quiet
-    )
+  out["wings_fail_tolerance"] = int((bad["size"] > -SOLVER_TOL).sum())
+  out["wings_g0_min"] = W.g0.min()
+  if P:
+    rej = [r for r in ok if r["cert"]["check"]]
+    quiet = [r for r in rej if not r["flagged"]]
+    tol = sum(depth(r) < SOLVER_TOL for r in quiet)
     out.update(cert_rejected=len(rej), cert_rejected_not_flagged=len(quiet))
     out["cert_not_flagged_narrow_or_outside"] = len(quiet) - tol
     out["cert_not_flagged_tolerance"] = tol
