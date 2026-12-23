@@ -392,9 +392,8 @@ def test_coverage_grid_knots():
   rows += [[0.25, k, 0.2, 0.01] for k in np.linspace(-0.9, 0.25, 9)]
   half = (-0.5, 0, 0.5)
   assert coverage_grid(rows) == (-12, -8, -4, -2, -1, *half, 1, 2, 3)
-  assert coverage_grid(rows, q=0.0) == (-3, -2, -1, *half, 1, 2)
-  assert coverage_grid(rows, q=0.5) == (-6, -4, -2, -1, *half, 1, 2)
-  assert coverage_grid(rows, h=1.0, q=0.0) == (-3, -2, -1, 0, 1, 2)
+  assert coverage_grid(rows, h=1.0) == (-12, -8, -4, -2, -1, 0, 1, 2, 3)
+  assert coverage_grid(rows[:9]) == (-3, -2, -1, *half, 1, 2)
   with pytest.raises(ValueError, match="0 < h"):
     coverage_grid(rows, h=2.0)
 

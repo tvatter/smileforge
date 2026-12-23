@@ -71,20 +71,19 @@ def project(times, parameters, grid, scale=None):
 RUNGS = (2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0)
 
 
-def coverage_grid(quotes, h=0.5, q=1.0):
+def coverage_grid(quotes, h=0.5):
   """Knot grid that covers the quoted moneyness.
 
   Knots at 0 and +-h, then doubling (2h, 4h, ...) out to an outer knot on
-  each side: the q-quantile over expiries (q = 1, the maximum, by default)
-  of each expiry's most extreme quoted z = k/a, rounded up to RUNGS. a is
-  the ATM total standard deviation interpolated from the quotes, as in
-  fit's start. Rows are [T, k, IV, error], as for fit.
+  each side: the most extreme quoted z = k/a over all expiries, rounded up
+  to RUNGS. a is the ATM total standard deviation interpolated from the
+  quotes, as in fit's start. Rows are [T, k, IV, error], as for fit.
   """
   rows = np.asarray(quotes, float)
   if rows.ndim != 2 or rows.shape[1] < 3 or not len(rows):
     raise ValueError("Expected [T, k, IV, ...] rows")
-  if not (np.isfinite(h) and 0 < h < RUNGS[0] and 0 <= q <= 1):
-    raise ValueError(f"Expected 0 < h < {RUNGS[0]} and 0 <= q <= 1")
+  if not (np.isfinite(h) and 0 < h < RUNGS[0]):
+    raise ValueError(f"Expected 0 < h < {RUNGS[0]}")
   t, k, iv = rows[:, 0], rows[:, 1], rows[:, 2]
   far = []
   for T in np.unique(t):
@@ -95,14 +94,14 @@ def coverage_grid(quotes, h=0.5, q=1.0):
     far.append((-z[0], z[-1]))
 
   def side(extremes):
-    e = np.quantile(extremes, q)
+    e = max(extremes)
     edge = next((r for r in RUNGS if r >= e), RUNGS[-1])
     out, v = [h], 2 * h
     while v < edge:
       out.append(v)
       v *= 2
-    if edge > out[-1]:
-      out.append(edge)
+    # out[-1] < edge: h < RUNGS[0], and every later v appended was < edge.
+    out.append(edge)
     return out
 
   put, call = side([p for p, _ in far]), side([c for _, c in far])
