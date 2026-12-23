@@ -135,7 +135,7 @@ def main(argv=None):
 
   if a.cmd == "controls":
     from . import controls
-    from .models import CVI, SSVI, SVI, Smileforge, Spline
+    from .models import CVI, SSVI, SVI, Smileforge
 
     res = controls.run(
       [
@@ -144,7 +144,6 @@ def main(argv=None):
         SVI(),
         SVI("SVI-pen1", butterfly_penalty=1.0),
         SSVI(),
-        Spline(),
       ]
     )
     (out / "controls.json").write_text(json.dumps(res, indent=1, default=str))

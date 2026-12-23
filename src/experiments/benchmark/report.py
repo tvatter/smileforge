@@ -33,7 +33,6 @@ ORDER = [
   "CVI",
   "SVI",
   "SSVI",
-  "Spline",
 ]
 
 
@@ -200,7 +199,6 @@ def paired(h, label, base=BASE):
         "smileforge-r0",
         "CVI",
         "SSVI",
-        "Spline",
       ]
     )
   ]
@@ -435,7 +433,6 @@ def plot(summary, lat):
     "CVI": "#c0392b",
     "SVI": "#7f8c8d",
     "SSVI": "#27ae60",
-    "Spline": "#8e44ad",
   }
   for ax, label in zip(axes[0], panels):
     acc = summary[label]
