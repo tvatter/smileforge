@@ -188,7 +188,7 @@ def main(out, reps=15, spx_reps=3, keys=None, tag="timing"):
       for _ in range(n[r]):
         clear_cache()
         t1 = time.perf_counter()
-        certify(q.grid, q.parameters)
+        certify(q.family, q.parameters)
         ts.append(1e3 * (time.perf_counter() - t1))
       certs.append(
         dict(

@@ -121,7 +121,7 @@ def timing():
     "fast_cost": comparison(np.array(fast().parameters), p),
     "replay_fit": elapsed(lambda: fit(q)),  # refined
     "replay_fit_unrefined": elapsed(lambda: fit(q, slices=0)),
-    "replay_certify": elapsed(lambda: certify(s.grid, s.parameters)),
+    "replay_certify": elapsed(lambda: certify(s.family, s.parameters)),
   }
   for case, n in (
     ("smooth", 12),
