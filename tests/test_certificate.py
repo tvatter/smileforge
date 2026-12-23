@@ -4,6 +4,7 @@ priors."""
 import copy
 import pickle
 from fractions import Fraction as F
+from itertools import pairwise
 
 import numpy as np
 import pytest
@@ -21,7 +22,13 @@ from smileforge import (
   coverage_grid,
   fit,
 )
-from smileforge.exact import _scan, _tail, basis_coefficients, clear_cache
+from smileforge.exact import (
+  _scan,
+  _tail,
+  basis_coefficients,
+  clear_cache,
+  parameter_names,
+)
 from smileforge.family import basis
 from smileforge.surface import _log_time_value
 
@@ -217,6 +224,39 @@ def test_short_end_prices():
 
 
 # Numerics
+def test_natural_coefficients_define_the_basis_of_the_note():
+  # Cubic on each cell, C^2 at the interior knots, f'' = 0 at the end knots
+  # and the note's knot values (a step for the skew, a bump for the
+  # curvature, one ramp per wing parameter): these determine a natural
+  # spline, so exact equality here is a check independent of its solver.
+  for grid in (FIXTURE_GRID, (-2.0, -0.75, 0.0, 0.75, 1.75, 3.0)):
+    g, ticks, div, rows = basis_coefficients(grid)
+    z = [F(t, g) for t in ticks]
+    assert z == [F(x) for x in grid]
+    o, n = z.index(0), len(z) - 1
+    h = [v - u for u, v in pairwise(z)]
+    want = {
+      "skew": [z[o + 1] * ((x > 0) - (x < 0)) for x in z],
+      "curv": [z[o + 1] ** 2 / 2 * (x != 0) for x in z],
+    }
+    for r in range(1, o):
+      want[f"put{r}"] = [h[o - r - 1] * (j < o - r) for j in range(n + 1)]
+    for r in range(1, n - o):
+      want[f"call{r}"] = [h[o + r] * (j > o + r) for j in range(n + 1)]
+    names = parameter_names(grid)[1:]
+    assert set(names) == set(want)
+    for r, name in enumerate(names):
+      cells = [[F(rows[4 * j + p][r], div) for p in range(4)] for j in range(n)]
+      left = [(a, b / w, 2 * c / w**2) for (a, b, c, _), w in zip(cells, h)]
+      right = [
+        (a + b + c + d, (b + 2 * c + 3 * d) / w, (2 * c + 6 * d) / w**2)
+        for (a, b, c, d), w in zip(cells, h)
+      ]
+      assert [v[0] for v in left] + [right[-1][0]] == want[name], name
+      assert right[:-1] == left[1:], name
+      assert left[0][2] == right[-1][2] == 0, name
+
+
 def test_float_matches_rational_spline():
   rng = np.random.default_rng(3)
   g, ticks, div, rows = basis_coefficients(FIXTURE_GRID)
