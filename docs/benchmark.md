@@ -368,7 +368,7 @@ Other timing results:
 ## 7. Why each approach wins where it does
 
 - **Between expiries.** Blending normalized calls of two expiries with one weight for all strikes
-  is arbitrage-free. But it mixes two terminal laws, and the mixture has fatter wings. Held-out
+  is arbitrage-free. But in the wings the blended price is dominated by the later expiry's. Held-out
   interior expiries were therefore biased upward by 100–500 bp in the wings, for smileforge and for
   CVI under the same blend, even on smooth SSVI truth.
   - Certified refinement interpolates ATM total variance and shape in time and certifies the new
