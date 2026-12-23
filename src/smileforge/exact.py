@@ -1,5 +1,10 @@
 """Independent all-strike proof for the real spline given by binary64 inputs.
 
+The spline is a slice w(k) = a^2 f(k/a) of a spline family (family.py): f
+a C^1 piecewise cubic on the family's knots with tangent wings, read from
+the family's exact cell coefficients. A bare knot grid means LSCW's
+natural spline, family.Natural.
+
 Integers in the inner loops are Python arbitrary-precision integers. The
 small linear system for a new knot grid is solved once over the rationals.
 Every obligation ends in one of three outcomes. A proof accepts it. An exact
@@ -264,6 +269,41 @@ def _segment(ks, coeff, a, l, r):
   return (y0, y1, y2, p[3] * d**3), h**3, a * a
 
 
+@lru_cache(maxsize=32)
+def _exact(family):
+  """The family's exact coefficients, once checked to describe a C^1
+  piecewise cubic: integers, positive scales, increasing knots, one row
+  per cell coefficient with one entry per parameter, and value and slope
+  continuous at the interior knots (a kink would put an atom in the
+  density, which the cell and wing tests do not see)."""
+  out = family.exact()
+  g, ticks, div, rows = out
+  n, size, c = len(ticks) - 1, family.size, family.constant
+
+  def ints(*xs):
+    return all(isinstance(x, int) for x in xs)
+
+  if not (
+    ints(g, div, c, size, *ticks)
+    and c in (0, 1)
+    and g > 0
+    and div > 0
+    and n >= 1
+    and all(l < r for l, r in pairwise(ticks))
+    and len(rows) == 4 * n
+    and all(len(r) == size and ints(*r) for r in rows)
+  ):
+    raise Rejected("Invalid spline family")
+  for j in range(1, n):
+    h0, h1 = ticks[j] - ticks[j - 1], ticks[j + 1] - ticks[j]
+    for r in range(size):
+      p = [rows[4 * (j - 1) + e][r] for e in range(4)]
+      q0, q1 = rows[4 * j][r], rows[4 * j + 1][r]
+      if sum(p) != q0 or (p[1] + 2 * p[2] + 3 * p[3]) * h1 != q1 * h0:
+        raise Rejected(f"Spline family not C1 at knot {j}")
+  return out
+
+
 # Each slice's obligations 1-3 and each adjacent pair's obligation 4 are pure
 # functions of the exact rationals that the binary64 inputs denote, so their
 # proofs are cached on those inputs: re-certifying a slice or pair already
@@ -273,22 +313,22 @@ def _segment(ks, coeff, a, l, r):
 
 
 @lru_cache(maxsize=4096)
-def _slice(grid, row):
+def _slice(family, row):
   """Obligations 1-3 for one row. Returns its exact form for the pairs:
   level numerator and denominator, the shape denominator, the cell
   polynomials and the outward edge slopes (both scaled by that
   denominator)."""
-  g, ticks, div, mat = basis_coefficients(grid)
+  g, ticks, div, mat = _exact(family)
   a, ad = row[0].as_integer_ratio()
   bd, b = _common(row[1:])
   den = bd * div
-  n = len(grid) - 1
+  n = len(ticks) - 1
   values = [sum(map(mul, t, b)) for t in mat]
   level = F(a, ad)
   pieces = []
   for j in range(n):
     p = values[4 * j : 4 * j + 4]
-    p[0] += den
+    p[0] += family.constant * den
     pieces.append(tuple(p))
 
     def at(t, j=j):
@@ -331,10 +371,10 @@ def _slice(grid, row):
 
 
 @lru_cache(maxsize=4096)
-def _pair(grid, before, after):
+def _pair(family, before, after):
   """Obligation 4 for two adjacent rows, both already proven by _slice."""
-  g, ticks, _, _ = basis_coefficients(grid)
-  one, two = _slice(grid, before), _slice(grid, after)
+  g, ticks, _, _ = _exact(family)
+  one, two = _slice(family, before), _slice(family, after)
   # Bring both rows to common denominators. All of them are powers of two
   # (times the basis divisor), so the larger one is a multiple of each.
   ad, den = max(one[1], two[1]), max(one[2], two[2])
@@ -343,7 +383,7 @@ def _pair(grid, before, after):
     a, m = a * (ad // d), den // e
     knots = [a * z for z in ticks]
     pieces = [[x * m for x in p] for p in pieces]
-    # The grid factors g/h of each side are common to both rows and cancel.
+    # The knot factors g/h of each side are common to both rows and cancel.
     return knots, pieces, a, [a * m * s for s in slopes]
 
   old, pp, aa, oldslopes = common(*one)
@@ -380,23 +420,30 @@ def clear_cache():
   _pair.cache_clear()
 
 
-def certify(grid, parameters):
-  """Validate the exact natural spline for the specified binary64 numbers.
+def certify(family, parameters):
+  """Validate the exact spline slices for the specified binary64 numbers.
 
-  Each row is [level, skew, curv, put1, call1, ...]. The left and right wings
-  may have different lengths. The same grid applies to all maturities.
-  Raises Violation on an exact counterexample, Inconclusive when a
-  sufficient test is unresolved, and Rejected on invalid input. All three
-  are Rejected. Caller supplies expiry order.
+  family is a spline family (family.py) or a knot grid, which means LSCW's
+  natural spline (family.Natural): rows [level, skew, curv, put1, call1,
+  ...], with left and right wings of possibly different lengths. Each row
+  is [level, beta_1, ..., beta_size], the level positive. The same family
+  applies to all maturities. Raises Violation on an exact counterexample,
+  Inconclusive when a sufficient test is unresolved, and Rejected on
+  invalid input. All three are Rejected. Caller supplies expiry order.
   """
-  grid = validate_grid(grid)
+  # family.py builds on this module, so it is imported on first use.
+  from .family import family_of
+
+  family = family_of(family)
+  _exact(family)
   rows = tuple(tuple(map(float, r)) for r in parameters)
   if not rows or any(
-    len(r) != len(grid) or r[0] <= 0 or not all(map(isfinite, r)) for r in rows
+    len(r) != 1 + family.size or r[0] <= 0 or not all(map(isfinite, r))
+    for r in rows
   ):
     raise Rejected("Invalid parameters or nonpositive level")
   for i, row in enumerate(rows):
-    _located(i, _slice, grid, row)
+    _located(i, _slice, family, row)
     if i:
-      _located(i, _pair, grid, rows[i - 1], row)
+      _located(i, _pair, family, rows[i - 1], row)
   return True

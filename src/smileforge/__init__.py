@@ -7,12 +7,15 @@ from .exact import (
   certify,
   parameter_names,
 )
+from .family import Family, Natural, family_of
 from .fit import Result, coverage_grid, fit, project
 from .refine import Refined, refine
 from .surface import Surface
 
 __all__ = [
+  "Family",
   "Inconclusive",
+  "Natural",
   "Refined",
   "Rejected",
   "Result",
@@ -20,6 +23,7 @@ __all__ = [
   "Violation",
   "certify",
   "coverage_grid",
+  "family_of",
   "fit",
   "parameter_names",
   "project",

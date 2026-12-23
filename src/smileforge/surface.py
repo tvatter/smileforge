@@ -1,9 +1,8 @@
-"""Natural spline evaluation and continuous-time interpolation of normalized
-calls."""
+"""Certified surfaces: spline slices at the expiries and continuous-time
+interpolation of normalized calls between them."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from functools import lru_cache
 from itertools import pairwise
 from math import erf, isfinite, sqrt
 from typing import SupportsFloat
@@ -11,44 +10,16 @@ from typing import SupportsFloat
 import numpy as np
 from scipy.special import log_ndtr
 
-from .exact import basis_coefficients, certify, validate_grid
+from .exact import certify
+
+# Basis and basis lived here before family.py; kept importable from here.
+from .family import Basis, Family, Natural, basis, family_of
+
+__all__ = ["Basis", "Surface", "basis"]
 
 _LOG_SQRT2PI = 0.5 * np.log(2 * np.pi)
 # Newton step budget of _invert; it stops earlier once the steps vanish.
 _NEWTON_STEPS = 60
-
-
-class Basis:
-  def __init__(self, grid):
-    self.z = np.asarray(grid)
-    _, _, den, rows = basis_coefficients(grid)
-    n = len(grid) - 1
-    p = np.array([[x / den for x in row] for row in rows]).reshape(n, 4, n)
-    # Add a linear exterior polynomial on each side, relative to its endpoint.
-    coeff = np.zeros((n + 2, 4, n))
-    coeff[1:-1] = p
-    coeff[0, :2] = p[0, :2]
-    coeff[-1, 0] = p[-1].sum(0)
-    coeff[-1, 1] = np.array([0, 1, 2, 3]) @ p[-1]
-    self.base = np.r_[self.z[0], self.z]
-    self.inv = 1 / np.pad(np.diff(self.z), 1, mode="edge")
-    self.c = coeff
-
-  def at(self, z, second=False):
-    i = np.searchsorted(self.z, z, side="right")
-    v = self.inv[i][..., None]
-    t = (z - self.base[i])[..., None] * v
-    a, b, c, d = np.moveaxis(self.c[i], -2, 0)
-    value = ((d * t + c) * t + b) * t + a
-    deriv = ((3 * d * t + 2 * c) * t + b) * v
-    if second:
-      return value, deriv, (6 * d * t + 2 * c) * v * v
-    return value, deriv
-
-
-@lru_cache(maxsize=32)
-def basis(grid):
-  return Basis(grid)
 
 
 def _log_time_value(k, w):
@@ -97,22 +68,24 @@ def _invert(k, tv, lo, hi):
 class Surface:
   """Only certified parameter tuples can construct an instance.
 
+  Each row is a slice w(k) = a^2 f(k/a) of the spline family (family.py);
+  a knot grid means LSCW's natural spline, family.Natural(grid).
   Normalized prices are in units of discounted forward. Supported terms
   start at zero and end at the final expiry. No extrapolation after that.
   """
 
   times: tuple[float, ...]
   parameters: tuple[tuple[float, ...], ...]
-  grid: tuple[float, ...]
+  family: Family
 
   def __init__(
     self,
     times: Iterable[SupportsFloat],
     parameters: Iterable[Iterable[SupportsFloat]],
-    grid: Iterable[SupportsFloat],
+    family: Family | Iterable[SupportsFloat],
   ):
     # Any sequences or arrays are accepted; they are stored as float tuples.
-    grid = validate_grid(grid)
+    family = family_of(family)
     times = tuple(map(float, times))
     p = tuple(tuple(map(float, r)) for r in parameters)
     if (
@@ -124,25 +97,33 @@ class Surface:
       raise ValueError(
         "Expected one row per positive, strictly increasing maturity"
       )
-    certify(grid, p)
-    object.__setattr__(self, "grid", grid)
+    certify(family, p)
+    object.__setattr__(self, "family", family)
     object.__setattr__(self, "times", times)
     object.__setattr__(self, "parameters", p)
 
   # Pickling and copying rebuild through the constructor, so a copy is
   # certified again; a state applied to an instance is certified first.
   def __reduce__(self):
-    return type(self), (self.times, self.parameters, self.grid)
+    return type(self), (self.times, self.parameters, self.family)
 
   def __getstate__(self):
-    return self.times, self.parameters, self.grid
+    return self.times, self.parameters, self.family
 
   def __setstate__(self, state):
     Surface.__init__(self, *state)
 
+  @property
+  def grid(self) -> tuple[float, ...]:
+    """The knot grid of a natural-spline (LSCW) surface."""
+    if not isinstance(self.family, Natural):
+      raise AttributeError("Only a Natural family has a grid; use family")
+    return self.family.knots
+
   def _at(self, i, k):
     a, *b = self.parameters[i]
-    return a * a * (1 + basis(self.grid).at(k / a)[0] @ b)
+    family = self.family
+    return a * a * (family.constant + family.at(k / a)[0] @ b)
 
   def _slice(self, t, k):
     if not 0 < t <= self.times[-1] or not np.isfinite(k).all():
