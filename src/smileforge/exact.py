@@ -11,8 +11,8 @@ Inconclusive. Both are Rejected, and neither may publish a surface.
 from bisect import bisect_right
 from fractions import Fraction as F
 from functools import lru_cache
-from itertools import pairwise
-from math import comb, isfinite, lcm
+from itertools import pairwise, zip_longest
+from math import comb, gcd, isfinite, lcm
 from operator import mul
 
 # Named fixed grids, as used in the benchmark. fit's default instead builds
@@ -343,9 +343,12 @@ def _slice(grid, row):
   return a, ad, den, tuple(pieces), tuple(slopes)
 
 
-@lru_cache(maxsize=4096)
-def _pair(grid, before, after):
-  """Obligation 4 for two adjacent rows, both already proven by _slice."""
+def _aligned(grid, before, after):
+  """Two rows already proven by _slice, over common denominators.
+
+  Returns (ad, den, g, old, new): k = K / (ad g) for integer K, the level
+  numerators over ad and the cell polynomials over den. old and new are
+  (knots, pieces, level numerator, outward slopes) of each row."""
   g, ticks, _, _ = basis_coefficients(grid)
   one, two = _slice(grid, before), _slice(grid, after)
   # Bring both rows to common denominators. All of them are powers of two
@@ -359,8 +362,15 @@ def _pair(grid, before, after):
     # The grid factors g/h of each side are common to both rows and cancel.
     return knots, pieces, a, [a * m * s for s in slopes]
 
-  old, pp, aa, oldslopes = common(*one)
-  knots, pieces, a, slopes = common(*two)
+  return ad, den, g, common(*one), common(*two)
+
+
+@lru_cache(maxsize=4096)
+def _pair(grid, before, after):
+  """Obligation 4 for two adjacent rows, both already proven by _slice."""
+  ad, _, g, one, two = _aligned(grid, before, after)
+  old, pp, aa, oldslopes = one
+  knots, pieces, a, slopes = two
   if any(v < u for u, v in zip(oldslopes, slopes)):
     raise _Failure(
       Violation,
@@ -387,10 +397,281 @@ def _pair(grid, before, after):
   return True
 
 
+# Obligation 5: the density between two adjacent slices when total variance
+# is linear in time at fixed k, w(k, u) = (1 - u) w_i(k) + u w_{i+1}(k) for
+# u in [0, 1]. Polynomials in (s, u) on the unit square are kept in the
+# tensor basis (1 - s)^(n - i) s^i (1 - u)^(m - j) u^j, as rows q[j][i]. A
+# coefficient there is C(n, i) C(m, j) times the Bernstein ordinate, so it
+# has the same sign; products are plain convolutions, and sums need equal
+# degrees, raised by multiplying with (1 - s) + s or (1 - u) + u.
+
+
+def _hom(c):
+  """Coefficients in (1 - s)^(n - k) s^k of the power series c, degree n."""
+  n = len(c) - 1
+  return [
+    sum(c[i] * comb(n - i, k - i) for i in range(k + 1)) for k in range(n + 1)
+  ]
+
+
+def _add(a, b):
+  return [x + y for x, y in zip_longest(a, b, fillvalue=0)]
+
+
+def _mul2(a, b):
+  out = [[0] * (len(a[0]) + len(b[0]) - 1) for _ in range(len(a) + len(b) - 1)]
+  for j, x in enumerate(a):
+    for jj, y in enumerate(b):
+      o = out[j + jj]
+      for i, v in enumerate(_mul(x, y)):
+        o[i] += v
+  return out
+
+
+def _comb2(a, p, b, q):
+  """a p + b q for polynomials of equal degrees."""
+  return [[a * x + b * y for x, y in zip(r, t)] for r, t in zip(p, q)]
+
+
+def _raise(q, ds, du):
+  """The same polynomial in degrees raised by ds in s and du in u."""
+  for _ in range(ds):
+    q = [[x + y for x, y in zip([0, *r], [*r, 0])] for r in q]
+  for _ in range(du):
+    q = [_add(x, y) for x, y in zip([[0] * len(q[0]), *q], [*q, []])]
+  return q
+
+
+def _ordinates(q):
+  """Bernstein ordinates b[i][j] from rows q[j][i], all scaled by the same
+  positive integer."""
+  m, n = len(q) - 1, len(q[0]) - 1
+  cs, cu = (
+    lcm(*(comb(n, i) for i in range(n + 1))),
+    lcm(*(comb(m, j) for j in range(m + 1))),
+  )
+  return [
+    [q[j][i] * (cs // comb(n, i)) * (cu // comb(m, j)) for j in range(m + 1)]
+    for i in range(n + 1)
+  ]
+
+
+def _nonnegative(q):
+  """_scan2 on rows q[j][i], skipped when no coefficient is negative."""
+  if min(min(r) for r in q) >= 0:
+    return True, None, None
+  return _scan2(_ordinates(q))
+
+
+def _halves(b):
+  # De Casteljau at 1/2; both halves are multiplied by 2^(len(b) - 1).
+  left, right = [], []
+  while b:
+    left.append(b[0] << (len(b) - 1))
+    right.append(b[-1] << (len(b) - 1))
+    b = [x + y for x, y in pairwise(b)]
+  return left, right[::-1]
+
+
+def _scan2(b, depth=9, budget=4096):
+  """Tensor Bernstein ordinates b[i][j] on [0, 1]^2. Returns (status, s, u).
+
+  The corner ordinates are polynomial values, so a negative one is an exact
+  witness. A box with a negative ordinate is halved along s when that
+  ordinate is interior in s and on an edge in u, along u in the opposite
+  case, and otherwise along the direction halved less often; at most
+  `depth` times along each direction and `budget` boxes in all. A
+  negative ordinate on an edge in both directions is a corner. No
+  rounding: True proves the polynomial nonnegative on the square."""
+  n, m = len(b) - 1, len(b[0]) - 1
+  stack = [(b, 0, 0, 0, 0)]  # ordinates, corner (s, u) * 2^depth, splits
+  unresolved = None
+  one = 1 << depth
+  while stack:
+    b, s, u, ds, du = stack.pop()
+    budget -= 1
+    low, i, j = min((x, i, j) for i, r in enumerate(b) for j, x in enumerate(r))
+    if low >= 0:
+      continue
+    ws, wu = one >> ds, one >> du
+    for i0, j0 in ((0, 0), (0, m), (n, 0), (n, m)):
+      if b[i0][j0] < 0:
+        return False, F(s + ws * (i0 // n), one), F(u + wu * (j0 // m), one)
+    inner_s, inner_u = 0 < i < n, 0 < j < m
+    along_s = inner_s and (not inner_u or ds <= du)
+    if (ds if along_s else du) == depth or budget <= 0:
+      unresolved = unresolved or (
+        F(2 * s + ws, 2 * one),
+        F(2 * u + wu, 2 * one),
+      )
+      continue
+    if along_s:
+      halves = zip(*map(_halves, zip(*b)))
+      for c, child in zip((ws >> 1, 0), list(halves)[::-1]):
+        stack.append(([list(r) for r in zip(*child)], s + c, u, ds + 1, du))
+    else:
+      halves = list(zip(*map(_halves, b)))
+      for c, child in zip((wu >> 1, 0), halves[::-1]):
+        stack.append((list(child), s, u + c, ds, du + 1))
+  if unresolved is None:
+    return True, None, None
+  return None, *unresolved
+
+
+def _between(l, r, scale, d, one, two):
+  """Q = 16 w^2 g on the cell K in [l, r] of the merged partition, k = K /
+  scale, for w = (1 - u) w_i + u w_{i+1}, as rows q[j][i] in the tensor
+  basis above, with s the cell coordinate in [0, 1], times a positive
+  constant.
+
+  one and two are _segment's (y, h, a2) for each row: its variance on the
+  cell is a2 y(s) / (h d). Over the common denominator D = h_i h_{i+1} d,
+  w = W / D with W = (1 - u) P + u R, a cubic in s and linear in u. Then
+  w' = W_s scale / (L D) and w'' = W_ss scale^2 / (L^2 D) with L = r - l,
+  and with G = 2 L W - (l + L s) W_s,
+  16 w^2 g L^2 D^4 = 4 D^2 G^2 + scale^2 W (8 D W W_ss - W_s^2 (4 D + W)),
+  of degree 10 in s and 4 in u."""
+  (p, dp, ap), (q, dq, aq) = one, two
+  P = [ap * dq * x for x in p]
+  R = [aq * dp * x for x in q]
+  D = dp * dq * d
+  # Remove common factors: the right side is homogeneous of degree 4 in
+  # (W, D) and of degree 2 in (l, L, scale).
+  c = gcd(D, *P, *R)
+  P, R, D = [x // c for x in P], [x // c for x in R], D // c
+  L = r - l
+  c = gcd(l, L, scale)
+  l, L, scale = l // c, L // c, scale // c
+
+  def parts(x):  # W, G, W_s and W_ss of one row, in the basis above
+    return (
+      _hom(x),
+      _hom(
+        [
+          2 * L * x[0] - l * x[1],
+          L * x[1] - 2 * l * x[2],
+          -3 * l * x[3],
+          -L * x[3],
+        ]
+      ),
+      _hom([x[1], 2 * x[2], 3 * x[3]]),
+      _hom([2 * x[2], 6 * x[3]]),
+    )
+
+  # Linear in u, so the rows of each are its values at u = 0 and u = 1.
+  W, G, H, S = map(list, zip(parts(P), parts(R)))
+  # X = 8 D W W_ss - W_s^2 (4 D + W), degrees (7, 3); Q = 4 D^2 G^2 +
+  # scale^2 W X, degrees (10, 4).
+  near = [[4 * D * c + x for c, x in zip((1, 3, 3, 1), r)] for r in W]
+  X = _comb2(8 * D, _raise(_mul2(W, S), 3, 1), -1, _mul2(_mul2(H, H), near))
+  return _comb2(
+    4 * D * D, _raise(_mul2(G, G), 4, 2), scale * scale, _mul2(W, X)
+  )
+
+
+def _beyond(edge, scale, d, one, two):
+  """Q = 16 w^2 g along an affine wing, beyond the outermost breakpoint of
+  the merged partition, for w = (1 - u) w_i + u w_{i+1}.
+
+  one and two are (value, outward slope per unit of K, h, a2) of each row
+  at the breakpoint, scaled as in _between, and reflected for the put wing
+  (k -> -k leaves g unchanged), so that K = edge + s with s >= 0. Over the
+  common denominator D, W = P0 + P1 s with P0 and P1 linear in u, and
+  W_ss = 0, so _between's identity with L = 1 and sigma = P1 s reads
+    Q = 4 D^2 (E + sigma)^2 - scale^2 P1^2 (P0 + sigma) (4 D + P0 + sigma)
+  with E = 2 P0 - edge P1: a quadratic c2 sigma^2 + c1 sigma + c0 whose
+  coefficients are polynomials in u of degrees 2, 3 and 4. Returns
+  (c0, c1, c2) and P1.
+
+  Both rows passed obligation 3, so their outward slopes in k lie in
+  [0, 2), and so do their convex combinations: P1 >= 0 and
+  c2 = 4 D^2 - scale^2 P1^2 > 0 for every u. P1 is linear in u, so it
+  is either 0 for all u, where Q = 4 D^2 (E + sigma)^2 >= 0 anyway, or
+  positive except at one end of [0, 1] at most. Where P1 > 0, sigma
+  covers [0, inf) as s does, so by continuity in u, Q >= 0 for all s >= 0
+  and u in [0, 1] if and only if c2 sigma^2 + c1 sigma + c0 >= 0 for all
+  sigma >= 0 and u in [0, 1]. With sigma = x / (1 - x), x in [0, 1), that
+  quadratic times (1 - x)^2 has the Bernstein ordinates (c0, c1 / 2, c2)
+  in x: the whole ray, with no truncation, maps to the unit square."""
+  (v0, m0, d0, a0), (v1, m1, d1, a1) = one, two
+  P0 = [a0 * d1 * v0, a1 * d0 * v1 - a0 * d1 * v0]
+  P1 = [a0 * d1 * m0, a1 * d0 * m1 - a0 * d1 * m0]
+  D = d0 * d1 * d
+  c = gcd(D, *P0, *P1)
+  P0, P1, D = [x // c for x in P0], [x // c for x in P1], D // c
+  E = [2 * x - edge * y for x, y in zip(P0, P1)]
+  S = [scale * scale * x for x in _mul(P1, P1)]
+  near = [4 * D + P0[0], P0[1]]
+  c0 = _add(
+    [4 * D * D * x for x in _mul(E, E)], [-x for x in _mul(_mul(S, P0), near)]
+  )
+  c1 = _add(
+    [8 * D * D * x for x in E],
+    [-x for x in _mul(S, [4 * D + 2 * P0[0], 2 * P0[1]])],
+  )
+  c2 = _add([4 * D * D], [-x for x in S])
+  return (c0, c1, c2), P1
+
+
+def _interpolation(scan, text, at):
+  status, s, u = scan
+  if status is True:
+    return
+  kind = Violation if status is False else Inconclusive
+  word = "violated" if status is False else "unresolved"
+  k = at(s, u)
+  raise _Failure(
+    kind,
+    "interpolation",
+    f"{text} {word} between slices {{prev}} and {{i}} near k={k:.6g}, "
+    f"u={float(u):.6g}",
+    k,
+  )
+
+
+@lru_cache(maxsize=4096)
+def _gap(grid, before, after):
+  """Obligation 5 for two adjacent rows proven by _slice and _pair: g >= 0
+  for w = (1 - u) w_i + u w_{i+1}, for all k and all u in [0, 1]."""
+  ad, den, g, (old, pp, aa, _), (new, pn, an, _) = _aligned(grid, before, after)
+  scale, d = ad * g, ad * ad * den
+  union = sorted(set(old + new))
+  for l, r in pairwise(union):
+
+    def at(s, u, l=l, r=r):
+      return float((l + (r - l) * s) / scale)
+
+    one, two = _segment(old, pp, aa, l, r), _segment(new, pn, an, l, r)
+    q = _between(l, r, scale, d, one, two)
+    _interpolation(_nonnegative(q), "Interpolated density", at)
+  for sign, edge in ((-1, union[0]), (1, union[-1])):
+    rows = []
+    for knots, pieces, a in ((old, pp, aa), (new, pn, an)):
+      (y0, y1, _, _), h, a2 = _segment(
+        knots, pieces, a, *((edge - 1, edge) if sign < 0 else (edge, edge + 1))
+      )
+      # Value at the edge and outward slope per unit of K, reflected for
+      # the put wing.
+      rows.append((y0 + y1, -y1, h, a2) if sign < 0 else (y0, y1, h, a2))
+    (c0, c1, c2), P1 = _beyond(sign * edge, scale, d, *rows)
+    # (1 - x)^2 c0 + x (1 - x) c1 + x^2 c2, each c of degree 4 in u.
+    q = list(
+      map(list, zip(*(_hom(c + [0] * (5 - len(c))) for c in (c0, c1, c2))))
+    )
+
+    def at(x, u, edge=edge, sign=sign, P1=P1):
+      m = P1[0] + P1[1] * u
+      return float((edge + sign * x / (1 - x) / m if m else edge) / scale)
+
+    _interpolation(_nonnegative(q), "Interpolated wing density", at)
+  return True
+
+
 def clear_cache():
   """Forget cached proofs, e.g. to time the certificate from scratch."""
   _slice.cache_clear()
   _pair.cache_clear()
+  _gap.cache_clear()
 
 
 def certify(grid, parameters):
@@ -413,3 +694,24 @@ def certify(grid, parameters):
     if i:
       _located(i, _pair, grid, rows[i - 1], row)
   return True
+
+
+def certify_gaps(grid, parameters):
+  """Obligation 5 for each pair of adjacent rows that certify accepts.
+
+  Between rows i and i+1, total variance linear in time at fixed k keeps
+  calendar order (obligation 4), positive variance and the wing bounds
+  (convex combinations), but the density is not linear in w. Returns one
+  entry per pair: None when g >= 0 is proven for every k and every time
+  in between, else the Violation or Inconclusive that rejects it."""
+  grid = validate_grid(grid)
+  rows = tuple(tuple(map(float, r)) for r in parameters)
+  out = []
+  for i in range(1, len(rows)):
+    try:
+      _located(i, _gap, grid, rows[i - 1], rows[i])
+    except Rejected as e:
+      out.append(e)
+    else:
+      out.append(None)
+  return tuple(out)
