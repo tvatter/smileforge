@@ -37,6 +37,10 @@
 \newcommand{\cATM}{c_{\mathrm{ATM}}}
 \newcommand{\bbeta}{\boldsymbol{\beta}}
 \newcommand{\bdelta}{\boldsymbol{\delta}}
+\newcommand{\bpsi}{\boldsymbol{\psi}}
+\newcommand{\bgamma}{\boldsymbol{\gamma}}
+\newcommand{\bnu}{\boldsymbol{\nu}}
+\newcommand{\bmu}{\boldsymbol{\mu}}
 
 \title{Fit, Repair, Certify: Fast Arbitrage-Free Implied Volatility
   Surfaces\thanks{Working note. Code:
@@ -535,20 +539,20 @@ total variance and standardized by the delta method:
   r_q=\frac{a_i^2f_i(k_q/a_i)-T_i\hat\sigma_q^2}
     {2T_i\hat\sigma_q\varepsilon_q}.
 \end{equation*}
-With $\psi_i:=(\log a_i,\bbeta_i)$, we minimize
+With $\bpsi_i:=(\log a_i,\bbeta_i)$, we minimize
 \begin{equation}\label{eq:objective}
   \begin{aligned}
     &\sum_q\rho(r_q)
-    +\frac12\sum_i\lVert\psi_i-\bar\psi_i\rVert^2_{\Sigma^{-1}}\\
+    +\frac12\sum_i\lVert\bpsi_i-\bar\bpsi_i\rVert^2_{\Sigma^{-1}}\\
     &+\frac12\sum_{i<N}\bigl\lVert\bbeta_{i+1}-\bbeta_i
-      \bigr\rVert^2_{\Lambda_i^{-1}}
-    +\frac1{2\varsigma^2}\sum_i\int_{z_{-n_-}}^{z_{n_+}}f_i''(z)^2\,\dd z,
+      \bigr\rVert^2_{\Lambda_i^{-1}}\\
+    &+\frac1{2\varsigma^2}\sum_i\int_{z_{-n_-}}^{z_{n_+}}f_i''(z)^2\,\dd z,
   \end{aligned}
 \end{equation}
 where $\rho$ is the Huber loss \citep{huber1964robust} with threshold $3$.
-The Gaussian prior has center $\bar\psi_i$ and diagonal covariance
+The Gaussian prior has center $\bar\bpsi_i$ and diagonal covariance
 $\Sigma$, with standard deviations $0.15$ for $\log a$ and $3$, a weak
-bound, for each shape parameter. By default $\bar\psi_i$, which is also
+bound, for each shape parameter. By default $\bar\bpsi_i$, which is also
 the starting point, is a flat shape, $\bbeta_i=\boldsymbol{0}$, at the
 central total
 variance interpolated from the quotes at $k=0$. An expiry quoted on one
@@ -580,25 +584,26 @@ block tridiagonal, with blocks of size $n+1$ coupled only through the
 shapes, and are solved by a banded Cholesky factorization in time linear in
 $N$. Steps are damped per expiry, and the fit stops after at most six.
 
-\paragraph{Repair} Let $M$ be the last Gauss--Newton Hessian of
-\eqref{eq:objective}, coupling included, and $\gamma(\psi)$ the vector of
+\paragraph{Repair} Let $\bpsi:=(\bpsi_1,\dots,\bpsi_N)$ stack the
+parameters, $M$ be the last Gauss--Newton Hessian of
+\eqref{eq:objective}, coupling included, and $\bgamma(\bpsi)$ the vector of
 constraints below, which the conditions require to be nonnegative. At the
-current iterate $\psi$, each step solves, with a small margin $\eta>0$,
+current iterate $\bpsi$, each step solves, with a small margin $\eta>0$,
 \begin{equation*}
-  \min_\nu\ \tfrac12\,\nu^\top M\nu\quad\text{s.t.}\quad
-  \gamma(\psi)+J_\gamma(\psi)\,\nu\ \ge\ \eta.
+  \min_{\bnu}\ \tfrac12\,\bnu^\top M\bnu\quad\text{s.t.}\quad
+  \bgamma(\bpsi)+J_{\bgamma}(\bpsi)\,\bnu\ \ge\ \eta.
 \end{equation*}
 The first step is the step of sequential quadratic programming from the
 fit, where the gradient of \eqref{eq:objective} vanishes if the fit has
 converged within its six steps. Later steps are each the
 smallest correction of the current iterate in the metric of $M$. The dual
-gives $\nu=M^{-1}J_\gamma^\top\mu$, where $\mu\ge0$ solves the nonnegative
-least-squares problem
-$\min_{\mu\ge0}\lVert L^\top\mu-L^{-1}(\eta-\gamma(\psi))\rVert$, with
+gives $\bnu=M^{-1}J_{\bgamma}^\top\bmu$, where $\bmu\ge0$ solves the
+nonnegative least-squares problem
+$\min_{\bmu\ge0}\lVert L^\top\bmu-L^{-1}(\eta-\bgamma(\bpsi))\rVert$, with
 $LL^\top$ the Cholesky factorization of the Gram matrix
-$J_\gamma M^{-1}J_\gamma^\top$ plus a small ridge, as active rows can be
-dependent \citep{lawson1974solving}. Only violated or nearly active rows
-enter, and a row stays in the set once it has. The vector $\gamma$ stacks,
+$J_{\bgamma}M^{-1}J_{\bgamma}^\top$ plus a small ridge, as active rows can
+be dependent \citep{lawson1974solving}. Only violated or nearly active rows
+enter, and a row stays in the set once it has. The vector $\bgamma$ stacks,
 computed in floating point:
 \begin{itemize}
   \item the Bernstein coefficients of $f$ on each cell;
