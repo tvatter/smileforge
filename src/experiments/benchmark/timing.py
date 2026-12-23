@@ -5,12 +5,12 @@ adapter's own preparation (slices, containers, z, vegas), solver
 construction, repairs and mandatory validation are inside the timer; for
 the certified arms, that is the fit, the inserted slices and the exact
 certificate of the published surface. A diagnostic that an adapter runs
-after its method, and reports as status["diagnostic_ms"] (CVI+layer:
+after its method, and reports as status["diagnostic_ms"] (CVI+ops:
 whether CVI's slices as fitted certify), is taken out of the time. The
 common preparation is timed apart, and so is certifying smileforge's
 published surface alone, from an empty proof cache.
 
-The arms (ARMS): smileforge (LSCW), CVI and CVI+layer.
+The arms (ARMS): smileforge (LSCW), CVI and CVI+ops.
 For the certified ones, each fit also records the time of every stage of
 the pipeline (stages.STAGES, as `{stage}_ms`, timed by the adapters and
 smileforge's trace), their counts, and other_ms, the rest of the fit (the
@@ -86,7 +86,7 @@ def cpu_info():
 
 
 # The timed arms (a build_models spec), and the clock of the CVI arms.
-ARMS = "smileforge,CVI,CVI+layer"
+ARMS = "smileforge,CVI,CVI+ops"
 CLOCK = ("cvi_total_ms", "build_ms", "compile_ms", "solve_ms", "rows_ms")
 CLOCK += ("passes",)
 

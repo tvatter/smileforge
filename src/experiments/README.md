@@ -3,7 +3,7 @@
 This package supports the research around `smileforge` and is never imported by it.
 
 - `collect/`: collectors that freeze option snapshots in one schema (`collect/common.py`). They never fit, filter or fill quotes.
-- `benchmark/`: compares smileforge with CVI, the comparison of the note `docs/note/certified-surfaces.tex`. All models get the same frozen observations, and the harness keeps each implementation's own objective, constraints and diagnostics. The one exception is stated: CVI's pinned implementation is not its author's, and the adapter follows the paper where the implementation departs from it or leaves a choice (knot range, calendar convention, extrapolation; `benchmark/models.py`).
+- `benchmark/`: the comparison of the note `docs/note/certified-surfaces.tex`, a 2x2: two fits of spline slices, LSCW (smileforge's fit) and CVI, each as fitted and followed by the three operations (repair, insert, certify). The models are `smileforge` (LSCW with the operations; its per-stage scores give LSCW as fitted), `CVI` (CVI as its paper prescribes) and `CVI+ops` (CVI's slices followed by the operations, `benchmark/cvi_ops.py`). `CVI-fine` (`--models cvi-fine`, not in the default set) is CVI with 50 constrained strikes and up to five passes, to check whether a finer discretization and more passes remove its violations. All models get the same frozen observations, and the harness keeps each implementation's own objective, constraints and diagnostics. The one exception is stated: CVI's pinned implementation is not its author's, and the adapter follows the paper where the implementation departs from it or leaves a choice (knot range, calendar convention, extrapolation; `benchmark/models.py`). CVI's knots are rounded outward to multiples of 1/64, so that the certificate's rationals stay small and one CVI fit serves both CVI arms.
 - `demo.py`: small synthetic markets. `replay.py`: the regression benchmark on `data/fixtures` (its non-timing outputs must match `replay_measured.json`). `note_figure.py`, `note_basis.py`: the note's figures.
 
 Third-party code is only needed here. The `smileforge` package itself depends on NumPy and SciPy alone. All commands below run from the repository root in the project environment (`uv run`, or with it activated).
@@ -47,7 +47,7 @@ Thread pools are capped at one thread. The note's evidence comes from these runs
 
 ```sh
 bench() { uv run python -m experiments.benchmark "$@"; }
-bench run synthetic                   # smileforge and CVI -> results/synthetic-default
+bench run synthetic                   # smileforge, CVI and CVI+ops -> results/synthetic-default
 bench run btc-test                    # BTC, July to December 2025 (crypto-test adds ETH)
 bench run spx-test                    # SPX, ISO weeks 27 to 53 of 2025
 taskset -c 2 uv run python -m experiments.benchmark timing   # single-core times, results/timing.json

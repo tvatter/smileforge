@@ -24,8 +24,7 @@ default):
 - failures, coverage and the external audit of the fits to all quotes;
 - per model, whether its slices as fitted certify, the repairs, and the
   median fit time of the run (under its parallel load);
-- the gaps where smileforge (or a CVI arm with its layer) keeps no
-  inserted slice.
+- the gaps where smileforge (or CVI+ops) keeps no inserted slice.
 
 With results/timing.json (`timing`), also the single-core times (table
 tab:time, with the fit / repair / certify split of the certified arms)
@@ -44,9 +43,7 @@ from .run import MLABEL
 
 DATASETS = ("synthetic", "btc-test", "spx-test")
 BASE = "smileforge"
-ORDER = ["smileforge", "CVI"]
-ORDER += ["CVI+layer"]  # cvi_layer.py
-ORDER += ["CVI-fine"]
+ORDER = ["smileforge", "CVI", "CVI+ops", "CVI-fine"]
 DESIGNS = ["strike_block", "wing", "expiry"]
 CHECKS = ["bounds", "slope", "convexity", "calendar"]
 BOOT, SEED = 2000, 0
@@ -263,7 +260,7 @@ def certification(f):
   """Per model, over all its fits: failures and the median fit time of the
   run (fit_ms, under the run's parallel load, not one core); for the
   models that certify, also whether the slices as fitted certify
-  (certified_first: CVI+layer's cvi_check is ""; smileforge repairs
+  (certified_first: CVI+ops's cvi_check is ""; smileforge repairs
   before any check), the fits whose fitted slices the repair moves
   (repaired: a repair step), the check that rejects the slices as fitted
   (rejected_*), the gaps whose inserted slices needed a repair
@@ -278,7 +275,7 @@ def certification(f):
       failed=int((~g.ok.astype(bool)).sum()),
       fit_ms=float(g.fit_ms.median()),
     )
-    if "cvi_check" in st:  # CVI+layer
+    if "cvi_check" in st:  # CVI+ops
       first = st.cvi_check.dropna()  # absent if CVI's own solve failed
       r["certified_first"] = int(first.eq("").sum())
       r["repaired"] = int(st.repairs.fillna(0).gt(0).sum())

@@ -1,11 +1,12 @@
 """The stages of the certified arms' pipeline, timed and scored apart.
 
-smileforge (LSCW) and CVI+layer run the same pipeline after their own
-fit, each stage timed with time.perf_counter into a trace (a
-dict; smileforge.fit and smileforge.refine fill it with trace=):
+smileforge (LSCW) and CVI+ops run the same pipeline after their own fit,
+the three operations (repair, insert, certify), each stage timed with
+time.perf_counter into a trace (a dict; smileforge.fit and
+smileforge.refine fill it with trace=):
 
 1. fit: the model's own fit;
-2. repair: the repair of the fitted slices (CVI+layer: with the
+2. repair: the repair of the fitted slices (CVI+ops: with the
    computation of its metric);
 3. certify: the certificate of the fitted slices;
 4. insert: building the inserted slices of every gap (refine);
@@ -120,7 +121,7 @@ def certifies(family, rows):
 def drafts(fitted):
   """{stage: (Fitted, certifies)} for the SCORED stages of a successful
   fit of a certified arm, from its trace; {} for any other fit. The fit
-  stage's certificate is the arm's own when it ran one (CVI+layer's
+  stage's certificate is the arm's own when it ran one (CVI+ops's
   cvi_check), else it is checked here, after the fit."""
   st = fitted.status
   tr = st.get("trace")

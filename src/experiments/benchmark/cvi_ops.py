@@ -1,12 +1,13 @@
-"""CVI followed by smileforge's layer: repair, certify, inserted slices.
+"""CVI+ops: CVI's slices followed by the three operations (repair, insert,
+certify).
 
 CVI's slice is a spline slice in smileforge's sense: total variance
 w(k) = T v(z), z = k / (sigma* sqrt T), with v a clamped cubic B-spline in z
 and affine beyond the end knots (the paper's rule, models.CVI). With level
 a = sigma* sqrt T and shape f = v / sigma*^2, w(k) = a^2 f(k / a), and f is
 the family smileforge.Clamped on CVI's knots with parameters CVI's B-spline
-weights divided by sigma*^2. So CVI's fit can go through the steps that
-follow LSCW's fit, unchanged:
+weights divided by sigma*^2. So CVI's fit can go through the three
+operations that follow LSCW's fit, unchanged:
 
 1. CVI's fit, the one of models.CVI (paper knots rounded to the grid
    1/64, lambda 0.05, 20 points per discretized constraint, two passes,
@@ -87,9 +88,9 @@ def hessian(basis, sl, weights, lambda_reg):
   return np.array(out)
 
 
-class CVILayer(CVI):
-  """CVI's fit, then smileforge's repair, certificate and
-  inserted slices (module docstring). The status records CVI's own
+class CVIOps(CVI):
+  """CVI's fit, then the three operations (repair, insert, certify; module
+  docstring). The status records CVI's own
   diagnostics, the steps of the repair of the fitted slices (repairs) and
   the largest change of a shape parameter (moved), the check that rejects
   CVI's slices as fitted, if any (cvi_check, "" when they certify as they
@@ -103,7 +104,7 @@ class CVILayer(CVI):
 
   family, guarantee, time_interp = "CVI", "continuous certificate", "native"
 
-  def __init__(self, name="CVI+layer"):
+  def __init__(self, name="CVI+ops"):
     super().__init__(name)
 
   def fit(self, prep):
@@ -193,5 +194,5 @@ class CVILayer(CVI):
 
 
 def models():
-  """The CVI arm of this module: CVI with smileforge's layer."""
-  return [CVILayer()]
+  """The CVI arm of this module: CVI followed by the three operations."""
+  return [CVIOps()]

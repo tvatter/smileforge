@@ -485,9 +485,9 @@ def test_stages_are_timed_and_scored_for_every_certified_arm():
     next(d for d in designs if d[0] == x)
     for x in ("strike_block", "wing", "expiry")
   ]
-  arms = build_models("smileforge,CVI+layer")
+  arms = build_models("smileforge,CVI+ops")
   t, f, s = run_snapshot(mk, arms, "syn", designs, do_audit=False)
-  for arm in ("smileforge", "CVI+layer"):
+  for arm in ("smileforge", "CVI+ops"):
     g = f[f.model == arm]
     assert g.ok.all()
     for _, r in g.iterrows():
@@ -512,8 +512,8 @@ def test_stages_are_timed_and_scored_for_every_certified_arm():
       assert len(y) == len(final)
       assert np.isfinite(y.pred_iv).mean() > 0.9
   # The certificate of the slices as fitted is the arm's own when it ran
-  # one: CVI+layer's cvi_check.
-  g = f[f.model == "CVI+layer"]
+  # one: CVI+ops's cvi_check.
+  g = f[f.model == "CVI+ops"]
   check = g.status.map(lambda x: json.loads(x)["cvi_check"] == "")
   assert (g.certifies_fit == check).all()
 
@@ -598,18 +598,18 @@ def test_report_tables(tmp_path):
   assert np.isnan(cert.loc["CVI", "repaired"])
 
 
-def test_cvi_layer_certifies_cvi_and_refines():
-  from experiments.benchmark.cvi_layer import CVILayer
+def test_cvi_ops_certifies_cvi_and_refines():
+  from experiments.benchmark.cvi_ops import CVIOps
   from experiments.benchmark.models import build_models
   from smileforge import Clamped, Surface, certify
 
-  assert [m.name for m in build_models("cvi-layer")] == ["CVI+layer"]
+  assert [m.name for m in build_models("cvi-ops")] == ["CVI+ops"]
   mk = build_market(market("smooth", "outliers", seed=0)[0])
   prep = prepare(mk, np.ones(len(mk.groups), bool))
-  layer, plain = CVILayer().fit(prep), CVI().fit(prep)
-  assert layer.ok
+  ops, plain = CVIOps().fit(prep), CVI().fit(prep)
+  assert ops.ok
   assert plain.ok
-  st = layer.status
+  st = ops.status
   knots = CVI().knots_for(prep)
   assert np.all(knots * 64 == np.round(knots * 64))
   # CVI as fitted fails the butterfly check; the repair makes it certify.
@@ -619,16 +619,16 @@ def test_cvi_layer_certifies_cvi_and_refines():
   assert isinstance(s, Surface)
   assert s.family == Clamped(knots)
   assert certify(q.family, q.parameters)
-  np.testing.assert_array_equal(s.times, layer.pillars)
+  np.testing.assert_array_equal(s.times, ops.pillars)
   # Levels are data: a = sigma* sqrt T at every expiry.
-  sig = pillar_sigma(prep, layer)
+  sig = pillar_sigma(prep, ops)
   a = np.array(s.parameters)[:, 0]
-  assert a.tobytes() == (sig * np.sqrt(layer.pillars)).tobytes()
+  assert a.tobytes() == (sig * np.sqrt(ops.pillars)).tobytes()
   # The pillars are CVI's on the same knots up to the repair's moves: the
   # B-splines sum to one, so f moves by at most the largest weight change.
   kk = np.linspace(-0.2, 0.2, 9)
-  for j, T in enumerate(layer.pillars):
-    v = layer.iv(T, kk) ** 2 - plain.iv(T, kk) ** 2
+  for j, T in enumerate(ops.pillars):
+    v = ops.iv(T, kk) ** 2 - plain.iv(T, kk) ** 2
     assert np.abs(v).max() <= sig[j] ** 2 * st["moved"] * (1 + 1e-9) + 1e-14
   assert len(q.times) > len(s.times)  # inserted slices
   # One gap needs its repaired slices with one tail made linear in time
@@ -636,8 +636,8 @@ def test_cvi_layer_certifies_cvi_and_refines():
   assert st["refine_rejected"] == 0
   assert st["refine_repaired"] == 1
   T = 0.5 * (s.times[2] + s.times[3])
-  assert np.isfinite(layer.iv(T, kk)).all()
-  a = audit.audit(layer, pillar_sigma(prep, layer))
+  assert np.isfinite(ops.iv(T, kk)).all()
+  a = audit.audit(ops, pillar_sigma(prep, ops))
   assert not a["any"]
   parts = ("fit", "repair", "certify", "insert", "certify_inserted")
   assert all(st["stages"][c] > 0 for c in parts)

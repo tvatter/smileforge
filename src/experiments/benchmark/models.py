@@ -201,7 +201,7 @@ class CVI:
     certificate's integers grow with the knots' denominators, about 1,800
     bits on raw asinh knots and about 90 on these, and the same fit then
     serves CVI as fitted and CVI followed by the three operations
-    (cvi_layer.py);
+    (CVI+ops, cvi_ops.py);
   - the discretized constraints (the paper's Table 1: positive variance,
     calendar order, butterfly) on `points` = 20 points each
     ("Discretized constraints are applied across 20 strikes"), placed as
@@ -347,9 +347,13 @@ def cvi_fine():
 
 
 def default_models():
-  """The method as published (coverage grid, roughness prior, term
-  smoothing, four inserted slices) and CVI."""
-  return [Smileforge("smileforge"), CVI()]
+  """The 2x2 of the paper: two fits of spline slices, LSCW (smileforge: the
+  method as published, coverage grid, roughness prior, term smoothing)
+  and CVI, each as fitted and followed by the three operations (repair,
+  insert, certify). smileforge applies them itself, and its per-stage
+  scores give LSCW as fitted (stages.py); CVI is CVI as fitted and
+  CVI+ops CVI followed by them."""
+  return [Smileforge("smileforge"), CVI(), *cvi_ops()]
 
 
 class CoverageH(Smileforge):
@@ -385,20 +389,20 @@ def sweep_models():
   ]
 
 
-def cvi_layer_models():
-  """CVI with smileforge's layer (cvi_layer.py)."""
-  from .cvi_layer import models
+def cvi_ops():
+  """CVI followed by the three operations (cvi_ops.py)."""
+  from .cvi_ops import models
 
   return models()
 
 
 def build_models(spec="default"):
-  """default, sweep, cvi-layer, cvi-fine, or a comma list of names from
+  """default, sweep, cvi-ops, cvi-fine, or a comma list of names from
   those."""
   specs = {
     "default": default_models,
     "sweep": sweep_models,
-    "cvi-layer": cvi_layer_models,
+    "cvi-ops": cvi_ops,
     "cvi-fine": cvi_fine,
   }
   if spec in specs:
