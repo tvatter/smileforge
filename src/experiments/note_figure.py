@@ -9,7 +9,7 @@ moneyness: fit's defaults throughout, the coverage grid included. Panels:
 - a synthetic earnings smile: a 3-day expiry whose terminal law is a power-law
   SSVI smile (benchmark.synthetic.ssvi_w) scaled by an equiprobable jump of
   -8% or +8%, quoted with a fixed premium spread and tick (see earnings);
-  one slice, against the known truth;
+  one slice (its truth sets the axis limits but is not drawn);
 - SPX, 15 Sep 2025, ThetaData end of day: the whole surface; a few expiries
   and a subsample of their quotes are drawn;
 - BTC, 15 Sep 2025, 12:00 UTC: the whole surface; every expiry is drawn.
@@ -192,13 +192,11 @@ def draw(panels, out, variance=True):
   # A zero bid has no implied volatility: its bar runs off the axis.
   lo = np.where(np.isfinite(e["lo"]), y(T, e["lo"]), bottom - span)
   ax[0].vlines(e["k"], lo, y(T, e["hi"]), color=QUOTE, lw=0.7)
-  ax[0].plot(e["grid"], truth, color=TRUTH, lw=1.2, ls=(0, (4, 2)))
   ax[0].plot(e["grid"], y(T, e["fit"]), color=FIT, lw=1.0)
   ax[0].set_xlim(e["grid"][0], e["grid"][-1])
   ax[0].set_ylim(bottom, top)
   ax[0].set_title(e["title"], fontsize=8.5, color=TEXT, pad=4)
   ax[0].plot([], [], color=QUOTE, lw=0.7, label="bid-ask")
-  ax[0].plot([], [], color=TRUTH, lw=1.2, ls=(0, (4, 2)), label="truth")
   ax[0].plot([], [], color=FIT, lw=1.0, label="fit")
   ax[0].legend(frameon=False, fontsize=7, loc="lower center", handlelength=2)
 
