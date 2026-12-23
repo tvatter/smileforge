@@ -23,7 +23,13 @@ from smileforge import (
   project,
   refine,
 )
-from smileforge.exact import _density, _positive, _segment, _tail
+from smileforge.exact import (
+  _density,
+  _positive,
+  _segment,
+  _tail,
+  certify_gaps,
+)
 from smileforge.fit import _term_step, roughness
 from smileforge.repair import repair
 from smileforge.surface import basis
@@ -322,6 +328,14 @@ def test_refinement_repairs_rejected_gaps(monkeypatch):
   r = refine(s, 4)
   assert plain.rejected
   assert set(plain.checks) == {"calendar"}
+  # Sub-gaps blend calls; a gap left without inserted slices interpolates
+  # total variance where obligation 5 holds for its fitted pair.
+  proven = [e is None for e in certify_gaps(s.grid, s.parameters)]
+  linear = []
+  for i in range(len(s.times) - 1):
+    linear += [proven[i]] if i in plain.rejected else [False] * 5
+  assert plain.surface.linear == tuple(linear)
+  assert any(plain.surface.linear)
   assert len(r.rejected) < len(plain.rejected)
   assert len(r.checks) == len(r.rejected)
   assert all(r.repairs[i] > 0 for i in plain.rejected)
@@ -340,6 +354,8 @@ def test_fit_refines_by_default():
   r, plain = fit(q), fit(q, slices=0)
   assert plain.refinement is None
   assert plain.fitted is plain.surface
+  assert all(plain.surface.linear)  # obligation 5 holds on every gap here
+  assert not any(r.fitted.linear)
   assert r.refinement is not None
   assert r.refinement.surface is r.surface
   assert r.fitted.parameters == plain.surface.parameters

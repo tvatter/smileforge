@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from itertools import pairwise
 from typing import Any
 
 import numpy as np
@@ -90,8 +91,7 @@ class Smileforge:
   """smileforge.fit on the training quotes. Without grid, fit's default:
   the grid of a warm start, else the coverage grid of the training quotes.
   fit_kw go to fit; a scalar prior_sd is the shape scale (the level keeps
-  0.15). Refinement is applied separately (refine slices), so that it is
-  timed and counted apart."""
+  0.15). refine is fit's slices."""
 
   family, guarantee, time_interp = (
     "smileforge",
@@ -123,27 +123,29 @@ class Smileforge:
       start=start,
       prior_center=prior_center,
       previous=previous,
-      slices=0,  # refined below, timed and labeled apart
+      slices=self.refine,
       **kw,
     )
-    s = r.surface
+    s, q = r.fitted, r.surface
     p = np.array(s.times)
     status = dict(
       steps=r.steps, repairs=r.repairs, surface=s, knots=len(s.grid)
     )
-    q = s
-    if self.refine:
-      from smileforge import refine
-
-      r = refine(s, self.refine)
-      q, status["refine_rejected"] = r.surface, len(r.rejected)
+    if r.refinement is not None:
+      status["refine_rejected"] = len(r.refinement.rejected)
       # For counting failures by obligation and the repair's work.
-      status["refine_checks"] = ",".join(r.checks)
-      status["refine_repaired"] = int(sum(n != 0 for n in r.repairs))
-    # Gaps that blend calls because obligation 5 failed, and why.
+      status["refine_checks"] = ",".join(r.refinement.checks)
+      status["refine_repaired"] = int(sum(n != 0 for n in r.refinement.repairs))
+    # Gaps between fitted expiries (where fit tries obligation 5) that
+    # blend calls because it failed, and how.
     from smileforge.exact import certify_gaps
 
-    failed = [e for e in certify_gaps(q.grid, q.parameters) if e is not None]
+    fitted = set(s.times)
+    failed = [
+      certify_gaps(q.grid, q.parameters[i : i + 2])[0]
+      for i, (lo, hi) in enumerate(pairwise(q.times))
+      if lo in fitted and hi in fitted and not q.linear[i]
+    ]
     status["blend_gaps"] = len(failed)
     status["blend_checks"] = ",".join(type(e).__name__ for e in failed)
     return Fitted(
@@ -493,13 +495,10 @@ def tuning_models():
 
 
 def interp_models():
-  """Total variance linear in time between certified slices: B without
-  inserted slices, C with four per gap; CVI as the reference."""
-  return [
-    Smileforge("smileforge-B", refine=0),
-    Smileforge("smileforge-C", refine=4),
-    CVI(),
-  ]
+  """Total variance linear in time between fitted expiries where
+  obligation 5 holds: without inserted slices (B), and as the fallback of
+  gaps that refinement leaves without inserted slices (the default)."""
+  return [Smileforge("smileforge-B", refine=0), Smileforge("smileforge")]
 
 
 def build_models(spec="default"):

@@ -5,7 +5,9 @@ for all strikes. That is arbitrage-free, but it mixes two terminal laws, and
 when the expiries are far apart the mixture has fatter wings than either
 smile. `refine` inserts slices inside each gap so that the blend only spans
 short sub-gaps, and certifies the refined surface as a whole. Inserted slices
-that fail are repaired with the fitted slices held fixed.
+that fail are repaired with the fitted slices held fixed. A gap that still
+fails interpolates total variance linearly in time where obligation 5 holds
+(see `Surface`), and blends calls otherwise.
 """
 
 from dataclasses import dataclass
@@ -21,7 +23,8 @@ from .surface import Surface, basis
 class Refined:
   surface: Surface  # certified, with the inserted slices
   expiries: tuple  # the fitted expiries, unchanged
-  # Gaps i, between expiries[i] and expiries[i+1], left on the plain blend.
+  # Gaps i, between expiries[i] and expiries[i+1], left without inserted
+  # slices: linear in total variance where obligation 5 holds, else blended.
   rejected: tuple
   # The failed obligation of each rejected gap, aligned with `rejected`.
   checks: tuple = ()
@@ -48,8 +51,9 @@ def refine(surface, slices=4):
   inserted slices of a gap that fails are repaired like fitted ones, with
   the fitted slices held fixed, in the same center-weighted norm of f, and
   certified again, also with their tails made linear in time again; a gap
-  that still fails keeps the plain blend and is reported in `rejected`,
-  with the check that failed last. Slices at the fitted
+  that still fails keeps no inserted slice and is reported in `rejected`,
+  with the check that failed last; it interpolates total variance where
+  obligation 5 holds, and blends calls otherwise. Slices at the fitted
   expiries are unchanged.
   """
   if slices < 0 or int(slices) != slices:
@@ -125,19 +129,26 @@ def refine(surface, slices=4):
       (t[i], *ti, t[i + 1]),
       tuple(map(tuple, np.r_[P[i : i + 1], q, P[i + 1 : i + 2]])),
       g,
+      linear=(False,) * (slices + 1),
     )
 
   gaps = range(len(t) - 1)
   candidates = [inserted(i) for i in gaps]
 
   def build(ok):
-    T, Q = [t[:1]], [P[:1]]
+    # Sub-gaps blend calls; a gap left without inserted slices interpolates
+    # total variance where obligation 5 holds.
+    T, Q, linear = [t[:1]], [P[:1]], []
     for i in gaps:
       if i in ok:
         T.append(candidates[i][0]), Q.append(candidates[i][1])
+      linear += [False] * (slices + 1) if i in ok else [True]
       T.append(t[i + 1 : i + 2]), Q.append(P[i + 1 : i + 2])
     return Surface(
-      tuple(np.concatenate(T)), tuple(map(tuple, np.concatenate(Q))), g
+      tuple(np.concatenate(T)),
+      tuple(map(tuple, np.concatenate(Q))),
+      g,
+      linear=linear,
     )
 
   try:

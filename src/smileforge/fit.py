@@ -220,7 +220,8 @@ def fit(
   is about 0.15 over a month. It broadcasts to (terms-1, knots-1). Set an
   entry to +inf to allow an event discontinuity.
   slices certified slices are inserted between adjacent expiries by
-  `refine` (0 keeps the plain blend between fitted expiries); a warm start
+  `refine` (0 joins fitted expiries directly, linear in total variance
+  where obligation 5 holds, else by blending calls); a warm start
   from a refined surface uses its rows at the expiries.
   The returned surface is always certified. A poor fit to quotes is possible.
   """
@@ -302,7 +303,9 @@ def fit(
         break
     # Hold the local curvature from the last iteration fixed during repair.
     out, repairs = _proposal(grid, x, h)
-    surface = Surface(times, out, grid)
+    # Refined gaps blend calls between their inserted slices, so the
+    # fitted surface tries obligation 5 only when it is published as is.
+    surface = Surface(times, out, grid, linear=[not slices] * (n - 1))
     a = out[idx, 0]
     H = basis(grid).at(k / a)[0]
     f = 1 + np.einsum("ij,ij->i", H, out[idx, 1:])

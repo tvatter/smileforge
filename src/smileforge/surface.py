@@ -102,7 +102,11 @@ class Surface:
   where the density of every such mixture is proven nonnegative
   (certify_gaps); linear[i] says so for the gap between times[i] and
   times[i+1]. A gap without that proof blends normalized calls instead
-  (Gatheral-Jacquier Lemma 5.1), which needs no further proof.
+  (Gatheral-Jacquier Lemma 5.1), which needs no further proof. The
+  optional `linear` argument, one flag per gap (all True by default),
+  says which gaps to try: a gap flagged False blends calls without the
+  proof, which saves its cost where slices are close enough for the
+  blend.
   """
 
   times: tuple[float, ...]
@@ -115,6 +119,7 @@ class Surface:
     times: Iterable[SupportsFloat],
     parameters: Iterable[Iterable[SupportsFloat]],
     grid: Iterable[SupportsFloat],
+    linear: Iterable[bool] | None = None,
   ):
     # Any sequences or arrays are accepted; they are stored as float tuples.
     grid = validate_grid(grid)
@@ -129,8 +134,14 @@ class Surface:
       raise ValueError(
         "Expected one row per positive, strictly increasing maturity"
       )
+    try_gaps = (True,) * (len(p) - 1) if linear is None else tuple(linear)
+    if len(try_gaps) != len(p) - 1:
+      raise ValueError("Expected one interpolation flag per gap")
     certify(grid, p)
-    linear = tuple(e is None for e in certify_gaps(grid, p))
+    linear = tuple(
+      bool(want) and certify_gaps(grid, p[i : i + 2])[0] is None
+      for i, want in enumerate(try_gaps)
+    )
     object.__setattr__(self, "grid", grid)
     object.__setattr__(self, "linear", linear)
     object.__setattr__(self, "times", times)
