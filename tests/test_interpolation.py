@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from experiments.demo import synthetic
-from smileforge import certify, fit
+from smileforge import Surface, certify, fit
 from smileforge.exact import (
   _aligned,
   _between,
@@ -180,3 +180,19 @@ def test_surface_interpolates_variance(pair):
     assert np.min(np.diff(c) / np.diff(x)) >= -1 - 1e-12
     assert np.min(np.diff(np.diff(c) / np.diff(x))) >= -1e-12
     prev = c
+
+
+def test_surface_tries_only_flagged_gaps():
+  _, q, _ = synthetic("event")
+  s = fit(q, slices=0).surface
+  n = len(s.times) - 1
+  flags = [i % 2 == 0 for i in range(n)]
+  b = Surface(s.times, s.parameters, s.grid, linear=flags)
+  assert b.linear == tuple(flags)
+  t = 0.5 * (s.times[1] + s.times[2])  # gap 1 blends calls
+  k = np.linspace(-0.3, 0.3, 7)
+  assert not np.allclose(b.iv(t, k), s.iv(t, k), rtol=1e-6)
+  t = 0.5 * (s.times[0] + s.times[1])  # gap 0 is linear in both
+  np.testing.assert_array_equal(b.iv(t, k), s.iv(t, k))
+  with pytest.raises(ValueError, match="one interpolation flag per gap"):
+    Surface(s.times, s.parameters, s.grid, linear=flags[1:])
