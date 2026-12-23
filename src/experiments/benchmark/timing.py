@@ -10,6 +10,14 @@ whether CVI's slices as fitted certify), is taken out of the time. The
 common preparation is timed apart, and so is certifying smileforge's
 published surface alone, from an empty proof cache.
 
+Before every timed fit, exact.clear_cache empties the caches of proofs
+(the certificates of each slice and of each pair of slices), so that every
+certificate is proved again. The caches that depend on the knots alone
+stay warm from the warm-up fit: the family's exact coefficients
+(exact._exact, basis_coefficients, bspline's), the repair's matrices
+(repair._system) and the basis (family.basis), about 2 ms on a new set of
+knots, the same for every arm.
+
 The arms (ARMS): smileforge (LSCW), CVI and CVI+ops.
 For the certified ones, each fit also records the time of every stage of
 the pipeline (stages.STAGES, as `{stage}_ms`, timed by the adapters and
@@ -115,7 +123,7 @@ def main(out, reps=15, spx_reps=3, keys=None, tag="timing", models=None):
       order = models[:]
       rng.shuffle(order)
       for m in order:
-        clear_cache()  # time every certificate from scratch
+        clear_cache()  # prove every certificate again (module docstring)
         t1 = time.perf_counter()
         try:
           fitted = m.fit(prep)
