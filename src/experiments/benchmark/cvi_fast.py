@@ -14,7 +14,13 @@ the paper reports Clarabel's 0.15 s. `calibrate` solves the same problem:
   at every pass (the solver's own builder computes them: the first pass
   keeps C7 and C8 at their loose initial values, the later ones linearize
   them at the previous pass), the same passes and stopping rule, and the
-  same solver with its default settings (Clarabel, as through cvxpy);
+  same solver with its default settings (Clarabel, as through cvxpy).
+  The initial values, v'' / v* >= -100 at the butterfly points,
+  v'(z_0) / v* >= -100 and v'(z_n-1) / v* <= 100, never bind, so the
+  first pass is the paper's pass without them: on 24 test snapshots
+  (synthetic, BTC, SPX) every such row kept a slack above 96 at the
+  first solution, and dropping them moved the objective by about 1e-9
+  relative;
 - the least-squares term, (1/N) sum p (B w - v)^2, as |R w - d|^2 plus a
   constant, from the thin QR factorization of sqrt(p / N) B: its size
   grows with the knots, not the quotes, as the P of the paper's Table 3
