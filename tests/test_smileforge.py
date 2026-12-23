@@ -396,6 +396,19 @@ def test_coverage_grid_knots():
   assert coverage_grid(rows[:9]) == (-3, -2, -1, *half, 1, 2)
   with pytest.raises(ValueError, match="0 < h"):
     coverage_grid(rows, h=2.0)
+  # Puts only at T = 0.25, with a smile: the ATM level comes from the
+  # variance rate of T = 1, a = sqrt(0.25 * 0.2^2) = 0.1, so z reaches -9
+  # (the nearest quote's IV, 0.35, would give a = 0.175 and z = -5.1).
+  puts = [[0.25, k, 0.2 - 0.5 * k, 0.01] for k in np.linspace(-0.9, -0.3, 7)]
+  assert coverage_grid(rows[:9] + puts) == (-12, -8, -4, -2, -1, *half, 1, 2)
+  # The outer knot is capped at 32: z = -8 / 0.2 = -40 lies beyond it.
+  far = [*rows[:9], [1.0, -8.0, 0.2, 0.01]]
+  assert coverage_grid(far)[:2] == (-32, -16)
+  for bad in (np.nan, np.inf):
+    with pytest.raises(ValueError, match="Expected finite"):
+      coverage_grid([*rows[:9], [1.0, bad, 0.2, 0.01]])
+  with pytest.raises(ValueError, match="IV positive"):
+    coverage_grid([*rows[:9], [1.0, 0.1, 0.0, 0.01]])
 
 
 def test_roughness_is_the_integral_of_curvature():

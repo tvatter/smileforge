@@ -68,6 +68,26 @@ def project(times, parameters, grid, scale=None):
   return Surface(times, out, grid), it
 
 
+def _central(t, k, w):
+  """Central total variance, the ATM a^2, of each expiry.
+
+  t, k and w are the quotes' times, log-moneyness and total variances,
+  sorted by (t, k); the result follows np.unique(t). The variance at k = 0
+  is interpolated from each expiry's quotes. An expiry quoted on one side
+  of the forward only says little about its central variance: its rate
+  w/T is interpolated in time from the expiries quoted on both sides, flat
+  beyond them. With no such expiry, the nearest quote's variance is kept.
+  Both fit's start and coverage_grid use it."""
+  times, split = np.unique(t, return_index=True)
+  ends = list(zip(split, np.r_[split[1:], len(t)]))
+  central = np.array([np.interp(0.0, k[a:b], w[a:b]) for a, b in ends])
+  both = np.array([k[a] <= 0 <= k[b - 1] for a, b in ends])
+  if both.any():
+    rate = np.interp(times, times[both], central[both] / times[both])
+    central = np.where(both, central, times * rate)
+  return central
+
+
 RUNGS = (2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0)
 
 
@@ -76,26 +96,32 @@ def coverage_grid(quotes, h=0.5):
 
   Knots at 0 and +-h, then doubling (2h, 4h, ...) out to an outer knot on
   each side: the most extreme quoted z = k/a over all expiries, rounded up
-  to RUNGS. a is the ATM total standard deviation interpolated from the
-  quotes, as in fit's start. Rows are [T, k, IV, error], as for fit.
+  to the next of RUNGS. The outer knot is capped at the last rung, 32:
+  quotes beyond z = +-32 lie on the affine wing past it. a is each
+  expiry's ATM total standard deviation, estimated as fit's start does,
+  so that an expiry quoted on one side of the forward takes its level from
+  the others. Rows are [T, k, IV, ...], as for fit: finite, with T and IV
+  positive.
   """
   rows = np.asarray(quotes, float)
-  if rows.ndim != 2 or rows.shape[1] < 3 or not len(rows):
-    raise ValueError("Expected [T, k, IV, ...] rows")
+  if (
+    rows.ndim != 2
+    or rows.shape[1] < 3
+    or not len(rows)
+    or not np.isfinite(rows).all()
+    or (rows[:, [0, 2]] <= 0).any()
+  ):
+    raise ValueError(
+      "Expected finite [T, k, IV, ...] rows with T and IV positive"
+    )
   if not (np.isfinite(h) and 0 < h < RUNGS[0]):
     raise ValueError(f"Expected 0 < h < {RUNGS[0]}")
-  t, k, iv = rows[:, 0], rows[:, 1], rows[:, 2]
-  far = []
-  for T in np.unique(t):
-    m = t == T
-    o = np.argsort(k[m])
-    kk, ww = k[m][o], T * iv[m][o] ** 2
-    z = kk / np.sqrt(np.interp(0.0, kk, ww))
-    far.append((-z[0], z[-1]))
+  t, k, iv = rows[np.lexsort((rows[:, 1], rows[:, 0]))][:, :3].T
+  _, idx = np.unique(t, return_inverse=True)
+  z = k / np.sqrt(_central(t, k, t * iv**2))[idx.reshape(-1)]
 
-  def side(extremes):
-    e = max(extremes)
-    edge = next((r for r in RUNGS if r >= e), RUNGS[-1])
+  def side(extreme):
+    edge = next((r for r in RUNGS if r >= extreme), RUNGS[-1])
     out, v = [h], 2 * h
     while v < edge:
       out.append(v)
@@ -104,7 +130,7 @@ def coverage_grid(quotes, h=0.5):
     out.append(edge)
     return out
 
-  put, call = side([p for p, _ in far]), side([c for _, c in far])
+  put, call = side(-z.min()), side(z.max())
   return validate_grid((*(-x for x in put[::-1]), 0.0, *call))
 
 
@@ -259,16 +285,7 @@ def fit(
     raise ValueError("Pass previous, or start and prior_center, not both")
   if previous is None:
     x = np.zeros((n, m))
-    ends = list(zip(split, np.r_[split[1:], len(t)]))
-    central = np.array([np.interp(0.0, k[a:b], w[a:b]) for a, b in ends])
-    # An expiry quoted on one side of the forward only says little about
-    # its central variance: interpolate the variance rate w/T in time from
-    # the expiries quoted on both sides, flat beyond them.
-    both = np.array([k[a] <= 0 <= k[b - 1] for a, b in ends])
-    if both.any():
-      rate = np.interp(times, times[both], central[both] / times[both])
-      central = np.where(both, central, times * rate)
-    x[:, 0] = 0.5 * np.log(central)
+    x[:, 0] = 0.5 * np.log(_central(t, k, w))
     prior = (
       x.copy() if prior_center is None else _matched(prior_center, grid, times)
     )
