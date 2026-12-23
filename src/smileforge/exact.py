@@ -15,14 +15,6 @@ from itertools import pairwise
 from math import comb, isfinite, lcm
 from operator import mul
 
-# Named fixed grids, as used in the benchmark. fit's default instead builds
-# a grid from the quotes (smileforge.fit.coverage_grid).
-G5 = (-1.25, -0.5, 0.0, 0.5, 1.25)
-G7 = (-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0)
-G8 = (-3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25)
-W10 = (-6.0, -3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25, 3.5)
-GRIDS = {"G5": G5, "G7": G7, "G8": G8, "W10": W10}
-
 
 class Rejected(ValueError):
   """A proof obligation failed. Attributes locate it: check names the
@@ -167,18 +159,9 @@ def _scan(b, strict=False, depth=9, lo=F(0), width=F(1)):
   return first
 
 
-def _positive(b, strict=False, depth=9):
-  """True if proven, False on a witness, None if unresolved."""
-  return _scan(b, strict, depth)[0]
-
-
 def _cubic(c):
   a, b, d, e = c
   return (3 * a, 3 * a + b, 3 * a + 2 * b + d, 3 * (a + b + d + e))
-
-
-def _bern3(c, strict=False):
-  return _positive(_cubic(c), strict)
 
 
 class _Failure(Exception):

@@ -10,7 +10,7 @@ from experiments.benchmark import audit, black, controls, splits  # noqa: E402
 from experiments.benchmark.models import Fitted, Smileforge, legacy  # noqa: E402
 from experiments.benchmark.prep import build_market, prepare  # noqa: E402
 from experiments.benchmark.synthetic import Truth, market, ssvi_w  # noqa: E402
-from smileforge import G8  # noqa: E402
+from experiments.grids import G8  # noqa: E402
 
 
 def usd_market(D=0.98, F=102.0, S=100.0, seed=0, n=6):

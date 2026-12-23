@@ -8,12 +8,9 @@ from scipy.interpolate import CubicSpline
 from scipy.special import ndtr
 
 from experiments.demo import synthetic
+from experiments.grids import G5, G7, G8, W10
 from experiments.replay import DATA, bars, to_iv
 from smileforge import (
-  G5,
-  G7,
-  G8,
-  W10,
   Rejected,
   Surface,
   certify,
@@ -23,7 +20,7 @@ from smileforge import (
   project,
   refine,
 )
-from smileforge.exact import _density, _positive, _segment, _tail
+from smileforge.exact import _density, _segment, _tail
 from smileforge.fit import _term_step, roughness
 from smileforge.repair import repair
 from smileforge.surface import basis
@@ -98,13 +95,6 @@ def test_between_knots():
   assert s.iv(1, -0.376) < 0.2
   with pytest.raises(Rejected, match="Calendar"):
     Surface((1, 2), [first, later], G8)
-
-
-def test_bernstein():
-  assert _positive([2, -1, 2])
-  assert not _positive([1, -3, 1])
-  assert not _positive([0, 2, 1], strict=True)
-  assert _positive([0, 2, 1])
 
 
 def test_one_ulp():

@@ -9,9 +9,9 @@ from scipy.optimize import brentq
 from scipy.special import ndtr
 
 from experiments.demo import synthetic
+from experiments.grids import G8
 from experiments.replay import DATA, bars, to_iv
 from smileforge import (
-  G8,
   Inconclusive,
   Rejected,
   Surface,

@@ -6,6 +6,7 @@
   and report (`python -m experiments.benchmark`).
 - `experiments.demo`, `experiments.replay`: a small synthetic market and the
   regression benchmark on the replay fixtures.
+- `experiments.grids`: the named fixed grids of the draft method.
 
 The smileforge package never imports anything from here. Snapshots and raw
 results live under DATA (`$SMILEFORGE_DATA`, default the repository's `data/`),

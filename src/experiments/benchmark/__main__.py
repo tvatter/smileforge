@@ -134,8 +134,7 @@ def main(argv=None):
   out.mkdir(parents=True, exist_ok=True)
 
   if a.cmd == "controls":
-    from smileforge import G8
-
+    from ..grids import G8
     from . import controls
     from .models import CVI, SSVI, SVI, Smileforge, Spline, legacy
 

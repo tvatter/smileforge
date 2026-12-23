@@ -9,11 +9,12 @@ from time import perf_counter_ns
 import numpy as np
 import scipy
 
-from smileforge import G8, GRIDS, Rejected, Surface, certify, fit, project
+from smileforge import Rejected, Surface, certify, fit, project
 from smileforge.exact import clear_cache
 
 from . import REPO, legacy_projection
 from .demo import synthetic
+from .grids import G8, GRIDS
 
 DATA = REPO / "data" / "fixtures"
 # fit's default coverage grid (None), then the named presets.
