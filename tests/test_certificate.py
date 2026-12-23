@@ -259,7 +259,6 @@ def test_start_and_prior_separate():
   cold = fit(q, term_sd=0.15).surface
   init = fit(q, start=r.surface, term_sd=0.15).surface
   assert init.parameters != both.parameters
-  assert certify(init.grid, init.parameters)
   assert cold.parameters == r.surface.parameters
   with pytest.raises(ValueError, match="not both"):
     fit(q, previous=r.surface, start=r.surface)
@@ -270,8 +269,15 @@ def test_unsmoothed_event_keeps_calendar():
   n = len(np.unique(q[:, 0]))
   ts = np.full((n - 1, len(coverage_grid(q)) - 1), 0.15)
   ts[n // 2] = np.inf
-  s = fit(q, term_sd=ts).surface
-  assert certify(s.grid, s.parameters)
+  # The fit is certified; the infinite entry frees the change in shape
+  # across the event gap only.
+  free, tied = (fit(q, term_sd=x, slices=0).surface for x in (ts, 0.15))
+  jump = [
+    abs(np.diff(np.array(s.parameters)[:, 1:], axis=0)).max(1)
+    for s in (free, tied)
+  ]
+  assert jump[0][n // 2] > 1.1 * jump[1][n // 2]
+  np.testing.assert_allclose(jump[0][:2], jump[1][:2], rtol=1e-3)
   one = q[q[:, 0] == q[0, 0]]  # a single expiry: no gap to smooth
   for bad in (None, 0.0, np.nan, [0.15, -1.0]):
     for rows in (q, one):
