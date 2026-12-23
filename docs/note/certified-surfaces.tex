@@ -321,7 +321,10 @@ $\lVert\delta\rVert^2:=\sum_z\omega(z)
 \bigl(\sum_r\delta_r\varphi_r(z)\bigr)^2$, over 81 equally spaced points
 $z$ of $[z_{-p},z_q]$ with $\omega(z)=e^{-z^2/4.5}+10^{-3}$, that makes
 the outward wing slopes linear in time:
-$s_{\pm,i,\ell}=(1-u_\ell)\,s_{\pm,i}+u_\ell\,s_{\pm,i+1}$.
+$s_{\pm,i,\ell}=(1-u_\ell)\,s_{\pm,i}+u_\ell\,s_{\pm,i+1}$. Without it,
+$s_{\pm,i,\ell}$ is the product of the level $a_{i,\ell}$ and the outward
+slope of the shape, both monotone in $u_\ell$, and can rise and then fall
+within a gap when they move in opposite directions.
 
 Ordered in time, the observed and inserted slices form one sequence. To
 interpolate in time, we distinguish two cases. For $0<t\le T_1$, we scale
@@ -343,19 +346,11 @@ with $\cATM(\theta)=\operatorname{erf}\bigl(\sqrt{\theta/8}\bigr)$ the
 Black ATM call at total variance $\theta$, and $\theta(t)$ linear from
 $a^2$ at $T$ to $a'^2$ at $T'$. The weight increases from $0$ to $1$ and
 makes the ATM price $c(t,1)=\cATM(\theta(t))$ exactly consistent with ATM
-total variance linear in time. Gatheral and Jacquier (2014, Lemma~5.1)
-take it linear in $\sqrt\theta$, its short-maturity limit, as
-$\cATM(\theta)\approx\sqrt{\theta/(2\pi)}$. Between two slices, $w(k,t)$
-lies between $w(k)$ and $w'(k)$ and is recovered from \eqref{eq:blend} by
-Newton steps on the log price, kept inside this bracket. Inserted slices
-keep each blend short: in a wing, the blend is dominated by the later
-price, so between distant expiries the total variance tracks the later
-slice and wing implied volatilities are inflated (empirically, by
-100--500\,bp on held-out expiries). The correction $\delta$ keeps their
-wing slopes in order: without it, the slope $s_{\pm,i,\ell}$ is the
-product of the level $a_{i,\ell}$ and the outward slope of the shape,
-both monotone in $u_\ell$, which can rise and then fall within a gap when
-they move in opposite directions.
+total variance linear in time; Gatheral and Jacquier (2014, Lemma~5.1)
+take it linear in $\sqrt\theta$, its short-maturity limit. The inserted
+slices keep each blend short: in a wing, the blended price is dominated by
+the later one, so a blend between distant expiries inflates the wing
+implied volatilities.
 
 The scaling and the blend preserve the conditions of each slice
 (\cref{lem:scale,lem:blend}), and calendar order between
