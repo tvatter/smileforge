@@ -13,6 +13,7 @@
 \graphicspath{{../figures/}}
 \usepackage{enumitem}
 \usepackage{microtype}
+\usepackage{flushend}
 \usepackage{titlesec}
 \usepackage{xcolor}
 \usepackage[round]{natbib}
@@ -104,9 +105,10 @@ The three operations apply to existing models whose slices are spline slices,
 CVI among them. The CVI paper leaves an interpolation between expiries with a
 no-arbitrage guarantee to future work; inserted slices and the certified
 blend supply one for any spline slice. We also propose a model built for them.
-An \emph{LSCW slice} is a spline slice whose shape is a natural cubic spline,
-equal to one at the money, in which each group of parameters has one role: the
-level, the skew and the curvature at the money, and the slopes toward each wing.
+An \emph{LSCW slice} (level, skew, curvature, wings) is a spline slice whose
+shape is a natural cubic spline, equal to one at the money, in which each group
+of parameters has one role: the level, the skew and the curvature at the money,
+and the slopes toward each wing.
 Its fit is robust and ignores the conditions, at a cost linear in the number of
 expiries, and the Hessian of its objective is the metric of the repair. The
 \emph{LSCW surface} consists of the repaired slices at the quoted expiries and
@@ -116,20 +118,21 @@ of the inserted slices, certified together.
 % {btc,spx}-test_stage_accuracy.csv, columns expiry (rows fit and final) and
 % certified (row fit), of smileforge and CVI+ops; *_audit.csv, column flagged,
 % rows CVI, smileforge and CVI+ops; timing.csv, column total, rows smileforge
-% and CVI, sets btc and spx.
+% and CVI, and cvi_compile / cvi_total, row CVI, sets btc and spx.
 We test the operations and LSCW on quotes held out of each fit, over six
 months of daily SPX and BTC chains and on synthetic markets: LSCW and CVI,
 set up as its paper prescribes, are each scored as fitted and with the
 three operations (\cref{tab:results}). As fitted, the two are about as far
-from held-out expiries, and the certificate accepts 5 and none of their
-1,638 SPX surfaces. With the operations, every surface is certified and an
-external audit flags none, against every SPX surface of CVI as fitted;
-the inserted slices bring both fits closer to held-out expiries, on BTC
-from 4.26 and 4.23 half-spreads outside the bid-ask spread to 0.86 and
-0.87. LSCW keeps a lead on held-out strikes and wings, and takes 34\,ms on
-a BTC chain and 360\,ms on an SPX chain of more than fifty expiries, about
-3.3 and 1.9 times faster than the fit of CVI alone (\cref{tab:time}); the
-exact checks take most of that time.
+from held-out expiries, and of the 1,638 SPX surfaces of each, the
+certificate accepts 5 of LSCW and none of CVI. With the operations, every
+surface is certified and an external audit flags none, against every SPX
+surface of CVI as fitted; the inserted slices bring both fits closer to
+held-out expiries, on BTC from 4.26 and 4.23 half-spreads outside the
+bid-ask spread to 0.86 and 0.87. LSCW keeps a lead on held-out strikes and
+wings, and takes 34\,ms on a BTC chain and 360\,ms on an SPX chain of more
+than fifty expiries, about 3.3 and 1.9 times faster than the fit of CVI
+alone, most of which goes to building its program (\cref{tab:time}); the
+exact checks take most of the time of LSCW.
 
 The contributions are:
 \begin{enumerate}
@@ -182,7 +185,8 @@ deterministic discounting $D_T$, proportional carry and a positive forward
 $F_T$. With $x:=K/F_T$ and $k:=\log x$ the log-forward moneyness, the
 normalized call is $c(T,x):=C(K,T)/(D_TF_T)$ and the total implied variance
 is $w(k,T):=T\sigma^2(k,T)$; ATM refers to the forward, $k=0$. Primes
-denote derivatives in the strike variable. Writing
+denote derivatives in the argument: $k$ for $w$, $x$ for $c$ and, below,
+$z$ for $f$. Writing
 $d_{1,2}(k):=-k/\sqrt{w}\pm\sqrt{w}/2$ and $\Phi$ for the standard normal
 distribution function, the normalized call is the Black price
 $c=\Phi(d_1)-x\,\Phi(d_2)$.
@@ -345,12 +349,13 @@ only the slope bound and the condition on $Q_1$, both exact and in closed
 form. For the density on a wing, \citet{deschatres2026convex} bounds the
 slope at the end knot by $2U\ge m\sqrt{4v+a^2v^2}$, that is $Q_0\ge0$ with
 $U\ge0$, and assumes the end knots far enough into the tails that
-$d_1d_2>1$ there, $4\hat z^2>4v+a^2v^2$. Under that assumption, the bound
-implies all the conditions of \cref{lem:wing}, as that paper argues;
-without it, $Q_1$ can be negative with $Q_1^2>4Q_2Q_0$, and the density
-is then negative on part of the wing. CVI imposes the bound linearized in
-$v$ at the solution of its previous pass, so the bound itself holds only
-once the passes have converged.
+$d_1d_2>1$ there, $4\hat z^2>4v+a^2v^2$. Under that assumption, for $v>0$
+and $m\ge0$, the latter a constraint of CVI, the bound implies the other
+conditions of \cref{lem:wing}: it gives $m\le2v/\sqrt{4v+a^2v^2}$, hence
+$a\,m<2$ and $Q_1\ge0$; without the assumption, $Q_1$ can be negative with
+$Q_1^2>4Q_2Q_0$, and the density is then negative on part of the wing. CVI
+imposes the bound linearized in $v$ at the solution of its previous pass,
+so the bound itself holds only once the passes have converged.
 
 \begin{proposition}\label{prop:slice}
 A spline slice has $w>0$ and is free of butterfly arbitrage, with no mass
@@ -403,18 +408,17 @@ calls with a weight that does not depend on the strike:
 \end{equation}
 where
 \[
-  \alpha(t)=\frac{\cATM(\theta(t))-\cATM(a^2)}
-    {\cATM\bigl((a^+)^2\bigr)-\cATM(a^2)},
+  \alpha(t)=\frac{\cATM(\theta(t))-\cATM(w(0))}
+    {\cATM(w^+(0))-\cATM(w(0))},
 \]
 with $\cATM(\theta)=\operatorname{erf}\bigl(\sqrt{\theta/8}\bigr)$ the
 Black ATM call at total variance $\theta$, and $\theta(t)$ linear from
-$a^2$ at $T$ to $(a^+)^2$ at $T^+$; when $a^+\le a$, $\alpha$ is instead
-linear in $t$. The weight increases from $0$ to $1$. For slices with
-$f(0)=1$, such as LSCW slices, $a^2$ is the ATM total variance, and the
-weight makes the ATM price $c(t,1)=\cATM(\theta(t))$ exactly consistent
-with ATM total variance linear in time;
-\citet[Lemma~5.1]{gatheral2014arbitrage}
-take it linear in $\sqrt\theta$, its short-maturity limit.
+$w(0)$ at $T$ to $w^+(0)$ at $T^+$; when $w^+(0)\le w(0)$, $\alpha$ is
+instead linear in $t$. The weight increases from $0$ to $1$, and makes the
+ATM price $c(t,1)=\cATM(\theta(t))$ exactly consistent with ATM total
+variance linear in time; for an LSCW slice, $w(0)=a^2$.
+\citet[Lemma~5.1]{gatheral2014arbitrage} take the weight linear in
+$\sqrt\theta$, its short-maturity limit.
 
 \paragraph{Arbitrage-free surfaces} A surface is free of static arbitrage
 \citep[Theorems~2.1 and~2.9]{carr2005note,roper2010arbitrage} if, for
@@ -526,9 +530,9 @@ the order in which they run.
 fitted slice $i$, or $\bpsi_i:=\bbeta_i$ in a family whose level is data,
 such as CVI. Let $\bpsi:=(\bpsi_1,\dots,\bpsi_N)$ stack the
 parameters, $M$ be a symmetric positive definite matrix, the
-\emph{metric}, and $\bgamma(\bpsi)$ the vector of
-constraints below, which the conditions require to be nonnegative. At the
-current iterate $\bpsi$, each step solves, with a small margin $\eta>0$,
+\emph{metric}, and $\bgamma(\bpsi)$ the vector of constraints below, whose
+positivity is sufficient for the conditions. At the current iterate
+$\bpsi$, each step solves, with a small margin $\eta>0$,
 \begin{equation*}
   \min_{\bnu}\ \tfrac12\,\bnu^\top M\bnu\quad\text{s.t.}\quad
   \bgamma(\bpsi)+J_{\bgamma}(\bpsi)\,\bnu\ \ge\ \eta.
@@ -847,15 +851,15 @@ the certified spline surface that results.
 \includegraphics[width=\textwidth]{note-smiles}
 \caption{Three certified LSCW fits with the default settings against
 bid-ask quotes, in total variance $w=T\sigma^2$, each to all the quotes of
-its snapshot. Left: a synthetic earnings slice, three days to expiry: a
-power-law SSVI law scaled by a jump of $\pm8\%$, quoted with a fixed
-premium spread and tick, so that the spreads widen in the wings. Bars
-running off the axis have a zero bid and are not fitted.
+its snapshot. Left: a synthetic earnings slice built for the figure, three
+days to expiry: a power-law SSVI law scaled by a jump of $\pm8\%$, quoted
+with a fixed premium spread and tick, so that the spreads widen in the
+wings. Bars running off the axis have a zero bid and are not fitted.
 Middle: the SPX surface of 15 September 2025, a test day (54 expiries,
-11{,}033 quotes), with seven expiries drawn and at most 40 of their
-quotes. Right: the BTC surface of the same day (9 expiries, 277 quotes),
-with every expiry drawn. Curves of consecutive expiries never cross: there
-is no calendar arbitrage. The grids span $z$ from $-32$ to $8$ for SPX and
+11{,}033 quotes), with seven expiries drawn and at most 40 quotes of each.
+Right: the BTC surface of the same day (9 expiries, 277 quotes), with
+every expiry drawn. The curves never cross: there is no calendar
+arbitrage. The grids span $z$ from $-32$ to $8$ for SPX and
 from $-8$ to $6$ for BTC. The fits are inside the spread for 96\%, 100\%
 (all but five) and 98\% of the quotes, in sample.}
 \label{fig:slices}
@@ -873,32 +877,36 @@ quotes}.
 \begin{itemize}
   \item \emph{LSCW}, with its default settings: the grid spacing $h=0.5$
     and the scales $\varsigma=3$ and $\tau=0.35$.
+  % One-sided quotes: a kept quote has a positive bid, but a bid below the
+  % parity intrinsic has no implied volatility: 4 of 3.7 million SPX training
+  % quotes (every full fit, all designs every sixth day), none on BTC
+  % and synthetic markets.
   \item \emph{CVI} \citep{deschatres2026convex}, as its paper prescribes:
     one quadratic program over all expiries, solved in the two passes of
-    its numerical results, the first without the butterfly conditions and
-    the second with them, between the knots and at the end knots,
-    linearized once, at the solution of the first; positive variance at
-    the first expiry, calendar order at fixed $K/F$ and the butterfly
-    condition at 20 strikes each, and only conditions on the wing slopes at
-    and beyond the end knots; a penalty on the total variation of the
-    second derivative, of weight $0.05$; variance affine in $z$ beyond the
-    end knots. For the knots, which the paper leaves open, we take 15,
-    evenly spaced in $\operatorname{asinh}z$ on each side of 0 out to the
-    outermost training quotes and rounded to multiples of $1/64$, outward
-    for the end knots; this keeps the integers of the certificate small.
-    The program is that of the open-source implementation vol-surface-cvi
-    \citep[commit 401a12b]{mathisv2026cvi}, not the code of the author of
-    CVI, built once per fit and passed to Clarabel directly; a fit whose
-    last solve fails counts as failed.
+    its numerical results, the second adding the butterfly conditions,
+    linearized at the solution of the first; positive variance at the first
+    expiry, calendar order at fixed $K/F$ and the butterfly condition at 20
+    strikes each and, beyond the end knots, only conditions on the wing
+    slopes; a penalty on the total variation of the second derivative, of
+    weight $0.05$, the paper's value. As quotes without a bid are dropped,
+    its penalties on one-sided quotes hardly ever enter. The paper advises
+    knots denser near the money, up to the mid-to-high teens for liquid
+    assets; we take 15, evenly spaced in $\operatorname{asinh}z$ on each
+    side of 0 out to the outermost training quotes and rounded to multiples
+    of $1/64$, outward for the end knots, to keep the integers of the
+    certificate small. The program is that of the open-source
+    implementation vol-surface-cvi \citep[commit 401a12b]{mathisv2026cvi},
+    not by the author of CVI, built once per fit and passed to Clarabel
+    directly.
 \end{itemize}
 Each fit is scored \emph{as fitted}, its slices joined by the blend
-\eqref{eq:blend} and nothing else: for CVI, its published method at the
-quoted expiries, its paper leaving the interpolation between them open. It
-is also scored \emph{with the operations}, run as in \nameref{sec:repair}
-with $S=4$ inserted slices per gap, which for LSCW gives the LSCW surface.
-For CVI, whose level is data, both repairs hold the levels, and that of
-the fitted slices takes as metric the Hessian of its objective, with a
-quadratic penalty in place of the total variation, whose Hessian is zero.
+\eqref{eq:blend} and nothing else (for CVI, its published method at the
+quoted expiries, its paper leaving the interpolation between them open),
+and \emph{with the operations} of \nameref{sec:repair}, with $S=4$ (for
+LSCW, the LSCW surface). For CVI, whose level is data, both repairs hold
+the levels, and that of the fitted slices takes as metric the Hessian of
+its objective, with a quadratic penalty in place of the total variation,
+whose Hessian is zero.
 The settings of LSCW and the knot placement of CVI were chosen on market
 data from January to June 2025, which the results below do not use; the
 synthetic markets also served for the grid and the prior of LSCW.
@@ -935,9 +943,7 @@ held-out expiry in particular, takes both interpolated in time, so that
 held-out quotes never inform a fit. Synthetic markets are quoted like BTC,
 with a future at every expiry. The implied volatility $\hat\sigma_q$
 inverts the mid price, and the error $\varepsilon_q$ is the half-spread,
-floored at half a tick, over vega. \Cref{fig:slices} shows three fits with
-the default settings: a synthetic earnings slice, built for the figure,
-and the SPX and BTC snapshots of 15 September 2025.
+floored at half a tick, over vega. \Cref{fig:slices} shows three fits.
 
 % Numbers: {synthetic,btc-test,spx-test}_accuracy.csv, columns all,
 % strike_block, wing, expiry and inside_pct, rows smileforge, CVI and CVI+ops;
@@ -978,12 +984,13 @@ SPX & LSCW as fitted & 0.209 & \textbf{0.0008} & 0.312 & 0.396 & 85.1
 \caption{Held-out error by design and over all three designs (All), each
 fit over the held-out quotes that it prices. Synthetic (60 markets,
 in-sample for the grid and the prior of LSCW): truth IV RMSE in basis
-points. BTC test (184 days) and SPX test (126 days): per-snapshot mean
-distance outside the spread, in half-spreads, averaged over snapshots,
-with a fourth decimal for SPX strike blocks. In: share of all held-out
-quotes priced inside the spread. Certified: share of all fits, the fit to
-all quotes included, whose surface the certificate accepts. Bold: the best
-figure of each column within a data set, every tie included.}
+points, pooled over all markets. BTC test (184 days) and SPX test (126
+days): per-snapshot mean distance outside the spread, in half-spreads,
+averaged over snapshots, with a fourth decimal for SPX strike blocks. In:
+share of all held-out quotes priced inside the spread. Certified: share of
+all fits, the fit to all quotes included, whose surface the certificate
+accepts. Bold: the best figure of each column within a data set, every tie
+included.}
 \label{tab:results}
 \end{table*}
 
@@ -1021,17 +1028,16 @@ check; solver: Clarabel alone. Bold: the fastest total.}
 the audit, and twelve times with a part of them held out, calls and puts
 at the same strike and expiry together, in three designs:
 \begin{itemize}
-  \item \emph{strike blocks}: blocks of four consecutive strikes of each
+  \item \emph{strike blocks}: blocks of four consecutive strikes per
     expiry, dealt round robin into five folds (five fits);
   \item \emph{wings}: the outer quarter of the quotes on the put side of
     each expiry, then on the call side (two fits);
-  \item \emph{expiries}: the interior expiries, dealt round robin into five
-    folds, the first and last expiries never being held out (five fits).
+  \item \emph{expiries}: the expiries but the first and the last, dealt
+    round robin into five folds (five fits).
 \end{itemize}
-Both fits are given the same training quotes, with the same forwards and
-discount factors. LSCW fits every expiry with a training quote; CVI fits
-those with at least five, and prices the others as it prices any time
-between expiries.
+Both fits get the same training quotes, forwards and discount factors.
+LSCW fits every expiry with a training quote; CVI fits those with at least
+five, and prices the others as it prices any time between expiries.
 
 A price $\hat P$ predicted for a held-out quote with bid $B$ and ask $A$
 is scored by its \emph{distance outside the spread},
@@ -1039,26 +1045,37 @@ $\max(B-\hat P,0,\hat P-A)$ in half-spreads $(A-B)/2$, floored at half a
 tick, and is \emph{inside the spread} at distance zero. We report the
 share of the held-out quotes inside the spread and the mean distance per
 snapshot, averaged over snapshots; the fewer than 0.1\% of quotes not
-priced count as outside and are left out of the mean. On synthetic
-markets, the root mean squared error of the implied volatility against
-the truth, in basis points, replaces the distance. CVI with the
-operations is compared with the LSCW surface on the held-out quotes that
-both price, by the mean per-snapshot difference, with a 95\% percentile
-interval from 2,000 bootstrap resamples of whole ISO weeks, or of markets
-on synthetic data. The SPX test scored a single version of LSCW; the BTC
-test had been scored before with earlier ones, but no setting was chosen
-there. CVI had been scored on both with 50 strikes for the butterfly
-condition and up to five passes, before we took the design of its paper.
+priced count as outside and are left out of the mean. CVI with the
+operations is paired with the LSCW surface on the held-out quotes that
+both price, by the mean per-snapshot difference and a 95\% percentile
+interval from 2,000 bootstrap resamples of whole ISO weeks, or of
+synthetic markets. On these, the root mean squared error of
+the implied volatility against the truth, in basis points, replaces the
+distance, pooled over the quotes of all markets in \cref{tab:results}, per
+market in the paired differences.
+
+% Earlier scores, not in sf-final. Run spx25-test-aplus: the LSCW variant,
+% 0.3535 against 0.3540 at SPX expiries. Run spx25-test: CVI with the
+% conventions of the implementation, 1.235 over all designs on SPX. Run tree
+% sf-pooled, *_accuracy.csv, row CVI: unrounded knots, 0.2373 on SPX and
+% 1.828 on BTC.
+The test sets had been scored before: BTC with earlier versions of LSCW;
+SPX with a variant of it not kept, another interpolation in the gaps left
+without inserted slices, within $0.001$ half-spreads of LSCW at held-out
+expiries; and both with CVI at 50 butterfly strikes and up to five passes,
+first with the conventions of the open-source implementation, whose knots
+on $z\in[-6,6]$ left it far behind on SPX, then with the present knots,
+unrounded, and nearly the present scores.
 
 % *_stage_accuracy.csv, stage fit of smileforge and CVI+ops, columns expiry
 % and certified / fits; cvi_diagnosis.csv, column synthetic, rows
 % cert_not_flagged_tolerance and cert_rejected.
 \paragraph{The operations} As fitted, LSCW and CVI are about as far from
 the held-out expiries, which dominate the error over all designs; the
-certificate accepts 39 to 73\% of their synthetic and BTC surfaces, but
-only 5 and none of the 1,638 SPX ones (\cref{tab:results}). On the
-synthetic fits to all the quotes, 24 of the 36 rejections of CVI as fitted
-are within the tolerance of its solver.
+certificate accepts 39 to 73\% of their synthetic and BTC surfaces, but of
+the 1,638 SPX surfaces of each only 5 of LSCW and none of CVI
+(\cref{tab:results}). On the synthetic fits to all the quotes, 24 of the 36
+rejections of CVI as fitted are within the tolerance of its solver.
 % *_stage_accuracy.csv, stages fit and repair of smileforge and CVI+ops,
 % columns all, wing and certified; *_audit.csv, rows smileforge and CVI+ops,
 % column failed.
@@ -1068,39 +1085,41 @@ strike blocks, from 0.0008 to 0.0009 half-spreads; every repaired surface
 certifies, and no fit fails.
 % *_stage_accuracy.csv, stages repair and final of smileforge and CVI+ops,
 % column expiry.
-The inserted slices, not the repair, cut the error at held-out expiries,
-and for both fits alike: by a factor of about five on BTC, by about a
-third on synthetic markets and by a tenth on SPX.
+The inserted slices, not the repair, cut the error at held-out expiries for
+both fits: by a factor of about five on BTC, by about a third on
+synthetic markets and by a tenth on SPX.
 
 \paragraph{LSCW} With the operations on both, LSCW stays closer to the
 held-out strike blocks and wings on every data set, as it already was as
 fitted: the lead comes from the family and its fit.
-% *_paired.csv, model CVI+ops, stratum split, levels wing (SPX) and expiry.
-On SPX wings, CVI minus LSCW is $+0.26$ $[0.20,0.32]$ half-spreads. At
-held-out expiries the two are within $0.02$ half-spreads on the test sets
-($+0.017$ $[0.004,0.032]$ on BTC, $+0.003$ $[0.001,0.004]$ on SPX), and
-LSCW is ahead by $42$ $[27,56]$\,bp on synthetic markets.
+% *_paired.csv, model CVI+ops, stratum split, levels strike_block and wing
+% (SPX) and expiry.
+On SPX, CVI minus LSCW is negligible on strike blocks, $+0.0005$
+half-spreads, but $+0.26$ $[0.20,0.32]$ on wings. At held-out expiries, it
+is only $+0.017$ $[0.004,0.032]$ on BTC and $+0.003$ $[0.001,0.004]$ on
+SPX, but $42$ $[27,56]$\,bp per market on synthetic data.
 % *_gaps.csv, rows all fits of smileforge and CVI+ops, column share_pct.
-After the repair of failing gaps, LSCW leaves fewer gaps on the plain
-blend: 1.5\% against 6.5\% on SPX, 0.04\% against 0.6\% on BTC, none
-against 1.0\% on synthetic markets.
+LSCW also leaves fewer gaps on the plain blend after their repair: 1.5\%
+against 6.5\% on SPX, 0.04\% against 0.6\% on BTC, none against 1.0\% on
+synthetic data.
 
-% timing.csv, ratios of column total: CVI and CVI+ops over smileforge.
-\paragraph{Speed} The LSCW surface is about two to three and a half times
-faster than the fit of CVI alone, and four to six times faster than CVI
-with the operations (\cref{tab:time}).
+% timing.csv, ratios of column total: CVI and CVI+ops over smileforge; across
+% the SPX days, the same ratios of the medians of ms per input in timing.json.
+\paragraph{Speed} At the median, the LSCW surface is about two to three and
+a half times faster than the fit of CVI alone, and four to six times
+faster than CVI with the operations (\cref{tab:time}); across the seven SPX
+days, the ratios go from 1.2 to 2.3 and from 3.1 to 4.8.
 % timing.csv, row CVI, cvi_compile / cvi_total and cvi_solve.
 CVI spends most of its time building and compiling its program. Its paper
-reports the time of the solver only, 0.152\,s for an SPX surface of 20
+reports the solver time only, 0.152\,s for an SPX surface of 20
 knots, 46 expiries and 14,538 bid and ask quotes on an AMD Ryzen 9
-5900HX, of the order of the 156\,ms of the solver here. The solver alone
-is faster than the whole LSCW surface, but slower than the fit and the
-repairs of LSCW together.
+5900HX, of the order of the 156\,ms here. The solver alone is faster than
+the whole LSCW surface, but slower than its fit and repairs together.
 % timing.csv, row smileforge, checks / total.
 The exact checks take most of the time of LSCW, 82 to 85\% on synthetic
 and BTC chains and 63\% on SPX: they are the price of the guarantee.
 % certificate_cost.csv, column ms_per_slice.
-Certifying a published surface once costs 0.49 to 0.75\,ms per slice.
+Certifying a surface once costs 0.49 to 0.75\,ms per slice.
 
 \paragraph{Audit} Arbitrage is also checked from outside: on the fits to
 all the quotes, normalized calls at 801 log-strikes across $\pm6$ ATM
@@ -1134,8 +1153,8 @@ violations but removes few: 90, 126 and 12 surfaces remain flagged.
 % cert_not_flagged_narrow_or_outside, cert_not_flagged_tolerance.
 The certificate rejects every surface that the audit flags, 19 more on
 BTC, whose violations are narrower than the spacing of the audit's strikes
-or outside their range, and 24 more synthetic ones, which fail only within
-the tolerance of the solver and are not genuine violations.
+or outside their range, and 24 more synthetic ones, whose violations are
+smaller than the tolerance of the solver of CVI.
 
 \section{Conclusion}
 
