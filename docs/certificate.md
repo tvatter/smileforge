@@ -19,7 +19,7 @@ With $x=K/F_T$, define the normalized call $c(T,x)=C(K,T)/(D_TF_T)$. Two familie
     - $c\to0$ as $x\to\infty$.
 2. **Maturity direction:** $c(T,x)$ is nondecreasing in $T$ at fixed $x$.
 
-Write $w(k)=T\sigma(k)^2$ with $k=\log x$. Then (GJ Lemma 2.2 and Section 2):
+Write $w(k)=T\sigma(k)^2$ with $k=\log x$, and $d_{1,2}(k)=-k/\sqrt{w}\pm\sqrt{w}/2$. Then (GJ Lemma 2.2 and Section 2; for the mass at zero, Fukasawa, [Normalization for implied volatility](https://arxiv.org/abs/1008.5055), Proposition 2.5):
 
 - A slice with $w>0$ of class $C^2$ satisfies the strike conditions, with no mass at zero, if and only if
     - $g(k)\ge0$,
@@ -81,7 +81,7 @@ $Q_0$ is $Q$ at the end knot seen from the wing. Seen from the end cell, $Q(\hat
 
 **Between expiries.** For $T_i<t<T_{i+1}$ the surface uses
 $$c(t,x)=(1-\alpha)\,c(T_i,x)+\alpha\,c(T_{i+1},x).$$
-The weight $\alpha(t)$ does not depend on the strike. GJ Lemma 5.1 (§5.3) takes $\alpha$ linear in $\sqrt{\theta(t)}$ for a monotone interpolation $\theta(t)$ of ATM total variance, which makes the ATM price only nearly consistent with $\theta(t)$. Here $\alpha(t)$ is the share of the way from $\operatorname{erf}(\sqrt{a_i^2/8})$ to $\operatorname{erf}(\sqrt{a_{i+1}^2/8})$ covered by $\operatorname{erf}(\sqrt{\theta(t)/8})$, the Black ATM price at the total variance $\theta(t)$ interpolated linearly in $t$ between $a_i^2$ and $a_{i+1}^2$. If $a_{i+1}\le a_i$, the weight falls back to linear in time. Any weight that increases from 0 to 1 would keep the guarantee. In a family with $f(0)=1$ (`Natural`), $a^2$ is the ATM total variance, and this weight keeps it exactly linear in time; in another family the levels only set the weight. Since $\operatorname{erf}(\sqrt{\theta/8})\approx\sqrt{\theta/(2\pi)}$ for small $\theta$, GJ's weight is its short-maturity limit. A weight linear in $t$ would bias interpolated ATM vols low, because the ATM call grows like $\sqrt{t}$.
+The weight $\alpha(t)$ does not depend on the strike. GJ Lemma 5.1 (§5.3) takes $\alpha$ linear in $\sqrt{\theta(t)}$ for a monotone interpolation $\theta(t)$ of ATM total variance, which makes the ATM price only nearly consistent with $\theta(t)$. Here $\alpha(t)$ is the share of the way from $\operatorname{erf}(\sqrt{a_i^2/8})$ to $\operatorname{erf}(\sqrt{a_{i+1}^2/8})$ covered by $\operatorname{erf}(\sqrt{\theta(t)/8})$, the Black ATM price at the total variance $\theta(t)$ interpolated linearly in $t$ between $a_i^2$ and $a_{i+1}^2$. If $a_{i+1}\le a_i$, or if the two ATM prices are equal in binary64, the weight falls back to linear in time. Any weight that increases from 0 to 1 would keep the guarantee. In a family with $f(0)=1$ (`Natural`), $a^2$ is the ATM total variance, and this weight keeps it exactly linear in time; in another family the levels only set the weight. Since $\operatorname{erf}(\sqrt{\theta/8})\approx\sqrt{\theta/(2\pi)}$ for small $\theta$, GJ's weight is its short-maturity limit. A weight linear in $t$ would bias interpolated ATM vols low, because the ATM call grows like $\sqrt{t}$.
 
 - A convex combination keeps every strike condition.
 - Obligation 4 gives $c(T_i,\cdot)\le c(T_{i+1},\cdot)$, so $c$ is nondecreasing in $t$.
@@ -90,7 +90,7 @@ This is the interpolation argument of GJ Lemma 5.1. `Surface.iv` inverts the ble
 
 **Refinement.** `refine`, which `fit` calls by default, adds no obligation either: it builds a new `Surface` whose inserted slices are ordinary slices of the same family, so the constructor certifies them and their adjacent pairs like any fitted expiry, and the blend above then applies across the shorter sub-gaps. Inserted slices that fail are repaired in floating point and certified again; the repair, as for fitted slices, decides nothing.
 
-**Before the first expiry.** For $0<t<T_1$ the surface uses $w(t,k)=\lambda w_1(k)$ with $\lambda=t/T_1$.
+**Before the first expiry.** For $0<t<T_1$ the surface uses $w(k,t)=\lambda w_1(k)$ with $\lambda=t/T_1$.
 
 - *Calendar.* At fixed $k$, $w$ increases with $t$, and $c\to(1-x)^+$ as $t\to0$.
 - *Butterfly.* Under $w\mapsto\lambda w$:
