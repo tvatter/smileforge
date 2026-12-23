@@ -140,6 +140,8 @@ class Program:
     self.P = sp.triu(data["P"]).tocsc()
     self.q, self.A, self.b = data["c"], data["A"], data["b"]
     self.zero, self.nonneg = dims.zero, dims.nonneg
+    self.offset = float(inverse[-1]["offset"])  # objective's constant
+    self.last: Any = None  # Clarabel's last solution
     self.n, self.size = len(builder.expiries), size
     # theta = w / sigma*^2, so a row on theta acts on w through 1 / sigma*^2.
     self.sigma = np.asarray(sigma, float)
@@ -175,6 +177,7 @@ class Program:
     settings = clarabel.DefaultSettings()
     settings.verbose = False
     sol = clarabel.DefaultSolver(self.P, self.q, A, b, cones, settings).solve()
+    self.last = sol
     status = str(sol.status)
     if status not in ("Solved", "AlmostSolved"):
       return status, None

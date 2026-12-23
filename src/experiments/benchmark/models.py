@@ -12,7 +12,9 @@ never substitutes another surface.
 
 from __future__ import annotations
 
+import contextlib
 import copy
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -307,16 +309,17 @@ class CVI:
     return out
 
   def fit(self, prep):
-    from cvi.basis import CVIBasis
     from cvi.solver import CVISolver
     from cvi.types import CVIConfig
 
+    t0 = time.perf_counter()
     knots = self.knots_for(prep)
     sl = self.slices(prep, knots)
     cfg = CVIConfig(
       knots=knots, lambda_reg=self.lambda_reg, max_iter=self.max_iter
     )
-    r = CVISolver().calibrate(sl, cfg)
+    with _cvi_clock() as clock:
+      r = CVISolver().calibrate(sl, cfg)
     status = dict(
       solver_status=r.solver_status,
       converged=r.converged,
@@ -327,7 +330,16 @@ class CVI:
       z_range=(float(knots[0]), float(knots[-1])),
     )
     solved = r.solver_status in ("optimal", "optimal_inaccurate")
-    if not solved or not r.weights or len(r.weights) != len(sl):
+    ok = solved and bool(r.weights) and len(r.weights) == len(sl)
+    fitted = self.fitted(knots, sl, r.weights, status, ok)
+    status.update(clock, cvi_total_ms=1e3 * (time.perf_counter() - t0))
+    return fitted
+
+  def fitted(self, knots, sl, weights, status, ok=True):
+    """The Fitted of weights ({T: B-spline weights}) on the slices sl."""
+    from cvi.basis import CVIBasis
+
+    if not ok:
       return Fitted(self.name, False, np.array([]), status=status)
     basis = CVIBasis(knots)
     p = np.array([s.T for s in sl])
@@ -336,7 +348,7 @@ class CVI:
 
     def iv(j, k):
       z = np.asarray(k) / (sig[j] * np.sqrt(p[j]))
-      w = r.weights[sl[j].T]
+      w = weights[sl[j].T]
       v = basis.eval(z, w, deriv=0)
       if linear:  # basis.eval clamps z to the knots
         zc = np.clip(z, knots[0], knots[-1])
@@ -344,6 +356,54 @@ class CVI:
       return np.sqrt(np.where(v > 0, v, np.nan))
 
     return Fitted(self.name, True, p, iv, None, status)
+
+
+@contextlib.contextmanager
+def _cvi_clock():
+  """Time the pinned solver's passes without changing them: while the block
+  runs, the solver builds its program through a subclass of its builder
+  that times construction and records, at each solve, cvxpy's compile time
+  and Clarabel's own solve time (setup included). Yields the totals (ms):
+  build_ms, constructing the cvxpy program; compile_ms, build_ms plus
+  every canonicalization (get_problem_data); solve_ms, Clarabel's; and
+  passes, the solves."""
+  import cvi.solver
+
+  clock = dict(build_ms=0.0, compile_ms=0.0, solve_ms=0.0, passes=0)
+  real = cvi.solver.CVIQPBuilder
+
+  class Problem:
+    def __init__(self, problem):
+      self._problem = problem
+
+    def solve(self, *a, **kw):
+      try:
+        return self._problem.solve(*a, **kw)
+      finally:
+        q = self._problem
+        clock["passes"] += 1
+        clock["compile_ms"] += 1e3 * (q.compilation_time or 0.0)
+        stats = q.solver_stats
+        clock["solve_ms"] += 1e3 * ((stats and stats.solve_time) or 0.0)
+
+    def __getattr__(self, name):
+      return getattr(self._problem, name)
+
+  class Timed(real):
+    def __init__(self, *a, **kw):
+      t0 = time.perf_counter()
+      super().__init__(*a, **kw)
+      ms = 1e3 * (time.perf_counter() - t0)
+      clock["build_ms"] += ms
+      clock["compile_ms"] += ms
+      self.problem = Problem(self.problem)
+
+  # ty takes the module attribute for the class itself, not its type.
+  cvi.solver.CVIQPBuilder = Timed  # ty: ignore[invalid-assignment]
+  try:
+    yield clock
+  finally:
+    cvi.solver.CVIQPBuilder = real
 
 
 def cvi_repo(name="CVI-repo", **kw):
@@ -486,8 +546,9 @@ def cvi_layer_models():
 
 def build_models(spec="default"):
   """default, all (default and smileforge-r0), sweep, cvi-knots, cvi-layer,
-  cvi-bern, or a comma list of names from those."""
+  cvi-bern, cvi-fast, or a comma list of names from those."""
   from .cvi_bern import cvi_bern_models
+  from .cvi_fast import cvi_fast_models
 
   specs = {
     "all": all_models,
@@ -496,6 +557,7 @@ def build_models(spec="default"):
     "cvi-knots": cvi_knot_models,
     "cvi-layer": cvi_layer_models,
     "cvi-bern": cvi_bern_models,
+    "cvi-fast": cvi_fast_models,
   }
   if spec in specs:
     return specs[spec]()

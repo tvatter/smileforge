@@ -273,6 +273,77 @@ def test_cvi_follows_the_paper():
   assert v[2] >= v[0]
 
 
+def test_cvi_times_its_passes_without_changing_them():
+  import cvi.solver
+  from cvi.types import CVIConfig
+
+  mk = build_market(market("skew", seed=0, mu=0.5)[0])
+  prep = prepare(mk, np.ones(len(mk.groups), bool))
+  m = CVI()
+  f = m.fit(prep)
+  st = f.status
+  assert cvi.solver.CVIQPBuilder.__name__ == "CVIQPBuilder"  # restored
+  assert st["passes"] == st["iterations"] >= 2
+  assert 0 < st["build_ms"] < st["compile_ms"] < st["cvi_total_ms"]
+  assert 0 < st["solve_ms"] < st["cvi_total_ms"]
+  # The pinned solver alone gives the same fit.
+  knots = m.knots_for(prep)
+  cfg = CVIConfig(knots=knots, lambda_reg=m.lambda_reg, max_iter=m.max_iter)
+  r = cvi.solver.CVISolver().calibrate(m.slices(prep, knots), cfg)
+  assert r.objective_value == st["objective"]
+  assert r.iterations == st["iterations"]
+
+
+def test_cvi_fast_solves_cvi_problem():
+  from cvi.basis import CVIBasis
+  from cvi.qp_builder import CVIQPBuilder
+  from cvi.types import CVIConfig
+
+  from experiments.benchmark.cvi_fast import CVIFast, _basis, _builder, rows
+  from experiments.benchmark.models import _train
+
+  mk = build_market(market("skew", seed=0, mu=0.5)[0])
+  prep = prepare(mk, np.ones(len(mk.groups), bool))
+  a, b = CVI(), CVIFast()
+  knots = a.knots_for(prep)
+  z = np.linspace(knots[0] - 1, knots[-1] + 1, 301)
+  for d in (0, 1, 2):
+    assert np.array_equal(
+      _basis(knots).design_matrix(z, d), CVIBasis(knots).design_matrix(z, d)
+    )
+  # C7 and C8 as rows are the solver's Parameters, at their initial values.
+  sl = a.slices(prep, knots)
+  cfg = CVIConfig(knots=knots)
+  ref = CVIQPBuilder(CVIBasis(knots), sl, cfg)
+  R, h = rows(_builder(_basis(knots), sl, cfg))
+  w = np.random.default_rng(0).normal(size=R.shape[1])
+  W = w.reshape(len(sl), -1)
+  lhs, rhs = [], []
+  for j, T in enumerate(ref.expiries):
+    P = {k: np.asarray(v.value) for k, v in ref._bf_params[T].items()}
+    lhs += [P["A_bf"] @ W[j], [P["a_edge_left"] @ W[j]]]
+    lhs += [[-P["a_edge_right"] @ W[j]]]
+    rhs += [P["b_bf"], [P["b_edge_left"]], [-P["b_edge_right"]]]
+  np.testing.assert_allclose(R @ w, np.concatenate(lhs), rtol=1e-12, atol=1e-12)
+  np.testing.assert_array_equal(h, np.concatenate(rhs))
+
+  fa, fb = a.fit(prep), b.fit(prep)
+  assert fa.ok
+  assert fb.ok
+  sa, sb = fa.status, fb.status
+  assert sb["passes"] == sa["passes"]
+  assert sb["converged"] == sa["converged"]
+  assert sb["objective"] == pytest.approx(sa["objective"], rel=1e-7)
+  for key in ("cvi_total_ms", "build_ms", "compile_ms", "solve_ms"):
+    assert sb[key] > 0
+  # The same fit to the solver's tolerance: implied volatilities on the
+  # training quotes.
+  t = _train(prep)
+  for T, (_, g) in zip(fa.pillars, t.groupby("e")):
+    k = g.k.to_numpy()
+    np.testing.assert_allclose(fb.iv(T, k), fa.iv(T, k), atol=1e-6)
+
+
 def test_cvi_bern_certifies_cvi_program_with_smileforge_rows():
   import cvxpy as cp
   from cvi.types import CVIConfig
