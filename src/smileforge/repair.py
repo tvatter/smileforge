@@ -9,7 +9,7 @@ import numpy as np
 from scipy.linalg import cho_solve_banded, solve_triangular
 from scipy.optimize import nnls
 
-from .surface import basis
+from .family import family_of
 
 # Step budget of repair: projections that need more are left to the caller
 # (fit rejects, refine keeps the plain blend if the certificate fails).
@@ -17,11 +17,10 @@ STEPS = 10
 
 
 @lru_cache(maxsize=32)
-def _system(grid):
-  B = basis(grid)
-  z = B.z
+def _system(family):
+  z = np.asarray(family.knots)
   e = np.diff(z)[:, None] / 3
-  v, d = B.at(z)
+  v, d = family.at(z)
   cubic = np.stack(
     [v[:-1], v[:-1] + e * d[:-1], v[1:] - e * d[1:], v[1:]], axis=1
   )
@@ -32,21 +31,24 @@ def _system(grid):
     [comb(10, j) * t**j * (1 - t) ** (10 - j) for j in range(11)], axis=1
   )
   return (
-    B,
+    z,
     v[[0, -1]],
     d[[0, -1]] * np.array([[-1], [1]]),
     cubic,
     nodes,
     np.linalg.inv(matrix),
-    *B.at(nodes, second=True),
+    *family.at(nodes, second=True),
   )
 
 
-def _cuts(grid, x, pad, history=None):
-  """Rows of linearized inequalities in (log a, beta).
+def _cuts(family, x, pad, history=None):
+  """Rows of linearized inequalities in (log a, beta), for slices of the
+  spline family (or knot grid, for the natural spline).
 
   Include local cuts and their active history."""
-  B, V, M, C, z, T, H, J, K = _system(grid)
+  family = family_of(family)
+  c = family.constant
+  knots, V, M, C, z, T, H, J, K = _system(family)
   n, dim = x.shape
   a, b = np.exp(x[:, 0]), x[:, 1:]
   rows, rhs = [], []
@@ -72,7 +74,7 @@ def _cuts(grid, x, pad, history=None):
     rhs.append(4 * pad - gap)
 
   # Positive f on every cell, positive outward slopes and a*m < 2.
-  pos = 1 + np.einsum("jti,ni->njt", C, b)
+  pos = c + np.einsum("jti,ni->njt", C, b)
   i, r, t = active("pos", pos < pad)
   if i.size:
     add(i, np.c_[np.zeros(i.size), C[r, t]], pos[i, r, t])
@@ -85,7 +87,8 @@ def _cuts(grid, x, pad, history=None):
   if i.size:
     add(i, np.c_[-s[i, j], -a[i, None] * M[j]], 2 - s[i, j])
   # Sufficient tail condition Q'(0)/m >= 0. The exact test is less restrictive.
-  v, ab = 1 + b @ V.T, abs(B.z[[0, -1]])
+  # Outward signed coordinates of the end knots.
+  v, ab = c + b @ V.T, knots[[0, -1]] * [-1, 1]
   tail = v - 0.5 * ab * m - (4 + 2 * a[:, None] ** 2 * v) * m**2 / 16
   i, j = active("tail", tail < pad)
   if i.size:
@@ -95,7 +98,7 @@ def _cuts(grid, x, pad, history=None):
 
   # Derivatives of Q/16 in normalized coordinates.
   f, d, dd = [np.einsum("jti,ni->njt", p, b) for p in (H, J, K)]
-  f += 1
+  f += c
   aa = a[:, None, None] ** 2
   u = 2 * f - z * d
   q = 0.25 * u * u - (4 * f + aa * f * f) * d * d / 16 + 0.5 * f * f * dd
@@ -124,8 +127,10 @@ def _cuts(grid, x, pad, history=None):
       ]
       add(i, G / a[i + 1, None], ds[i, j] / a[i + 1], True)
     # Merged breakpoints at fixed k, plus one midpoint subdivision.
-    knots = a[:, None] * B.z
-    stack = np.c_[knots[:-1], np.delete(knots[1:], grid.index(0), axis=1)]
+    # A knot at zero is at k = 0 on every slice: keep it once.
+    scaled = a[:, None] * knots
+    zero = np.flatnonzero(knots == 0)
+    stack = np.c_[scaled[:-1], np.delete(scaled[1:], zero, axis=1)]
     order = np.argsort(stack, axis=1)
     ks = np.take_along_axis(stack, order, axis=1)
     k = np.empty((n - 1, 2 * ks.shape[1] - 1))
@@ -135,9 +140,9 @@ def _cuts(grid, x, pad, history=None):
 
     def value(a, b):
       z = k / a
-      h, j, l = B.at(z, second=True)
+      h, j, l = family.at(z, second=True)
       f, d, dd = [np.einsum("nmi,ni->nm", val, b) for val in (h, j, l)]
-      f += 1
+      f += c
       return a * a * f, a * d, dd, h, j, z, f, d
 
     l = value(a[:-1, None], b[:-1])
@@ -150,8 +155,8 @@ def _cuts(grid, x, pad, history=None):
     if i.size:
       # Include the movement of breakpoints when either log a changes.
       dk = np.empty((*k.shape, 2))
-      dk[:, ::2, 0] = (order < dim) * ks
-      dk[:, ::2, 1] = (order >= dim) * ks
+      dk[:, ::2, 0] = (order < len(knots)) * ks
+      dk[:, ::2, 1] = (order >= len(knots)) * ks
       dk[:, 1::2] = (dk[:, :-1:2] + dk[:, 2::2]) * 0.5
       count = k.shape[1]
       side = np.where(j < count, 0, np.where(j < 2 * count - 1, 1, -1))
@@ -177,31 +182,55 @@ def _cuts(grid, x, pad, history=None):
   return np.vstack(rows), np.concatenate(rhs)
 
 
-def repair(grid, raw, metric, fixed=None):
+def repair(family, raw, metric, fixed=None, fixed_level=None):
   """Project onto local tangent halfspaces. A dual NNLS solve works on the
   selected rows. Regularize redundant rows and re-evaluate after each step.
 
+  Rows are [log level, beta] of slices of the spline family (a knot grid
+  means the natural spline, family.Natural).
+
   `fixed` optionally marks slices that must not move. Their rows come back
   unchanged; constraints that involve them and a free slice still apply,
-  and constraints on fixed slices alone are left out. It needs a
+  and constraints on fixed slices alone are left out. `fixed_level`, one
+  flag per slice or one for all, holds only the level of the slices it
+  marks (as for a family whose level is data, not a parameter): their
+  shapes move in the metric restricted to the shape. Either needs a
   per-slice (three-dimensional) metric.
   """
+  family = family_of(family)
   x = raw.copy()
   n, d = x.shape
   free = None
-  if fixed is not None:
-    fixed = np.asarray(fixed, bool)
-    if fixed.shape != (n,) or metric.ndim != 3:
-      raise ValueError("Expected one flag per slice and a per-slice metric")
-    free = np.repeat(~fixed, d)
+  if fixed is not None or fixed_level is not None:
+    if metric.ndim != 3:
+      raise ValueError("Fixed slices or levels need a per-slice metric")
+    mask = np.ones((n, d), bool)
+    if fixed is not None:
+      fixed = np.asarray(fixed, bool)
+      if fixed.shape != (n,):
+        raise ValueError("Expected one flag per slice and a per-slice metric")
+      mask[fixed] = False
+    if fixed_level is not None:
+      level = np.asarray(fixed_level, bool)
+      if level.shape not in ((), (n,)):
+        raise ValueError("Expected one level flag per slice, or one")
+      level = np.broadcast_to(level, (n,))
+      mask[level, 0] = False
+      # Decouple the held levels in the metric, so that a step on the shape
+      # alone stays on the shape: its inverse block is then the inverse of
+      # the shape block, the metric restricted to the shape.
+      metric = np.array(metric)
+      metric[level, 0, 1:] = 0
+      metric[level, 1:, 0] = 0
+    free = mask.ravel()
   pad = 2e-7
   transform = None
   history = {}
   for it in range(STEPS):
-    cuts = _cuts(grid, x, pad, history)
+    cuts = _cuts(family, x, pad, history)
     if cuts is not None and free is not None:
       # Rows are 4 * pad - gap, and a row is violated when gap < pad. Stop
-      # when no row that a free slice can move is violated.
+      # when no row that a free coordinate can move is violated.
       A, h = cuts
       A = A * free
       keep = A.any(axis=1)

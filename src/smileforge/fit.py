@@ -6,9 +6,10 @@ import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 
 from .exact import Rejected, validate_grid
+from .family import Natural, basis
 from .refine import Refined, _count, refine
 from .repair import repair
-from .surface import Surface, basis
+from .surface import Surface
 
 
 @dataclass(frozen=True)
@@ -196,7 +197,7 @@ def _matched(source, grid, times):
   if isinstance(source, Surface):
     times = tuple(map(float, times))
     rows = dict(zip(source.times, source.parameters))
-    if source.grid != grid or not all(t in rows for t in times):
+    if source.family != Natural(grid) or not all(t in rows for t in times):
       raise ValueError("Warm start requires matching maturities and grid")
     source = [rows[t] for t in times]
   x = np.array(source, dtype=float)
@@ -277,7 +278,7 @@ def fit(
     given = [
       s for s in (previous, start, prior_center) if isinstance(s, Surface)
     ]
-    grid = given[0].grid if given else coverage_grid(rows)
+    grid = given[0].family.knots if given else coverage_grid(rows)
   grid = validate_grid(grid)
   t, k, iv, e = rows[np.lexsort((rows[:, 1], rows[:, 0]))].T
   times, split, idx = np.unique(t, return_index=True, return_inverse=True)

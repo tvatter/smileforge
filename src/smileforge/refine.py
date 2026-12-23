@@ -15,7 +15,7 @@ import numpy as np
 
 from .exact import Rejected
 from .repair import repair
-from .surface import Surface, basis
+from .surface import Surface
 
 
 @dataclass(frozen=True)
@@ -49,7 +49,7 @@ def _count(slices):
   return int(slices)
 
 
-def refine(surface, slices=4):
+def refine(surface, slices=4, fixed_level=False):
   """Insert `slices` certified slices between each pair of fitted expiries.
 
   In each gap, ATM total variance a^2 and the shape coefficients are linear in
@@ -70,15 +70,21 @@ def refine(surface, slices=4):
   (a few ulps) that the inserted times do not lie strictly between them in
   strictly increasing order, with the check "spacing". Slices at the fitted
   expiries are unchanged.
+
+  It works for any spline family of the surface (family.py). With
+  `fixed_level`, the repair holds the levels of the inserted slices at
+  their interpolated values and moves their shapes only, for a family
+  whose level is data rather than a parameter.
   """
   slices = _count(slices)
-  t, P, g = np.array(surface.times), np.array(surface.parameters), surface.grid
+  t, P = np.array(surface.times), np.array(surface.parameters)
+  family = surface.family
+  g = family.knots
   if slices == 0 or len(t) < 2:
     return Refined(surface, surface.times, (), (), (0,) * (len(t) - 1))
-  B = basis(g)
 
   def at(z):
-    return B.at(np.array([float(z)]))[0][0]
+    return family.at(np.array([float(z)]))[0][0]
 
   # Outward wing slopes of f in z, linear in the shape coefficients. The
   # outward slopes of w(k) = a^2 f(k/a) in k are these multiplied by a; tail
@@ -86,7 +92,7 @@ def refine(surface, slices=4):
   G = np.array([at(g[0] - 1) - at(g[0]), at(g[-1] + 1) - at(g[-1])])
   z = np.linspace(g[0], g[-1], 81)
   omega = np.exp(-0.5 * (z / 1.5) ** 2) + 1e-3
-  H = B.at(z)[0] * np.sqrt(omega)[:, None]
+  H = family.at(z)[0] * np.sqrt(omega)[:, None]
   Mi = np.linalg.inv(H.T @ H + 1e-10 * np.eye(H.shape[1]))
   K = Mi @ G.T @ np.linalg.inv(G @ Mi @ G.T)
   u = np.arange(1, slices + 1) / (slices + 1)
@@ -95,8 +101,8 @@ def refine(surface, slices=4):
   # variance by about 2e at every z, as a change 2e of f would, which costs
   # 4 e^2 sum(omega) in that norm; the level weight is 100 times that, so
   # the repair moves shapes and leaves the interpolated ATM variance nearly
-  # untouched.
-  block = np.zeros((len(g), len(g)))
+  # untouched. With the level held, its weight is never used.
+  block = np.zeros((1 + family.size, 1 + family.size))
   block[0, 0] = 400 * omega.sum()
   block[1:, 1:] = H.T @ H + 1e-10 * np.eye(H.shape[1])
   metric = np.broadcast_to(block, (slices + 2, *block.shape))
@@ -122,7 +128,9 @@ def refine(surface, slices=4):
     x[:, 0] = np.log(x[:, 0])
     try:
       with np.errstate(over="raise", invalid="raise", divide="raise"):
-        y, steps = repair(g, x, metric, fixed=fixed)
+        y, steps = repair(
+          family, x, metric, fixed=fixed, fixed_level=fixed_level or None
+        )
     except (
       ValueError,
       RuntimeError,
@@ -143,7 +151,7 @@ def refine(surface, slices=4):
     return Surface(
       (t[i], *ti, t[i + 1]),
       tuple(map(tuple, np.r_[P[i : i + 1], q, P[i + 1 : i + 2]])),
-      g,
+      family,
     )
 
   gaps = range(len(t) - 1)
@@ -164,7 +172,7 @@ def refine(surface, slices=4):
         T.append(candidates[i][0]), Q.append(candidates[i][1])
       T.append(t[i + 1 : i + 2]), Q.append(P[i + 1 : i + 2])
     return Surface(
-      tuple(np.concatenate(T)), tuple(map(tuple, np.concatenate(Q))), g
+      tuple(np.concatenate(T)), tuple(map(tuple, np.concatenate(Q))), family
     )
 
   def result(ok, repairs):
