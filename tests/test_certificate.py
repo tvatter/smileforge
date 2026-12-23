@@ -233,7 +233,7 @@ def test_natural_coefficients_define_the_basis_of_the_note():
     g, ticks, div, rows = basis_coefficients(grid)
     z = [F(t, g) for t in ticks]
     assert z == [F(x) for x in grid]
-    o, n = z.index(0), len(z) - 1
+    o, n = z.index(F(0)), len(z) - 1
     h = [v - u for u, v in pairwise(z)]
     want = {
       "skew": [z[o + 1] * ((x > 0) - (x < 0)) for x in z],
