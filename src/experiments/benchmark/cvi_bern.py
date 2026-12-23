@@ -161,7 +161,7 @@ class Program:
     A, b, nonneg = self.A, self.b, self.nonneg
     if rows is not None:
       R, h = rows
-      R = sp.csr_array(R * self.scale)
+      R = sp.csr_array(R.multiply(self.scale[None, :]))
       full = sp.csr_array(
         (R.data, self.columns[R.indices], R.indptr),
         shape=(R.shape[0], A.shape[1]),
@@ -187,6 +187,8 @@ def rows(family, a, theta, keys=None):
   A theta' >= b the linearization at theta of each obligation's gap being
   at least 4 PAD; keys keeps only those obligations. Also the count per
   obligation."""
+  import scipy.sparse as sp
+
   from smileforge.repair import PAD, _cuts
 
   x = np.c_[np.log(a), theta]
@@ -195,7 +197,7 @@ def rows(family, a, theta, keys=None):
   if keys is not None:
     keep = np.isin(names, keys)
     A, h, names = A[keep], h[keep], names[keep]
-  A = A.reshape(len(h), n, dim)[:, :, 1:].reshape(len(h), -1)
+  A = sp.csr_array(A.reshape(len(h), n, dim)[:, :, 1:].reshape(len(h), -1))
   key, count = np.unique(names, return_counts=True)
   return (A, h + A @ theta.ravel()), dict(zip(key.tolist(), count.tolist()))
 
