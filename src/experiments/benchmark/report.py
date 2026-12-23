@@ -44,7 +44,7 @@ from .run import MLABEL
 
 DATASETS = ("synthetic", "btc-test", "spx-test")
 BASE = "smileforge"
-ORDER = ["smileforge", "smileforge-r0", "CVI", "SSVI"]
+ORDER = ["smileforge", "smileforge-r0", "CVI"]
 ORDER += ["CVI-r64", "CVI+layer"]  # cvi_layer.py
 ORDER += ["CVI-bern"]  # cvi_bern.py
 DESIGNS = ["strike_block", "wing", "expiry"]
@@ -479,10 +479,9 @@ def timing(path):
   """Table tab:time: median single-core ms per data set and model, over
   every timed fit, with the stages of the certified arms (stage_times),
   the CVI arms' own clock (cvi_total: CVI's fit; cvi_compile; cvi_solve:
-  Clarabel's; cvi_rows, cvi_build where recorded; passes) and SSVI as a
-  total. Also the ratio of each
-  total to smileforge's, per-input ranges, and the cost of certifying the
-  published surface alone."""
+  Clarabel's; cvi_rows, cvi_build where recorded; passes). Also the ratio
+  of each total to smileforge's, per-input ranges, and the cost of
+  certifying the published surface alone."""
   tj = json.loads(Path(path).read_text())
   fits = pd.DataFrame(tj["fits"])
   fits["set"] = np.select(

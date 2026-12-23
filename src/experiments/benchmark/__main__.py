@@ -152,9 +152,9 @@ def main(argv=None):
 
   if a.cmd == "controls":
     from . import controls
-    from .models import CVI, SSVI, Smileforge
+    from .models import CVI, Smileforge
 
-    res = controls.run([Smileforge("smileforge"), CVI(), SSVI()])
+    res = controls.run([Smileforge("smileforge"), CVI()])
     (out / "controls.json").write_text(json.dumps(res, indent=1, default=str))
     for case, v in res.items():
       print(case, "truth", np.round(v["truth"], 8))

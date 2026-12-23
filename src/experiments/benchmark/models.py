@@ -388,78 +388,10 @@ def cvi_repo(name="CVI-repo", **kw):
   return CVI(name, paper=False, **kw)
 
 
-def _observations(prep):
-  from fast_vollib.surface import SurfaceObservations
-
-  t = _train(prep)
-  T, k, iv = t["T"].to_numpy(), t.k.to_numpy(), t.mid_iv.to_numpy()
-  # Same scaling as smileforge: residual in total variance over
-  # 2 T sigma dsigma.
-  wt = 1 / (2 * T * iv * t.err.to_numpy()) ** 2
-  return SurfaceObservations(k=k, T=T, iv=iv, weight=wt / wt.mean())
-
-
-class SSVI:
-  """fast-vollib's SSVI calibrator: the power-law family with its
-  sufficient no-butterfly restrictions enforced, three starts."""
-
-  family, guarantee, time_interp = "SSVI", "analytic sufficient", "native"
-
-  def __init__(self, name="SSVI"):
-    self.name = name
-
-  def fit(self, prep):
-    from fast_vollib.surface import SurfacePoints
-    from fast_vollib.surface.fitting import SSVICalibrator
-
-    obs = _observations(prep)
-    s = SSVICalibrator(
-      phi_family="power_law", n_starts=3, enforce_no_butterfly=True
-    ).fit(obs)
-    p = np.unique(np.asarray(obs.T))
-    # SSVI keys pillars by T rounded to 9 decimals and only evaluates a
-    # lone pillar at its stored key, so evaluate pillars at those keys.
-    keys = np.asarray(getattr(s, "maturities", p), float)
-    keys = keys if len(keys) == len(p) else p
-
-    def native(T, k):
-      k = np.atleast_1d(np.asarray(k, float))
-      pred = s.evaluate(SurfacePoints(k=k, T=np.full(k.shape, T)))
-      return np.where(pred.valid, pred.iv, np.nan)
-
-    return Fitted(
-      self.name,
-      True,
-      p,
-      lambda j, k: native(keys[j], k),
-      native,
-      self.diagnostics(s),
-    )
-
-  def diagnostics(self, s):
-    d = dict(s.diagnostics)
-    try:
-      sufficient = [
-        bool(
-          np.all(np.asarray(list(s.sufficient_butterfly_condition(T).values())))
-        )
-        for T in s.maturities
-      ]
-    except Exception as exc:  # diagnostics only
-      sufficient = repr(exc)
-    return dict(
-      cost=float(d.get("cost", np.nan)),
-      status=int(d.get("status", -99)),
-      min_g=float(d.get("min_durrleman_g", np.nan)),
-      phi="power_law",
-      sufficient=sufficient,
-    )
-
-
 def default_models():
   """The method as published (coverage grid, roughness prior, term
-  smoothing, four inserted slices) and the comparators."""
-  return [Smileforge("smileforge"), CVI(), SSVI()]
+  smoothing, four inserted slices) and CVI."""
+  return [Smileforge("smileforge"), CVI()]
 
 
 def all_models():

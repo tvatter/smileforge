@@ -567,7 +567,7 @@ def test_timing_runs_once(tmp_path):
       assert r["compile_ms"] > 0
       assert 0 < r["solve_ms"] < r["cvi_total_ms"] < r["ms"]
       assert r["passes"] >= 1
-    if r["model"] in ("CVI", "SSVI"):
+    if r["model"] == "CVI":
       assert "fit_ms" not in r
       continue
     assert all(r[c] >= 0 for c in parts)
@@ -656,17 +656,17 @@ def test_report_tables(tmp_path):
 
   out = tmp_path / "synthetic-test"
   for _, n, err in run_many(
-    load, ["syn/skew/sparse/0"], out, "smileforge,SSVI", workers=1
+    load, ["syn/skew/sparse/0"], out, "smileforge,CVI", workers=1
   ):
     assert n
     assert err is None
-  models = build_models("smileforge,SSVI")
+  models = build_models("smileforge,CVI")
   timing.main(tmp_path, 2, keys=[("syn/skew/sparse/0", "reps")], models=models)
   report.main(tmp_path, ["synthetic"], tmp_path / "report")
   med = pd.read_csv(tmp_path / "report" / "timing.csv", index_col=[0, 1])
-  assert list(med.index) == [("synthetic", "smileforge"), ("synthetic", "SSVI")]
+  assert list(med.index) == [("synthetic", "smileforge"), ("synthetic", "CVI")]
   assert (med.total > 0).all()
-  assert np.isnan(med.loc[("synthetic", "SSVI"), "fit"])
+  assert np.isnan(med.loc[("synthetic", "CVI"), "fit"])
   tj = pd.DataFrame(json.loads((tmp_path / "timing.json").read_text())["fits"])
   sf = tj[tj.model == "smileforge"]
   for c in ("fit", "certify", "insert", "total"):
@@ -683,7 +683,7 @@ def test_report_tables(tmp_path):
   st = pd.read_csv(tmp_path / "report" / "stage_time.csv")
   assert set(st.source) == {"run", "single core"}
   acc = pd.read_csv(tmp_path / "report" / "synthetic_accuracy.csv", index_col=0)
-  assert list(acc.index) == ["smileforge", "SSVI"]
+  assert list(acc.index) == ["smileforge", "CVI"]
   # The final stage is the published surface.
   final = sa.xs("final", level="stage").loc["smileforge"]
   np.testing.assert_allclose(final["all"], acc.loc["smileforge", "all"])
@@ -692,10 +692,10 @@ def test_report_tables(tmp_path):
   t = t[t.split != "full"]
   err = (1e4 * (t.pred_iv - t.true_iv)) ** 2
   r = np.sqrt(err.groupby(t.model).mean())
-  np.testing.assert_allclose(acc.loc["SSVI", "all"], r["SSVI"], rtol=1e-12)
+  np.testing.assert_allclose(acc.loc["CVI", "all"], r["CVI"], rtol=1e-12)
   # One market: its paired difference is the difference of the two RMSEs.
-  row = pair[(pair.model == "SSVI") & (pair.stratum == "all")].iloc[0]
-  np.testing.assert_allclose(row["diff"], r["SSVI"] - r["smileforge"])
+  row = pair[(pair.model == "CVI") & (pair.stratum == "all")].iloc[0]
+  np.testing.assert_allclose(row["diff"], r["CVI"] - r["smileforge"])
   aud = pd.read_csv(tmp_path / "report" / "synthetic_audit.csv", index_col=0)
   assert aud.loc["smileforge", "failed"] == 0
   assert aud.loc["smileforge", "flagged"] == 0
@@ -707,8 +707,8 @@ def test_report_tables(tmp_path):
   moved = sf.status.map(lambda s: json.loads(s)["repairs"] > 0).sum()
   assert cert.loc["smileforge", "fits"] == len(sf) == 13
   assert cert.loc["smileforge", "repaired"] == moved
-  assert cert.loc["SSVI", "fit_ms"] == f[f.model == "SSVI"].fit_ms.median()
-  assert np.isnan(cert.loc["SSVI", "repaired"])
+  assert cert.loc["CVI", "fit_ms"] == f[f.model == "CVI"].fit_ms.median()
+  assert np.isnan(cert.loc["CVI", "repaired"])
 
 
 def test_cvi_layer_certifies_cvi_and_refines():
