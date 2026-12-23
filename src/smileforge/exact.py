@@ -297,7 +297,8 @@ def _exact(family):
   n, size, c = len(ticks) - 1, family.size, family.constant
 
   def ints(*xs):
-    return all(isinstance(x, int) for x in xs)
+    # bool is an int subclass, but True in a row is a mistake, not a 1.
+    return all(isinstance(x, int) and not isinstance(x, bool) for x in xs)
 
   if not (
     ints(g, div, c, size, *ticks)

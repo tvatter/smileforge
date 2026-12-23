@@ -228,6 +228,33 @@ def test_certificate_refuses_invalid_families():
   assert replace(Edited(base), constant=0) != Edited(base)
 
 
+@dataclass(frozen=True)
+class Resized(Edited):
+  """An edited family whose size is a float."""
+
+  @property
+  def size(self):
+    return float(self.base.size)
+
+
+def test_certificate_refuses_non_integer_entries():
+  rows = replay("b")[:2]
+  base = Natural(FIXTURE_GRID)
+  exact = [list(r) for r in base.exact()[3]]
+  i, j = next((i, j) for i, r in enumerate(exact) for j, x in enumerate(r) if x)
+  zero = next(
+    (i, j) for i, r in enumerate(exact) for j, x in enumerate(r) if not x
+  )
+  for entry in (float(exact[i][j]), bool(exact[zero[0]][zero[1]])):
+    bad = [r.copy() for r in exact]
+    at = (i, j) if isinstance(entry, float) else zero
+    bad[at[0]][at[1]] = entry  # the same number, of the wrong type
+    with pytest.raises(Rejected, match="Invalid spline family"):
+      certify(Edited(base, tuple(map(tuple, bad))), rows)
+  with pytest.raises(Rejected, match="Invalid spline family"):
+    certify(Resized(base), rows)
+
+
 # Clamped cubic B-splines (CVI's slice basis) through the same machinery.
 def clamped(knots, f):
   """A Clamped family and the least-squares weights of f on it on the knot
