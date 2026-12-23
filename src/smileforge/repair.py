@@ -30,7 +30,15 @@ def _system(family):
   matrix = np.stack(
     [comb(10, j) * t**j * (1 - t) ** (10 - j) for j in range(11)], axis=1
   )
+  # Ends where some basis function curves (from the cell side, exactly):
+  # there Q at the end knot differs on the wing side, which needs its own
+  # row. Never for the natural spline.
+  rows = family.exact()[3]
+  curved = np.array(
+    [any(rows[2]), any(2 * p + 6 * q for p, q in zip(rows[-2], rows[-1]))]
+  )
   return (
+    curved,
     z,
     v[[0, -1]],
     d[[0, -1]] * np.array([[-1], [1]]),
@@ -48,7 +56,7 @@ def _cuts(family, x, pad, history=None):
   Include local cuts and their active history."""
   family = family_of(family)
   c = family.constant
-  knots, V, M, C, z, T, H, J, K = _system(family)
+  curved, knots, V, M, C, z, T, H, J, K = _system(family)
   n, dim = x.shape
   a, b = np.exp(x[:, 0]), x[:, 1:]
   rows, rhs = [], []
@@ -95,6 +103,18 @@ def _cuts(family, x, pad, history=None):
     dt = (1 - s * s / 8)[i, j, None] * V[j]
     dt -= (0.5 * ab + (4 + 2 * a[:, None] ** 2 * v) * m / 8)[i, j, None] * M[j]
     add(i, np.c_[-(s * s * v)[i, j] / 4, dt], tail[i, j])
+  if curved.any():
+    # Q_0/16 >= 0: Q/16 at the end knot from the wing side, where f'' = 0.
+    # On the cell side it is Q_0/16 + f^2 f''/2, so it needs a row of its
+    # own where the basis curves at the end knot.
+    w = v - 0.5 * ab * m
+    edge = w * w - (4 + a[:, None] ** 2 * v) * v * m * m / 16
+    i, j = active("edge", curved & (edge < pad))
+    if i.size:
+      dv = 2 * w - (4 + 2 * a[:, None] ** 2 * v) * m * m / 16
+      dm = -ab * w - (4 + a[:, None] ** 2 * v) * v * m / 8
+      grad = dv[i, j, None] * V[j] + dm[i, j, None] * M[j]
+      add(i, np.c_[-((s * v)[i, j] ** 2) / 8, grad], edge[i, j])
 
   # Derivatives of Q/16 in normalized coordinates.
   f, d, dd = [np.einsum("jti,ni->njt", p, b) for p in (H, J, K)]

@@ -263,3 +263,19 @@ def test_clamped_wing_checks_density_at_the_end_knot():
   with pytest.raises(Rejected) as e:
     certify(fam, [(0.1, *map(float, beta))])
   assert e.value.check == "wing"
+
+
+@pytest.mark.parametrize("fixed_level", [True, False])
+def test_clamped_repair_fixes_density_at_the_end_knot(fixed_level):
+  # The slice above: only Q_0, on the wing side of the end knots, fails.
+  # Repair needs a row of its own for it, as the cell rows all pass.
+  fam = Clamped((-3.5, -1.0, 0.0, 1.0, 3.5))
+  z = np.linspace(-3.5, 3.5, 200)
+  beta = np.linalg.lstsq(fam.at(z)[0], 0.125 + z**2 / 14, rcond=None)[0]
+  x = np.array([[np.log(0.1), *beta]])
+  m = 1 + fam.size
+  y, steps = repair(fam, x, np.eye(m)[None], fixed_level=fixed_level)
+  assert steps > 0
+  assert (y[0, 0] == x[0, 0]) == fixed_level
+  y[:, 0] = np.exp(y[:, 0])
+  assert certify(fam, y)
