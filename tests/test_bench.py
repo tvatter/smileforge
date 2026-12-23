@@ -535,6 +535,30 @@ def test_draft_evaluates_as_the_surface():
   assert len(T) == len(P) == len(q.times)
 
 
+def test_certification_fit_time_leaves_out_the_diagnostic():
+  from experiments.benchmark import report
+
+  st = [
+    dict(cvi_check="", repairs=0, diagnostic_ms=5.0),
+    dict(cvi_check="butterfly", repairs=2, diagnostic_ms=7.0),
+    dict(cvi_check="", repairs=0),  # no diagnostic recorded
+    dict(repairs=1),
+  ]
+  f = pd.DataFrame(
+    dict(
+      model=["CVI+ops"] * 3 + ["smileforge"],
+      ok=True,
+      fit_ms=[20.0, 30.0, 26.0, 40.0],
+      status=[json.dumps(s) for s in st],
+    )
+  )
+  cert = report.certification(f)
+  assert cert.loc["CVI+ops", "fit_ms"] == 23.0  # median of 15, 23, 26
+  assert cert.loc["smileforge", "fit_ms"] == 40.0
+  assert cert.loc["CVI+ops", "certified_first"] == 2
+  assert cert.loc["CVI+ops", "rejected_butterfly"] == 1
+
+
 def test_stage_times_groups_are_medians_of_per_fit_sums():
   from experiments.benchmark import report
   from experiments.benchmark.stages import STAGES

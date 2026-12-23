@@ -258,7 +258,8 @@ def audit(f):
 
 def certification(f):
   """Per model, over all its fits: failures and the median fit time of the
-  run (fit_ms, under the run's parallel load, not one core); for the
+  run (fit_ms, under the run's parallel load, not one core, less the
+  diagnostic that an arm runs after its method, as in timing); for the
   models that certify, also whether the slices as fitted certify
   (certified_first: CVI+ops's cvi_check is ""; smileforge repairs
   before any check), the fits whose fitted slices the repair moves
@@ -270,19 +271,16 @@ def certification(f):
   rows = {}
   for m, g in f.groupby("model"):
     st = pd.DataFrame(list(status(g)), index=g.index)
+    diag = st.diagnostic_ms.fillna(0) if "diagnostic_ms" in st else 0.0
     r = dict(
       fits=len(g),
       failed=int((~g.ok.astype(bool)).sum()),
-      fit_ms=float(g.fit_ms.median()),
+      fit_ms=float((g.fit_ms - diag).median()),
     )
     if "cvi_check" in st:  # CVI+ops
       first = st.cvi_check.dropna()  # absent if CVI's own solve failed
       r["certified_first"] = int(first.eq("").sum())
       r["repaired"] = int(st.repairs.fillna(0).gt(0).sum())
-      if "cvi_ms" in st:  # before stages.record
-        st = st.assign(
-          f_ms=st.cvi_ms + st.slices_ms, r_ms=st.repair_ms, c_ms=st.certify_ms
-        )
     elif "repairs" in st:  # smileforge
       first = pd.Series([], dtype=str)
       r["repaired"] = int(st.repairs.fillna(0).gt(0).sum())
