@@ -508,14 +508,14 @@ class CoverageH(Smileforge):
 
 def sweep_models():
   """The default and one-at-a-time changes of its grid spacing (h 0.5),
-  term scale (0.5 per square-root year) and roughness scale (3)."""
+  term scale (0.35 per square-root year) and roughness scale (3)."""
   return [
     Smileforge("smileforge"),
     CoverageH("smileforge-h0.375", 0.375),
     CoverageH("smileforge-h0.75", 0.75),
     Smileforge("smileforge-term0.125", term_sd=0.125),
     Smileforge("smileforge-term0.25", term_sd=0.25),
-    Smileforge("smileforge-term0.35", term_sd=0.35),
+    Smileforge("smileforge-term0.5", term_sd=0.5),
     Smileforge("smileforge-term1", term_sd=1.0),
     Smileforge("smileforge-rough1.5", roughness_sd=1.5),
     Smileforge("smileforge-rough6", roughness_sd=6.0),
