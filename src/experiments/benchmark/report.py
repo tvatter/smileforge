@@ -328,10 +328,11 @@ def data_summary(t, f, dataset):
 
 def timing(path):
   """Table tab:time: median single-core ms per data set and model, over
-  every timed fit, and smileforge's split into exact certification
-  (certify_ms, every call within the fit) and the rest (rest_ms: fit,
-  repair, inserted slices), each a median of its own; per-input ranges;
-  the cost of certifying the published surface alone."""
+  every timed fit; smileforge's split into f (fit of the expiries and
+  building the inserted slices), r (every repair) and c (every exact
+  certificate), each a median of its own (remainder_ms: the median total
+  minus the medians of the parts); per-input ranges; the cost of
+  certifying the published surface alone."""
   tj = json.loads(Path(path).read_text())
   fits = pd.DataFrame(tj["fits"])
   fits["set"] = np.select(
@@ -345,12 +346,17 @@ def timing(path):
   day = fits.groupby(["set", "input", "model"]).ms.median()
   spread = day.groupby(["set", "model"]).agg(["min", "max"])
   sf = fits[fits.model == BASE]
-  if "certify_ms" in sf:
-    sf = sf.assign(rest_ms=sf.ms - sf.certify_ms)
-    split = sf.groupby("set")[["ms", "rest_ms", "certify_ms"]].median()
-    split["certify_calls"] = sf.groupby("set").certify_calls.median()
-    split["certify_share"] = (sf.certify_ms / sf.ms).groupby(sf.set).median()
-    med = med.join(split.drop(columns="ms").add_prefix(f"{BASE}_"), how="left")
+  if "repair_ms" in sf:
+    parts = ["fit_ms", "slices_ms", "repair_ms", "certify_ms"]
+    sf = sf.assign(f_ms=sf.fit_ms + sf.slices_ms)
+    g = sf.groupby("set")
+    split = g[["f_ms", *parts, "repair_calls", "certify_calls"]].median()
+    for c in ("f_ms", "repair_ms", "certify_ms"):
+      share = (sf[c] / sf.ms).groupby(sf.set).median()
+      split[c.replace("_ms", "_share")] = share
+    # The parts add up fit by fit; their medians need not add up.
+    split["remainder_ms"] = g.ms.median() - split[parts].sum(axis=1)
+    med = med.join(split.add_prefix(f"{BASE}_"), how="left")
   cert = pd.DataFrame(tj.get("certify", []))
   if len(cert):
     fit_ms = fits[fits.model == BASE].groupby("input").ms.median()

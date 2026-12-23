@@ -6,10 +6,11 @@ construction, repairs and mandatory validation are inside the timer; for
 smileforge, that is the fit, the inserted slices and the exact certificate
 of the published surface. The common preparation is timed apart, and so is
 certifying the published surface alone, from an empty proof cache. Each
-smileforge fit also records the time spent in exact certification, every
-call of the Surface constructor's certificate counted (those of rejected
-candidates, which refine retries per gap, included), so that its total
-splits into certification and the rest (fit, repair, inserted slices).
+smileforge fit is also split (stopwatch) into the fit of the expiries
+(fit_ms), building the inserted slices (slices_ms), every repair, of the
+fitted slices and of each gap's inserted slices (repair_ms), and every
+exact certificate, refine's per-gap re-checks included (certify_ms); the
+four add up to the fit's time.
 
 Inputs: three synthetic markets and two BTC test days, `reps` fits of each
 model; the SPX test days spx-test[::18] (seven days of 52 to 56 expiries),
@@ -22,6 +23,7 @@ import json
 import os
 import platform
 import random
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -53,27 +55,50 @@ def inputs():
 
 
 @contextlib.contextmanager
-def certificate_clock():
-  """Accumulate the time and calls of every exact certificate. Every Surface
-  certifies through smileforge.surface.certify, wrapped here; the method is
-  unchanged."""
-  import smileforge.surface as S
+def stopwatch():
+  """Exclusive time (ms) and calls of smileforge's repair, refine and exact
+  certificate, every call counted. Every Surface certifies through
+  smileforge.surface.certify, every repair is smileforge.repair.repair as
+  fit and refine call it, and the adapter calls smileforge.refine: those
+  names are wrapped while the block runs; the method is unchanged."""
+  import smileforge
 
-  real, spent = S.certify, [0.0, 0]
+  mods = {
+    m: sys.modules[f"smileforge.{m}"] for m in ("surface", "fit", "refine")
+  }
+  wrap = [
+    (vars(mods["surface"]), "certify", "certify"),
+    (vars(mods["fit"]), "repair", "repair"),
+    (vars(mods["refine"]), "repair", "repair"),
+    (vars(smileforge), "refine", "refine"),
+  ]
+  ms = dict.fromkeys(("certify", "repair", "refine"), 0.0)
+  calls = dict.fromkeys(ms, 0)
+  stack = []  # [label, start, time in nested wrapped calls]
 
-  def timed(grid, parameters):
-    t = time.perf_counter()
-    try:
-      return real(grid, parameters)
-    finally:
-      spent[0] += 1e3 * (time.perf_counter() - t)
-      spent[1] += 1
+  def timed(label, real):
+    def call(*a, **kw):
+      stack.append([label, time.perf_counter(), 0.0])
+      try:
+        return real(*a, **kw)
+      finally:
+        _, t0, inner = stack.pop()
+        spent = 1e3 * (time.perf_counter() - t0)
+        ms[label] += spent - inner
+        calls[label] += 1
+        if stack:
+          stack[-1][2] += spent
 
-  vars(S)["certify"] = timed
+    return call
+
+  saved = [(ns, name, ns[name]) for ns, name, _ in wrap]
+  for ns, name, label in wrap:
+    ns[name] = timed(label, ns[name])
   try:
-    yield spent
+    yield ms, calls
   finally:
-    vars(S)["certify"] = real
+    for ns, name, real in saved:
+      ns[name] = real
 
 
 def cpu_info():
@@ -127,7 +152,7 @@ def main(out, reps=15, spx_reps=3, keys=None, tag="timing"):
       rng.shuffle(order)
       for m in order:
         clear_cache()  # time every certificate from scratch
-        with certificate_clock() as spent:
+        with stopwatch() as (spent, calls):
           t1 = time.perf_counter()
           try:
             ok = bool(m.fit(prep).ok)
@@ -144,7 +169,17 @@ def main(out, reps=15, spx_reps=3, keys=None, tag="timing"):
           expiries=int(np.isfinite(prep.sigma_star).sum()),
         )
         if m.name == "smileforge":
-          row.update(certify_ms=spent[0], certify_calls=spent[1])
+          # fit_ms: the rest, the fit of the expiries in the adapter (its
+          # selection of training rows included, the common prep not);
+          # slices_ms: refine's own work, building the inserted slices.
+          row.update(
+            fit_ms=ms - sum(spent.values()),
+            slices_ms=spent["refine"],
+            repair_ms=spent["repair"],
+            certify_ms=spent["certify"],
+            repair_calls=calls["repair"],
+            certify_calls=calls["certify"],
+          )
         fits.append(row)
     f = warm.get("smileforge")
     if f is not None and not isinstance(f, Exception):

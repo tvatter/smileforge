@@ -284,7 +284,10 @@ def test_timing_runs_once(tmp_path):
   (sf,) = [r for r in res["fits"] if r["model"] == "smileforge"]
   # The fitted surface and the published one at least, inside the fit.
   assert sf["certify_calls"] >= 2
-  assert 0 < sf["certify_ms"] < sf["ms"]
+  assert sf["repair_calls"] >= 1
+  parts = ("fit_ms", "slices_ms", "repair_ms", "certify_ms")
+  assert all(sf[c] > 0 for c in parts)
+  np.testing.assert_allclose(sum(sf[c] for c in parts), sf["ms"])
   (cert,) = res["certify"]
   # The published surface, with its inserted slices, is certified.
   assert cert["slices"] == cert["expiries"] + 4 * (cert["expiries"] - 1)
@@ -306,7 +309,8 @@ def test_report_tables(tmp_path):
   report.main(tmp_path, ["synthetic"], tmp_path / "report")
   med = pd.read_csv(tmp_path / "report" / "timing.csv", index_col=0)
   assert med.loc["synthetic", "smileforge"] > 0
-  assert med.loc["synthetic", "smileforge_certify_ms"] > 0
+  for c in ("f", "repair", "certify"):
+    assert med.loc["synthetic", f"smileforge_{c}_ms"] > 0
   acc = pd.read_csv(tmp_path / "report" / "synthetic_accuracy.csv", index_col=0)
   assert list(acc.index) == ["smileforge", "SSVI"]
   pair = pd.read_csv(tmp_path / "report" / "synthetic_paired.csv")
