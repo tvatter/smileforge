@@ -22,7 +22,7 @@ RUNS = {
   "crypto-test-tuned": ["crypto-test-tuned"],
   "spx": ["spx-default"],
   "spx-dev": ["spx-dev-default"],
-  "spx-test": ["spx-test-default"],
+  "spx-test": ["spx-test-default", "spx-test-comparators"],
 }
 
 DEST = DATA / "results" / "report"
