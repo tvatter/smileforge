@@ -1,6 +1,6 @@
 # smileforge: certified arbitrage-free European volatility surfaces
 
-The smileforge package fits implied-volatility surfaces for European options. Each expiry is a natural cubic spline in normalized moneyness with a few interpretable parameters. A numerical solver proposes the fit. An independent check in exact rational arithmetic then certifies that the surface has no static arbitrage at any strike, from time zero to the last expiry, before the fit is published.
+The smileforge package fits implied-volatility surfaces for European options. Each expiry is a natural cubic spline in normalized moneyness with a few interpretable parameters. A numerical solver proposes the fit. An independent check in exact rational arithmetic then certifies that the surface has no static arbitrage at any strike, from time zero to the last expiry, before the fit is published. The steps after the fit (repair, certificate, refinement in time) also apply to other cubic splines with tangent wings, such as CVI's B-splines: see [Spline families](#spline-families).
 
 ## Model
 
@@ -79,6 +79,33 @@ Each observation enters the loss on its own.
 - Between expiries, the surface interpolates normalized calls at fixed $K/F_T$. The weight does not depend on the strike. This is the construction of Gatheral–Jacquier Lemma 5.1 (§5.3), whose weight is linear in the ATM total standard deviation and nearly ATM-consistent; ours makes ATM total variance exactly linear in time, and reduces to theirs at short maturity. The IV accessor inverts the prices numerically.
 - When expiries are far apart, that blend is dominated in the wings by the later expiry's price, which inflates the wing implied volatilities between them. `fit` therefore calls `refine(s, slices=4)`, which inserts slices in each gap, with ATM total variance linear in time and the shape linear in time plus the least correction that makes both outward wing slopes linear in time too (so they stay in order), and certifies the refined surface. A gap whose inserted slices fail the certificate is repaired, with the fitted slices held fixed, and certified again. It returns `Refined(surface, expiries, rejected, checks, repairs)`; a gap that still fails keeps the plain blend and is listed in `rejected`, with the failed check in `checks` (`"spacing"` when the gap is too narrow to hold inserted times); `repairs` has one entry per gap.
 
+## Spline families
+
+`fit` produces LSCW slices. The steps after it need less: a slice $w(k)=a^2f(k/a)$ whose shape $f$ is a cubic spline of class $C^1$ in $z=k/a$, continued along its tangent lines beyond its end knots. A *family* (`smileforge.family`) fixes the knots and the basis functions of such shapes, $f=\varphi_0+\sum_r\beta_r\varphi_r$ with $\varphi_0$ equal to 0 or 1, and a row of parameters is `[level, beta_1, ..., beta_size]`; `family.names()` gives the column order.
+
+- `Natural(grid)` is the default: the LSCW basis of the [Model](#model) section, with $\varphi_0=1$. A bare grid means `Natural(grid)` wherever a family is expected, so nothing changes for LSCW surfaces.
+- `Clamped(knots)` is the clamped cubic B-spline basis that CVI uses, with each end knot repeated four times and $\varphi_0=0$, on at least four increasing knots. A CVI slice, the implied variance $\sigma^2$ as a B-spline in $z=k/(\sigma^*\sqrt{T})$, is the row with level $\sigma^*\sqrt{T}$ and CVI's weights divided by $\sigma^{*2}$.
+- `certify(family, rows)`, `Surface(times, rows, family)` and `refine(surface, slices)` accept either, as does `smileforge.repair.repair(family, rows, metric)`, on rows `[log level, beta]`. `s.family` is the family of a surface. `fit`, `project` and `s.grid` are for `Natural` only.
+- `fixed_level=True`, in `refine` and `repair`, is for a model whose level is data and not a parameter, such as CVI's $\sigma^*\sqrt{T}$: a repair then holds the levels and moves the shapes only.
+- Any object with the interface of `smileforge.Family` is a family. The certificate first checks that its exact coefficients describe a $C^1$ spline, and rejects it otherwise.
+
+```python
+import numpy as np
+from smileforge import Clamped, Surface, certify, refine
+
+family = Clamped([-3, -2, -1, -0.5, 0, 0.5, 1, 2, 3])  # knots in z = k / a
+z = np.linspace(-3, 3, 61)
+# B-spline weights of the shape f(z) = 1 + 0.05 z^2, by least squares.
+b = np.linalg.lstsq(family.at(z)[0], 1 + 0.05 * z**2, rcond=None)[0]
+rows = [[0.2, *b], [0.3, *b]]  # one row per expiry: [level, weights]
+assert certify(family, rows)
+s = Surface([0.25, 0.5], rows, family)  # certified, or raises Rejected
+r = refine(s, slices=4, fixed_level=True)  # a repair would hold the levels
+print(family.names()[:3], r.surface.iv(0.3, [-0.1, 0.0, 0.1]))
+```
+
+[docs/certificate.md](docs/certificate.md) says what the certificate proves for any family, and where a family whose shape curves at its end knots needs one more wing condition than a natural spline.
+
 ## Scope of the guarantee
 
 The certificate covers static arbitrage for European options under these assumptions:
@@ -95,7 +122,7 @@ It holds for every positive strike, from time zero to the last fitted expiry. It
     - both infinite affine wings are valid;
     - total variance does not decrease between adjacent expiries, at common $k$ over the merged knot partitions and the tails.
 - A failed obligation raises a subclass of `Rejected`:
-    - `Violation` when the exact spline provably breaks the condition. The exception's `k` attribute is a witness strike for a failed cell (the polynomial is negative there) and $\pm\infty$ for reversed tail slopes; for a failed wing (Lee bound, outward slope or wing quadratic) it is the end knot where the wing starts, which is not itself a witness.
+    - `Violation` when the exact spline provably breaks the condition. The exception's `k` attribute is a witness strike for a failed cell (the polynomial is negative there) and $\pm\infty$ for reversed tail slopes; for a failed wing (Lee bound, outward slope or wing quadratic) it is the end knot where the wing starts, which need not itself be a witness.
     - `Inconclusive` when the sufficient test runs out of subdivisions (depth nine) without finding a witness, for example at a tangency.
 
   The certificate is sound but not complete: a rejection is not a proof of arbitrage. Invalid input raises plain `Rejected`. In every case, treat the exception as a failed update and never publish a fallback surface. [docs/certificate.md](docs/certificate.md) maps each obligation to the arbitrage conditions it enforces.
@@ -105,7 +132,9 @@ The criterion follows Gatheral and Jacquier, [Arbitrage-free SVI volatility surf
 
 ## Code map
 
-- `src/smileforge/surface.py`: spline basis, smile evaluation, normalized calls and interpolation in time.
+- `src/smileforge/family.py`: spline families: the interface, `Natural` (the LSCW basis and its evaluation) and `family_of`.
+- `src/smileforge/bspline.py`: `Clamped`, the clamped cubic B-spline family, with exact coefficients by the Cox–de Boor recursion.
+- `src/smileforge/surface.py`: smile evaluation, normalized calls and interpolation in time.
 - `src/smileforge/fit.py`: robust Gauss–Newton fit, priors, banded term smoothing (on by default), and projection.
 - `src/smileforge/repair.py`: numerical proposals. It linearizes the active constraints and solves for corrections with a dual NNLS step.
 - `src/smileforge/exact.py`: the independent all-strike certificate, in Python integers and fractions, with proofs cached per slice and per adjacent pair.

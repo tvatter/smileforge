@@ -8,7 +8,11 @@ note [docs/note/certified-surfaces.tex](docs/note/certified-surfaces.tex).
 ## Layout
 
 - `src/smileforge/`: the method only. It depends on NumPy and SciPy and never
-  imports `experiments`. It is the only package in the wheel.
+  imports `experiments`. It is the only package in the wheel. Spline families
+  live in `family.py` (the `Family` interface, `Natural` for LSCW, and
+  `family_of`, which reads a bare knot grid as `Natural`) and `bspline.py`
+  (`Clamped`, CVI's cubic B-splines). `exact.py`, `surface.py`, `repair.py`
+  and `refine.py` take a family; only `fit.py` is specific to LSCW.
 - `src/experiments/`: research support: snapshot collectors (`collect/`), the
   comparison harness (`benchmark/`), the demo and the replay benchmark.
 - `tests/`: pytest suite. `test_bench.py` needs the `bench` dependency group
