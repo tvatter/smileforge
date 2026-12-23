@@ -34,13 +34,25 @@ def grid(fitted, sigma, nk=801):
   return times, k
 
 
-def audit(fitted, sigma, tol=TOL):
+def prices(fitted, sigma):
+  """The audit grid and the normalized calls on it, one row per time."""
   times, k = grid(fitted, sigma)
-  x = np.exp(k)
   C = np.full((len(times), len(k)), np.nan)
   for i, T in enumerate(times):
     iv = fitted.iv(T, k)
     C[i] = black.call(k, T * np.asarray(iv) ** 2)
+  return times, k, C
+
+
+def convexity(C, k):
+  """Negative mass between neighboring strikes, at k[1:-1]."""
+  s = np.diff(C, axis=1) / np.diff(np.exp(k))
+  return -np.diff(s, axis=1)
+
+
+def audit(fitted, sigma, tol=TOL):
+  _, k, C = prices(fitted, sigma)
+  x = np.exp(k)
   avail = np.isfinite(C)
   out: dict[str, Any] = dict(
     points=int(C.size), unavailable=int((~avail).sum())
@@ -50,7 +62,7 @@ def audit(fitted, sigma, tol=TOL):
   out["bounds"] = _summ(bad, tol)
   s = np.diff(C, axis=1) / np.diff(x)
   out["slope"] = _summ(np.maximum(s - 0, -1 - s), tol)
-  out["convexity"] = _summ(-np.diff(s, axis=1), tol)
+  out["convexity"] = _summ(convexity(C, k), tol)
   out["calendar"] = _summ(C[:-1] - C[1:], tol)
   out["any"] = any(
     out[c]["count"] for c in ("bounds", "slope", "convexity", "calendar")

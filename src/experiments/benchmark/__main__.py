@@ -6,11 +6,14 @@
         [--name NAME]
     python -m experiments.benchmark timing [--reps N]
     python -m experiments.benchmark report [DATASET ...] [--out DIR]
+    python -m experiments.benchmark diagnose [DATASET ...] [--workers N]
+        [--max-iter N] [--out DIR]
 
 DATASET: synthetic, btc-dev, btc-test, crypto-dev, crypto-test, spx-dev,
 spx-dev3, spx-test. Snapshots are read from $SMILEFORGE_DATA (default: the
 repository's data/), results go to $SMILEFORGE_DATA/results/NAME (default
-DATASET-SPEC) and the report to $SMILEFORGE_DATA/results/report. Thread
+DATASET-SPEC), the CVI diagnosis to results/cvi-diagnosis and the report
+to $SMILEFORGE_DATA/results/report. Thread
 pools are capped at one thread.
 """
 
@@ -18,6 +21,7 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
 
 for _v in (
   "OPENBLAS_NUM_THREADS",
@@ -132,6 +136,12 @@ def main(argv=None):
   p = sub.add_parser("report")
   p.add_argument("datasets", nargs="*", default=None)
   p.add_argument("--out", help="default: $SMILEFORGE_DATA/results/report")
+  d = sub.add_parser("diagnose")
+  d.add_argument("datasets", nargs="*", default=None)
+  d.add_argument("--workers", type=int, default=6)
+  d.add_argument("--max-iter", type=int, default=5)
+  d.add_argument("--limit", type=int)
+  d.add_argument("--out", help="default: $SMILEFORGE_DATA/results/report")
   a = ap.parse_args(argv)
   out = ROOT / "results"
   out.mkdir(parents=True, exist_ok=True)
@@ -179,6 +189,17 @@ def main(argv=None):
     from .report import main as report
 
     report(out, a.datasets or None, a.out)
+  elif a.cmd == "diagnose":
+    from .diagnose import diagnose, table
+    from .report import DATASETS, fmt
+
+    for ds in a.datasets or DATASETS:
+      diagnose(ds, a.workers, a.max_iter, a.limit)
+    dest = Path(a.out) if a.out else out / "report"
+    dest.mkdir(parents=True, exist_ok=True)
+    tab = table(out)
+    tab.to_csv(dest / "cvi_diagnosis.csv")
+    print(fmt(tab.T))
 
 
 if __name__ == "__main__":
