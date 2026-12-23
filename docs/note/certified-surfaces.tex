@@ -201,8 +201,7 @@ where the \emph{level} $a>0$ carries the scale of the total variance,
 $z:=k/a$ is the moneyness in units of it, and the \emph{shape} $f$ is a
 dimensionless function. In a \emph{spline slice}, the shape is a cubic
 spline on normalized knots $z_{-n_-}<\dots<z_{n_+}$, the same at every
-expiry, with the end knots on either side of zero, $z_{-n_-}<0<z_{n_+}$:
-a function of class $C^1$, cubic on each of the $n:=n_-+n_+$ cells
+expiry: a function of class $C^1$, cubic on each of the $n:=n_-+n_+$ cells
 $[z_j,z_{j+1}]$ and continued along its tangents beyond the end knots,
 where it is affine. Its second derivative may jump at the knots. No
 convexity in $k$ is assumed: $f$ may be W-shaped, as before an earnings
@@ -309,23 +308,26 @@ convexity and monotonicity in strike are linear in the coefficients
 in the parameters.
 
 Beyond the end knots, the limits in (ii) must hold as well. Each wing
-starts at an end knot $\hat z\in\{z_{-n_-},z_{n_+}\}$ and extends away
-from zero.
+starts at an end knot $\hat z$ and extends outward: the left wing from
+$\hat z=z_{-n_-}$ toward $-\infty$, the right wing from $\hat z=z_{n_+}$
+toward $+\infty$.
 
 \begin{lemma}[Wings]\label{lem:wing}
-Let $v:=f(\hat z)$ be the value and $m:=\operatorname{sgn}(\hat z)\,
-f'(\hat z)$ the outward slope of a wing at its end knot. The wing
-satisfies $w>0$, $g\ge0$ and its limit in (ii) if and only if $v>0$,
-$0\le a\,m<2$, $Q_0\ge0$, and
+Let $v:=f(\hat z)$ be the value of the shape at the end knot of a wing
+and $m$ its \emph{outward slope} there: $m:=-f'(\hat z)$ on the left wing
+and $m:=f'(\hat z)$ on the right wing. The wing satisfies $w>0$, $g\ge0$
+and its limit in (ii) if and only if $v>0$, $0\le a\,m<2$, $Q_0\ge0$, and
 either $Q_1\ge0$ or $Q_1^2\le4Q_2Q_0$, where $Q_0$, $Q_1$ and $Q_2$, the
 coefficients of the wing's quadratic given in \eqref{eq:wing}, are
-polynomials in $a$, $|\hat z|$, $v$ and $m$.
+polynomials in $a$, $\hat z$, $v$ and $m$.
 \end{lemma}
 
 \begin{proof}
-On the wing, $f=v+y$ with $y:=m|z-\hat z|$, so $f'^2=m^2$, $f''=0$ and
-$2f-zf'=U+y$ with $U:=2v-|\hat z|\,m$. Then \eqref{eq:Q} is the
-quadratic $Q=Q_2y^2+Q_1y+Q_0$, where
+On the wing, $f(z)=v+f'(\hat z)\,(z-\hat z)=v+y$ with
+$y:=m\,\lvert z-\hat z\rvert$, so $f'^2=m^2$, $f''=0$ and, as
+$(z-\hat z)\,f'(\hat z)=y$, $2f-zf'=U+y$ with
+$U:=2v-\hat z\,f'(\hat z)$, the value of $2f-zf'$ at the end knot. Then
+\eqref{eq:Q} is the quadratic $Q=Q_2y^2+Q_1y+Q_0$, where
 \begin{equation}\label{eq:wing}
   \begin{aligned}
     Q_2&=4-a^2m^2,\qquad Q_1=8U-(4+2a^2v)\,m^2,\\
@@ -401,8 +403,8 @@ tests:
   \item the \emph{observed slices} $w_i(k)=a_i^2f_i(k/a_i)$ at the quoted
     expiries $T_i$, $i=1,\dots,N$, parametrized as in
     \eqref{eq:slice} and~\eqref{eq:family} with shape vector $\bbeta_i$,
-    with outward wing slopes in $k$
-    $s_{\pm,i}:=a_i\operatorname{sgn}(\hat z)\,f_i'(\hat z)$;
+    with outward wing slopes in $k$ $s_{-,i}:=-a_if_i'(z_{-n_-})$ and
+    $s_{+,i}:=a_if_i'(z_{n_+})$, the products $a\,m$ of \cref{lem:wing};
   \item $S$ \emph{inserted slices} in each gap between them (four by
     default, none in a gap where they cannot be certified), at
     $T_{i,\ell}=(1-u_\ell)\,T_i+u_\ell\,T_{i+1}$ with
