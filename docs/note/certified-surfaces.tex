@@ -833,11 +833,14 @@ differences in truth error, resampled by market.
 The grid and the prior were chosen on the BTC development days and the
 synthetic markets, which are thus in-sample for those choices; the grid
 spacing and the scales were then set on both development sets. These
-choices were made on development data that also included the ETH options
-of the same days, and the repository's benchmark notes report both coins.
-The SPX test was scored once, with the final defaults. The BTC test had
-been scored before, with earlier versions of the method and the previous
-term scale, but no setting was chosen on it.
+choices, like that of the knots of CVI, were made on development data that
+also included the ETH options of the same days, and the repository's
+benchmark notes report both coins. The SPX test was scored once, with the
+final defaults. The BTC test had been scored before, with earlier versions
+of the method and the previous term scale, but no setting was chosen on
+it. CVI was scored once on each test as set up above; it had been scored
+before with the conventions of the implementation, whose knots on
+$z\in[-6,6]$ left the far SPX puts outside them.
 
 \begin{table}[t]
 \centering\small
@@ -1117,21 +1120,21 @@ between two check points, on 124 of the 126 SPX surfaces and on 50 of the
 73 flagged BTC ones; on the others, it lies beyond the end knot of the
 shorter expiry.
 
-No convexity check fails beyond the end knots, where more than half of the
-audit grid lies on the median surface. There, the variance of CVI is
-affine in $k$, like an LSCW wing, so \cref{lem:wing} applies. CVI imposes
-the condition $q_0\ge0$ at the end knot, linearized, and argues that the
-wing follows when the knots are far enough out. On the 17{,}466 wings of
-the two test sets, the slope is below 2 and $q_1\ge0$, so each wing
-satisfies \cref{lem:wing} if and only if $q_0\ge0$. This holds on every
-BTC wing, up to $10^{-11}$ in $g$. It fails on 169 SPX wings (1.2\%), all
-on the call side of surfaces whose passes had not converged, by at most
-$1.4\times10^{-4}$ in $g$: the density is negative just beyond the knot,
-with a mass of at most $3\times10^{-10}$, which the audit does not
-resolve. With at most 50 passes, every fit of the 21 SPX days converges
-and these defects vanish. Finitely many constrained points thus leave
-violations between them, small here; the wings, which have no such points,
-pass once the passes have converged.
+At the expiries, no convexity check fails beyond the end knots, where more
+than half of the audit grid lies on the median surface. There, the
+variance of CVI is affine in $k$, like an LSCW wing, so \cref{lem:wing}
+applies. CVI imposes the condition $q_0\ge0$ at the end knot, linearized,
+and argues that the wing follows when the knots are far enough out. On the
+17{,}466 wings of the two test sets, the slope is below 2 and $q_1\ge0$,
+so each wing satisfies \cref{lem:wing} if and only if $q_0\ge0$. This
+holds on every BTC wing, up to $10^{-11}$ in $g$. It fails on 169 SPX
+wings (1.2\%), all on the call side of surfaces whose passes had not
+converged, by at most $1.4\times10^{-4}$ in $g$: the density is negative
+just beyond the knot, with a mass of at most $3\times10^{-10}$, which the
+audit does not resolve. With at most 50 passes, every fit of the 21 SPX
+days converges and these defects vanish. Finitely many constrained points
+thus leave violations between them, small here; the wings, which have no
+such points, pass once the passes have converged.
 
 \section{Conclusion}
 
