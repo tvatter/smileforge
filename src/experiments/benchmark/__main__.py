@@ -11,7 +11,7 @@
         [--model NAME] [--out DIR]
 
 DATASET: synthetic, btc-dev, btc-test, crypto-dev, crypto-test, spx-dev,
-spx-dev3, spx-test. Snapshots are read from $SMILEFORGE_DATA (default: the
+spx-test. Snapshots are read from $SMILEFORGE_DATA (default: the
 repository's data/), results go to $SMILEFORGE_DATA/results/NAME (default
 DATASET-SPEC), the CVI diagnosis to results/cvi-diagnosis and the report
 to $SMILEFORGE_DATA/results/report. Thread
@@ -85,8 +85,6 @@ def keys(dataset):
   def rel(ps):
     return sorted(str(p.relative_to(ROOT)) for p in ps)
 
-  if dataset == "spx-dev3":  # every third development day, for comparators
-    return keys("spx-dev")[::3]
   if dataset in ("spx-dev", "spx-test"):
     return rel(p for p in spx_2025(snap) if (dataset == "spx-dev") == dev(p))
   coin, _, part = dataset.partition("-")
@@ -113,7 +111,6 @@ DATASETS = (
   "crypto-dev",
   "crypto-test",
   "spx-dev",
-  "spx-dev3",
   "spx-test",
 )
 
