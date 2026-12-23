@@ -321,3 +321,69 @@ class CVIBern(CVI):
 
 def cvi_bern_models():
   return [CVIBern()]
+
+
+def arm(f, name="CVI-bern"):
+  """The arm's own record over its fits: failures, certification before
+  and after the fallback repair, passes, convergence, rows, gaps without
+  inserted slices, and median fit / repair / certify times (ms)."""
+  import pandas as pd
+
+  from .report import status
+
+  g = f[f.model == name]
+  st = pd.DataFrame(list(status(g)), index=g.index)
+  ok = g.ok.astype(bool)
+  first = st.certified.eq(True)
+  fell = st.certified.eq(False)
+  solved = st.solver_status.isin(["Solved", "AlmostSolved"])
+  out = dict(
+    fits=len(g),
+    failed=int((~ok).sum()),
+    solver_failed=int((~solved).sum()),
+    certified_first=int(first.sum()),
+    repaired=int((fell & ok).sum()),
+    repair_failed=int((fell & ~ok).sum()),
+    passes_median=float(st.passes.median()),
+    converged=int(st.converged.eq(True).sum()),
+    gaps_without_slices=int(st.refine_rejected.fillna(0).sum()),
+  )
+  if "check" in st:
+    for c, n in st.check.dropna().value_counts().items():
+      out[f"first_check_{c}"] = int(n)
+  for c in ("f_ms", "r_ms", "c_ms", "qp_ms"):
+    out[f"{c}_median"] = float(st[c].median())
+  out["fit_ms_median"] = float(g.fit_ms.median())
+  return out
+
+
+def summary(results, datasets, dest, name="CVI-bern"):
+  """Paired differences of every model against CVI (report.paired with
+  base CVI: same pairing, bootstrap and seed as against smileforge), and
+  the arm's own record (arm), per data set: CSVs and CVI_BERN.md in dest."""
+  from pathlib import Path
+
+  import pandas as pd
+
+  from . import report
+
+  dest = Path(dest)
+  dest.mkdir(parents=True, exist_ok=True)
+  md = [f"# {name}: against CVI, and its own record\n", RULE, ""]
+  rows = {}
+  for ds in datasets:
+    t, f = report.load(results, ds)
+    if "CVI" in set(t.model.astype(str)):
+      pair = report.paired(t, base="CVI")
+      pair.to_csv(dest / f"{ds}_paired_vs_cvi.csv", index=False)
+      md += [
+        f"## {ds}: model minus CVI, on the quotes both price\n",
+        report.fmt(pair.set_index(["model", "stratum", "level"]).reset_index()),
+        "",
+      ]
+    rows[ds] = arm(f, name)
+  tab = pd.DataFrame.from_dict(rows, orient="index")
+  tab.to_csv(dest / "cvi_bern_record.csv")
+  md += [f"## {name}: record\n", report.fmt(tab.T), ""]
+  (dest / "CVI_BERN.md").write_text("\n".join(md))
+  return tab
