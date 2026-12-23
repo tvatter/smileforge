@@ -19,7 +19,7 @@ With $x=K/F_T$, define the normalized call $c(T,x)=C(K,T)/(D_TF_T)$. Two familie
     - $c\to0$ as $x\to\infty$.
 2. **Maturity direction:** $c(T,x)$ is nondecreasing in $T$ at fixed $x$.
 
-Write $w(k)=T\sigma(k)^2$ with $k=\log x$. Then (GJ Lemma 2.2 and Section 2):
+Write $w(k)=T\sigma(k)^2$ with $k=\log x$, and $d_{1,2}(k)=-k/\sqrt{w}\pm\sqrt{w}/2$. Then (GJ Lemma 2.2 and Section 2; for the mass at zero, Fukasawa, [Normalization for implied volatility](https://arxiv.org/abs/1008.5055), Proposition 2.5):
 
 - A slice with $w>0$ of class $C^2$ satisfies the strike conditions, with no mass at zero, if and only if
     - $g(k)\ge0$,
@@ -81,7 +81,7 @@ $Q_0$ is $Q$ at the end knot seen from the wing. Seen from the end cell, $Q(\hat
 
 **Between expiries.** For $T_i<t<T_{i+1}$ the surface uses
 $$c(t,x)=(1-\alpha)\,c(T_i,x)+\alpha\,c(T_{i+1},x).$$
-The weight $\alpha(t)$ does not depend on the strike. GJ Lemma 5.1 (§5.3) takes $\alpha$ linear in $\sqrt{\theta(t)}$ for a monotone interpolation $\theta(t)$ of ATM total variance, which makes the ATM price only nearly consistent with $\theta(t)$. Here $\alpha(t)$ is the share of the way from $\operatorname{erf}(\sqrt{a_i^2/8})$ to $\operatorname{erf}(\sqrt{a_{i+1}^2/8})$ covered by $\operatorname{erf}(\sqrt{\theta(t)/8})$, the Black ATM price at the total variance $\theta(t)$ interpolated linearly in $t$ between $a_i^2$ and $a_{i+1}^2$. If $a_{i+1}\le a_i$, the weight falls back to linear in time. Any weight that increases from 0 to 1 would keep the guarantee. In a family with $f(0)=1$ (`Natural`), $a^2$ is the ATM total variance, and this weight keeps it exactly linear in time; in another family the levels only set the weight. Since $\operatorname{erf}(\sqrt{\theta/8})\approx\sqrt{\theta/(2\pi)}$ for small $\theta$, GJ's weight is its short-maturity limit. A weight linear in $t$ would bias interpolated ATM vols low, because the ATM call grows like $\sqrt{t}$.
+The weight $\alpha(t)$ does not depend on the strike. GJ Lemma 5.1 (§5.3) takes $\alpha$ linear in $\sqrt{\theta(t)}$ for a monotone interpolation $\theta(t)$ of ATM total variance, which makes the ATM price only nearly consistent with $\theta(t)$. Here $\alpha(t)$ is the share of the way from $\operatorname{erf}(\sqrt{a_i^2/8})$ to $\operatorname{erf}(\sqrt{a_{i+1}^2/8})$ covered by $\operatorname{erf}(\sqrt{\theta(t)/8})$, the Black ATM price at the total variance $\theta(t)$ interpolated linearly in $t$ between $a_i^2$ and $a_{i+1}^2$. If $a_{i+1}\le a_i$, or if the two ATM prices are equal in binary64, the weight falls back to linear in time. Any weight that increases from 0 to 1 would keep the guarantee. In a family with $f(0)=1$ (`Natural`), $a^2$ is the ATM total variance, and this weight keeps it exactly linear in time; in another family the levels only set the weight. Since $\operatorname{erf}(\sqrt{\theta/8})\approx\sqrt{\theta/(2\pi)}$ for small $\theta$, GJ's weight is its short-maturity limit. A weight linear in $t$ would bias interpolated ATM vols low, because the ATM call grows like $\sqrt{t}$.
 
 - A convex combination keeps every strike condition.
 - Obligation 4 gives $c(T_i,\cdot)\le c(T_{i+1},\cdot)$, so $c$ is nondecreasing in $t$.
@@ -90,7 +90,7 @@ This is the interpolation argument of GJ Lemma 5.1. `Surface.iv` inverts the ble
 
 **Refinement.** `refine`, which `fit` calls by default, adds no obligation either: it builds a new `Surface` whose inserted slices are ordinary slices of the same family, so the constructor certifies them and their adjacent pairs like any fitted expiry, and the blend above then applies across the shorter sub-gaps. Inserted slices that fail are repaired in floating point and certified again; the repair, as for fitted slices, decides nothing.
 
-**Before the first expiry.** For $0<t<T_1$ the surface uses $w(t,k)=\lambda w_1(k)$ with $\lambda=t/T_1$.
+**Before the first expiry.** For $0<t<T_1$ the surface uses $w(k,t)=\lambda w_1(k)$ with $\lambda=t/T_1$.
 
 - *Calendar.* At fixed $k$, $w$ increases with $t$, and $c\to(1-x)^+$ as $t\to0$.
 - *Butterfly.* Under $w\mapsto\lambda w$:
@@ -117,7 +117,8 @@ The numerical proposal in `repair.py` uses linearized cuts and a more conservati
 
 ## Outside the scope
 
-- **Floating-point evaluation.** `Basis.at`, the evaluation of `Natural`, agrees with the rational spline to about $10^{-13}$ relative (`tests/test_certificate.py`); `Clamped.at` evaluates SciPy's `BSpline`, which its exact coefficients match to about $10^{-12}$ (`tests/test_bspline.py`). For a family of your own, the certificate proves the spline that `exact()` describes: that `at()` evaluates the same spline is yours to test.
+- **The spline that is evaluated.** The certificate proves the spline that `family.exact()` describes, while `Surface`, `repair` and `refine` evaluate `family.at()`. Nothing in the certificate ties the two: the family check reads `exact()` alone. That the float evaluation of a family is the spline of its exact coefficients is therefore the family's responsibility. The two built-in families are consistent: `at()` matches the exact spline to about $2\times10^{-14}$, wings included, and `exact()` matches an independent rational construction of the same basis. The tests hold `Basis.at`, the evaluation of `Natural`, to $10^{-13}$ relative against the rational spline (`tests/test_certificate.py`), and both `Clamped.at` and `Clamped.exact()` to $10^{-12}$ against SciPy's `BSpline` (`tests/test_bspline.py`). For a family of your own, that `at()` evaluates the spline that `exact()` describes is yours to test.
+- **Floating-point evaluation.** Even for a consistent family, `Surface` evaluates the certified spline, the Black prices and the blend weight in binary64: its values carry rounding errors, which the proof does not bound.
 - **IV inversion.** The IV accessor is only round-trip tested. Use `Surface.otm` for out-of-the-money prices: computing call minus intrinsic in the money loses relative precision.
 - **Range and assumptions.** The proof does not cover maturities past the last expiry, discrete dividends, stochastic rates, or executable spreads.
 - **Rounding.** Parameters rounded during serialization must be certified again.

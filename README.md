@@ -88,7 +88,7 @@ Each observation enters the loss on its own.
 - `Clamped(knots)` is the clamped cubic B-spline basis that CVI uses, with each end knot repeated four times and $\varphi_0=0$, on at least four increasing knots. A CVI slice, the implied variance $\sigma^2$ as a B-spline in $z=k/(\sigma^\ast\sqrt{T})$, is the row with level $\sigma^\ast\sqrt{T}$ and CVI's weights divided by $\sigma^{\ast2}$.
 - `certify(family, rows)`, `Surface(times, rows, family)` and `refine(surface, slices)` accept either, as does `smileforge.repair.repair(family, rows, metric)`, on rows `[log level, beta]`. `s.family` is the family of a surface. `fit`, `project` and `s.grid` are for `Natural` only.
 - `fixed_level=True`, in `refine` and `repair`, is for a model whose level is data and not a parameter, such as CVI's $\sigma^\ast\sqrt{T}$: a repair then holds the levels and moves the shapes only.
-- Any object with the interface of `smileforge.Family` is a family. The certificate first checks that its exact coefficients describe a $C^1$ spline, and rejects it otherwise.
+- Any object with the interface of `smileforge.Family` is a family. The certificate first checks that its exact coefficients describe a $C^1$ spline, and rejects it otherwise. It proves the spline of `family.exact()`, while `Surface` evaluates `family.at()`, and nothing checks that the two agree: that is the family's responsibility ([docs/certificate.md](docs/certificate.md), Outside the scope). `Natural` and `Clamped` are consistent.
 
 ```python
 import numpy as np
