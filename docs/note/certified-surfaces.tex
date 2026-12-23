@@ -72,7 +72,8 @@ volatility interpolation (CVI) of \citet{deschatres2026convex} imposes a
 linearized butterfly condition and the calendar condition at finitely many
 strikes. It enforces nothing between those strikes and, beyond the
 outermost, only conditions on the wing slopes. Violations survive: on the
-CVI surfaces that we audit, small ones between the checked strikes.
+CVI surfaces that we audit, small ones, mostly between the checked strikes
+and around the end knots.
 
 Yet for slices of the form that CVI uses, the conditions need not be
 sampled. In a \emph{spline slice}, the total variance at one expiry is
@@ -1083,19 +1084,40 @@ price of the guarantee.
 % certificate_cost.csv, column ms_per_slice.
 Certifying a published surface once costs 0.50 to 0.75\,ms per slice.
 
-\paragraph{Audit} Arbitrage is also checked from outside, independently of
-each fit's own constraints: on the fit to all the quotes of each
-snapshot, normalized calls at 801 log-strikes across $\pm6$ ATM standard
-deviations of the longest expiry, capped at $\lvert k\rvert\le2.5$, at
-every expiry and every midpoint between expiries, are tested for bounds,
-slopes in $[-1,0]$, convexity (no negative mass between neighboring
-strikes) and calendar order at fixed $K/F$, with an absolute tolerance of
-$10^{-10}$. Unlike the certificate, which rejects a violation of any
-size, the audit measures them down to its tolerance.
-% *_audit.csv: rows CVI-r64, smileforge and CVI+layer, column flagged.
-It flags CVI as fitted on 93 of the 184 BTC surfaces, on all 126 SPX ones
-and on 12 of the 60 synthetic ones, in convexity or calendar order, and no
-surface with the operations, of LSCW or of CVI.
+\paragraph{Audit} Arbitrage is also checked from outside: on the fits to
+all the quotes, normalized calls at 801 log-strikes across $\pm6$ ATM
+standard deviations of the longest expiry, capped at
+$\lvert k\rvert\le2.5$, at every expiry and midpoint between expiries, are
+tested for bounds, slopes in $[-1,0]$, convexity and calendar order at
+fixed $K/F$, to $10^{-10}$.
+% *_audit.csv: rows smileforge and CVI+layer, column flagged; for CVI,
+% cvi_diagnosis.csv, row flagged.
+CVI as fitted is flagged on 93 of the 184 BTC surfaces, all 126 SPX ones
+and 12 of the 60 synthetic ones; no surface with the operations is.
+% cvi_diagnosis.csv, column spx-test: conv_bf_worst, conv_ticks_worst,
+% conv_dK, cal_ticks_median_surface_worst, cal_price_worst,
+% cal_ticks_worst, cal_over_half_worst; column btc-test: conv_ticks_worst,
+% cal_ticks_worst; every column: conv_runs_over_cost, cal_runs_over_cost.
+In premium, the worst SPX butterfly is worth a tenth of a tick, on strikes
+34 points apart, and the worst calendar inversion of an SPX surface 0.23
+tick at the median and 1.1 points at most, 11 ticks and about twice the
+half-spread of the nearest quote; on BTC, all are below a tenth of a tick.
+The violations are real but too small to trade: none exceeds the
+half-spreads of the quotes nearest to its legs, added up.
+% cvi_diagnosis.csv: cal_points_max_w, cal_runs_beyond_knots; column
+% spx-test: conv_runs_edge_segment / conv_runs.
+Calendar order holds at every constrained strike and fails between them or
+beyond the end knots; two thirds of the SPX butterflies lie beyond the
+outermost constrained strikes.
+% cvi_diagnosis.csv, columns *-CVI-fine, row flagged.
+A finer design, with 50 strikes and up to five passes, shrinks most
+violations but removes few: 90, 126 and 12 surfaces remain flagged.
+% cvi_diagnosis.csv: cert_rejected, cert_rejected_not_flagged,
+% cert_not_flagged_narrow_or_outside, cert_not_flagged_tolerance.
+The certificate rejects every surface that the audit flags, 19 more on
+BTC, whose violations are narrower than the spacing of the audit's strikes
+or outside their range, and 24 more synthetic ones, which fail only within
+the tolerance of the solver and are not genuine violations.
 
 \section{Conclusion}
 
