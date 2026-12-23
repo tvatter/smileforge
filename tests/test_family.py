@@ -251,3 +251,45 @@ def test_clamped_without_zero_knot_repairs_calendar():
   assert y[1, 0] == x[1, 0]
   y[:, 0] = np.exp(y[:, 0])
   assert certify(family, y)
+
+
+def test_cuts_can_return_every_row_with_its_obligation():
+  from smileforge.repair import PAD, _cuts
+
+  family, one = clamped(
+    (-3.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0),
+    lambda z: 1 + 0.05 * z * z,
+  )
+  x = np.array([[np.log(0.2), *one], [np.log(0.3), *one]])
+  assert _cuts(family, x, PAD) is None  # nothing violated
+  A, h, names = _cuts(family, x, PAD, every=True)
+  n, cells = len(x), len(family.knots) - 1
+  count = dict(zip(*np.unique(names, return_counts=True), strict=True))
+  assert {k: count[k] for k in ("pos", "q", "m", "lee", "tail", "slope")} == {
+    "pos": 4 * n * cells,
+    "q": 11 * n * cells,
+    "m": 2 * n,
+    "lee": 2 * n,
+    "tail": 2 * n,
+    "slope": 2 * (n - 1),
+  }
+  assert A.shape == (len(h), x.size)
+  assert (4 * PAD - h >= PAD).all()
+  # With the levels held, these rows are linear in the shape: the gap
+  # after a step is the gap plus the row times the step.
+  step = np.zeros_like(x)
+  step[:, 1:] = 0.01 * np.sin(np.arange(step[:, 1:].size)).reshape(n, -1)
+  _, g, again = _cuts(family, x + step, PAD, every=True)
+  assert np.array_equal(names, again)
+  linear = np.isin(names, ("pos", "m", "lee", "slope", "cal"))
+  np.testing.assert_allclose(
+    (4 * PAD - g)[linear], (4 * PAD - h + A @ step.ravel())[linear], atol=1e-12
+  )
+  # A violated slice: the usual rows are among them, with the same right-hand
+  # side.
+  y = x.copy()
+  y[1, 1:] *= 0.5
+  A1, h1 = _cuts(family, y, PAD)
+  B1, g1, _ = _cuts(family, y, PAD, every=True)
+  pair = {(r.tobytes(), v) for r, v in zip(B1, g1, strict=True)}
+  assert all((r.tobytes(), v) in pair for r, v in zip(A1, h1, strict=True))

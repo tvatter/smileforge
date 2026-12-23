@@ -14,6 +14,9 @@ from .family import family_of
 # Step budget of repair: projections that need more are left to the caller
 # (fit rejects, refine keeps the plain blend if the certificate fails).
 STEPS = 10
+# Margin of the float constraints: a row is violated when its gap is below
+# PAD, and a projection aims at a gap of 4 PAD.
+PAD = 2e-7
 
 
 @lru_cache(maxsize=32)
@@ -41,21 +44,27 @@ def _system(family):
   )
 
 
-def _cuts(family, x, pad, history=None):
+def _cuts(family, x, pad, history=None, every=False):
   """Rows of linearized inequalities in (log a, beta), for slices of the
   spline family (or knot grid, for the natural spline).
 
-  Include local cuts and their active history."""
+  Include local cuts and their active history. A row reads
+  A @ step >= 4 * pad - gap, the gap linearized at x. With every, the rows
+  of every obligation, violated or not, in a fixed order, and a third
+  array naming each row's obligation (for a program that imposes them
+  all)."""
   family = family_of(family)
   c = family.constant
   knots, V, M, C, z, T, H, J, K = _system(family)
   n, dim = x.shape
   a, b = np.exp(x[:, 0]), x[:, 1:]
-  rows, rhs = [], []
+  rows, rhs, keys = [], [], []
   use = {}
 
   def active(key, bad):
     use[key] = bad
+    if every:
+      return np.nonzero(np.ones_like(bad))
     if history is None:
       return np.where(bad)
     if key in history:
@@ -72,6 +81,7 @@ def _cuts(family, x, pad, history=None):
     A[np.arange(len(i))[:, None], dim * i[:, None] + np.arange(width)] = grad
     rows.append(A)
     rhs.append(4 * pad - gap)
+    keys.append(np.full(len(i), next(reversed(use))))  # the last active
 
   # Positive f on every cell, positive outward slopes and a*m < 2.
   pos = c + np.einsum("jti,ni->njt", C, b)
@@ -177,6 +187,8 @@ def _cuts(family, x, pad, history=None):
       move += d[i, m0, None] * (dk[i, m1] - dk[i, m0]) / 3
       G[:, [0, dim]] += move
       add(i, G / norm[i, None], vals[i, j] / norm[i], True)
+  if every:
+    return np.vstack(rows), np.concatenate(rhs), np.concatenate(keys)
   if not rows or not any(m.any() for m in use.values()):
     return None
   return np.vstack(rows), np.concatenate(rhs)
@@ -223,7 +235,7 @@ def repair(family, raw, metric, fixed=None, fixed_level=None):
       metric[level, 0, 1:] = 0
       metric[level, 1:, 0] = 0
     free = mask.ravel()
-  pad = 2e-7
+  pad = PAD
   transform = None
   history = {}
   for it in range(STEPS):
