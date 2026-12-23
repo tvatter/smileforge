@@ -18,8 +18,11 @@ from operator import mul
 
 class Rejected(ValueError):
   """A proof obligation failed. Attributes locate it: check names the
-  obligation, slice the expiry (or the later one of a pair) and k a witness
-  log-forward strike when one is known."""
+  obligation, slice the expiry (or the later one of a pair) and k a
+  log-forward strike when one is known: a witness of a Violation, or the
+  middle of the subinterval an Inconclusive test left unresolved. For a wing
+  failure, k is instead the end knot that the invalid wing starts from,
+  and for unordered tail slopes -inf or inf, the side."""
 
   def __init__(self, message, check="input", slice=None, k=None):
     super().__init__(message)
@@ -27,7 +30,8 @@ class Rejected(ValueError):
 
 
 class Violation(Rejected):
-  """The exact spline violates the obligation at the reported point."""
+  """The exact spline violates the obligation: at the reported point, or
+  for a wing, somewhere beyond the reported end knot."""
 
 
 class Inconclusive(Rejected):

@@ -1,6 +1,8 @@
 """Audit tests: outcome classes, short end, float vs rational, round trips,
 priors."""
 
+import copy
+import pickle
 from fractions import Fraction as F
 
 import numpy as np
@@ -131,6 +133,38 @@ def test_surface_refuses_both():
   for rows in (replay("a"), replay("d")):
     with pytest.raises(Rejected):
       Surface(range(1, len(rows) + 1), rows, FIXTURE_GRID)
+
+
+def test_copies_are_certified_again(monkeypatch):
+  good = replay()
+  s = Surface(range(1, len(good) + 1), good, FIXTURE_GRID)
+  for twin in (pickle.loads(pickle.dumps(s)), copy.copy(s), copy.deepcopy(s)):
+    assert twin == s
+  # A pickle that carries rejected rows, by its constructor arguments or
+  # by its state, never yields a Surface.
+  bad = tuple(map(tuple, replay("a")))
+  times = tuple(range(1, len(bad) + 1))
+
+  class Forged:
+    def __reduce__(self):
+      return Surface, (times, bad, FIXTURE_GRID)
+
+  with pytest.raises(Rejected):
+    pickle.loads(pickle.dumps(Forged()))
+  blank = object.__new__(Surface)
+  with pytest.raises(Rejected):
+    blank.__setstate__((times, bad, FIXTURE_GRID))
+  calls = []
+  real = Surface.__init__
+
+  def spy(self, *a):
+    calls.append(1)
+    real(self, *a)
+
+  monkeypatch.setattr(Surface, "__init__", spy)
+  pickle.loads(pickle.dumps(s))
+  copy.copy(s)
+  assert len(calls) == 2
 
 
 # Short end

@@ -269,3 +269,59 @@ def test_cvi_follows_the_paper():
   v = f.iv(f.pillars[j], zs * scale) ** 2  # linear in z beyond the knots
   assert abs(v[2] - 2 * v[1] + v[0]) < 1e-12
   assert v[2] >= v[0]
+
+
+def test_timing_runs_once(tmp_path):
+  from experiments.benchmark import timing
+
+  res = timing.main(tmp_path, reps=1, keys=[("syn/skew/sparse/0", "reps")])
+  assert sorted(r["model"] for r in res["fits"]) == [
+    "CVI",
+    "SSVI",
+    "smileforge",
+  ]
+  assert all(r["ok"] for r in res["fits"])
+  (sf,) = [r for r in res["fits"] if r["model"] == "smileforge"]
+  # The fitted surface and the published one at least, inside the fit.
+  assert sf["certify_calls"] >= 2
+  assert sf["repair_calls"] >= 1
+  parts = ("fit_ms", "slices_ms", "repair_ms", "certify_ms")
+  assert all(sf[c] > 0 for c in parts)
+  np.testing.assert_allclose(sum(sf[c] for c in parts), sf["ms"])
+  (cert,) = res["certify"]
+  # The published surface, with its inserted slices, is certified.
+  assert cert["slices"] == cert["expiries"] + 4 * (cert["expiries"] - 1)
+  assert (tmp_path / "timing.json").exists()
+
+
+def test_report_tables(tmp_path):
+  from experiments.benchmark import report, timing
+  from experiments.benchmark.__main__ import load
+  from experiments.benchmark.run import run_many
+
+  out = tmp_path / "synthetic-test"
+  for _, n, err in run_many(
+    load, ["syn/skew/sparse/0"], out, "smileforge,SSVI", workers=1
+  ):
+    assert n
+    assert err is None
+  timing.main(tmp_path, reps=2, keys=[("syn/skew/sparse/0", "reps")])
+  report.main(tmp_path, ["synthetic"], tmp_path / "report")
+  med = pd.read_csv(tmp_path / "report" / "timing.csv", index_col=0)
+  assert med.loc["synthetic", "smileforge"] > 0
+  for c in ("f", "repair", "certify"):
+    assert med.loc["synthetic", f"smileforge_{c}_ms"] > 0
+  acc = pd.read_csv(tmp_path / "report" / "synthetic_accuracy.csv", index_col=0)
+  assert list(acc.index) == ["smileforge", "SSVI"]
+  pair = pd.read_csv(tmp_path / "report" / "synthetic_paired.csv")
+  t = pd.concat(pd.read_parquet(p) for p in out.glob("*.targets.parquet"))
+  t = t[t.split != "full"]
+  err = (1e4 * (t.pred_iv - t.true_iv)) ** 2
+  r = np.sqrt(err.groupby(t.model).mean())
+  np.testing.assert_allclose(acc.loc["SSVI", "all"], r["SSVI"], rtol=1e-12)
+  # One market: its paired difference is the difference of the two RMSEs.
+  row = pair[(pair.model == "SSVI") & (pair.stratum == "all")].iloc[0]
+  np.testing.assert_allclose(row["diff"], r["SSVI"] - r["smileforge"])
+  aud = pd.read_csv(tmp_path / "report" / "synthetic_audit.csv", index_col=0)
+  assert aud.loc["smileforge", "failed"] == 0
+  assert aud.loc["smileforge", "flagged"] == 0

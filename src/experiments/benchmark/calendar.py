@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 from .audit import audit
-from .models import CVI, Smileforge, cvi_repo
+from .models import CVI, Smileforge, cvi_repo, plain
 from .prep import build_market, prepare
 from .synthetic import market
 
@@ -84,9 +84,7 @@ def run(seeds=range(10), mu=0.3, kind="event", b=0.15):
             worst_crossing=worst,
             audit_calendar=a["calendar"]["count"],
             audit_calendar_worst=a["calendar"]["worst"],
-            status=str({k: v for k, v in f.status.items() if k != "surface"})[
-              :80
-            ],
+            status=str(plain(f.status))[:80],
           )
         )
   return pd.DataFrame(rows)

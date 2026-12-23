@@ -98,7 +98,7 @@ class Surface:
   """Only certified parameter tuples can construct an instance.
 
   Normalized prices are in units of discounted forward. Supported terms
-  start at zero and end at the final knot. No extrapolation after that.
+  start at zero and end at the final expiry. No extrapolation after that.
   """
 
   times: tuple[float, ...]
@@ -128,6 +128,17 @@ class Surface:
     object.__setattr__(self, "grid", grid)
     object.__setattr__(self, "times", times)
     object.__setattr__(self, "parameters", p)
+
+  # Pickling and copying rebuild through the constructor, so a copy is
+  # certified again; a state applied to an instance is certified first.
+  def __reduce__(self):
+    return type(self), (self.times, self.parameters, self.grid)
+
+  def __getstate__(self):
+    return self.times, self.parameters, self.grid
+
+  def __setstate__(self, state):
+    Surface.__init__(self, *state)
 
   def _at(self, i, k):
     a, *b = self.parameters[i]

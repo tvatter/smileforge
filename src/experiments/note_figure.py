@@ -55,13 +55,13 @@ def earnings_iv(T, k, jump=0.08):
 
 
 def inside(surface, prep):
-  """Share of quotes whose fitted IV lies within the bid-ask IVs."""
+  """Whether each quote's fitted IV lies within its bid-ask IVs."""
   t = prep.t
   iv = np.empty(len(t))
   for e in np.unique(t.e):
     m = (t.e == e).to_numpy()
     iv[m] = surface.iv(prep.T[e], t.k.to_numpy()[m])
-  return float(np.mean((iv >= t.iv_bid) & (iv <= t.iv_ask)))
+  return np.asarray((iv >= t.iv_bid) & (iv <= t.iv_ask))
 
 
 def earnings(days=3, strikes=61, tick=1e-5, spread=0.004, seed=0):
@@ -129,11 +129,14 @@ def surface(path, days=None, per_slice=40, xlim=None):
     slices.append(
       dict(T=prep.T[e], q=q, k=k, fit=s.iv(prep.T[e], k)),
     )
+  ins = inside(s, prep)
   return dict(
     slices=slices,
-    inside=inside(s, prep),
+    inside=float(ins.mean()),
+    outside=int((~ins).sum()),
     expiries=len(prep.T),
     quotes=len(t),
+    z=(s.grid[0], s.grid[-1]),
   )
 
 
@@ -246,7 +249,8 @@ def main(argv=None):
   for p in (spx, btc):
     print(
       f"{p['title']}: {p['expiries']} expiries, {p['quotes']} quotes,"
-      f" {100 * p['inside']:.0f}% inside the spread"
+      f" {100 * p['inside']:.0f}% inside the spread ({p['outside']} outside);"
+      f" grid z from {p['z'][0]:g} to {p['z'][1]:g}"
     )
   draw(panels, out, variance)
   print(out)
