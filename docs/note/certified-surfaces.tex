@@ -287,14 +287,15 @@ $w(k,T)$ is nondecreasing in $T$ at every $k$ (Gatheral and Jacquier 2014,
 Lemma~2.1).
 
 Our surface is built from finitely many slices, fitted and inserted,
-$w_i(k)=a_i^2f_i(k/a_i)$ at times $T_1<T_2<\cdots$, all on one grid, with normalized calls $c_i$ and
+$w_i(k)=a_i^2f_i(k/a_i)$ at times $T_1<T_2<\cdots$, all on one grid, with
 outward wing slopes in $k$, $s_{\pm,i}:=a_im$, with $m$ as in
 Lemma~\ref{lem:wing} on the right ($+$) and left ($-$) wings of $f_i$.
 Before the first slice, the surface scales it; between consecutive slices,
 it blends their calls at fixed $x$:
 \begin{align}
   w(k,t)&=\lambda\,w_1(k),\qquad\lambda=t/T_1,\label{eq:short}\\
-  c(t,x)&=(1-\alpha_i(t))\,c_i(x)+\alpha_i(t)\,c_{i+1}(x),\label{eq:blend}
+  c(t,x)&=(1-\alpha_i(t))\,c(T_i,x)+\alpha_i(t)\,c(T_{i+1},x),
+    \label{eq:blend}
 \end{align}
 for $0<t\le T_1$ and $T_i\le t\le T_{i+1}$ respectively. Its components
 are:
