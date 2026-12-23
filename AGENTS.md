@@ -59,8 +59,10 @@ Add or change a dependency with `uv add` (with `--group` for a group) so that
   constraints and diagnostics. The one exception is CVI: its pinned
   implementation is not its author's, so the adapter follows the paper
   where the two differ (knots spanning the quotes, calendar order at fixed
-  K/F, linear extrapolation beyond the edge knots, a failed last solve
-  counted as a failure). Snapshots are never overwritten, and
+  K/F, linear extrapolation beyond the edge knots, 20 points per
+  discretized constraint, two passes, a failed last solve counted as a
+  failure), and solves the implementation's problem compiled once, without
+  its cvxpy overhead (`cvi_fast.py`). Snapshots are never overwritten, and
   `data/manifest.csv` records each one with its SHA-256.
 - **Generated results stay out of git**, except the figures the note uses
   (`docs/figures/note-*.pdf`).

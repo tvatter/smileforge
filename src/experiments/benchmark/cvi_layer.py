@@ -8,8 +8,9 @@ the family smileforge.Clamped on CVI's knots with parameters CVI's B-spline
 weights divided by sigma*^2. So CVI's fit can go through the steps that
 follow LSCW's fit, unchanged:
 
-1. CVI's fit as in models.CVI (paper knots, lambda 0.05, max_iter 5, the
-   pinned solver), on its knots rounded to the dyadic grid 1/64 (`dyadic`):
+1. CVI's fit as in models.CVI (paper knots, lambda 0.05, 20 points per
+   discretized constraint, two passes, the problem of the pinned solver
+   compiled once), on its knots rounded to the dyadic grid 1/64 (`dyadic`):
    the certificate's integers grow with the knots' denominators, about
    1,800 bits on raw asinh knots and about 90 on these;
 2. repair in the metric of CVI's own objective (`metric`), each slice's
@@ -27,7 +28,6 @@ run and no rule selects among variants.
 """
 
 import time
-from typing import Any
 
 import numpy as np
 
@@ -154,37 +154,20 @@ class CVILayer(CVIr64):
 
   def _fit(self, prep):
     from cvi.basis import CVIBasis
-    from cvi.solver import CVISolver
-    from cvi.types import CVIConfig
 
     import smileforge
     import smileforge.repair as rp
 
-    knots = self.knots_for(prep)
-    sl = sorted(self.slices(prep, knots), key=lambda s: s.T)
-    cfg = CVIConfig(
-      knots=knots, lambda_reg=self.lambda_reg, max_iter=self.max_iter
-    )
-    r = CVISolver().calibrate(sl, cfg)
-    status: dict[str, Any] = dict(
-      solver_status=r.solver_status,
-      converged=r.converged,
-      iterations=r.iterations,
-      objective=r.objective_value,
-      butterfly_violations=int(sum(r.butterfly_violations.values())),
-      knots=len(knots),
-      z_range=(float(knots[0]), float(knots[-1])),
-    )
-    solved = r.solver_status in ("optimal", "optimal_inaccurate")
-    if not solved or not r.weights or len(r.weights) != len(sl):
+    knots, sl, weights, status = self.calibrate(prep)
+    if weights is None:
       return Fitted(self.name, False, np.array([]), status=status), None
     family = Clamped(knots)
     p = np.array([s.T for s in sl])
     sig = np.array([s.sigma_star for s in sl])
     a = sig * np.sqrt(p)
-    theta = np.array([r.weights[s.T] / s.sigma_star**2 for s in sl])
+    theta = np.array([weights[s.T] / s.sigma_star**2 for s in sl])
     raw = family, np.c_[a, theta]
-    H = metric(CVIBasis(knots), sl, r.weights, self.lambda_reg)
+    H = metric(CVIBasis(knots), sl, weights, self.lambda_reg)
     try:
       with np.errstate(over="raise", invalid="raise", divide="raise"):
         y, status["repairs"] = rp.repair(
