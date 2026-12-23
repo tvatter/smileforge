@@ -412,27 +412,61 @@ def test_wing_lemma_matches_the_density_on_the_wing():
   assert wing_fail(1.0, 2.0, 0.5, 2.0) == "lee"
 
 
+def test_butterflies_against_every_triple_of_strikes():
+  from itertools import combinations, pairwise
+
+  from experiments.benchmark.diagnose import butterflies, worst_ratio
+
+  rng = np.random.default_rng(0)
+  k = np.linspace(-0.4, 0.4, 25)
+  x = np.exp(k)
+  smooth = np.array([black.call(q, 0.04) for q in k])
+  assert butterflies(k, smooth, x, x, 1e-10) == ([], 0.0)
+  for _ in range(5):
+    y = smooth + 2e-3 * rng.random(25)  # calls that are not convex
+    half, tick = 1e-3 * (1 + rng.random(25)), 1e-3 * (1 + rng.random(25))
+    best = ratio = 0.0
+    for l, q, r in combinations(range(25), 3):
+      lam = (x[r] - x[q]) / (x[r] - x[l])
+      gap = y[q] - lam * y[l] - (1 - lam) * y[r]
+      cost = lam * half[l] + half[q] + (1 - lam) * half[r]
+      best, ratio = max(best, gap), max(ratio, gap / cost)
+    b, top = butterflies(k, y, half, tick, 1e-10)
+    assert max(q["price"] for q in b) == pytest.approx(best, rel=1e-12)
+    assert top == pytest.approx(ratio, rel=1e-12)
+    assert top == worst_ratio(x, y, half)
+    # Each one is at its recorded strikes, which no other one straddles.
+    ends = [(q["k"][0], q["k"][2]) for q in b]
+    assert all(r <= l for (_, r), (l, _) in pairwise(ends))
+    for q in b:
+      l, m, r = np.searchsorted(k, q["k"])
+      assert l < m < r
+      lam = (x[r] - x[m]) / (x[r] - x[l])
+      gap = y[m] - lam * y[l] - (1 - lam) * y[r]
+      cost = lam * half[l] + half[m] + (1 - lam) * half[r]
+      assert q["price"] == pytest.approx(gap, rel=1e-12)
+      assert q["ticks"] == pytest.approx(gap / tick[m], rel=1e-12)
+      assert q["over_cost"] == pytest.approx(gap / cost, rel=1e-12)
+
+
 def test_cvi_diagnosis_on_one_market(tmp_path):
   import copy
-  import json
 
   from experiments.benchmark.diagnose import SOLVER_TOL, surface, table
 
   r = surface("syn/smooth/outliers/0")
   assert r["ok"]
   assert r["converged"]
-  # Every convexity violation is at an expiry or at a midpoint.
-  assert r["conv_n"] + r["conv_mid_n"] == r["convexity_n"]
-  assert r["conv_n"] > 0
-  assert r["conv_mid_n"] == r["cal_n"] == 0
-  # The worst butterfly, per unit of strike spacing, is the audit's worst
-  # negative mass (F = D = 1 here).
-  runs = r["conv_runs"]
-  assert 0 < len(runs) <= r["conv_n"]
-  bf = max(q["bf"] / q["dK"] for q in runs)
-  assert bf == pytest.approx(r["convexity_worst"], rel=1e-12)
-  assert all(q["half"] > 0 and q["tick"] > 0 for q in runs)
-  assert not r["cal_runs"]
+  assert r["flagged"]
+  assert 0 < r["conv_n"] <= r["convexity_n"]
+  assert r["cal_n"] == r["nonpositive"] == 0
+  b = r["butterflies"]
+  assert 0 < len(b) <= r["conv_n"]
+  assert all(q["K"][0] < q["K"][1] < q["K"][2] for q in b)
+  # The ratio to the cost is at least the largest butterfly's.
+  assert max(q["over_cost"] for q in b) <= r["conv_over_cost"] < 1
+  assert not r["inversions"]
+  assert r["cal_over_cost"] == 0
   assert all(q["ok"] and q["fail"] == "" for q in r["wings"])
   # The certificate rejects these slices with a witness where floating
   # point confirms a negative density, as does the dense scan of that
@@ -462,11 +496,14 @@ def test_cvi_diagnosis_on_one_market(tmp_path):
   assert c.surfaces == 4
   assert c.flagged == 1
   assert c.conv_surfaces == 4
-  assert c.conv_runs == 4 * len(runs)
-  assert c.conv_bf_worst == max(q["bf"] for q in runs)
+  assert c.conv_butterflies == 4 * len(b)
+  top = max(b, key=lambda q: q["price"])
+  assert c.conv_price_worst == c.conv_price_median_surface_worst == top["price"]
+  assert [c.conv_K_low, c.conv_K_mid, c.conv_K_high] == top["K"]
+  assert c.conv_over_cost_max == r["conv_over_cost"]
   assert c.slices == 4 * len(pts["g_points"])
   assert c.wings == 4 * len(r["wings"])
-  assert c.wings_fail == c.cal_runs == 0
+  assert c.wings_fail == c.cal_runs == c.nonpositive == 0
   assert c.wings_g0_min == min(q["g0"] for q in r["wings"])
   assert c.slices_g_points_neg == 0
   assert c.slices_g_dense_neg == 1 + len(pts["g_dense"])
@@ -474,6 +511,50 @@ def test_cvi_diagnosis_on_one_market(tmp_path):
   assert c.cert_rejected_not_flagged == 3
   assert c.cert_not_flagged_tolerance == 1
   assert c.cert_not_flagged_narrow_or_outside == 2
+
+
+def test_lscw_diagnosis_audits_the_raw_slices(tmp_path):
+  from experiments.benchmark import audit
+  from experiments.benchmark.__main__ import load
+  from experiments.benchmark.diagnose import fitted, surface, table
+  from experiments.benchmark.models import Smileforge
+  from experiments.benchmark.prep import prepare
+  from experiments.benchmark.run import pillar_sigma
+  from experiments.benchmark.stages import Draft
+  from smileforge import Surface
+
+  # Sound slices, and slices whose variance turns negative far out in a
+  # wing: a surface of its own row, flagged without an audit.
+  keys = ("syn/smooth/base/0", "syn/event/outliers/2")
+  good, bad = (surface(key, "LSCW-fit") for key in keys)
+  mk = load(keys[0])
+  prep = prepare(mk, np.ones(len(mk.groups), bool))
+  f, fam, rows, points = fitted(prep, "LSCW-fit")
+  # The rows of the fit before its repair, evaluated without a certificate.
+  trace = Smileforge().fit(prep).status["trace"]
+  np.testing.assert_array_equal(rows, trace["fitted"])
+  raw = Draft(f.pillars, rows, fam)
+  assert not isinstance(raw, Surface)
+  T, k = f.pillars[2], np.linspace(-0.3, 0.3, 7)
+  np.testing.assert_array_equal(f.iv(T, k), raw.iv(T, k))
+  assert points is None
+  a = audit.audit(f, pillar_sigma(prep, f))
+  assert good["flagged"] == a["any"]
+  assert good["convexity_n"] == a["convexity"]["count"]
+  assert good["nonpositive"] == 0
+  assert "g_points" not in good["points"]
+  assert bad["flagged"]
+  assert bad["nonpositive"] == 4
+  assert "convexity_n" not in bad
+  assert bad["cert"]["check"]
+  d = tmp_path / "cvi-diagnosis"
+  d.mkdir()
+  (d / "synthetic-LSCW-fit.json").write_text(json.dumps([good, bad]))
+  c = table(tmp_path)["synthetic-LSCW-fit"]
+  assert c.surfaces == 2
+  assert c.nonpositive == 1
+  assert c.flagged == 1 + good["flagged"]
+  assert "slices_g_points_neg" not in c
 
 
 def test_timing_runs_once(tmp_path):
@@ -649,6 +730,26 @@ def test_stage_times_groups_are_medians_of_per_fit_sums():
     assert out.loc[m, "total"] == g.ms.median()
     assert out.loc[m, "repair"] == g.repair_ms.median()
   assert list(out.columns[-4:]) == ["checks", "other", "total", "fits"]
+
+
+def test_timing_reduces_cvi_to_its_solver_per_fit(tmp_path):
+  from experiments.benchmark import report
+
+  # (total, CVI's fit, its solver) per fit; the medians of the three are
+  # of different fits, so the reduction has to be per fit.
+  cvi = [(100.0, 90.0, 10.0), (50.0, 20.0, 15.0), (70.0, 69.0, 2.0)]
+  fits = [
+    dict(input="syn/a", model="CVI+ops", ms=t, cvi_total_ms=c, solve_ms=s)
+    for t, c, s in cvi
+  ]
+  fits += [dict(input="syn/a", model="smileforge", ms=t) for t in (5.0, 7.0)]
+  path = tmp_path / "timing.json"
+  path.write_text(json.dumps(dict(cpu={}, fits=fits)))
+  tab = report.timing(path)[1].loc["synthetic"]
+  assert tab.loc["CVI+ops", "total"] == 70
+  assert tab.loc["CVI+ops", "total_solver"] == 20  # of 20, 45 and 3
+  assert tab.loc["smileforge", "total"] == 6
+  assert np.isnan(tab.loc["smileforge", "total_solver"])
 
 
 def test_report_tables(tmp_path):

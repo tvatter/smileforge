@@ -29,8 +29,9 @@ default):
 With results/timing.json (`timing`), also the single-core times (table
 tab:time, with the fit / repair / certify split of the certified arms)
 and the cost of certifying the published surface; with
-results/cvi-diagnosis (`diagnose`), where the audit flags CVI and whether
-its wings satisfy the wing lemma (paragraph Audit of the note).
+results/cvi-diagnosis (`diagnose`), where the audit flags CVI and LSCW as
+fitted, how large the violations are, and whether the wings satisfy the
+wing lemma (paragraph Audit of the note).
 """
 
 import json
@@ -483,8 +484,10 @@ def timing(path):
   """Table tab:time: median single-core ms per data set and model, over
   every timed fit, with the stages of the certified arms (stage_times),
   the CVI arms' own clock (cvi_total: CVI's fit; cvi_compile; cvi_solve:
-  Clarabel's; cvi_rows, cvi_build where recorded; passes). Also the ratio
-  of each total to smileforge's, per-input ranges, and the cost of
+  Clarabel's; cvi_rows, cvi_build where recorded; passes). total_solver is
+  the total with CVI's fit reduced to its solver, as CVI's paper times it:
+  the median of total - cvi_total + cvi_solve, taken per fit. Also the
+  ratio of each total to smileforge's, per-input ranges, and the cost of
   certifying the published surface alone."""
   tj = json.loads(Path(path).read_text())
   fits = pd.DataFrame(tj["fits"])
@@ -512,6 +515,10 @@ def timing(path):
   if "passes" in fits:
     tab["passes"] = g.passes.median()
   tab["total"] = g.ms.median()
+  if "cvi_total_ms" in fits and "solve_ms" in fits:
+    ms = fits.ms - fits.cvi_total_ms + fits.solve_ms
+    ms = ms.groupby([fits.set, fits.model]).median()
+    tab.insert(tab.columns.get_loc("total") + 1, "total_solver", ms)
   cert = pd.DataFrame(tj.get("certify", []))
   if len(cert):
     fit_ms = fits[fits.model == BASE].groupby("input").ms.median()
@@ -653,7 +660,8 @@ def main(results, datasets=None, dest=None):
     diag = table(results)
     diag.to_csv(dest / "cvi_diagnosis.csv")
     md += [
-      "## Where the audit flags CVI, and its wings (`diagnose`)\n",
+      "## Where the audit flags CVI and LSCW as fitted (`diagnose`)\n",
+      "Columns DATASET-MODEL, or DATASET for CVI\n",
       fmt(diag),
       "\n",
     ]

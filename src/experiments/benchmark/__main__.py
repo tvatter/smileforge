@@ -11,9 +11,9 @@
 DATASET: synthetic, btc-dev, btc-test, crypto-dev, crypto-test, spx-dev,
 spx-test. Snapshots are read from $SMILEFORGE_DATA (default: the
 repository's data/), results go to $SMILEFORGE_DATA/results/NAME (default
-DATASET-SPEC), the CVI diagnosis to results/cvi-diagnosis and the report
-to $SMILEFORGE_DATA/results/report. Thread
-pools are capped at one thread.
+DATASET-SPEC), the diagnosis of a model as fitted (CVI, CVI-fine or
+LSCW-fit) to results/cvi-diagnosis and the report to
+$SMILEFORGE_DATA/results/report. Thread pools are capped at one thread.
 """
 
 import argparse
@@ -112,6 +112,8 @@ DATASETS = (
 
 
 def main(argv=None):
+  from .diagnose import MODELS, diagnose, table
+
   ap = argparse.ArgumentParser(
     prog="python -m experiments.benchmark", description=__doc__.splitlines()[0]
   )
@@ -132,7 +134,7 @@ def main(argv=None):
   d = sub.add_parser("diagnose")
   d.add_argument("datasets", nargs="*", default=None)
   d.add_argument("--workers", type=int, default=6)
-  d.add_argument("--model", default="CVI")
+  d.add_argument("--model", default="CVI", choices=MODELS)
   d.add_argument("--limit", type=int)
   d.add_argument("--out", help="default: $SMILEFORGE_DATA/results/report")
   a = ap.parse_args(argv)
@@ -158,7 +160,6 @@ def main(argv=None):
 
     report(out, a.datasets or None, a.out)
   elif a.cmd == "diagnose":
-    from .diagnose import diagnose, table
     from .report import DATASETS, fmt
 
     for ds in a.datasets or DATASETS:
