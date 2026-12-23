@@ -428,10 +428,12 @@ def legacy_models():
 
 
 def refined_models():
-  """The draft method with certified time refinement."""
+  """The method without its inserted slices, and the draft method with
+  certified time refinement."""
   from smileforge import G8
 
   return [
+    Smileforge("smileforge-r0", refine=0),
     legacy("smileforge-G8-r4", G8, refine=4),
     legacy("smileforge-G8-smooth-r4", G8, term_sd=0.15, refine=4),
   ]
@@ -486,10 +488,21 @@ def tuning_models():
   ]
 
 
+def all_models():
+  """Every model of the published benchmark: default, refined, legacy and
+  wide, each once."""
+  pool = {}
+  for make in (default_models, refined_models, legacy_models, wide_models):
+    for m in make():
+      pool.setdefault(m.name, m)
+  return list(pool.values())
+
+
 def build_models(spec="default"):
-  """default, fast (no SVI), legacy, tuning, refined, wide, slices, or a
-  comma list of names from those."""
+  """default, all, fast (no SVI), legacy, tuning, refined, wide, slices, or
+  a comma list of names from those."""
   specs = {
+    "all": all_models,
     "default": default_models,
     "legacy": legacy_models,
     "tuning": tuning_models,
