@@ -304,7 +304,13 @@ weekly block bootstrap (positive favors smileforge):
   [+0.088, +0.135] on wings, +3.03 [+2.87, +3.20] on expiries. By time to expiry: +0.40 under 7
   days, +1.19 for 7–30 days, +1.90 for 30–90 days, +1.07 for 90 days–1 year, every interval above
   zero.
-- Spline: +0.13 [+0.08, +0.18] overall, +0.07 on strike blocks, +0.26 on wings.
+- SSVI: +0.874 [+0.767, +0.981] overall; +0.953 [+0.834, +1.073] on strike blocks, +1.115
+  [+0.987, +1.251] on wings, +0.712 [+0.627, +0.799] on expiries; every maturity class above
+  zero (+0.78 to +0.92).
+- Spline (on the 93% of targets it prices): +0.134 [+0.084, +0.180] overall; +0.068 [+0.056,
+  +0.082] on strike blocks, +0.258 [+0.220, +0.298] on wings, +0.191 [+0.082, +0.296] on
+  expiries. By time to expiry: +0.24 under 7 days, +0.13 for 7–30 days, +0.33 for 90 days–1
+  year, but −0.124 [−0.252, −0.003] for 30–90 days, where the spline is ahead.
 - smileforge-r0: +3.07 on expiries, 0 elsewhere. Without inserted slices, expiry holdouts are
   slightly worse than CVI's.
 - The previous default (term scale 0.5, run before the change): −0.004 [−0.005, −0.003] overall,
@@ -349,6 +355,11 @@ between two listed expiries. On strike blocks and wings together:
 - by truth family: SSVI is best on its own families (smooth 27 bp, skew 29, against 72 and 40 for
   smileforge), where it is correctly specified. On the event family smileforge is best (78 bp),
   then CVI (118) and SSVI (144).
+
+Paired per-market differences in truth RMSE against smileforge (bootstrap over markets): SSVI −6.2
+[−12.5, −0.5] bp overall (SSVI ahead, although its pooled RMSE, 152 bp, is above smileforge's 148),
+−3.4 [−9.4, +0.1] on expiries, +11.8 [−0.7, +24.1] on strike blocks, +11.1 [−9.5, +32.7] on wings;
+Spline +126 [+107, +144] overall, +59 on strike blocks, +133 on wings, +157 on expiries.
 
 **Reliability and guarantee scope** (all attempted fits; audit = full fits flagged on bounds,
 slope, convexity or calendar on the common grid, tolerance 10⁻¹⁰; fits / failed / audit-flagged):
