@@ -310,7 +310,16 @@ def test_cvi_bern_certifies_cvi_program_with_smileforge_rows():
   s, q = st["surface"], st["published"]
   assert s.family == Clamped(knots)
   assert st["certified"]
-  assert st["rows"].keys() == {"cal", "lee", "m", "pos", "q", "slope", "tail"}
+  assert st["rows"].keys() == {
+    "cal",
+    "edge",
+    "lee",
+    "m",
+    "pos",
+    "q",
+    "slope",
+    "tail",
+  }
   assert 1 < st["passes"] <= 5
   # The level is CVI's a = sigma* sqrt(T), held.
   p = np.array([x.T for x in sl])

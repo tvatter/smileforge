@@ -25,11 +25,12 @@ outward tail slopes, the 20-point calendar order, tail calendar order,
 Lee's bound, the 50-point butterfly and the edge butterfly) with the rows
 of smileforge's repair (repair._cuts, every obligation): positive
 Bernstein coefficients of f on every cell, of Q / 16 = f^2 g in degree ten
-on every cell, the sufficient tail condition, outward slopes in [0, 2 / a),
+on every cell, the sufficient tail condition, Q at each end knot from the
+wing side (the clamped basis curves there), outward slopes in [0, 2 / a),
 tail order and calendar order on the merged partition of every pair of
 expiries, each with repair's margin. With the level held, every row is
-linear in theta except the butterfly (Q) and tail rows; the first pass
-imposes the linear ones (as CVI's first pass keeps C2 to C6), the later
+linear in theta except the butterfly (Q), tail and end-knot rows; the first
+pass imposes the linear ones (as CVI's first pass keeps C2 to C6), the later
 passes all of them, linearized at the previous pass.
 
 After the last pass the rows (a, theta) must pass the certificate
