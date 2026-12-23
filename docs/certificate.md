@@ -46,15 +46,24 @@ Every binary64 parameter is read as an exact dyadic rational. The basis function
 | 2 | Density on each cell | $Q=16f^2g\ge0$ with $z=k/a$; $Q=4(2f-zf')^2-(4f+a^2f^2)f'^2+8f^2f''$ is a polynomial of degree 10 in the cell coordinate | Nonnegative Bernstein form, depth 9 | `Violation` with witness $k$, or `Inconclusive` |
 | 3 | Both affine wings | Outward slope $m\ge0$ (otherwise $w$ reaches 0); Lee bound $a\,m<2$, i.e. $\lvert dw/dk\rvert<2$; along the ray $f=v+mu$, $Q$ is exactly a quadratic $Ay^2+By+C$ with $y=mu\ge0$ | Exact sign test of the quadratic ($A>0$, then $B\ge0$ or $B^2\le4AC$). No bisection | Always `Violation` |
 | 4 | Calendar at fixed $k$ between adjacent expiries | $w_{i+1}(k)-w_i(k)\ge0$ for all $k$ | The difference is a cubic on each cell of the merged partition $\{a_iz_j\}\cup\{a_{i+1}z_j\}$, affine continuations included. Nonnegative Bernstein form, depth 9. Beyond the merged partition, both slices are affine. Gap $\ge0$ at the last breakpoint and ordered outward slopes then give gap $\ge0$ to infinity | `Violation` (negative end ordinate or reversed tail slopes, witness $k=\pm\infty$) or `Inconclusive` |
+| 5 | Density of total variance linear in time between adjacent slices (`certify_gaps`, only where it is tried) | $g\ge0$ for $w=(1-u)w_i+uw_{i+1}$, all $k$ and all $u\in[0,1]$ | On each merged cell, $16w^2g$ is a polynomial of degree 10 in the cell coordinate and 4 in $u$: nonnegative tensor Bernstein form, subdivided in either direction, depth 9 each. Beyond the merged partition both slices are affine and $16w^2g=c_2\sigma^2+c_1\sigma+c_0$ with $\sigma=P_1(u)s\ge0$ ($P_1$ the outward slope) and $c_i$ polynomials in $u$; $\sigma=x/(1-x)$ maps the whole ray to $x\in[0,1)$, where $(1-x)^2$ times it has ordinates $(c_0,c_1/2,c_2)$: same test, no truncation | Not a rejection of the surface: the gap blends calls instead (below). `certify_gaps` reports the `Violation` (witness $k$, $u$) or `Inconclusive` |
 
 Obligation 3 covers the conditions as $k\to\pm\infty$:
 - In the right wing, a slope below 2 gives $d_1\to-\infty$, so calls vanish.
 - In the left wing, it gives $d_2\to+\infty$, so there is no mass at zero.
 - A slope of exactly 2 is rejected as a violation of the strict bound.
 
-## Between and before expiries (no extra obligation)
+## Between and before expiries
 
-**Between expiries.** For $T_i<t<T_{i+1}$ the surface uses
+**Linear total variance (obligation 5).** Where obligation 5 is proven, the surface uses $w(k,t)=(1-u)\,w_i(k)+u\,w_{i+1}(k)$ with $u=(t-T_i)/(T_{i+1}-T_i)$:
+
+- *Calendar.* $\partial_tw=(w_{i+1}-w_i)/(T_{i+1}-T_i)\ge0$ by obligation 4.
+- *Strike direction.* $w>0$ as a convex combination; outward slopes in $k$ are convex combinations of slopes in $[0,2)$, so the wing conditions hold; $g\ge0$ is obligation 5, which needs its own proof because the set where $g\ge0$ is not convex in $(w,w',w'')$ at fixed $k$, so nothing makes the mixture of two valid slices valid by construction.
+- `Surface.iv` needs no inversion there.
+
+`Surface` tries obligation 5 on the gaps its `linear` argument flags (all by default). `fit` with `slices=0` tries every gap between fitted expiries; with refinement, the gaps between inserted slices blend calls (they are short, and the proof costs about 3 ms per gap), and a gap that refinement leaves without inserted slices tries obligation 5 before falling back to the blend.
+
+**Blended calls.** In any other gap, for $T_i<t<T_{i+1}$ the surface uses
 $$c(t,x)=(1-\alpha)\,c(T_i,x)+\alpha\,c(T_{i+1},x).$$
 The weight $\alpha(t)$ does not depend on the strike. GJ Lemma 5.1 (§5.3) takes $\alpha$ linear in $\sqrt{\theta(t)}$ for a monotone interpolation $\theta(t)$ of ATM total variance, which makes the ATM price only nearly consistent with $\theta(t)$. Here $\alpha$ is chosen so that the ATM call equals the Black ATM price $\operatorname{erf}(\sqrt{\theta(t)/8})$ at the ATM total variance $\theta(t)$ interpolated linearly in $t$ between $a_i^2$ and $a_{i+1}^2$. If $a_{i+1}=a_i$, the weight falls back to linear in time. Any weight that increases from 0 to 1 would keep the guarantee. This one keeps ATM total variance exactly linear in time. Since $\operatorname{erf}(\sqrt{\theta/8})\approx\sqrt{\theta/(2\pi)}$ for small $\theta$, GJ's weight is its short-maturity limit. A weight linear in $t$ would bias interpolated ATM vols low, because the ATM call grows like $\sqrt{t}$.
 
@@ -63,7 +72,7 @@ The weight $\alpha(t)$ does not depend on the strike. GJ Lemma 5.1 (§5.3) takes
 
 This is the interpolation argument of GJ Lemma 5.1. `Surface.iv` inverts the blended price between $w_i(k)$ and $w_{i+1}(k)$, which bracket it, by Newton steps on the log price from the lower end, kept inside the bracket.
 
-**Refinement.** `refine`, which `fit` calls by default, adds no obligation either: it builds a new `Surface` whose inserted slices are ordinary slices, so the constructor certifies them and their adjacent pairs like any fitted expiry, and the blend above then applies across the shorter sub-gaps. Inserted slices that fail are repaired in floating point and certified again; the repair, as for fitted slices, decides nothing.
+**Refinement.** `refine`, which `fit` calls by default, adds no obligation: it builds a new `Surface` whose inserted slices are ordinary slices, so the constructor certifies them and their adjacent pairs like any fitted expiry, and the blend above then applies across the shorter sub-gaps. Inserted slices that fail are repaired in floating point and certified again; the repair, as for fitted slices, decides nothing.
 
 **Before the first expiry.** For $0<t<T_1$ the surface uses $w(t,k)=\lambda w_1(k)$ with $\lambda=t/T_1$.
 
@@ -86,7 +95,7 @@ This is the interpolation argument of GJ Lemma 5.1. `Surface.iv` inverts the ble
 
 Both exceptions subclass `Rejected`, and `Surface` refuses both. Invalid input raises plain `Rejected`.
 
-Obligations 1–3 are proven per slice and obligation 4 per adjacent pair, each with that slice's or pair's own common denominators. Each proof is a function of the exact rationals that the stored floats denote, so proofs are cached on those floats: a slice or pair already proven is not proven again. Only proofs are cached; a failure raises every time, with the position of its slice in the current call.
+Obligations 1–3 are proven per slice and obligations 4 and 5 per adjacent pair, each with that slice's or pair's own common denominators. Each proof is a function of the exact rationals that the stored floats denote, so proofs are cached on those floats: a slice or pair already proven is not proven again. Only proofs are cached; a failure raises every time, with the position of its slice in the current call.
 
 The numerical proposal in `repair.py` uses linearized cuts and a more conservative tail condition ($Q'(0)\ge0$). It never decides acceptance.
 

@@ -49,7 +49,7 @@ print(r.steps, r.repairs, r.iv_rmse, r.within_error, r.max_error_units)
 print(s.iv(0.25, [-0.15, 0.0, 0.15]))
 print(s.call(0.25, 0.0))  # C / (D_T F_T)
 assert certify(s.grid, s.parameters)
-print(r.refinement.rejected)  # gaps left on the plain blend, usually none
+print(r.refinement.rejected)  # gaps left without inserted slices, usually none
 ```
 
 ### Input
@@ -76,8 +76,9 @@ Each observation enters the loss on its own.
 
 - `s.iv(T, k)`, `s.call(T, k)` and `s.otm(T, k)` accept any $0<T\le T_{\text{last}}$. `otm` returns the out-of-the-money normalized price (put for $k<0$). It is computed in log space, so it keeps full relative precision in the wings.
 - Before the first expiry, total variance scales linearly in time at fixed $k$.
-- Between expiries, the surface interpolates normalized calls at fixed $K/F_T$. The weight does not depend on the strike. This is the construction of Gatheral–Jacquier Lemma 5.1 (§5.3), whose weight is linear in the ATM total standard deviation and nearly ATM-consistent; ours makes ATM total variance exactly linear in time, and reduces to theirs at short maturity. The IV accessor inverts the prices numerically.
-- When expiries are far apart, that blend mixes two terminal laws and fattens the wings between them. `fit` therefore calls `refine(s, slices=4)`, which inserts slices in each gap, with ATM total variance and shape linear in time and the outward wing slopes kept in order, and certifies the refined surface. A gap whose inserted slices fail the certificate is repaired, with the fitted slices held fixed, and certified again. It returns `Refined(surface, expiries, rejected, checks, repairs)`; a gap that still fails keeps the plain blend and is listed in `rejected`, with the failed check in `checks`.
+- Between two slices, the surface interpolates total variance linearly in time at fixed $k$ where the certificate proves the density of every such mixture nonnegative (`Surface.linear` flags those gaps); the IV accessor then needs no inversion. `Surface` tries this on every gap unless its `linear` argument says otherwise.
+- In any other gap, the surface interpolates normalized calls at fixed $K/F_T$. The weight does not depend on the strike. This is the construction of Gatheral–Jacquier Lemma 5.1 (§5.3), whose weight is linear in the ATM total standard deviation and nearly ATM-consistent; ours makes ATM total variance exactly linear in time, and reduces to theirs at short maturity. The IV accessor inverts the prices numerically.
+- When expiries are far apart, that blend mixes two terminal laws and fattens the wings between them, and total variance linear in time at fixed $k$ ignores that smiles widen like $\sqrt{T}$ in $k$. `fit` therefore calls `refine(s, slices=4)`, which inserts slices in each gap, with ATM total variance and shape linear in time and the outward wing slopes kept in order, and certifies the refined surface. A gap whose inserted slices fail the certificate is repaired, with the fitted slices held fixed, and certified again. Calls are blended between inserted slices. It returns `Refined(surface, expiries, rejected, checks, repairs)`; a gap that still fails keeps no inserted slice and is listed in `rejected`, with the failed check in `checks`; it interpolates total variance linearly where the certificate allows, and blends calls otherwise. With `slices=0`, `fit` tries linear total variance on every gap between fitted expiries.
 
 ## Scope of the guarantee
 
@@ -89,11 +90,12 @@ The certificate covers static arbitrage for European options under these assumpt
 
 It holds for every positive strike, from time zero to the last fitted expiry. It concerns the mathematical spline defined by the stored binary64 parameters. Floating-point evaluation and IV inversion are tested separately.
 
-- The `Surface` constructor reruns the exact certificate. Proofs are cached per slice and per pair of adjacent slices, keyed on the exact stored numbers, so a slice already proven (for example a fitted expiry inside a refined surface) is not proven again. That certificate checks four things in integer Bernstein arithmetic:
+- The `Surface` constructor reruns the exact certificate. Proofs are cached per slice and per pair of adjacent slices, keyed on the exact stored numbers, so a slice already proven (for example a fitted expiry inside a refined surface) is not proven again. That certificate checks four things in integer Bernstein arithmetic, and a fifth on the gaps where linear total variance is tried:
     - variance stays positive;
     - the density stays nonnegative on every polynomial segment;
     - both infinite affine wings are valid;
-    - total variance does not decrease between adjacent expiries, at common $k$ over the merged knot partitions and the tails.
+    - total variance does not decrease between adjacent expiries, at common $k$ over the merged knot partitions and the tails;
+    - (tried gaps) the density of $(1-u)w_i+uw_{i+1}$ stays nonnegative for every $k$ and every $u\in[0,1]$; a gap where this fails blends calls instead, which the first four already cover.
 - A failed obligation raises a subclass of `Rejected`:
     - `Violation` when the exact spline provably breaks the condition. The exception's `k` attribute gives a witness strike.
     - `Inconclusive` when the sufficient test runs out of subdivisions (depth nine) without finding a witness.
