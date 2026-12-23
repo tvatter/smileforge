@@ -1,15 +1,14 @@
 """The stages of the certified arms' pipeline, timed and scored apart.
 
-smileforge (LSCW), CVI+layer and CVI-bern run the same pipeline after
-their own fit, each stage timed with time.perf_counter into a trace (a
-dict; smileforge.fit and smileforge.refine fill it with trace=):
+smileforge (LSCW) and CVI+ops run the same pipeline after their own fit,
+the three operations (repair, insert, certify), each stage timed with
+the stopwatch of smileforge.fit and smileforge.refine (refine._lap) into
+a trace (a dict; they fill it with trace=):
 
-1. fit: the model's own fit (CVI-bern: its quadratic program, every pass);
-2. repair: the repair of the fitted slices (CVI+layer and CVI-bern: with
-   the computation of its metric; CVI-bern repairs only if the
-   certificate rejects its slices);
-3. certify: the certificate of the fitted slices (CVI-bern: before and
-   after its repair);
+1. fit: the model's own fit;
+2. repair: the repair of the fitted slices (CVI+ops: with the
+   computation of its metric);
+3. certify: the certificate of the fitted slices;
 4. insert: building the inserted slices of every gap (refine);
 5. certify_inserted: the certificate of the surface with all of them,
    then of each gap on its own if it is rejected;
@@ -23,8 +22,6 @@ intermediate surfaces are not certified, so they are evaluated by Draft,
 which uses the code of smileforge.Surface without its certificate, and
 are never published.
 """
-
-import time
 
 import numpy as np
 
@@ -47,13 +44,6 @@ COUNTS = ("gaps", "spacing", "failing", "rescued", "blend")
 # Surfaces scored: as fitted, as repaired (both joined by the plain blend),
 # with the inserted slices as built, and as published.
 SCORED = ("fit", "repair", "insert", "final")
-
-
-def lap(trace, key, t0):
-  """Add the wall time since t0 (ms) to trace[key]; return the time now."""
-  now = time.perf_counter()
-  trace[key] = trace.get(key, 0.0) + 1e3 * (now - t0)
-  return now
 
 
 def record(status, trace):
@@ -122,9 +112,8 @@ def certifies(family, rows):
 def drafts(fitted):
   """{stage: (Fitted, certifies)} for the SCORED stages of a successful
   fit of a certified arm, from its trace; {} for any other fit. The fit
-  stage's certificate is the arm's own when it ran one (CVI+layer's
-  cvi_check, CVI-bern's certified), else it is checked here, after the
-  fit."""
+  stage's certificate is the arm's own when it ran one (CVI+ops's
+  cvi_check), else it is checked here, after the fit."""
   st = fitted.status
   tr = st.get("trace")
   if not fitted.ok or tr is None or "repaired" not in tr:
@@ -132,11 +121,8 @@ def drafts(fitted):
   s, q = st["surface"], st["published"]
   p = np.array(s.times)
   fam = s.family
-  first = st.get("cvi_check", st.get("certified"))
-  if first is None:
-    first = certifies(fam, tr["fitted"])
-  elif isinstance(first, str):
-    first = first == ""
+  first = st.get("cvi_check")
+  first = certifies(fam, tr["fitted"]) if first is None else first == ""
   raw = Draft(p, tr["fitted"], fam)
   rep = Draft(p, tr["repaired"], fam)
   out = dict(

@@ -8,21 +8,35 @@ fixed k = log(K/F_T) (fixed K/F_T) under proportional carry.
 
 Two markets share the same normalized smiles (IV against k) and quotes: a
 flat-forward control (F = 1) and a sloped-forward case (F = exp(mu T)).
-CVI with the repository's own rules is fitted to both and scored at common
-k. The fixed-k variant (all slices given one forward, which CVI uses only in
-this mapping) changes that convention alone; the benchmark's CVI uses it
-together with the paper's other rules (models.CVI).
+The benchmark's CVI (models.CVI, which gives every slice F = 1: calendar
+order at fixed K/F) and FixedStrike, the same CVI with the repository's
+convention alone (each slice keeps its forward, which CVI uses only in
+this mapping), are fitted to both and scored at common k, with
+smileforge.
 """
+
+import dataclasses
 
 import numpy as np
 import pandas as pd
 
 from .audit import audit
-from .models import CVI, Smileforge, cvi_repo, plain
+from .models import CVI, Smileforge, _train, plain
 from .prep import build_market, prepare
 from .synthetic import market
 
 WEEKLY = np.arange(4, 12) * 7 / 365  # after the synthetic event date (20 days)
+
+
+class FixedStrike(CVI):
+  """models.CVI with the repository's calendar convention: each slice
+  keeps its forward, so the solver orders the expiries at a fixed
+  strike."""
+
+  def slices(self, prep, knots):
+    es = sorted(_train(prep).e.unique())  # the order of CVI's groupby
+    out = super().slices(prep, knots)
+    return [dataclasses.replace(s, F=prep.F[e]) for s, e in zip(out, es)]
 
 
 def pillar_gaps(fitted, prep, nk=801):
@@ -42,12 +56,7 @@ def run(seeds=range(10), mu=0.3, kind="event", b=0.15):
       df, truth = market(kind, seed=seed, times=WEEKLY, mu=m, strikes=31, b=b)
       mk = build_market(df, truth=truth)
       prep = prepare(mk, np.ones(len(mk.groups), bool))
-      for model in (
-        cvi_repo("CVI (repository)"),
-        cvi_repo("CVI (fixed-k patch)", fixed_k=True),
-        CVI(),
-        Smileforge(),
-      ):
+      for model in (FixedStrike("CVI (fixed strike)"), CVI(), Smileforge()):
         try:
           f = model.fit(prep)
           if not f.ok:

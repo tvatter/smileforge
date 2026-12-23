@@ -5,19 +5,26 @@ adapter's own preparation (slices, containers, z, vegas), solver
 construction, repairs and mandatory validation are inside the timer; for
 the certified arms, that is the fit, the inserted slices and the exact
 certificate of the published surface. A diagnostic that an adapter runs
-after its method, and reports as status["diagnostic_ms"] (CVI+layer:
+after its method, and reports as status["diagnostic_ms"] (CVI+ops:
 whether CVI's slices as fitted certify), is taken out of the time. The
 common preparation is timed apart, and so is certifying smileforge's
 published surface alone, from an empty proof cache.
 
-The arms (ARMS): smileforge (LSCW), CVI, CVI+layer, CVI-bern and SSVI.
+Before every timed fit, exact.clear_cache empties the caches of proofs
+(the certificates of each slice and of each pair of slices), so that every
+certificate is proved again. The caches that depend on the knots alone
+stay warm from the warm-up fit: the family's exact coefficients
+(exact._exact, basis_coefficients, bspline's), the repair's matrices
+(repair._system) and the basis (family.basis), about 2 ms on a new set of
+knots, the same for every arm.
+
+The arms (ARMS): smileforge (LSCW), CVI and CVI+ops.
 For the certified ones, each fit also records the time of every stage of
 the pipeline (stages.STAGES, as `{stage}_ms`, timed by the adapters and
 smileforge's trace), their counts, and other_ms, the rest of the fit (the
 adapter's selection of training rows, the fit's own residuals). Every CVI
 arm also records CVI's own clock (CLOCK: cvi_total_ms, compile_ms,
-solve_ms, rows_ms and passes, see cvi_fast); SSVI is a single total. No
-surface is scored here.
+solve_ms, rows_ms and passes, see cvi_fast). No surface is scored here.
 
 Inputs: three synthetic markets and two BTC test days, `reps` fits of each
 model; the SPX test days spx-test[::18] (seven days of 52 to 56 expiries),
@@ -87,7 +94,7 @@ def cpu_info():
 
 
 # The timed arms (a build_models spec), and the clock of the CVI arms.
-ARMS = "smileforge,CVI,CVI+layer,CVI-bern,SSVI"
+ARMS = "smileforge,CVI,CVI+ops"
 CLOCK = ("cvi_total_ms", "build_ms", "compile_ms", "solve_ms", "rows_ms")
 CLOCK += ("passes",)
 
@@ -116,7 +123,7 @@ def main(out, reps=15, spx_reps=3, keys=None, tag="timing", models=None):
       order = models[:]
       rng.shuffle(order)
       for m in order:
-        clear_cache()  # time every certificate from scratch
+        clear_cache()  # prove every certificate again (module docstring)
         t1 = time.perf_counter()
         try:
           fitted = m.fit(prep)

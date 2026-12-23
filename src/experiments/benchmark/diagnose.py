@@ -24,7 +24,7 @@ each fit, `surface` records:
   LSCW wing (w = a^2 f(z), a = sigma* sqrt T): the wing lemma's conditions
   in floating point (`wing`, `wing_fail`);
 - the exact certificate (smileforge.certify) of the slices as fitted, as
-  CVI+layer's cvi_check: the failed check and, in floating point at its
+  CVI+ops's cvi_check: the failed check and, in floating point at its
   witness, the size of the failure (`certificate`).
 
 `diagnose` writes the records of a data set to
@@ -85,11 +85,10 @@ def wing_fail(a, ze, v, m):
   return next((c for c, h in zip(LEMMA, holds) if not h), "")
 
 
-def surface(key, max_iter=None, model="CVI", points=None):
-  """Fit CVI (or another CVI-family model by name, e.g. CVI+layer) to all
+def surface(key, model="CVI"):
+  """Fit CVI (or another CVI-family model by name, e.g. CVI-fine) to all
   the quotes of one snapshot and record its violations (module
-  docstring); max_iter and points, if given, replace the model's number
-  of passes and of strikes per discretized constraint."""
+  docstring)."""
   from .__main__ import load
   from .models import CVI, build_models
   from .prep import prepare
@@ -98,10 +97,6 @@ def surface(key, max_iter=None, model="CVI", points=None):
   mk = load(key)
   prep = prepare(mk, np.ones(len(mk.groups), bool))
   (m,) = build_models(model)
-  if max_iter is not None:
-    m.max_iter = max_iter
-  if points is not None:
-    m.points = points
   weights = None
   if type(m).fit is CVI.fit:  # CVI itself: keep its weights
     knots, sl, weights, st = m.calibrate(prep)
@@ -245,7 +240,7 @@ def runs_of(prep, e, points, lo, hi, k, C):
 
 def certificate(knots, sl, weights):
   """The exact certificate on CVI's slices as fitted (smileforge.certify,
-  as CVI+layer's cvi_check): the failed check ("" if they certify), its
+  as CVI+ops's cvi_check): the failed check ("" if they certify), its
   kind, slice and witness k, and the size of the failure in floating point
   at the witness, negative: w for positivity, g for butterfly, the
   total-variance gap w_i - w_i-1 for calendar, the outward slope of that
@@ -284,19 +279,15 @@ def _surface(args):
   return surface(*args)
 
 
-def diagnose(
-  dataset, workers=6, max_iter=None, limit=None, model="CVI", points=None
-):
+def diagnose(dataset, workers=6, limit=None, model="CVI"):
   from .__main__ import ROOT, keys
 
   ks = keys(dataset)[:limit]
-  name = dataset if max_iter is None else f"{dataset}-iter{max_iter}"
-  name += "" if model == "CVI" else f"-{model}"
-  name += "" if points is None else f"-pts{points}"
+  name = dataset + ("" if model == "CVI" else f"-{model}")
   dest = ROOT / "results" / "cvi-diagnosis" / f"{name}.json"
   dest.parent.mkdir(parents=True, exist_ok=True)
   print(f"{len(ks)} snapshots -> {dest}", flush=True)
-  jobs = [(q, max_iter, model, points) for q in ks]
+  jobs = [(q, model) for q in ks]
   out = []
   with ProcessPoolExecutor(workers) as ex:
     for r in ex.map(_surface, jobs):

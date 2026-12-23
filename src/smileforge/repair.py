@@ -54,28 +54,22 @@ def _system(family):
   )
 
 
-def _cuts(family, x, pad, history=None, every=False):
+def _cuts(family, x, pad, history=None):
   """Rows of linearized inequalities in (log a, beta), for slices of the
   spline family (or knot grid, for the natural spline).
 
   Include local cuts and their active history. A row reads
-  A @ step >= 4 * pad - gap, the gap linearized at x. With every, the rows
-  of every obligation, violated or not, in a fixed order, and a third
-  array naming each row's obligation (for a program that imposes them
-  all)."""
+  A @ step >= 4 * pad - gap, the gap linearized at x."""
   family = family_of(family)
   c = family.constant
   curved, knots, V, M, C, z, T, H, J, K = _system(family)
   n, dim = x.shape
   a, b = np.exp(x[:, 0]), x[:, 1:]
-  rows, rhs, keys = [], [], []
+  rows, rhs = [], []
   use = {}
 
-  def active(key, bad, where=True):
-    # where: the rows that exist at all (every lists only those).
+  def active(key, bad):
     use[key] = bad
-    if every:
-      return np.nonzero(np.broadcast_to(where, bad.shape))
     if history is None:
       return np.where(bad)
     if key in history:
@@ -92,7 +86,6 @@ def _cuts(family, x, pad, history=None, every=False):
     A[np.arange(len(i))[:, None], dim * i[:, None] + np.arange(width)] = grad
     rows.append(A)
     rhs.append(4 * pad - gap)
-    keys.append(np.full(len(i), next(reversed(use))))  # the last active
 
   # Positive f on every cell, positive outward slopes and a*m < 2.
   pos = c + np.einsum("jti,ni->njt", C, b)
@@ -122,7 +115,7 @@ def _cuts(family, x, pad, history=None, every=False):
     # own where the basis curves at the end knot.
     w = v - 0.5 * ab * m
     edge = w * w - (4 + a[:, None] ** 2 * v) * v * m * m / 16
-    i, j = active("edge", curved & (edge < pad), curved)
+    i, j = active("edge", curved & (edge < pad))
     if i.size:
       dv = 2 * w - (4 + 2 * a[:, None] ** 2 * v) * m * m / 16
       dm = -ab * w - (4 + a[:, None] ** 2 * v) * v * m / 8
@@ -210,14 +203,12 @@ def _cuts(family, x, pad, history=None, every=False):
       move += d[i, m0, None] * (dk[i, m1] - dk[i, m0]) / 3
       G[:, [0, dim]] += move
       add(i, G / norm[i, None], vals[i, j] / norm[i], True)
-  if every:
-    return np.vstack(rows), np.concatenate(rhs), np.concatenate(keys)
   if not rows or not any(m.any() for m in use.values()):
     return None
   return np.vstack(rows), np.concatenate(rhs)
 
 
-def repair(family, raw, metric, fixed=None, fixed_level=None):
+def repair(family, raw, metric, fixed=None, fixed_level=False):
   """Project onto local tangent halfspaces. A dual NNLS solve works on the
   selected rows. Regularize redundant rows and re-evaluate after each step.
 
@@ -226,39 +217,37 @@ def repair(family, raw, metric, fixed=None, fixed_level=None):
 
   `fixed` optionally marks slices that must not move. Their rows come back
   unchanged; constraints that involve them and a free slice still apply,
-  and constraints on fixed slices alone are left out. `fixed_level`, one
-  flag per slice or one for all, holds only the level of the slices it
-  marks (as for a family whose level is data, not a parameter): their
-  shapes move in the metric restricted to the shape. Holding anything
-  needs a per-slice (three-dimensional) metric.
+  and constraints on fixed slices alone are left out. `fixed_level=True`
+  holds only the level of every slice (as for a family whose level is
+  data, not a parameter): the shapes move in the metric restricted to the
+  shape. Holding anything needs a per-slice (three-dimensional) metric.
   """
   family = family_of(family)
   x = raw.copy()
   n, d = x.shape
   free = None
-  if fixed is not None or fixed_level is not None:
+  if not isinstance(fixed_level, (bool, np.bool_)):
+    raise TypeError("fixed_level must be a bool")
+  if fixed is not None or fixed_level:
     mask = np.ones((n, d), bool)
-    level = np.zeros(n, bool)
     if fixed is not None:
       fixed = np.asarray(fixed, bool)
       if fixed.shape != (n,):
-        raise ValueError("Expected one flag per slice and a per-slice metric")
+        raise ValueError(
+          f"Expected one fixed flag per slice ({n}), not shape {fixed.shape}"
+        )
       mask[fixed] = False
-    if fixed_level is not None:
-      level = np.asarray(fixed_level, bool)
-      if level.shape not in ((), (n,)):
-        raise ValueError("Expected one level flag per slice, or one")
-      level = np.broadcast_to(level, (n,))
-      mask[level, 0] = False
+    if fixed_level:
+      mask[:, 0] = False
     if not mask.all() and metric.ndim != 3:
       raise ValueError("Fixed slices or levels need a per-slice metric")
-    if level.any():
+    if fixed_level:
       # Decouple the held levels in the metric, so that a step on the shape
       # alone stays on the shape: its inverse block is then the inverse of
       # the shape block, the metric restricted to the shape.
       metric = np.array(metric)
-      metric[level, 0, 1:] = 0
-      metric[level, 1:, 0] = 0
+      metric[:, 0, 1:] = 0
+      metric[:, 1:, 0] = 0
     free = mask.ravel()
   pad = PAD
   transform = None

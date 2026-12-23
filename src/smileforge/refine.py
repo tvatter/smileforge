@@ -62,7 +62,8 @@ def _count(slices):
 def refine(surface, slices=4, fixed_level=False, trace=None):
   """Insert `slices` certified slices between each pair of fitted expiries.
 
-  In each gap, ATM total variance a^2 and the shape coefficients are linear in
+  In each gap, a^2 (the ATM total variance for Natural, where f(0) = 1; not
+  for a family whose f(0) varies) and the shape coefficients are linear in
   time. Because a is concave in time, linear shapes alone can make an outward
   wing slope in k bulge past a tied neighbor and fail tail order. The shape
   is therefore corrected so that both outward slopes in k are linear in time:
@@ -163,7 +164,7 @@ def refine(surface, slices=4, fixed_level=False, trace=None):
     try:
       with np.errstate(over="raise", invalid="raise", divide="raise"):
         y, steps = repair(
-          family, x, metric, fixed=fixed, fixed_level=fixed_level or None
+          family, x, metric, fixed=fixed, fixed_level=fixed_level
         )
     except (
       ValueError,

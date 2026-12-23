@@ -1,18 +1,17 @@
-"""CVI followed by smileforge's layer: repair, certify, inserted slices.
+"""CVI+ops: CVI's slices followed by the three operations (repair, insert,
+certify).
 
 CVI's slice is a spline slice in smileforge's sense: total variance
 w(k) = T v(z), z = k / (sigma* sqrt T), with v a clamped cubic B-spline in z
 and affine beyond the end knots (the paper's rule, models.CVI). With level
 a = sigma* sqrt T and shape f = v / sigma*^2, w(k) = a^2 f(k / a), and f is
 the family smileforge.Clamped on CVI's knots with parameters CVI's B-spline
-weights divided by sigma*^2. So CVI's fit can go through the steps that
-follow LSCW's fit, unchanged:
+weights divided by sigma*^2. So CVI's fit can go through the three
+operations that follow LSCW's fit, unchanged:
 
-1. CVI's fit as in models.CVI (paper knots, lambda 0.05, 20 points per
-   discretized constraint, two passes, the problem of the pinned solver
-   compiled once), on its knots rounded to the dyadic grid 1/64 (`dyadic`):
-   the certificate's integers grow with the knots' denominators, about
-   1,800 bits on raw asinh knots and about 90 on these;
+1. CVI's fit, the one of models.CVI (paper knots rounded to the grid
+   1/64, lambda 0.05, 20 points per discretized constraint, two passes,
+   the problem of the pinned solver compiled once);
 2. repair in the metric of CVI's own objective (`metric`), each slice's
    level held (a is data, not a parameter of CVI), then the exact
    certificate (smileforge.Surface). A fit that the certificate rejects
@@ -22,9 +21,8 @@ follow LSCW's fit, unchanged:
    repair the failing gaps, certify. Between expiries the surface is the
    certified surface's own interpolation of normalized calls, as for LSCW.
 
-CVI-r64 is CVI on the same rounded knots without the layer, to isolate the
-effect of rounding. Neither arm is tuned: the design is fixed before any
-run and no rule selects among variants.
+The arm is not tuned: the design is fixed before any run and no rule
+selects among variants.
 """
 
 import time
@@ -33,32 +31,7 @@ import numpy as np
 
 from smileforge import Clamped, Rejected, Surface, certify
 
-from .models import CVI, Fitted
-
-DYADIC = 64  # knots on the grid 1 / DYADIC
-
-
-def dyadic(z, scale=DYADIC):
-  """Knots z rounded to the grid 1/scale: the end knots outward, so that
-  they still span every quote, the others to the nearest point; ties
-  merged. 0 stays a knot (it is on the grid)."""
-  z = np.asarray(z, float)
-  r = np.round(z * scale) / scale
-  r[0], r[-1] = np.floor(z[0] * scale) / scale, np.ceil(z[-1] * scale) / scale
-  r = np.unique(r)
-  if len(r) < 4 or 0.0 not in r:
-    raise ValueError("Rounded knots need 0 and at least four knots")
-  return r
-
-
-class CVIr64(CVI):
-  """CVI (models.CVI, paper rules) on its paper knots rounded by `dyadic`."""
-
-  def __init__(self, name="CVI-r64", **kw):
-    super().__init__(name, **kw)
-
-  def knots_for(self, prep):
-    return dyadic(super().knots_for(prep))
+from .models import CVI, SLICES, Fitted
 
 
 def metric(basis, sl, weights, lambda_reg):
@@ -115,9 +88,9 @@ def hessian(basis, sl, weights, lambda_reg):
   return np.array(out)
 
 
-class CVILayer(CVIr64):
-  """CVI's fit on dyadic knots, then smileforge's repair, certificate and
-  inserted slices (module docstring). The status records CVI's own
+class CVIOps(CVI):
+  """CVI's fit, then the three operations (repair, insert, certify; module
+  docstring). The status records CVI's own
   diagnostics, the steps of the repair of the fitted slices (repairs) and
   the largest change of a shape parameter (moved), the check that rejects
   CVI's slices as fitted, if any (cvi_check, "" when they certify as they
@@ -131,9 +104,8 @@ class CVILayer(CVIr64):
 
   family, guarantee, time_interp = "CVI", "continuous certificate", "native"
 
-  def __init__(self, name="CVI+layer", refine=4, **kw):
-    super().__init__(name, **kw)
-    self.refine = refine
+  def __init__(self, name="CVI+ops"):
+    super().__init__(name)
 
   def fit(self, prep):
     from .stages import record
@@ -158,8 +130,7 @@ class CVILayer(CVIr64):
 
     import smileforge
     import smileforge.repair as rp
-
-    from .stages import lap
+    from smileforge.refine import _lap as lap
 
     t0 = time.perf_counter()
     knots, sl, weights, status = self.calibrate(prep)
@@ -173,7 +144,7 @@ class CVILayer(CVIr64):
     theta = np.array([weights[s.T] / s.sigma_star**2 for s in sl])
     raw = family, np.c_[a, theta]
     t0 = lap(trace, "fit_ms", t0)
-    H = metric(CVIBasis(knots), sl, weights, self.lambda_reg)
+    H = metric(CVIBasis(knots), sl, weights, self.LAMBDA_REG)
     try:
       with np.errstate(over="raise", invalid="raise", divide="raise"):
         y, status["repairs"] = rp.repair(
@@ -200,16 +171,13 @@ class CVILayer(CVIr64):
       status["check"] = e.check
       return Fitted(self.name, False, np.array([]), status=status), raw
     lap(trace, "certify_ms", t0)
-    status["surface"] = q = s
-    if self.refine:
-      rf = smileforge.refine(s, self.refine, fixed_level=True, trace=trace)
-      q, status["refine_rejected"] = rf.surface, len(rf.rejected)
-      status["refine_checks"] = ",".join(rf.checks)
-      status["refine_repaired"] = int(sum(n != 0 for n in rf.repairs))
-      # Length in days of each gap left on the plain blend.
-      status["refine_days"] = [
-        365 * float(p[i + 1] - p[i]) for i in rf.rejected
-      ]
+    status["surface"] = s
+    rf = smileforge.refine(s, SLICES, fixed_level=True, trace=trace)
+    q, status["refine_rejected"] = rf.surface, len(rf.rejected)
+    status["refine_checks"] = ",".join(rf.checks)
+    status["refine_repaired"] = int(sum(n != 0 for n in rf.repairs))
+    # Length in days of each gap left on the plain blend.
+    status["refine_days"] = [365 * float(p[i + 1] - p[i]) for i in rf.rejected]
     status["published"] = q
     fitted = Fitted(
       self.name,
@@ -225,6 +193,5 @@ class CVILayer(CVIr64):
 
 
 def models():
-  """The CVI arms of this module: CVI with smileforge's layer, and CVI on
-  the same rounded knots without it."""
-  return [CVILayer(), CVIr64()]
+  """The CVI arm of this module: CVI followed by the three operations."""
+  return [CVIOps()]

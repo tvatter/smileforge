@@ -8,7 +8,7 @@
         [--tag TAG]
     python -m experiments.benchmark report [DATASET ...] [--out DIR]
     python -m experiments.benchmark diagnose [DATASET ...] [--workers N]
-        [--max-iter N] [--model NAME] [--points N] [--out DIR]
+        [--model NAME] [--out DIR]
 
 DATASET: synthetic, btc-dev, btc-test, crypto-dev, crypto-test, spx-dev,
 spx-dev3, spx-test. Snapshots are read from $SMILEFORGE_DATA (default: the
@@ -142,9 +142,7 @@ def main(argv=None):
   d = sub.add_parser("diagnose")
   d.add_argument("datasets", nargs="*", default=None)
   d.add_argument("--workers", type=int, default=6)
-  d.add_argument("--max-iter", type=int, help="default: the model's passes")
   d.add_argument("--model", default="CVI")
-  d.add_argument("--points", type=int, help="default: the model's points")
   d.add_argument("--limit", type=int)
   d.add_argument("--out", help="default: $SMILEFORGE_DATA/results/report")
   a = ap.parse_args(argv)
@@ -153,9 +151,9 @@ def main(argv=None):
 
   if a.cmd == "controls":
     from . import controls
-    from .models import CVI, SSVI, Smileforge
+    from .models import CVI, Smileforge
 
-    res = controls.run([Smileforge("smileforge"), CVI(), SSVI()])
+    res = controls.run([Smileforge("smileforge"), CVI()])
     (out / "controls.json").write_text(json.dumps(res, indent=1, default=str))
     for case, v in res.items():
       print(case, "truth", np.round(v["truth"], 8))
@@ -201,7 +199,7 @@ def main(argv=None):
     from .report import DATASETS, fmt
 
     for ds in a.datasets or DATASETS:
-      diagnose(ds, a.workers, a.max_iter, a.limit, a.model, a.points)
+      diagnose(ds, a.workers, a.limit, a.model)
     dest = Path(a.out) if a.out else out / "report"
     dest.mkdir(parents=True, exist_ok=True)
     tab = table(out)

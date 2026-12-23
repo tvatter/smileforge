@@ -15,7 +15,7 @@ import matplotlib
 import numpy as np
 
 from smileforge import parameter_names
-from smileforge.surface import basis
+from smileforge.family import basis
 
 from . import REPO
 

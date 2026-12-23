@@ -22,9 +22,9 @@ from smileforge import (
   refine,
 )
 from smileforge.exact import _density, _segment, _tail
+from smileforge.family import basis
 from smileforge.fit import _central, _term_step, roughness
 from smileforge.repair import STEPS, repair
-from smileforge.surface import basis
 
 
 def replay(panel="b"):
@@ -415,7 +415,7 @@ def test_repair_holds_fixed_slices():
   assert y[[0, 2]].tobytes() == x[[0, 2]].tobytes()
   y[:, 0] = np.exp(y[:, 0])
   assert certify(g, y)
-  with pytest.raises(ValueError, match="per-slice metric"):
+  with pytest.raises(ValueError, match=r"one fixed flag per slice \(3\)"):
     repair(g, x, metric, fixed=[True, False])
   # A flat fixed slice has zero wing slopes: its own float rows (slopes at
   # least the margin) stay violated, and the free slice cannot move them.

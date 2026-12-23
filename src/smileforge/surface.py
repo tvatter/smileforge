@@ -11,11 +11,7 @@ import numpy as np
 from scipy.special import log_ndtr
 
 from .exact import certify
-
-# Basis and basis lived here before family.py; kept importable from here.
-from .family import Basis, Family, Natural, basis, family_of
-
-__all__ = ["Basis", "Surface", "basis"]
+from .family import Family, Natural, family_of
 
 _LOG_SQRT2PI = 0.5 * np.log(2 * np.pi)
 # Newton step budget of _invert; it stops earlier once the steps vanish.

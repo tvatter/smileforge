@@ -48,8 +48,9 @@ class Family(Protocol):
   evaluate `at()`. That the two agree is the family's responsibility: a
   family whose `at()` is another spline gets a certificate that says
   nothing about the surface it evaluates. Natural and Clamped are
-  consistent: `at()` matches the exact spline to about 2e-14, and
-  `exact()` an independent rational construction of the same basis.
+  consistent: `at()` matches the exact spline to about 2e-14; for
+  Clamped, `exact()` also equals, exactly, the B-splines of the Cox-de
+  Boor recursion in rationals (tests/test_bspline.py).
   """
 
   @property

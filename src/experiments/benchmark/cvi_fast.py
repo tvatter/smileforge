@@ -14,29 +14,36 @@ the paper reports Clarabel's 0.15 s. `calibrate` solves the same problem:
   at every pass (the solver's own builder computes them: the first pass
   keeps C7 and C8 at their loose initial values, the later ones linearize
   them at the previous pass), the same passes and stopping rule, and the
-  same solver with its default settings (Clarabel, as through cvxpy);
+  same solver with its default settings (Clarabel, as through cvxpy).
+  The initial values, v'' / v* >= -100 at the butterfly points,
+  v'(z_0) / v* >= -100 and v'(z_n-1) / v* <= 100, never bind, so the
+  first pass is the paper's pass without them: on 24 test snapshots
+  (synthetic, BTC, SPX) every such row kept a slack above 96 at the
+  first solution, and dropping them moved the objective by about 1e-9
+  relative;
 - the least-squares term, (1/N) sum p (B w - v)^2, as |R w - d|^2 plus a
   constant, from the thin QR factorization of sqrt(p / N) B: its size
   grows with the knots, not the quotes, as the P of the paper's Table 3
   (fewer nonzeros than quotes);
 - the program without C7 and C8 compiled once per fit, with no
   Parameters; each pass appends C7 and C8 as rows and calls Clarabel
-  directly (cvi_bern.Program);
+  directly (Program);
 - the basis's derivative matrices in one vectorized SciPy call, equal bit
   for bit to the solver's loop over basis functions.
 
-Its fits agree with the pinned solver's (`calibrate_pinned`) to the
-solver's tolerance; Clarabel's iterates differ with the formulation.
+Its fits agree with the pinned solver's (CVISolver.calibrate with its
+builder replaced by Builder; tests/test_bench.py) to the solver's
+tolerance; Clarabel's iterates differ with the formulation.
 
-Both take a `Config`: the solver's CVIConfig with the number of points of
+It takes a `Config`: the solver's CVIConfig with the number of points of
 the positivity constraint (C2), which the solver fixes at 100 (Builder).
 """
 
 from __future__ import annotations
 
-import contextlib
 import time
 from dataclasses import dataclass
+from importlib import import_module
 from typing import Any
 
 import cvxpy as cp
@@ -144,6 +151,61 @@ class FastBuilder(Builder):
     return []
 
 
+class Program:
+  """CVI's program compiled once (cvxpy to Clarabel's standard form); each
+  pass appends rows R w >= h on the expiries' weights and solves it with
+  Clarabel directly."""
+
+  def __init__(self, builder):
+    import scipy.sparse as sp
+
+    data, _, inverse = builder.problem.get_problem_data(cp.CLARABEL)
+    dims = data["dims"]
+    if dims.soc or dims.psd or dims.exp or dims.p3d:
+      raise ValueError("Expected a quadratic program")
+    # Offsets of the variables in the solver's vector: the last reduction
+    # that records them (matrix stuffing).
+    offsets = [i.var_offsets for i in inverse if hasattr(i, "var_offsets")][-1]
+    size = builder.basis.n_basis
+    self.columns = np.concatenate(
+      [offsets[builder.w[T].id] + np.arange(size) for T in builder.expiries]
+    )
+    self.P = sp.triu(data["P"]).tocsc()
+    self.q, self.A, self.b = data["c"], data["A"], data["b"]
+    self.zero, self.nonneg = dims.zero, dims.nonneg
+    self.offset = float(inverse[-1]["offset"])  # objective's constant
+    self.last: Any = None  # Clarabel's last solution
+    self.n, self.size = len(builder.expiries), size
+
+  def solve(self, rows):
+    """(status, the weights as an n x size array, or None)."""
+    import scipy.sparse as sp
+
+    # A compiled extension whose package hides its members from ty.
+    clarabel: Any = import_module("clarabel")
+
+    R, h = rows
+    R = sp.csr_array(R)
+    full = sp.csr_array(
+      (R.data, self.columns[R.indices], R.indptr),
+      shape=(R.shape[0], self.A.shape[1]),
+    )
+    A = sp.vstack([self.A, -full]).tocsc()
+    b, nonneg = np.r_[self.b, -h], self.nonneg + len(h)
+    cones = []
+    if self.zero:
+      cones.append(clarabel.ZeroConeT(self.zero))
+    cones.append(clarabel.NonnegativeConeT(nonneg))
+    settings = clarabel.DefaultSettings()
+    settings.verbose = False
+    sol = clarabel.DefaultSolver(self.P, self.q, A, b, cones, settings).solve()
+    self.last = sol
+    status = str(sol.status)
+    if status not in ("Solved", "AlmostSolved"):
+      return status, None
+    return status, np.asarray(sol.x)[self.columns].reshape(self.n, self.size)
+
+
 def rows(builder):
   """C7 and C8 at the builder's current Parameter values, as R w >= h over
   the expiries' weights in order."""
@@ -168,13 +230,11 @@ def calibrate(slices, config):
   every pass; passes."""
   from cvi.solver import _relative_weight_change, check_butterfly_violations
 
-  from .cvi_bern import Program
-
   t0 = time.perf_counter()
   basis = Basis(config.knots)
   builder = FastBuilder(basis, slices, config)
   t1 = time.perf_counter()
-  program = Program(builder, np.ones(len(builder.expiries)))
+  program = Program(builder)
   status: dict[str, Any] = dict(
     converged=False,
     build_ms=1e3 * (t1 - t0),
@@ -209,69 +269,3 @@ def calibrate(slices, config):
     ),
   )
   return curr, status
-
-
-def calibrate_pinned(slices, config):
-  """calibrate through the pinned solver itself (CVISolver.calibrate, its
-  builder with C2 as Builder places it), with the same time split, rows_ms
-  aside (the solver updates its Parameters inside its passes)."""
-  from cvi.solver import CVISolver
-
-  with _clock() as status:
-    r = CVISolver().calibrate(slices, config)
-  status.update(
-    solver_status=r.solver_status,
-    converged=r.converged,
-    iterations=r.iterations,
-    objective=r.objective_value,
-    butterfly_violations=int(sum(r.butterfly_violations.values())),
-  )
-  solved = r.solver_status in ("optimal", "optimal_inaccurate")
-  ok = solved and bool(r.weights) and len(r.weights) == len(slices)
-  return (r.weights if ok else None), status
-
-
-@contextlib.contextmanager
-def _clock():
-  """While the block runs, the pinned solver builds its program through a
-  timed Builder whose problem records, at each solve, cvxpy's compile time
-  and Clarabel's own solve time; the passes are unchanged. Yields the
-  totals (ms) as calibrate's status names them."""
-  import cvi.solver
-
-  clock: dict[str, Any] = dict(build_ms=0.0, compile_ms=0.0, solve_ms=0.0)
-  clock["passes"] = 0
-  real = cvi.solver.CVIQPBuilder
-
-  class Problem:
-    def __init__(self, problem):
-      self._problem = problem
-
-    def solve(self, *a, **kw):
-      try:
-        return self._problem.solve(*a, **kw)
-      finally:
-        q = self._problem
-        clock["passes"] += 1
-        clock["compile_ms"] += 1e3 * (q.compilation_time or 0.0)
-        stats = q.solver_stats
-        clock["solve_ms"] += 1e3 * ((stats and stats.solve_time) or 0.0)
-
-    def __getattr__(self, name):
-      return getattr(self._problem, name)
-
-  class Timed(Builder):
-    def __init__(self, *a, **kw):
-      t0 = time.perf_counter()
-      super().__init__(*a, **kw)
-      ms = 1e3 * (time.perf_counter() - t0)
-      clock["build_ms"] += ms
-      clock["compile_ms"] += ms
-      self.problem = Problem(self.problem)
-
-  # ty takes the module attribute for the class itself, not its type.
-  cvi.solver.CVIQPBuilder = Timed  # ty: ignore[invalid-assignment]
-  try:
-    yield clock
-  finally:
-    cvi.solver.CVIQPBuilder = real

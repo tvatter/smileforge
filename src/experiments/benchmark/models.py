@@ -12,7 +12,6 @@ never substitutes another surface.
 
 from __future__ import annotations
 
-import copy
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -78,6 +77,10 @@ def plain(status):
   return {k: v for k, v in status.items() if k not in drop}
 
 
+# Slices inserted in each gap between expiries by the certified arms.
+SLICES = 4
+
+
 def _train(prep, min_per_expiry=5):
   t = prep.t[prep.train & np.isfinite(prep.t.mid_iv.to_numpy())]
   counts = t.groupby("e").size()
@@ -85,10 +88,10 @@ def _train(prep, min_per_expiry=5):
 
 
 class Smileforge:
-  """smileforge.fit on the training quotes, on fit's default grid: the grid
-  of a warm start, else the coverage grid of the training quotes. fit_kw go
-  to fit. Refinement is applied separately (refine slices), so
-  that it is timed and counted apart. Every stage is timed and its
+  """smileforge.fit on the training quotes, with its defaults (the coverage
+  grid of the training quotes, the roughness prior, term smoothing). The
+  SLICES inserted slices per gap are applied separately (refine), so that
+  they are timed and counted apart. Every stage is timed and its
   parameters kept (stages.record)."""
 
   family, guarantee, time_interp = (
@@ -97,43 +100,30 @@ class Smileforge:
     "native",
   )
 
-  def __init__(self, name="smileforge", refine=4, **fit_kw):
-    self.name, self.refine, self.fit_kw = name, refine, fit_kw
-    self.grid = None  # fit's default; CoverageH sets its own
+  def __init__(self, name="smileforge"):
+    self.name = name
 
-  def fit(self, prep, start=None, prior_center=None, previous=None):
-    from smileforge import fit
+  def fit(self, prep):
+    from smileforge import fit, refine
 
     from .stages import record
 
     trace = {}
     t = _train(prep, 1)
     rows = np.c_[t["T"], t.k, t.mid_iv, t.err]
-    r = fit(
-      rows,
-      grid=self.grid,
-      start=start,
-      prior_center=prior_center,
-      previous=previous,
-      slices=0,  # refined below, timed and labeled apart
-      trace=trace,
-      **self.fit_kw,
-    )
+    # The slices are inserted below, timed and labeled apart.
+    r = fit(rows, slices=0, trace=trace)
     s = r.surface
     p = np.array(s.times)
     # surface: the fitted expiries; published: with the inserted slices.
     status = dict(
       steps=r.steps, repairs=r.repairs, surface=s, knots=len(s.family.knots)
     )
-    q = s
-    if self.refine:
-      from smileforge import refine
-
-      r = refine(s, self.refine, trace=trace)
-      q, status["refine_rejected"] = r.surface, len(r.rejected)
-      # For counting failures by obligation and the repair's work.
-      status["refine_checks"] = ",".join(r.checks)
-      status["refine_repaired"] = int(sum(n != 0 for n in r.repairs))
+    r = refine(s, SLICES, trace=trace)
+    q, status["refine_rejected"] = r.surface, len(r.rejected)
+    # For counting failures by obligation and the repair's work.
+    status["refine_checks"] = ",".join(r.checks)
+    status["refine_repaired"] = int(sum(n != 0 for n in r.repairs))
     status["published"] = q
     record(status, trace)
     return Fitted(
@@ -148,63 +138,42 @@ class Smileforge:
     )
 
 
-def cvi_knots(n=20, lo=-6.0, hi=6.0):
-  """Knot rule of the pinned CVI tests and scripts: linspace with 0 inserted.
-  The benchmark's CVI used it until December 2026 (now `CVI-repo`)."""
-  z = np.linspace(lo, hi, n)
-  z[np.argmin(np.abs(z))] = 0.0
-  return z
-
-
 # A quote counts as inside the knots up to this slack in z: an end knot is
 # sinh(arcsinh(z)) of the outermost quote, which can miss it by an ulp.
 KNOT_SLACK = 1e-12
+N_KNOTS = 15  # CVI's knots per surface
+DYADIC = 64  # CVI's knots on the grid 1 / DYADIC
 
 
-def cvi_paper_knots(z, n=20, spacing="even"):
+def cvi_knots(z, n=N_KNOTS):
   """n knots as the CVI paper asks: they span every quoted normalized
-  log-moneyness z, and 0 is one of them. The n - 1 intervals are shared
-  between the two sides of 0 in proportion to each side's length on the
-  spacing's scale (for quantiles, to each side's share of quotes), at least
-  one per side. Spacing on each side:
-  - "even": evenly in z;
-  - "asinh": evenly in asinh(z), denser within about one ATM standard
-    deviation of the money;
-  - "quantile": at quantiles of that side's quoted z.
-  The range is at least [-1, 1], so 0 stays inside if every quote lies on
-  one side."""
+  log-moneyness z, and 0 is one of them. They are evenly spaced in
+  asinh(z), denser within about one ATM standard deviation of the money;
+  the n - 1 intervals are shared between the two sides of 0 in proportion
+  to each side's length in asinh(z), at least one per side. The range is
+  at least [-1, 1], so 0 stays inside if every quote lies on one side."""
   z = np.asarray(z, float)
   z = z[np.isfinite(z)]
   lo, hi, m = min(z.min(), -1.0), max(z.max(), 1.0), n - 1
-  if spacing == "quantile":
-    neg, pos = z[z < 0], z[z > 0]
-    a = int(
-      np.clip(round(m * len(neg) / max(len(neg) + len(pos), 1)), 1, m - 1)
-    )
-    left = (
-      np.quantile(neg, np.linspace(0, 1, a + 1))
-      if len(neg) > a
-      else np.linspace(lo, 0, a + 1)
-    )
-    right = (
-      np.quantile(pos, np.linspace(0, 1, m - a + 1))
-      if len(pos) > m - a
-      else np.linspace(0, hi, m - a + 1)
-    )
-    left[0], right[-1] = lo, hi
-  else:
-    f, g = (np.arcsinh, np.sinh) if spacing == "asinh" else (_same, _same)
-    ulo, uhi = f(lo), f(hi)
-    a = int(np.clip(round(m * -ulo / (uhi - ulo)), 1, m - 1))
-    left = g(np.linspace(ulo, 0, a + 1))
-    right = g(np.linspace(0, uhi, m - a + 1))
+  ulo, uhi = np.arcsinh(lo), np.arcsinh(hi)
+  a = int(np.clip(round(m * -ulo / (uhi - ulo)), 1, m - 1))
+  left = np.sinh(np.linspace(ulo, 0, a + 1))
+  right = np.sinh(np.linspace(0, uhi, m - a + 1))
   knots = np.r_[left[:-1], 0.0, right[1:]]
-  # Tied quantiles would repeat a knot; the basis needs them increasing.
   return knots[np.r_[True, np.diff(knots) > 1e-9]]
 
 
-def _same(x):
-  return x
+def dyadic(z, scale=DYADIC):
+  """Knots z rounded to the grid 1/scale: the end knots outward, so that
+  they still span every quote, the others to the nearest point; ties
+  merged. 0 stays a knot (it is on the grid)."""
+  z = np.asarray(z, float)
+  r = np.round(z * scale) / scale
+  r[0], r[-1] = np.floor(z[0] * scale) / scale, np.ceil(z[-1] * scale) / scale
+  r = np.unique(r)
+  if len(r) < 4 or 0.0 not in r:
+    raise ValueError("Rounded knots need 0 and at least four knots")
+  return r
 
 
 class CVI:
@@ -212,20 +181,25 @@ class CVI:
   the problem of the pinned vol-surface-cvi solver, which is not the
   author's. Its objective, constraints and iteration are kept; where the
   implementation leaves a choice to the caller or departs from the paper,
-  the paper's rule is used (paper=True):
-  - knots: n_knots per surface, spanning every training quote's
-    z = k / (sigma* sqrt(T)), with 0 among them (cvi_paper_knots); 15
-    evenly in asinh(z) by default, chosen on the development sets among
-    the placements of cvi_knot_models;
+  the paper's rule is used:
+  - knots: 15 per surface, evenly spaced in asinh(z), spanning every
+    training quote's z = k / (sigma* sqrt(T)), with 0 among them
+    (cvi_knots; the paper fixes neither their number nor their spacing),
+    then rounded to the grid 1/64, the end knots outward (dyadic): the
+    certificate's integers grow with the knots' denominators, about 1,800
+    bits on raw asinh knots and about 90 on these, and the same fit then
+    serves CVI as fitted and CVI followed by the three operations
+    (CVI+ops, cvi_ops.py);
   - the discretized constraints (the paper's Table 1: positive variance,
-    calendar order, butterfly) on points = 20 points each ("Discretized
-    constraints are applied across 20 strikes"), placed as the solver
-    places them: evenly on [z_0, z_n-1] for positivity (first expiry) and
-    calendar order, evenly strictly inside it for the butterfly; the
-    solver's own counts are 100, 20 and 50;
-  - two passes (max_iter = 2), as in the paper's numerical results: the
-    first without the linearized butterfly constraints, the second with
-    them, linearized at the first;
+    calendar order, butterfly) on `points` = 20 points each
+    ("Discretized constraints are applied across 20 strikes"), placed as
+    the solver places them: evenly on [z_0, z_n-1] for positivity (first
+    expiry) and calendar order, evenly strictly inside it for the
+    butterfly; the solver's own counts are 100, 20 and 50;
+  - `passes` = 2, as in the paper's numerical results: the first without
+    the linearized butterfly constraints, the second with them,
+    linearized at the first; a later pass stops early when the weights
+    change by less than 1e-6 (the solver's rule);
   - calendar order at fixed K/F, the paper's eq. (1): every slice gets
     F = 1. The solver uses F only to shift log-strikes between expiries by
     log(F_i / F_i+1), which compares a fixed absolute strike; with F = 1 the
@@ -235,62 +209,34 @@ class CVI:
     below-bid penalties (none with these knots);
   - variance linear in z beyond the edge knots, where the implementation
     evaluates the edge value (it clamps z).
-  lambda_reg 0.05 is the paper's. A fit whose last solve failed is a
+  LAMBDA_REG 0.05 is the paper's. A fit whose last solve failed is a
   failed fit: the solver would return the previous pass's weights.
+  CVI-fine (cvi_fine) is the same fit with 50 points and up to five
+  passes, to check whether a finer discretization and more passes remove
+  CVI's violations.
 
   The problem is solved as cvi_fast.calibrate does: compiled once per fit
   and solved by Clarabel directly, without the overhead of the solver's
-  cvxpy layer; fast=False solves it through the pinned solver itself
-  (cvi_fast.calibrate_pinned), which agrees to the solver's tolerance. The
-  status records cvi_total_ms (the whole fit), build_ms, compile_ms (build
-  and compilation), solve_ms (Clarabel's own time) and passes.
-
-  paper=False keeps the implementation's own rules (knots evenly on [-6, 6],
-  fixed absolute strike, flat beyond the edge knots, no exclusion; its
-  counts of points and up to five passes, stopping when the weights
-  change by less than 1e-6), the benchmark's CVI before December 2026;
-  fixed_k=True then gives the fixed-K/F calendar alone."""
+  cvxpy layer; it agrees with the pinned solver to the solver's tolerance
+  (tests/test_bench.py). The status records cvi_total_ms (the whole fit),
+  build_ms, compile_ms (build and compilation), solve_ms (Clarabel's own
+  time) and passes."""
 
   family, guarantee, time_interp = "CVI", "finite grid", "bench"
+  LAMBDA_REG = 0.05
 
-  def __init__(
-    self,
-    name="CVI",
-    n_knots=15,
-    spacing="asinh",
-    lambda_reg=0.05,
-    max_iter=None,
-    points=None,
-    paper=True,
-    knots=None,
-    fixed_k=None,
-    fast=True,
-  ):
-    self.name, self.n_knots, self.spacing = name, n_knots, spacing
-    self.lambda_reg, self.paper, self.fast = lambda_reg, paper, fast
-    self.max_iter = (2 if paper else 5) if max_iter is None else max_iter
-    self.points = (20 if paper else None) if points is None else points
-    self.knots = (
-      cvi_knots()
-      if knots is None and not paper
-      else None
-      if knots is None
-      else np.asarray(knots, float)
-    )
-    self.fixed_k = paper if fixed_k is None else fixed_k
+  def __init__(self, name="CVI", points=20, passes=2):
+    self.name, self.points, self.passes = name, points, passes
 
   def knots_for(self, prep):
-    if self.knots is not None:
-      return self.knots
     t = _train(prep)
     e = t.e.to_numpy()
     z = t.k.to_numpy() / (prep.sigma_star[e] * np.sqrt(prep.T[e]))
-    return cvi_paper_knots(z, self.n_knots, self.spacing)
+    return dyadic(cvi_knots(z))
 
-  def slices(self, prep, knots=None):
+  def slices(self, prep, knots):
     from cvi.types import MarketSlice
 
-    knots = self.knots_for(prep) if knots is None else knots
     t = _train(prep)
     out = []
     for e, g in t.groupby("e"):
@@ -299,9 +245,8 @@ class CVI:
       z = k / (sig * np.sqrt(T))
       vb, va = g.iv_bid.to_numpy() ** 2, g.iv_ask.to_numpy() ** 2
       hb, ha = np.isfinite(vb), np.isfinite(va)
-      if self.paper:
-        # Outside the knots a quote only enters the above-ask penalty.
-        hb &= (z >= knots[0] - KNOT_SLACK) & (z <= knots[-1] + KNOT_SLACK)
+      # Outside the knots a quote only enters the above-ask penalty.
+      hb &= (z >= knots[0] - KNOT_SLACK) & (z <= knots[-1] + KNOT_SLACK)
 
       def vega(v, F=F, T=T, k=k, g=g):
         return F * black.vega(
@@ -311,7 +256,7 @@ class CVI:
       out.append(
         MarketSlice(
           T=T,
-          F=1.0 if self.fixed_k else F,
+          F=1.0,
           sigma_star=sig,
           z=z,
           k=k,
@@ -330,24 +275,25 @@ class CVI:
     """The solver's configuration (cvi_fast.Config) for these knots."""
     from .cvi_fast import Config
 
-    cfg = Config(
-      knots=knots, lambda_reg=self.lambda_reg, max_iter=self.max_iter
+    p = self.points
+    return Config(
+      knots=knots,
+      lambda_reg=self.LAMBDA_REG,
+      max_iter=self.passes,
+      n_positivity_points=p,
+      n_calendar_strikes=p,
+      n_butterfly_points=p,
     )
-    if self.points is not None:
-      cfg.n_positivity_points = cfg.n_calendar_strikes = self.points
-      cfg.n_butterfly_points = self.points
-    return cfg
 
   def calibrate(self, prep):
     """CVI's fit of the training quotes: (knots, slices in expiry order,
     {T: B-spline weights} or None if it failed, status)."""
-    from .cvi_fast import calibrate, calibrate_pinned
+    from .cvi_fast import calibrate
 
     t0 = time.perf_counter()
     knots = self.knots_for(prep)
     sl = sorted(self.slices(prep, knots), key=lambda s: s.T)
-    solve = calibrate if self.fast else calibrate_pinned
-    weights, status = solve(sl, self.config(knots))
+    weights, status = calibrate(sl, self.config(knots))
     status.update(knots=len(knots), z_range=(float(knots[0]), float(knots[-1])))
     status["cvi_total_ms"] = 1e3 * (time.perf_counter() - t0)
     return knots, sl, weights, status
@@ -369,170 +315,48 @@ class CVI:
     basis = CVIBasis(knots)
     p = np.array([s.T for s in sl])
     sig = np.array([s.sigma_star for s in sl])
-    linear = self.paper
 
     def iv(j, k):
       z = np.asarray(k) / (sig[j] * np.sqrt(p[j]))
       w = weights[sl[j].T]
-      v = basis.eval(z, w, deriv=0)
-      if linear:  # basis.eval clamps z to the knots
-        zc = np.clip(z, knots[0], knots[-1])
-        v = v + basis.eval(zc, w, deriv=1) * (z - zc)
+      # basis.eval clamps z to the knots: continue along the tangent.
+      zc = np.clip(z, knots[0], knots[-1])
+      v = basis.eval(z, w, deriv=0) + basis.eval(zc, w, deriv=1) * (z - zc)
       return np.sqrt(np.where(v > 0, v, np.nan))
 
     return Fitted(self.name, True, p, iv, None, status)
 
 
-def cvi_repo(name="CVI-repo", **kw):
-  """CVI with the pinned implementation's own rules (paper=False)."""
-  return CVI(name, paper=False, **kw)
-
-
-def _observations(prep):
-  from fast_vollib.surface import SurfaceObservations
-
-  t = _train(prep)
-  T, k, iv = t["T"].to_numpy(), t.k.to_numpy(), t.mid_iv.to_numpy()
-  # Same scaling as smileforge: residual in total variance over
-  # 2 T sigma dsigma.
-  wt = 1 / (2 * T * iv * t.err.to_numpy()) ** 2
-  return SurfaceObservations(k=k, T=T, iv=iv, weight=wt / wt.mean())
-
-
-class SSVI:
-  """fast-vollib's SSVI calibrator: the power-law family with its
-  sufficient no-butterfly restrictions enforced, three starts."""
-
-  family, guarantee, time_interp = "SSVI", "analytic sufficient", "native"
-
-  def __init__(self, name="SSVI"):
-    self.name = name
-
-  def fit(self, prep):
-    from fast_vollib.surface import SurfacePoints
-    from fast_vollib.surface.fitting import SSVICalibrator
-
-    obs = _observations(prep)
-    s = SSVICalibrator(
-      phi_family="power_law", n_starts=3, enforce_no_butterfly=True
-    ).fit(obs)
-    p = np.unique(np.asarray(obs.T))
-    # SSVI keys pillars by T rounded to 9 decimals and only evaluates a
-    # lone pillar at its stored key, so evaluate pillars at those keys.
-    keys = np.asarray(getattr(s, "maturities", p), float)
-    keys = keys if len(keys) == len(p) else p
-
-    def native(T, k):
-      k = np.atleast_1d(np.asarray(k, float))
-      pred = s.evaluate(SurfacePoints(k=k, T=np.full(k.shape, T)))
-      return np.where(pred.valid, pred.iv, np.nan)
-
-    return Fitted(
-      self.name,
-      True,
-      p,
-      lambda j, k: native(keys[j], k),
-      native,
-      self.diagnostics(s),
-    )
-
-  def diagnostics(self, s):
-    d = dict(s.diagnostics)
-    try:
-      sufficient = [
-        bool(
-          np.all(np.asarray(list(s.sufficient_butterfly_condition(T).values())))
-        )
-        for T in s.maturities
-      ]
-    except Exception as exc:  # diagnostics only
-      sufficient = repr(exc)
-    return dict(
-      cost=float(d.get("cost", np.nan)),
-      status=int(d.get("status", -99)),
-      min_g=float(d.get("min_durrleman_g", np.nan)),
-      phi="power_law",
-      sufficient=sufficient,
-    )
+def cvi_fine():
+  """CVI with 50 points per discretized constraint and up to five passes,
+  on the same rounded knots: whether a finer discretization and more
+  passes remove CVI's violations."""
+  return [CVI("CVI-fine", points=50, passes=5)]
 
 
 def default_models():
-  """The method as published (coverage grid, roughness prior, term
-  smoothing, four inserted slices) and the comparators."""
-  return [Smileforge("smileforge"), CVI(), SSVI()]
+  """The 2x2 of the paper: two fits of spline slices, LSCW (smileforge: the
+  method as published, coverage grid, roughness prior, term smoothing)
+  and CVI, each as fitted and followed by the three operations (repair,
+  insert, certify). smileforge applies them itself, and its per-stage
+  scores give LSCW as fitted (stages.py); CVI is CVI as fitted and
+  CVI+ops CVI followed by them."""
+  return [Smileforge("smileforge"), CVI(), *cvi_ops()]
 
 
-def all_models():
-  """The default models and the method without its inserted slices."""
-  return [*default_models(), Smileforge("smileforge-r0", refine=0)]
-
-
-def cvi_knot_models():
-  """The four knot placements of the paper-faithful CVI compared on the
-  development sets (the paper fixes neither n nor the spacing): 20 knots
-  evenly, 20 evenly in asinh(z), 20 at quantiles of the quoted z, and 15
-  evenly in asinh(z), the default."""
-  return [
-    CVI("CVI-even20", 20, "even"),
-    CVI("CVI-asinh20", 20, "asinh"),
-    CVI("CVI-quant20", 20, "quantile"),
-    CVI("CVI-asinh15", 15, "asinh"),
-  ]
-
-
-class CoverageH(Smileforge):
-  """Smileforge on the coverage grid of the training quotes with inner
-  spacing h instead of the default."""
-
-  def __init__(self, name, h, **kw):
-    super().__init__(name, **kw)
-    self.h = h
-
-  def fit(self, prep, start=None, prior_center=None, previous=None):
-    from smileforge import coverage_grid
-
-    t = _train(prep, 1)
-    m = copy.copy(self)
-    m.grid = coverage_grid(np.c_[t["T"], t.k, t.mid_iv], self.h)
-    return Smileforge.fit(m, prep, start, prior_center, previous)
-
-
-def sweep_models():
-  """The default and one-at-a-time changes of its grid spacing (h 0.5),
-  term scale (0.35 per square-root year) and roughness scale (3)."""
-  return [
-    Smileforge("smileforge"),
-    CoverageH("smileforge-h0.375", 0.375),
-    CoverageH("smileforge-h0.75", 0.75),
-    Smileforge("smileforge-term0.125", term_sd=0.125),
-    Smileforge("smileforge-term0.25", term_sd=0.25),
-    Smileforge("smileforge-term0.5", term_sd=0.5),
-    Smileforge("smileforge-term1", term_sd=1.0),
-    Smileforge("smileforge-rough1.5", roughness_sd=1.5),
-    Smileforge("smileforge-rough6", roughness_sd=6.0),
-  ]
-
-
-def cvi_layer_models():
-  """CVI with smileforge's layer, and CVI on its rounded knots
-  (cvi_layer.py)."""
-  from .cvi_layer import models
+def cvi_ops():
+  """CVI followed by the three operations (cvi_ops.py)."""
+  from .cvi_ops import models
 
   return models()
 
 
 def build_models(spec="default"):
-  """default, all (default and smileforge-r0), sweep, cvi-knots, cvi-layer,
-  cvi-bern, or a comma list of names from those."""
-  from .cvi_bern import cvi_bern_models
-
+  """default, cvi-ops, cvi-fine, or a comma list of names from those."""
   specs = {
-    "all": all_models,
     "default": default_models,
-    "sweep": sweep_models,
-    "cvi-knots": cvi_knot_models,
-    "cvi-layer": cvi_layer_models,
-    "cvi-bern": cvi_bern_models,
+    "cvi-ops": cvi_ops,
+    "cvi-fine": cvi_fine,
   }
   if spec in specs:
     return specs[spec]()

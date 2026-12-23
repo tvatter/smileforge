@@ -24,8 +24,7 @@ default):
 - failures, coverage and the external audit of the fits to all quotes;
 - per model, whether its slices as fitted certify, the repairs, and the
   median fit time of the run (under its parallel load);
-- the gaps where smileforge (or a CVI arm with its layer) keeps no
-  inserted slice.
+- the gaps where smileforge (or CVI+ops) keeps no inserted slice.
 
 With results/timing.json (`timing`), also the single-core times (table
 tab:time, with the fit / repair / certify split of the certified arms)
@@ -44,9 +43,7 @@ from .run import MLABEL
 
 DATASETS = ("synthetic", "btc-test", "spx-test")
 BASE = "smileforge"
-ORDER = ["smileforge", "smileforge-r0", "CVI", "SSVI"]
-ORDER += ["CVI-r64", "CVI+layer"]  # cvi_layer.py
-ORDER += ["CVI-bern"]  # cvi_bern.py
+ORDER = ["smileforge", "CVI", "CVI+ops", "CVI-fine"]
 DESIGNS = ["strike_block", "wing", "expiry"]
 CHECKS = ["bounds", "slope", "convexity", "calendar"]
 BOOT, SEED = 2000, 0
@@ -261,12 +258,12 @@ def audit(f):
 
 def certification(f):
   """Per model, over all its fits: failures and the median fit time of the
-  run (fit_ms, under the run's parallel load, not one core); for the
+  run (fit_ms, under the run's parallel load, not one core, less the
+  diagnostic that an arm runs after its method, as in timing); for the
   models that certify, also whether the slices as fitted certify
-  (certified_first: CVI+layer's cvi_check is "", CVI-bern's certified;
-  smileforge repairs before any check), the fits whose fitted slices the
-  repair moves (repaired: a repair step for smileforge and CVI+layer,
-  CVI-bern's fallback repair), the check that rejects the slices as fitted
+  (certified_first: CVI+ops's cvi_check is ""; smileforge repairs
+  before any check), the fits whose fitted slices the repair moves
+  (repaired: a repair step), the check that rejects the slices as fitted
   (rejected_*), the gaps whose inserted slices needed a repair
   (gaps_repaired), and the medians of the time split recorded in the
   status (f_ms: fit and inserted slices; r_ms: repairs; c_ms: exact
@@ -274,23 +271,16 @@ def certification(f):
   rows = {}
   for m, g in f.groupby("model"):
     st = pd.DataFrame(list(status(g)), index=g.index)
+    diag = st.diagnostic_ms.fillna(0) if "diagnostic_ms" in st else 0.0
     r = dict(
       fits=len(g),
       failed=int((~g.ok.astype(bool)).sum()),
-      fit_ms=float(g.fit_ms.median()),
+      fit_ms=float((g.fit_ms - diag).median()),
     )
-    if "cvi_check" in st:  # CVI+layer
+    if "cvi_check" in st:  # CVI+ops
       first = st.cvi_check.dropna()  # absent if CVI's own solve failed
       r["certified_first"] = int(first.eq("").sum())
       r["repaired"] = int(st.repairs.fillna(0).gt(0).sum())
-      if "cvi_ms" in st:  # before stages.record
-        st = st.assign(
-          f_ms=st.cvi_ms + st.slices_ms, r_ms=st.repair_ms, c_ms=st.certify_ms
-        )
-    elif "certified" in st:  # CVI-bern
-      first = st.check.dropna() if "check" in st else pd.Series([], dtype=str)
-      r["certified_first"] = int(st.certified.eq(True).sum())
-      r["repaired"] = int(st.certified.eq(False).sum())
     elif "repairs" in st:  # smileforge
       first = pd.Series([], dtype=str)
       r["repaired"] = int(st.repairs.fillna(0).gt(0).sum())
@@ -436,18 +426,32 @@ def stage_accuracy(ts, f):
   return t.set_index(["model", "stage"])
 
 
+# Stages grouped as tab:time reports them, each the median of the per-fit
+# sum: every repair (of the fitted slices and of failing gaps) and every
+# exact check (of the fitted slices, with the inserted slices, of the gaps).
+GROUPS = {
+  "repairs": ("repair", "gap_repair"),
+  "checks": ("certify", "certify_inserted", "gap_certify"),
+}
+
+
 def stage_times(fits, by):
-  """Median ms of every stage (stages.STAGES), of the rest and of the
-  total per `by` groups of timed fits, with the counts of gaps summed."""
+  """Median ms of every stage (stages.STAGES), of the GROUPS of stages (the
+  median of the per-fit sum), of the rest and of the total per `by` groups
+  of timed fits, with the counts of gaps summed."""
   from .stages import COUNTS, STAGES
 
   cols = [f"{s}_ms" for s in STAGES if f"{s}_ms" in fits]
   if not cols:
     return pd.DataFrame()
-  x = fits[fits[cols].notna().all(axis=1)]
+  x = fits[fits[cols].notna().all(axis=1)].copy()
+  sums = [k for k, v in GROUPS.items() if all(f"{s}_ms" in fits for s in v)]
+  for k in sums:
+    x[f"{k}_ms"] = x[[f"{s}_ms" for s in GROUPS[k]]].sum(axis=1)
   g = x.groupby(by)
-  out = g[[*cols, "other_ms", "ms"]].median()
-  out.columns = [c.removesuffix("_ms") for c in cols] + ["other", "total"]
+  out = g[[*cols, *(f"{k}_ms" for k in sums), "other_ms", "ms"]].median()
+  names = [c.removesuffix("_ms") for c in cols]
+  out.columns = [*names, *sums, "other", "total"]
   for c in COUNTS:
     if c in x:
       out[c] = g[c].sum()
@@ -479,10 +483,9 @@ def timing(path):
   """Table tab:time: median single-core ms per data set and model, over
   every timed fit, with the stages of the certified arms (stage_times),
   the CVI arms' own clock (cvi_total: CVI's fit; cvi_compile; cvi_solve:
-  Clarabel's; cvi_rows, cvi_build where recorded; passes) and SSVI as a
-  total. Also the ratio of each
-  total to smileforge's, per-input ranges, and the cost of certifying the
-  published surface alone."""
+  Clarabel's; cvi_rows, cvi_build where recorded; passes). Also the ratio
+  of each total to smileforge's, per-input ranges, and the cost of
+  certifying the published surface alone."""
   tj = json.loads(Path(path).read_text())
   fits = pd.DataFrame(tj["fits"])
   fits["set"] = np.select(
