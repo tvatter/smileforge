@@ -168,80 +168,6 @@ Writing $d_{1,2}(k):=-k/\sqrt{w}\pm\sqrt{w}/2$ and $\Phi$ for the standard
 normal distribution function, the normalized call is the Black price
 $c=\Phi(d_1)-x\,\Phi(d_2)$.
 
-\section{Level, Skew, Curvature, Wings} \label{sec:slice}
-
-A slice, the total variance at one expiry, is written as
-\begin{equation}\label{eq:slice}
-  w(k)=a^2\,f(k/a),\qquad f(0)=1,
-\end{equation}
-where $a=\sqrt{w(0)}=\sigma_{\mathrm{ATM}}\sqrt{T}$ is the ATM total
-standard deviation and $z:=k/a$ is the moneyness in units of it. The
-\emph{level} $a$ carries the scale of the total variance; the \emph{shape}
-$f$ is a dimensionless function written
-\begin{equation}\label{eq:basis}
-  \begin{aligned}
-    f(z)={}&1+\beta_s\varphi_s(z)+\beta_c\varphi_c(z)\\
-    &+\sum_{r=1}^{n_--1}\beta^-_r\varphi^-_r(z)
-     +\sum_{r=1}^{n_+-1}\beta^+_r\varphi^+_r(z),
-  \end{aligned}
-\end{equation}
-where the basis functions are natural cubic splines on a
-grid of normalized knots
-$z_{-n_-}<\dots<z_{-1}<z_0=0<z_1<\dots<z_{n_+}$, with at least two knots on
-each side ($n_-,n_+\ge2$) and symmetric nearest knots, $z_{-1}=-z_1$, and
-the parameters are read off the knot values of $f$:
-\begin{itemize}
-    \item the \emph{skew parameter} $\beta_s=(f(z_1)-f(z_{-1}))/(2z_1)$, with
-    $\varphi_s$ a step, $\operatorname{sgn}(z_j)\,z_1$ at each knot $z_j$;
-  \item the \emph{curvature parameter} $\beta_c=(f(z_1)-2+f(z_{-1}))/z_1^2$,
-    with $\varphi_c$ a bump, $z_1^2/2$ at every knot but zero;
-  \item the \emph{wing parameters}
-    \[\beta^\pm_r=\frac{f(z_{\pm(r+1)})-f(z_{\pm r})}
-      {\lvert z_{\pm(r+1)}-z_{\pm r}\rvert},\]
-    $1\le r<n_-$ for puts ($-$) and $1\le r<n_+$ for calls ($+$), with
-    $\varphi^\pm_r$ a ramp, $0$ up to $z_{\pm r}$, the cell width beyond.
-\end{itemize}
-Each basis function vanishes at zero, so $f(0)=1$; \cref{fig:basis} draws
-them on an illustrative grid. Skew and curvature are
-the mean and the scaled difference of the slopes of the two cells next to
-the money; each wing parameter is the outward secant slope of one cell
-beyond $z_{\pm1}$, inside the end knots.
-Together with $a$, these $n:=n_-+n_+$ shape parameters, one per knot other
-than zero, fully characterize the slice. Where the kind does not matter, we
-write them $\beta_1,\dots,\beta_n$, with basis functions
-$\varphi_1,\dots,\varphi_n$, and $\bbeta:=(\beta_1,\dots,\beta_n)$ is the
-\emph{shape vector}. We call \eqref{eq:slice} with the shape
-\eqref{eq:basis} an \emph{LSCW slice}, after its parameters: level, skew,
-curvature and wings. These are the parameters of each slice, not the level,
-skew and curvature principal components of the daily moves of a surface
-\citep{cont2002dynamics}.
-
-Natural splines on a fixed grid, continued along their tangents, form a
-vector space, so $f$ is itself one such spline, the one through its knot
-values: of class $C^2$ on the whole line, cubic on each cell and affine
-beyond the end knots, with coefficients affine in $\bbeta$. No convexity in
-$k$ is assumed: $f$ may be W-shaped, as before an earnings date.
-
-By default, the grid is built from the quotes: knots at $0$ and $\pm h$,
-$h=0.5$, then doubling, $\pm2h,\pm4h,\dots$, out to an end knot on each
-side that covers the most extreme quoted $z$ of any expiry, rounded up to
-one of $2,3,4,6,8,12,16,24,32$ and capped at $32$. Beyond the end knots a
-slice is affine, so the end knots must reach the quotes; doubling keeps the
-number of knots logarithmic in that range, and 13 knots reach $z=-32$ on
-the SPX surface of \cref{fig:slices}. The knots at $\pm h$ follow tight
-long-dated quotes, which curve within $\lvert z\rvert<1$.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{note-basis}
-\caption{The basis functions of an illustrative grid,
-$(-4,-2,-1,-0.5,0,0.5,1,2,4)$; dots mark the knot values.
-Left: skew and curvature. Right: the wing functions $r=1,2,3$, puts on the
-left and calls on the right. The dashed polylines join the knot values and
-continue their outermost segments beyond the end knots.}
-\label{fig:basis}
-\end{figure}
-
 \section{Arbitrage-Free Slices} \label{sec:slice-noarb}
 
 A slice is free of butterfly arbitrage
@@ -536,57 +462,6 @@ inserted slices are then built from the observed slices and certified,
 after a repair where they fail. In this section $i=1,\dots,N$ indexes the
 observed expiries only.
 
-\paragraph{Fit} Each quote $q$ is a tuple
-$(T_i,k_q,\hat\sigma_q,\varepsilon_q)$, with $\varepsilon_q$ an
-implied-volatility error such as the half-spread. The residual is measured in
-total variance and standardized by the delta method:
-\begin{equation*}
-  r_q=\frac{a_i^2f_i(k_q/a_i)-T_i\hat\sigma_q^2}
-    {2T_i\hat\sigma_q\varepsilon_q}.
-\end{equation*}
-With $\bpsi_i:=(\log a_i,\bbeta_i)$, we minimize
-\begin{equation}\label{eq:objective}
-  \begin{aligned}
-    &\sum_q\rho(r_q)
-    +\frac12\sum_i\lVert\bpsi_i-\bar\bpsi_i\rVert^2_{\Sigma^{-1}}\\
-    &+\frac12\sum_{i<N}\bigl\lVert\bbeta_{i+1}-\bbeta_i
-      \bigr\rVert^2_{\Lambda_i^{-1}}\\
-    &+\frac1{2\varsigma^2}\sum_i\int_{z_{-n_-}}^{z_{n_+}}f_i''(z)^2\,\dd z,
-  \end{aligned}
-\end{equation}
-where $\rho$ is the Huber loss \citep{huber1964robust} with threshold $3$.
-The Gaussian prior has center $\bar\bpsi_i$ and diagonal covariance
-$\Sigma$, with standard deviations $0.15$ for $\log a$ and $3$, a weak
-bound, for each shape parameter. By default $\bar\bpsi_i$, which is also
-the starting point, is a flat shape, $\bbeta_i=\boldsymbol{0}$, at the
-central total
-variance interpolated from the quotes at $k=0$. An expiry quoted on one
-side of the forward only, such as a far SPX expiry with a single deep put,
-says little about its center: it takes instead the central variance rate
-$w/T$ interpolated in time from the expiries quoted on both sides, flat
-beyond them. A previous surface can serve as center instead.
-
-The third term smooths shapes across consecutive expiries as a random walk
-in time: $\Lambda_i$ is diagonal with standard deviations
-$\tau\sqrt{T_{i+1}-T_i}$, $\tau=0.35$ per square-root year, about $0.1$
-over a month. An infinite entry decouples two expiries across an event; the
-calendar constraint applies there all the same. The last term penalizes the
-roughness of each shape, with $\varsigma=3$. As $f''$ is linear on each
-cell and vanishes beyond the end knots, it is an exact quadratic form in
-$\bbeta_i$, and the natural spline is the curve that minimizes it between
-its knot values. It lets unquoted cells continue the trend of the quoted
-ones instead of flattening toward $\bbeta_i=\boldsymbol{0}$, which matters
-since the wing slopes $s_\pm$ depend mostly on the last wing parameters on
-each side.
-
-We minimize \eqref{eq:objective} by Gauss--Newton steps with the
-reweighting $\min(1,3/\lvert r_q\rvert)$ of iteratively reweighted least
-squares, using $\partial w/\partial\log a=a^2(2f-zf')$ and
-$\partial w/\partial\beta_r=a^2\varphi_r(z)$. The normal equations are
-block tridiagonal, with blocks of size $n+1$ coupled only through the
-shapes, and are solved by a banded Cholesky factorization in time linear in
-$N$. Steps are damped per expiry, and the fit stops after at most six.
-
 \paragraph{Repair} Let $\bpsi:=(\bpsi_1,\dots,\bpsi_N)$ stack the
 parameters, $M$ be the last Gauss--Newton Hessian of
 \eqref{eq:objective}, coupling included, and $\bgamma(\bpsi)$ the vector of
@@ -696,6 +571,131 @@ Obligation & Polynomial & Test \\
 and 4 to every pair of consecutive slices.}
 \label{tab:obligations}
 \end{table}
+
+\section{Level, Skew, Curvature, Wings} \label{sec:slice}
+
+A slice, the total variance at one expiry, is written as
+\begin{equation}\label{eq:slice}
+  w(k)=a^2\,f(k/a),\qquad f(0)=1,
+\end{equation}
+where $a=\sqrt{w(0)}=\sigma_{\mathrm{ATM}}\sqrt{T}$ is the ATM total
+standard deviation and $z:=k/a$ is the moneyness in units of it. The
+\emph{level} $a$ carries the scale of the total variance; the \emph{shape}
+$f$ is a dimensionless function written
+\begin{equation}\label{eq:basis}
+  \begin{aligned}
+    f(z)={}&1+\beta_s\varphi_s(z)+\beta_c\varphi_c(z)\\
+    &+\sum_{r=1}^{n_--1}\beta^-_r\varphi^-_r(z)
+     +\sum_{r=1}^{n_+-1}\beta^+_r\varphi^+_r(z),
+  \end{aligned}
+\end{equation}
+where the basis functions are natural cubic splines on a
+grid of normalized knots
+$z_{-n_-}<\dots<z_{-1}<z_0=0<z_1<\dots<z_{n_+}$, with at least two knots on
+each side ($n_-,n_+\ge2$) and symmetric nearest knots, $z_{-1}=-z_1$, and
+the parameters are read off the knot values of $f$:
+\begin{itemize}
+    \item the \emph{skew parameter} $\beta_s=(f(z_1)-f(z_{-1}))/(2z_1)$, with
+    $\varphi_s$ a step, $\operatorname{sgn}(z_j)\,z_1$ at each knot $z_j$;
+  \item the \emph{curvature parameter} $\beta_c=(f(z_1)-2+f(z_{-1}))/z_1^2$,
+    with $\varphi_c$ a bump, $z_1^2/2$ at every knot but zero;
+  \item the \emph{wing parameters}
+    \[\beta^\pm_r=\frac{f(z_{\pm(r+1)})-f(z_{\pm r})}
+      {\lvert z_{\pm(r+1)}-z_{\pm r}\rvert},\]
+    $1\le r<n_-$ for puts ($-$) and $1\le r<n_+$ for calls ($+$), with
+    $\varphi^\pm_r$ a ramp, $0$ up to $z_{\pm r}$, the cell width beyond.
+\end{itemize}
+Each basis function vanishes at zero, so $f(0)=1$; \cref{fig:basis} draws
+them on an illustrative grid. Skew and curvature are
+the mean and the scaled difference of the slopes of the two cells next to
+the money; each wing parameter is the outward secant slope of one cell
+beyond $z_{\pm1}$, inside the end knots.
+Together with $a$, these $n:=n_-+n_+$ shape parameters, one per knot other
+than zero, fully characterize the slice. Where the kind does not matter, we
+write them $\beta_1,\dots,\beta_n$, with basis functions
+$\varphi_1,\dots,\varphi_n$, and $\bbeta:=(\beta_1,\dots,\beta_n)$ is the
+\emph{shape vector}. We call \eqref{eq:slice} with the shape
+\eqref{eq:basis} an \emph{LSCW slice}, after its parameters: level, skew,
+curvature and wings. These are the parameters of each slice, not the level,
+skew and curvature principal components of the daily moves of a surface
+\citep{cont2002dynamics}.
+
+Natural splines on a fixed grid, continued along their tangents, form a
+vector space, so $f$ is itself one such spline, the one through its knot
+values: of class $C^2$ on the whole line, cubic on each cell and affine
+beyond the end knots, with coefficients affine in $\bbeta$. No convexity in
+$k$ is assumed: $f$ may be W-shaped, as before an earnings date.
+
+By default, the grid is built from the quotes: knots at $0$ and $\pm h$,
+$h=0.5$, then doubling, $\pm2h,\pm4h,\dots$, out to an end knot on each
+side that covers the most extreme quoted $z$ of any expiry, rounded up to
+one of $2,3,4,6,8,12,16,24,32$ and capped at $32$. Beyond the end knots a
+slice is affine, so the end knots must reach the quotes; doubling keeps the
+number of knots logarithmic in that range, and 13 knots reach $z=-32$ on
+the SPX surface of \cref{fig:slices}. The knots at $\pm h$ follow tight
+long-dated quotes, which curve within $\lvert z\rvert<1$.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{note-basis}
+\caption{The basis functions of an illustrative grid,
+$(-4,-2,-1,-0.5,0,0.5,1,2,4)$; dots mark the knot values.
+Left: skew and curvature. Right: the wing functions $r=1,2,3$, puts on the
+left and calls on the right. The dashed polylines join the knot values and
+continue their outermost segments beyond the end knots.}
+\label{fig:basis}
+\end{figure}
+
+\paragraph{Fit} Each quote $q$ is a tuple
+$(T_i,k_q,\hat\sigma_q,\varepsilon_q)$, with $\varepsilon_q$ an
+implied-volatility error such as the half-spread. The residual is measured in
+total variance and standardized by the delta method:
+\begin{equation*}
+  r_q=\frac{a_i^2f_i(k_q/a_i)-T_i\hat\sigma_q^2}
+    {2T_i\hat\sigma_q\varepsilon_q}.
+\end{equation*}
+With $\bpsi_i:=(\log a_i,\bbeta_i)$, we minimize
+\begin{equation}\label{eq:objective}
+  \begin{aligned}
+    &\sum_q\rho(r_q)
+    +\frac12\sum_i\lVert\bpsi_i-\bar\bpsi_i\rVert^2_{\Sigma^{-1}}\\
+    &+\frac12\sum_{i<N}\bigl\lVert\bbeta_{i+1}-\bbeta_i
+      \bigr\rVert^2_{\Lambda_i^{-1}}\\
+    &+\frac1{2\varsigma^2}\sum_i\int_{z_{-n_-}}^{z_{n_+}}f_i''(z)^2\,\dd z,
+  \end{aligned}
+\end{equation}
+where $\rho$ is the Huber loss \citep{huber1964robust} with threshold $3$.
+The Gaussian prior has center $\bar\bpsi_i$ and diagonal covariance
+$\Sigma$, with standard deviations $0.15$ for $\log a$ and $3$, a weak
+bound, for each shape parameter. By default $\bar\bpsi_i$, which is also
+the starting point, is a flat shape, $\bbeta_i=\boldsymbol{0}$, at the
+central total
+variance interpolated from the quotes at $k=0$. An expiry quoted on one
+side of the forward only, such as a far SPX expiry with a single deep put,
+says little about its center: it takes instead the central variance rate
+$w/T$ interpolated in time from the expiries quoted on both sides, flat
+beyond them. A previous surface can serve as center instead.
+
+The third term smooths shapes across consecutive expiries as a random walk
+in time: $\Lambda_i$ is diagonal with standard deviations
+$\tau\sqrt{T_{i+1}-T_i}$, $\tau=0.35$ per square-root year, about $0.1$
+over a month. An infinite entry decouples two expiries across an event; the
+calendar constraint applies there all the same. The last term penalizes the
+roughness of each shape, with $\varsigma=3$. As $f''$ is linear on each
+cell and vanishes beyond the end knots, it is an exact quadratic form in
+$\bbeta_i$, and the natural spline is the curve that minimizes it between
+its knot values. It lets unquoted cells continue the trend of the quoted
+ones instead of flattening toward $\bbeta_i=\boldsymbol{0}$, which matters
+since the wing slopes $s_\pm$ depend mostly on the last wing parameters on
+each side.
+
+We minimize \eqref{eq:objective} by Gauss--Newton steps with the
+reweighting $\min(1,3/\lvert r_q\rvert)$ of iteratively reweighted least
+squares, using $\partial w/\partial\log a=a^2(2f-zf')$ and
+$\partial w/\partial\beta_r=a^2\varphi_r(z)$. The normal equations are
+block tridiagonal, with blocks of size $n+1$ coupled only through the
+shapes, and are solved by a banded Cholesky factorization in time linear in
+$N$. Steps are damped per expiry, and the fit stops after at most six.
 
 \section{Numerical Evidence}
 
