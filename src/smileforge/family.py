@@ -5,7 +5,8 @@ cubic on each cell, C^1 at the knots and continued beyond the end knots by
 their tangents. A parameter row is [a, beta_1, ..., beta_size], the level
 a > 0 first, and f = constant + sum_r beta_r phi_r. The certificate
 (exact.py) reads a family's exact cell coefficients; Surface, repair and
-refine its float evaluation. LSCW's natural spline is `Natural`.
+refine its float evaluation. LSCW's natural spline is `Natural`; CVI's
+clamped cubic B-spline is `Clamped` (bspline.py).
 
 A family is hashable and equal by content (it keys the proof caches), and
 provides:
@@ -30,7 +31,10 @@ from typing import Any, Protocol, SupportsFloat
 
 import numpy as np
 
+from .bspline import Clamped
 from .exact import basis_coefficients, parameter_names, validate_grid
+
+__all__ = ["Basis", "Clamped", "Family", "Natural", "basis", "family_of"]
 
 Exact = tuple[int, tuple[int, ...], int, tuple[tuple[int, ...], ...]]
 

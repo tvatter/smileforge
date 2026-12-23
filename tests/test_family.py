@@ -8,7 +8,15 @@ import numpy as np
 import pytest
 
 from experiments.replay import DATA, FIXTURE_GRID, bars, to_iv
-from smileforge import Natural, Rejected, Surface, certify, fit, refine
+from smileforge import (
+  Clamped,
+  Natural,
+  Rejected,
+  Surface,
+  certify,
+  fit,
+  refine,
+)
 from smileforge.exact import (
   basis_coefficients,
   clear_cache,
@@ -172,3 +180,74 @@ def test_certificate_refuses_invalid_families():
     with pytest.raises(Rejected, match=match):
       certify(bad, rows)
   assert replace(Edited(base), constant=0) != Edited(base)
+
+
+# Clamped cubic B-splines (CVI's slice basis) through the same machinery.
+def clamped(knots, f):
+  """A Clamped family and the least-squares weights of f on it on the knot
+  range (exact for a quadratic)."""
+  family = Clamped(knots)
+  z = np.linspace(knots[0], knots[-1], 61)
+  return family, np.linalg.lstsq(family.at(z)[0], f(z), rcond=None)[0]
+
+
+def test_clamped_surface_certifies_and_refines():
+  family, b = clamped(
+    (-3.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0),
+    lambda z: 1 + 0.05 * z * z,
+  )
+  s = Surface([0.25, 0.5], [[0.2, *b], [0.3, *b]], family)
+  assert s.family == family
+  with pytest.raises(AttributeError, match="Natural"):
+    _ = s.grid
+  k = np.linspace(-1.5, 1.5, 7)
+  w = 0.04 * (1 + 0.05 * (k / 0.2) ** 2)
+  inside = abs(k) <= 0.6
+  np.testing.assert_allclose(s.iv(0.25, k)[inside], np.sqrt(w / 0.25)[inside])
+  assert pickle.loads(pickle.dumps(s)) == s
+  r = refine(s, 4)
+  assert r.rejected == ()
+  assert r.repairs == (0,)
+  assert r.surface.family == family
+  assert len(r.surface.times) == 6
+  assert refine(s, 4, fixed_level=True) == r
+
+
+@pytest.mark.parametrize(
+  ("f", "check"),
+  [
+    (lambda z: 1 - 0.1 * z * z, "wing"),
+    (lambda z: 1 + 0.05 * z * z - 0.4 * np.exp(-4 * z * z), "butterfly"),
+  ],
+)
+def test_clamped_bad_slice_rejected_and_repaired(f, check):
+  family, b = clamped((-3.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0), f)
+  with pytest.raises(Rejected) as e:
+    Surface([0.25], [[0.2, *b]], family)
+  assert e.value.check == check
+  x = np.array([[np.log(0.2), *b]])
+  m = 1 + family.size
+  y, steps = repair(family, x, np.eye(m)[None], fixed_level=True)
+  assert steps > 0
+  assert y[0, 0] == x[0, 0]
+  y[:, 0] = np.exp(y[:, 0])
+  assert Surface([0.25], y, family).family == family
+
+
+def test_clamped_without_zero_knot_repairs_calendar():
+  # Asymmetric knots without zero: nothing may assume LSCW's grid.
+  family, one = clamped((-2.5, -1.0, 0.5, 2.0, 3.5), lambda z: 1 + 0.05 * z * z)
+  _, two = clamped(family.knots, lambda z: 0.3 + 0.02 * z * z)
+  x = np.array([[0.2, *one], [0.3, *two]])
+  with pytest.raises(Rejected) as e:
+    certify(family, x)
+  assert e.value.slice == 1
+  x[:, 0] = np.log(x[:, 0])
+  m = 1 + family.size
+  metric = np.broadcast_to(np.eye(m), (2, m, m))
+  y, steps = repair(family, x, metric, fixed=[True, False], fixed_level=True)
+  assert steps > 0
+  assert y[0].tobytes() == x[0].tobytes()
+  assert y[1, 0] == x[1, 0]
+  y[:, 0] = np.exp(y[:, 0])
+  assert certify(family, y)
