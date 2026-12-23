@@ -100,14 +100,16 @@ repair do the work, and the certificate makes the guarantee independent of
 rounding, of a repair that has not converged and of the fitting code.
 
 The three operations apply to existing models whose slices are spline slices,
-CVI among them. We also propose a model built for them. An \emph{LSCW
-slice} is a spline slice whose shape is a natural cubic spline, equal to
-one at the money, in which each group of parameters has one role: the
-level, the skew and the curvature at the money, and the slopes toward each
-wing. Its fit is robust and ignores the conditions, at a cost linear in
-the number of expiries, and the Hessian of its objective is the metric of
-the repair. The \emph{LSCW surface} consists of the repaired slices at the
-quoted expiries and of the inserted slices, certified together.
+CVI among them. The CVI paper leaves an interpolation between expiries with a
+no-arbitrage guarantee as an open problem; inserted slices and the certified
+blend supply one for any spline slice. We also propose a model built for them.
+An \emph{LSCW slice} is a spline slice whose shape is a natural cubic spline,
+equal to one at the money, in which each group of parameters has one role: the
+level, the skew and the curvature at the money, and the slopes toward each wing.
+Its fit is robust and ignores the conditions, at a cost linear in the number of
+expiries, and the Hessian of its objective is the metric of the repair. The
+\emph{LSCW surface} consists of the repaired slices at the quoted expiries and
+of the inserted slices, certified together.
 
 % Numbers: results/report/{btc,spx}-test_stage_accuracy.csv (certified,
 % expiry), *_audit.csv (CVI-r64, flagged), *_paired.csv (CVI+layer, wing),
@@ -860,13 +862,14 @@ quotes}.
     directly; a fit whose last solve fails counts as failed.
 \end{itemize}
 Each fit is scored \emph{as fitted}, its slices joined by the blend
-\eqref{eq:blend} and nothing else, which for CVI is the published method,
-and \emph{with the operations}, run as in \nameref{sec:repair}, which for
-LSCW gives the LSCW surface; for CVI, whose level is data, the repairs
-hold the levels, in the metric of the Hessian of its objective. The
-settings of LSCW and the knot placement of CVI were chosen on market data
-from January to June 2025, which the results below do not use; the
-synthetic markets also served for the grid and the prior of LSCW.
+\eqref{eq:blend} and nothing else, the slices of CVI being its published method
+at the quoted expiries, while its paper leaves the interpolation between
+expiries open; and \emph{with the operations}, run as in \nameref{sec:repair},
+which for LSCW gives the LSCW surface; for CVI, whose level is data, the repairs
+hold the levels, in the metric of the Hessian of its objective. The settings of
+LSCW and the knot placement of CVI were chosen on market data from January to
+June 2025, which the results below do not use; the synthetic markets also served
+for the grid and the prior of LSCW.
 
 % Declared here so that it floats to the top of the page of the Data
 % paragraph, which presents it.
@@ -985,12 +988,12 @@ BTC & LSCW as fitted & 1.807 & 0.110 & 0.279 & 4.261 & 57.2 & 73.2 \\
 & CVI with the operations & 0.469 & 0.159 & 0.370 & 0.873 & 69.2
   & \textbf{100.0} \\
 \addlinespace
-SPX & LSCW as fitted & 0.209 & \textbf{0.001} & 0.312 & 0.396 & 85.1
+SPX & LSCW as fitted & 0.209 & \textbf{0.0008} & 0.312 & 0.396 & 85.1
   & 0.3 \\
-& LSCW with the operations & \textbf{0.188} & \textbf{0.001}
+& LSCW with the operations & \textbf{0.188} & 0.0009
   & \textbf{0.288} & \textbf{0.354} & \textbf{86.5} & \textbf{100.0} \\
-& CVI as fitted & 0.237 & \textbf{0.001} & 0.559 & 0.398 & 83.2 & 0.0 \\
-& CVI with the operations & 0.218 & \textbf{0.001} & 0.548 & 0.357 & 84.4
+& CVI as fitted & 0.237 & 0.0015 & 0.559 & 0.398 & 83.2 & 0.0 \\
+& CVI with the operations & 0.218 & 0.0015 & 0.548 & 0.357 & 84.4
   & \textbf{100.0} \\
 \bottomrule
 \end{tabular}
@@ -999,7 +1002,8 @@ fit over the held-out quotes that it prices. Synthetic (60 markets,
 in-sample for the grid and the prior of LSCW): truth IV RMSE in basis
 points. BTC test (184 days) and SPX test (126 days): per-snapshot mean
 distance outside the spread, in half-spreads, averaged over snapshots. In:
-share of all held-out quotes priced inside the spread. Certified: share
+share of all held-out quotes priced inside the spread; SPX strike blocks
+with four decimals. Certified: share
 of all fits, the fit to all quotes included, whose surface the
 certificate accepts. Bold: the best figure of each column within a data
 set, every tie included.}
