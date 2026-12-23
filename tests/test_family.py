@@ -246,11 +246,14 @@ def test_certificate_refuses_non_integer_entries():
     (i, j) for i, r in enumerate(exact) for j, x in enumerate(r) if not x
   )
   for entry in (float(exact[i][j]), bool(exact[zero[0]][zero[1]])):
-    bad = [r.copy() for r in exact]
     at = (i, j) if isinstance(entry, float) else zero
-    bad[at[0]][at[1]] = entry  # the same number, of the wrong type
+    # The same number, of the wrong type.
+    bad = tuple(
+      tuple(entry if (r, c) == at else x for c, x in enumerate(row))
+      for r, row in enumerate(exact)
+    )
     with pytest.raises(Rejected, match="Invalid spline family"):
-      certify(Edited(base, tuple(map(tuple, bad))), rows)
+      certify(Edited(base, bad), rows)
   with pytest.raises(Rejected, match="Invalid spline family"):
     certify(Resized(base), rows)
 
