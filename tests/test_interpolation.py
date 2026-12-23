@@ -23,7 +23,7 @@ from smileforge.exact import (
 def exact_slice(grid, row):
   """w, w', w'' of one row at a rational k, from the rational basis."""
   g, ticks, div, mat = basis_coefficients(grid)
-  a, *beta = map(F, row)
+  a, *beta = (F(x) for x in row)
   z = [F(t, g) for t in ticks]
   n = len(z) - 1
 
