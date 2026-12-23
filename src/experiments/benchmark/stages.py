@@ -85,6 +85,7 @@ class Draft:
 
   _at = Surface._at
   _slice = Surface._slice
+  atm = Surface.atm
   weight = Surface.weight
 
   def iv(self, t, k):

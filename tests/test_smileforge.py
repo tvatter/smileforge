@@ -11,6 +11,7 @@ from scipy.special import ndtr
 from experiments.demo import synthetic
 from experiments.replay import DATA, FIXTURE_GRID, bars, to_iv
 from smileforge import (
+  Clamped,
   Rejected,
   Surface,
   certify,
@@ -622,3 +623,24 @@ def test_trace_records_the_stages_and_changes_nothing():
     5,
     0,
   )
+
+
+def test_blend_weight_uses_the_atm_variance_of_any_family():
+  # One pair of flat slices, w = 0.09 and 0.16, written with the level a
+  # and the shape f = b split two ways: the blend between them is the same.
+  fam = Clamped((-3.0, -1.0, 0.0, 1.0, 3.0))
+  ones = np.ones(fam.size)
+  rows = [np.r_[0.3, ones], np.r_[0.4, ones]]
+  s = Surface((0.5, 1.0), rows, fam)
+  q = Surface(
+    (0.5, 1.0), [np.r_[r[0] / np.sqrt(2), 2 * ones] for r in rows], fam
+  )
+  assert s.atm(0) == pytest.approx(0.09, rel=1e-14)
+  assert q.atm(0) == pytest.approx(0.09, rel=1e-14)
+  k = np.linspace(-0.5, 0.5, 11)
+  for t in (0.6, 0.75, 0.9):
+    np.testing.assert_allclose(q.iv(t, k), s.iv(t, k), rtol=1e-12)
+  # For LSCW's natural spline f(0) = 1: the ATM variance is a^2 exactly.
+  r = fit(to_iv(bars()), slices=0).surface
+  assert all(r.atm(i) == r.parameters[i][0] ** 2 for i in range(len(r.times)))
+

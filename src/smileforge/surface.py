@@ -149,18 +149,27 @@ class Surface:
     )
     return left, right, tv
 
+  def atm(self, i):
+    """ATM total variance theta = w(0) = a^2 f(0) of slice i, from the
+    family's float evaluation; positive on a certified surface. For LSCW's
+    natural spline f(0) = 1, and theta = a^2."""
+    a, *b = self.parameters[i]
+    f0 = float(self.family.constant + self.family.at(np.zeros(1))[0][0] @ b)
+    return a**2 * f0
+
   def weight(self, t, i):
     """Strike-independent weight of expiry i at T_{i-1} < t < T_i.
 
     Blend normalized calls as in Gatheral-Jacquier (2014, Lemma 5.1), with
     alpha matching the ATM call c(theta) = erf(sqrt(theta/8)) at theta(t),
-    the ATM total variance a^2 linear in t. Their weight is linear in
-    sqrt(theta), which is only nearly ATM-consistent; it is the short-maturity
-    limit of this one. Any weight increasing from 0 to 1 in t keeps the
-    surface arbitrage-free. Equal ATM variances fall back to linear time
-    weights."""
+    the ATM total variance theta = a^2 f(0) (atm) linear in t, whatever the
+    family: the blend's ATM call is then the call of the interpolated ATM
+    variance. Their weight is linear in sqrt(theta), which is only nearly
+    ATM-consistent; it is the short-maturity limit of this one. Any weight
+    increasing from 0 to 1 in t keeps the surface arbitrage-free. ATM
+    variances that do not increase fall back to linear time weights."""
     u = (t - self.times[i - 1]) / (self.times[i] - self.times[i - 1])
-    lo, hi = self.parameters[i - 1][0] ** 2, self.parameters[i][0] ** 2
+    lo, hi = self.atm(i - 1), self.atm(i)
 
     def c(theta):
       return erf(sqrt(theta / 8))
