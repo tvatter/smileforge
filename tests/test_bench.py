@@ -421,7 +421,7 @@ def test_butterflies_against_every_triple_of_strikes():
   k = np.linspace(-0.4, 0.4, 25)
   x = np.exp(k)
   smooth = np.array([black.call(q, 0.04) for q in k])
-  assert butterflies(k, smooth, x, x, 1e-10) == ([], 0.0)
+  assert butterflies(k, smooth, x, x, 1e-10) == []
   for _ in range(5):
     y = smooth + 2e-3 * rng.random(25)  # calls that are not convex
     half, tick = 1e-3 * (1 + rng.random(25)), 1e-3 * (1 + rng.random(25))
@@ -431,10 +431,9 @@ def test_butterflies_against_every_triple_of_strikes():
       gap = y[q] - lam * y[l] - (1 - lam) * y[r]
       cost = lam * half[l] + half[q] + (1 - lam) * half[r]
       best, ratio = max(best, gap), max(ratio, gap / cost)
-    b, top = butterflies(k, y, half, tick, 1e-10)
+    b = butterflies(k, y, half, tick, 1e-10)
     assert max(q["price"] for q in b) == pytest.approx(best, rel=1e-12)
-    assert top == pytest.approx(ratio, rel=1e-12)
-    assert top == worst_ratio(x, y, half)
+    assert worst_ratio(x, y, half) == pytest.approx(ratio, rel=1e-12)
     # Each one is at its recorded strikes, which no other one straddles.
     ends = [(q["k"][0], q["k"][2]) for q in b]
     assert all(r <= l for (_, r), (l, _) in pairwise(ends))
@@ -465,6 +464,7 @@ def test_cvi_diagnosis_on_one_market(tmp_path):
   assert all(q["K"][0] < q["K"][1] < q["K"][2] for q in b)
   # The ratio to the cost is at least the largest butterfly's.
   assert max(q["over_cost"] for q in b) <= r["conv_over_cost"] < 1
+  assert r["conv_over_cost_quoted"] <= r["conv_over_cost"]
   assert not r["inversions"]
   assert r["cal_over_cost"] == 0
   assert all(q["ok"] and q["fail"] == "" for q in r["wings"])
@@ -501,6 +501,9 @@ def test_cvi_diagnosis_on_one_market(tmp_path):
   assert c.conv_price_worst == c.conv_price_median_surface_worst == top["price"]
   assert [c.conv_K_low, c.conv_K_mid, c.conv_K_high] == top["K"]
   assert c.conv_over_cost_max == r["conv_over_cost"]
+  assert c.conv_over_cost_quoted_max == r["conv_over_cost_quoted"]
+  outside = sum(not q["quoted"] for q in b)
+  assert c.conv_butterflies_beyond_quotes == 4 * outside
   assert c.slices == 4 * len(pts["g_points"])
   assert c.wings == 4 * len(r["wings"])
   assert c.wings_fail == c.cal_runs == c.nonpositive == 0

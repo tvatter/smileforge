@@ -43,7 +43,10 @@ inversion, one option of the shorter expiry and as many of the longer one
 as have the same discounted forward. A ratio to the cost below 1 means that
 crossing the spreads costs more than the violation is worth. The largest
 ratio is searched over all strikes of the grid (`worst_ratio`), since the
-butterfly with the largest premium need not have the largest ratio.
+butterfly with the largest premium need not have the largest ratio, and
+again over the strikes between the lowest and the highest quote of the
+expiry (of both, for an inversion): beyond them a leg cannot be traded, and
+its cost is only that of the last quote.
 Midpoints are not sized: a midpoint blends the calls of its two expiries at
 fixed K/F with one weight, so its violations are fractions of theirs.
 
@@ -176,30 +179,42 @@ def surface(key, model="CVI"):
   # CVI's outermost butterfly strikes, in z = k / a.
   lo, hi = fam.knots[0], fam.knots[-1]
   zb = None if points is None else np.linspace(lo, hi, points + 2)[[1, -2]]
-  r["butterflies"], r["inversions"], conv, cal = [], [], [0.0], [0.0]
+  r["butterflies"], r["inversions"] = [], []
+  conv, convq, cal, calq = [0.0], [0.0], [0.0], [0.0]  # largest ratios
   for i in range(len(p)):
     prem, F = prep.scale[e[i]], prep.F[e[i]]
-    b, ratio = butterflies(k, C[i] * prem, *Q[i], TOL * prem)
-    conv.append(ratio)
+    half, tick, quoted = Q[i]
+    y, s = C[i] * prem, quoted & np.isfinite(C[i])
+    b = butterflies(k, y, half, tick, TOL * prem)
+    if b:
+      t = np.isfinite(y)
+      conv.append(worst_ratio(np.exp(k[t]), y[t], half[t]))
+      convq.append(worst_ratio(np.exp(k[s]), y[s], half[s]))
     for q in b:
+      q["quoted"] = bool(quoted[np.searchsorted(k, q["k"][1])])
       z = q["k"][1] / a[i]
       q["edge"] = None if zb is None else bool(z < zb[0] or z > zb[1])
       q.update(T=p[i], K=[float(F * np.exp(x)) for x in q.pop("k")])
     r["butterflies"] += b
     if i + 1 < len(p):
       n = prem / prep.scale[e[i + 1]]  # options of the longer expiry
-      D, cost = (C[i] - C[i + 1]) * prem, Q[i][0] + n * Q[i + 1][0]
+      D, cost = (C[i] - C[i + 1]) * prem, half + n * Q[i + 1][0]
+      both = quoted & Q[i + 1][2]
       cal.append(np.nanmax(D / cost))
+      calq.append(np.nanmax((D / cost)[both], initial=0.0))
       r["inversions"] += [
         dict(
           price=float(D[q]),
-          ticks=float(D[q] / Q[i][1][q]),
+          ticks=float(D[q] / tick[q]),
           over_cost=float(D[q] / cost[q]),
+          quoted=bool(both[q]),
           beyond=bool(not lo <= k[q] / a[i] <= hi),
         )
         for _, _, q in runs(D, TOL * prem)
       ]
   r["conv_over_cost"], r["cal_over_cost"] = float(max(conv)), float(max(cal))
+  r["conv_over_cost_quoted"] = float(max(convq))
+  r["cal_over_cost_quoted"] = float(max(calq))
   r["wings"] = []
   for i in range(len(p)):
     for side, ze in (("put", lo), ("call", hi)):
@@ -258,11 +273,12 @@ def runs(v, tol=TOL):
 
 def quotes(prep, e, k):
   """Half-spread and tick (premium units) of the quotes of expiry e nearest
-  to each k."""
+  to each k, and whether k lies between its lowest and highest quote."""
   t = prep.t[prep.t.e.to_numpy() == e]
   near = np.abs(t.k.to_numpy()[:, None] - k).argmin(axis=0)
   half = (t.ask - t.bid).to_numpy(float) / 2
-  return half[near], t.tick.to_numpy(float)[near]
+  quoted = (k >= t.k.min()) & (k <= t.k.max())
+  return half[near], t.tick.to_numpy(float)[near], quoted
 
 
 def envelope(x, y):
@@ -307,7 +323,7 @@ def butterflies(k, y, half, tick, tol):
   premium at log-strikes k, NaN where they do not exist: per segment of
   their lower convex envelope that spans a strike with negative mass above
   tol, the log-strikes (k), premium (price), ticks and ratio to the cost of
-  the one with the largest premium; and the largest ratio of any."""
+  the one with the largest premium."""
   s = np.isfinite(y)
   k, x, y, half, tick = k[s], np.exp(k[s]), y[s], half[s], tick[s]
   bad = np.r_[False, audit.convexity(y[None], k)[0] > tol, False]
@@ -322,7 +338,7 @@ def butterflies(k, y, half, tick, tol):
     cost = lam[i] * half[l] + half[q] + (1 - lam[i]) * half[r]
     b: dict[str, Any] = dict(k=[k[l], k[q], k[r]], price=float(d[i]))
     out.append(b | dict(ticks=d[i] / tick[q], over_cost=d[i] / cost))
-  return out, worst_ratio(x, y, half) if out else 0.0
+  return out
 
 
 def certificate(fam, rows):
@@ -407,11 +423,14 @@ def summary(path):
     _median_surface_worst: the median, over the surfaces with one, of each
     one's worst. conv_over_cost_max: the largest ratio to the cost of any
     butterfly; conv_over_cost_surfaces: the surfaces where one is worth
-    more than its cost;
+    more than its cost; the same with _quoted: on strikes between the
+    expiry's lowest and highest quote;
   - cal_*: the same for the inversions;
-  - conv_butterflies, those whose middle strike lies beyond CVI's outermost
-    butterfly strikes; cal_runs, those beyond the shorter expiry's end
-    knots, where CVI constrains slopes only;
+  - conv_butterflies, those whose middle strike lies beyond the expiry's
+    quotes, and beyond CVI's outermost butterfly strikes; cal_runs, those
+    whose worst strike lies beyond the quotes of one of the two expiries,
+    and beyond the shorter one's end knots, where CVI constrains slopes
+    only;
   - cal_points_max_w, cal_dense_max_w: the largest excess of the shorter
     expiry's total variance at CVI's calendar strikes and anywhere on the
     knots;
@@ -436,8 +455,8 @@ def summary(path):
     rows = [dict(q, key=r["key"]) for r in ok for q in r[c]]
     return pd.DataFrame(rows, columns=["key", *cols.split()])
 
-  E = frame("butterflies", "price ticks over_cost edge T K")
-  K = frame("inversions", "price ticks over_cost beyond")
+  E = frame("butterflies", "price ticks over_cost quoted edge T K")
+  K = frame("inversions", "price ticks over_cost quoted beyond")
   for c, x in (("conv", E), ("cal", K)):
     if len(x):
       w = x.loc[x.groupby("key").price.idxmax()]  # each surface's worst
@@ -448,13 +467,16 @@ def summary(path):
       if c == "conv":
         out["conv_days"] = 365 * b["T"]
         out.update(zip(("conv_K_low", "conv_K_mid", "conv_K_high"), b.K))
-    ratio = np.array([r[f"{c}_over_cost"] for r in ok])
-    out[f"{c}_over_cost_max"] = ratio.max()
-    out[f"{c}_over_cost_surfaces"] = int((ratio > 1).sum())
+    for s in ("", "_quoted"):
+      ratio = np.array([r[f"{c}_over_cost{s}"] for r in ok])
+      out[f"{c}_over_cost{s}_max"] = ratio.max()
+      out[f"{c}_over_cost{s}_surfaces"] = int((ratio > 1).sum())
   out["conv_butterflies"] = len(E)
+  out["conv_butterflies_beyond_quotes"] = len(E) - int(E.quoted.sum())
   if cvi:
     out["conv_butterflies_edge_segment"] = int(E.edge.astype(bool).sum())
   out["cal_runs"] = len(K)
+  out["cal_runs_beyond_quotes"] = len(K) - int(K.quoted.sum())
   out["cal_runs_beyond_knots"] = int(K.beyond.astype(bool).sum())
   P = [r["points"] for r in ok]
   flat = {c: np.concatenate([q[c] for q in P]) for c in P[0]}
