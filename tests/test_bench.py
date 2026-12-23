@@ -477,7 +477,11 @@ def test_timing_runs_once(tmp_path):
   assert all(r["ok"] for r in res["fits"])
   parts = [f"{s}_ms" for s in STAGES]
   for r in res["fits"]:
-    if r["model"] in ("CVI", "SSVI"):
+    if r["model"] in ("CVI", "CVI-fast"):
+      assert r["compile_ms"] > 0
+      assert 0 < r["solve_ms"] < r["ms"]
+      assert r["passes"] >= 1
+    if r["model"] in ("CVI", "CVI-fast", "SSVI"):
       assert "fit_ms" not in r
       continue
     assert all(r[c] >= 0 for c in parts)

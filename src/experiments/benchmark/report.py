@@ -478,9 +478,11 @@ def run_stage_times(f):
 
 def timing(path):
   """Table tab:time: median single-core ms per data set and model, over
-  every timed fit, with the stages of the certified arms (stage_times;
-  CVI and SSVI as totals only). Also the ratio of each total to
-  smileforge's, per-input ranges, and the cost of certifying the
+  every timed fit, with the stages of the certified arms (stage_times),
+  CVI's and CVI-fast's own clock (cvi_build, cvi_compile: build and every
+  canonicalization; cvi_solve: Clarabel's; cvi_rows: CVI-fast's
+  constraint rows; passes) and SSVI as a total. Also the ratio of each
+  total to smileforge's, per-input ranges, and the cost of certifying the
   published surface alone."""
   tj = json.loads(Path(path).read_text())
   fits = pd.DataFrame(tj["fits"])
@@ -495,15 +497,18 @@ def timing(path):
   ratio = med[models_in(fits)].div(med[BASE], axis=0).drop(columns=BASE)
   day = fits.groupby(["set", "input", "model"]).ms.median()
   spread = day.groupby(["set", "model"]).agg(["min", "max"])
-  tab = stage_times(fits, ["set", "model"])
-  total = fits.groupby(["set", "model"]).ms.median().rename("total")
-  tab = tab.combine_first(total.to_frame()) if len(tab) else total.to_frame()
+  g = fits.groupby(["set", "model"])
   idx = pd.MultiIndex.from_tuples(
-    [(s, m) for s in sets for m in models_in(fits) if (s, m) in total.index],
+    [(s, m) for s in sets for m in models_in(fits) if (s, m) in g.groups],
     names=["set", "model"],
   )
-  cols = [c for c in tab.columns if c != "total"] + ["total"]
-  tab = tab.reindex(idx)[[c for c in cols if c in tab]]
+  tab = stage_times(fits, ["set", "model"]).reindex(idx)
+  for c in ("build", "compile", "solve", "rows"):
+    if f"{c}_ms" in fits and fits[f"{c}_ms"].notna().any():
+      tab[f"cvi_{c}"] = g[f"{c}_ms"].median()
+  if "passes" in fits:
+    tab["passes"] = g.passes.median()
+  tab["total"] = g.ms.median()
   cert = pd.DataFrame(tj.get("certify", []))
   if len(cert):
     fit_ms = fits[fits.model == BASE].groupby("input").ms.median()
