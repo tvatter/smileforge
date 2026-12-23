@@ -14,11 +14,12 @@ default):
   spread (a quote not priced counts as outside); on synthetic markets the
   pooled truth IV RMSE instead of the distance (tables tab:results and
   tab:maturity of the note, by maturity class);
-- paired differences against smileforge on the held-out quotes that both
-  price: the mean over snapshots of the per-snapshot difference in mean
-  distance, with a 95% percentile interval from BOOT resamples of whole
-  ISO weeks; on synthetic markets, per-market differences in truth RMSE
-  resampled by market. Every interval uses the same seeded generator
+- paired differences against smileforge, and against CVI when the runs
+  have it, on the held-out quotes that both price: the mean over
+  snapshots of the per-snapshot difference in mean distance, with a 95%
+  percentile interval from BOOT resamples of whole ISO weeks; on
+  synthetic markets, per-market differences in truth RMSE resampled by
+  market. Every interval uses the same seeded generator
   (SEED), so the numbers are reproducible;
 - failures, coverage and the external audit of the fits to all quotes;
 - the gaps where smileforge keeps no inserted slice.
@@ -40,6 +41,7 @@ from .run import MLABEL
 DATASETS = ("synthetic", "btc-test", "spx-test")
 BASE = "smileforge"
 ORDER = ["smileforge", "smileforge-r0", "CVI", "SSVI"]
+ORDER += ["CVI-r64", "CVI+layer"]  # cvi_layer.py
 DESIGNS = ["strike_block", "wing", "expiry"]
 CHECKS = ["bounds", "slope", "convexity", "calendar"]
 BOOT, SEED = 2000, 0
@@ -347,8 +349,12 @@ def timing(path):
   ratio = med[models_in(fits)].div(med[BASE], axis=0).drop(columns=BASE)
   day = fits.groupby(["set", "input", "model"]).ms.median()
   spread = day.groupby(["set", "model"]).agg(["min", "max"])
-  sf = fits[fits.model == BASE]
-  if "repair_ms" in sf:
+  # Every model whose fits are split (smileforge, CVI+layer).
+  split_models = (
+    fits[fits.repair_ms.notna()].model.unique() if "repair_ms" in fits else ()
+  )
+  for m in models_in(fits[fits.model.isin(split_models)]):
+    sf = fits[fits.model == m]
     parts = ["fit_ms", "slices_ms", "repair_ms", "certify_ms"]
     sf = sf.assign(f_ms=sf.fit_ms + sf.slices_ms)
     g = sf.groupby("set")
@@ -358,7 +364,7 @@ def timing(path):
       split[c.replace("_ms", "_share")] = share
     # The parts add up fit by fit; their medians need not add up.
     split["remainder_ms"] = g.ms.median() - split[parts].sum(axis=1)
-    med = med.join(split.add_prefix(f"{BASE}_"), how="left")
+    med = med.join(split.add_prefix(f"{m}_"), how="left")
   cert = pd.DataFrame(tj.get("certify", []))
   if len(cert):
     fit_ms = fits[fits.model == BASE].groupby("input").ms.median()
@@ -397,6 +403,10 @@ def main(results, datasets=None, dest=None):
     acc.to_csv(dest / f"{ds}_accuracy.csv")
     mat.to_csv(dest / f"{ds}_maturity.csv")
     pair.to_csv(dest / f"{ds}_paired.csv", index=False)
+    cvi = "CVI" in models_in(t)
+    if cvi:
+      pair_cvi = paired(t, "CVI")
+      pair_cvi.to_csv(dest / f"{ds}_paired_cvi.csv", index=False)
     aud.to_csv(dest / f"{ds}_audit.csv")
     gap.to_csv(dest / f"{ds}_gaps.csv", index=False)
     unit = (
@@ -420,6 +430,11 @@ def main(results, datasets=None, dest=None):
       "price\n",
       fmt(pair.set_index(["model", "stratum", "level"]).reset_index()),
     ]
+    if cvi:
+      md += [
+        "\n### Paired difference, model minus CVI, on the quotes both price\n",
+        fmt(pair_cvi),
+      ]
     if "se" in t:
       for by, x in synthetic_strata(t).items():
         x.to_csv(dest / f"{ds}_strike_wing_by_{by}.csv")

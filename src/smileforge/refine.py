@@ -64,9 +64,10 @@ def refine(surface, slices=4, fixed_level=False):
   checked on its own (its inserted slices and their adjacent pairs). The
   inserted slices of a gap that fails are repaired like fitted ones, with
   the fitted slices held fixed, in the same center-weighted norm of f, and
-  certified again, also with their tails made linear in time again; a gap
-  that still fails keeps the plain blend and is reported in `rejected`,
-  with the check that failed last. So is a gap whose expiries are so close
+  certified again, also with their tails made linear in time again (both,
+  or one side only, the other as repaired); a gap that still fails keeps
+  the plain blend and is reported in `rejected`, with the check that
+  failed last. So is a gap whose expiries are so close
   (a few ulps) that the inserted times do not lie strictly between them in
   strictly increasing order, with the check "spacing". Slices at the fitted
   expiries are unchanged.
@@ -108,14 +109,18 @@ def refine(surface, slices=4, fixed_level=False):
   metric = np.broadcast_to(block, (slices + 2, *block.shape))
   fixed = np.r_[True, np.zeros(slices, bool), True]
 
-  def linear_tails(i, a, shape):
+  def linear_tails(i, a, shape, side=None):
     # The least change of f, in that norm, that makes both outward slopes
-    # in k linear in time between the fitted slices of gap i.
+    # in k linear in time between the fitted slices of gap i; with side
+    # (0 left, 1 right), that one only, the other outward slope held.
     target = (
       (1 - u)[:, None] * P[i, 0] * (G @ P[i, 1:])
       + u[:, None] * P[i + 1, 0] * (G @ P[i + 1, 1:])
     ) / a[:, None]
-    return np.c_[a, shape + (target - shape @ G.T) @ K.T]
+    slope = shape @ G.T
+    if side is not None:
+      target[:, 1 - side] = slope[:, 1 - side]
+    return np.c_[a, shape + (target - slope) @ K.T]
 
   def inserted(i):
     a = np.sqrt((1 - u) * P[i, 0] ** 2 + u * P[i + 1, 0] ** 2)
@@ -142,9 +147,12 @@ def refine(surface, slices=4, fixed_level=False):
       return (), 0
     # The float tail-order rows need a margin that tied fitted tails leave
     # no room for, so the repair can tilt the wings. Also offer the repaired
-    # slices with their tails made linear in time again.
+    # slices with their tails made linear in time again: both, then one
+    # side at a time, which keeps the repair's tilt of the other wing (it
+    # may be what fixed a calendar crossing there).
     a, shape = np.exp(y[1:-1, 0]), y[1:-1, 1:]
-    return (np.c_[a, shape], linear_tails(i, a, shape)), steps
+    options = [linear_tails(i, a, shape, side) for side in (None, 0, 1)]
+    return (np.c_[a, shape], *options), steps
 
   def gap(i, q):
     ti = candidates[i][0]

@@ -447,3 +447,53 @@ def test_report_tables(tmp_path):
   aud = pd.read_csv(tmp_path / "report" / "synthetic_audit.csv", index_col=0)
   assert aud.loc["smileforge", "failed"] == 0
   assert aud.loc["smileforge", "flagged"] == 0
+
+
+def test_cvi_layer_certifies_cvi_and_refines():
+  from experiments.benchmark.cvi_layer import CVILayer, CVIr64, dyadic
+  from experiments.benchmark.models import build_models
+  from smileforge import Clamped, Surface, certify
+
+  assert [m.name for m in build_models("cvi-layer")] == ["CVI+layer", "CVI-r64"]
+  z = np.array([-4.03740016, -0.3050794, 0.0, 0.26401468, 3.02805012])
+  k = dyadic(z)
+  np.testing.assert_array_equal(k, [-4.046875, -0.3125, 0, 0.265625, 3.03125])
+  assert k[0] <= z[0]  # still spans the quotes
+  assert k[-1] >= z[-1]
+  mk = build_market(market("smooth", "outliers", seed=0)[0])
+  prep = prepare(mk, np.ones(len(mk.groups), bool))
+  layer, plain = CVILayer().fit(prep), CVIr64().fit(prep)
+  assert layer.ok
+  assert plain.ok
+  st = layer.status
+  knots = CVIr64().knots_for(prep)
+  assert np.all(knots * 64 == np.round(knots * 64))
+  # CVI as fitted fails the butterfly check; the repair makes it certify.
+  assert st["cvi_check"] == "butterfly"
+  assert st["repairs"] > 0
+  s, q = st["surface"], st["published"]
+  assert isinstance(s, Surface)
+  assert s.family == Clamped(knots)
+  assert certify(q.family, q.parameters)
+  np.testing.assert_array_equal(s.times, layer.pillars)
+  # Levels are data: a = sigma* sqrt T at every expiry.
+  sig = pillar_sigma(prep, layer)
+  a = np.array(s.parameters)[:, 0]
+  assert a.tobytes() == (sig * np.sqrt(layer.pillars)).tobytes()
+  # The pillars are CVI's on the same knots up to the repair's moves: the
+  # B-splines sum to one, so f moves by at most the largest weight change.
+  kk = np.linspace(-0.2, 0.2, 9)
+  for j, T in enumerate(layer.pillars):
+    v = layer.iv(T, kk) ** 2 - plain.iv(T, kk) ** 2
+    assert np.abs(v).max() <= sig[j] ** 2 * st["moved"] * (1 + 1e-9) + 1e-14
+  assert len(q.times) > len(s.times)  # inserted slices
+  # One gap needs its repaired slices with one tail made linear in time
+  # again (refine's per-side option): every gap keeps its slices.
+  assert st["refine_rejected"] == 0
+  assert st["refine_repaired"] == 1
+  T = 0.5 * (s.times[2] + s.times[3])
+  assert np.isfinite(layer.iv(T, kk)).all()
+  a = audit.audit(layer, pillar_sigma(prep, layer))
+  assert not a["any"]
+  parts = ("cvi_ms", "slices_ms", "repair_ms", "certify_ms")
+  assert all(st[c] > 0 for c in parts)

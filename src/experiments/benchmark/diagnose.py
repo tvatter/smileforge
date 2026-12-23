@@ -65,16 +65,19 @@ def where(zs, zl, lo, hi):
   return "beyond longer only" if zl < lo or zl > hi else "inside"
 
 
-def surface(key, max_iter=5):
-  """Fit CVI to all the quotes of one snapshot and locate its violations."""
+def surface(key, max_iter=5, model="CVI"):
+  """Fit CVI (or another CVI-family model by name, e.g. CVI+layer) to all
+  the quotes of one snapshot and locate its violations."""
   from .__main__ import load
-  from .models import CVI
+  from .models import build_models
   from .prep import prepare
   from .run import pillar_sigma
 
   mk = load(key)
   prep = prepare(mk, np.ones(len(mk.groups), bool))
-  f = CVI(max_iter=max_iter).fit(prep)
+  (m,) = build_models(model)
+  m.max_iter = max_iter
+  f = m.fit(prep)
   st = f.status
   r = dict(key=key, ok=bool(f.ok), converged=bool(st.get("converged")))
   r["iterations"] = st.get("iterations")
@@ -122,15 +125,16 @@ def _surface(args):
   return surface(*args)
 
 
-def diagnose(dataset, workers=6, max_iter=5, limit=None):
+def diagnose(dataset, workers=6, max_iter=5, limit=None, model="CVI"):
   from .__main__ import ROOT, keys
 
   ks = keys(dataset)[:limit]
   name = dataset if max_iter == 5 else f"{dataset}-iter{max_iter}"
+  name += "" if model == "CVI" else f"-{model}"
   dest = ROOT / "results" / "cvi-diagnosis" / f"{name}.json"
   dest.parent.mkdir(parents=True, exist_ok=True)
   print(f"{len(ks)} snapshots -> {dest}", flush=True)
-  jobs = [(q, max_iter) for q in ks]
+  jobs = [(q, max_iter, model) for q in ks]
   out = []
   with ProcessPoolExecutor(workers) as ex:
     for r in ex.map(_surface, jobs):

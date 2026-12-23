@@ -468,9 +468,17 @@ def sweep_models():
   ]
 
 
+def cvi_layer_models():
+  """CVI with smileforge's layer, and CVI on its rounded knots
+  (cvi_layer.py)."""
+  from .cvi_layer import models
+
+  return models()
+
+
 def build_models(spec="default"):
-  """default, all (default and smileforge-r0), sweep, cvi-knots, cvi-bern,
-  or a comma list of names from those."""
+  """default, all (default and smileforge-r0), sweep, cvi-knots, cvi-layer,
+  cvi-bern, or a comma list of names from those."""
   from .cvi_bern import cvi_bern_models
 
   specs = {
@@ -478,6 +486,7 @@ def build_models(spec="default"):
     "default": default_models,
     "sweep": sweep_models,
     "cvi-knots": cvi_knot_models,
+    "cvi-layer": cvi_layer_models,
     "cvi-bern": cvi_bern_models,
   }
   if spec in specs:
