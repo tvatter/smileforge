@@ -170,3 +170,5 @@ exclude_also = ["if __name__ == .__main__.:"]
 # en-GB_to_en-US enforces American English; the rest catches ordinary typos.
 builtin = "clear,rare,en-GB_to_en-US"
 skip = "./private,./data/snapshots,./data/results,./build,./dist,./htmlcov,*/uv.lock,*.csv,*.json,*.png,*.parquet"
+# URLs are not prose: a cited preprint has a British spelling in its host.
+ignore-regex = "https?://[^\\s}]+"
