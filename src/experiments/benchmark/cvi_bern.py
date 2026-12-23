@@ -1,0 +1,323 @@
+"""CVI-bern: CVI's quadratic program with smileforge's sufficient rows in
+place of its sampled no-arbitrage constraints, then the certificate and
+inserted slices.
+
+A CVI slice is a slice of the clamped cubic B-spline family
+(smileforge.Clamped): total variance T v(z), z = k / (sigma* sqrt T), is
+a^2 f(k / a) with a = sigma* sqrt T and f = v / sigma*^2, so the B-spline
+weights over sigma*^2 are the family's parameters theta, and the level a is
+data. The arm keeps from CVI (the pinned solver and the paper's rules, as
+models.CVI applies them):
+
+- the knots (models.cvi_paper_knots, 15 evenly in asinh z), rounded to the
+  dyadic grid 1/64 so that the certificate's rationals stay small;
+- the objective, from the solver's own builder: least squares on variance
+  weighted by inverse squared spreads, the above-ask and below-bid
+  penalties, and lambda = 0.05 times the total variation of the normalized
+  convexities at the knots;
+- C1, variance linear beyond the end knots (structure, not arbitrage);
+- the passes: a first one without the linearized conditions, then up to
+  max_iter - 1 linearized at the previous pass, stopping when the weights
+  change by less than the solver's tolerance; a failed solve is a failed fit.
+
+It replaces C2 to C8 (positive variance on a grid of the first expiry,
+outward tail slopes, the 20-point calendar order, tail calendar order,
+Lee's bound, the 50-point butterfly and the edge butterfly) with the rows
+of smileforge's repair (repair._cuts, every obligation): positive
+Bernstein coefficients of f on every cell, of Q / 16 = f^2 g in degree ten
+on every cell, the sufficient tail condition, outward slopes in [0, 2 / a),
+tail order and calendar order on the merged partition of every pair of
+expiries, each with repair's margin. With the level held, every row is
+linear in theta except the butterfly (Q) and tail rows; the first pass
+imposes the linear ones (as CVI's first pass keeps C2 to C6), the later
+passes all of them, linearized at the previous pass.
+
+After the last pass the rows (a, theta) must pass the certificate
+(Surface). If they do not, one repair with the level held, in the metric
+of the program's Hessian in theta (plus a small ridge), then the
+certificate again; a surface that still fails is a failed fit (no
+uncertified fallback). Then refine(surface, 4, fixed_level=True) inserts
+four certified slices in each gap, as for smileforge. The surface is
+interpolated in time natively (smileforge's Surface).
+
+Quotes are those of models.CVI.slices; its exclusion of quotes beyond the
+knots uses CVI's own (unrounded) knots, which span every quote, so none is
+left out, and the basis continues along its tangents beyond the rounded
+end knots, as the certified slice does.
+"""
+
+from __future__ import annotations
+
+import time
+from importlib import import_module
+from typing import Any
+
+import numpy as np
+
+from .models import CVI, Fitted
+
+RULE = """CVI-bern design, fixed before any run (no tuning, no selection):
+CVI's knots rounded to 1/64, objective, lambda 0.05, C1 and pass count
+(max_iter 5, tolerance 1e-6); C2-C8 replaced by every row of
+smileforge.repair._cuts (margin repair.PAD) with the level a = sigma* sqrt T
+held, the linear rows in the first pass, all rows linearized at the
+previous pass in the later ones; then the certificate, one level-held
+repair in the program's Hessian if it fails, the certificate again (a
+failure is a failed fit), and refine(slices=4, fixed_level=True). It is
+reported as is: accuracy by design and maturity, paired differences
+against smileforge (LSCW) and CVI on pairwise support with the report's
+seeded weekly-block bootstrap, certification and fallback rates, audit,
+fallback gaps and the fit / repair / certify times."""
+
+# Obligations whose rows are linear in theta with the level held.
+LINEAR = ("pos", "m", "lee", "slope", "cal")
+# Ridge of the repair metric, relative to the mean diagonal of the Hessian.
+RIDGE = 1e-6
+
+
+def dyadic(knots, scale=64):
+  """Knots rounded to multiples of 1 / scale, ties merged; 0 stays a knot."""
+  z = np.unique(np.round(np.asarray(knots, float) * scale) / scale)
+  if 0.0 not in z or len(z) < 4:
+    raise ValueError("Rounded knots need 0 and at least 4 knots")
+  return z
+
+
+class Basis:
+  """The CVIBasis interface the solver's builder uses, on the Clamped
+  family: tangent beyond the end knots where CVIBasis clamps."""
+
+  def __init__(self, family):
+    self.family = family
+    self.knots = np.array(family.knots)
+    self.n = len(self.knots)
+    self.n_basis = family.size
+
+  def design_matrix(self, z, deriv=0):
+    z = np.asarray(z, float).ravel()
+    return self.family.at(z, second=deriv == 2)[deriv]
+
+
+def _builder(basis, slices, config):
+  """CVI's program with C1 only among its constraints."""
+  from cvi.qp_builder import CVIQPBuilder
+
+  class Builder(CVIQPBuilder):
+    def _build_constraints(self):
+      out = []
+      ends = self.basis.design_matrix(self.basis.knots[[0, -1]], deriv=2)
+      for T in self.expiries:
+        out.append(ends @ self.w[T] == 0)  # C1
+      return out
+
+    def _build_butterfly_constraints(self):
+      return []
+
+  return Builder(basis, slices, config)
+
+
+class Program:
+  """CVI's program compiled once (cvxpy to Clarabel's standard form);
+  each pass appends the rows A theta >= b and solves it with Clarabel."""
+
+  def __init__(self, builder, sigma):
+    import cvxpy as cp
+    import scipy.sparse as sp
+
+    data, _, inverse = builder.problem.get_problem_data(cp.CLARABEL)
+    dims = data["dims"]
+    if dims.soc or dims.psd or dims.exp or dims.p3d:
+      raise ValueError("Expected a quadratic program")
+    # Offsets of the variables in the solver's vector: the last reduction
+    # that records them (matrix stuffing).
+    offsets = [i.var_offsets for i in inverse if hasattr(i, "var_offsets")][-1]
+    size = builder.basis.n_basis
+    self.columns = np.concatenate(
+      [offsets[builder.w[T].id] + np.arange(size) for T in builder.expiries]
+    )
+    self.hess = sp.csr_array(data["P"])  # the objective is x'Px / 2 + q'x
+    self.P = sp.triu(data["P"]).tocsc()
+    self.q, self.A, self.b = data["c"], data["A"], data["b"]
+    self.zero, self.nonneg = dims.zero, dims.nonneg
+    self.n, self.size = len(builder.expiries), size
+    # theta = w / sigma*^2, so a row on theta acts on w through 1 / sigma*^2.
+    self.sigma = np.asarray(sigma, float)
+    self.scale = np.repeat(1 / self.sigma**2, size)
+
+  def hessian(self):
+    """Per-slice Hessian of the objective in theta (the w block of P)."""
+    c = self.columns.reshape(self.n, self.size)
+    H = np.stack([self.hess[i][:, i].toarray() for i in c])
+    return H * (self.sigma**4)[:, None, None]
+
+  def solve(self, rows=None):
+    """(status, theta as an n x size array, or None)."""
+    import scipy.sparse as sp
+
+    # A compiled extension whose package hides its members from ty.
+    clarabel: Any = import_module("clarabel")
+
+    A, b, nonneg = self.A, self.b, self.nonneg
+    if rows is not None:
+      R, h = rows
+      R = sp.csr_array(R * self.scale)
+      full = sp.csr_array(
+        (R.data, self.columns[R.indices], R.indptr),
+        shape=(R.shape[0], A.shape[1]),
+      )
+      A = sp.vstack([A, -full]).tocsc()
+      b, nonneg = np.r_[b, -h], nonneg + len(h)
+    cones = []
+    if self.zero:
+      cones.append(clarabel.ZeroConeT(self.zero))
+    cones.append(clarabel.NonnegativeConeT(nonneg))
+    settings = clarabel.DefaultSettings()
+    settings.verbose = False
+    sol = clarabel.DefaultSolver(self.P, self.q, A, b, cones, settings).solve()
+    status = str(sol.status)
+    if status not in ("Solved", "AlmostSolved"):
+      return status, None
+    w = np.asarray(sol.x)[self.columns].reshape(self.n, self.size)
+    return status, w * self.scale.reshape(self.n, self.size)
+
+
+def rows(family, a, theta, keys=None):
+  """Every row of repair._cuts at (a, theta) with the level held: A, b with
+  A theta' >= b the linearization at theta of each obligation's gap being
+  at least 4 PAD; keys keeps only those obligations. Also the count per
+  obligation."""
+  from smileforge.repair import PAD, _cuts
+
+  x = np.c_[np.log(a), theta]
+  n, dim = x.shape
+  A, h, names = _cuts(family, x, PAD, every=True)
+  if keys is not None:
+    keep = np.isin(names, keys)
+    A, h, names = A[keep], h[keep], names[keep]
+  A = A.reshape(len(h), n, dim)[:, :, 1:].reshape(len(h), -1)
+  key, count = np.unique(names, return_counts=True)
+  return (A, h + A @ theta.ravel()), dict(zip(key.tolist(), count.tolist()))
+
+
+class CVIBern(CVI):
+  """CVI-bern (module docstring): CVI's program with smileforge's rows,
+  certified, with four inserted slices per gap."""
+
+  family, guarantee, time_interp = "CVI", "continuous certificate", "native"
+
+  def __init__(self, name="CVI-bern", refine=4, **kw):
+    super().__init__(name, **kw)
+    self.refine = refine
+
+  def fit(self, prep):
+    from cvi.solver import _relative_weight_change
+    from cvi.types import CVIConfig
+
+    import smileforge
+    from smileforge import Clamped
+
+    from .timing import stopwatch
+
+    t0 = time.perf_counter()
+    raw = self.knots_for(prep)
+    sl = self.slices(prep, raw)
+    knots = dyadic(raw)
+    family = Clamped(knots)
+    cfg = CVIConfig(
+      knots=knots, lambda_reg=self.lambda_reg, max_iter=self.max_iter
+    )
+    p = np.array([s.T for s in sl])
+    sig = np.array([s.sigma_star for s in sl])
+    a = sig * np.sqrt(p)
+    program = Program(_builder(Basis(family), sl, cfg), sig)
+    status: dict[str, Any] = dict(
+      knots=len(knots), z_range=(knots[0], knots[-1]), passes=0
+    )
+    status["converged"] = False
+    theta = np.ones((len(p), family.size))  # f = 1: any reference will do
+    for it in range(self.max_iter):
+      R, count = rows(family, a, theta, LINEAR if it == 0 else None)
+      solver, new = program.solve(R)
+      status.update(passes=it + 1, solver_status=solver, rows=count)
+      if new is None:
+        status["qp_ms"] = 1e3 * (time.perf_counter() - t0)
+        return Fitted(self.name, False, np.array([]), status=status)
+      if it > 0:
+        change = _relative_weight_change(
+          dict(enumerate(theta * sig[:, None] ** 2)),
+          dict(enumerate(new * sig[:, None] ** 2)),
+        )
+        if change < cfg.convergence_tol:
+          status["converged"] = True
+          theta = new
+          break
+      theta = new
+    status["qp_ms"] = qp_ms = 1e3 * (time.perf_counter() - t0)
+    with stopwatch() as (spent, calls):
+      s, repair_ms = self._certified(family, p, a, theta, program, status)
+      q = s
+      if s is not None and self.refine:
+        r = smileforge.refine(s, self.refine, fixed_level=True)
+        q, status["refine_rejected"] = r.surface, len(r.rejected)
+        status["refine_checks"] = ",".join(r.checks)
+        status["refine_repaired"] = int(sum(n != 0 for n in r.repairs))
+    status.update(
+      f_ms=qp_ms + spent["refine"],
+      r_ms=repair_ms + spent["repair"],
+      c_ms=spent["certify"],
+      certify_calls=calls["certify"],
+    )
+    if s is None or q is None:
+      return Fitted(self.name, False, np.array([]), status=status)
+    status.update(surface=s, published=q)
+    return Fitted(
+      self.name,
+      True,
+      p,
+      lambda j, k: s.iv(p[j], k),
+      lambda T, k: (
+        q.iv(T, k) if p[0] < T < p[-1] else np.full(np.shape(k), np.nan)
+      ),
+      status,
+    )
+
+  @staticmethod
+  def _certified(family, p, a, theta, program, status):
+    """The certified surface of the rows (a, theta), after one repair with
+    the level held if they fail; None if the repair fails too. Also the
+    repair's time (ms)."""
+    from smileforge import Rejected, Surface
+    from smileforge.repair import repair
+
+    try:
+      s = Surface(p, np.c_[a, theta], family)
+    except Rejected as e:
+      status.update(certified=False, check=e.check, check_slice=e.slice)
+    else:
+      status["certified"] = True
+      return s, 0.0
+    H = program.hessian()
+    ridge = RIDGE * max(np.mean(np.diagonal(H, axis1=1, axis2=2)), 1e-12)
+    m = 1 + family.size
+    metric = np.zeros((len(p), m, m))
+    metric[:, 0, 0] = 1.0  # unused: the level is held
+    metric[:, 1:, 1:] = H + ridge * np.eye(family.size)
+    t1 = time.perf_counter()
+    try:
+      with np.errstate(over="raise", invalid="raise", divide="raise"):
+        x = np.c_[np.log(a), theta]
+        y, steps = repair(family, x, metric, fixed_level=True)
+    except (ValueError, np.linalg.LinAlgError, FloatingPointError) as e:
+      status["repair_steps"] = type(e).__name__
+      return None, 1e3 * (time.perf_counter() - t1)
+    repair_ms = 1e3 * (time.perf_counter() - t1)
+    status["repair_steps"] = steps
+    try:
+      return Surface(p, np.c_[a, y[:, 1:]], family), repair_ms
+    except Rejected as e:
+      status["recheck"] = e.check
+      return None, repair_ms
+
+
+def cvi_bern_models():
+  return [CVIBern()]

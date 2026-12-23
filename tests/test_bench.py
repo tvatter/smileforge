@@ -271,6 +271,71 @@ def test_cvi_follows_the_paper():
   assert v[2] >= v[0]
 
 
+def test_cvi_bern_certifies_cvi_program_with_smileforge_rows():
+  import cvxpy as cp
+  from cvi.types import CVIConfig
+
+  from experiments.benchmark.cvi_bern import (
+    LINEAR,
+    Basis,
+    CVIBern,
+    Program,
+    _builder,
+    dyadic,
+  )
+  from smileforge import Clamped, certify
+
+  mk = build_market(market("skew", "outliers", seed=0)[0])
+  prep = prepare(mk, np.ones(len(mk.groups), bool))
+  m = CVIBern()
+  raw = m.knots_for(prep)
+  knots = dyadic(raw)
+  assert 0.0 in knots
+  assert np.array_equal(knots * 64, np.round(knots * 64))
+  assert np.abs(knots - raw).max() <= 1 / 128
+  # The compiled program, solved directly, is CVI's program (with C1 only
+  # among its constraints) as cvxpy solves it.
+  sl = m.slices(prep, raw)
+  sig = np.array([s.sigma_star for s in sl])
+  b = _builder(Basis(Clamped(knots)), sl, CVIConfig(knots=knots))
+  status, theta = Program(b, sig).solve()
+  assert status == "Solved"
+  b.problem.solve(solver=cp.CLARABEL)
+  w = np.array([b.w[T].value for T in b.expiries])
+  np.testing.assert_allclose(theta * sig[:, None] ** 2, w, atol=1e-9)
+
+  f = m.fit(prep)
+  assert f.ok
+  st = f.status
+  s, q = st["surface"], st["published"]
+  assert s.family == Clamped(knots)
+  assert st["certified"]
+  assert st["rows"].keys() == {"cal", "lee", "m", "pos", "q", "slope", "tail"}
+  assert 1 < st["passes"] <= 5
+  # The level is CVI's a = sigma* sqrt(T), held.
+  p = np.array([x.T for x in sl])
+  np.testing.assert_array_equal(np.array(s.parameters)[:, 0], sig * np.sqrt(p))
+  assert set(s.times) <= set(q.times)
+  assert len(q.times) - len(s.times) == 4 * (len(p) - 1 - st["refine_rejected"])
+  assert certify(q.family, q.parameters)
+  k = np.linspace(-0.3, 0.3, 7)
+  np.testing.assert_array_equal(f.iv(p[2], k), s.iv(p[2], k))
+  assert np.isfinite(f.iv(0.5 * (p[2] + p[3]), k)).all()
+  # The first pass alone leaves the butterfly to one repair, levels held.
+  g = CVIBern(max_iter=1).fit(prep)
+  assert g.ok
+  assert g.status["passes"] == 1
+  assert set(LINEAR) == set(g.status["rows"])
+  assert not g.status["certified"]
+  assert g.status["check"] == "butterfly"
+  assert g.status["repair_steps"] > 0
+  assert (
+    np.array(g.status["surface"].parameters)[:, 0].tobytes()
+    == (sig * np.sqrt(p)).tobytes()
+  )
+  assert all(g.status[c] >= 0 for c in ("f_ms", "r_ms", "c_ms"))
+
+
 def test_wing_lemma_matches_the_density_on_the_wing():
   from experiments.benchmark.diagnose import wing
 

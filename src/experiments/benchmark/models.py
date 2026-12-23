@@ -469,13 +469,16 @@ def sweep_models():
 
 
 def build_models(spec="default"):
-  """default, all (default and smileforge-r0), sweep, cvi-knots, or a comma
-  list of names from those."""
+  """default, all (default and smileforge-r0), sweep, cvi-knots, cvi-bern,
+  or a comma list of names from those."""
+  from .cvi_bern import cvi_bern_models
+
   specs = {
     "all": all_models,
     "default": default_models,
     "sweep": sweep_models,
     "cvi-knots": cvi_knot_models,
+    "cvi-bern": cvi_bern_models,
   }
   if spec in specs:
     return specs[spec]()
