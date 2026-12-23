@@ -129,6 +129,23 @@ def test_lee_boundary():
     certify(FIXTURE_GRID, [row])
 
 
+@pytest.mark.parametrize(
+  ("rows", "check", "k"),
+  [
+    ([[1.7e308, 0, 0, 0, 0, 0, -5e-309, 0]], "wing", np.inf),
+    ([[1.7e308, 0, 0, 0, 0, 0.5, 0, 0]], "butterfly", -np.inf),
+    ([[1.7e308] + [0] * 7, [1e307] + [0] * 7], "calendar", -np.inf),
+  ],
+)
+def test_failure_beyond_binary64_is_still_a_violation(rows, check, k):
+  # With a huge level the reported strike a z overflows binary64. The
+  # failure must stay a Rejected, which callers catch, located at +-inf.
+  clear_cache()
+  with pytest.raises(Violation) as ctx:
+    certify(FIXTURE_GRID, rows)
+  assert (ctx.value.check, ctx.value.k) == (check, k)
+
+
 def test_surface_refuses_both():
   for rows in (replay("a"), replay("d")):
     with pytest.raises(Rejected):

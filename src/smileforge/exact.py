@@ -17,7 +17,7 @@ from bisect import bisect_right
 from fractions import Fraction as F
 from functools import lru_cache
 from itertools import pairwise
-from math import comb, isfinite, lcm
+from math import comb, inf, isfinite, lcm
 from operator import mul
 
 
@@ -27,7 +27,8 @@ class Rejected(ValueError):
   log-forward strike when one is known: a witness of a Violation, or the
   middle of the subinterval an Inconclusive test left unresolved. For a wing
   failure, k is instead the end knot that the invalid wing starts from,
-  and for unordered tail slopes -inf or inf, the side."""
+  and for unordered tail slopes -inf or inf, the side. A strike beyond
+  the binary64 range is also reported as -inf or inf."""
 
   def __init__(self, message, check="input", slice=None, k=None):
     super().__init__(message)
@@ -190,6 +191,15 @@ def _located(i, proof, *args):
     raise e.kind(text, e.check, i, e.k) from None
 
 
+def _strike(k):
+  # The binary64 nearest to a rational strike, for a report only: no
+  # decision reads it. Beyond the binary64 range it is -inf or inf.
+  try:
+    return float(k)
+  except OverflowError:
+    return inf if k > 0 else -inf
+
+
 def _require(scan, check, message, at):
   status, t = scan
   if status is True:
@@ -337,7 +347,7 @@ def _slice(family, row):
     pieces.append(tuple(p))
 
     def at(t, j=j):
-      return float(level * (ticks[j] + (ticks[j + 1] - ticks[j]) * t) / g)
+      return _strike(level * (ticks[j] + (ticks[j + 1] - ticks[j]) * t) / g)
 
     _require(
       _scan(_cubic(p), strict=True),
@@ -364,7 +374,7 @@ def _slice(family, row):
   ]:
     # Exact: the tail density is a quadratic along the ray. No bisection.
     if not _tail(v, dp, h, tick, g, den, a, ad):
-      edge = float(level * (tick if side == "call" else -tick) / g)
+      edge = _strike(level * (tick if side == "call" else -tick) / g)
       raise _Failure(
         Violation,
         "wing",
@@ -408,7 +418,7 @@ def _pair(family, before, after):
     diff = [su * y - sv * x for x, y in zip(u, v)]
 
     def at(t, l=l, r=r):
-      return float((l + (r - l) * t) / (ad * g))
+      return _strike((l + (r - l) * t) / (ad * g))
 
     _require(
       _scan(_cubic(diff)),
