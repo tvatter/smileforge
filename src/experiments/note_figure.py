@@ -10,7 +10,7 @@ moneyness: fit's defaults throughout, the coverage grid included. Panels:
   SSVI smile (benchmark.synthetic.ssvi_w) scaled by an equiprobable jump of
   -8% or +8%, quoted with a fixed premium spread and tick (see earnings);
   one slice, against the known truth;
-- SPX, 19:30 UTC snapshot of 21 Dec 2026: the whole surface; a few expiries
+- SPX, 15 Sep 2025, ThetaData end of day: the whole surface; a few expiries
   and a subsample of their quotes are drawn;
 - BTC, 15 Sep 2025, 12:00 UTC: the whole surface; every expiry is drawn.
 
@@ -139,11 +139,11 @@ def surface(path, days=None, per_slice=40, xlim=None):
 
 def build():
   spx = surface(
-    "snapshots/spx/SPX_yfinance_20261221T193000Z.parquet",
+    "snapshots/spx/SPX_thetadata_20250915T200000Z.parquet",
     days=(3, 10, 30, 90, 180, 365, 730),
     xlim=(-0.6, 0.25),
   )
-  spx["title"] = "SPX, 21 Dec 2026"
+  spx["title"] = "SPX, 15 Sep 2025"
   btc = surface("snapshots/btc/BTC_ome-cache_20250915T120000Z.parquet")
   btc["title"] = "BTC, 15 Sep 2025"
   return earnings(), spx, btc
