@@ -1,11 +1,12 @@
 """Certified refinement of a surface in time.
 
 Between two fitted expiries, `Surface` blends normalized calls with one weight
-for all strikes. That is arbitrage-free, but it mixes two terminal laws, and
-when the expiries are far apart the mixture has fatter wings than either
-smile. `refine` inserts slices inside each gap so that the blend only spans
-short sub-gaps, and certifies the refined surface as a whole. Inserted slices
-that fail are repaired with the fitted slices held fixed.
+for all strikes. That is arbitrage-free, but in the wings the blended price
+is dominated by the later expiry's, so between distant expiries the wing
+implied volatilities are inflated. `refine` inserts slices inside each gap so
+that the blend only spans short sub-gaps, and certifies the refined surface as
+a whole. Inserted slices that fail are repaired with the fitted slices held
+fixed.
 """
 
 from dataclasses import dataclass
