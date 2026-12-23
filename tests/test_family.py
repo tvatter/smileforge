@@ -3,6 +3,7 @@ exactly, and the certificate checks what a family hands it."""
 
 import pickle
 from dataclasses import dataclass, replace
+from fractions import Fraction as F
 
 import numpy as np
 import pytest
@@ -13,6 +14,7 @@ from smileforge import (
   Natural,
   Rejected,
   Surface,
+  Violation,
   certify,
   fit,
   refine,
@@ -321,3 +323,91 @@ def test_clamped_repair_fixes_density_at_the_end_knot(fixed_level):
   assert (y[0, 0] == x[0, 0]) == fixed_level
   y[:, 0] = np.exp(y[:, 0])
   assert certify(fam, y)
+
+
+def wing(family, row, right):
+  """Why a wing is invalid ("" if it is valid), from the definitions alone:
+  the tangent of the end cell, an outward slope in [0, 2/a), and Q with
+  f'' = 0, a quadratic in the distance beyond the end knot that is read off
+  three exact values. No formula of the wing lemma is used, and so no sign
+  convention for the end knot."""
+  g, ticks, div, rows = family.exact()
+  a, *beta = (F(x) for x in row)
+  p = [
+    sum(c * b for c, b in zip(r, beta, strict=True)) / div
+    for r in (rows[-4:] if right else rows[:4])
+  ]
+  p[0] += family.constant
+  h = F(ticks[-1] - ticks[-2] if right else ticks[1] - ticks[0], g)
+  knot = F(ticks[-1] if right else ticks[0], g)
+  v = sum(p) if right else p[0]
+  slope = (p[1] + 2 * p[2] + 3 * p[3] if right else p[1]) / h
+  out = 1 if right else -1
+
+  def q(y):
+    z = knot + out * y
+    f = v + slope * (z - knot)
+    return 4 * (2 * f - z * slope) ** 2 - (4 * f + a * a * f * f) * slope**2
+
+  q0, q1, q2 = q(F(0)), q(F(1)), q(F(2))
+  c2 = (q2 - 2 * q1 + q0) / 2
+  c1 = q1 - q0 - c2
+  assert q(F(7)) == q0 + 7 * c1 + 49 * c2  # a quadratic indeed
+  if out * slope < 0:
+    return "slope"
+  if a * out * slope >= 2:
+    return "lee"
+  if q0 < 0:
+    return "q0"
+  return "vertex" if c1 < 0 and c1 * c1 > 4 * c2 * q0 else ""
+
+
+POSITIVE = (0.5, 1.0, 2.0, 3.5)
+NEGATIVE = (-3.5, -2.0, -1.0, -0.5)
+ZERO_LEFT = (0.0, 0.5, 1.5, 3.0)
+ZERO_RIGHT = (-3.0, -1.5, -0.5, 0.0)
+
+
+@pytest.mark.parametrize(
+  ("knots", "right", "row", "reason"),
+  [
+    # The first row of each one-sided family passes, but 2v - |knot| m in
+    # place of 2v - knot f'(knot) would reject it.
+    (POSITIVE, False, (0.09, 0.83, 0.51, 0.59, 0.32, 0.63, 0.76), ""),
+    (POSITIVE, False, (0.84, 0.52, 0.5, 0.47, 0.67, 0.73, 0.79), ""),
+    (POSITIVE, False, (0.11, 0.23, 0.24, 0.23, 0.24, 0.23, 0.24), "slope"),
+    (POSITIVE, False, (1.22, 0.9, 0.42, 0.57, 0.73, 0.44, 0.53), "lee"),
+    (POSITIVE, False, (0.22, 1.51, 0.79, 0.74, 1.16, 0.63, 0.63), "q0"),
+    (POSITIVE, False, (0.05, 1.34, 0.74, 0.57, 1.04, 1.52, 1.59), "vertex"),
+    (NEGATIVE, True, (0.13, 0.55, 0.51, 0.42, 0.7, 0.56, 1.09), ""),
+    (NEGATIVE, True, (0.23, 0.17, 0.15, 0.16, 0.17, 0.19, 0.18), "slope"),
+    (NEGATIVE, True, (0.67, 3.84, 3.68, 2.8, 3.55, 3.48, 4.92), "lee"),
+    (NEGATIVE, True, (0.4, 0.97, 0.79, 0.68, 0.97, 0.75, 1.57), "q0"),
+    (NEGATIVE, True, (0.37, 0.67, 0.65, 0.51, 0.7, 0.51, 1.09), "vertex"),
+    (ZERO_LEFT, False, (0.2, 1.27, 1.0, 1.24, 1.14, 1.09, 1.23), ""),
+    (ZERO_LEFT, False, (0.34, 0.2, 0.21, 0.09, 0.09, 0.19, 0.19), "slope"),
+    (ZERO_LEFT, False, (1.44, 1.98, 1.63, 1.32, 1.54, 1.79, 1.99), "lee"),
+    (ZERO_LEFT, False, (0.31, 0.81, 0.33, 0.42, 0.76, 0.51, 0.63), "q0"),
+    (ZERO_LEFT, False, (0.89, 0.91, 0.62, 0.78, 0.91, 0.77, 0.87), "vertex"),
+    (ZERO_RIGHT, True, (0.06, 0.59, 0.45, 0.63, 0.52, 0.42, 0.59), ""),
+    (ZERO_RIGHT, True, (0.07, 0.49, 0.43, 0.48, 0.43, 0.5, 0.48), "slope"),
+    (ZERO_RIGHT, True, (0.65, 1.24, 1.08, 0.52, 0.8, 0.68, 1.22), "lee"),
+    (ZERO_RIGHT, True, (1.4, 0.33, 0.24, 0.24, 0.27, 0.14, 0.36), "q0"),
+    (ZERO_RIGHT, True, (1.51, 0.31, 0.3, 0.69, 0.67, 0.42, 0.64), "vertex"),
+  ],
+)
+def test_wings_with_end_knots_on_one_side_of_zero(knots, right, row, reason):
+  # The note states the wing lemma for end knots on either side of zero.
+  # Clamped does not ask for that: with every knot on one side, one wing
+  # crosses the money, and an end knot can be zero itself. The certificate
+  # must then decide that wing as the definitions do, on each way to fail.
+  family = Clamped(knots)
+  assert wing(family, row, right) == reason
+  assert wing(family, row, not right) == ""
+  if not reason:
+    assert certify(family, [row])
+    return
+  with pytest.raises(Violation) as e:
+    certify(family, [row])
+  assert e.value.check == "wing"
+  assert e.value.k == row[0] * knots[-1 if right else 0]
