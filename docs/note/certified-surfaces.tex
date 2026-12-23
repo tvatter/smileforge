@@ -299,8 +299,9 @@ Our surface is built from finitely many slices sharing one grid, so that
     expiries $T_i$, $i=1,\dots,N$, parametrized as in
     \eqref{eq:slice} and~\eqref{eq:basis}, with outward wing slopes in $k$
     $s_{\pm,i}:=a_i\operatorname{sgn}(\hat z)\,f_i'(\hat z)$;
-  \item $S$ \emph{inserted slices} (four by default) in each gap between
-    them, at $T_{i,\ell}=(1-u_\ell)\,T_i+u_\ell\,T_{i+1}$ with
+  \item $S$ \emph{inserted slices} in each gap between them (four by
+    default, none in a gap where they cannot be certified), at
+    $T_{i,\ell}=(1-u_\ell)\,T_i+u_\ell\,T_{i+1}$ with
     $u_\ell=\ell/(S+1)$, $\ell=1,\dots,S$:
     \begin{align*}
       a_{i,\ell}^2&=(1-u_\ell)\,a_i^2+u_\ell\,a_{i+1}^2,\\
@@ -426,15 +427,15 @@ with $w>0$ and no mass at zero, and nondecreasing in $t$. These intervals
 share their end points, so (iii) holds up to the last expiry.
 \end{proof}
 
-\section{Fit and Certify} \label{sec:fit}
+\section{Fit, Repair, and Certify} \label{sec:fit}
 
 A fit has three steps: a robust fit to the quotes without constraints, a
 repair onto sufficient forms of the conditions, and the certificate. The
-inserted slices are then built from the observed slices and certified, after
-a repair where they fail. In this section $i=1,\dots,N$ indexes the fitted
-expiries only.
+inserted slices are then built from the observed slices and certified,
+after a repair where they fail. In this section $i=1,\dots,N$ indexes the
+observed expiries only.
 
-\paragraph{Objective} Each quote $q$ is a tuple
+\paragraph{Fit} Each quote $q$ is a tuple
 $(T_i,k_q,\hat\sigma_q,\varepsilon_q)$, with $\varepsilon_q$ an
 implied-volatility error such as the half-spread. The residual is measured in
 total variance and standardized by the delta method:
@@ -463,17 +464,14 @@ term smooths shapes across adjacent expiries; $\mathrm T$ is diagonal with
 standard deviations $0.15$, and an infinite entry decouples two expiries
 across an event. The calendar constraint applies there all the same.
 
-\paragraph{Gauss--Newton} The model is linear in $\beta$ given $a$, with
-\begin{equation*}
-  \frac{\partial w}{\partial\log a}=a^2\,(2f-zf'),\qquad
-  \frac{\partial w}{\partial\beta_r}=a^2\varphi_r(z).
-\end{equation*}
-We iterate Gauss--Newton steps with the reweighting
-$\min(1,3/\lvert r_q\rvert)$ of iteratively reweighted least squares. The
-normal equations are block tridiagonal, with blocks of size $n+1$ coupled
-only through the shapes, and are solved by a banded Cholesky factorization
-in time linear in $N$. Steps are damped to $\lvert\Delta\log a_i\rvert\le0.2$
-and $\lVert\Delta\beta_i\rVert_\infty\le1$, for at most six iterations.
+We minimize \eqref{eq:objective} by Gauss--Newton steps with the
+reweighting $\min(1,3/\lvert r_q\rvert)$ of iteratively reweighted least
+squares, using $\partial w/\partial\log a=a^2(2f-zf')$ and
+$\partial w/\partial\beta_r=a^2\varphi_r(z)$. The normal equations are
+block tridiagonal, with blocks of size $n+1$ coupled only through the
+shapes, and are solved by a banded Cholesky factorization in time linear in
+$N$. Steps are damped to $\lvert\Delta\log a_i\rvert\le0.2$ and
+$\lVert\Delta\beta_i\rVert_\infty\le1$, for at most six iterations.
 
 \paragraph{Repair} Let $M$ be the last Gauss--Newton Hessian of
 \eqref{eq:objective}, coupling included. The repair takes successive steps
@@ -511,32 +509,36 @@ after at most ten steps. It carries no convergence or optimality claim: its
 output is certified once, and a rejection fails the fit. With a diagonal
 metric, the same repair projects parameters supplied by the user. It
 repairs the fitted parameters, not the quotes, unlike the repair of
-arbitrage in traded prices of \citet*{cohen2020detecting}.
+arbitrage in traded prices of \citet*{cohen2020detecting}. Inserted
+slices that fail are repaired the same way, with the observed slices held
+fixed, in the norm of $\delta$ plus a heavy weight on $\log a$, so that the
+ATM variance barely moves, and their wing slopes are then made linear in
+time again.
 
-\paragraph{Exact arithmetic} Every binary64 number is a dyadic rational
-$p/2^e$. The basis functions of a grid are solved once over the
-rationals, as cubic coefficients on each cell. After clearing common
-denominators, the coefficients of $f$ on each cell, of $Q$, of the
-calendar spreads $\Delta$ and of the wing quadratics \eqref{eq:wing} are
-integers times known positive factors, and every test below runs in
-Python's arbitrary-precision integers. The certificate is thus a statement
-about the mathematical spline defined by the stored numbers, not about its
-floating-point evaluation. Each slice and each pair of adjacent slices is
-proved with its own common denominators, so a proof depends only on the
-numbers it concerns and is reused when they recur, as the observed slices do
-once slices are inserted between them.
-
-\paragraph{Subdivision} On each interval, mapped to $[0,1]$, the
-certificate computes the Bernstein coefficients exactly. It accepts when all
-are nonnegative, returns an exact \emph{witness} when an end coefficient is
-negative, and otherwise splits the interval in half by de Casteljau's
-algorithm; the bounds converge to the range of the polynomial
-\citep{lane1981bounds,garloff1986convergent}. Child coefficients are
-scaled by $2^d$ to stay integer. After nine levels (cells of width
-$2^{-9}$) without a decision, the test is \emph{inconclusive}, as can
-happen at a double root, where the polynomial is tangent to zero. For
-strict positivity,
-``nonnegative'' becomes ``positive''.
+\paragraph{Certify} The certificate decides the conditions of
+\cref{prop:surface} for the spline that the stored numbers define, not for
+its floating-point evaluation. It runs the tests of \cref{tab:obligations}:
+\begin{itemize}
+  \item \emph{Exact arithmetic.} Every binary64 number is a dyadic
+    rational, and the basis functions are solved once over the rationals.
+    After clearing denominators, the coefficients of $f$, $Q$, $\Delta$
+    and the wing quadratics are integers times known positive factors, and
+    every test runs in arbitrary-precision integers.
+  \item \emph{Subdivision.} Where a Bernstein test is not decided, the
+    interval is halved by de Casteljau's algorithm, with child coefficients
+    scaled by $2^d$ to stay integer; the bounds converge to the range of the
+    polynomial \citep{lane1981bounds,garloff1986convergent}.
+  \item \emph{Outcomes.} A test ends in a \emph{proof}; a
+    \emph{violation}, with an exact witness strike where an end coefficient
+    is negative (or $k=\pm\infty$ for reversed wing slopes or a breached
+    Lee bound); or, after nine levels of subdivision, an
+    \emph{inconclusive} test, as at a double root. The last two are both
+    rejections. A rejected fit publishes nothing: there is no fallback to
+    an uncertified or stale surface.
+  \item \emph{Reuse.} Each slice and each pair of consecutive slices is
+    proved with its own denominators, so a proof is reused when its
+    numbers recur, as the observed slices do once slices are inserted.
+\end{itemize}
 
 \begin{table}[t]
 \centering\small
@@ -545,10 +547,10 @@ strict positivity,
 \toprule
 Obligation & Polynomial & Test \\
 \midrule
-1. $f>0$ on each cell & cubic in $t$ & $\widetilde p_j>0$ \\
-2. $g\ge0$ on each cell & $Q$, degree 10 & $\widetilde p_j\ge0$ \\
+1. $f>0$ on each cell & cubic in $\xi$ & $\boldsymbol b_3(f)>0$ \\
+2. $g\ge0$ on each cell & $Q$, degree 10 & $\boldsymbol b_{10}(Q)\ge0$ \\
 3. Both wings & quadratic \eqref{eq:wing} & \cref{lem:wing} \\
-4. Calendar, cells & $\Delta$, cubic & $\widetilde p_j\ge0$ \\
+4. Calendar, cells & $\Delta$, cubic & $\boldsymbol b_3(\Delta)\ge0$ \\
 \phantom{4. }Calendar, wings & slopes & \eqref{eq:order} \\
 \bottomrule
 \end{tabular}
@@ -556,24 +558,6 @@ Obligation & Polynomial & Test \\
 obligation 4 to every pair of adjacent slices.}
 \label{tab:obligations}
 \end{table}
-
-\Cref{tab:obligations} lists the obligations. Each ends in one of three
-outcomes: a \emph{proof}; a \emph{violation}, with an exact witness strike
-(including $k=\pm\infty$ for reversed wing slopes or a breached Lee bound);
-or an \emph{inconclusive} test, typically near a tangency such as a density
-touching zero. A surface object can only be constructed from parameters that
-pass all obligations. Violation and inconclusive outcomes are both
-rejections. A rejected fit publishes nothing: there is no fallback to an
-uncertified or stale surface.
-
-\paragraph{Inserted slices} These are certified like observed slices. In a
-gap where they fail, the repair runs on them with the observed slices held
-fixed, in the weighted norm of $\delta$ plus a heavy weight on $\log a$, so
-that the interpolated ATM variance barely moves; if they still fail,
-$\delta$ is applied to them once more. A gap whose slices still fail keeps
-none ($S=0$ there): by \cref{prop:surface}, its blend between
-two certified observed slices is still arbitrage-free.
-% TODO(rerun): how often gaps are repaired and how often they keep no slice.
 
 \section{Numerical Evidence}
 
