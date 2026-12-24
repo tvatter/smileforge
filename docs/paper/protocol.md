@@ -4,7 +4,7 @@ There are three rounds. The first two were fixed on 24 December 2026, the third 
 
 1. **The first round** goes down to "Results of the first round". Its main claim failed on new SPX data. Its text, apart from those results, is the one pushed before that data was requested (commits 6069247 and 468daf1).
 2. **The second round** starts at "Second round". It changes one thing, the at-the-money level between two expiries, and tests it on other new data. Every claim passed: see "Results of the second round".
-3. **The third round** starts at "Third round". It is about the two coins only, and gives them a clock that slows down at weekends.
+3. **The third round** starts at "Third round". It is about the two coins only, and gives them a clock that slows down at weekends. That clock did not help, but the rule passed again: see "Results of the third round".
 
 Each time, this file and the code that makes every table were pushed before the new quotes were requested or exported. Whatever departs from the protocol goes into its last section, with the reason.
 
@@ -388,6 +388,56 @@ The weight was chosen on the first two of these data sets, so this table confirm
 | 3c | BTC and ETH, January to June 2025, full chain | 0.280 | 0.341 | −18% | −0.093 to −0.031 | 12 of 13 | yes |
 | 3c | BTC and ETH, January to June 2025, `thin-0.8` | 0.568 | 0.857 | −34% | −0.473 to −0.126 | 11 of 13 | yes |
 | 3d | BTC and ETH, January to June 2025, 612 gaps | | | | no failure | | yes |
+
+## Results of the third round
+
+Run on 25 December 2026, from 00:33 to 00:43, at commit 0441b31. The 1,096 snapshots of each coin, one for every day, were exported between 00:30:51 and 00:31:43, after this protocol was pushed (bc260aa, 00:30:37). No LSCW fit failed.
+
+**The slower weekends did not help (3a), and against fixed strike at the same level the gain on the full chains is smaller than the 10% we had asked for (3c). The other claims pass.**
+
+| Claim | On | rays, new level | against | Change | 95% interval of the difference | Days better | Passes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 3a | BTC, full chain, within two weeks | 0.588 | 0.598 | −2% | −0.024 to 0.005 | 170 of 341 | **no** |
+| 3b | BTC, full chain | 0.486 | 0.782 | −38% | −0.373 to −0.225 | 805 of 1096 | yes |
+| 3b | BTC, `thin-0.8` | 0.917 | 1.734 | −47% | −0.979 to −0.665 | 828 of 1017 | yes |
+| 3c | BTC, full chain | 0.486 | 0.521 | −7% | −0.047 to −0.024 | 687 of 1096 | **no** |
+| 3c | BTC, `thin-0.8` | 0.917 | 1.101 | −17% | −0.217 to −0.152 | 794 of 1017 | yes |
+| 3d | BTC, 26,299 gaps | | | | no failure | | yes |
+| 3a | ETH, full chain, within two weeks | 0.588 | 0.575 | +2% | −0.009 to 0.035 | 114 of 274 | **no** |
+| 3b | ETH, full chain | 0.549 | 0.784 | −30% | −0.295 to −0.179 | 737 of 1095 | yes |
+| 3b | ETH, `thin-0.8` | 1.054 | 1.789 | −41% | −0.869 to −0.605 | 756 of 958 | yes |
+| 3c | ETH, full chain | 0.549 | 0.598 | −8% | −0.060 to −0.038 | 726 of 1095 | **no** |
+| 3c | ETH, `thin-0.8` | 1.054 | 1.226 | −14% | −0.200 to −0.144 | 720 of 958 | yes |
+| 3d | ETH, 25,570 gaps | | | | no failure | | yes |
+
+**What (3a) can and cannot say.** We looked at the calendar of the expiries only after the result. Every hidden expiry within two weeks of 2022 to 2024 is a Friday between two Fridays, a whole number of weeks away from both its neighbors. There the speed of weekends does not change a linear level at all, and hardly changes the new one, so these data could not decide the question. We should have checked this before choosing them. On the days of 2025 where the weight was chosen, 61% (BTC) and 71% (ETH) of the hidden expiries within two weeks are not whole weeks away from both neighbors, and the whole gain comes from them: 0.936 to 0.380 and 1.205 to 0.394, against 0.323 to 0.305 and 0.287 to 0.340 for the others. The slower weekends remain an explanation of the errors of 2025, not a tested claim. As announced, there is no fourth round on the coins.
+
+Secondary results:
+
+- **The claims of the second round** hold on these data. Beyond two weeks on `thin-0.8`, rays are 51% and 45% better than the usual rule, and 18% and 14% better than fixed strike at the same level. The first round's rule, with the linear level, is only 5% and 3% better than the usual rule there, so its claim (a) fails again.
+- **By maturity.** Each cell gives rays with the new level / fixed strike with the new level / the usual rule:
+
+| | 2–14 days | 14–60 days | 60–180 days | over 180 days |
+| --- | --- | --- | --- | --- |
+| BTC, full chain | 0.588 / 0.614 / 0.663 | 0.544 / 0.583 / 0.751 | 0.570 / 0.609 / 0.991 | 0.153 / 0.152 / 0.184 |
+| BTC, `thin-0.4` | 0.520 / 0.594 / 0.663 | 0.569 / 0.585 / 0.724 | 0.652 / 0.716 / 1.077 | 0.264 / 0.264 / 0.318 |
+| BTC, `thin-0.8` | 0.757 / 0.869 / 1.061 | 1.157 / 1.385 / 2.358 | 0.952 / 1.183 / 1.860 | 0.572 / 0.610 / 0.438 |
+| ETH, full chain | 0.588 / 0.644 / 0.653 | 0.601 / 0.663 / 0.752 | 0.661 / 0.699 / 1.033 | 0.237 / 0.237 / 0.266 |
+| ETH, `thin-0.4` | 0.567 / 0.624 / 0.657 | 0.576 / 0.605 / 0.699 | 0.746 / 0.791 / 1.099 | 0.424 / 0.413 / 0.547 |
+| ETH, `thin-0.8` | 0.804 / 0.928 / 1.063 | 1.225 / 1.420 / 2.225 | 1.202 / 1.414 / 2.176 | 1.019 / 1.037 / 1.168 |
+
+- **Year by year.** Each cell gives the change of rays with the new level from the usual rule, then from fixed strike at the same level:
+
+| | 2022 | 2023 | 2024 |
+| --- | --- | --- | --- |
+| BTC, full chain | −34%, −14% | −40%, −2% | −38%, −6% |
+| BTC, `thin-0.8` | −48%, −26% | −48%, −17% | −46%, −12% |
+| ETH, full chain | −16%, −9% | −39%, −9% | −32%, −6% |
+| ETH, `thin-0.8` | −34%, −18% | −47%, −13% | −41%, −12% |
+
+- **Other rules.** `rays-log` and `shape` are again slightly more accurate than `rays`, by less than 2% beyond two weeks.
+- **CVI as the fit** gives nearly the same numbers and the same outcome of (3b) to (3d). It refuses 3 chains of BTC and 18 of ETH, in which a quote has a bid below its intrinsic value and an ask of the whole forward.
+- **The condition.** The largest V² − kVV′ is 4.8, against the bound of 24.
 
 ## Later parts, not run yet
 
