@@ -2,14 +2,13 @@
 
 smileforge (LSCW) and CVI+ops run the same pipeline after their own fit,
 the three operations (repair, insert, certify), each stage timed with
-the stopwatch of smileforge.fit and smileforge.refine (refine._lap) into
+the stopwatch of smileforge.build_surface and insert (insert._lap) into
 a trace (a dict; they fill it with trace=):
 
 1. fit: the model's own fit;
-2. repair: the repair of the fitted slices (CVI+ops: with the
-   computation of its metric);
+2. repair: the repair of the fitted slices;
 3. certify: the certificate of the fitted slices;
-4. insert: building the inserted slices of every gap (refine);
+4. insert: building the inserted slices of every gap (insert);
 5. certify_inserted: the certificate of the surface with all of them,
    then of each gap on its own if it is rejected;
 6. gap_repair: the repair of the inserted slices of each failing gap;
@@ -20,7 +19,7 @@ The trace also keeps the parameter rows after the fit, after the repair
 and as inserted. Scoring comes after the fit, outside every timer: the
 intermediate surfaces are not certified, so they are evaluated by Draft,
 which uses the code of smileforge.Surface without its certificate, and
-are never published.
+are never published. CVI, as fitted, records its fit only.
 """
 
 import numpy as np
@@ -48,12 +47,13 @@ SCORED = ("fit", "repair", "insert", "final")
 
 def record(status, trace):
   """Status entries of a trace: the time of every stage (stages, ms, 0 for
-  a stage not reached), its counts, the coarse split of the report (f_ms:
-  fit and insert; r_ms: both repairs; c_ms: every certificate) and the
-  trace itself (dropped from the stored status by models.plain)."""
+  a stage not reached), the time of CVI's solver in its fit (solve_ms), the
+  counts, the coarse split of the report (f_ms: fit and insert; r_ms: both
+  repairs; c_ms: every certificate) and the trace itself (dropped from the
+  stored status by models.plain)."""
   ms = {s: float(trace.get(f"{s}_ms", 0.0)) for s in STAGES}
   status["stages"] = ms
-  status.update({c: trace[c] for c in COUNTS if c in trace})
+  status.update({c: trace[c] for c in ("solve_ms", *COUNTS) if c in trace})
   status["f_ms"] = ms["fit"] + ms["insert"]
   status["r_ms"] = ms["repair"] + ms["gap_repair"]
   status["c_ms"] = ms["certify"] + ms["certify_inserted"] + ms["gap_certify"]

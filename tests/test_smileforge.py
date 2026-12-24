@@ -8,6 +8,7 @@ from scipy.interpolate import CubicSpline
 from scipy.optimize import least_squares
 from scipy.special import ndtr
 
+import smileforge
 from experiments.demo import synthetic
 from experiments.replay import DATA, FIXTURE_GRID, bars, to_iv
 from smileforge import (
@@ -16,15 +17,15 @@ from smileforge import (
   Surface,
   certify,
   coverage_grid,
-  fit,
-  parameter_names,
+  fit_lscw,
+  insert,
   project,
-  refine,
 )
-from smileforge.exact import _density, _segment, _tail
+from smileforge.build import _central
+from smileforge.exact import _density, _segment, _tail, parameter_names
 from smileforge.family import basis
-from smileforge.fit import _central, _term_step, roughness
-from smileforge.repair import STEPS, repair
+from smileforge.fit import _term_step, roughness
+from smileforge.repair import STEPS, _repair
 
 
 def replay(panel="b"):
@@ -204,14 +205,14 @@ def test_immutable_snapshot():
 def test_fits_and_warm_start():
   # The default fit puts 99% of the replay quotes within their error.
   q = to_iv(bars())
-  r = fit(q)
+  r = fit_lscw(q)
   assert r.surface.grid == coverage_grid(q)
   assert r.within_error > 0.99
   # A warm start from a fit moves its fitted rows only a little.
   for k in ("smooth", "event", "sparse", "outliers"):
     _, q, _ = synthetic(k)
-    r = fit(q)
-    s = fit(q, previous=r.surface)
+    r = fit_lscw(q)
+    s = fit_lscw(q, previous=r.surface)
     assert s.surface.grid == r.surface.grid
     moved = np.array(s.fitted.parameters) - np.array(r.fitted.parameters)
     assert abs(moved).max() < 0.02
@@ -225,7 +226,7 @@ def test_fit_matches_independent_least_squares():
   T = 0.25
   k = 0.5 * np.sqrt(T) * np.linspace(-3.0, 2.5, 30)
   iv = ssvi_iv(T, k) * (1 + 0.003 * np.sin(14 * k))
-  r = fit(np.c_[np.full(30, T), k, iv, np.full(30, 0.002)])
+  r = fit_lscw(np.c_[np.full(30, T), k, iv, np.full(30, 0.002)])
   assert r.repairs == 0
   g = r.surface.grid
   w, err = T * iv**2, 2 * T * iv * 0.002
@@ -258,7 +259,7 @@ def test_one_sided_expiry_starts_from_the_others():
   np.testing.assert_allclose(_central(t, k, t * iv**2), central, rtol=1e-14)
   # A tight prior on the level holds each expiry at its start.
   m = len(coverage_grid(rows))
-  r = fit(rows, prior_sd=[1e-6] + [3.0] * (m - 1), slices=0)
+  r = fit_lscw(rows, prior_sd=[1e-6] + [3.0] * (m - 1), slices=0)
   levels = [p[0] for p in r.surface.parameters]
   np.testing.assert_allclose(levels, np.sqrt(central), rtol=1e-9)
 
@@ -269,10 +270,12 @@ def test_term_scale_grows_with_the_square_root_of_the_gap():
   # bit (every factor is a power of 2); the default term_sd does not.
   q = to_iv(bars())
   q4 = q * [4.0, 1.0, 0.5, 0.5]
-  r, r4 = fit(q), fit(q4, term_sd=0.35 / 2)
+  r, r4 = fit_lscw(q), fit_lscw(q4, term_sd=0.35 / 2)
   assert r4.surface.parameters == r.surface.parameters
   assert r4.surface.times == tuple(4 * np.array(r.surface.times))
-  moved = np.array(fit(q4).fitted.parameters) - np.array(r.fitted.parameters)
+  moved = np.array(fit_lscw(q4).fitted.parameters) - np.array(
+    r.fitted.parameters
+  )
   assert abs(moved).max() > 0.01
 
 
@@ -280,14 +283,15 @@ def test_unsmoothed_fit_is_separate_fits(ssvi_rows):
   # term_sd=inf decouples the expiries: with no repair to couple them,
   # the joint fit is the fit of each expiry on its own.
   q = ssvi_rows
-  r = fit(q, term_sd=np.inf, slices=0)
+  r = fit_lscw(q, term_sd=np.inf, slices=0)
   assert r.repairs == 0
   g = r.surface.grid
   alone = [
-    fit(q[q[:, 0] == t], grid=g).surface.parameters[0] for t in r.surface.times
+    fit_lscw(q[q[:, 0] == t], grid=g).surface.parameters[0]
+    for t in r.surface.times
   ]
   np.testing.assert_allclose(r.surface.parameters, alone, rtol=0, atol=1e-12)
-  smooth = np.array(fit(q, slices=0).surface.parameters)
+  smooth = np.array(fit_lscw(q, slices=0).surface.parameters)
   assert abs(smooth - alone).max() > 1e-3
 
 
@@ -301,7 +305,7 @@ def test_invalid_data():
     with pytest.raises(
       ValueError, match=r"Expected finite \[T, k, IV, error\]"
     ):
-      fit(q)
+      fit_lscw(q)
   with pytest.raises(ValueError, match="strictly increasing"):
     Surface((0.2, 0.1), replay()[:2], FIXTURE_GRID)
   with pytest.raises(Rejected):
@@ -321,7 +325,7 @@ def ssvi_iv(T, k, rho=-0.35):
   )
 
 
-# Refinement
+# Insertion
 
 
 @pytest.fixture(scope="module")
@@ -338,12 +342,12 @@ def ssvi_rows():
 
 @pytest.fixture(scope="module")
 def ssvi_surface(ssvi_rows):
-  return fit(ssvi_rows, slices=0).surface
+  return fit_lscw(ssvi_rows, slices=0).surface
 
 
 def test_certified_and_closer_to_truth_between_expiries(ssvi_surface):
   s = ssvi_surface
-  r = refine(s, 4)
+  r = insert(s, 4)
   assert r.rejected == ()
   assert r.expiries == s.times
   assert len(r.surface.times) == len(s.times) + 4 * (len(s.times) - 1)
@@ -364,7 +368,7 @@ def test_certified_and_closer_to_truth_between_expiries(ssvi_surface):
 def test_default_slices_between_expiries(ssvi_rows):
   # By default fit inserts 4 slices at equal steps in each gap. Pin the
   # truth error at the geometric middle of each gap, in bp of IV.
-  r = fit(ssvi_rows)
+  r = fit_lscw(ssvi_rows)
   T = np.array(r.fitted.times)
   u = np.arange(1, 5) / 5
   inner = (T[:-1, None] + u * np.diff(T)[:, None]).ravel()
@@ -383,25 +387,25 @@ def test_default_slices_between_expiries(ssvi_rows):
 
 def test_trivial_cases(ssvi_surface):
   s = ssvi_surface
-  r = refine(s, 0)
+  r = insert(s, 0)
   assert r.surface is s
   assert (r.rejected, r.checks) == ((), ())
   assert r.repairs == (0,) * (len(s.times) - 1)  # one entry per gap
   one = Surface(s.times[:1], s.parameters[:1], s.grid)
-  r = refine(one, 4)
+  r = insert(one, 4)
   assert r.surface is one
   assert (r.rejected, r.checks, r.repairs) == ((), (), ())
   # Whole numbers of any type are accepted; bools and fractions are not.
-  two = refine(s, 2).surface
+  two = insert(s, 2).surface
   for n in (2.0, np.int64(2), np.float64(2)):
-    assert refine(s, n).surface == two
+    assert insert(s, n).surface == two
   for bad in (-1, 2.5, np.inf, np.nan, True, np.True_):
     with pytest.raises(ValueError, match="nonnegative integer"):
-      refine(s, bad)
+      insert(s, bad)
 
 
 def test_repair_holds_fixed_slices():
-  s = fit(to_iv(bars()), slices=0).surface
+  s = fit_lscw(to_iv(bars()), slices=0).surface
   g, m = s.grid, len(s.grid)
   x = np.array(s.parameters[3:6])
   x[1] = 0.5 * (x[0] + x[2])
@@ -410,13 +414,13 @@ def test_repair_holds_fixed_slices():
     certify(g, x)
   x[:, 0] = np.log(x[:, 0])
   metric = np.broadcast_to(np.diag([100.0] + [1.0] * (m - 1)), (3, m, m))
-  y, steps = repair(g, x, metric, fixed=[True, False, True])
+  y, steps = _repair(g, x, metric, fixed=[True, False, True])
   assert steps > 0
   assert y[[0, 2]].tobytes() == x[[0, 2]].tobytes()
   y[:, 0] = np.exp(y[:, 0])
   assert certify(g, y)
   with pytest.raises(ValueError, match=r"one fixed flag per slice \(3\)"):
-    repair(g, x, metric, fixed=[True, False])
+    _repair(g, x, metric, fixed=[True, False])
   # A flat fixed slice has zero wing slopes: its own float rows (slopes at
   # least the margin) stay violated, and the free slice cannot move them.
   # The repair stops once the free slice's rows hold, before the budget.
@@ -426,21 +430,28 @@ def test_repair_holds_fixed_slices():
   x[1, 0] = 1.02 * x[2, 0]
   certify(g, x[[0, 2]])
   x[:, 0] = np.log(x[:, 0])
-  y, steps = repair(g, x, metric, fixed=[True, False, True])
+  y, steps = _repair(g, x, metric, fixed=[True, False, True])
   assert 0 < steps < STEPS
   y[:, 0] = np.exp(y[:, 0])
   assert certify(g, y)
 
 
-def test_refinement_repairs_rejected_gaps(monkeypatch):
+@pytest.mark.parametrize("name", ["fit", "repair", "insert"])
+def test_function_and_its_module(name):
+  # The package exports the function under the module's name.
+  module = importlib.import_module(f"smileforge.{name}")
+  assert getattr(smileforge, name) is getattr(module, name)
+
+
+def test_insertion_repairs_rejected_gaps(monkeypatch):
   # Without term smoothing the long replay gaps leave interpolated slices
   # that fail the calendar check; repairing them recovers most gaps.
-  s = fit(to_iv(bars()), slices=0, term_sd=np.inf).surface
-  module = importlib.import_module("smileforge.refine")
-  monkeypatch.setattr(module, "repair", lambda g, x, m, **kw: (x, 0))
-  plain = refine(s, 4)
+  s = fit_lscw(to_iv(bars()), slices=0, term_sd=np.inf).surface
+  module = importlib.import_module("smileforge.insert")
+  monkeypatch.setattr(module, "_repair", lambda g, x, m, **kw: (x, 0))
+  plain = insert(s, 4)
   monkeypatch.undo()
-  r = refine(s, 4)
+  r = insert(s, 4)
   assert plain.rejected
   assert set(plain.checks) == {"calendar"}
   assert len(r.rejected) < len(plain.rejected)
@@ -455,23 +466,23 @@ def test_refinement_repairs_rejected_gaps(monkeypatch):
   assert len(r.surface.times) == len(s.times) + 4 * kept
 
 
-def test_fit_refines_by_default():
+def test_fit_inserts_by_default():
   q = to_iv(bars())
-  r, plain = fit(q), fit(q, slices=0)
-  assert plain.refinement is None
+  r, plain = fit_lscw(q), fit_lscw(q, slices=0)
+  assert plain.insertion is None
   assert plain.fitted is plain.surface
-  assert r.refinement is not None
-  assert r.refinement.surface is r.surface
+  assert r.insertion is not None
+  assert r.insertion.surface is r.surface
   assert r.fitted.parameters == plain.surface.parameters
-  assert r.refinement.expiries == r.fitted.times
+  assert r.insertion.expiries == r.fitted.times
   rows = dict(zip(r.surface.times, r.surface.parameters))
   assert [rows[t] for t in r.fitted.times] == list(r.fitted.parameters)
   # Every gap keeps its slices. Where the interpolated slices fail, the
   # repair needs both candidates: the repaired slices pass as they are in
   # gaps 8 and 9, and only with their tails made linear in time again in
   # gaps 1, 4 and 6.
-  assert r.refinement.rejected == ()
-  assert [i for i, n in enumerate(r.refinement.repairs) if n] == [1, 4, 6, 8, 9]
+  assert r.insertion.rejected == ()
+  assert [i for i, n in enumerate(r.insertion.repairs) if n] == [1, 4, 6, 8, 9]
   assert len(r.surface.times) == len(r.fitted.times) * 5 - 4
   # The repair moves shapes and leaves the ATM variance a^2 of the
   # inserted slices nearly linear in time.
@@ -481,14 +492,14 @@ def test_fit_refines_by_default():
   u = (T[i] - T[lo]) / (T[hi] - T[lo])
   line = (1 - u) * P[lo, 0] ** 2 + u * P[hi, 0] ** 2
   assert abs(P[i, 0] ** 2 / line - 1).max() < 1e-4
-  # A warm start from the refined surface uses its rows at the expiries.
-  a = fit(q, previous=r.surface, slices=0).surface
-  b = fit(q, previous=r.fitted, slices=0).surface
+  # A warm start from the published surface uses its rows at the expiries.
+  a = fit_lscw(q, previous=r.surface, slices=0).surface
+  b = fit_lscw(q, previous=r.fitted, slices=0).surface
   assert a.parameters == b.parameters
-  assert fit(q, slices=1.0).surface == fit(q, slices=1).surface
+  assert fit_lscw(q, slices=1.0).surface == fit_lscw(q, slices=1).surface
   for bad in (-1, 1.5, True):
     with pytest.raises(ValueError, match="nonnegative integer"):
-      fit(q, slices=bad)
+      fit_lscw(q, slices=bad)
 
 
 def test_expiries_ulps_apart_keep_the_plain_blend():
@@ -498,12 +509,12 @@ def test_expiries_ulps_apart_keep_the_plain_blend():
     for T in (0.1 + 0.2, 0.3, 0.5)
     for k in 0.5 * np.sqrt(T) * np.linspace(-3.0, 2.5, 30)
   ]
-  r, plain = fit(rows), fit(rows, slices=0)
-  assert r.refinement is not None
+  r, plain = fit_lscw(rows), fit_lscw(rows, slices=0)
+  assert r.insertion is not None
   assert r.fitted.parameters == plain.surface.parameters
-  assert r.refinement.rejected == (0,)
-  assert r.refinement.checks == ("spacing",)
-  assert r.refinement.repairs == (0, 0)
+  assert r.insertion.rejected == (0,)
+  assert r.insertion.checks == ("spacing",)
+  assert r.insertion.repairs == (0, 0)
   T = r.fitted.times
   assert T == (0.3, 0.1 + 0.2, 0.5)
   assert r.surface.times[:2] == T[:2]
@@ -515,7 +526,7 @@ def test_expiries_ulps_apart_keep_the_plain_blend():
   q = to_iv(bars())
   twin = q[q[:, 0] == 2].copy()
   twin[:, 0] = np.nextafter(2.0, 3.0)
-  r = fit(np.r_[q, twin]).refinement
+  r = fit_lscw(np.r_[q, twin]).insertion
   assert r is not None
   assert (r.rejected, r.checks) == ((1,), ("spacing",))
   assert r.repairs[1] == 0
@@ -580,9 +591,9 @@ def test_roughness_is_the_integral_of_curvature():
 
 def test_default_fit_keeps_one_grid():
   _, q, _ = synthetic("smooth")
-  r = fit(q)
+  r = fit_lscw(q)
   assert r.surface.grid == coverage_grid(q)
-  assert r.refinement is not None
+  assert r.insertion is not None
   # Without the far puts the coverage grid would shrink; a warm start
   # keeps the grid of the surface it starts from.
   keep = np.zeros(len(q), bool)
@@ -594,16 +605,16 @@ def test_default_fit_keeps_one_grid():
   near = q[keep]
   assert coverage_grid(near) != r.surface.grid
   for kw in (dict(previous=r.surface), dict(start=r.surface)):
-    s = fit(near, slices=0, **kw).surface
+    s = fit_lscw(near, slices=0, **kw).surface
     assert s.grid == r.surface.grid
   with pytest.raises(ValueError, match="matching maturities and grid"):
-    fit(q, grid=FIXTURE_GRID, previous=r.surface)
+    fit_lscw(q, grid=FIXTURE_GRID, previous=r.surface)
 
 
 def test_trace_records_the_stages_and_changes_nothing():
   q = to_iv(bars())
   tr = {}
-  r, plain = fit(q, trace=tr), fit(q)
+  r, plain = fit_lscw(q, trace=tr), fit_lscw(q)
   assert r.surface.parameters == plain.surface.parameters
   assert r.surface.times == plain.surface.times
   for s in ("fit", "repair", "certify", "insert", "certify_inserted"):
@@ -615,7 +626,7 @@ def test_trace_records_the_stages_and_changes_nothing():
   T, P = tr["inserted"]
   assert len(T) == len(P) == len(r.surface.times)
   # Gaps 1, 4, 6, 8 and 9 fail as interpolated and are repaired
-  # (test_fit_refines_by_default).
+  # (test_fit_inserts_by_default).
   assert not tr["inserted_certified"]
   assert (tr["gaps"], tr["failing"], tr["rescued"], tr["blend"]) == (
     len(r.fitted.times) - 1,
@@ -641,12 +652,12 @@ def test_blend_weight_uses_the_atm_variance_of_any_family():
   for t in (0.6, 0.75, 0.9):
     np.testing.assert_allclose(q.iv(t, k), s.iv(t, k), rtol=1e-12)
   # For LSCW's natural spline f(0) = 1: the ATM variance is a^2 exactly.
-  r = fit(to_iv(bars()), slices=0).surface
+  r = fit_lscw(to_iv(bars()), slices=0).surface
   assert all(r.atm(i) == r.parameters[i][0] ** 2 for i in range(len(r.times)))
 
 
-def test_refine_rejects_a_fixed_level_that_is_not_a_bool():
-  s = fit(to_iv(bars()), slices=0).surface
+def test_insert_rejects_a_fixed_level_that_is_not_a_bool():
+  s = fit_lscw(to_iv(bars()), slices=0).surface
   with pytest.raises(TypeError):
-    refine(s, 4, fixed_level=np.array([True, False]))
-  assert refine(s, 1, fixed_level=np.True_).surface.times
+    insert(s, 4, fixed_level=np.array([True, False]))
+  assert insert(s, 1, fixed_level=np.True_).surface.times

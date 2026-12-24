@@ -12,8 +12,8 @@ default):
   outside the spread over the held-out quotes that a model prices, averaged
   over snapshots, and the share of all held-out quotes priced inside the
   spread (a quote not priced counts as outside); on synthetic markets the
-  pooled truth IV RMSE instead of the distance (tables tab:results and
-  tab:maturity of the note, by maturity class);
+  pooled truth IV RMSE instead of the distance (table tab:results of the
+  note); and the same by maturity class;
 - paired differences against smileforge, and against CVI when the runs
   have it, on the held-out quotes that both price: the mean over
   snapshots of the per-snapshot difference in mean distance, with a 95%
@@ -27,7 +27,7 @@ default):
 - the gaps where smileforge (or CVI+ops) keeps no inserted slice.
 
 With results/timing.json (`timing`), also the single-core times (table
-tab:time, with the fit / repair / certify split of the certified arms)
+tab:time, with the fit / repair / certify split)
 and the cost of certifying the published surface; with
 results/cvi-diagnosis (`diagnose`), where the audit flags CVI and LSCW as
 fitted, how large the violations are, and whether the wings satisfy the
@@ -248,11 +248,6 @@ def audit(f):
     for c in CHECKS:
       r[f"{c}_flagged"] = int(flagged[f"audit_{c}_n"].sum())
       r[f"{c}_worst"] = float(worst[f"audit_{c}_worst"].max())
-    st = status(g)
-    if any("converged" in s for s in st):
-      r["not_converged"] = int(
-        st.map(lambda s: s.get("converged") is False).sum()
-      )
     rows[m] = r
   return pd.DataFrame(rows).T.reindex(models_in(f))
 
@@ -279,7 +274,7 @@ def certification(f):
       fit_ms=float((g.fit_ms - diag).median()),
     )
     if "cvi_check" in st:  # CVI+ops
-      first = st.cvi_check.dropna()  # absent if CVI's own solve failed
+      first = st.cvi_check.dropna()  # absent if CVI's program failed
       r["certified_first"] = int(first.eq("").sum())
       r["repaired"] = int(st.repairs.fillna(0).gt(0).sum())
     elif "repairs" in st:  # smileforge
@@ -290,8 +285,8 @@ def certification(f):
       continue
     for c, n in first[first.ne("")].value_counts().items():
       r[f"rejected_{c.replace(' ', '_')}"] = int(n)
-    if "refine_repaired" in st:
-      r["gaps_repaired"] = int(st.refine_repaired.fillna(0).sum())
+    if "insert_repaired" in st:
+      r["gaps_repaired"] = int(st.insert_repaired.fillna(0).sum())
     for c in ("f_ms", "r_ms", "c_ms"):
       if c in st:
         r[c] = float(st[c].median())
@@ -301,13 +296,13 @@ def certification(f):
 
 def gaps(t, f):
   """Gaps between the fitted expiries of every smileforge fit, and those
-  that keep no inserted slice (refine_rejected). A fit's expiries are those
+  that keep no inserted slice (insert_rejected). A fit's expiries are those
   with a training quote: every quote of an expiry is a target of exactly
   one strike-block fold, which gives each expiry's quote count."""
   rows = []
   for m in models_in(f):
     g = f[f.model == m]
-    rej = status(g).map(lambda s: s.get("refine_rejected"))
+    rej = status(g).map(lambda s: s.get("insert_rejected"))
     if rej.isna().all() or m not in set(t.model.astype(str)):
       continue
     x = t[t.model == m]
@@ -400,9 +395,9 @@ def stage_load(results, dataset):
 
 def stage_accuracy(ts, f):
   """Per model and stage (stages.SCORED): accuracy by design and by
-  maturity class on the held-out quotes, as tab:results and tab:maturity,
-  and the successful fits whose surface at that stage certifies
-  (certified, of fits)."""
+  maturity class on the held-out quotes, as accuracy and by_maturity, and
+  the successful fits whose surface at that stage certifies (certified, of
+  fits)."""
   from .stages import SCORED
 
   out = []
@@ -482,12 +477,11 @@ def run_stage_times(f):
 
 def timing(path):
   """Table tab:time: median single-core ms per data set and model, over
-  every timed fit, with the stages of the certified arms (stage_times),
-  the CVI arms' own clock (cvi_total: CVI's fit; cvi_compile; cvi_solve:
-  Clarabel's; cvi_rows, cvi_build where recorded; passes). total_solver is
-  the total with CVI's fit reduced to its solver, as CVI's paper times it:
-  the median of total - cvi_total + cvi_solve, taken per fit. Also the
-  ratio of each total to smileforge's, per-input ranges, and the cost of
+  every timed fit, with the stages of the arms (stage_times; for CVI, the
+  fit only) and the time of CVI's solver in its fit (cvi_solve).
+  total_solver is the total with CVI's fit reduced to its solver, as CVI's
+  paper times it: the median of total - fit + cvi_solve, taken per fit. Also
+  the ratio of each total to smileforge's, per-input ranges, and the cost of
   certifying the published surface alone."""
   tj = json.loads(Path(path).read_text())
   fits = pd.DataFrame(tj["fits"])
@@ -508,15 +502,10 @@ def timing(path):
     names=["set", "model"],
   )
   tab = stage_times(fits, ["set", "model"]).reindex(idx)
-  for c in ("total", "build", "compile", "solve", "rows"):
-    col = "cvi_total_ms" if c == "total" else f"{c}_ms"
-    if col in fits and fits[col].notna().any():
-      tab[f"cvi_{c}"] = g[col].median()
-  if "passes" in fits:
-    tab["passes"] = g.passes.median()
   tab["total"] = g.ms.median()
-  if "cvi_total_ms" in fits and "solve_ms" in fits:
-    ms = fits.ms - fits.cvi_total_ms + fits.solve_ms
+  if "solve_ms" in fits:
+    tab["cvi_solve"] = g.solve_ms.median()
+    ms = fits.ms - fits.fit_ms + fits.solve_ms
     ms = ms.groupby([fits.set, fits.model]).median()
     tab.insert(tab.columns.get_loc("total") + 1, "total_solver", ms)
   cert = pd.DataFrame(tj.get("certify", []))

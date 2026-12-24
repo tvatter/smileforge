@@ -64,7 +64,7 @@
       "p95": 94.795177,
       "n": 81
     },
-    "replay_fit_unrefined": {
+    "replay_fit_no_slices": {
       "median": 15.329684,
       "p95": 15.564212,
       "n": 81

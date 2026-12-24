@@ -16,9 +16,9 @@ from smileforge import (
   Surface,
   Violation,
   certify,
-  fit,
+  fit_lscw,
+  insert,
   project,
-  refine,
 )
 from smileforge.exact import (
   basis_coefficients,
@@ -26,7 +26,7 @@ from smileforge.exact import (
   parameter_names,
 )
 from smileforge.family import Basis, family_of
-from smileforge.repair import repair
+from smileforge.repair import _repair
 
 
 def replay(panel):
@@ -90,8 +90,8 @@ def test_certify_same_with_grid_or_family():
     certify(Natural(FIXTURE_GRID), [[1.0] * (len(FIXTURE_GRID) - 1)])
 
 
-def test_surface_refine_and_repair_same_with_grid_or_family():
-  s = fit(to_iv(bars()), slices=0, term_sd=np.inf).surface
+def test_surface_insert_and_repair_same_with_grid_or_family():
+  s = fit_lscw(to_iv(bars()), slices=0, term_sd=np.inf).surface
   g = s.grid
   assert s.family == Natural(g)
   t = Surface(s.times, s.parameters, Natural(g))
@@ -101,7 +101,7 @@ def test_surface_refine_and_repair_same_with_grid_or_family():
   k = np.linspace(-0.5, 0.5, 41)
   for time in (s.times[0] / 2, s.times[2], 0.5 * (s.times[3] + s.times[4])):
     assert s.iv(time, k).tobytes() == t.iv(time, k).tobytes()
-  one, two = refine(s, 4), refine(t, 4)
+  one, two = insert(s, 4), insert(t, 4)
   assert one.rejected
   assert one == two
   x = np.array(s.parameters[3:6])
@@ -111,14 +111,14 @@ def test_surface_refine_and_repair_same_with_grid_or_family():
   m = len(g)
   metric = np.broadcast_to(np.diag([100.0] + [1.0] * (m - 1)), (3, m, m))
   fixed = [True, False, True]
-  y, steps = repair(g, x, metric, fixed=fixed)
-  z, again = repair(Natural(g), x, metric, fixed=fixed)
+  y, steps = _repair(g, x, metric, fixed=fixed)
+  z, again = _repair(Natural(g), x, metric, fixed=fixed)
   assert steps == again > 0
   assert y.tobytes() == z.tobytes()
 
 
 def test_repair_can_hold_levels():
-  s = fit(to_iv(bars()), slices=0).surface
+  s = fit_lscw(to_iv(bars()), slices=0).surface
   g, m = s.grid, len(s.grid)
   x = np.array(s.parameters[3:6])
   x[1] = 0.5 * (x[0] + x[2])
@@ -131,37 +131,39 @@ def test_repair_can_hold_levels():
   block = np.eye(m)
   block[0, 1:] = block[1:, 0] = 0.1
   metric = np.broadcast_to(block, (3, m, m))
-  y, steps = repair(g, x, metric, fixed=[True, False, True], fixed_level=True)
+  y, steps = _repair(g, x, metric, fixed=[True, False, True], fixed_level=True)
   assert steps > 0
   assert y[[0, 2]].tobytes() == x[[0, 2]].tobytes()
   assert y[:, 0].tobytes() == x[:, 0].tobytes()
   y[:, 0] = np.exp(y[:, 0])
   assert certify(g, y)
   with pytest.raises(TypeError, match="bool"):
-    repair(g, x, metric, fixed_level=[True, True, True])
-  with pytest.raises(ValueError, match="per-slice metric"):
-    repair(g, x, np.eye(3 * m), fixed_level=True)
+    _repair(g, x, metric, fixed_level=[True, True, True])
+  with pytest.raises(ValueError, match="Expected a metric of shape"):
+    _repair(g, x, np.eye(3 * m), fixed_level=True)
   # Holding nothing needs no per-slice metric: the banded factor of a
   # coupled metric (here the identity) is fine, and nothing changes.
   band = np.zeros((m + 1, 3 * m))
   band[0] = 1
-  y, steps = repair(g, x, band)
-  z, again = repair(g, x, band, fixed=[False] * 3)
+  with pytest.raises(ValueError, match="per-slice metric"):
+    _repair(g, x, band, fixed_level=True)
+  y, steps = _repair(g, x, band)
+  z, again = _repair(g, x, band, fixed=[False] * 3)
   assert steps == again > 0
   assert y.tobytes() == z.tobytes()
 
 
 def test_fit_and_project_take_a_natural_family():
   q = to_iv(bars())
-  r = fit(q, slices=0)
+  r = fit_lscw(q, slices=0)
   g = r.surface.grid
-  assert fit(q, grid=Natural(g), slices=0) == r
+  assert fit_lscw(q, grid=Natural(g), slices=0) == r
   p = replay("a")
   t = np.arange(1, len(p) + 1)
   assert project(t, p, Natural(FIXTURE_GRID)) == project(t, p, FIXTURE_GRID)
   family = Clamped((-3.0, -1.0, 0.0, 1.0, 3.0))
   with pytest.raises(ValueError, match="natural-spline grids only"):
-    fit(q, grid=family)
+    fit_lscw(q, grid=family)
   with pytest.raises(ValueError, match="natural-spline grids only"):
     project(t, p, family)
   # A warm start from another family says so, whatever grid is given.
@@ -170,7 +172,7 @@ def test_fit_and_project_take_a_natural_family():
   for key in ("previous", "start", "prior_center"):
     for grid in (None, g):
       with pytest.raises(ValueError, match="warm start needs a natural"):
-        fit(q, grid=grid, **{key: s})
+        fit_lscw(q, grid=grid, **{key: s})
 
 
 @dataclass(frozen=True)
@@ -267,7 +269,7 @@ def clamped(knots, f):
   return family, np.linalg.lstsq(family.at(z)[0], f(z), rcond=None)[0]
 
 
-def test_clamped_surface_certifies_and_refines():
+def test_clamped_surface_certifies_and_inserts():
   family, b = clamped(
     (-3.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0),
     lambda z: 1 + 0.05 * z * z,
@@ -281,12 +283,12 @@ def test_clamped_surface_certifies_and_refines():
   inside = abs(k) <= 0.6
   np.testing.assert_allclose(s.iv(0.25, k)[inside], np.sqrt(w / 0.25)[inside])
   assert pickle.loads(pickle.dumps(s)) == s
-  r = refine(s, 4)
+  r = insert(s, 4)
   assert r.rejected == ()
   assert r.repairs == (0,)
   assert r.surface.family == family
   assert len(r.surface.times) == 6
-  assert refine(s, 4, fixed_level=True) == r
+  assert insert(s, 4, fixed_level=True) == r
 
 
 @pytest.mark.parametrize(
@@ -303,7 +305,7 @@ def test_clamped_bad_slice_rejected_and_repaired(f, check):
   assert e.value.check == check
   x = np.array([[np.log(0.2), *b]])
   m = 1 + family.size
-  y, steps = repair(family, x, np.eye(m)[None], fixed_level=True)
+  y, steps = _repair(family, x, np.eye(m)[None], fixed_level=True)
   assert steps > 0
   assert y[0, 0] == x[0, 0]
   y[:, 0] = np.exp(y[:, 0])
@@ -321,7 +323,7 @@ def test_clamped_without_zero_knot_repairs_calendar():
   x[:, 0] = np.log(x[:, 0])
   m = 1 + family.size
   metric = np.broadcast_to(np.eye(m), (2, m, m))
-  y, steps = repair(family, x, metric, fixed=[True, False], fixed_level=True)
+  y, steps = _repair(family, x, metric, fixed=[True, False], fixed_level=True)
   assert steps > 0
   assert y[0].tobytes() == x[0].tobytes()
   assert y[1, 0] == x[1, 0]
@@ -350,7 +352,7 @@ def test_clamped_repair_fixes_density_at_the_end_knot(fixed_level):
   beta = np.linalg.lstsq(fam.at(z)[0], 0.125 + z**2 / 14, rcond=None)[0]
   x = np.array([[np.log(0.1), *beta]])
   m = 1 + fam.size
-  y, steps = repair(fam, x, np.eye(m)[None], fixed_level=fixed_level)
+  y, steps = _repair(fam, x, np.eye(m)[None], fixed_level=fixed_level)
   assert steps > 0
   assert (y[0, 0] == x[0, 0]) == fixed_level
   y[:, 0] = np.exp(y[:, 0])
@@ -562,9 +564,9 @@ def test_clamped_certificate_is_sound_on_random_rows():
     assert min(seen.values()) > 5  # both outcomes, often
 
 
-def test_refine_makes_a_squared_linear_when_f0_varies():
+def test_insert_makes_a_squared_linear_when_f0_varies():
   # For Clamped, f(0) is a parameter: the inserted slices interpolate a^2
-  # linearly in time, as refine's docstring says, so the ATM total
+  # linearly in time, as insert's docstring says, so the ATM total
   # variance a^2 f(0) of the inserted slices is not linear in time.
   family, one = clamped(
     (-3.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0),
@@ -574,9 +576,9 @@ def test_refine_makes_a_squared_linear_when_f0_varies():
   s = Surface([0.25, 0.5], [[0.2, *one], [0.3, *two]], family)
   assert s.atm(0) == pytest.approx(0.04)
   assert s.atm(1) == pytest.approx(0.09 * 1.6)
-  r = refine(s, 4)
+  r = insert(s, 4)
   assert r.rejected == ()
-  assert r.repairs == (0,)  # the levels are refine's, not a repair's
+  assert r.repairs == (0,)  # the levels are insert's, not a repair's
   q = r.surface
   t = np.array(q.times)
   u = (t - 0.25) / 0.25

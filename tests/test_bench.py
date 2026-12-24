@@ -6,21 +6,20 @@ import numpy as np
 import pytest
 
 pd = pytest.importorskip("pandas", reason="benchmark group not installed")
-pytest.importorskip("cvi", reason="benchmark group not installed")
+pytest.importorskip("clarabel", reason="benchmark group not installed")
 
 from experiments.benchmark import audit, black, splits  # noqa: E402
 from experiments.benchmark.models import (  # noqa: E402
   CVI,
-  KNOT_SLACK,
   Fitted,
   Smileforge,
-  _train,
-  cvi_knots,
-  dyadic,
+  build_models,
 )
 from experiments.benchmark.prep import build_market, prepare  # noqa: E402
 from experiments.benchmark.run import pillar_sigma  # noqa: E402
+from experiments.benchmark.stages import Draft  # noqa: E402
 from experiments.benchmark.synthetic import Truth, market, ssvi_w  # noqa: E402
+from smileforge import Rejected, Surface, fit_cvi, fit_lscw  # noqa: E402
 
 
 def usd_market(D=0.98, F=102.0, S=100.0, seed=0, n=6):
@@ -175,8 +174,7 @@ def test_audit_covers_a_model_that_skips_an_expiry():
   full = Smileforge().fit(prep)
   finite = prep.sigma_star[np.isfinite(prep.sigma_star)]
   assert np.array_equal(pillar_sigma(prep, full), finite)
-  # The comparators fit only the expiries with five training quotes; the
-  # audit's grid must follow their pillars.
+  # The audit's grid must follow the pillars.
   p = full.pillars[1:]
   part = Fitted("part", True, p, lambda j, k: full.iv(p[j], k))
   sigma = pillar_sigma(prep, part)
@@ -198,14 +196,14 @@ def test_sloped_forwards_keep_normalized_smiles():
   np.testing.assert_allclose(sa.parameters, sb.parameters, rtol=1e-7)
 
 
-def test_refinement_is_certified_and_reduces_blend_bias():
+def test_insertion_is_certified_and_reduces_blend_bias():
   df, tr = market("smooth", seed=2)
   mk = build_market(df, truth=tr)
   g = mk.groups
   prep = prepare(mk, np.ones(len(g), bool))
   fine = Smileforge().fit(prep)
   s = fine.status["surface"]  # the fitted expiries, without the slices
-  assert fine.status["refine_rejected"] == 0
+  assert fine.status["insert_rejected"] == 0
   k = np.linspace(-0.4, 0.4, 41)
   for j in range(len(s.times)):  # pillars unchanged
     np.testing.assert_array_equal(s.iv(s.times[j], k), fine.iv(s.times[j], k))
@@ -218,167 +216,95 @@ def test_refinement_is_certified_and_reduces_blend_bias():
   assert err(fine) < 0.5 * err(s)
 
 
-def test_cvi_knots_span_the_quotes_with_zero():
-  rng = np.random.default_rng(0)
-  z = np.r_[rng.normal(-1.0, 3.0, 300), 4.2]
-  k = cvi_knots(z)
-  assert len(k) == 15
-  assert np.all(np.diff(k) > 0)
-  assert 0.0 in k
-  np.testing.assert_allclose([k[0], k[-1]], [z.min(), z.max()], rtol=1e-12)
-  # Evenly spaced in asinh(z) on each side of 0.
-  for u in (np.arcsinh(k[k <= 0]), np.arcsinh(k[k >= 0])):
-    np.testing.assert_allclose(np.diff(u), np.diff(u)[0], rtol=1e-9)
-  k = cvi_knots(np.array([0.5, 2.0, 3.0]))
-  assert len(k) == 15
-  assert k[0] == -1.0
-  assert 0.0 in k
-  # Rounded to 1/64: the end knots outward, the others to the nearest.
-  z = np.array([-4.03740016, -0.3050794, 0.0, 0.26401468, 3.02805012])
-  r = dyadic(z)
-  np.testing.assert_array_equal(r, [-4.046875, -0.3125, 0, 0.265625, 3.03125])
-  assert r[0] <= z[0]  # still spans the quotes
-  assert r[-1] >= z[-1]
-
-
-def test_cvi_follows_the_paper():
-  mk = build_market(market("skew", seed=0, mu=0.5)[0])
-  prep = prepare(mk, np.ones(len(mk.groups), bool))
-  m = CVI()
-  knots = m.knots_for(prep)
-  assert np.array_equal(knots * 64, np.round(knots * 64))
-  sl = m.slices(prep, knots)
-  z = np.concatenate([s.z for s in sl])
-  # The end knots span the quotes, so that no quote is left out of the
-  # penalties.
-  assert knots[0] <= z.min() + KNOT_SLACK
-  assert z.max() <= knots[-1] + KNOT_SLACK
-  bids = [
-    np.isfinite(g.iv_bid.to_numpy()) for _, g in _train(prep).groupby("e")
-  ]
-  assert all(np.array_equal(s.has_bid, b) for s, b in zip(sl, bids))
-  assert 0.0 in knots
-  assert all(s.F == 1.0 for s in sl)  # calendar order at fixed K/F
-  f = m.fit(prep)
+def test_cvi_is_the_library_fit_before_its_repair():
+  mk = build_market(market("smooth", "outliers", seed=0)[0])
+  train = np.ones(len(mk.groups), bool)
+  train[np.flatnonzero(mk.groups.e == 0)[1:]] = False
+  prep = prepare(mk, train)
+  f = CVI().fit(prep)
   assert f.ok
-  assert f.status["solver_status"] == "Solved"
-  assert f.status["passes"] == 2  # the paper's two passes
-  j = len(f.pillars) - 1
-  scale = sl[j].sigma_star * np.sqrt(sl[j].T)
-  zs = knots[-1] + np.array([1.0, 2.0, 3.0])
-  v = f.iv(f.pillars[j], zs * scale) ** 2  # linear in z beyond the knots
-  assert abs(v[2] - 2 * v[1] + v[0]) < 1e-12
-  assert v[2] >= v[0]
+  # Every expiry with a training quote is fitted, as in LSCW.
+  np.testing.assert_array_equal(f.pillars, prep.T)
+  np.testing.assert_array_equal(f.pillars, Smileforge().fit(prep).pillars)
+  t = prep.t[train]
+  quotes, trace = t[["T", "k", "mid_iv", "iv_bid", "iv_ask"]], {}
+  r = fit_cvi(quotes, trace=trace)
+  assert r.repairs > 0
+  kept = f.status["trace"]
+  np.testing.assert_array_equal(kept["fitted"], trace["fitted"])
+  assert "repaired" not in kept
+  # The slices as fitted, and linear in the variance beyond the end knots.
+  draft = Draft(trace["times"], trace["fitted"], trace["family"])
+  last = trace["family"].knots[-1]
+  for (a, *_), T in zip(trace["fitted"], f.pillars):
+    k = a * np.linspace(-1, last, 9)
+    np.testing.assert_allclose(f.iv(T, k), draft.iv(T, k), rtol=1e-14)
+    assert np.abs(np.diff(f.iv(T, a * (last + k[-3:])) ** 2, 2)) < 1e-12
+  # Its time is that of the program.
+  st = f.status
+  assert 0 < st["solve_ms"] < st["stages"]["fit"] == kept["fit_ms"]
+  assert st["stages"]["certify"] == 0 < st["diagnostic_ms"]
 
 
-def test_cvi_builder_places_points_as_the_solver():
-  import cvxpy as cp
-  from cvi.basis import CVIBasis
-  from cvi.qp_builder import CVIQPBuilder
+def test_failed_cvi_program_is_a_failed_fit(monkeypatch):
+  def fail(*args):
+    raise Rejected("No solution", "solver")
 
-  from experiments.benchmark.cvi_fast import (
-    Basis,
-    Builder,
-    Config,
-    FastBuilder,
-    rows,
-  )
-
-  mk = build_market(market("skew", seed=0, mu=0.5)[0])
+  mk = build_market(market("skew", "sparse", seed=0)[0])
   prep = prepare(mk, np.ones(len(mk.groups), bool))
-  m = CVI()
-  knots = m.knots_for(prep)
-  sl = sorted(m.slices(prep, knots), key=lambda s: s.T)
-  z = np.linspace(knots[0] - 1, knots[-1] + 1, 301)
-  for d in (0, 1, 2):
-    assert np.array_equal(
-      Basis(knots).design_matrix(z, d), CVIBasis(knots).design_matrix(z, d)
-    )
-
-  def data(b):
-    d, _, _ = b.problem.get_problem_data(cp.CLARABEL)
-    return d["A"], d["b"]
-
-  # With the solver's 100 positivity points, Builder is the solver's
-  # program; with 20, it has 80 rows fewer.
-  A0, b0 = data(CVIQPBuilder(CVIBasis(knots), sl, Config(knots=knots)))
-  A1, b1 = data(Builder(CVIBasis(knots), sl, Config(knots=knots)))
-  assert (A0 != A1).nnz == 0
-  assert np.array_equal(b0, b1)
-  cfg = m.config(knots)
-  assert cfg.n_positivity_points == cfg.n_calendar_strikes == 20
-  assert cfg.n_butterfly_points == 20
-  assert cfg.max_iter == 2
-  A2, _ = data(
-    Builder(CVIBasis(knots), sl, Config(knots=knots, n_positivity_points=20))
-  )
-  assert A2.shape[0] == A0.shape[0] - 80
-  # C7 and C8 as rows are the solver's Parameters, at their initial values.
-  ref = CVIQPBuilder(CVIBasis(knots), sl, cfg)
-  R, h = rows(FastBuilder(Basis(knots), sl, cfg))
-  w = np.random.default_rng(0).normal(size=R.shape[1])
-  W = w.reshape(len(sl), -1)
-  lhs, rhs = [], []
-  for j, T in enumerate(ref.expiries):
-    P = {k: np.asarray(v.value) for k, v in ref._bf_params[T].items()}
-    lhs += [P["A_bf"] @ W[j], [P["a_edge_left"] @ W[j]]]
-    lhs += [[-P["a_edge_right"] @ W[j]]]
-    rhs += [P["b_bf"], [P["b_edge_left"]], [-P["b_edge_right"]]]
-  assert len(h) == len(sl) * (20 + 2)
-  np.testing.assert_allclose(R @ w, np.concatenate(lhs), rtol=1e-12, atol=1e-12)
-  np.testing.assert_array_equal(h, np.concatenate(rhs))
+  monkeypatch.setattr("smileforge.cvi._Program.solve", fail)
+  for m in build_models("CVI,CVI+ops"):
+    f = m.fit(prep)
+    assert not f.ok
+    assert f.status["check"] == "solver"
+    assert "cvi_check" not in f.status
 
 
-def test_cvi_fit_is_the_pinned_solver_fit():
-  import cvi.solver
-
-  from experiments.benchmark.cvi_fast import Builder
-
-  mk = build_market(market("skew", seed=0, mu=0.5)[0])
-  prep = prepare(mk, np.ones(len(mk.groups), bool))
-  m = CVI()
-  fa = m.fit(prep)
-  assert fa.ok
-  st = fa.status
-  assert st["passes"] == st["iterations"] == 2
-  assert 0 < st["build_ms"] < st["compile_ms"] < st["cvi_total_ms"]
-  assert 0 < st["solve_ms"] < st["cvi_total_ms"]
-  # The pinned solver itself, through cvxpy, on the same problem: its
-  # builder with C2 at the same points (Builder).
-  knots = m.knots_for(prep)
-  sl = sorted(m.slices(prep, knots), key=lambda s: s.T)
-  with pytest.MonkeyPatch.context() as mp:
-    mp.setattr(cvi.solver, "CVIQPBuilder", Builder)
-    r = cvi.solver.CVISolver().calibrate(sl, m.config(knots))
-  assert r.solver_status == "optimal"
-  assert r.iterations == 2
-  assert st["objective"] == pytest.approx(r.objective_value, rel=1e-7)
-  # The same fit to the solver's tolerance: implied volatilities on the
-  # training quotes.
-  fb = m.fitted(knots, sl, r.weights, {})
-  t = _train(prep)
-  for T, (_, g) in zip(fa.pillars, t.groupby("e")):
-    k = g.k.to_numpy()
-    np.testing.assert_allclose(fa.iv(T, k), fb.iv(T, k), atol=1e-6)
-
-
-def test_cvi_fine_is_cvi_with_more_points_and_passes():
-  from experiments.benchmark.models import build_models
-
+def test_cvi_fine_is_cvi_with_more_strikes_and_passes():
   (m,) = build_models("cvi-fine")
   assert m.name == "CVI-fine"
   assert "CVI-fine" not in [x.name for x in build_models()]
   mk = build_market(market("skew", "sparse", seed=0)[0])
   prep = prepare(mk, np.ones(len(mk.groups), bool))
-  knots = m.knots_for(prep)
-  assert np.array_equal(knots, CVI().knots_for(prep))
-  cfg = m.config(knots)
-  assert cfg.n_positivity_points == cfg.n_calendar_strikes == 50
-  assert cfg.n_butterfly_points == 50
-  assert cfg.max_iter == 5
-  f = m.fit(prep)
-  assert f.ok
-  assert 2 <= f.status["passes"] <= 5
+  t, trace = prep.t, {}
+  quotes = t[["T", "k", "mid_iv", "iv_bid", "iv_ask"]]
+  fit_cvi(quotes, strikes=50, passes=5, trace=trace)
+  rows = m.fit(prep).status["trace"]["fitted"]
+  np.testing.assert_array_equal(rows, trace["fitted"])
+
+
+def test_cvi_ops_publishes_the_library_surface():
+  assert [m.name for m in build_models("cvi-ops")] == ["CVI+ops"]
+  mk = build_market(market("smooth", "outliers", seed=0)[0])
+  prep = prepare(mk, np.ones(len(mk.groups), bool))
+  (m,) = build_models("CVI+ops")
+  ops, plain = m.fit(prep), CVI().fit(prep)
+  assert ops.ok
+  assert plain.ok
+  st = ops.status
+  s, q = st["surface"], st["published"]
+  assert isinstance(q, Surface)
+  t = prep.t[["T", "k", "mid_iv", "iv_bid", "iv_ask"]]
+  assert q == fit_cvi(t).surface
+  # CVI as fitted fails the butterfly check; the repair makes it certify.
+  assert st["cvi_check"] == "butterfly"
+  assert st["repairs"] > 0
+  # The same program as CVI's; the repair moves its slices a little.
+  np.testing.assert_array_equal(
+    st["trace"]["fitted"], plain.status["trace"]["fitted"]
+  )
+  k = np.linspace(-0.2, 0.2, 9)
+  for T in ops.pillars:
+    assert 0 < np.abs(ops.iv(T, k) - plain.iv(T, k)).max() < 5e-3
+  assert len(q.times) > len(s.times)  # inserted slices
+  # One gap needs its repaired slices with one tail made linear in time
+  # again (insert's per-side option): every gap keeps its slices.
+  assert st["insert_rejected"] == 0
+  assert st["insert_repaired"] == 1
+  assert not audit.audit(ops, pillar_sigma(prep, ops))["any"]
+  parts = ("fit", "repair", "certify", "insert", "certify_inserted")
+  assert all(st["stages"][c] > 0 for c in parts)
+  assert st["failing"] == st["rescued"] == 1
 
 
 def test_wing_lemma_matches_the_density_on_the_wing():
@@ -455,7 +381,6 @@ def test_cvi_diagnosis_on_one_market(tmp_path):
 
   r = surface("syn/smooth/outliers/0")
   assert r["ok"]
-  assert r["converged"]
   assert r["flagged"]
   assert 0 < r["conv_n"] <= r["convexity_n"]
   assert r["cal_n"] == r["nonpositive"] == 0
@@ -517,14 +442,8 @@ def test_cvi_diagnosis_on_one_market(tmp_path):
 
 
 def test_lscw_diagnosis_audits_the_raw_slices(tmp_path):
-  from experiments.benchmark import audit
   from experiments.benchmark.__main__ import load
   from experiments.benchmark.diagnose import fitted, surface, table
-  from experiments.benchmark.models import Smileforge
-  from experiments.benchmark.prep import prepare
-  from experiments.benchmark.run import pillar_sigma
-  from experiments.benchmark.stages import Draft
-  from smileforge import Surface
 
   # Sound slices, and slices whose variance turns negative far out in a
   # wing: a surface of its own row, flagged without an audit.
@@ -572,18 +491,17 @@ def test_timing_runs_once(tmp_path):
   parts = [f"{s}_ms" for s in STAGES]
   for r in res["fits"]:
     if r["model"].startswith("CVI"):
-      assert r["compile_ms"] > 0
-      assert 0 < r["solve_ms"] < r["cvi_total_ms"] < r["ms"]
-      assert r["passes"] >= 1
-    if r["model"] == "CVI":
-      assert "fit_ms" not in r
+      assert 0 < r["solve_ms"] < r["fit_ms"]
+    np.testing.assert_allclose(
+      sum(r[c] for c in parts) + r["other_ms"], r["ms"]
+    )
+    assert r["other_ms"] >= 0
+    if r["model"] == "CVI":  # as fitted
+      assert r["fit_ms"] > sum(r[c] for c in parts[1:]) == 0
       continue
     assert all(r[c] >= 0 for c in parts)
     for c in ("fit_ms", "certify_ms", "insert_ms", "certify_inserted_ms"):
       assert r[c] > 0
-    np.testing.assert_allclose(
-      sum(r[c] for c in parts) + r["other_ms"], r["ms"]
-    )
     assert r["gaps"] == r["expiries"] - 1
   (cert,) = res["certify"]
   # The published surface, with its inserted slices, is certified.
@@ -593,7 +511,6 @@ def test_timing_runs_once(tmp_path):
 
 def test_stages_are_timed_and_scored_for_every_certified_arm():
   from experiments.benchmark.__main__ import load
-  from experiments.benchmark.models import build_models
   from experiments.benchmark.run import run_snapshot
   from experiments.benchmark.stages import SCORED, STAGES
 
@@ -646,7 +563,7 @@ def test_stage_drafts_change_where_the_pipeline_changed_something():
   # repaired; no gap keeps the plain blend.
   f = Smileforge().fit(from_iv(*to_iv(bars()).T))
   st, tr = f.status, f.status["trace"]
-  assert st["refine_rejected"] == 0
+  assert st["insert_rejected"] == 0
   d = drafts(f)
   assert {s: ok for s, (_, ok) in d.items()} == dict(
     fit=False, repair=True, insert=False, final=True
@@ -674,14 +591,12 @@ def test_stage_drafts_change_where_the_pipeline_changed_something():
 
 
 def test_draft_evaluates_as_the_surface():
-  from experiments.benchmark.stages import Draft
-  from smileforge import fit
 
   mk = build_market(market("smooth", "outliers", seed=0)[0])
   prep = prepare(mk, np.ones(len(mk.groups), bool))
   tr = {}
   t = prep.t[prep.train]
-  q = fit(np.c_[t["T"], t.k, t.mid_iv, t.err], trace=tr).surface
+  q = fit_lscw(np.c_[t["T"], t.k, t.mid_iv, t.err], trace=tr).surface
   d = Draft(q.times, q.parameters, q.family)
   k = np.linspace(-0.5, 0.5, 11)
   for T in (q.times[0], 0.5 * (q.times[3] + q.times[4]), q.times[-1]):
@@ -738,18 +653,21 @@ def test_stage_times_groups_are_medians_of_per_fit_sums():
 def test_timing_reduces_cvi_to_its_solver_per_fit(tmp_path):
   from experiments.benchmark import report
 
+  def row(model, ms, fit_ms, **more):
+    other = ms - fit_ms
+    more.update(ms=ms, fit_ms=fit_ms, other_ms=other)
+    return dict(input="syn/a", model=model, **more)
+
   # (total, CVI's fit, its solver) per fit; the medians of the three are
   # of different fits, so the reduction has to be per fit.
   cvi = [(100.0, 90.0, 10.0), (50.0, 20.0, 15.0), (70.0, 69.0, 2.0)]
-  fits = [
-    dict(input="syn/a", model="CVI+ops", ms=t, cvi_total_ms=c, solve_ms=s)
-    for t, c, s in cvi
-  ]
-  fits += [dict(input="syn/a", model="smileforge", ms=t) for t in (5.0, 7.0)]
+  fits = [row("CVI+ops", t, c, solve_ms=s) for t, c, s in cvi]
+  fits += [row("smileforge", t, 1.0) for t in (5.0, 7.0)]
   path = tmp_path / "timing.json"
   path.write_text(json.dumps(dict(cpu={}, fits=fits)))
   tab = report.timing(path)[1].loc["synthetic"]
   assert tab.loc["CVI+ops", "total"] == 70
+  assert tab.loc["CVI+ops", "cvi_solve"] == 10
   assert tab.loc["CVI+ops", "total_solver"] == 20  # of 20, 45 and 3
   assert tab.loc["smileforge", "total"] == 6
   assert np.isnan(tab.loc["smileforge", "total_solver"])
@@ -758,7 +676,6 @@ def test_timing_reduces_cvi_to_its_solver_per_fit(tmp_path):
 def test_report_tables(tmp_path):
   from experiments.benchmark import report, timing
   from experiments.benchmark.__main__ import load
-  from experiments.benchmark.models import build_models
   from experiments.benchmark.run import run_many
 
   out = tmp_path / "synthetic-test"
@@ -773,7 +690,9 @@ def test_report_tables(tmp_path):
   med = pd.read_csv(tmp_path / "report" / "timing.csv", index_col=[0, 1])
   assert list(med.index) == [("synthetic", "smileforge"), ("synthetic", "CVI")]
   assert (med.total > 0).all()
-  assert np.isnan(med.loc[("synthetic", "CVI"), "fit"])
+  cvi = med.loc[("synthetic", "CVI")]
+  assert 0 < cvi.cvi_solve < cvi.fit < cvi.total
+  assert cvi.checks == cvi.repairs == cvi["insert"] == 0
   tj = pd.DataFrame(json.loads((tmp_path / "timing.json").read_text())["fits"])
   sf = tj[tj.model == "smileforge"]
   for c in ("fit", "certify", "insert", "total"):
@@ -814,51 +733,7 @@ def test_report_tables(tmp_path):
   moved = sf.status.map(lambda s: json.loads(s)["repairs"] > 0).sum()
   assert cert.loc["smileforge", "fits"] == len(sf) == 13
   assert cert.loc["smileforge", "repaired"] == moved
-  assert cert.loc["CVI", "fit_ms"] == f[f.model == "CVI"].fit_ms.median()
+  cvi = f[f.model == "CVI"]
+  rest = cvi.status.map(lambda s: json.loads(s)["diagnostic_ms"])
+  assert cert.loc["CVI", "fit_ms"] == (cvi.fit_ms - rest).median()
   assert np.isnan(cert.loc["CVI", "repaired"])
-
-
-def test_cvi_ops_certifies_cvi_and_refines():
-  from experiments.benchmark.cvi_ops import CVIOps
-  from experiments.benchmark.models import build_models
-  from smileforge import Clamped, Surface, certify
-
-  assert [m.name for m in build_models("cvi-ops")] == ["CVI+ops"]
-  mk = build_market(market("smooth", "outliers", seed=0)[0])
-  prep = prepare(mk, np.ones(len(mk.groups), bool))
-  ops, plain = CVIOps().fit(prep), CVI().fit(prep)
-  assert ops.ok
-  assert plain.ok
-  st = ops.status
-  knots = CVI().knots_for(prep)
-  assert np.all(knots * 64 == np.round(knots * 64))
-  # CVI as fitted fails the butterfly check; the repair makes it certify.
-  assert st["cvi_check"] == "butterfly"
-  assert st["repairs"] > 0
-  s, q = st["surface"], st["published"]
-  assert isinstance(s, Surface)
-  assert s.family == Clamped(knots)
-  assert certify(q.family, q.parameters)
-  np.testing.assert_array_equal(s.times, ops.pillars)
-  # Levels are data: a = sigma* sqrt T at every expiry.
-  sig = pillar_sigma(prep, ops)
-  a = np.array(s.parameters)[:, 0]
-  assert a.tobytes() == (sig * np.sqrt(ops.pillars)).tobytes()
-  # The pillars are CVI's on the same knots up to the repair's moves: the
-  # B-splines sum to one, so f moves by at most the largest weight change.
-  kk = np.linspace(-0.2, 0.2, 9)
-  for j, T in enumerate(ops.pillars):
-    v = ops.iv(T, kk) ** 2 - plain.iv(T, kk) ** 2
-    assert np.abs(v).max() <= sig[j] ** 2 * st["moved"] * (1 + 1e-9) + 1e-14
-  assert len(q.times) > len(s.times)  # inserted slices
-  # One gap needs its repaired slices with one tail made linear in time
-  # again (refine's per-side option): every gap keeps its slices.
-  assert st["refine_rejected"] == 0
-  assert st["refine_repaired"] == 1
-  T = 0.5 * (s.times[2] + s.times[3])
-  assert np.isfinite(ops.iv(T, kk)).all()
-  a = audit.audit(ops, pillar_sigma(prep, ops))
-  assert not a["any"]
-  parts = ("fit", "repair", "certify", "insert", "certify_inserted")
-  assert all(st["stages"][c] > 0 for c in parts)
-  assert st["failing"] == st["rescued"] == 1

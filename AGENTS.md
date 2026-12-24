@@ -8,11 +8,17 @@ note [docs/note/certified-surfaces.tex](docs/note/certified-surfaces.tex).
 ## Layout
 
 - `src/smileforge/`: the method only. It depends on NumPy and SciPy and never
-  imports `experiments`. It is the only package in the wheel. Spline families
-  live in `family.py` (the `Family` interface, `Natural` for LSCW, and
-  `family_of`, which reads a bare knot grid as `Natural`) and `bspline.py`
-  (`Clamped`, CVI's cubic B-splines). `exact.py`, `surface.py`, `repair.py`
-  and `refine.py` take a family; only `fit.py` is specific to LSCW.
+  imports `experiments`; `fit_cvi` alone also needs Clarabel, the extra
+  `cvi`, imported when it runs. It is the only package in the wheel. Spline
+  families live in `family.py` (the `Family` interface, `Natural` for LSCW,
+  and `family_of`, which reads a bare knot grid as `Natural`) and
+  `bspline.py` (`Clamped`, CVI's cubic B-splines). `exact.py`, `surface.py`,
+  `repair.py`, `insert.py` and `build.py` (the operations in sequence) take a
+  family; only `fit.py` is specific to LSCW and only `cvi.py` to CVI.
+- `fit`, `repair` and `insert` are functions that hide the modules of the
+  same name: write `from smileforge.insert import ...`, and
+  `importlib.import_module("smileforge.insert")` for the module itself (to
+  patch it in a test), never `import smileforge.insert as ...`.
 - `src/experiments/`: research support: snapshot collectors (`collect/`), the
   comparison harness (`benchmark/`), the demo and the replay benchmark.
 - `tests/`: pytest suite. `test_bench.py` needs the `bench` dependency group
@@ -26,7 +32,7 @@ note [docs/note/certified-surfaces.tex](docs/note/certified-surfaces.tex).
 [uv](https://docs.astral.sh/uv/) manages the environment from `uv.lock`.
 The default groups (`dev`, `bench`) give one environment for tests, lint and
 benchmarks. On Python 3.12 the lock reproduces the reference stack (NumPy
-2.3.5, SciPy 1.17.0, the pinned CVI and its solvers).
+2.3.5, SciPy 1.17.0, Clarabel 0.11.1).
 
 | Command | What it runs |
 |---|---|
@@ -34,7 +40,7 @@ benchmarks. On Python 3.12 the lock reproduces the reference stack (NumPy
 | `make check` | ruff check, ruff format check, codespell, ty |
 | `make format` | ruff fixes and formatting |
 | `make test` | pytest with coverage |
-| `make test-lowest` | core tests against the lowest allowed NumPy and SciPy |
+| `make test-lowest` | core tests against the lowest allowed NumPy, SciPy and Clarabel |
 | `make replay` | the regression benchmark |
 | `make build` | sdist and wheel |
 | `make note` | typesets the note `docs/note/certified-surfaces.tex` (latexmk) |
@@ -55,17 +61,11 @@ Add or change a dependency with `uv add` (with `--group` for a group) so that
   `data/fixtures/replay_measured.json` and any expected values in the tests,
   and never widens a tolerance to pass.
 - **Benchmarks compare like with like.** Every model gets the same frozen
-  observations; adapters keep each implementation's own objective,
-  constraints and diagnostics. The one exception is CVI: its pinned
-  implementation is not its author's, so the adapter follows the paper
-  where the two differ (knots spanning the quotes, calendar order at fixed
-  K/F, linear extrapolation beyond the edge knots, 20 points per
-  discretized constraint, two passes, a failed last solve counted as a
-  failure), and solves the implementation's problem compiled once, without
-  its cvxpy overhead (`cvi_fast.py`). Its knots are rounded outward to
-  multiples of 1/64, so that one fit serves CVI as fitted and CVI followed
-  by the three operations. Snapshots are never overwritten, and
-  `data/manifest.csv` records each one with its SHA-256.
+  observations and runs with the defaults of its function (`fit_lscw`,
+  `fit_cvi`). CVI is our own implementation, written from the paper; the
+  choices that the paper leaves open are listed in one place, the docstring
+  of `fit_cvi`. Snapshots are never overwritten, and `data/manifest.csv`
+  records each one with its SHA-256.
 - **Generated results stay out of git**, except the figures the note uses
   (`docs/figures/note-*.pdf`).
 

@@ -184,16 +184,6 @@ def test_at_shapes():
   np.testing.assert_allclose(v.sum(-1), 1, atol=1e-13)
 
 
-def test_matches_cvi_basis():
-  basis = pytest.importorskip("cvi.basis")
-  knots = KNOTS[2]
-  cvi = basis.CVIBasis(np.array(knots))
-  family = Clamped(knots)
-  x = np.linspace(knots[0], knots[-1], 201)
-  for nu, got in enumerate(family.at(x, second=True)):
-    np.testing.assert_allclose(got, cvi.design_matrix(x, nu), atol=1e-12)
-
-
 def test_identity():
   a = Clamped([-1, 0, 1, 2])
   b = Clamped(np.array([-1.0, 0.0, 1.0, 2.0]))

@@ -1,14 +1,14 @@
 """Single-core time from the quotes to a usable surface, models interleaved.
 
-Measured from common prepared observations (forwards, IVs), so each
-adapter's own preparation (slices, containers, z, vegas), solver
-construction, repairs and mandatory validation are inside the timer; for
-the certified arms, that is the fit, the inserted slices and the exact
-certificate of the published surface. A diagnostic that an adapter runs
-after its method, and reports as status["diagnostic_ms"] (CVI+ops:
-whether CVI's slices as fitted certify), is taken out of the time. The
-common preparation is timed apart, and so is certifying smileforge's
-published surface alone, from an empty proof cache.
+Measured from common prepared observations (forwards, IVs), so what each
+fit derives from them (z, vegas, the program), its repairs and its mandatory
+validation are inside the timer; for the certified arms, that is the fit,
+the inserted slices and the exact certificate of the published surface. What
+an adapter runs beyond its method, and reports as status["diagnostic_ms"]
+(CVI+ops: whether CVI's slices as fitted certify; CVI: everything after the
+fit), is taken out of the time. The common preparation is timed apart, and
+so is certifying smileforge's published surface alone, from an empty proof
+cache.
 
 Before every timed fit, exact.clear_cache empties the caches of proofs
 (the certificates of each slice and of each pair of slices), so that every
@@ -18,13 +18,12 @@ stay warm from the warm-up fit: the family's exact coefficients
 (repair._system) and the basis (family.basis), about 2 ms on a new set of
 knots, the same for every arm.
 
-The arms (ARMS): smileforge (LSCW), CVI and CVI+ops.
-For the certified ones, each fit also records the time of every stage of
-the pipeline (stages.STAGES, as `{stage}_ms`, timed by the adapters and
-smileforge's trace), their counts, and other_ms, the rest of the fit (the
-adapter's selection of training rows, the fit's own residuals). Every CVI
-arm also records CVI's own clock (CLOCK: cvi_total_ms, compile_ms,
-solve_ms, rows_ms and passes, see cvi_fast). No surface is scored here.
+The arms (ARMS): smileforge (LSCW), CVI and CVI+ops. Each fit also
+records the time of every stage of the pipeline (stages.STAGES, as
+`{stage}_ms`, from smileforge's trace; for CVI the fit only), their counts,
+and other_ms, the rest (the adapter's selection of training rows, the
+fit's own residuals); the CVI arms also the time that Clarabel reports for
+its solves, a part of the fit (solve_ms). No surface is scored here.
 
 Inputs: three synthetic markets and two BTC test days, `reps` fits of each
 model; the SPX test days spx-test[::18] (seven days of 52 to 56 expiries),
@@ -93,10 +92,7 @@ def cpu_info():
   return info
 
 
-# The timed arms (a build_models spec), and the clock of the CVI arms.
-ARMS = "smileforge,CVI,CVI+ops"
-CLOCK = ("cvi_total_ms", "build_ms", "compile_ms", "solve_ms", "rows_ms")
-CLOCK += ("passes",)
+ARMS = "smileforge,CVI,CVI+ops"  # a build_models spec
 
 
 def main(out, reps=15, spx_reps=3, keys=None, tag="timing", models=None):
@@ -146,8 +142,8 @@ def main(out, reps=15, spx_reps=3, keys=None, tag="timing", models=None):
           row.update({f"{k}_ms": v for k, v in st["stages"].items()})
           row["other_ms"] = ms - sum(st["stages"].values())
           row.update({c: st[c] for c in COUNTS if c in st})
-        if m.name.startswith("CVI"):
-          row.update({c: st[c] for c in CLOCK if c in st})
+        if "solve_ms" in st:
+          row["solve_ms"] = st["solve_ms"]
         fits.append(row)
     f = warm.get("smileforge")
     if f is not None and not isinstance(f, Exception):

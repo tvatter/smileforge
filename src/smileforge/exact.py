@@ -332,7 +332,7 @@ def _exact(family):
 # Each slice's obligations 1-3 and each adjacent pair's obligation 4 are pure
 # functions of the exact rationals that the binary64 inputs denote, so their
 # proofs are cached on those inputs: re-certifying a slice or pair already
-# proven (in refine, or a surface rebuilt from the same rows) costs a lookup.
+# proven (in insert, or a surface rebuilt from the same rows) costs a lookup.
 # Float keys compare exactly; 0.0 == -0.0 denote the same rational. Only
 # proofs are cached: a failed obligation raises and is never stored.
 

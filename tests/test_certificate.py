@@ -20,7 +20,7 @@ from smileforge import (
   Violation,
   certify,
   coverage_grid,
-  fit,
+  fit_lscw,
 )
 from smileforge.exact import (
   _scan,
@@ -198,7 +198,7 @@ def test_linear_scaling_keeps_density():
   # lambda, so g >= 0 at lambda = 0 and 1 implies it on [0, 1].
   k = np.linspace(-1.5, 1.5, 3001)
   _, q, _ = synthetic("event")
-  fits = [fit(to_iv(bars())).surface, fit(q).surface]
+  fits = [fit_lscw(to_iv(bars())).surface, fit_lscw(q).surface]
   for grid, rows in (
     (FIXTURE_GRID, replay("b")),
     *((s.grid, s.parameters) for s in fits),
@@ -290,7 +290,7 @@ def test_float_matches_rational_spline():
 
 
 def test_iv_price_round_trip():
-  s = fit(to_iv(bars()), term_sd=0.15).surface
+  s = fit_lscw(to_iv(bars()), term_sd=0.15).surface
   for t in (0.5, 1.0, 2.5, 7.3, 11.0):
     k = np.linspace(-0.25, 0.25, 41)
     iv = s.iv(t, k)
@@ -323,7 +323,7 @@ def test_iv_price_round_trip():
 
 def test_times_next_to_an_expiry():
   # One ulp beyond an expiry the weight rounds to 0 or 1: price that slice.
-  s = fit(to_iv(bars()), term_sd=0.15).surface
+  s = fit_lscw(to_iv(bars()), term_sd=0.15).surface
   k = np.linspace(-0.25, 0.25, 11)
   for T in s.times[1:-1]:
     for t in (np.nextafter(T, 0), np.nextafter(T, 2 * T)):
@@ -343,16 +343,18 @@ def test_far_wings_stay_in_bounds():
 # Priors
 def test_start_and_prior_separate():
   _, q, _ = synthetic("smooth")
-  r = fit(q, term_sd=0.15)
-  both = fit(q, previous=r.surface, term_sd=0.15).surface
-  split = fit(q, start=r.surface, prior_center=r.surface, term_sd=0.15).surface
+  r = fit_lscw(q, term_sd=0.15)
+  both = fit_lscw(q, previous=r.surface, term_sd=0.15).surface
+  split = fit_lscw(
+    q, start=r.surface, prior_center=r.surface, term_sd=0.15
+  ).surface
   assert both.parameters == split.parameters
-  cold = fit(q, term_sd=0.15).surface
-  init = fit(q, start=r.surface, term_sd=0.15).surface
+  cold = fit_lscw(q, term_sd=0.15).surface
+  init = fit_lscw(q, start=r.surface, term_sd=0.15).surface
   assert init.parameters != both.parameters
   assert cold.parameters == r.surface.parameters
   with pytest.raises(ValueError, match="not both"):
-    fit(q, previous=r.surface, start=r.surface)
+    fit_lscw(q, previous=r.surface, start=r.surface)
 
 
 def test_unsmoothed_event_keeps_calendar():
@@ -362,7 +364,7 @@ def test_unsmoothed_event_keeps_calendar():
   ts[n // 2] = np.inf
   # The fit is certified; the infinite entry frees the change in shape
   # across the event gap only.
-  free, tied = (fit(q, term_sd=x, slices=0).surface for x in (ts, 0.15))
+  free, tied = (fit_lscw(q, term_sd=x, slices=0).surface for x in (ts, 0.15))
   jump = [
     abs(np.diff(np.array(s.parameters)[:, 1:], axis=0)).max(1)
     for s in (free, tied)
@@ -373,19 +375,19 @@ def test_unsmoothed_event_keeps_calendar():
   for bad in (None, 0.0, np.nan, [0.15, -1.0]):
     for rows in (q, one):
       with pytest.raises(ValueError, match="term scales"):
-        fit(rows, term_sd=bad)
+        fit_lscw(rows, term_sd=bad)
   # roughness_sd=inf turns the roughness prior off: the limit of large
   # scales, and not the default.
   _, smooth, _ = synthetic("smooth")
   off, big, rough = (
-    np.array(fit(smooth, slices=0, roughness_sd=r).surface.parameters)
+    np.array(fit_lscw(smooth, slices=0, roughness_sd=r).surface.parameters)
     for r in (np.inf, 1e12, 3.0)
   )
   np.testing.assert_allclose(off, big, rtol=0, atol=1e-12)
   assert abs(off - rough).max() > 1e-5
   for bad in (None, np.nan, 0.0, -1.0, [3.0]):
     with pytest.raises(ValueError, match="roughness scale"):
-      fit(q, roughness_sd=bad)
+      fit_lscw(q, roughness_sd=bad)
 
 
 # Cached proofs
@@ -449,7 +451,7 @@ def test_cached_failures_name_their_position():
 
 def test_cached_and_fresh_agree():
   _, q, _ = synthetic("event")
-  s = fit(q).surface  # refined by default
+  s = fit_lscw(q).surface  # with inserted slices
   p = np.array(s.parameters)
   tiny = p.copy()
   tiny[::7, 3] += 1e-300  # huge per-row denominators
@@ -475,8 +477,8 @@ def bisect_w(s, t, k):
 def test_iv_between_expiries_matches_bisection():
   _, q, _ = synthetic("event")
   for s in (
-    fit(to_iv(bars()), term_sd=0.15, slices=0).surface,
-    fit(q, term_sd=0.15).surface,
+    fit_lscw(to_iv(bars()), term_sd=0.15, slices=0).surface,
+    fit_lscw(q, term_sd=0.15).surface,
   ):
     for i in range(len(s.times) - 1):
       a = s.parameters[i][0]

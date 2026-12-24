@@ -113,24 +113,21 @@ def fitted(prep, model):
   """A model of MODELS as fitted: its Fitted and, unless the fit failed,
   its slices as smileforge rows [a, theta...] of a family, with CVI's
   number of strikes per discretized constraint (None for LSCW)."""
-  from smileforge import Clamped
-
   from .models import Smileforge, build_models
   from .stages import drafts
 
   if model == "LSCW-fit":
-    f = Smileforge().fit(prep)
-    raw, _ = drafts(f)["fit"]  # a Draft: evaluated, never a Surface
-    return raw, f.status["surface"].family, f.status["trace"]["fitted"], None
-  (m,) = build_models(model)
-  knots, sl, weights, st = m.calibrate(prep)
-  f = m.fitted(knots, sl, weights, st)
+    m, strikes = Smileforge(), None
+  else:
+    (m,) = build_models(model)
+    strikes = m.options["strikes"]
+  f = m.fit(prep)
   if not f.ok:
-    return f, None, None, m.points
-  sig = np.array([s.sigma_star for s in sl])
-  a = sig * np.sqrt([s.T for s in sl])
-  th = np.array([weights[s.T] / s.sigma_star**2 for s in sl])
-  return f, Clamped(knots), np.c_[a, th], m.points
+    return f, None, None, strikes
+  trace = f.status["trace"]
+  if model == "LSCW-fit":
+    f, _ = drafts(f)["fit"]  # a Draft: evaluated, never a Surface
+  return f, trace["family"], trace["fitted"], strikes
 
 
 def variance(fam, rows):
@@ -155,9 +152,7 @@ def surface(key, model="CVI"):
   mk = load(key)
   prep = prepare(mk, np.ones(len(mk.groups), bool))
   f, fam, rows, points = fitted(prep, model)
-  st = f.status
-  r = dict(key=key, ok=bool(f.ok), converged=st.get("converged"))
-  r["iterations"] = st.get("iterations")
+  r: dict[str, Any] = dict(key=key, ok=bool(f.ok))
   if not f.ok:
     return r
   w, a, p = variance(fam, rows), np.asarray(rows)[:, 0], f.pillars
@@ -395,7 +390,7 @@ def diagnose(dataset, workers=6, limit=None, model="CVI"):
   with ProcessPoolExecutor(workers) as ex:
     for r in ex.map(_surface, jobs):
       out.append(r)
-      print(r["key"], r.get("flagged"), r["iterations"], flush=True)
+      print(r["key"], r.get("flagged"), flush=True)
   dest.write_text(json.dumps(out, default=float))
   return dest
 

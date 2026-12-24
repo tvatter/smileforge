@@ -1,28 +1,18 @@
-"""Robust direct fit in normalized smile parameters, with exact final checks."""
+"""LSCW: a robust direct fit in normalized smile parameters, with exact final
+checks; and `fit`, the entry point to either model."""
 
 import time
-from dataclasses import dataclass
 
 import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 
-from .exact import Rejected, validate_grid
+from .build import _build, _central, _result
+from .cvi import fit_cvi
+from .exact import validate_grid
 from .family import Natural, basis, family_of
-from .refine import Refined, _count, _lap, refine
-from .repair import repair
+from .insert import _count, _lap
+from .repair import _checked, repair
 from .surface import Surface
-
-
-@dataclass(frozen=True)
-class Result:
-  surface: Surface  # published: refined between expiries unless slices=0
-  steps: int
-  repairs: int
-  iv_rmse: float
-  within_error: float
-  max_error_units: float
-  fitted: Surface  # the fitted expiries only (surface itself if slices=0)
-  refinement: Refined | None  # None if slices=0
 
 
 def _decode(x):
@@ -31,26 +21,13 @@ def _decode(x):
   return out
 
 
-def _proposal(grid, x, metric):
-  try:
-    y, it = repair(grid, x, metric)
-  except (
-    ValueError,
-    RuntimeError,
-    np.linalg.LinAlgError,
-    FloatingPointError,
-  ) as exc:
-    raise Rejected("Could not solve the local projection") from exc
-  return _decode(y), it
-
-
 def _grid(grid):
   """The knots of a natural-spline family or of a bare grid (which means
-  that family). fit and project only know LSCW's natural spline."""
+  that family). fit_lscw and project only know LSCW's natural spline."""
   family = family_of(grid)
   if not isinstance(family, Natural):
     raise ValueError(
-      "fit and project support natural-spline grids only, not "
+      "fit_lscw and project support natural-spline grids only, not "
       + type(family).__name__
     )
   return family.knots
@@ -63,44 +40,15 @@ def project(times, parameters, grid, scale=None):
   Returns (verified Surface, number of correction steps). No optimality claim.
   """
   grid = _grid(grid)
-  x = np.array(parameters, dtype=float, copy=True)
-  if (
-    x.ndim != 2
-    or not len(x)
-    or x.shape[1] != len(grid)
-    or (x[:, 0] <= 0).any()
-    or not np.isfinite(x).all()
-  ):
-    raise ValueError("Expected finite parameters with positive levels")
-  x[:, 0] = np.log(x[:, 0])
+  rows = _checked(Natural(grid), parameters)
   sd = np.broadcast_to(
-    [0.01] + [0.1] * (len(grid) - 1) if scale is None else scale, x.shape
+    [0.01] + [0.1] * (len(grid) - 1) if scale is None else scale, rows.shape
   )
   if np.any(sd <= 0) or not np.isfinite(sd).all():
     raise ValueError("Invalid projection scale")
-  metric = np.eye(x.shape[1])[None, :, :] / sd[:, :, None] ** 2
-  out, it = _proposal(grid, x, metric)
+  metric = np.eye(rows.shape[1])[None, :, :] / sd[:, :, None] ** 2
+  out, it = repair(grid, rows, metric)
   return Surface(times, out, grid), it
-
-
-def _central(t, k, w):
-  """Central total variance, the ATM a^2, of each expiry.
-
-  t, k and w are the quotes' times, log-moneyness and total variances,
-  sorted by (t, k); the result follows np.unique(t). The variance at k = 0
-  is interpolated from each expiry's quotes. An expiry quoted on one side
-  of the forward only says little about its central variance: its rate
-  w/T is interpolated in time from the expiries quoted on both sides, flat
-  beyond them. With no such expiry, the nearest quote's variance is kept.
-  Both fit's start and coverage_grid use it."""
-  times, split = np.unique(t, return_index=True)
-  ends = list(zip(split, np.r_[split[1:], len(t)]))
-  central = np.array([np.interp(0.0, k[a:b], w[a:b]) for a, b in ends])
-  both = np.array([k[a] <= 0 <= k[b - 1] for a, b in ends])
-  if both.any():
-    rate = np.interp(times, times[both], central[both] / times[both])
-    central = np.where(both, central, times * rate)
-  return central
 
 
 RUNGS = (2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0)
@@ -206,7 +154,7 @@ def _term_step(x, h, g, weight):
 def _matched(source, grid, times):
   """Parameters of a Surface or (terms, knots) array, as [log(level), shape].
 
-  A Surface may hold more slices than the expiries, as a refined one does;
+  A Surface may hold more slices than the expiries, as a published one does;
   its rows at the expiries are used."""
   if isinstance(source, Surface):
     times = tuple(map(float, times))
@@ -227,7 +175,7 @@ def _matched(source, grid, times):
   return x
 
 
-def fit(
+def fit_lscw(
   quotes,
   grid=None,
   previous=None,
@@ -244,7 +192,7 @@ def fit(
   """Fit rows [time in years, log(K/F), Black IV, one-sigma IV error].
 
   All vols are absolute decimals. grid, a knot grid or a Natural family
-  (fit only fits LSCW's natural spline), defaults to the grid of a previous,
+  (fit_lscw only fits natural splines), defaults to the grid of a previous,
   start or prior_center Surface, so that a sequence of fits keeps one grid,
   and otherwise to coverage_grid(quotes). The optional previous surface,
   with identical expiries and grid, supplies the initial parameters and
@@ -267,15 +215,15 @@ def fit(
   and an entry of +inf allows an event discontinuity in that gap.
 
   slices certified slices are inserted between adjacent expiries by
-  `refine` (0 keeps the plain blend between fitted expiries); a warm start
-  from a refined surface uses its rows at the expiries.
+  `insert` (0 keeps the plain blend between fitted expiries); a warm start
+  from a surface with inserted slices uses its rows at the expiries.
   The returned surface is always certified. A poor fit to quotes is possible.
 
   trace, a dict, records for benchmarks the wall time (ms) of each stage:
   fit_ms (from the call to the fitted parameters), repair_ms and
-  certify_ms (the certificate of the fitted slices), then refine's; the
-  expiries (times) and the parameter rows [a, beta] after the fit (fitted)
-  and after the repair (repaired). It changes no result.
+  certify_ms (the certificate of the fitted slices), then insert's; the
+  family, the expiries (times) and the parameter rows [a, beta] after the
+  fit (fitted) and after the repair (repaired). It changes no result.
   """
   t0 = time.perf_counter()
   rows = np.asarray(quotes, float)
@@ -300,7 +248,7 @@ def fit(
   given = [s for s in (previous, start, prior_center) if isinstance(s, Surface)]
   if any(not isinstance(s.family, Natural) for s in given):
     raise ValueError(
-      "A warm start needs a natural-spline surface: fit only fits Natural"
+      "A warm start needs a natural-spline surface: fit_lscw only fits Natural"
     )
   if grid is None:
     grid = given[0].family.knots if given else coverage_grid(rows)
@@ -358,27 +306,21 @@ def fit(
       x -= step / damp[:, None]
       if abs(step).max() < 2e-7:
         break
-    t0 = _lap(trace, "fit_ms", t0)
-    # Hold the local curvature from the last iteration fixed during repair.
-    out, repairs = _proposal(grid, x, h)
-    t0 = _lap(trace, "repair_ms", t0)
-    if trace is not None:
-      trace.update(times=times, fitted=_decode(x), repaired=out)
-      t0 = time.perf_counter()
-    surface = Surface(times, out, grid)
-    _lap(trace, "certify_ms", t0)
-    a = out[idx, 0]
-    H = basis(grid).at(k / a)[0]
-    f = 1 + np.einsum("ij,ij->i", H, out[idx, 1:])
-    residual = a * np.sqrt(f / t) - iv
-  refined = refine(surface, slices, trace=trace) if slices else None
-  return Result(
-    refined.surface if refined else surface,
-    iteration,
-    repairs,
-    float(np.mean(residual**2) ** 0.5),
-    float(np.mean(abs(residual) <= e)),
-    float(np.max(abs(residual) / e)),
-    surface,
-    refined,
-  )
+    fitted = _decode(x)
+    _lap(trace, "fit_ms", t0)
+  # Hold the local curvature from the last iteration fixed during repair.
+  # It couples the expiries (term smoothing), as a banded factor.
+  built = _build(times, fitted, x, Natural(grid), h, False, slices, trace)
+  return _result(built, iteration, idx, t, k, iv, e)
+
+
+MODELS = {"lscw": fit_lscw, "cvi": fit_cvi}
+
+
+def fit(quotes, model="lscw", **options):
+  """Fit quotes with a model, "lscw" or "cvi", and return the Result of its
+  function, fit_lscw or fit_cvi, which documents the options. Both take rows
+  [T, k, IV, IV error], and "cvi" also [T, k, mid IV, bid IV, ask IV]."""
+  if model not in MODELS:
+    raise ValueError(f"Expected a model among {sorted(MODELS)}, not {model!r}")
+  return MODELS[model](quotes, **options)
