@@ -23,6 +23,11 @@ slices as fitted. Scoring comes after the fit, outside every timer: the
 intermediate surfaces are not certified, so they are evaluated by Draft,
 which uses the code of smileforge.Surface without its certificate, and
 are never published. CVI, as fitted, records its fit only.
+
+One more surface is scored next to the stages, as a baseline for the inserted
+slices (linear): the slices at the expiries, repaired if need be, joined by
+total variance linear in time at fixed K/F, which the certificate does not
+cover.
 """
 
 import numpy as np
@@ -44,8 +49,9 @@ STAGES = (
 )
 COUNTS = ("gaps", "spacing", "failing", "rescued", "blend")
 # Surfaces scored: as fitted, as repaired (both joined by the plain blend),
-# with the inserted slices as built, and as published.
-SCORED = ("fit", "repair", "insert", "final")
+# the same joined by linear total variance, with the inserted slices as built,
+# and as published.
+SCORED = ("fit", "repair", "linear", "insert", "final")
 
 
 def record(status, trace):
@@ -89,6 +95,23 @@ class Draft:
     return Surface.iv(self, t, k)  # ty: ignore[invalid-argument-type]
 
 
+class Linear(Draft):
+  """A Draft with total variance linear in time at fixed K/F between its
+  slices, instead of the blend. Free of calendar arbitrage if the slices are
+  in order, but not of butterfly arbitrage in general."""
+
+  __slots__ = ()
+
+  def iv(self, t, k):
+    T = self.times
+    i = int(np.searchsorted(T, t))
+    if i in (0, len(T)) or t == T[i]:
+      return super().iv(t, k)
+    k = np.asarray(k, float)
+    u = (t - T[i - 1]) / (T[i] - T[i - 1])
+    return np.sqrt(((1 - u) * self._at(i - 1, k) + u * self._at(i, k)) / t)
+
+
 def _fitted(name, p, at, between):
   """A Fitted with smiles at the expiries p from `at` and, strictly
   between them, from `between` (anything with iv(T, k))."""
@@ -105,7 +128,8 @@ def _fitted(name, p, at, between):
 
 def drafts(fitted):
   """{stage: (Fitted, certifies)} for the SCORED stages of a successful
-  fit of a certified arm, from its trace; {} for any other fit."""
+  fit of a certified arm, from its trace; {} for any other fit. Nothing
+  certifies the surface linear between its slices: None there."""
   st = fitted.status
   tr = st.get("trace")
   if not fitted.ok or tr is None or "repaired" not in tr:
@@ -118,6 +142,10 @@ def drafts(fitted):
   out = dict(
     fit=(_fitted(fitted.model, p, raw, raw), tr["fitted_check"] == ""),
     repair=(_fitted(fitted.model, p, rep, rep), True),
+    linear=(
+      _fitted(fitted.model, p, rep, Linear(p, tr["repaired"], fam)),
+      None,
+    ),
   )
   if "inserted" in tr:
     ins = Draft(*tr["inserted"], fam)

@@ -392,7 +392,7 @@ def stage_accuracy(ts, f):
   """Per model and stage (stages.SCORED): accuracy by design and by
   maturity class on the held-out quotes, as accuracy and by_maturity, and
   the successful fits whose surface at that stage certifies (certified, of
-  fits)."""
+  fits; empty for linear, which has no certificate)."""
   from .stages import SCORED
 
   out = []
@@ -406,7 +406,7 @@ def stage_accuracy(ts, f):
     for m in a.index:
       g = ok[ok.model == m]
       a.loc[m, "fits"] = len(g)
-      if col in g:
+      if col in g and g[col].notna().any():
         a.loc[m, "certified"] = int(g[col].eq(True).sum())
     out.append(a.assign(stage=stage))
   t = pd.concat(out).rename_axis("model").reset_index()
@@ -604,7 +604,8 @@ def main(results, datasets=None, dest=None):
       sa.to_csv(dest / f"{ds}_stage_accuracy.csv")
       md += [
         "### Accuracy after each stage (fit, repair: fitted slices and "
-        "the plain blend; insert: inserted slices as built; final: as "
+        "the plain blend; linear: repaired slices and total variance linear "
+        "in time, not certified; insert: inserted slices as built; final: as "
         "published), and the fits whose surface certifies there\n",
         fmt(sa),
         "\n",

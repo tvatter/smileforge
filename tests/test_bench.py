@@ -530,8 +530,9 @@ def test_stages_are_timed_and_scored_for_every_certified_arm():
       assert set(st["stages"]) == set(STAGES)
       assert st["stages"]["fit"] > 0
       assert "trace" not in st
-      for stage in SCORED:
+      for stage in set(SCORED) - {"linear"}:
         assert r[f"certifies_{stage}"] in (True, False)
+      assert r.certifies_linear is None
       assert r.certifies_repair
       assert r.certifies_final
       assert r.certifies_insert == (st["failing"] == 0)
@@ -569,7 +570,7 @@ def test_stage_drafts_change_where_the_pipeline_changed_something():
   assert st["insert_rejected"] == 0
   d = drafts(f)
   assert {s: ok for s, (_, ok) in d.items()} == dict(
-    fit=False, repair=True, insert=False, final=True
+    fit=False, repair=True, linear=None, insert=False, final=True
   )
   p, k = f.pillars, np.linspace(-1.5, 1.5, 61)
 
@@ -580,12 +581,18 @@ def test_stage_drafts_change_where_the_pipeline_changed_something():
   assert moved.all()
   for j, T in enumerate(p):
     # At the expiries: the slices as fitted, else the repaired ones.
-    for stage in ("repair", "insert"):
+    for stage in ("repair", "linear", "insert"):
       assert np.array_equal(iv(stage, T), iv("final", T))
     assert np.array_equal(iv("fit", T), iv("final", T)) == (not moved[j])
   failed = {1, 4, 6, 8, 9}
   for i in range(len(p) - 1):
-    T = 0.5 * (p[i] + p[i + 1])
+    # The baseline: total variance linear in time between the two slices.
+    for u in (0.25, 0.5):
+      T = p[i] + u * (p[i + 1] - p[i])
+      w = [p[j] * iv("final", p[j]) ** 2 for j in (i, i + 1)]
+      np.testing.assert_allclose(
+        T * iv("linear", T) ** 2, (1 - u) * w[0] + u * w[1], rtol=1e-12
+      )
     # Between them: the plain blend before the insertion, the inserted
     # slices as built, then as repaired where their gap failed.
     assert not np.array_equal(iv("fit", T), iv("repair", T))
@@ -713,8 +720,10 @@ def test_report_tables(tmp_path):
     tmp_path / "report" / "synthetic_stage_accuracy.csv", index_col=[0, 1]
   )
   assert list(sa.index) == [
-    ("smileforge", s) for s in ("fit", "repair", "insert", "final")
+    ("smileforge", s) for s in ("fit", "repair", "linear", "insert", "final")
   ]
+  # Nothing certifies the baseline; the published surface always is.
+  assert list(sa.certified.isna()) == [s == "linear" for _, s in sa.index]
   st = pd.read_csv(tmp_path / "report" / "stage_time.csv")
   assert set(st.source) == {"run", "single core"}
   acc = pd.read_csv(tmp_path / "report" / "synthetic_accuracy.csv", index_col=0)
