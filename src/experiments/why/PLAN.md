@@ -92,3 +92,15 @@ distance outside the spread, as fitted, repaired and published.
    trials).
 
 Any arm added later is marked as such in the summary.
+
+## Deviations
+
+- Added after the first results on BTC and synthetic markets: the arms of
+  `added()` (one weak prior at a time on the plain splines), and the scales
+  0.3 and 0.2 of the roughness and of the coupling in `HELD_OUT`.
+- The first runs started the B-spline arms from a center that was not flat
+  (`fit`), and cut repairs by time before their ten steps on SPX. Both were
+  fixed and everything was run again; only the second run is reported.
+- On SPX, every arm but the main ones runs on every eighth day (16 days), not
+  every fourth, for time, and the 60-step repairs are kept to the fits of
+  `SLOW`.

@@ -6,6 +6,7 @@ its repairs, and writes one JSON line per arm and repair, and the slices as
 fitted and as repaired. --held-out scores HELD_OUT on the splits instead."""
 
 import argparse
+import contextlib
 import json
 import os
 import pickle
@@ -172,6 +173,7 @@ def main(argv=None):
   ap.add_argument("--arms", default="all")
   ap.add_argument("--only", help="comma list of arm names")
   ap.add_argument("--held-out", action="store_true")
+  ap.add_argument("--resume", action="store_true")
   a = ap.parse_args(argv)
   out = Path(a.out)
   out.mkdir(parents=True, exist_ok=True)
@@ -190,12 +192,26 @@ def main(argv=None):
     ids = [i for i, (s, _) in enumerate(pool) if not only or name_of(s) in only]
     jobs = [(k, i, a.arms) for k in ks for i in ids]
     call, stem = job, f"{a.arms}-{a.set}"
+  path, done_before = out / f"{stem}.jsonl", ""
+  if a.resume and path.exists() and not a.held_out:
+    # Keep the complete arms of an interrupted run.
+    pool = arms(a.arms)
+    want = {(j[0], name_of(pool[j[1]][0])): len(pool[j[1]][1]) for j in jobs}
+    seen: dict = {}
+    for line in path.read_text().splitlines():
+      with contextlib.suppress(ValueError):
+        r = json.loads(line)
+        seen.setdefault((r["key"], r["arm"]), []).append(line)
+    full = {q for q, v in seen.items() if len(v) == want.get(q)}
+    done_before = "".join(l + "\n" for q in full for l in seen[q])
+    jobs = [j for j in jobs if (j[0], name_of(pool[j[1]][0])) not in full]
   print(f"{len(ks)} snapshots, {len(jobs)} jobs", flush=True)
   t0, kept, done = time.time(), {}, 0
   with (
-    open(out / f"{stem}.jsonl", "w") as fh,
+    open(path, "w") as fh,
     ProcessPoolExecutor(a.workers) as ex,
   ):
+    fh.write(done_before)
     for q in as_completed([ex.submit(call, j) for j in jobs]):
       res = q.result()
       recs = res
@@ -206,7 +222,7 @@ def main(argv=None):
       for r in recs:
         fh.write(json.dumps(r, default=small) + "\n")
       done += 1
-      if done % 200 == 0:
+      if done % 50 == 0:
         fh.flush()
         print(f"{done}/{len(jobs)} {time.time() - t0:.0f}s", flush=True)
   if kept:
