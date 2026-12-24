@@ -201,7 +201,8 @@ def _worker(args):
 
   try:
     market = load(key)
-    t, f, s = run_snapshot(market, build_models(model_spec), key)
+    models = model_spec() if callable(model_spec) else build_models(model_spec)
+    t, f, s = run_snapshot(market, models, key)
     stem = Path(out) / key.replace("/", "_")
     t.to_parquet(f"{stem}.targets.parquet", index=False)
     if len(s):

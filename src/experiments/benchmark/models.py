@@ -157,16 +157,18 @@ class CVI:
 
   family, guarantee, time_interp = "CVI", "finite grid", "bench"
 
-  def __init__(self, name="CVI", strikes=20, passes=2):
-    self.name, self.options = name, dict(strikes=strikes, passes=passes)
+  def __init__(self, name="CVI", strikes=20, **options):
+    self.name, self.options = name, dict(options, strikes=strikes)
+
+  def quotes(self, prep):
+    return _train(prep)[["T", "k", "mid_iv", "iv_bid", "iv_ask"]].to_numpy()
 
   def run(self, prep, slices):
     """fit_cvi's Result, or None and the check that rejected the fit, with
     its trace."""
-    quotes = _train(prep)[["T", "k", "mid_iv", "iv_bid", "iv_ask"]]
     trace = {}
     try:
-      r = fit_cvi(quotes, **self.options, slices=slices, trace=trace)
+      r = fit_cvi(self.quotes(prep), **self.options, slices=slices, trace=trace)
       return r, None, trace
     except Rejected as e:
       return None, e.check, trace
