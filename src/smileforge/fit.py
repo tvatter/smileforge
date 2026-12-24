@@ -192,7 +192,7 @@ def fit_lscw(
   """Fit rows [time in years, log(K/F), Black IV, one-sigma IV error].
 
   All vols are absolute decimals. grid, a knot grid or a Natural family
-  (fit only fits LSCW's natural spline), defaults to the grid of a previous,
+  (fit_lscw only fits natural splines), defaults to the grid of a previous,
   start or prior_center Surface, so that a sequence of fits keeps one grid,
   and otherwise to coverage_grid(quotes). The optional previous surface,
   with identical expiries and grid, supplies the initial parameters and
@@ -318,9 +318,9 @@ MODELS = {"lscw": fit_lscw, "cvi": fit_cvi}
 
 
 def fit(quotes, model="lscw", **options):
-  """Fit quotes [T, k, IV, IV error] with a model, "lscw" or "cvi", and
-  return the Result of its function, fit_lscw or fit_cvi, which documents
-  the options."""
+  """Fit quotes with a model, "lscw" or "cvi", and return the Result of its
+  function, fit_lscw or fit_cvi, which documents the options. Both take rows
+  [T, k, IV, IV error], and "cvi" also [T, k, mid IV, bid IV, ask IV]."""
   if model not in MODELS:
     raise ValueError(f"Expected a model among {sorted(MODELS)}, not {model!r}")
   return MODELS[model](quotes, **options)

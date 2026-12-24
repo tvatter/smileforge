@@ -32,6 +32,13 @@ points evenly spaced on the knot range:
 
 The last two are not convex: the first pass leaves them out, and each later
 pass linearizes them at the solution of the one before.
+
+The paper can also penalize the quotes with both sides, above their ask and
+below their bid. This is the faster variant of its numerical results, which
+penalizes the quotes with one side only: N' and the sum of the vegas are over
+those. The optimum is not unique where an expiry has no quotes: only the
+total variation and the constraints hold f there, and several shapes can
+reach the same objective. The fit is the one that the solver stops at.
 """
 
 import time
