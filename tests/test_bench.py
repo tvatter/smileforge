@@ -641,6 +641,9 @@ def test_stage_times_groups_are_medians_of_per_fit_sums():
   x = pd.DataFrame({f"{s}_ms": rng.exponential(size=7) for s in STAGES}).assign(
     model=["a"] * 4 + ["b"] * 3
   )
+  # Two fits certify as fitted, and no gap of b fails.
+  x.loc[[0, 5], ["repair_ms", "certify_repaired_ms"]] = 0.0
+  x.loc[x.model == "b", "gap_repair_ms"] = 0.0
   x["ms"] = x.filter(like="_ms").sum(axis=1) + 1.0
   x["other_ms"] = 1.0
   out = report.stage_times(x, "model")
@@ -650,7 +653,9 @@ def test_stage_times_groups_are_medians_of_per_fit_sums():
       assert out.loc[m, k] == want
     # Not the sum of the medians, which the stage columns give.
     assert out.loc[m, "total"] == g.ms.median()
-    assert out.loc[m, "repair"] == g.repair_ms.median()
+    # A stage is timed over the fits that reach it.
+    assert out.loc[m, "repair"] == g.repair_ms[g.repair_ms > 0].median()
+  assert out.loc["b", "gap_repair"] == 0
   assert list(out.columns[-4:]) == ["checks", "other", "total", "fits"]
 
 

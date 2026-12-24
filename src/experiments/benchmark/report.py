@@ -433,9 +433,10 @@ GROUPS = {
 
 
 def stage_times(fits, by):
-  """Median ms of every stage (stages.STAGES), of the GROUPS of stages (the
-  median of the per-fit sum), of the rest and of the total per `by` groups
-  of timed fits, with the counts of gaps summed."""
+  """Median ms of every stage (stages.STAGES) over the fits that reach it (0
+  if none does), and over all fits of the GROUPS of stages (the median of
+  the per-fit sum), of the rest and of the total, per `by` groups of timed
+  fits, with the counts of gaps summed."""
   from .stages import COUNTS, STAGES
 
   cols = [f"{s}_ms" for s in STAGES if f"{s}_ms" in fits]
@@ -445,8 +446,10 @@ def stage_times(fits, by):
   sums = [k for k, v in GROUPS.items() if all(f"{s}_ms" in fits for s in v)]
   for k in sums:
     x[f"{k}_ms"] = x[[f"{s}_ms" for s in GROUPS[k]]].sum(axis=1)
+  x[cols] = x[cols].where(x[cols] > 0)
   g = x.groupby(by)
   out = g[[*cols, *(f"{k}_ms" for k in sums), "other_ms", "ms"]].median()
+  out[cols] = out[cols].fillna(0)
   names = [c.removesuffix("_ms") for c in cols]
   out.columns = [*names, *sums, "other", "total"]
   for c in COUNTS:
@@ -612,8 +615,8 @@ def main(results, datasets=None, dest=None):
         rt.assign(set=ds, source="run").set_index("set", append=True)
       )
       md += [
-        "### Time of each stage (ms, median over the run's fits, under "
-        "its parallel load)\n",
+        "### Time of each stage (ms, median over the run's fits that reach "
+        "it, under its parallel load)\n",
         fmt(rt),
         "\n",
       ]
@@ -628,9 +631,9 @@ def main(results, datasets=None, dest=None):
       "## Time (ms, median over every timed fit, one core)\n",
       f"CPU: {cpu.get('cpu')}; Python {cpu.get('python')}, NumPy "
       f"{cpu.get('numpy')}, SciPy {cpu.get('scipy')}. Stages of the "
-      "certified arms (stages.STAGES) and the rest of the fit (other), "
-      "each a median, so they need not add up to the total; counts of "
-      "gaps summed over the fits\n",
+      "certified arms (stages.STAGES), over the fits that reach them, and "
+      "the rest of the fit (other), each a median, so they need not add up "
+      "to the total; counts of gaps summed over the fits\n",
       fmt(tab),
       "\n### Ratio to smileforge\n",
       fmt(ratio),
