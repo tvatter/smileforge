@@ -1010,6 +1010,52 @@ def test_rules_run_and_report(tmp_path):
     g[g.fit == "lscw"].ok.all() and (g[g.fit == "lscw"].g > -1e-9).all()
   )
   assert (tmp_path / "rules-report" / "RULES.md").exists()
+  assert not (tmp_path / "rules-report" / "claims_year.csv").exists()
+  # A run over two calendar years is also judged year by year.
+  two = tmp_path / "rules-two"
+  two.mkdir()
+  for name in ("errors", "gaps", "fits"):
+    d = pd.read_parquet(tmp_path / "rules-synthetic" / f"{name}.parquet")
+    d.loc[d.snapshot == keys[0], "day"] = "20240105"
+    d.to_parquet(two / f"{name}.parquet")
+  rules_report.main(tmp_path, ["two"], tmp_path / "two-report")
+  y = pd.read_csv(tmp_path / "two-report" / "claims_year.csv")
+  assert list(y.claim) == ["a", "b", "c"] * 2
+  assert y.year.nunique() == 2
+  assert (y.days.dropna() == 1).all()
+  both = pd.read_csv(tmp_path / "two-report" / "claims.csv")
+  assert y.rays[y.claim == "b"].mean() == pytest.approx(both.rays[1])
+
+
+def test_index_closes_before_2024(monkeypatch):
+  from datetime import date
+
+  from experiments.collect import theta_spx
+
+  asked = []
+
+  def read_csv(url, na_values):
+    asked.append(url.split("?")[1])
+    days = ["2023-07-03", "2023-07-04", "2023-12-29"]
+    return pd.DataFrame(dict(day=days, SP500=[4455.59, np.nan, 4769.83]))
+
+  def client(method, symbol, start_date, end_date):
+    asked.append((method, symbol, start_date, end_date))
+    at = pd.Timestamp("2024-01-02 17:15", tz="America/New_York")
+    last = at.replace(hour=16, minute=3)
+    return pd.DataFrame(dict(created=[at], last_trade=[last], close=[4742.83]))
+
+  monkeypatch.setattr(theta_spx.pd, "read_csv", read_csv)
+  got = theta_spx.index_closes(client, date(2023, 7, 3), date(2024, 1, 2))
+  assert asked == [
+    "id=SP500&cosd=2023-07-03&coed=2023-12-31",
+    ("index_history_eod", "SPX", date(2024, 1, 1), date(2024, 1, 2)),
+  ]
+  assert {d: (t.hour, x) for d, (t, x) in got.items()} == {
+    date(2023, 7, 3): (13, 4455.59),  # an early close; the 4th is a holiday
+    date(2023, 12, 29): (16, 4769.83),
+    date(2024, 1, 2): (16, 4742.83),
+  }
 
 
 def test_root_ends_the_cycles_of_newton():

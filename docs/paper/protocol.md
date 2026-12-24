@@ -166,4 +166,4 @@ We report the differences between rules in volatility points, and as a share of 
 
 ## Deviations
 
-None so far.
+1. **Index closes of 2023.** Decided on 24 December 2026, before the option quotes were requested (the access test above apart). ThetaData's free plan has option chains from June 2023 but the index from January 2024 only. The closes of June to December 2023 come from FRED's series SP500 instead, with 3 July and 24 November 2023 as early closes. The two sources agree to the cent on all 502 trading days of 2024 and 2025. The close decides only which side of a strike is read, put or call, and which strikes near the money give the forward. As a check, the claims are also reported for 2023 and 2024 apart.

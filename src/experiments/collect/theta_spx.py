@@ -13,6 +13,10 @@ days, detected from the time of the last index print), and the spot is the
 SPX closing level from ThetaData's index end-of-day report. quote_utc is the
 end of the option session.
 
+The free tier has option chains from June 2023 but the index from January 2024
+only. The closing levels before that come from FRED's series SP500, which
+equals ThetaData's on every trading day of 2024 and 2025.
+
 Requests are serial (the free tier allows one at a time), spaced by --pause
 seconds, and retried with backoff when the server is busy. Each request covers
 one root and at most one calendar month. Days whose snapshot already exists
@@ -47,6 +51,11 @@ TICKS = (0.05, 0.10, 3.0)
 # Last index prints come a few minutes after the close (16:03 on a normal
 # day); an early-close day ends at 13:00.
 EARLY_CLOSE_BEFORE = 15
+# ThetaData's free index history starts here. Before: FRED, and the published
+# early closes since June 2023.
+INDEX_FROM = date(2024, 1, 1)
+FRED = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=SP500"
+EARLY_BEFORE = {date(2023, 7, 3), date(2023, 11, 24)}
 OPTION_SESSION_LAG = timedelta(minutes=15)
 # gRPC status names worth retrying: overload, queue full, transient failures.
 RETRY = {"RESOURCE_EXHAUSTED", "UNAVAILABLE", "DEADLINE_EXCEEDED", "INTERNAL"}
@@ -93,10 +102,25 @@ def ny_time(day, hour, minute=0):
   )
 
 
+def fred_closes(start, end):
+  """index_closes for the days before INDEX_FROM, from FRED."""
+  df = pd.read_csv(f"{FRED}&cosd={start}&coed={end}", na_values=".").dropna()
+  days = pd.to_datetime(df.iloc[:, 0]).dt.date
+  return {
+    d: (ny_time(d, 13 if d in EARLY_BEFORE else 16), float(x))
+    for d, x in zip(days, df.iloc[:, 1])
+  }
+
+
 def index_closes(client, start, end):
   """Trading days in [start, end] with the SPX close and the close time."""
-  df = client("index_history_eod", symbol="SPX", start_date=start, end_date=end)
   out = {}
+  if start < INDEX_FROM:
+    out = fred_closes(start, min(end, INDEX_FROM - timedelta(days=1)))
+    start = INDEX_FROM
+  if start > end:
+    return out
+  df = client("index_history_eod", symbol="SPX", start_date=start, end_date=end)
   for r in df.itertuples(index=False):
     day = pd.Timestamp(r.created).tz_convert(NY).date()
     last = pd.Timestamp(r.last_trade).tz_convert(NY)

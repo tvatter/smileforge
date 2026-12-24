@@ -260,6 +260,17 @@ def main(results, datasets, dest=None):
 
   tab = each(lambda ds, x, g, f: claims(x, g)).reset_index("data")
   put("Primary claims", tab.reset_index(drop=True), "claims", False)
+  years = [
+    claims(x[x.day.str[:4] == y], g[g.day.str[:4] == y])
+    .assign(data=ds, year=y)
+    .set_index(["data", "year"])
+    for ds, (x, g, _) in data.items()
+    if x.day.str[:4].nunique() > 1
+    for y in sorted(x.day.str[:4].unique())
+  ]
+  if years:
+    tab = pd.concat(years).reset_index()
+    put("The claims year by year (secondary)", tab, "claims_year", False)
   for fit in ("lscw", "cvi"):
     tab = each(lambda ds, x, g, f, fit=fit: table(main_rows(x, fit)))
     put(f"Error at held-out expiries, {fit}", tab, f"accuracy_{fit}")
