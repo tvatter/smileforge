@@ -104,6 +104,21 @@ class R:
       out = out + self.diff(s) * rate
     return out
 
+  def at(self, **values: int | Fraction) -> R:
+    """The function with rational numbers in place of some variables."""
+
+    def put(a: dict) -> dict:
+      c: dict = {}
+      for m, x in a.items():
+        e = dict(m)
+        for s, z in values.items():
+          x = x * Fraction(z) ** e.pop(s, 0)
+        t = tuple(sorted(e.items()))
+        c[t] = c.get(t, 0) + x
+      return {m: x for m, x in c.items() if x}
+
+    return R(put(self.num), put(self.den))
+
 
 def var(names: str) -> list[R]:
   """One variable for each word of `names`."""
