@@ -72,6 +72,10 @@ CLOSED_KNOWN = pd.Timestamp("2024-12-31")
 # A trading day is a night and a session; its night counts for this much.
 NIGHT = 0.6
 TRADING_DAYS = 252
+# The coins trade around the clock but move less at weekends: a Saturday or a
+# Sunday, UTC, counts for this much of a weekday.
+COINS = ("BTC", "ETH")
+WEEKEND = 0.4
 
 
 @dataclass
@@ -175,6 +179,21 @@ def trading_time(market):
   )
   morning = (expiry.dt.hour < 12).to_numpy()
   return (days - (1 - NIGHT) * morning) / TRADING_DAYS
+
+
+def weekends(t):
+  """Days of weekend, UTC, from Monday, 5 January 1970 to the times t."""
+  d = (t - pd.Timestamp("1970-01-05", tz="UTC")) / pd.Timedelta(days=1)
+  return 2 * (d // 7) + np.maximum(d % 7 - 5, 0)
+
+
+def weekend_time(market):
+  """Time to each expiry of a coin, in years, on a clock that runs at the
+  speed WEEKEND at weekends. A whole week counts as much as on the calendar."""
+  t = market.expiries.expiry_utc
+  days = (t - market.snapshot) / pd.Timedelta(days=1)
+  days -= (1 - WEEKEND) * (weekends(t) - weekends(market.snapshot))
+  return days.to_numpy() / (365 * (5 + 2 * WEEKEND) / 7)
 
 
 def _huber_line(x, y, w, iters=6):

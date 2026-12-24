@@ -2,8 +2,8 @@
 
 Reads the runs results/rules-DATASET (rules_run.py) and writes one CSV per
 table and RULES.md, never into the repository. docs/paper/protocol.md states
-the claims, their pass rules and what each table is for; `claims` and `second`
-evaluate those of its two rounds.
+the claims, their pass rules and what each table is for; `claims`, `second` and
+`third` evaluate those of its three rounds.
 
 The error of a rule on one day is its mean over the held-out quotes of that
 day, the coins of one date together, and a table averages it over days. A
@@ -57,6 +57,10 @@ def load(results, dataset):
 
 def main_clock(x):
   return "trading" if (x.clock == "trading").any() else "calendar"
+
+
+def is_spx(x):
+  return (x.underlying == "SPX").all()
 
 
 def daily(x, value="err", by=()):
@@ -180,11 +184,11 @@ def checks(g):
   return pd.DataFrame(parts).T
 
 
-def clocks(x):
+def clocks(x, value="err"):
   """RULE on the full chain under both clocks, on the days with both."""
   x = x[(x.design == "one-out") & (x.fit == "lscw") & (x.rule == RULE)]
   x = x.assign(rule=x.clock.map({"trading": RULE, "calendar": BASE}))
-  c = compare(x)
+  c = compare(x, value=value)
   return {
     {RULE: "trading", BASE: "calendar"}.get(k, k): v for k, v in c.items()
   }
@@ -218,9 +222,8 @@ def safe(claim, g):
 
 def claims(x, g, fit="lscw"):
   """The primary claims (a) to (d) on one data set, with their outcome."""
-  clock = main_clock(x)
-  spx = clock == "trading"
-  main = x[(x.clock == clock) & (x.fit == fit)]
+  spx = is_spx(x)
+  main = x[(x.clock == main_clock(x)) & (x.fit == fit)]
   rows = list(gain("a", main, spx))
   c = compare(main[main.design == "one-out"])
   ok = abs(c["diff"]) <= TIE if spx else c["diff"] <= TIE
@@ -241,9 +244,8 @@ def second(x, g, fit="lscw"):
   """The claims (2a) to (2d) of the second round. RULE has the at-the-money
   level that is a power of the clock. BASE has the linear one in (2a) and
   (2c), which is the usual rule, and the same level as RULE in (2b)."""
-  clock = main_clock(x)
-  spx = clock == "trading"
-  main = x[(x.clock == clock) & (x.fit == fit)]
+  spx = is_spx(x)
+  main = x[(x.clock == main_clock(x)) & (x.fit == fit)]
   usual = dict(value="power", against="err")
   rows = [
     *gain("2a", main, spx, **usual),
@@ -255,6 +257,32 @@ def second(x, g, fit="lscw"):
   c = compare(full, **usual)
   rows.append(line("2c", on, c, f"diff <= {TIE}", c["diff"] <= TIE))
   rows.append(safe("2d", g[g.fit == fit]))
+  return pd.DataFrame(rows)
+
+
+def third(x, g, fit="lscw"):
+  """The claims (3a) to (3d) of the third round, on one coin, with the levels
+  of the second one and all maturities: the clock with slower weekends beats
+  the calendar within SHORT, and on that clock RULE beats the usual rule and
+  BASE at the same level, on the full chain and on the thinnest one."""
+  main = x[(x.clock == "trading") & (x.fit == fit)]
+  rule = f"change <= -{GAIN:.0%} and hi95 < 0"
+
+  def better(claim, on, c):
+    ok = c["change"] <= -GAIN and c["hi95"] < 0
+    return line(claim, on, c, rule, ok)
+
+  rows = []
+  if fit == "lscw":  # the only fit in calendar time
+    c = clocks(x[~x.beyond], "power")
+    c = {RULE: c["trading"], BASE: c["calendar"], **c}
+    on = "full chain, within 14 days, trading against calendar time"
+    rows.append(better("3a", on, c))
+  for claim, against in (("3b", "err"), ("3c", "power")):
+    for design, on in (("one-out", "full chain"), ("thin-0.8", "thin-0.8")):
+      c = compare(main[main.design == design], value="power", against=against)
+      rows.append(better(claim, on, c))
+  rows.append(safe("3d", g[g.fit == fit]))
   return pd.DataFrame(rows)
 
 
@@ -392,6 +420,15 @@ def main(results, datasets, dest=None):
   put("Primary claims", tab.reset_index(drop=True), "claims", False)
   tab = each(lambda ds, x, g, f, s: second(x, g)).reset_index("data")
   put("Claims of the second round", tab.reset_index(drop=True), "second", False)
+  coins = [
+    ds
+    for ds, (x, *_) in data.items()
+    if main_clock(x) == "trading" and not is_spx(x)
+  ]
+  for fit, name in (("lscw", "third"), ("cvi", "third_cvi")):
+    if coins:
+      tab = [third(*data[ds][:2], fit).assign(data=ds) for ds in coins]
+      put(f"Claims of the third round, {fit}", pd.concat(tab), name, False)
   years = [
     claims(x[x.day.str[:4] == y], g[g.day.str[:4] == y])
     .assign(data=ds, year=y)

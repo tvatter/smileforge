@@ -777,6 +777,30 @@ def test_trading_time_counts_sessions_and_nights():
     trading_time(close_market("2024-03-28T12:00Z", ["2024-04-05T20:00Z"]))
 
 
+def test_weekends_run_slower_on_the_clock_of_the_coins():
+  from experiments.benchmark.prep import WEEKEND, weekend_time, weekends
+
+  # From Friday noon: to Saturday 08:00, Sunday noon, Monday 08:00 and a week.
+  mk = close_market(
+    "2024-03-29T12:00Z",
+    [
+      "2024-03-30T08:00Z",
+      "2024-03-31T12:00Z",
+      "2024-04-01T08:00Z",
+      "2024-04-05T12:00Z",
+    ],
+  )
+  c, week = WEEKEND, 5 + 2 * WEEKEND
+  want = [0.5 + c / 3, 0.5 + 1.5 * c, 0.5 + 2 * c + 1 / 3, week]
+  got = weekend_time(mk) * 365 * week / 7
+  np.testing.assert_allclose(got, want, rtol=1e-11)  # days since 1970
+  # Against the sum over the hours of four years.
+  t = pd.date_range("2022-01-01", "2026-01-01", freq="h", tz="UTC")
+  slow = np.r_[0, np.cumsum(t[:-1].day_of_week >= 5)] / 24
+  got = weekends(t.to_series()).to_numpy()
+  np.testing.assert_allclose(got - got[0], slow, atol=1e-9)
+
+
 def test_exchange_holidays_match_the_published_list():
   from experiments.benchmark.prep import Holidays
 

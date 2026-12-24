@@ -14,9 +14,10 @@ the rules interpolate volatility, not forwards. `library` is the surface that
 smileforge publishes, its blend of calls with four slices inserted in each
 gap; the other rules use the fitted expiries only.
 
-SPX runs on both clocks, trading time first; other underlyings trade around
-the clock and run on calendar time. The second clock serves the design
-one-out with LSCW only. The design `all` fits every expiry and holds out
+SPX and the coins run on two clocks: first trading time, in which closed days
+count nothing for SPX and weekends count less for the coins, then calendar
+time, for the design one-out with LSCW only. Other markets run on calendar
+time. The design `all` fits every expiry and holds out
 none; it gives V and its first two derivatives at the money. Every gap
 between kept expiries, of every fit, is checked for the theorem's conditions
 and for arbitrage of the rule `rays` in between (rules.conditions,
@@ -38,7 +39,7 @@ import pandas as pd
 from smileforge import fit_cvi, fit_lscw
 
 from .models import _train
-from .prep import premium, prepare, trading_time
+from .prep import COINS, premium, prepare, trading_time, weekend_time
 from .rules import RULES, Smile, conditions, violations, weight
 from .splits import between
 
@@ -54,9 +55,11 @@ TABLES = ("errors", "gaps", "fits", "smiles")
 def clocks(market):
   """Time to each expiry under each clock, the main one first."""
   calendar = market.expiries["T"].to_numpy()
-  if market.underlying != "SPX":
-    return {"calendar": calendar}
-  return {"trading": trading_time(market), "calendar": calendar}
+  if market.underlying == "SPX":
+    return {"trading": trading_time(market), "calendar": calendar}
+  if market.underlying in COINS:
+    return {"trading": weekend_time(market), "calendar": calendar}
+  return {"calendar": calendar}
 
 
 def level_between(w0, w1, times, tau):

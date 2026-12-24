@@ -1,11 +1,12 @@
 # Protocol: which rule between two expiries?
 
-There are two rounds, both fixed on 24 December 2026.
+There are three rounds. The first two were fixed on 24 December 2026, the third on 25 December.
 
 1. **The first round** goes down to "Results of the first round". Its main claim failed on new SPX data. Its text, apart from those results, is the one pushed before that data was requested (commits 6069247 and 468daf1).
 2. **The second round** starts at "Second round". It changes one thing, the at-the-money level between two expiries, and tests it on other new data. Every claim passed: see "Results of the second round".
+3. **The third round** starts at "Third round". It is about the two coins only, and gives them a clock that slows down at weekends.
 
-Each time, this file and the code that makes every table were pushed before the new SPX quotes were requested. Whatever departs from the protocol goes into its last section, with the reason.
+Each time, this file and the code that makes every table were pushed before the new quotes were requested or exported. Whatever departs from the protocol goes into its last section, with the reason.
 
 ## Question
 
@@ -310,6 +311,83 @@ Secondary results:
 | change on `thin-0.4`, `thin-0.8` | +11%, +12% | −25%, −52% | −82%, −73% | −55%, −66% |
 
 Beyond 60 days g is well below 3/2, and rays cut the error by more than half. Within two weeks there is no gain, as we expected, but g is close to 3/2 and not above it. With the hidden expiry's own level, the two rules are within 9% of each other there.
+
+## Third round
+
+Fixed on 25 December 2026, before any of its snapshots was exported. It is about the two coins only.
+
+### What changes
+
+Only the clock of the coins. It was calendar time so far, and the second round left a weak spot there: within two weeks the new level was worse than the linear one. We looked for the cause on the data already used, BTC and ETH from July to December 2025. The coins trade at weekends but move less. Where more than 35% of the time from the first neighbor to the hidden expiry fell on a weekend, the new level was 7.3% (BTC) and 5.9% (ETH) too high on average. Where none of it did, it was 3.6% and 3.5% too low.
+
+So the clock slows down at weekends: a Saturday or a Sunday, UTC, counts 0.4 of a weekday. Time is rescaled so that a week counts as much as on the calendar. **The rule under test and its level stay as they are**, and nothing changes for SPX.
+
+### How the weight was chosen
+
+On that same data. The table gives the mean size of the error of the at-the-money volatility, in percent, at hidden expiries within two weeks, first for BTC, then for ETH.
+
+| Weight of a weekend day | full chain | `thin-0.4` | `thin-0.8` |
+| --- | --- | --- | --- |
+| 1 (calendar) | 2.69, 2.66 | 3.79, 3.35 | 3.85, 3.59 |
+| 0.8 | 2.18, 2.06 | 3.06, 2.52 | 3.03, 2.75 |
+| 0.6 | 1.74, 1.52 | 2.32, 1.73 | 2.33, 1.94 |
+| **0.4** | 1.53, 1.29 | 1.82, 1.30 | 2.07, 1.59 |
+| 0.2 | 1.72, 1.59 | 2.13, 2.12 | 2.64, 2.43 |
+| *0.4, with the linear level* | 1.56, 1.35 | 2.08, 1.50 | 2.39, 1.66 |
+
+### Data
+
+| Name | Snapshots | Status |
+| --- | --- | --- |
+| `btc-2022-24` | BTC on Deribit, 12:00 UTC, every day from 1 January 2022 to 31 December 2024 | new for every error, level and clock, but not untouched: on 24 December 2026 a pilot searched these days for gaps in which the usual rule gives a negative density, and found none |
+| `eth-2022-24` | ETH, the same days | the same |
+
+They come from the quote cache that also gave the snapshots of 2025 (`experiments.collect.ome_export`), and the rules on what is left out are those of the first round. A day without quotes in the cache is left out.
+
+### Claims
+
+All use LSCW, all maturities from two days on together, and each coin alone. Days are paired and weeks resampled as before.
+
+| | Claim | Where | It passes if |
+| --- | --- | --- | --- |
+| 3a | The slower weekends help where the second round was weak | rays with the new level, full chain within two weeks: this clock against calendar time | the mean error is at least 10% lower and the interval of the difference is below zero |
+| 3b | On this clock the rule under test beats the usual one | full chain and `thin-0.8`, one test each | the same |
+| 3c | It also beats fixed strike at the same level | full chain and `thin-0.8`, one test each | the same |
+| 3d | The theorem applies to real smiles | every gap of every fit | its conditions hold, and no average along rays has a negative density or a calendar violation |
+
+The usual rule in (3b) is linear in time on this clock too, so it gains from the slower weekends as well. Every line stands alone, we report every line, and there is no fourth round on the coins.
+
+### Secondary results
+
+- claims (2a) to (2d) on these data;
+- errors by maturity, with both levels, and year by year;
+- `thin-0.4`, and the other rules;
+- claims (3b) to (3d) with CVI as the fit.
+
+### The same claims on data already used
+
+The weight was chosen on the first two of these data sets, so this table confirms nothing.
+
+| Claim | On | rays, new level | against | Change | 95% interval of the difference | Days better | Passes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 3a | BTC, July to December 2025, full chain, within two weeks | 0.350 | 0.697 | −50% | −0.471 to −0.219 | 95 of 149 | yes |
+| 3b | BTC, July to December 2025, full chain | 0.471 | 1.019 | −54% | −0.722 to −0.382 | 166 of 184 | yes |
+| 3b | BTC, July to December 2025, `thin-0.8` | 0.883 | 2.618 | −66% | −2.123 to −1.348 | 180 of 184 | yes |
+| 3c | BTC, July to December 2025, full chain | 0.471 | 0.564 | −16% | −0.131 to −0.054 | 138 of 184 | yes |
+| 3c | BTC, July to December 2025, `thin-0.8` | 0.883 | 1.283 | −31% | −0.452 to −0.347 | 174 of 184 | yes |
+| 3d | BTC, July to December 2025, 4,843 gaps | | | | no failure | | yes |
+| 3a | ETH, July to December 2025, full chain, within two weeks | 0.378 | 0.940 | −60% | −0.738 to −0.374 | 110 of 163 | yes |
+| 3b | ETH, July to December 2025, full chain | 0.205 | 0.276 | −26% | −0.116 to −0.031 | 127 of 184 | yes |
+| 3b | ETH, July to December 2025, `thin-0.8` | 0.430 | 0.648 | −34% | −0.304 to −0.135 | 137 of 184 | yes |
+| 3c | ETH, July to December 2025, full chain | 0.205 | 0.250 | −18% | −0.056 to −0.034 | 154 of 184 | yes |
+| 3c | ETH, July to December 2025, `thin-0.8` | 0.430 | 0.581 | −26% | −0.181 to −0.123 | 163 of 184 | yes |
+| 3d | ETH, July to December 2025, 4,891 gaps | | | | no failure | | yes |
+| 3a | BTC and ETH, January to June 2025, full chain, within two weeks | | | | none hidden there | | |
+| 3b | BTC and ETH, January to June 2025, full chain | 0.280 | 0.580 | −52% | −0.405 to −0.194 | 12 of 13 | yes |
+| 3b | BTC and ETH, January to June 2025, `thin-0.8` | 0.568 | 1.073 | −47% | −0.770 to −0.300 | 12 of 13 | yes |
+| 3c | BTC and ETH, January to June 2025, full chain | 0.280 | 0.341 | −18% | −0.093 to −0.031 | 12 of 13 | yes |
+| 3c | BTC and ETH, January to June 2025, `thin-0.8` | 0.568 | 0.857 | −34% | −0.473 to −0.126 | 11 of 13 | yes |
+| 3d | BTC and ETH, January to June 2025, 612 gaps | | | | no failure | | yes |
 
 ## Later parts, not run yet
 

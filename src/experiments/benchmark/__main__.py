@@ -11,11 +11,11 @@
     python -m experiments.benchmark rules-report DATASET ... [--out DIR]
 
 DATASET: synthetic, btc-dev, btc-test, eth-dev, eth-test, crypto-dev,
-crypto-test, spx-dev, spx-test, spx-2023-24, spx-2026. Snapshots are read from
-$SMILEFORGE_DATA (default: the repository's data/), results go to
-$SMILEFORGE_DATA/results/NAME (default DATASET-SPEC), the diagnosis of a
-model as fitted (CVI, CVI-fine or LSCW-fit) to results/cvi-diagnosis and the
-report to $SMILEFORGE_DATA/results/report.
+crypto-test, btc-2022-24, eth-2022-24, spx-dev, spx-test, spx-2023-24,
+spx-2026. Snapshots are read from $SMILEFORGE_DATA (default: the
+repository's data/), results go to $SMILEFORGE_DATA/results/NAME (default
+DATASET-SPEC), the diagnosis of a model as fitted (CVI, CVI-fine or LSCW-fit)
+to results/cvi-diagnosis and the report to $SMILEFORGE_DATA/results/report.
 
 `rules` scores the rules between expiries (rules_run.py), on snapshots that
 match data/manifest.csv, into the new directory results/rules-NAME (default
@@ -108,6 +108,8 @@ def keys(dataset):
     )
   coin, _, part = dataset.partition("-")
   coins = {"btc": ["btc"], "eth": ["eth"], "crypto": ["btc", "eth"]}
+  if coin in ("btc", "eth") and part == "2022-24":  # every day
+    return rel((snap / coin).glob("*ome-cache_202[234]*"))
   if coin not in coins or part not in ("dev", "test"):
     raise SystemExit(f"Unknown dataset {dataset}")
   files = [p for c in coins[coin] for p in (snap / c).glob("*ome-cache_2025*")]
@@ -130,6 +132,8 @@ DATASETS = (
   "eth-test",
   "crypto-dev",
   "crypto-test",
+  "btc-2022-24",
+  "eth-2022-24",
   "spx-dev",
   "spx-test",
   "spx-2023-24",
