@@ -53,6 +53,7 @@ from .bspline import Clamped
 from .build import _central, _result, build_surface
 from .exact import Rejected
 from .insert import _count, _lap
+from .repair import center_metric
 
 LEE = 2 * 0.999
 # The default knots are multiples of 1 / GRID: the certificate's integers
@@ -64,6 +65,9 @@ TIGHT = 1e-4
 # The least f at which the density conditions are linearized. They need a
 # positive one, which no constraint gives between the strikes of the others.
 LOW = 0.05
+# The weight of center_metric in the repair's metric, relative to the Hessian
+# of the objective, by their traces (_Program.metric).
+CENTER = 1e-6
 
 
 def _sparse(M, first, width):
@@ -141,15 +145,16 @@ class _Program:
     gram = 2 * np.array([X[i:j].T @ X[i:j] for i, j in pairwise(cuts)])
     # The Hessian of the objective in the weights. The total variation has
     # none: its square stands in for it, so that directions that the quotes
-    # leave free have a cost, and a relative ridge makes it definite.
-    H = gram + 2 * smoothing * D.T @ D
-    self.hessian = H + 1e-12 * np.trace(H, 0, 1, 2)[:, None, None] * np.eye(p)
+    # leave free have a cost. For the change of variables a relative ridge
+    # makes it definite.
+    self.hessian = H = gram + 2 * smoothing * D.T @ D
+    H = H + 1e-12 * np.trace(H, 0, 1, 2)[:, None, None] * np.eye(p)
     moment = 2 * np.add.reduceat(X * target[:, None], cuts[:-1])
-    center = np.linalg.solve(self.hessian, moment[..., None])[..., 0]
+    center = np.linalg.solve(H, moment[..., None])[..., 0]
     error = np.einsum("ij,ij->i", X, center[e[two]]) - target
     gradient = 2 * np.add.reduceat(X * error[:, None], cuts[:-1])
     self.constant = error @ error
-    unit = 1 / np.sqrt(np.diagonal(self.hessian, 0, 1, 2))
+    unit = 1 / np.sqrt(np.diagonal(H, 0, 1, 2))
 
     # The quotes with one side only: E w - excess <= bound, on the weights w
     # of their expiry, both scaled so that the cost is excess^2.
@@ -265,12 +270,15 @@ class _Program:
     raise Rejected(f"Clarabel did not solve the program: {status}", "solver")
 
   def metric(self, weights):
-    """The Hessian of the objective at weights, per expiry, with a unit
-    entry for the level, which the repair holds."""
+    """The metric of the repair, per expiry: the Hessian of the objective at
+    weights and a little of center_metric, for the directions that the quotes
+    do not inform; and a unit entry for the level, which the repair holds."""
     H = self.hessian.copy()
     e, E, bound = self.excess
     on = np.einsum("ij,ij->i", E, weights[e]) > bound
     np.add.at(H, e[on], 2 * E[on, :, None] * E[on, None, :])
+    C = center_metric(self.family)[1:, 1:]
+    H += CENTER * np.trace(H, 0, 1, 2)[:, None, None] / np.trace(C) * C
     out = np.zeros((len(H), *np.add(H.shape[1:], 1)))
     out[:, 0, 0], out[:, 1:, 1:] = 1, H
     return out
@@ -385,11 +393,16 @@ def fit_cvi(
   slices certified slices are inserted between adjacent expiries by
   `insert` (0 keeps the plain blend between fitted expiries).
 
-  The repairs hold the levels, which are data, and that of the fitted slices
-  takes as metric the Hessian of the program's objective. The returned
-  surface is always certified: Rejected is raised if the solver does not
-  reach its tolerance in a pass, and if the repaired slices do not certify.
-  In a Result, steps counts the passes. Needs Clarabel, the extra
+  The repairs hold the levels, which are data. That of the fitted slices
+  takes as metric the Hessian of the program's objective, with the square of
+  the total variation in place of it, plus 1e-6 of center_metric, relative to
+  the Hessian by their traces. An expiry with few quotes leaves directions
+  almost free in the Hessian alone, and the repair would swing its slice
+  along them without settling.
+
+  The returned surface is always certified: Rejected is raised if the solver
+  does not reach its tolerance in a pass, and if the repaired slices do not
+  certify. In a Result, steps counts the passes. Needs Clarabel, the extra
   smileforge[cvi].
 
   trace, a dict, records what it does in fit_lscw, with the solver's own

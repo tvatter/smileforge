@@ -20,7 +20,16 @@ from smileforge import (
   fit_lscw,
   repair,
 )
-from smileforge.cvi import LEE, LOW, TIGHT, _clarabel, _knots, _Program
+from smileforge.cvi import (
+  CENTER,
+  LEE,
+  LOW,
+  TIGHT,
+  _clarabel,
+  _knots,
+  _Program,
+)
+from smileforge.repair import center_metric
 
 pytest.importorskip("clarabel", reason="extra cvi not installed")
 
@@ -111,6 +120,12 @@ def test_objective_is_the_papers():
     assert value == pytest.approx(objective(w, a, e, z, f), rel=1e-12)
 
 
+def with_center(H, family):
+  """The metric of the repair from the Hessian of an expiry's objective."""
+  C = center_metric(family)[1:, 1:]
+  return H + CENTER * np.trace(H) / np.trace(C) * C
+
+
 def test_metric_is_the_hessian_of_the_objective():
   p, a, e, z, f = small()
   w, _ = shapes(seed=1)
@@ -129,8 +144,8 @@ def test_metric_is_the_hessian_of_the_objective():
           v[j, r] += x * h
           v[j, s] += y * h
           D[r, s] += x * y * objective(v, a, e, z, f, 0.0) / (4 * h * h)
-    D += 2 * SMOOTHING * c.T @ c
-    np.testing.assert_allclose(H[j, 1:, 1:], D, atol=1e-6 * abs(D).max())
+    D = with_center(D + 2 * SMOOTHING * c.T @ c, p.family)
+    np.testing.assert_allclose(H[j, 1:, 1:], D, atol=1e-8 * abs(D).max())
 
 
 def test_density_rows_are_the_papers():
@@ -463,7 +478,8 @@ def test_repair_in_the_metric_of_the_objective():
   for M, level, T in zip(metric, rows[:, 0], trace["times"]):
     _, k, _, bid, ask = q[q[:, 0] == T].T
     B = family.at(k / level)[0] / (ask**2 - bid**2)[:, None] * level**2 / T
-    M[1:, 1:] = 2 * B.T @ B / len(k) + 2 * SMOOTHING * c.T @ c
+    H = 2 * B.T @ B / len(k) + 2 * SMOOTHING * c.T @ c
+    M[1:, 1:] = with_center(H, family)
   held, _ = repair(family, rows, metric, fixed_level=True)
   np.testing.assert_allclose(trace["repaired"], held, atol=1e-6)
   np.testing.assert_array_equal(held[:, 0], rows[:, 0])
@@ -472,6 +488,33 @@ def test_repair_in_the_metric_of_the_objective():
     repair(family, rows, fixed_level=True)[0],
   ):
     assert abs(other - held).max() > 1e-4
+
+
+def test_expiry_with_one_quote(monkeypatch):
+  # Three expiries a day apart, quoted far into the puts and off the smile by
+  # more than the spread, the last at one strike.
+  rng, rows = np.random.default_rng(2), []
+  many = np.linspace(-25, 4, 15)
+  for days, z in ((33, many), (34, many), (35, np.array([-0.1]))):
+    T = days / 365
+    iv = 0.16 * np.sqrt(0.7 - 0.36 * z + 0.6 * np.sqrt(z**2 + 0.25))
+    half = 0.02 * iv * (1 + abs(z) / 4)
+    iv = iv + 1.5 * half * rng.uniform(-1, 1, len(z))
+    k = 0.16 * np.sqrt(T) * z
+    rows.append(np.c_[np.full(len(z), T), k, iv, iv - half, iv + half])
+  q = np.concatenate(rows)
+  r = fit_cvi(q, slices=0)
+  assert r.repairs > 0
+  assert certify(r.surface.family, r.surface.parameters)
+  # With a ridge of 1e-12 instead, the repair does not settle.
+  size = r.surface.family.size
+  monkeypatch.setattr(
+    "smileforge.cvi.center_metric", lambda family: np.eye(1 + size)
+  )
+  monkeypatch.setattr("smileforge.cvi.CENTER", 1e-12 * size)
+  with pytest.raises(Rejected) as e:
+    fit_cvi(q, slices=0)
+  assert e.value.check == "calendar"
 
 
 def test_anchor():
