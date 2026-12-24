@@ -139,12 +139,14 @@ def test_repair_can_hold_levels():
   assert certify(g, y)
   with pytest.raises(TypeError, match="bool"):
     _repair(g, x, metric, fixed_level=[True, True, True])
-  with pytest.raises(ValueError, match="per-slice metric"):
+  with pytest.raises(ValueError, match="Expected a metric of shape"):
     _repair(g, x, np.eye(3 * m), fixed_level=True)
   # Holding nothing needs no per-slice metric: the banded factor of a
   # coupled metric (here the identity) is fine, and nothing changes.
   band = np.zeros((m + 1, 3 * m))
   band[0] = 1
+  with pytest.raises(ValueError, match="per-slice metric"):
+    _repair(g, x, band, fixed_level=True)
   y, steps = _repair(g, x, band)
   z, again = _repair(g, x, band, fixed=[False] * 3)
   assert steps == again > 0

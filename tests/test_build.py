@@ -121,8 +121,11 @@ def test_repair_takes_and_returns_levels():
   fixed = np.arange(len(rows)) % 2 == 0
   y, steps = repair(family, y, fixed=fixed)
   assert steps == 0
-  for bad in (rows[:, :-1], -rows, rows * np.nan, rows[0]):
+  for bad in (-rows, rows * np.nan):
     with pytest.raises(ValueError, match="positive levels"):
+      repair(family, bad)
+  for bad in (rows[:, :-1], rows[0], rows[:0]):
+    with pytest.raises(ValueError, match=f"of {1 + family.size} parameters"):
       repair(family, bad)
   with pytest.raises(ValueError, match="Expected a metric of shape"):
     repair(family, rows, metric=np.eye(1 + family.size)[None])

@@ -235,13 +235,13 @@ def center_metric(family):
 def _checked(family, rows):
   """A float copy of rows [level, shape] of the family, one per slice."""
   rows = np.array(rows, dtype=float)
-  if (
-    rows.ndim != 2
-    or not len(rows)
-    or rows.shape[1] != 1 + family.size
-    or (rows[:, 0] <= 0).any()
-    or not np.isfinite(rows).all()
-  ):
+  width = 1 + family.size
+  if rows.ndim != 2 or not len(rows) or rows.shape[1] != width:
+    raise ValueError(
+      f"Expected rows [level, shape] of {width} parameters, not an array of "
+      f"shape {rows.shape}"
+    )
+  if (rows[:, 0] <= 0).any() or not np.isfinite(rows).all():
     raise ValueError("Expected finite parameters with positive levels")
   return rows
 
@@ -256,9 +256,12 @@ def _free(shape, metric, fixed, fixed_level):
   """Mask of the coordinates of (slices, 1 + size) rows that may move,
   flat, None if nothing is held; checks the arguments of a repair."""
   n, d = shape
-  if metric.ndim == 3 and metric.shape != (n, d, d):
+  # A banded factor has its diagonal, positive, in its first row.
+  banded = metric.ndim == 2 and metric.shape[1] == n * d
+  if metric.shape != (n, d, d) and not (banded and (metric[0] > 0).all()):
     raise ValueError(
-      f"Expected a metric of shape {(n, d, d)}, not {metric.shape}"
+      f"Expected a metric of shape {(n, d, d)}, or a lower banded Cholesky "
+      f"factor with {n * d} columns, not an array of shape {metric.shape}"
     )
   if not isinstance(fixed_level, (bool, np.bool_)):
     raise TypeError("fixed_level must be a bool")
