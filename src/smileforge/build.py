@@ -62,9 +62,9 @@ def build_surface(
 
   trace, a dict, records for benchmarks the wall time (ms) of the repair
   (repair_ms) and of the certificate of the repaired slices (certify_ms),
-  then insert's; and the expiries (times), the rows as given (fitted) and as
-  repaired (repaired) and the repair steps (repairs). It changes no
-  result."""
+  then insert's; and the family, the expiries (times), the rows as given
+  (fitted) and as repaired (repaired) and the repair steps (repairs). It
+  changes no result."""
   family = family_of(family)
   rows = _checked(family, rows)
   return _build(
@@ -85,7 +85,7 @@ def _build(times, rows, x, family, metric, fixed_level, slices, trace):
   """build_surface, given also x, the rows with log levels (_proposal)."""
   slices = _count(slices)
   if trace is not None:
-    trace.update(times=np.array(times), fitted=rows)
+    trace.update(times=np.array(times), fitted=rows, family=family)
   with _timed(trace, "repair_ms"):
     out, repairs = _proposal(family, rows, x, metric, fixed_level=fixed_level)
   if trace is not None:

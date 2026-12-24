@@ -242,8 +242,8 @@ def fit_lscw(
   trace, a dict, records for benchmarks the wall time (ms) of each stage:
   fit_ms (from the call to the fitted parameters), repair_ms and
   certify_ms (the certificate of the fitted slices), then insert's; the
-  expiries (times) and the parameter rows [a, beta] after the fit (fitted)
-  and after the repair (repaired). It changes no result.
+  family, the expiries (times) and the parameter rows [a, beta] after the
+  fit (fitted) and after the repair (repaired). It changes no result.
   """
   t0 = time.perf_counter()
   rows = np.asarray(quotes, float)
