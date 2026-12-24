@@ -109,7 +109,9 @@ class Linear(Draft):
       return super().iv(t, k)
     k = np.asarray(k, float)
     u = (t - T[i - 1]) / (T[i] - T[i - 1])
-    return np.sqrt(((1 - u) * self._at(i - 1, k) + u * self._at(i, k)) / t)
+    # As in Draft.iv, for ty.
+    lo, hi = (self._at(j, k) for j in (i - 1, i))  # ty: ignore[invalid-argument-type]
+    return np.sqrt(((1 - u) * lo + u * hi) / t)
 
 
 def _fitted(name, p, at, between):
