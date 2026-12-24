@@ -818,6 +818,39 @@ def test_report_tables(tmp_path):
   assert np.isnan(cert.loc["CVI", "repaired"])
 
 
+def test_library_cvi_is_the_benchmarks():
+  # smileforge.fit_cvi, which shares no code with the pinned package's fit
+  # in cvi_fast, against the arms CVI (as fitted) and CVI+ops.
+  from experiments.benchmark.cvi_ops import CVIOps
+  from smileforge import fit_cvi
+
+  mk = build_market(market("smooth", "outliers", seed=0)[0])
+  prep = prepare(mk, np.ones(len(mk.groups), bool))
+  t = _train(prep)
+  trace = {}
+  r = fit_cvi(t[["T", "k", "mid_iv", "iv_bid", "iv_ask"]], trace=trace)
+  plain, ops = CVI().fit(prep), CVIOps().fit(prep)
+  st = ops.status
+  assert r.surface.family == st["published"].family
+  assert r.surface.times == st["published"].times
+  assert r.repairs == st["repairs"] > 0
+  assert r.refinement.rejected == ()
+  assert trace["objective"] == pytest.approx(
+    plain.status["objective"], rel=1e-6
+  )
+  a, weights = np.split(trace["fitted"], [1], axis=1)
+  for j, (T, g) in enumerate(t.groupby("T")):
+    k = g.k.to_numpy()
+    f = r.surface.family.at(k / a[j])[0] @ weights[j]
+    fitted = a[j] * np.sqrt(f / T)
+    np.testing.assert_allclose(fitted, plain.iv(T, k), atol=2e-6)
+    np.testing.assert_allclose(r.fitted.iv(T, k), ops.iv(T, k), atol=2e-6)
+    between = 1.1 * T
+    if between < plain.pillars[-1]:
+      v = r.surface.iv(between, k)
+      np.testing.assert_allclose(v, ops.iv(between, k), atol=5e-6)
+
+
 def test_cvi_ops_certifies_cvi_and_refines():
   from experiments.benchmark.cvi_ops import CVIOps
   from experiments.benchmark.models import build_models

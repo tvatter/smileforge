@@ -2595,6 +2595,11 @@ dependencies = [
     { name = "scipy", version = "1.18.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.13'" },
 ]
 
+[package.optional-dependencies]
+cvi = [
+    { name = "clarabel" },
+]
+
 [package.dev-dependencies]
 bench = [
     { name = "clarabel" },
@@ -2628,9 +2633,11 @@ test = [
 
 [package.metadata]
 requires-dist = [
+    { name = "clarabel", marker = "extra == 'cvi'", specifier = ">=0.9" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "scipy", specifier = ">=1.13" },
 ]
+provides-extras = ["cvi"]
 
 [package.metadata.requires-dev]
 bench = [

@@ -1,5 +1,5 @@
 """LSCW: a robust direct fit in normalized smile parameters, with exact final
-checks; and `fit`, the entry point to a model by name."""
+checks; and `fit`, the entry point to either model."""
 
 import time
 
@@ -7,6 +7,7 @@ import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 
 from .build import _build, _result
+from .cvi import fit_cvi
 from .exact import validate_grid
 from .family import Natural, basis, family_of
 from .refine import _count, _lap
@@ -333,12 +334,13 @@ def fit_lscw(
   return _result(built, iteration, idx, t, k, iv, e)
 
 
-MODELS = {"lscw": fit_lscw}
+MODELS = {"lscw": fit_lscw, "cvi": fit_cvi}
 
 
 def fit(quotes, model="lscw", **options):
-  """Fit quotes [T, k, IV, IV error] with a model, by its name in MODELS, and
-  return the Result of its function, which documents the options."""
+  """Fit quotes [T, k, IV, IV error] with a model, "lscw" or "cvi", and
+  return the Result of its function, fit_lscw or fit_cvi, which documents
+  the options."""
   if model not in MODELS:
     raise ValueError(f"Expected a model among {sorted(MODELS)}, not {model!r}")
   return MODELS[model](quotes, **options)

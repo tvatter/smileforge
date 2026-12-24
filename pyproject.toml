@@ -34,6 +34,11 @@ classifiers = [
   "Typing :: Typed",
 ]
 
+[project.optional-dependencies]
+# The solver of fit_cvi, imported when it runs; everything else needs NumPy
+# and SciPy only.
+cvi = ["clarabel>=0.9"]
+
 [project.urls]
 Homepage = "https://github.com/tvatter/smileforge"
 Repository = "https://github.com/tvatter/smileforge.git"

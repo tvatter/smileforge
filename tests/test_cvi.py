@@ -1,0 +1,477 @@
+"""CVI's fit: the program against the paper's formulas and direct derivatives,
+its solution against a frozen reference, and the interface."""
+
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+import scipy.sparse as sp
+
+import smileforge
+from smileforge import Clamped, Rejected, certify, fit, fit_cvi, fit_lscw
+from smileforge.cvi import LEE, _knots, _Program
+
+pytest.importorskip("clarabel", reason="extra cvi not installed")
+
+FIXTURE = Path(__file__).parents[1] / "data/fixtures/cvi_reference.json"
+REFERENCE = json.loads(FIXTURE.read_text())["markets"]
+KNOTS = (-3.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0)
+SMOOTHING, STRIKES = 0.05, 20
+
+
+def quotes_of(market):
+  return np.array(market["quotes"], float)  # null becomes NaN
+
+
+def small(onesided=True):
+  """A program of three expiries, the level of the second above that of the
+  third, with its quotes [e, z, mid, bid, ask] in units of f, and anchors."""
+  rng = np.random.default_rng(3)
+  a = np.array([0.05, 0.13, 0.12])
+  e = np.repeat(np.arange(3), 15)
+  z = np.tile(np.linspace(-2.9, 1.9, 15), 3)
+  mid = 1 - 0.1 * z + 0.1 * z**2 + rng.normal(0, 0.01, 45)
+  half = rng.uniform(0.01, 0.05, 45)
+  bid, ask = mid - half, mid + half
+  if onesided:
+    bid[::4], ask[3::8] = np.nan, np.nan
+  f = np.array([mid, bid, ask])
+  program = _Program(Clamped(KNOTS), a, e, z, f, STRIKES, SMOOTHING)
+  return program, a, e, z, f
+
+
+def shapes(n=3, seed=0):
+  """Random weights of n positive smiles, and random directions."""
+  rng = np.random.default_rng(seed)
+  z = np.linspace(-3, 2, 60)
+  B = Clamped(KNOTS).at(z)[0]
+  f = 0.5 + rng.uniform(0.1, 0.4, (n, 1)) * np.sqrt(0.2 + (z - 0.2) ** 2)
+  w = np.linalg.lstsq(B, f.T, rcond=None)[0].T
+  return w + rng.normal(0, 0.01, w.shape), rng.normal(size=w.shape)
+
+
+def objective(w, a, e, z, f, smoothing=SMOOTHING):
+  """The paper's objective, from its formulas, one quote at a time."""
+  family, total = Clamped(KNOTS), 0.0
+  for j in range(len(a)):
+    fit = family.at(z)[0] @ w[j]
+    rows = [
+      (x, m, b, s, a[j] * y)
+      for x, m, b, s, y, i in zip(fit, *f, z, e)
+      if i == j
+    ]
+    both = [r for r in rows if np.isfinite(r[2] + r[3])]
+    total += np.mean([((x - m) / (s - b)) ** 2 for x, m, b, s, _ in both])
+    q = sum((s - b) ** -2 for _, _, b, s, _ in both)
+    asks = [(x - s, s, k) for x, _, b, s, k in rows if np.isnan(b)]
+    bids = [(b - x, b, k) for x, _, b, s, k in rows if np.isnan(s)]
+    for side in filter(None, (asks, bids)):
+      std = [a[j] * np.sqrt(v) for _, v, _ in side]
+      d1 = [-k / s + s / 2 for (_, _, k), s in zip(side, std)]
+      vega = np.exp(-np.square(d1) / 2)
+      share = q * vega / vega.sum()
+      excess = np.array([max(x, 0) for x, _, _ in side])
+      total += np.mean(share * excess**2)
+    c = family.at(np.array(KNOTS), second=True)[2] @ w[j]
+    total += smoothing * np.abs(np.diff(c)).sum()
+  return total
+
+
+def test_objective_is_the_papers():
+  # In the solver's variables, with the bounds on |differences of f''| and
+  # the excesses at their least.
+  p, a, e, z, f = small()
+  n, size, t = 3, p.family.size, len(KNOTS) - 1
+  owner, E, bound = p.excess
+  assert len(bound) == np.isnan(f[1:]).sum() > 10
+  P = p.P + sp.triu(p.P, 1).T
+  c = p.family.at(np.array(KNOTS), second=True)[2]
+  for seed in range(3):
+    w, _ = shapes(seed=seed)
+    excess = np.maximum(np.einsum("ij,ij->i", E, w[owner]) - bound, 0)
+    assert (excess > 0).any()
+    y = np.r_[w.ravel(), abs(np.diff(w @ c.T)).ravel(), excess]
+    assert len(y) == n * (size + t) + len(bound)
+    # The rows that define those variables hold there.
+    rows = slice(2 * n, 2 * n + 2 * n * t + len(bound))
+    assert (p.A @ y - p.b)[rows].max() < 1e-12
+    x = (y - p.x0) / p.scale
+    value = x @ (P @ x) / 2 + p.q @ x + p.constant
+    assert value == pytest.approx(objective(w, a, e, z, f), rel=1e-12)
+
+
+def test_metric_is_the_hessian_of_the_objective():
+  p, a, e, z, f = small()
+  w, _ = shapes(seed=1)
+  c = np.diff(p.family.at(np.array(KNOTS), second=True)[2], axis=0)
+  H = p.metric(w)
+  np.testing.assert_array_equal(H[:, 0], np.eye(1 + p.family.size)[[0] * 3])
+  h, size = 1e-3, p.family.size
+  # Without the total variation, a quadratic in each expiry's weights as
+  # long as no quote enters or leaves its bound: exact differences.
+  for j in range(3):
+    D = np.zeros((size, size))
+    for r in range(size):
+      for s in range(size):
+        for x, y in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+          v = w.copy()
+          v[j, r] += x * h
+          v[j, s] += y * h
+          D[r, s] += x * y * objective(v, a, e, z, f, 0.0) / (4 * h * h)
+    D += 2 * SMOOTHING * c.T @ c
+    np.testing.assert_allclose(H[j, 1:, 1:], D, atol=1e-6 * abs(D).max())
+
+
+def test_density_rows_are_the_papers():
+  # Equations (2) to (4) of the paper in its own variables: variance v,
+  # s = v'/v*, c = v''/v*, and k.
+  p, a, *_ = small()
+  anchor = np.array([0.3, 0.25, 0.2])
+  T, star = (a / anchor) ** 2, anchor**2
+  w, step = shapes()
+  M, h = p.density(w)
+  M = M[:, : w.size]
+  new = w + 0.1 * step
+  gap = (h - M @ new.ravel()).reshape(3, STRIKES + 2)
+  z = np.linspace(KNOTS[0], KNOTS[-1], STRIKES + 2)[1:-1]
+  B, B1, B2 = p.family.at(z, second=True)
+  end, slope, _ = p.family.at(np.array(KNOTS)[[0, -1]], second=True)
+  for j in range(3):
+    k, V, t = a[j] * z, star[j], T[j]
+    v, s = V * B @ w[j], B1 @ w[j]
+    root = np.sqrt(v * t)
+    d1, d2 = (-k + v * t / 2) / root, (-k - v * t / 2) / root
+    b0 = V / (2 * v) * s**2 + np.sqrt(V * t) * s
+    b0 -= 2 * (1 + d1 * np.sqrt(V / v) * s + d1 * d2 * s**2 * V / (4 * v))
+    b1 = V / v * s + np.sqrt(V * t)
+    b1 -= 2 * (d1 * np.sqrt(V / v) + d1 * d2 * s * V / (2 * v))
+    inner = np.sqrt(V * t) - k / 2 * s * V / v
+    b2 = s / v * (-V / (2 * v) * s - 2 * k / (v * t) * inner)
+    c = B2 @ new[j]
+    bound = b0 + b1 * (B1 @ new[j] - s) + b2 * (V * B @ new[j] - v)
+    np.testing.assert_allclose(gap[j, :-2], c - bound, rtol=1e-9)
+
+    # (4) at the first knot, (3) at the last, linearized by a complex step.
+    def edge(v, k, sign, V=V, t=t):
+      r = np.sqrt(v * t) * np.sqrt(1 + v * t / 4)
+      below = np.sqrt(V) * (k**2 - v**2 * t**2 / 4 - v * t)
+      return 2 * v * np.sqrt(t) * (k - sign * r) / below
+
+    for i, sign in ((0, -1), (1, 1)):
+      k = a[j] * KNOTS[[0, -1][i]]
+      v, u = V * end[i] @ w[j], V * end[i] @ new[j]
+      by_v = edge(v + 1e-30j, k, sign).imag / 1e-30
+      bound = edge(v, k, sign) + by_v * (u - v)
+      expected = sign * (bound - slope[i] @ new[j])
+      assert gap[j, STRIKES + i] == pytest.approx(expected, rel=1e-9)
+
+
+def test_density_rows_are_tangent_to_the_density():
+  # Independent of the paper: twice the density factor g of Gatheral and
+  # Jacquier in total variance and k, its derivative by a complex step.
+  p, a, *_ = small()
+  w, step = shapes(seed=2)
+  M, h = p.density(w)
+  M = M[:, : w.size]
+  z = np.linspace(KNOTS[0], KNOTS[-1], STRIKES + 2)[1:-1]
+  B, B1, B2 = p.family.at(z, second=True)
+  scale = a[:, None]
+
+  def g(w):
+    k, v = scale * z, scale**2 * (w @ B.T)
+    v1, v2 = scale * (w @ B1.T), w @ B2.T
+    return (1 - k * v1 / (2 * v)) ** 2 - v1**2 / 4 * (1 / v + 1 / 4) + v2 / 2
+
+  inside = np.arange(3 * (STRIKES + 2)).reshape(3, -1)[:, :-2]
+  np.testing.assert_allclose((h - M @ w.ravel())[inside], 2 * g(w), rtol=1e-9)
+  slope = 2 * g(w + 1e-30j * step).imag / 1e-30
+  np.testing.assert_allclose(-(M @ step.ravel())[inside], slope, rtol=1e-9)
+  # At an end knot with f'' = 0, on the bound itself: g = 0 there.
+  end, slope = p.ends
+  for i, x in enumerate((-KNOTS[0], KNOTS[-1])):
+    f = w @ end[i]
+    ends = np.arange(3) * (STRIKES + 2) + STRIKES + i
+    m = slope[i] @ w.T + (h - M @ w.ravel())[ends]
+    v, v1 = a**2 * f, a * m
+    g0 = (1 - a * x * v1 / (2 * v)) ** 2 - v1**2 / 4 * (1 / v + 1 / 4)
+    np.testing.assert_allclose(g0, 0, atol=1e-12)
+
+
+def test_other_rows_against_direct_evaluation():
+  p, a, *_ = small()
+  w, _ = shapes(seed=4)
+  y = np.r_[w.ravel(), np.zeros(len(p.x0) - w.size)]
+  n, t = 3, len(KNOTS) - 1
+  slack = p.b - p.A @ y
+  f = [lambda z, j=j: p.family.at(np.asarray(z))[0] @ w[j] for j in range(n)]
+  lo, hi = KNOTS[0], KNOTS[-1]
+  # Zero curvature at the end knots.
+  curve = p.family.at(np.array([lo, hi]), second=True)[2] @ w.T
+  np.testing.assert_allclose(-slack[: 2 * n], curve.T.ravel(), rtol=1e-9)
+  at = 2 * n + 2 * n * t + len(p.excess[2])
+  # Positive variance at the first expiry.
+  z = np.linspace(lo, hi, STRIKES)
+  np.testing.assert_allclose(slack[at : at + STRIKES], f[0](z), rtol=1e-12)
+  at += STRIKES
+  m = np.array([[g(lo - 1) - g(lo), g(hi + 1) - g(hi)] for g in f])
+  np.testing.assert_allclose(slack[at : at + 2 * n], m.ravel(), rtol=1e-9)
+  at += 2 * n
+  # Total variance at the same k = log K/F, in units of the later level
+  # squared. The second level is above the third: its outer strikes fall
+  # beyond the knots of the third, where the variance is linear.
+  for j in range(n - 1):
+    k = a[j] * z
+    if j == 1:
+      assert (k / a[2] < lo).any()
+      assert (k / a[2] > hi).any()
+    order = a[j + 1] ** 2 * f[j + 1](k / a[j + 1]) - a[j] ** 2 * f[j](z)
+    got = a[j + 1] ** 2 * slack[at : at + STRIKES]
+    np.testing.assert_allclose(got, order, rtol=1e-9, atol=1e-14)
+    at += STRIKES
+  # Wing slopes of the total variance in k: in order, and at most 2.
+  s = a[:, None] * m
+  got = slack[at : at + 2 * (n - 1)].reshape(n - 1, 2) * a[1:, None]
+  np.testing.assert_allclose(got, np.diff(s, axis=0), rtol=1e-9, atol=1e-14)
+  np.testing.assert_allclose(slack[at + 2 * (n - 1) :], LEE - s.ravel())
+  assert 1.99 < LEE < 2
+
+
+@pytest.mark.parametrize("market", REFERENCE, ids=lambda m: m["market"])
+def test_fit_matches_the_frozen_reference(market):
+  # vol-surface-cvi through cvxpy on the same quotes. In f'' the program is
+  # not strictly convex away from the quotes: only the objective and the
+  # volatilities at the quotes are determined.
+  q, trace = quotes_of(market), {}
+  r = fit_cvi(q, trace=trace)
+  t, k, mid = q[np.lexsort((q[:, 1], q[:, 0]))][:, :3].T
+  assert r.surface.family == Clamped(market["knots"])
+  assert trace["objective"] == pytest.approx(market["objective"], rel=1e-7)
+  z = r.surface.family.at
+  for row, T, weights in zip(
+    trace["fitted"], trace["times"], market["weights"]
+  ):
+    at = z(k[t == T] / row[0])[0]
+    iv = row[0] * np.sqrt(at @ row[1:] / T)
+    np.testing.assert_allclose(iv, np.sqrt(at @ weights), atol=2e-6)
+    # The anchor: the mid IV interpolated at the forward.
+    anchor = np.interp(0.0, k[t == T], mid[t == T])
+    assert row[0] == anchor * np.sqrt(T)
+  assert certify(r.surface.family, r.surface.parameters)
+
+
+def test_solution_is_optimal():
+  # Karush-Kuhn-Tucker conditions of the last pass, from the solver's primal
+  # and dual vectors: enough for the optimum of a convex program.
+  p, *_ = small()
+  _, w = p.solve()
+  out, new = p.solve(w)
+  assert str(out.status) == "Solved"
+  M, h = p.density(w)
+  A = sp.vstack([p.A, M]) @ sp.diags_array(p.scale)
+  b = np.r_[p.b, h] - sp.vstack([p.A, M]) @ p.x0
+  x, dual = np.array(out.x), np.array(out.z)
+  slack = b - A @ x
+  assert abs(slack[:6]).max() < 1e-9
+  assert slack[6:].min() > -1e-9
+  assert dual[6:].min() > -1e-9
+  assert abs(dual @ slack) < 1e-7
+  gradient = (p.P + sp.triu(p.P, 1).T) @ x + p.q + A.T @ dual
+  assert abs(gradient).max() < 1e-7
+  # The second pass meets the density conditions that it linearizes.
+  assert (h - M[:, : new.size] @ new.ravel()).min() > -1e-8
+
+
+def base():
+  """Rows [T, k, mid, bid, ask] of three expiries."""
+  k = np.linspace(-0.3, 0.25, 12)
+  rows = []
+  for T in (0.1, 0.25, 0.5):
+    x = k * np.sqrt(T / 0.25)
+    iv = 0.2 - 0.12 * x + 0.35 * x**2
+    rows.append(np.c_[np.full(12, T), x, iv, iv - 0.004, iv + 0.004])
+  return np.concatenate(rows)
+
+
+def test_one_sided_quotes_count_beyond_their_side_only():
+  q = base()
+  at = 12 + 9  # a call quote of the second expiry
+  T, k, mid = q[at, :3]
+  knots = Clamped([-4, -2, -1, -0.5, 0, 0.5, 1, 2, 4]).knots
+
+  def iv(mid, bid, ask):
+    rows = q.copy()
+    rows[at, 2:] = mid, bid, ask
+    r = fit_cvi(rows, knots=knots, anchor=0.2, slices=0)
+    return float(r.surface.iv(T, k))
+
+  nan = np.nan
+  free = iv(nan, nan, mid + 0.05)  # an ask far above binds nothing
+  assert iv(nan, mid - 0.05, nan) == pytest.approx(free, abs=1e-6)
+  assert free == pytest.approx(mid, abs=0.002)
+  low, high = mid - 0.02, mid + 0.02
+  assert low < iv(nan, nan, low) < free - 1e-3  # pulled down to an ask
+  assert free + 1e-3 < iv(nan, high, nan) < high  # and up to a bid
+  # The mid of a one-sided quote moves no fit.
+  assert iv(low - 0.01, nan, low) == iv(nan, nan, low)
+
+
+def test_quotes_outside_given_knots_only_count_above_their_ask():
+  q = base()
+  knots = (-1.5, -1, -0.5, 0, 0.5, 1, 1.5)
+  outside = abs(q[:, 1] / (0.2 * np.sqrt(q[:, 0]))) > 1.5
+  assert outside.any()
+  ask_only = q.copy()
+  ask_only[outside, 2:4] = np.nan
+  a, b = (
+    fit_cvi(rows, knots=knots, anchor=[0.2] * 3).surface
+    for rows in (q, ask_only)
+  )
+  assert a.family == Clamped(knots)
+  assert a.parameters == b.parameters
+
+
+def test_one_input_format_for_both_models():
+  q = base()
+  four = np.c_[q[:, :3], np.full(len(q), 0.004)]
+  same = np.c_[q[:, :3], q[:, 2] - 0.004, q[:, 2] + 0.004]
+  r = fit(four, model="cvi")
+  assert r.surface.parameters == fit_cvi(same).surface.parameters
+  assert r.surface.parameters == fit_cvi(four).surface.parameters
+  assert r.within_error == 1
+  assert r.max_error_units < 1
+  assert r.steps == 2
+  s = fit(four)
+  assert s.surface == fit(four, model="lscw").surface == fit_lscw(four).surface
+  assert type(s) is type(r)
+  # An error at or above the IV leaves no bid: the quote has an ask only.
+  four[5, 3], same[5, 3:] = 0.5, (np.nan, q[5, 2] + 0.5)
+  r = fit(four, model="cvi", slices=0)
+  assert r.surface == fit_cvi(same, slices=0).surface
+  with pytest.raises(ValueError, match=r"\['cvi', 'lscw'\], not 'ssvi'"):
+    fit(four, model="ssvi")
+  # An option of the other model.
+  with pytest.raises(TypeError, match=r"fit_cvi.*term_sd"):
+    fit(four, model="cvi", term_sd=0.1)
+  with pytest.raises(TypeError, match=r"fit_lscw.*smoothing"):
+    fit(four, smoothing=0.1)
+
+
+def test_default_knots():
+  z = np.array([-4.03, -0.3, 0.2, 3.02])
+  knots = _knots(z, 15)
+  assert len(knots) == 15
+  assert knots[0] == np.floor(64 * -4.03) / 64
+  assert knots[-1] == np.ceil(64 * 3.02) / 64
+  assert np.array_equal(64 * knots, np.round(64 * knots))
+  assert 0 in knots
+  u = np.arcsinh(knots)
+  for side in (u[knots <= 0], u[knots >= 0]):  # evenly, up to the rounding
+    assert np.ptp(np.diff(side)) < 2 / 64
+  # Quotes on one side: 0 stays inside, and exact multiples stay put.
+  assert _knots(np.array([0.5, 3.0]), 10)[[0, -1]].tolist() == [-1, 3]
+  r = fit_cvi(base(), knots=9, slices=0)
+  assert len(r.surface.family.knots) == 9
+  # One expiry has no calendar rows and no gaps.
+  one = fit_cvi(base()[:12])
+  assert len(one.surface.times) == 1
+
+
+def test_failed_program_is_rejected(monkeypatch):
+  solve, seen = _Program.solve, []
+
+  def fake(statuses):
+    def out(self, weights=None):
+      seen.append(weights is None)
+      sol, w = solve(self, weights)
+      status = statuses[len(seen) - 1]
+      return SimpleNamespace(
+        status=status, solve_time=sol.solve_time, obj_val=sol.obj_val
+      ), w
+
+    seen.clear()
+    monkeypatch.setattr(_Program, "solve", out)
+
+  # An inaccurate first pass still gives a point to linearize at.
+  fake(["AlmostSolved", "Solved"])
+  assert fit_cvi(base(), slices=0).steps == 2
+  assert seen == [True, False]
+  for statuses in (["Solved", "AlmostSolved"], ["PrimalInfeasible"]):
+    fake(statuses)
+    with pytest.raises(Rejected, match=statuses[-1]) as e:
+      fit_cvi(base())
+    assert e.value.check == "solver"
+
+
+def test_nonpositive_variance_is_not_linearized():
+  p, *_ = small()
+  w, _ = shapes()
+  with pytest.raises(Rejected) as e:
+    p.density(-w)
+  assert e.value.check == "positivity"
+
+
+def test_trace_changes_nothing():
+  trace = {}
+  r = fit_cvi(base(), trace=trace)
+  assert r.surface == fit_cvi(base()).surface
+  assert 0 < trace["solve_ms"] < trace["fit_ms"]
+  for stage in ("repair", "certify", "insert", "certify_inserted"):
+    assert trace[f"{stage}_ms"] > 0
+  # The levels are data: every repair holds them.
+  levels = trace["fitted"][:, 0]
+  np.testing.assert_array_equal(trace["repaired"][:, 0], levels)
+  assert [row[0] for row in r.fitted.parameters] == levels.tolist()
+
+
+def test_invalid_input():
+  q = base()
+
+  columns = ["T", "k", "mid", "bid", "ask"]
+  nan = np.nan
+  for changes in (
+    dict(T=0),
+    dict(k=np.inf),
+    dict(mid=nan),
+    dict(bid=-0.1),
+    dict(bid=1.0),
+    dict(ask=0.01),
+    dict(ask=np.inf),
+    dict(bid=nan, ask=nan),
+  ):
+    rows = q.copy()
+    for column, value in changes.items():
+      rows[0, columns.index(column)] = value
+    with pytest.raises(ValueError, match="bid < mid < ask"):
+      fit_cvi(rows)
+  with pytest.raises(ValueError, match="rows"):
+    fit_cvi(q[:, :3])
+  with pytest.raises(ValueError, match="IV and error positive"):
+    fit_cvi(np.c_[q[:, :3], np.zeros(len(q))])
+  asks = q.copy()
+  asks[:12, 3] = nan  # an expiry without a bid
+  with pytest.raises(ValueError, match="Every expiry needs"):
+    fit_cvi(asks)
+  for options in (
+    dict(strikes=0),
+    dict(passes=0),
+    dict(passes=1.5),
+    dict(knots=0),
+    dict(knots=[0, 1]),
+    dict(anchor=-0.2),
+    dict(anchor=nan),
+    dict(anchor=[0.2, 0.2]),
+    dict(smoothing=-1),
+    dict(slices=-1),
+  ):
+    with pytest.raises(ValueError, match=r".+"):
+      fit_cvi(q, **options)
+
+
+def test_without_clarabel(monkeypatch):
+  monkeypatch.setitem(sys.modules, "clarabel", None)
+  with pytest.raises(ImportError, match=r"smileforge\[cvi\]"):
+    fit_cvi(base())
+  assert smileforge.fit(np.c_[base()[:, :3], np.full(36, 0.004)]).surface

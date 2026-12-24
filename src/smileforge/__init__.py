@@ -1,6 +1,7 @@
 """Certified normalized-variance splines for European options."""
 
 from .build import Built, Result, build_surface
+from .cvi import fit_cvi
 from .exact import (
   Inconclusive,
   Rejected,
@@ -30,6 +31,7 @@ __all__ = [
   "coverage_grid",
   "family_of",
   "fit",
+  "fit_cvi",
   "fit_lscw",
   "parameter_names",
   "project",
