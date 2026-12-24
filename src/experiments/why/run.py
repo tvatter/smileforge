@@ -84,13 +84,13 @@ def job(args):
     head.update(violations(prep, f))
     head["cert0"] = proved(f, f.x)
     out, rows = [], {}
-    for r, (kind, hold, damping) in reps.items():
+    for r, (kind, hold, damping, budget) in reps.items():
       g = f
       if kind == "released":
         g, kind = release(f, quotes(prep, s.min_quotes)), "hessian"
-      rec, y = repaired(prep, g, kind, held(g, hold), damping, limit=20.0)
+      rec, y = repaired(prep, g, kind, held(g, hold), damping, budget, 120.0)
       out.append(head | dict(repair=r) | rec)
-      if r == "own":
+      if r in ("own", "undamped"):
         rows[r] = y
     return out, (key, name, keep | rows)
   except Exception:

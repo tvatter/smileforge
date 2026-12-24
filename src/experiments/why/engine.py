@@ -309,7 +309,8 @@ def fit(spec, rows):
   x = np.zeros((n, d))
   x[:, 0] = np.log(a0)
   if not free:
-    flat = np.linalg.lstsq(fam.at(np.array(knots))[0], np.ones(len(knots)))[0]
+    # f = 1: every B-spline weight is one, or f(0) = 1 and nothing else.
+    flat = np.ones(p) if spec.family == "clamped" else np.eye(p)[0]
     x[:, 1:] = q[:, None] ** 2 * flat
   center = x.copy()
 
@@ -396,7 +397,7 @@ def fit(spec, rows):
     steps=it,
     converged=done,
     last_step=float(big),
-    rough_sd=1 / np.sqrt(lam * q),  # in own units
+    rough_sd=1 / np.sqrt(np.maximum(lam * q, 1e-300)),  # in own units
     own=own,
     knots=len(knots),
   )
@@ -490,7 +491,8 @@ def mend(f, kind="hessian", hold=False, steps=10, limit=30.0, damping=True):
           return first if first is not None else x, x, it, True, "", most
         if it == steps:
           break
-        if time.perf_counter() - t0 > limit:
+        # The time limit never cuts the ten steps that repair has.
+        if it >= 10 and time.perf_counter() - t0 > limit:
           return first, x, it, False, "time", most
         A, h = cuts
         if len(h) > 2 * n * d:

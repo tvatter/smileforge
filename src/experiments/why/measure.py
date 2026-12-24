@@ -194,7 +194,7 @@ def quadratic(f, v):
 
 
 def repaired(
-  prep, f, kind="hessian", hold=False, damping=True, budget=60, limit=30.0
+  prep, f, kind="hessian", hold=False, damping=True, budget=10, limit=30.0
 ):
   """Repair, certify, insert: the record of one variant, and the rows."""
   t0 = time.perf_counter()

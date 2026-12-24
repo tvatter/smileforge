@@ -10,20 +10,31 @@ from .engine import Spec
 INF, OFF = float("inf"), 1e3  # OFF: a prior too weak to matter
 
 LSCW = Spec()
-# Repairs: name -> (metric, levels held, damped). "own" is each fit's own:
-# the Hessian of its objective, coupling included, levels held if data.
-OWN = {"own": ("hessian", None, True)}
-FREE = {
-  "undamped": ("hessian", None, False),
-  "block": ("block", None, True),
-  "center": ("center", None, True),
+# Repairs: name -> (metric, levels held, damped, steps). "own" is each fit's
+# own: the Hessian of its objective, coupling included, levels held if data.
+OWN = {"own": ("hessian", None, True, 10)}
+SHORT = OWN | {"undamped": ("hessian", None, False, 10)}
+REPAIRS = SHORT | {
+  "block": ("block", None, True, 10),
+  "center": ("center", None, True, 10),
 }
-REPAIRS = OWN | FREE
 VARIANTS = REPAIRS | {
-  "sd": ("sd", None, True),
-  "atm-held": ("hessian", True, True),
-  "released": ("released", True, True),
+  "sd": ("sd", None, True, 10),
+  "atm-held": ("hessian", True, True, 10),
+  "released": ("released", True, True, 10),
 }
+LONG = {"long": ("hessian", None, True, 60)}
+# Fits whose repair is also given 60 steps ("long").
+SLOW = (
+  "bare",
+  "F00000",
+  "F10000",
+  "F11000",
+  "level-raw",
+  "pspline-raw",
+  "pspline-z-asinh",
+  "tensor",
+)
 
 
 def removals():
@@ -123,6 +134,20 @@ def psplines():
   ]
 
 
+def added():
+  """Added after the BTC and synthetic results of the first sweep: one of
+  LSCW's weak priors at a time, alone, on the plain splines."""
+  pool = {s.name: s for s in [*psplines(), *factorial()]}
+  out = []
+  for n in ("pspline-raw", "pspline-z-asinh", "F00000", "F10000", "F11000"):
+    s = pool[n]
+    out.append(s.but(f"{n}+shape", prior_shape=3.0))
+    if not n.startswith("F"):
+      out.append(s.but(f"{n}+term", term=0.35))
+      out.append(s.but(f"{n}+shape+term", prior_shape=3.0, term=0.35))
+  return out
+
+
 OTHER = ("cvi", "cvi-free", "tensor")
 
 
@@ -130,13 +155,32 @@ def arms(which="all"):
   """[(fit, repairs)]; a fit is a Spec or a name of OTHER."""
   out = []
   if which in ("all", "removals"):
-    out += [(s, VARIANTS if s.name == "lscw" else REPAIRS) for s in removals()]
-  if which in ("all", "factorial"):
-    out += [(s, REPAIRS) for s in factorial()]
-  if which in ("all", "psplines"):
-    out += [(s, REPAIRS) for s in psplines()]
-  if which in ("all", "other"):
-    out += [(s, REPAIRS) for s in OTHER]
+    # The sweeps of scales and knots get the fit's own repair only.
+    out += [
+      (
+        s,
+        VARIANTS
+        if s.name == "lscw"
+        else SHORT
+        if "=" in s.name or s.name.startswith("knots")
+        else REPAIRS,
+      )
+      for s in removals()
+    ]
+  if which in ("all", "plain", "factorial"):
+    out += [(s, SHORT) for s in factorial()]
+  if which in ("all", "plain", "psplines"):
+    out += [(s, SHORT) for s in psplines()]
+  if which in ("all", "plain", "added"):
+    out += [(s, SHORT) for s in added()]
+  if which == "clamped":  # those that the start of the B-splines affects
+    out += [(s, SHORT) for s in [*psplines(), *added()[:6]]]
+    out += [(s, SHORT) for s in removals() if s.name == "clamped"]
+  if which in ("all", "plain", "other"):
+    out += [(s, SHORT) for s in OTHER]
+  if which == "long":
+    pool = {name_of(s): s for s, _ in arms()}
+    out += [(pool[n], LONG) for n in SLOW]
   return out
 
 
