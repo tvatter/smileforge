@@ -978,6 +978,49 @@ def test_rule_intervals_resample_whole_weeks():
   assert r["change_lo95"] < r["change"] < r["change_hi95"]
 
 
+def test_levels_between_expiries():
+  from experiments.benchmark.rules_run import level_between
+
+  t = np.array([0.1, 0.25, 0.6])
+  for p in (0.7, 1.0, 1.4):  # a power of time, exact for the second level
+    w = 0.04 * t**p
+    linear, power = level_between(w[0], w[2], t[[0, 2]], t[1])
+    assert power == pytest.approx(w[1], rel=1e-14)
+    assert np.sign(linear - w[1]) == np.sign(p - 1) or p == 1.0
+    assert w[0] < power < w[2]
+  for end in (0, 1):
+    got = level_between(0.02, 0.05, (0.1, 0.6), (0.1, 0.6)[end])
+    np.testing.assert_allclose(got, (0.02, 0.05)[end], rtol=1e-14)
+
+
+def test_exponents_of_the_skew():
+  from experiments.benchmark.rules_report import MATURITY, exponents
+
+  T = np.geomspace(0.01, 2, 24)
+  rows = []
+  for day, g in (("20260105", 1.2), ("20260106", 1.8)):
+    v = 0.2 * np.sqrt(T)
+    rows.append(dict(day=day, T=T, atm=v, slope=-0.3 * v ** (g - 1)))
+  s = pd.concat(map(pd.DataFrame, rows)).assign(
+    underlying="SPX", clock="trading", fit="lscw"
+  )
+  s["maturity"] = pd.cut(s["T"] * 365, MATURITY[0], labels=MATURITY[1])
+  out = exponents(s).loc["SPX"]
+  assert list(out.index) == MATURITY[1]
+  np.testing.assert_allclose(out.g, 1.5)
+  assert (out.below == 0.5).all()
+  # A class where the slope changes its sign has no exponent on that day.
+  s.loc[(s.day == "20260106") & (s["T"] > 1.9), "slope"] = 0.1
+  out = exponents(s).loc["SPX"]
+  assert out.days[">180d"] == 1
+  assert out.g[">180d"] == pytest.approx(1.2)
+
+
+def main_rows(x, design):
+  """The rows of a design scored beyond two weeks, with LSCW."""
+  return x[(x.fit == "lscw") & (x.design == design) & x.beyond]
+
+
 def test_rules_run_and_report(tmp_path):
   from experiments.benchmark import rules_report
   from experiments.benchmark.__main__ import load
@@ -987,8 +1030,11 @@ def test_rules_run_and_report(tmp_path):
   run(load, keys, tmp_path / "rules-synthetic", workers=1)
   with pytest.raises(FileExistsError):  # results are never overwritten
     run(load, keys, tmp_path / "rules-synthetic", workers=1)
-  x, g, f = rules_report.load(tmp_path, "synthetic")
+  x, g, f, s = rules_report.load(tmp_path, "synthetic")
   assert f.ok.all()
+  # The design that hides nothing gives every smile at the money, once a fit.
+  assert len(s) == f.kept[f.design == "all"].sum()
+  assert not s.duplicated(["snapshot", "fit", "e"]).any()
   assert set(f.design) == {"all", "one-out", "thin-0.4", "thin-0.8"}
   assert len(g) == (f.kept - 1).sum()
   assert set(x.rule) == set(rules_report.ORDER)
@@ -1009,12 +1055,30 @@ def test_rules_run_and_report(tmp_path):
   assert c.passed[2] == (
     g[g.fit == "lscw"].ok.all() and (g[g.fit == "lscw"].g > -1e-9).all()
   )
+  # The second round: the usual rule has the linear level, rays the other.
+  c = pd.read_csv(tmp_path / "rules-report" / "second.csv")
+  assert list(c.claim) == ["2a", "2b", "2c", "2d"]
+  thin = main_rows(x, "thin-0.8")
+  for i, col in enumerate(("err", "power")):
+    for rule, value in (("rays", "power"), ("strike", col)):
+      r = thin[thin.rule == rule]
+      assert c[rule][i] == pytest.approx(r[value].sum() / r.n.sum())
+  # The level's error in volatility, half of that in total variance.
+  level = pd.read_csv(tmp_path / "rules-report" / "level.csv")
+  first = level[level.design == "thin-0.8"].iloc[-1]
+  r = x[(x.fit == "lscw") & (x.design == "thin-0.8") & (x.rule == "rays")]
+  r = r[r.maturity == first.maturity].drop_duplicates(["snapshot", "e"])
+  for name, col in (("linear", "level"), ("power", "power_level")):
+    ratio = np.sqrt(r[col] / r.own_level)
+    want = 100 * np.log(ratio)
+    assert first[f"{name}_mean"] == pytest.approx(want.mean())
+    assert first[f"{name}_size"] == pytest.approx(want.abs().mean())
   assert (tmp_path / "rules-report" / "RULES.md").exists()
   assert not (tmp_path / "rules-report" / "claims_year.csv").exists()
   # A run over two calendar years is also judged year by year.
   two = tmp_path / "rules-two"
   two.mkdir()
-  for name in ("errors", "gaps", "fits"):
+  for name in ("errors", "gaps", "fits", "smiles"):
     d = pd.read_parquet(tmp_path / "rules-synthetic" / f"{name}.parquet")
     d.loc[d.snapshot == keys[0], "day"] = "20240105"
     d.to_parquet(two / f"{name}.parquet")
@@ -1078,14 +1142,15 @@ def test_rules_are_scored_on_both_clocks_for_spx():
   for c in ("snapshot_utc", "quote_utc", "expiry_utc"):
     df[c] += pd.Timedelta(hours=6)  # to the close
   mk = build_market(df)
-  e, _, f = map(pd.DataFrame, score(mk, "SPX_test"))
+  e, _, f, _ = map(pd.DataFrame, score(mk, "SPX_test"))
   # A fit that the library rejects, as CVI's here, is a row with its reason.
   assert f[f.fit == "lscw"].ok.all()
   assert f.error[~f.ok].str.startswith("Violation: Butterfly").all()
   second = f[f.clock == "calendar"]
   assert list(zip(second.design, second.fit)) == [("one-out", "lscw")]
   # The clock moves the at-the-money level of a held-out expiry: linear in
-  # its own time between the fitted ones, for quotes of the same variance.
+  # its own time between the fitted ones or a power of it, for quotes of the
+  # same variance.
   prep = prepare(mk, np.ones(len(mk.groups), bool))
   kept, held = splits.between(prep.T)["one-out"]
   q = prep.t[prep.t.e.isin(kept)]
@@ -1094,7 +1159,9 @@ def test_rules_are_scored_on_both_clocks_for_spx():
     s = fit_lscw(np.c_[time[q.e], q.k, q.mid_iv * r, q.err * r]).fitted
     atm = [s.atm(i) for i in range(len(s.times))]
     x = e[(e.clock == clock) & (e.design == "one-out") & (e.fit == "lscw")]
-    level = x.groupby("e")["level"].first()
+    level = x.groupby("e")[["level", "power_level"]].first()
     assert list(level.index) == list(held)
     want = np.interp(time[held], s.times, atm)
-    np.testing.assert_allclose(level, want, rtol=1e-12)
+    np.testing.assert_allclose(level["level"], want, rtol=1e-12)
+    want = np.interp(np.log(time[held]), np.log(s.times), np.log(atm))
+    np.testing.assert_allclose(np.log(level.power_level), want, atol=1e-12)

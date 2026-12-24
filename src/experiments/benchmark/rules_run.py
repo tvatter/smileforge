@@ -2,12 +2,12 @@
 
 For each snapshot, clock, design (splits.between) and fit: fit the kept
 expiries, then price the quotes of every held-out expiry from the fitted
-smiles of its two neighbors, under every rule and twice: with the
-at-the-money total variance linear in the clock (err), and with that of the
-held-out expiry itself, cut to the range of its neighbors (own), which leaves
-the error in the shape of the smile only. The error of a quote is its
-distance outside the spread, in half-spreads, the half-spread at least half a
-tick.
+smiles of its two neighbors, under every rule and three times: with the
+at-the-money total variance linear in the clock (err), a power of the clock
+(power), and that of the held-out expiry itself, cut to the range of its
+neighbors (own), which leaves the error in the shape of the smile only. The
+error of a quote is its distance outside the spread, in half-spreads, the
+half-spread at least half a tick.
 
 A held-out expiry keeps its own forward and discount, as if they were quoted:
 the rules interpolate volatility, not forwards. `library` is the surface that
@@ -17,13 +17,15 @@ gap; the other rules use the fitted expiries only.
 SPX runs on both clocks, trading time first; other underlyings trade around
 the clock and run on calendar time. The second clock serves the design
 one-out with LSCW only. The design `all` fits every expiry and holds out
-none. Every gap between kept expiries, of every fit, is checked for the
-theorem's conditions and for arbitrage of the rule `rays` in between
-(rules.conditions, rules.violations).
+none; it gives V and its first two derivatives at the money. Every gap
+between kept expiries, of every fit, is checked for the theorem's conditions
+and for arbitrage of the rule `rays` in between (rules.conditions,
+rules.violations).
 
-A run writes three tables into a new directory: errors (a row per held-out
+A run writes four tables into a new directory: errors (a row per held-out
 expiry, region of strikes and rule, with sums over quotes), gaps (a row per
-gap and fit) and fits (a row per fit, failed ones included).
+gap and fit), fits (a row per fit, failed ones included) and smiles (a row
+per expiry of the design `all`).
 """
 
 import time
@@ -46,6 +48,7 @@ FITS = {
 }
 MIN_QUOTES = 12  # an expiry with fewer is left out of the snapshot
 REGIONS = ("core", "shoulder", "wing")  # |z| <= 1, <= 2.5 and beyond
+TABLES = ("errors", "gaps", "fits", "smiles")
 
 
 def clocks(market):
@@ -54,6 +57,14 @@ def clocks(market):
   if market.underlying != "SPX":
     return {"calendar": calendar}
   return {"trading": trading_time(market), "calendar": calendar}
+
+
+def level_between(w0, w1, times, tau):
+  """At-the-money total variance at the clock time tau between w0 and w1 at
+  the two `times`: linear in the clock, and a power of it."""
+  u = (tau - times[0]) / (times[1] - times[0])
+  s = np.log(tau / times[0]) / np.log(times[1] / times[0])
+  return (1 - u) * w0 + u * w1, w0 ** (1 - s) * w1**s
 
 
 def distance(prep, idx, o):
@@ -74,7 +85,8 @@ def score_expiry(prep, e, lo, hi, times, tau, surface):
   w0, w1 = lo.atm**2, hi.atm**2
   u = (tau - times[0]) / (times[1] - times[0])
   own = prep.sigma_star[e] ** 2 * prep.T[e]
-  levels = {"err": (1 - u) * w0 + u * w1, "own": min(max(own, w0), w1)}
+  linear, power = level_between(w0, w1, times, tau)
+  levels = {"err": linear, "power": power, "own": min(max(own, w0), w1)}
   z = np.abs(k) / np.sqrt(own)
   region = np.where(z <= 1, 0, np.where(z <= 2.5, 1, 2))
   n = np.bincount(region, minlength=len(REGIONS))
@@ -95,8 +107,10 @@ def score_expiry(prep, e, lo, hi, times, tau, surface):
       rule=r,
       n=int(n[j]),
       err=sums[r, "err"][j],
+      power=sums[r, "power"][j],
       own=sums[r, "own"][j],
-      level=levels["err"],
+      level=linear,
+      power_level=power,
       own_level=own,
       cut=not w0 <= own <= w1,
     )
@@ -106,7 +120,7 @@ def score_expiry(prep, e, lo, hi, times, tau, surface):
 
 
 def score(market, key):
-  """The rows of errors, gaps and fits of one snapshot."""
+  """The rows of errors, gaps, fits and smiles of one snapshot."""
   prep = prepare(market, np.ones(len(market.groups), bool))
   t = _train(prep)
   count = t.groupby("e").size()
@@ -123,7 +137,7 @@ def score(market, key):
     day=f"{market.snapshot:%Y%m%d}",
     underlying=market.underlying,
   )
-  errors, gaps, fits = [], [], []
+  errors, gaps, fits, smiles = [], [], [], []
   for c, (clock, time_to) in enumerate(clocks(market).items()):
     tau = time_to[e]
     tied = bool((np.diff(tau) <= 0).any())
@@ -159,13 +173,17 @@ def score(market, key):
           for lo, hi, a, b in zip(s, s[1:], T[kept], T[kept][1:]):
             seen = conditions(lo, hi) | violations(lo, hi)
             checks.append(dict(at, T0=a, T1=b, **seen))
+          jets = [q(np.zeros(1), True) for q in s] if design == "all" else []
         except Exception as error:
           row["error"] = f"{type(error).__name__}: {error}"[:200]
           continue
         row.update(ok=True, repairs=r.repairs)
         errors += new
         gaps += checks
-  return errors, gaps, fits
+        for i, jet in enumerate(jets):
+          jet = dict(zip(("atm", "slope", "curve"), np.concatenate(jet)))
+          smiles.append(dict(at, e=int(e[i]), T=T[i], tau=tau[i], **jet))
+  return errors, gaps, fits, smiles
 
 
 def _worker(args):
@@ -177,7 +195,7 @@ def run(load, keys, out, workers=6):
   """Score the snapshots `keys` into the new directory `out`."""
   out = Path(out)
   out.mkdir(parents=True)
-  tables = [], [], []
+  tables = [], [], [], []
   with ProcessPoolExecutor(workers) as pool:
     jobs = pool.map(_worker, [(load, key) for key in keys])
     for key, parts in zip(keys, jobs):
@@ -185,7 +203,7 @@ def run(load, keys, out, workers=6):
         table.append(pd.DataFrame(rows))
       failed = sum(not f["ok"] for f in parts[2])
       print(f"{key}: {len(parts[2])} fits, {failed} failed", flush=True)
-  for name, table in zip(("errors", "gaps", "fits"), tables):
+  for name, table in zip(TABLES, tables):
     pd.concat(table, ignore_index=True).to_parquet(
       out / f"{name}.parquet", index=False
     )

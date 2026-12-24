@@ -11,7 +11,7 @@
     python -m experiments.benchmark rules-report DATASET ... [--out DIR]
 
 DATASET: synthetic, btc-dev, btc-test, eth-dev, eth-test, crypto-dev,
-crypto-test, spx-dev, spx-test, spx-2023-24. Snapshots are read from
+crypto-test, spx-dev, spx-test, spx-2023-24, spx-2026. Snapshots are read from
 $SMILEFORGE_DATA (default: the repository's data/), results go to
 $SMILEFORGE_DATA/results/NAME (default DATASET-SPEC), the diagnosis of a
 model as fitted (CVI, CVI-fine or LSCW-fit) to results/cvi-diagnosis and the
@@ -63,7 +63,7 @@ def load(key):
 # Early-close sessions (13:00 ET): their end-of-day chains are near empty.
 EARLY_CLOSE = (
   *("20230703", "20231124", "20240703", "20241129", "20241224"),
-  *("20250703", "20251128", "20251224"),
+  *("20250703", "20251128", "20251224", "20261127", "20261224"),
 )
 # Whole ISO weeks on each side, like the weekly blocks of the bootstrap.
 SPX_TEST_FROM = pd.Timestamp("2025-06-30")  # Monday of ISO week 2025-W27
@@ -100,6 +100,12 @@ def keys(dataset):
     return rel(p for p in spx(snap, 2025) if (dataset == "spx-dev") == dev(p))
   if dataset == "spx-2023-24":  # from June 2023 on, where the source starts
     return rel(spx(snap, 2023, 2024))
+  # Chains of 21 December 2026 on were looked at before the protocol's second
+  # round, so its data stop on the Friday before.
+  if dataset == "spx-2026":
+    return rel(
+      p for p in spx(snap, 2026) if p.stem.split("_")[-1][:8] <= "20261218"
+    )
   coin, _, part = dataset.partition("-")
   coins = {"btc": ["btc"], "eth": ["eth"], "crypto": ["btc", "eth"]}
   if coin not in coins or part not in ("dev", "test"):
@@ -127,6 +133,7 @@ DATASETS = (
   "spx-dev",
   "spx-test",
   "spx-2023-24",
+  "spx-2026",
 )
 
 
