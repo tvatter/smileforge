@@ -3,7 +3,7 @@
 There are two rounds, both fixed on 24 December 2026.
 
 1. **The first round** goes down to "Results of the first round". Its main claim failed on new SPX data. Its text, apart from those results, is the one pushed before that data was requested (commits 6069247 and 468daf1).
-2. **The second round** starts at "Second round". It changes one thing, the at-the-money level between two expiries, and tests it on other new data.
+2. **The second round** starts at "Second round". It changes one thing, the at-the-money level between two expiries, and tests it on other new data. Every claim passed: see "Results of the second round".
 
 Each time, this file and the code that makes every table were pushed before the new SPX quotes were requested. Whatever departs from the protocol goes into its last section, with the reason.
 
@@ -261,6 +261,55 @@ The level was chosen on these days, so this table confirms nothing. The new data
 | 2b | BTC and ETH, January to June 2025, `thin-0.8`, beyond two weeks | 0.795 | 1.277 | −38% | −0.841 to −0.161 | 10 of 11 | yes |
 | 2c | BTC and ETH, January to June 2025, full chain, beyond two weeks | 0.309 | 0.580 | −47% | −0.377 to −0.164 | 11 of 13 | yes |
 | 2d | BTC and ETH, January to June 2025, 476 gaps | | | | no failure | | yes |
+
+## Results of the second round
+
+Run on 24 December 2026, from 23:52 on, at commit d3a809c. The 243 SPX chains of 2 January to 18 December 2026 arrived complete between 23:32 and 23:50 on 24 December, after this protocol was pushed (8c99d6c, 23:32:14). The early close of 27 November is left out, and no fit failed.
+
+**Every claim passes.**
+
+| Claim | On | rays, new level | fixed strike | Change | 95% interval of the difference | Days better | Passes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2a | SPX 2026, `thin-0.4`, beyond two weeks | 0.307 | 0.604 | −49% | −0.332 to −0.264 | 237 of 242 | yes |
+| 2a | SPX 2026, `thin-0.8`, beyond two weeks | 1.082 | 2.987 | −64% | −2.104 to −1.721 | 240 of 242 | yes |
+| 2b | SPX 2026, `thin-0.4`, beyond two weeks | 0.307 | 0.682 | −55% | −0.421 to −0.333 | 242 of 242 | yes |
+| 2b | SPX 2026, `thin-0.8`, beyond two weeks | 1.082 | 3.014 | −64% | −2.117 to −1.760 | 242 of 242 | yes |
+| 2c | SPX 2026, full chain | 0.0636 | 0.0679 | −6% | −0.0067 to −0.0019 | 155 of 242 | yes |
+| 2d | SPX 2026, 36,703 gaps | | | | no failure | | yes |
+| 2a | BTC, `thin-0.8`, beyond two weeks | 1.234 | 4.101 | −70% | −3.571 to −2.184 | 178 of 182 | yes |
+| 2b | BTC, `thin-0.8`, beyond two weeks | 1.234 | 1.807 | −32% | −0.653 to −0.494 | 175 of 182 | yes |
+| 2c | BTC, full chain, beyond two weeks | 0.580 | 1.363 | −57% | −1.096 to −0.505 | 166 of 184 | yes |
+| 2d | BTC, 3,733 gaps | | | | no failure | | yes |
+
+With CVI as the fit every claim passes too, with nearly the same numbers.
+
+Secondary results:
+
+- **Shape alone.** With the hidden expiry's own level, rays come much closer than fixed strike on SPX beyond two weeks: 0.090 against 0.529 on `thin-0.4` and 0.649 against 2.895 on `thin-0.8`, better on all 242 days in both.
+- **The first round's claims** hold on SPX 2026 as well. With the linear level, rays are 14% and 10% better than the usual rule on the two thinned chains, so claim (a), which failed on 2023–24, passes here. The full chain is a tie (0.0673 against 0.0679), and trading time beats calendar time (0.067 against 0.341).
+- **By maturity.** Each cell gives rays with the new level / fixed strike with the new level / the usual rule:
+
+| | 2–14 days | 14–60 days | 60–180 days | over 180 days |
+| --- | --- | --- | --- | --- |
+| SPX 2026, full chain | 0.350 / 0.355 / 0.370 | 0.027 / 0.027 / 0.027 | 0.008 / 0.009 / 0.011 | 0.011 / 0.012 / 0.014 |
+| SPX 2026, `monthlies` | 0.903 / 0.884 / 1.503 | 0.319 / 0.499 / 0.515 | 0.010 / 0.020 / 0.012 | 0.011 / 0.011 / 0.011 |
+| SPX 2026, `thin-0.4` | 1.080 / 0.976 / 1.047 | 0.315 / 0.422 / 0.433 | 0.108 / 0.613 / 0.684 | 0.565 / 1.253 / 0.820 |
+| SPX 2026, `thin-0.8` | 1.886 / 1.686 / 1.984 | 0.895 / 1.868 / 1.863 | 0.903 / 3.367 / 3.846 | 1.508 / 4.445 / 3.558 |
+| BTC, full chain | 0.697 / 0.800 / 0.569 | 0.592 / 0.766 / 1.342 | 0.664 / 0.726 / 1.596 | 0.103 / 0.101 / 0.188 |
+| BTC, `thin-0.4` | 0.845 / 0.882 / 0.795 | 0.446 / 0.540 / 0.951 | 0.786 / 0.873 / 2.122 | 0.152 / 0.154 / 0.149 |
+| BTC, `thin-0.8` | 1.141 / 1.269 / 0.998 | 1.074 / 1.636 / 3.880 | 1.449 / 1.956 / 4.201 | 0.512 / 0.975 / 1.548 |
+
+- **The short end is the weak spot.** Within two weeks rays are 11% and 12% worse than fixed strike on the thinned SPX chains at the same level, and on BTC the new level is worse than the linear one: on the full chain the error along rays is 0.697, against 0.457 with the linear level and 0.569 for the usual rule.
+- **Other rules.** With the new level, `rays-log` and `shape` are again slightly more accurate than `rays` on SPX (0.378 and 0.377 against 0.413 on `thin-0.4`, all maturities), and `d2` beats it at long maturities (1.192 against 1.508 beyond 180 days on `thin-0.8`). None of them is safe for all smiles. We do not switch.
+
+**The prediction** holds where g is far from 3/2, and is half right at the short end:
+
+| | 2–14 days | 14–60 days | 60–180 days | over 180 days |
+| --- | --- | --- | --- | --- |
+| g, with its 95% interval | 1.48 (1.41 to 1.55) | 1.28 (1.24 to 1.32) | 1.19 (1.16 to 1.21) | 1.03 (1.00 to 1.06) |
+| change on `thin-0.4`, `thin-0.8` | +11%, +12% | −25%, −52% | −82%, −73% | −55%, −66% |
+
+Beyond 60 days g is well below 3/2, and rays cut the error by more than half. Within two weeks there is no gain, as we expected, but g is close to 3/2 and not above it. With the hidden expiry's own level, the two rules are within 9% of each other there.
 
 ## Later parts, not run yet
 
