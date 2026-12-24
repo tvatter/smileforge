@@ -194,7 +194,7 @@ Everything else supports the research and is never imported by `smileforge`:
 ## Development
 
 - `make check` runs ruff (lint and format check), codespell and ty; `make format` applies ruff's fixes and formatting.
-- `make test` runs pytest with coverage, `make test-lowest` runs it against the lowest supported NumPy and SciPy.
+- `make test` runs pytest with coverage, `make test-lowest` runs it against the lowest supported NumPy, SciPy and Clarabel.
 - The pre-commit hooks (`make sync` installs them) run the same checks on every commit, and CI runs them on every pull request.
 - [AGENTS.md](AGENTS.md) holds the conventions and the invariants a change must keep.
 
