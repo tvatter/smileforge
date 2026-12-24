@@ -5,6 +5,12 @@ Three readings: a referee, a trader and a staff engineer. Line comments are on
 the pull request. New theory and rewritten text are in
 [proposal.tex](proposal.tex). Scripts and prototypes are next to this file.
 
+*Revised the same day, after Thibault's reply on #12. Changed: 3.1, the venue
+(7), the order of work (8), and what follows from them. The first version asked
+to reopen #12 as the library's main interpolation. It passed over the variants
+that #12 had already measured, and undervalued a guarantee that needs no proof
+between the slices.*
+
 ## 1. Verdict
 
 **The mathematics is right, the code is good, and the generalization to CVI is
@@ -16,9 +22,9 @@ on the snapshots supplied.
 The checks below point elsewhere:
 
 1. The factor of five from inserted slices is measured against the plain blend
-   of calls. Total variance linear in time gets nearly all of it with no
-   inserted slice, and you already wrote its certificate, in the closed pull
-   request #12 (3.1).
+   of calls, whose inflated wings are well known. Total variance linear in time
+   gets nearly all of it with no inserted slice. The note has to show that
+   baseline, whichever rule the library uses (3.1).
 2. LSCW's lead over CVI is its coupling across expiries, not its slice. CVI
    with the same term matches or beats it on BTC (3.2).
 3. The cost of the certificate comes from running every sign test in Python
@@ -27,11 +33,10 @@ The checks below point elsewhere:
    undefined local volatilities inside the quoted strikes on 12 of 14 SPX days,
    and the repair removes them all (3.4).
 
-**Venue: *Risk* first, then an academic paper.** The case for *Risk* is
-stronger than it was for the previous version, because the subject is now a
-published *Risk* method and a gap that its author leaves open. The note is
-about twice the length allowed and has to lead with CVI. The academic paper has
-a real theorem to offer once the interpolation of #12 is back (section 7).
+**Venue: the academic paper first, then *Risk*.** The theory of 3.1 now has a
+result of its own, and a preprint gives the short article a place to send its
+proofs. The *Risk* article is about CVI, its repair and local volatility, at
+half the length of the note (section 7).
 
 **The pull request.** One soundness bug to fix before merging: the proof cache
 trusts a family's `__eq__` (5.1). The rest can follow in separate requests.
@@ -56,62 +61,77 @@ and should not be used to choose settings.
 
 ## 3. Four findings that change the note
 
-### 3.1 Reopen #12, as the main rule and not as a fallback
+### 3.1 Linear total variance: a baseline for the note, a theorem for the paper
 
-Mean distance outside the spread at held-out expiries, in half-spreads, from
-the same repaired slices:
+**Keeping #12 out of the library was right.** The blend is free of arbitrage by
+construction, so only slices need a certificate. The certificate of #12 costs
+more than the inserted slices that it would replace.
 
-| Between the fitted slices | BTC, LSCW | BTC, CVI | SPX, LSCW | SPX, CVI |
+Same fits, quotes and machine for every row. LSCW, errors at held-out expiries
+in half-spreads (92 BTC days, 14 SPX days), and milliseconds added to the fit,
+repair and certificate of the fitted slices, which take 8 on BTC and 119 on SPX
+(medians of 8 and 6 surfaces):
+
+| Between the fitted slices | Error, BTC | Error, SPX | Time, BTC | Time, SPX |
 |---|---:|---:|---:|---:|
-| Blend of calls | 4.261 | 4.231 | 0.400 | 0.427 |
-| Blend, one inserted slice | 1.349 | 1.333 | 0.364 | 0.381 |
-| Blend, four inserted slices (the note) | 0.856 | 0.872 | 0.355 | 0.380 |
-| Blend, eight inserted slices | 0.826 | 0.846 | 0.355 | 0.379 |
-| **Total variance linear in time, fixed k** | **0.912** | **0.926** | **0.355** | **0.377** |
+| Blend, no slice | 4.288 | 0.364 | 0 | 0 |
+| **Blend, four slices (the note)** | **0.851** | **0.328** | **18** | **161** |
+| Linear, no slice, exact proof of #12 | 0.914 | 0.327 | 58 | 457 |
+| Linear, one slice, exact proof | 0.808 | 0.329 | 120 | 948 |
+| Linear, four slices, exact proof | 0.805 | 0.327 | 308 | 2,240 |
+| Linear, no slice, filter, wings exact | 0.914 | 0.327 | 8 | 45 |
 
-184 BTC days, 42 SPX days for LSCW, 21 for CVI.
+This agrees with #12 and fills in what it did not have, the 2025 SPX chains:
 
-- **The blend of calls is the wrong baseline.** In a wing, it moves almost all
-  of the calendar variance to just after the earlier expiry (Proposition 3 of
-  the proposal gives the exact limit). The inserted slices repair that defect.
-- The plain rule matches four slices on SPX and is about 6% worse on BTC. One
-  inserted slice with the linear rule on each side reaches 0.810 on 46 BTC
-  days, against 0.855 for the note's method. Your crypto development figures in
-  #12 say the same: 0.450 against 0.483, with four slices.
-- **Every gap I tried passes, exactly and without inserted slices**: 638 on BTC
-  (37 days), 1,510 on SPX (14 days), LSCW and CVI together, and 165 on
-  synthetic markets. My certificate is independent of your `certify_gaps`. The
-  two agree on the 230 gaps where I ran both.
-- Local volatility improves too. Within one gap, the note's surface has a
-  saw-tooth at the inserted slices:
+- **With no slice, linear total variance ties the note's method on SPX** and is
+  7% worse on BTC, as on your synthetic markets (152.9 against 144.3).
+- **The gain of the variant that costs 11 times more takes one slice, not
+  four**: 0.808 against 0.805 on BTC. Against the note's method, one slice gains
+  0.043 [0.034, 0.053] there. On SPX it gains nothing, and is clearly worse on 2 of 14 days.
+- **Your guess on speed holds for the exact proof.** The
+  [filter](prototypes/gap_filter.py) reverses it: it proves 100% of the cells on
+  BTC and 99.95% on SPX. It would speed up the note's own checks as well, so
+  speed will not decide between the two rules once it exists. Its error bound
+  is argued, not proven.
+
+**What the note needs, whichever rule it uses.** A referee who knows what the
+blend does to the wings will not accept it as the baseline. Add the row "linear,
+no slice" to the table. The factor of five becomes 7% on BTC and nothing on SPX,
+so the case for the inserted slices is the guarantee without a proof in time.
+That case is good. Make it in those words.
+
+**What inserted slices do not fix.** Within a gap, local volatility keeps a
+saw-tooth at each of them:
 
 ![Local volatility inside one BTC gap, by interpolation](figures/local-vol-gap.png)
 
-**Why reopen it.** #12 closed because the rule tied the default on SPX and did
-not earn 316 lines of exact code. That test could hardly have come out otherwise:
-the rule was a fallback, and only 1.5% of SPX gaps fall back. Three things are
-different if it is the main rule:
+**What the academic paper gets.** "Every gap needs its own proof" has a better
+answer than a certificate. The identity of the proposal gives a condition on the
+two slices alone, with no test in time (Proposition 2). With h = 1 − kw'/(2w):
 
-- It replaces code: most of `insert.py`, the four candidates per gap and the
-  inversion of blended prices.
-- CVI leaves the interpolation in time open, and the note now leads with CVI.
-  "The rule you would try first, proved free of arbitrage" is a better answer
-  than a new construction.
-- It is the one result here that is not an assembly of known pieces (4.1).
+    β = (w₁ − w₀)/w₀ · (h₀² − h₁²)⁺ + k² (w₀'w₁ − w₁'w₀)² / (4 w₀³ w₁)
 
-**What it costs.** `certify_gaps` takes about 70 ms on a BTC surface and 520 on
-an SPX one, more than the inserted slices do now. So the filter of 3.3 has to
-come first. Evaluating the same coefficients in floating point takes about 2 and
-10 ms, and all of them came out nonnegative without subdivision.
+If β ≤ (√g₀ + √g₁)² at every strike, no smile in between has butterfly
+arbitrage. β is of second order in the difference between the slices, which
+explains why no real gap fails: a failure needs slices far apart or a density
+close to zero. On a dense grid of strikes, the condition holds for:
 
-**Proposal.** Linear total variance as the interpolation, its certificate as
-the main theorem, one inserted slice as an option for wide gaps, and the blend
-as the fallback for a gap that fails. The short end, Lemma 3, becomes the case
-w = 0 of the same rule. Any increasing clock works, so a desk can use business
-time.
+| | Gaps | Condition holds |
+|---|---:|---:|
+| BTC, LSCW | 396 | 396 |
+| BTC, CVI | 396 | 392 |
+| SPX, LSCW | 755 | 755 |
+| SPX, CVI | 755 | 754 |
 
-Beyond #12, I found no earlier proof in the literature. I did not search
-exhaustively, so check before claiming it.
+The exact certificate proves the other five. So the paper has a question that
+every desk meets, a clean answer, and evidence that the answer is nearly always
+yes. I found no earlier version of the identity or of the condition. I did not
+search exhaustively, so check before claiming them.
+
+**Recommendation.** Keep the blend and the inserted slices in the library and in
+the *Risk* article. Keep #12 closed, and port `certify_gaps` to families as code
+for the academic paper. Look again at one slice with the linear rule once the
+filter exists.
 
 ### 3.2 LSCW's lead is its coupling
 
@@ -192,10 +212,9 @@ for *Risk*.
 
 1. **The main theorem is an assembly.** Q = 16f²g is a substitution, the wing
    is a quadratic, and the blend is Gatheral and Jacquier's lemma. Useful, but
-   thin for an academic journal. The linear interpolation supplies a result
-   that is not an assembly: the finite test of #12, and an identity for the
-   density factor that says what can go wrong and by how much (Propositions 2
-   and 1 of the proposal).
+   thin for an academic journal. Linear total variance supplies results that
+   are not: the identity, the condition on two slices, and the finite test of
+   #12 (Propositions 1 to 3 of the proposal).
 2. **"Sound but not complete" undersells the certificate.** It is complete for
    surfaces with a margin, with an explicit depth (Theorem 1 of the proposal).
    With nine halvings it accepts every cell whose minimum of Q exceeds
@@ -239,8 +258,9 @@ earnings or drop the promise.
   (three days per market, 12 refits) the coupling lowers the standard deviation
   of CVI's refitted volatilities at every moneyness, typically by a fifth. That
   is worth a proper exhibit, and it matters more to a desk than strike blocks.
-- **Clock**: overnight, weekend and event variance need business time. The
-  linear rule takes any clock. The blend's weight does not say.
+- **Clock**: overnight, weekend and event variance need business time. Any
+  increasing weight keeps the blend free of arbitrage, so say that θ(t) may run
+  on any clock.
 - **Speed table**: "7 times faster" compares an unconstrained fit with a
   constrained one. LSCW's fit with its repair against CVI's fit is the fair
   pair: 3.7 against 17 ms on BTC, 81 against 100 on SPX.
@@ -280,8 +300,8 @@ earnings or drop the promise.
 - **`trace` is an untyped dictionary** with about 20 keys, written by four
   modules and read by the benchmark. Make it a dataclass. `_lap` and `_count`
   are utilities and do not belong in `insert.py`.
-- **Four candidates per failing gap** exist to rescue the inserted slices. With
-  the linear rule most of that code can go.
+- **Four candidates per failing gap** are a lot of machinery. Report how often
+  each of the last three is the one that passes, and drop those that never are.
 - **`Draft` borrows unbound methods from `Surface`.** Split evaluation from the
   proof: an evaluator that anyone may build, and a `Surface` that holds one
   after certification.
@@ -322,13 +342,13 @@ are careful, and still leave the copying to a person.
 | Related work | Good on price space | Add the papers of 4.1. For *Risk*, one paragraph |
 | Outline | Signposts | Delete for *Risk* |
 | 2 Spline slices | Family, CVI, conditions, cells, wings | The Bernstein paragraph between Lemmas 1 and 2 belongs with the certificate. CVI's wing bound becomes a remark with its citation |
-| 3 Surfaces | Blend, conditions, theorem | Linear rule first, blend as fallback. Lemma 5 is one sentence of text. Lemma 6 moves here |
-| 4 Repair, Insert, Certify | Method and settings together | Certify, Repair, then Insert as an option. Settings, scalings and the four candidates go to the repository |
+| 3 Surfaces | Blend, conditions, theorem | Say why the blend: it is free of arbitrage by construction. Cite the known inflation of the wings. Lemma 5 is one sentence of text. Lemma 6 moves here |
+| 4 Repair, Insert, Certify | Method and settings together | One order throughout, the one that runs. Settings, scalings and the four candidates go to the repository |
 | 5 LSCW | Half a paper | *Risk*: a box with the basis and the coupling. Academic: an example of a family |
 | 5 "Surface" | Repeats section 4 | Delete |
 | 6 Methods | Two models, much detail | Keep the choices that matter, cite the docstring for the rest |
 | 6 Protocol | Clear | Move the history of the test sets (l. 1176–1183) to a footnote, and add SSVI and CVI with your rows, which the description of #13 says were scored too |
-| 6 Operations | The factor of five | Rewrite around 3.1 |
+| 6 Operations | The factor of five | Add linear total variance as the baseline (3.1) |
 | 6 LSCW | "The lead comes from the family and its fit" | Replace with the ablation of 3.2 |
 | 6 Speed | Fit against fit | Compare like with like (4.2) |
 | 6 Audit | Five ideas in one paragraph | One table: flagged, certificate, local volatility. Costs of arbitrage go to an appendix |
@@ -336,62 +356,74 @@ are careful, and still leave the copying to a person.
 
 ## 7. Venue
 
-### *Risk*
+You see an academic paper in the proposal. I agree, and I would now write it
+first. The condition on two slices makes it a paper about one question, and the
+*Risk* article can cite its preprint for the proofs. Split the material so that
+neither repeats the other.
 
-*Risk* asks for about 5,500 words at most. The source has about 11,000 before
-the references.
+### Academic: when is total variance linear in time free of arbitrage?
+
+| Part | Status |
+|---|---|
+| The two interpolations; what is known about the blend | From the note, with a reference for the wings |
+| Identity, and the condition on two slices | Written |
+| Sign tests for spline slices and for a gap | Written, in the note and in #12 |
+| Certificate, complete up to a margin | Written |
+| Slices of nearly one shape: the shared-shape lemma with a tolerance | To be proved |
+| Density of certified spline surfaces | Outline, one step missing |
+| Evidence: how close gaps come to failing, errors, local volatility, cost | Partly run |
+
+*Quantitative Finance* and *Applied Mathematical Finance* fit it as it stands.
+*SIAM Journal on Financial Mathematics* will want at least one of the two open
+results. LSCW is an example here, not a contribution.
+
+What could sink it: an earlier proof of the condition, so search for that first.
+And the evidence has to include surfaces that are hard, such as single names
+around earnings, where a density gets close to zero.
+
+### *Risk*: CVI, repaired and proved
+
+*Risk* asks for about 5,500 words at most. The source of the note has about
+11,000 before the references.
 
 | Section | Words |
 |---|---:|
 | 1. What sampled constraints leave behind (the local volatility exhibit) | 700 |
 | 2. Sign tests for a slice | 900 |
-| 3. Between expiries: linear total variance, certified | 800 |
-| 4. Repair and certificate, with a box for the algorithm | 900 |
+| 3. Between expiries: the blend, and why it needs no proof | 600 |
+| 4. Repair and certificate, with a box for the algorithm | 1,000 |
 | 5. CVI on six months of SPX: errors, local volatility, time | 1,000 |
 | 6. A term that couples expiries, with a box for LSCW | 500 |
 | 7. Scope | 200 |
-| **Total** | **5,000** |
+| **Total** | **4,900** |
 
-Proofs go to an online appendix or a preprint. The risk is a referee who asks
-why a desk should care, and 3.4 is the answer. The author of CVI is a likely
-referee, so the tone of the comparison and the citation of 4.1 matter.
-
-### Academic
-
-*SIAM Journal on Financial Mathematics* fits a paper built on the theorems, and
-*Quantitative Finance* one built on the evidence. It needs:
-
-1. Linear total variance: identity, exact test, counterexample.
-2. The wing limit of the blend, which explains why it fails.
-3. Completeness of the certificate.
-4. The shared-shape lemma in quantitative form.
-5. Density of certified splines.
-6. A repair with the gradient term and at least a feasibility result.
-
-Items 1 to 3 are written, in #12 and in the proposal. Items 4 to 6 are open work. Without
-them, the referee's first major point stands. Agree on the overlap with *Risk*
-before submitting either.
+The risk is a referee who asks why a desk should care, and 3.4 is the answer.
+The author of CVI is a likely referee, so the tone of the comparison and the
+citation of 4.1 matter.
 
 ## 8. Order of work
 
 1. This pull request: the cache key, and certify before repairing.
-2. The filter, then new timings.
-3. #12 ported to families, as the main interpolation.
-4. The coupling as an option of `fit_cvi`, with its scale chosen on development
+2. The note: linear total variance as the baseline, and the coupling as the
+   source of LSCW's lead.
+3. A literature search on the condition of 3.1.
+4. The academic paper: `certify_gaps` for any family, the condition as an exact
+   test, harder data, the two open results.
+5. The filter, then new timings.
+6. Local volatility on all SPX days, stability over successive refits, and the
+   coupling as an option of `fit_cvi`, with its scale chosen on development
    data.
-5. Local volatility on all SPX days, and stability over successive refits.
-6. The *Risk* version, from the outline above.
-7. The academic theory.
-
-Steps 2 to 4 change every number in the note, so rewrite it after them.
+7. The *Risk* article.
 
 ## 9. Files
 
 | File | Content |
 |---|---|
-| `proposal.tex` | Propositions 1–3 and Theorem 1 with proofs, an outline of the density theorem, a new abstract and opening |
+| `proposal.tex` | Propositions 1–4 and Theorem 1 with proofs, an outline of the density theorem, abstracts for both papers |
 | `prototypes/linear_certificate.py` | Independent check of `certify_gaps`, for any family. About 2.4 times slower: port yours, not this |
-| `prototypes/float_filter.py` | The filter of 3.3 |
+| `prototypes/float_filter.py`, `gap_filter.py` | The filters of 3.3 and 3.1 |
+| `checks/twoslice.py` | The condition on two slices |
+| `checks/gapcost.py` | The times of 3.1. Needs a checkout of #12 |
 | `prototypes/test_prototypes.py` | Tests, with the counterexample |
 | `checks/interp.py`, `sfew.py` | 3.1 |
 | `checks/linexact.py`, `linfloat.py` | Gaps proven, cost of the test in floating point |
