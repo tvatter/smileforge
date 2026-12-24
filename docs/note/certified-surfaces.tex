@@ -56,9 +56,6 @@
 \newcommand{\bgamma}{\boldsymbol{\gamma}}
 \newcommand{\bnu}{\boldsymbol{\nu}}
 \newcommand{\bmu}{\boldsymbol{\mu}}
-% A number that waits for the rerun with averages along rays (run tree
-% sf-rays; the comment above each says where it comes from).
-\newcommand{\rerun}{\textcolor{red}{?}}
 
 \title{Certified Arbitrage-Free Implied Volatility Surfaces from Spline
   Slices\thanks{Working note. Code:
@@ -175,13 +172,12 @@ surfaces of each, the certificate accepts 5 of LSCW and none of CVI. With the
 operations, every surface is certified and an external audit flags none,
 against every SPX surface of both as fitted; the averages along rays bring
 both fits closer to held-out expiries than a plain blend, on BTC from 4.26 and
-4.23 half-spreads outside the bid-ask spread to \rerun{} and \rerun. Total
-variance linear in time gives 0.91 and 0.93 there, but it is not free of
-arbitrage in general. LSCW keeps a lead on held-out strikes and wings. Its fit
-is \rerun{} times faster than that of CVI on a BTC chain and \rerun{} times on
-an SPX chain of more than fifty expiries; its certified surface, which takes
-\rerun{} and \rerun\,ms, is \rerun{} and \rerun{} times faster than that of
-CVI (\cref{tab:time}).
+4.23 half-spreads outside the bid-ask spread to 0.76 and 0.79. Total variance
+linear in time gives 0.91 and 0.93 there, and it is not free of arbitrage in
+general. LSCW keeps a lead on held-out strikes and wings. Its fit
+is 6.9 times faster than that of CVI on a BTC chain and 3.4 times on an SPX
+chain of more than fifty expiries; its certified surface, which takes 14 and
+131\,ms, is 2.2 and 1.8 times faster than that of CVI (\cref{tab:time}).
 
 The contributions are:
 \begin{enumerate}
@@ -795,14 +791,13 @@ Obligation & Polynomial & Test \\
 3. Both wings & quadratic \cref{eq:wing} & \cref{lem:wing} \\
 4. Calendar, cells & $\Delta$, cubic & $\boldsymbol b_3(\Delta)\ge0$ \\
 \phantom{4. }Calendar, wings & slopes & \cref{eq:order} \\
-5. Averages, cells & $R:=24-w+\frac12kw'$, cubic
-  & $\boldsymbol b_3(R)\ge0$ \\
+5. Averages, cells & $R$, cubic & $\boldsymbol b_3(R)\ge0$ \\
 \phantom{5. }Averages, wings & slopes, intercepts & \cref{cond:far} \\
 \bottomrule
 \end{tabular}
 \caption{The proof obligations of a spline surface, whatever its family:
-1--3 for every slice, 4 for every pair of consecutive slices, and 5 for all
-slices if there are at least two.}
+1--3 for every slice, 4 for every pair of consecutive slices, and 5, with
+$R=24-w+\frac12kw'$, for all slices if there are at least two.}
 \label{tab:obligations}
 \end{table}
 
@@ -979,8 +974,8 @@ coupling included, and moves the level and the shape of each slice. The
 % LSCW as fitted: *_stage_accuracy.csv, row (smileforge, fit), same columns.
 % Certified: *_stage_accuracy.csv, certified / fits, rows (smileforge, fit),
 % (smileforge, final), (CVI+ops, fit) for CVI as fitted, (CVI+ops, final).
-% Linear in time: *_stage_accuracy.csv of the run tree sf-linear, stage linear
-% of smileforge and CVI+ops. Every other entry is the same in both trees.
+% Linear in time: *_stage_accuracy.csv, stage linear of smileforge and CVI+ops.
+% checks/note_numbers.py of the run tree prints every cell, bold included.
 \begin{table*}[t]
 \centering\small
 \begin{tabular}{@{}llrrrrrr@{}}
@@ -991,32 +986,33 @@ coupling included, and moves the level and the shape of each slice. The
 % precision shown marks every tied figure.
 Synthetic & LSCW as fitted & 226 & 60 & 105 & 347 & 71.3 & 39.2 \\
 & LSCW, linear in time & 146 & \textbf{55} & \textbf{97} & 216 & 88.3 & -- \\
-& LSCW with the operations & \rerun & \textbf{55} & \textbf{97}
-  & \rerun & \rerun & \rerun \\
+& LSCW with the operations & \textbf{142} & \textbf{55} & \textbf{97}
+  & \textbf{210} & \textbf{89.1} & \textbf{100.0} \\
 & CVI as fitted & 234 & 87 & 125 & 351 & 68.0 & 75.8 \\
 & CVI, linear in time & 164 & 87 & 125 & 232 & 81.5 & -- \\
-& CVI with the operations & \rerun & 87 & 125 & \rerun & \rerun
-  & \rerun \\
+& CVI with the operations & 162 & 87 & 125 & 227 & 82.5
+  & \textbf{100.0} \\
 \addlinespace
 BTC & LSCW as fitted & 1.807 & 0.110 & 0.279 & 4.261 & 57.2 & 73.2 \\
 & LSCW, linear in time & 0.449 & \textbf{0.108} & \textbf{0.266} & 0.911 & 70.1
   & -- \\
-& LSCW with the operations & \rerun & \textbf{0.108}
-  & \textbf{0.266} & \rerun & \rerun & \rerun \\
+& LSCW with the operations & \textbf{0.388} & \textbf{0.108}
+  & \textbf{0.266} & \textbf{0.759} & \textbf{72.6} & \textbf{100.0} \\
 & CVI as fitted & 1.829 & 0.160 & 0.370 & 4.231 & 56.1 & 44.8 \\
 & CVI, linear in time & 0.491 & 0.159 & 0.370 & 0.926 & 68.5 & -- \\
-& CVI with the operations & \rerun & 0.159 & 0.370 & \rerun & \rerun
-  & \rerun \\
+& CVI with the operations & 0.435 & 0.159 & 0.370 & 0.786 & 70.7
+  & \textbf{100.0} \\
 \addlinespace
 SPX & LSCW as fitted & 0.209 & \textbf{0.0008} & 0.312 & 0.396 & 85.1
   & 0.3 \\
-& LSCW, linear in time & 0.187 & 0.0009 & \textbf{0.288} & 0.353 & 86.5 & -- \\
-& LSCW with the operations & \rerun & 0.0009
-  & \textbf{0.288} & \rerun & \rerun & \rerun \\
+& LSCW, linear in time & \textbf{0.187} & 0.0009 & \textbf{0.288}
+  & \textbf{0.353} & \textbf{86.5} & -- \\
+& LSCW with the operations & 0.189 & 0.0009
+  & \textbf{0.288} & 0.356 & \textbf{86.5} & \textbf{100.0} \\
 & CVI as fitted & 0.237 & 0.0015 & 0.558 & 0.398 & 83.2 & 0.0 \\
 & CVI, linear in time & 0.217 & 0.0015 & 0.547 & 0.354 & 84.5 & -- \\
-& CVI with the operations & \rerun & 0.0015 & 0.547 & \rerun & \rerun
-  & \rerun \\
+& CVI with the operations & 0.218 & 0.0015 & 0.547 & 0.357 & 84.4
+  & \textbf{100.0} \\
 \bottomrule
 \end{tabular}
 \caption{Held-out error by design and over all three designs (All), each
@@ -1049,14 +1045,14 @@ best of each column within a data set, ties included.}
 % Bold: the faster of LSCW and CVI, both if they tie at the precision shown;
 % none where a step has no time for one of them. The steps are medians too, so
 % they need not add up to the total.
-Fit & \rerun & \rerun & \rerun & \rerun & \rerun & \rerun \\
-Certify & \rerun & \rerun & \rerun & \rerun & \rerun & \rerun \\
+Fit & \textbf{2.5} & 19 & \textbf{2.6} & 18 & \textbf{29} & 99 \\
+Certify & \textbf{7.5} & 13 & \textbf{6.3} & 7.0 & \textbf{0.4} & 1.9 \\
 \addlinespace
 \multicolumn{7}{@{}l}{\emph{Rejected fits only}} \\
-Repair & \rerun & \rerun & \rerun & \rerun & \rerun & \rerun \\
-Certify & \rerun & \rerun & \rerun & \rerun & \rerun & \rerun \\
+Repair & 2.9 & -- & \textbf{1.7} & 2.5 & \textbf{50} & 67 \\
+Certify & 6.8 & -- & \textbf{6.4} & 8.3 & \textbf{46} & 64 \\
 \midrule
-Total & \rerun & \rerun & \rerun & \rerun & \rerun & \rerun \\
+Total & \textbf{11} & 33 & \textbf{14} & 30 & \textbf{131} & 238 \\
 \bottomrule
 \end{tabular}
 \caption{Median time in milliseconds of LSCW and CVI, both with the
@@ -1070,9 +1066,9 @@ Bold: the faster of the two, ties included.}
 \end{table}
 
 % Every number of this section comes from the report results/report/ of the
-% run tree sf-rays (~/rx-results/sf-rays; until it exists, the numbers given
-% here are those of sf-first, every arm at commit 96434ed, which the averages
-% along rays do not move, and the baseline of sf-linear, 0aa2440). Rows:
+% run tree sf-rays (~/rx-results/sf-rays, commit 21216a5), whose CVI-fine and
+% diagnoses of the fits are those of sf-first (96434ed): the averages along
+% rays do not move them. Rows:
 % smileforge is LSCW with the operations, and its stage fit LSCW as fitted;
 % CVI is CVI as fitted; CVI+ops is CVI with the operations, and its stage fit
 % the same fit as CVI; CVI-fine is the finer design of the Audit paragraph.
@@ -1231,12 +1227,12 @@ fails.
 % smileforge and CVI+ops, column expiry; sf-linear, checks/audit.txt, has the
 % audit of the baseline.
 The averages along rays, not the repair, cut the error of the plain blend at
-held-out expiries for both fits: by a factor of about \rerun{} on BTC, and by
-\rerun\% on synthetic markets and \rerun\% on SPX. Against total variance
-linear in time, they change it by \rerun\% on BTC, \rerun\% on synthetic
-markets and \rerun\% on SPX, and they add the guarantee: linear in time, the
-audit below flags one of the 370 CVI surfaces and none of the LSCW ones, and a
-certificate would need its own proof in every gap.
+held-out expiries for both fits: by a factor of about 5.5 on BTC, by 35 to
+39\% on synthetic markets and by 10\% on SPX. The error of total variance
+linear in time is 18 to 20\% larger on BTC, 2 to 3\% larger on synthetic
+markets and 1\% smaller on SPX. The averages add the guarantee: linear in
+time, the audit below flags one of the 370 CVI surfaces and none of the LSCW
+ones, and a certificate would need its own proof in every gap.
 
 \paragraph{LSCW} With the operations on both, LSCW stays closer to the
 held-out strike blocks and wings on every data set, as it already was as
@@ -1245,21 +1241,20 @@ fitted: the lead comes from the family and its fit.
 % (SPX) and expiry.
 On SPX, CVI minus LSCW is negligible on strike blocks, $+0.0005$
 half-spreads, but $+0.26$ $[0.20,0.32]$ on wings. At held-out expiries, it
-is \rerun{} $[\rerun,\rerun]$ on BTC, \rerun{} $[\rerun,\rerun]$ on
-SPX and \rerun{} $[\rerun,\rerun]$ basis points per market on synthetic data.
+is $+0.027$ $[0.015,0.040]$ on BTC, $+0.0014$ $[0.0007,0.0023]$ on SPX and
+$+40$ $[25,54]$ basis points per market on synthetic data.
 
 % timing.csv, columns fit and total, row CVI+ops over row smileforge.
-\paragraph{Speed} Fit against fit, LSCW is \rerun, \rerun{} and \rerun{} times
-faster than CVI on synthetic, BTC and SPX data (\cref{tab:time}). The later
-steps that both take are faster too: its certified surface is \rerun, \rerun{}
-and \rerun{} times faster.
+\paragraph{Speed} Fit against fit, LSCW is 7.7, 6.9 and 3.4 times faster than
+CVI on synthetic, BTC and SPX data (\cref{tab:time}). The later steps that both
+take are faster too: its certified surface is 3.1, 2.2 and 1.8 times faster.
 % timing.csv, checks / total, rows smileforge and CVI+ops.
 % certificate_cost.csv, column ms_per_slice.
-The exact checks, the price of the guarantee, take \rerun{} to \rerun\% of the
-total for LSCW and \rerun{} to \rerun\% for CVI: certifying a surface once
-costs \rerun{} to \rerun\,ms per slice.
+The exact checks, the price of the guarantee, take 35 to 71\% of the total for
+LSCW and 27 to 39\% for CVI: certifying a surface once costs 0.55 to 0.83\,ms
+per slice.
 % timing.csv, row CVI+ops, cvi_solve / fit. The paper: its table of times.
-Clarabel takes \rerun{} to \rerun\% of the fit of CVI, whose paper reports
+Clarabel takes 60 to 80\% of the fit of CVI, whose paper reports
 0.152\,s of solver time for an SPX surface of 20 knots, 46 expiries and 14,538
 bid and ask quotes on an AMD Ryzen 9 5900HX.
 
