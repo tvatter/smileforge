@@ -11,7 +11,15 @@ import pytest
 import scipy.sparse as sp
 
 import smileforge
-from smileforge import Clamped, Rejected, certify, fit, fit_cvi, fit_lscw
+from smileforge import (
+  Clamped,
+  Rejected,
+  certify,
+  fit,
+  fit_cvi,
+  fit_lscw,
+  repair,
+)
 from smileforge.cvi import LEE, LOW, TIGHT, _clarabel, _knots, _Program
 
 pytest.importorskip("clarabel", reason="extra cvi not installed")
@@ -362,6 +370,13 @@ def test_quotes_outside_given_knots_only_count_above_their_ask():
   )
   assert a.family == Clamped(knots)
   assert a.parameters == b.parameters
+  # An ask below the fit pulls it down from there.
+  at = np.flatnonzero(outside)[-1]
+  low = q.copy()
+  low[at, 2:] *= 0.9
+  c = fit_cvi(low, knots=knots, anchor=0.2).surface
+  T, k = q[at, :2]
+  assert c.iv(T, k) < a.iv(T, k) - 1e-3
 
 
 def test_one_input_format_for_both_models():
@@ -377,6 +392,13 @@ def test_one_input_format_for_both_models():
   s = fit(four)
   assert s.surface == fit(four, model="lscw").surface == fit_lscw(four).surface
   assert type(s) is type(r)
+  # With a bid and an ask that are not symmetric, the error is their mean.
+  wide = same.copy()
+  wide[:, 4] += 0.004
+  r = fit_cvi(wide)
+  at = [r.fitted.iv(T, k) for T, k in q[:, :2]]
+  worst = max(abs(np.ravel(at) - q[:, 2])) / 0.006
+  assert r.max_error_units == pytest.approx(worst, rel=1e-9)
   # An error at or above the IV leaves no bid: the quote has an ask only.
   four[5, 3], same[5, 3:] = 0.5, (np.nan, q[5, 2] + 0.5)
   r = fit(four, model="cvi", slices=0)
@@ -388,6 +410,68 @@ def test_one_input_format_for_both_models():
     fit(four, model="cvi", term_sd=0.1)
   with pytest.raises(TypeError, match=r"fit_lscw.*smoothing"):
     fit(four, smoothing=0.1)
+
+
+def noisy():
+  """A market on which every constraint and option acts."""
+  q, rng = base(), np.random.default_rng(2)
+  q[:, 2:] += rng.normal(0, 0.012, (len(q), 1))
+  return q
+
+
+def test_options_act():
+  q = noisy()
+  default = fit_cvi(q).surface
+  assert fit_cvi(q[np.random.default_rng(0).permutation(36)]).surface == default
+  for option, value, other in (
+    ("knots", 15, 9),
+    ("strikes", 20, 5),
+    ("passes", 2, 1),
+    ("smoothing", 0.05, 0.5),
+    ("slices", 4, 1),
+  ):
+    assert fit_cvi(q, **{option: value}).surface == default
+    assert fit_cvi(q, **{option: other}).surface != default
+
+
+def test_each_pass_is_linearized_at_the_one_before(monkeypatch):
+  real, calls, trace = _Program.solve, [], {}
+
+  def solve(self, weights=None):
+    out = real(self, weights)
+    calls.append((weights, out[1]))
+    return out
+
+  monkeypatch.setattr(_Program, "solve", solve)
+  fit_cvi(noisy(), passes=3, trace=trace)
+  at, solutions = zip(*calls)
+  assert at[0] is None
+  assert at[1] is solutions[0]
+  assert at[2] is solutions[1]
+  np.testing.assert_array_equal(trace["fitted"][:, 1:], solutions[2])
+
+
+def test_repair_in_the_metric_of_the_objective():
+  q, trace = noisy(), {}
+  r = fit_cvi(q, passes=1, trace=trace)
+  assert r.repairs > 0
+  # The Hessian, from the paper's formula for quotes with both sides.
+  rows, family = trace["fitted"], r.surface.family
+  c = np.diff(family.at(np.array(family.knots), second=True)[2], axis=0)
+  metric = np.zeros((3, family.size + 1, family.size + 1))
+  metric[:, 0, 0] = 1
+  for M, level, T in zip(metric, rows[:, 0], trace["times"]):
+    _, k, _, bid, ask = q[q[:, 0] == T].T
+    B = family.at(k / level)[0] / (ask**2 - bid**2)[:, None] * level**2 / T
+    M[1:, 1:] = 2 * B.T @ B / len(k) + 2 * SMOOTHING * c.T @ c
+  held, _ = repair(family, rows, metric, fixed_level=True)
+  np.testing.assert_allclose(trace["repaired"], held, atol=1e-6)
+  np.testing.assert_array_equal(held[:, 0], rows[:, 0])
+  for other in (
+    repair(family, rows, metric)[0],
+    repair(family, rows, fixed_level=True)[0],
+  ):
+    assert abs(other - held).max() > 1e-4
 
 
 def test_anchor():
