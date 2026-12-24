@@ -120,7 +120,7 @@ def timing():
     "projection_fast": elapsed(fast),
     "fast_cost": comparison(np.array(fast().parameters), p),
     "replay_fit": elapsed(lambda: fit_lscw(q)),  # with inserted slices
-    "replay_fit_unrefined": elapsed(lambda: fit_lscw(q, slices=0)),
+    "replay_fit_no_slices": elapsed(lambda: fit_lscw(q, slices=0)),
     "replay_certify": elapsed(lambda: certify(s.family, s.parameters)),
   }
   for case, n in (
