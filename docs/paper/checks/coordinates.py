@@ -6,13 +6,15 @@ this coordinate and the second derivatives that make the averages of every
 power of V unsafe for la != 0: on flat smiles the curvature in the level is
 zero and the mixed derivative is not, so the density factor is not concave.
 It does the same for the shift between normal quantiles at a fixed
-probability of exercise. Last, at random values of the coordinate, it finds
-two jets of zero density whose average has a negative one. All arithmetic is
-exact.
+probability of exercise. At random values of the coordinate it finds two jets
+of zero density whose average has a negative one. Last, it checks the pair of
+smiles whose average at equal d1 is not a function of the strike. All
+arithmetic is exact.
 """
 
 import random
 from fractions import Fraction as Q
+from math import factorial
 
 from algebra import R, prove, var
 
@@ -114,3 +116,20 @@ for name, lam in (("d1", -half), ("d2", half), ("k/V + V/10", Q(1, 10))):
   print(f"V at fixed {name}: a violation at {found} of {len(points)} points")
   if found < len(points):
     raise SystemExit("FAILED: no violation at some point")
+
+# The average of V at d1 = 3 that turns back. Since N(d) > 1/2 for d > 0 and
+# sqrt(2 pi) > 5/2, the numbers N(d) - phi(d) V' are between 0 and 1 if
+# 2/5 V' < exp(d^2 / 2) / 2, and a partial sum bounds the exponential.
+at = Q(3)
+jets = []
+for level, slope in ((Q(1, 10), 80), (Q(3, 10), 45)):
+  for e in (at, at - level):
+    low = sum((e * e / 2) ** n / factorial(n) for n in range(30))
+    if Q(2, 5) * slope >= low / 2:
+      raise SystemExit("FAILED: a smile is not admissible")
+  jets.append((level, level * slope / (1 + (at - level) * slope)))
+a, b = (sum(m) / 2 for m in zip(*jets))
+turn = a + b * (-at + a)
+if turn >= 0:
+  raise SystemExit("FAILED: the average at equal d1 does not turn back")
+print(f"V at fixed d1 = 3: dk/dx of the average is {float(turn):.5f}")

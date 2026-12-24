@@ -13,6 +13,7 @@ value in the averages of V, V^2 and log V at fixed strike.
 """
 
 import random
+from fractions import Fraction as Q
 from itertools import pairwise
 
 from algebra import R, prove, var
@@ -68,6 +69,35 @@ prove(
   + u * shape(w1, p1) ** 2,
   u * (1 - u) * p1**2 / 4 * (w0 / (w1 * w) + R.of(1) / 4),
 )
+
+
+def compare(h0, h1, g0, g1, r, root, w0=Q(1, 100), k=1):
+  """Le Floc'h's condition and ours, and the least g over the weights.
+
+  The larger of h0 and h1 is h0, and root is the square root of g0 g1 / r.
+  """
+  if root**2 != g0 * g1 / r:
+    raise ValueError("wrong root")
+  w1 = r * w0
+  p0, p1 = 2 * w0 * (1 - h0) / k, 2 * w1 * (1 - h1) / k
+  left = (1 - 1 / r) * (h0**2 - h1**2) + (h0 - h1) ** 2
+  right = g0 + g1 / r + 2 * root + w0 / 4 * (p0 / w0 - p1 / w1) ** 2
+  right += (p1 - p0) ** 2 / (16 * r)
+  at = dict(k=k, w0=w0, r=r, p0=p0, p1=p1, g0=g0, g1=g1)
+  values = [g.at(u=Q(i, 100), **at) for i in range(1, 100)]
+  values = [z.num.get((), Q(0)) / z.den[()] for z in values]
+  return g0 >= h0**2 - h1**2, left <= right, min(values)
+
+
+half = Q(1, 2)
+for case, wanted in (
+  ((Q(1), Q(1, 10), Q(99, 100), Q(0), Q(4), Q(0)), (True, False)),
+  ((Q(1), half, Q(1, 5), Q(4), Q(5, 4), Q(4, 5)), (False, True)),
+):
+  first, second, least = compare(*case)
+  if (first, second) != wanted or least < 0:
+    raise SystemExit("FAILED: the two conditions do not compare as claimed")
+print("criterion: neither Le Floc'h's Corollary 2 nor ours contains the other")
 
 mp.dps = 30
 

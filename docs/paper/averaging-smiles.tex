@@ -4,22 +4,17 @@
 %
 % To read before submission; none of us has read these, so the text neither
 % cites them nor claims priority:
-%   Lucic, Normalizing volatility transforms and parameterization of
-%     volatility smile (SSRN 3835233); A variation on the theme of Carr-Pelts
-%     (SSRN 4059511); It is OK to time-interpolate implied volatility for
-%     fixed Delta (ResearchGate 356662461); slides of the MathFinance talk of
-%     September 11, 2026.
-%   Pelts, Arbitrage-free interpolation of implied volatility surface
-%     (SSRN 4285070).
-%   Carr and Pelts (SSRN 3422540).
+%   Lucic, Arbitrage-free volatility in delta space: Abel ODEs and surface
+%     interpolation (slides of the MathFinance talk of September 11, 2026).
 %   Reiner, Calendar spreads, characteristic functions, and variance
 %     interpolation (2000); The characteristic curve approach to
 %     arbitrage-free time interpolation of volatility (2004).
-%   Gope and Fries (SSRN 1964634).
-%   Le Floc'h, Linear interpolation of total implied variance between two
-%     full arbitrage-free slices is not arbitrage-free (SSRN 7855060).
 %   Sun, the companion to arXiv:2609.14212 on projective coordinates of option
 %     prices, announced there and not on arXiv on December 24, 2026.
+% Known to us only through the texts that we cite: Andreasen and Huge (Risk,
+% 2011); Le Floc'h (SSRN 2175001, 2012); Clark's book on currency options
+% (2011); Tehranchi (Finance and Stochastics, 2020), on the smiles of Carr and
+% Pelts.
 \documentclass[11pt,a4paper]{article}
 
 \usepackage[T1]{fontenc}
@@ -78,10 +73,10 @@ $-k(V^2)'\le24$ is enough, which holds wherever a smile rises away from the
 money. A surface built this way from the smiles at the listed expiries has
 no static arbitrage at any date, whatever increasing clock moves it from one
 expiry to the next, including clocks that jump at event dates. The constant
-$24$ cannot be improved. Averages at equal strike, at equal delta or at equal
-probability of exercise have no such guarantee: next to flat smiles of any
-level there are pairs whose average at equal delta has arbitrage. With
-normal (Bachelier) volatility no condition is needed.
+$24$ cannot be improved. Averages of the volatility at equal strike or at
+equal delta have no such guarantee: next to flat smiles of any level there
+are pairs whose average at equal delta has butterfly arbitrage. With normal
+(Bachelier) volatility no condition is needed.
 \end{abstract}
 
 \section{Introduction}
@@ -90,17 +85,20 @@ Options on an index, a stock or a currency are listed at a handful of
 expiries, and a pricing model needs the volatility smile at every date in
 between. The usual rule interpolates the total variance $\sigma^2T$ linearly
 in time at a fixed log-moneyness $k$. It keeps option prices increasing in
-time, but not their convexity in strike: two smiles without arbitrage can
-have an average that implies a negative density. \citet{healy2026linear} and
-\citet{lefloch2026linear} give an example with two spline smiles through the
-quotes of \citet{kahale2004arbitrage}. Whoever uses the rule has to test
-every date.
+time, but not their convexity in strike. \citet{lefloch2026linear} gives two
+pairs of smiles without arbitrage whose average implies a negative density:
+two splines through the quotes of \citet{kahale2004arbitrage}, and a local
+volatility model fitted to options on the S\&P~500 index. Averages of option
+prices are safe, but their local volatility has the shape of a saw-tooth in
+time, even between two flat smiles. To avoid both problems, the note
+concludes, one has to interpolate ``in a space that preserves convex order
+smoothly'', for instance through the Fokker--Planck equation.
 
-We study averages at a fixed value of another coordinate. Plot the total
-volatility $V=\sigma\sqrt T$ against $k$. The points with a given value of
-$k/V$ form a ray from the origin, and a smile without butterfly arbitrage
-meets every ray exactly once. To average two smiles, move each point of the
-first along its ray toward the second (\cref{fig:rays}).
+This paper gives an explicit space of this kind. Plot the total volatility
+$V=\sigma\sqrt T$ against $k$. The points with a given value of $k/V$ form a
+ray from the origin, and a smile without butterfly arbitrage meets every ray
+exactly once. To average two smiles, move each point of the first along its
+ray toward the second (\cref{fig:rays}).
 
 \begin{figure}[t]
 \centering
@@ -139,30 +137,80 @@ Two averages along rays are natural, that of the total volatility $V$ and
 that of the total variance $V^2$. \Cref{thm:black} says that the average of
 two volatilities has no butterfly arbitrage if $V^2-kVV'\le24$ on both
 smiles, except far from the money, where another condition takes over that
-straight wings satisfy (\cref{prop:wings}). For the average of two variances
-the single condition $-k(V^2)'\le24$ is enough (\cref{thm:variance}); it
-restricts a smile only where it falls away from the money. If the two smiles
-are ordered, both averages increase with their weight at every strike. The
-surface between two expiries is then free of static arbitrage, for every
-increasing clock, and nothing is left to test between them. With normal
-volatility no condition is needed (\cref{thm:normal}).
+straight wings satisfy unless they are almost as steep as a smile allows
+(\cref{prop:wings}). For the average of two variances the single condition
+$-k(V^2)'\le24$ is enough (\cref{thm:variance}); it restricts a smile only
+where it falls away from the money. With normal volatility no condition is
+needed (\cref{thm:normal}). If the two smiles are ordered, all these averages
+increase with their weight at every strike. So they give a surface without
+static arbitrage for every increasing clock, and nothing is left to test
+between the expiries. \Cref{sec:surface} extends the surface to all dates,
+before the first expiry and after the last one, and gives its local
+volatility.
 
-The reason is a matter of convexity. In terms of the total variance
-$w=V^2$ at a fixed strike, the condition for a nonnegative density contains
-the square $(1-kw'/2w)^2$, which is convex in the smile, so an average can
-fall below both of its ends. Along a ray the corresponding term is linear,
-and the others are concave as long as $V$ is not huge.
+The reason is a matter of convexity. At a fixed strike, the condition for a
+nonnegative density contains the square of $h=1-kV'/V$. Under the usual rule
+the value of $h$ for the average is a weighted average of the two values, and
+the square of an average is less than the average of the squares. This is how
+the usual rule fails \citep{healy2026linear,lefloch2026linear}. Along a ray
+the corresponding term is linear in the smile, and the rest is concave as long
+as $V$ is not huge.
 
-\Cref{sec:surface} builds the surface at all dates, before the first expiry
-and after the last one included, and gives its local volatility.
-\Cref{sec:sharp} shows that the constant $24$ cannot be improved.
-\Cref{sec:coordinates} turns to the other coordinates. At equal delta or at
-equal probability of exercise, the average of any power of the volatility
-can fail next to flat smiles of any level (\cref{thm:deltas,prop:probability}).
+The converse results say how much of this depends on the coordinate. The
+constant $24$ cannot be improved for either average (\cref{sec:sharp}). At
+equal delta, the average of any power of the volatility can fail next to flat
+smiles of any level (\cref{thm:deltas}), and so can the average of a
+volatility defined by the probability of exercise (\cref{prop:probability}).
 At equal strike, no average of a smooth function of the volatility is always
 safe (\cref{thm:strike}), although the usual rule survives one independent
-event after a flat smile (\cref{prop:event}). Proofs that are not in the text
-are in \cref{sec:proofs}.
+event after a flat smile where $V^2\le6$ (\cref{prop:event}). Proofs that are
+not in the text are in \cref{sec:proofs}.
+
+\paragraph{Related work.}
+The coordinates are known. \citet{fukasawa2012normalizing} proved that the
+arguments $d_1$ and $d_2$ of the Black formula decrease with the strike along
+every differentiable smile without butterfly arbitrage, and
+\citet{lucic2022normalizing} that differentiability is not needed. So
+$2k/V=-(d_1+d_2)$ increases (see also \citealt{sun2026monotonicity}).
+\citet{mingone2023smiles} describes the smiles, as functions of delta, along
+which $d_1$ and $d_2$ decrease. \citet{sun2026gaussian} studies the density in
+normalized coordinates; for normal volatility it is linear in $1/V$ along
+rays, and this is where \cref{thm:normal} starts.
+
+In practice, interpolation in time often follows a normalized strike. On
+currency markets options are quoted by delta, and their volatility is
+interpolated between equal deltas \citep[Section~3.1]{white2012local}.
+\citet{lucic2022fixed,lucic2022normalizing} studies when such averages keep
+option prices increasing in time; \cref{thm:deltas} is about the other half,
+their convexity in strike. One of the surfaces of the Open Source Risk Engine
+\citeyearpar{ore2026stddevs} interpolates the total variance linearly in time
+at equal $k/V(0)$, and \citet{klassen2017arbitrage} writes a smile as its
+level at the money times a shape, a function of the same variable. There the
+strike is measured by the volatility at the money. On a ray it is measured by
+the volatility at the strike itself.
+
+Some rules are known to be free of static arbitrage. One averages call prices
+at equal log-moneyness \citep[Lemma~5.1]{gatheral2014arbitrage}, another
+averages strikes at equal probability of exercise
+\citep[Section~3]{gope2011arbitrage}. Neither turns two flat smiles into a
+flat smile. \citet[Section~9]{carr2015game} give a rule that does. With $S$
+the price at expiry and $K$ the strike, both in units of the forward, they
+write $\Prob(S>K)=\Omega(z)$ and $\E[S;S>K]=\Omega(z+1)$ for a distribution
+function $\Omega$, which is $N(Vz)$ if the smile is flat, and average the
+inverse functions of $\Omega$. The average has no butterfly arbitrage if both
+densities $\Omega'$ are log-concave, and no calendar arbitrage under a further
+condition on the two functions. \Cref{thm:variance} asks instead for an
+inequality on the slope of each smile, and for the calendar only that the
+smiles are ordered. \citet{pelts2016arbitrage} solves a forward equation
+numerically between the expiries. Within a parametric family, conditions on
+the parameters can be enough: for SSVI \citep{gatheral2014arbitrage}, for its
+extension to other shapes \citep{guo2016generalized}, and for a version with
+normal volatility \citep{lefloch2026bachelier}.
+
+For the usual rule, \citet{lefloch2026linear} gives sufficient conditions on
+the two smiles at a strike. \citet{qin2024robust} also remark that convexity
+may be lost, and \citet[Proposition~3.3]{noguer2026mathematics} certifies by
+an example that the set of arbitrage-free total variances is not convex.
 
 \section{Smiles along rays}\label{sec:rays}
 
@@ -210,7 +258,8 @@ $[0,1]$, so for $j=1,2$
   \qquad\text{hence}\qquad
   1+d_jV'\ge M(|d_j|),\quad M(x)=1-\frac{x\,N(-x)}{\varphi(x)}.
 \end{equation}
-The function $M$ is continuous, and it is positive on $[0,\infty)$ because
+The upper bound for $j=2$ is Lemma~3.7 of \citet{lucic2022normalizing}. The
+function $M$ is continuous, and it is positive on $[0,\infty)$ because
 $N(-x)<\varphi(x)/x$ for $x>0$. The derivatives of the coordinates are
 \begin{equation}\label{eq:slopes}
   d_1'=-\frac{1+d_2V'}{V},\qquad d_2'=-\frac{1+d_1V'}{V},\qquad
@@ -224,8 +273,9 @@ $k\mapsto y=k/V(k)$ is a strictly increasing bijection from $\R$ to $\R$,
 and it is locally Lipschitz together with its inverse.
 \end{lemma}
 
-The monotonicity of $d_1$ and $d_2$ is due to
-\citet{fukasawa2012normalizing}, and that of $y$ is Theorem~4.3 of
+The monotonicity of $d_1$ and $d_2$ is due to \citet{fukasawa2012normalizing}
+for differentiable smiles and to \citet[Theorem~3.1]{lucic2022normalizing} in
+general. That of $y$ follows, since $2y=-(d_1+d_2)$; it is also Theorem~4.3 of
 \citet{sun2026monotonicity}. So a smile without butterfly arbitrage meets
 the ray $y$ at exactly one point. We write $v(y)$ for the total volatility
 at that point:
@@ -243,6 +293,9 @@ Let $V_0$ and $V_1$ be smiles for which $k/V_0(k)$ and $k/V_1(k)$ are
 increasing bijections of $\R$. Then $V_0(k)\le V_1(k)$ for every $k$ if and
 only if $v_0(y)\le v_1(y)$ for every $y$.
 \end{lemma}
+
+At equal $d_1$ in place of equal $y$ this is Theorem~4.2 of
+\citet{lucic2022normalizing}, for differentiable surfaces.
 
 \subsection{The density along a ray}
 
@@ -314,7 +367,9 @@ The proof maps a strike and its price to $X=x/C(x)$ and $Z=1/C(x)$. This
 turns a convex price function into a concave function $Z$ of $X$. On the ray
 $d$ we have $C=b(d)\,c(d)$, so $X=d/c(d)$ does not depend on the smile, and
 $Z$ is proportional to $1/b$. An average of $b$ along rays is thus a power
-mean of two concave functions at equal $X$, which is again concave.
+mean of two concave functions at equal $X$, which is again concave. For
+$\rho=1$ it is their harmonic mean, the case of Lemma~1 of
+\citet{carr2015game}, who use it in another coordinate.
 
 Since prices on a ray are proportional to $b$, the rule can be read without
 any model: it takes the same power mean of the option prices along rays from
@@ -546,9 +601,15 @@ $V_1$ with the weight $u$ this means
 and for the average of the variances the same holds with squares in the first
 and the last equation.
 
-One could also scale by $\lambda>1$ after the last expiry. This fails as soon
-as $(\lambda^2-1)(VV')^2>4g$ on a set of strikes of positive length, that is,
-at a finite $\lambda$ unless the smile is flat (see \eqref{eq:scaling}).
+At equal strike, a constant added to $V^2$ after the last expiry is safe at
+the money and far in the wings, but it needs a check in between
+\citep[Proposition~3 and Corollary~3]{lefloch2026linear}. For SSVI smiles
+conditions on the parameters are enough
+\citep[Theorem~4.3]{gatheral2014arbitrage}. Along rays there is nothing to
+check. One could also scale by $\lambda>1$ after the last expiry. This fails
+as soon as $(\lambda^2-1)(VV')^2>4g$ on a set of strikes of positive length,
+that is, at a finite $\lambda$ unless the smile is flat (see
+\eqref{eq:scaling}).
 
 \subsection{Local volatility}
 
@@ -565,7 +626,10 @@ equation $\partial_tC=\frac12\sigma_{\mathrm{loc}}^2K^2C''$ becomes
 \end{equation}
 where $v_t$ and its derivatives are taken on the ray $y=k/V_t(k)$. So the
 local volatility is explicit. It needs only the two smiles, with two
-derivatives, at the points where they meet this ray.
+derivatives, at the points where they meet this ray. Between two flat smiles
+it is constant if the variance is averaged with a weight that is linear in
+time. The formulas at equal $d_1$ or $d_2$ are in
+\citet[Remark~4.9]{lucic2022normalizing}.
 
 \subsection{A finite test}
 
@@ -577,19 +641,24 @@ need no test (\cref{sec:spline}).
 
 \section{The conditions are sharp}\label{sec:sharp}
 
-The constant $24$ cannot be improved, even for smiles that satisfy the
-condition with a slightly larger constant at every strike.
+The constant $24$ cannot be improved in either theorem, even for smiles that
+satisfy the condition with a slightly larger constant at every strike.
 
 \begin{theorem}\label{thm:constant}
 For every $\varepsilon>0$ there are smiles $V_0\le V_1$ without butterfly
 arbitrage, constant outside a compact set, such that
 $V_i^2-kV_iV_i'\le24+\varepsilon$ at every strike and the average of $v_0$
-and $v_1$ with equal weights along rays has butterfly arbitrage.
+and $v_1$ with equal weights along rays has butterfly arbitrage. The same is
+true with $-k(V_i^2)'\le24+\varepsilon$ and the average of $v_0^2$ and
+$v_1^2$.
 \end{theorem}
 
-At the money $\Psi(0;v,p,q)=v-p^2/R(v)+q$ with $R(v)=4v/(v^2+8)$. The number
-$24$ appears because $R$ is concave for $v^2\le24$ and convex above. The next
-result covers all rays, and averages of other powers of the volatility.
+At the money $\Psi(0;v,p,q)=v-p^2/R(v)+q$ with $R(v)=4v/(v^2+8)$. For
+averages of the volatility the number $24$ appears because $R$ is concave for
+$v^2\le24$ and convex above. For averages of the variance it is the value of
+$-yw'$ above which the function $E(w,w')$ in the proof of
+\cref{thm:variance} is convex in $w$. The next result covers all rays, and
+averages of other powers of the volatility.
 
 \begin{proposition}[other powers]\label{prop:powers}
 Let $\rho>-1$, and average $v^\rho$ along rays, or $\log v$ if $\rho=0$. At a
@@ -612,10 +681,9 @@ point of a smile let $h=1-kV'/V$, and consider the condition
 
 For $\rho=1$ condition \eqref{eq:powers} is \near. For $\rho=2$ it is
 $V^2(h-1)(h+3)\le48h$, or $-k(V^2)'\le96h/(h+3)$ where $h>1$. This follows
-from \eqref{eq:variance}, and as $h$ decreases to $1$ the right side tends to
-$24$: a larger constant in \eqref{eq:variance} would let in pairs that fail.
-In both cases the condition defines a convex set on every ray, so that (a)
-applies to any two smiles that satisfy it. This is not true for the
+from \eqref{eq:variance}, and the right side tends to $24$ as $h$ decreases
+to $1$. In both cases the condition defines a convex set on every ray, so
+that (a) applies to any two smiles that satisfy it. This is not true for the
 logarithm, whose condition is $V^2(h^2-2h+3)\le8h$. At the money
 \eqref{eq:powers} is $(2-\rho)V^2\le4(\rho+1)(\rho+2)$, which bounds the
 volatility if and only if $\rho<2$.
@@ -628,7 +696,7 @@ exercise. \Cref{tab:event} takes one pair of smiles. The first is flat with a
 total volatility of $4\%$, as for two weeks at a volatility of $20\%$. The
 second adds one event, independent of the rest: the price rises by $23.4\%$
 with probability $70\%$ or falls by $54.6\%$ with probability $30\%$. The
-total volatility after the event is at most $57\%$. The averages at equal
+total volatility after the event is at most $58\%$. The averages at equal
 $d_1$ or $d_2$ imply negative densities. Those along rays do not, by
 \cref{thm:black,thm:variance}, and neither do those at equal strike.
 
@@ -659,7 +727,13 @@ The two deltas belong to a family of coordinates with the ray in the middle:
 \end{equation}
 Here $y_{-1/2}=-d_1$, $y_0$ is the ray and $y_{1/2}=-d_2$. By
 \cref{lem:coordinate}, $y_\theta$ is strictly increasing in $k$ along every
-smile without butterfly arbitrage.
+smile without butterfly arbitrage. \citet{lucic2022fixed,lucic2022normalizing}
+studies averages of $V$ and $V^2$ at equal $d_1$ or $d_2$. They keep the
+calendar order at $d_j=0$, and averages of $V$ keep it everywhere if both
+smiles rise away from $d_j=0$ \citep[Theorem~4.6 and
+Remark~4.7]{lucic2022normalizing}. If $V^2$ is averaged at equal $d_2$, the
+price of the log contract is linear in the weight (Remark~4.8 there). The
+convexity in strike is another matter.
 
 \begin{theorem}\label{thm:deltas}
 Let $0<|\theta|\le\frac12$, and let $f$ be a function on $(0,\infty)$ with
@@ -672,7 +746,7 @@ like to any given level and slopes as close as we like to zero.
 \end{theorem}
 
 So among the coordinates between the two deltas, $k/V$ is the only one at
-which averages of powers of the volatility are safe near flat smiles.
+which averages of powers of the volatility can be safe near flat smiles.
 
 \subsection{Equal probability of exercise}\label{sec:probability}
 
@@ -686,13 +760,17 @@ ordered if and only if their functions $H$ are.
 
 There are two ways to average at equal $\pi$. The first averages the strikes.
 It gives $H_u=(1-u)H_0+uH_1$, the function of $(1-u)S_0+uS_1$ when $S_0$ and
-$S_1$ increase together, and is always safe \citep{healy2026linear}. But it
-is not an average of volatilities: it does not turn two flat smiles into a
-flat one. The second averages the shift between normal quantiles
+$S_1$ increase together, and is always safe.
+\citet[Section~3]{gope2011arbitrage} prove this for strictly convex prices;
+see also \citet[Lemma~3.1]{lucic2026variation} and \citet{healy2026linear}.
+But it is not an average of volatilities: it does not turn two flat smiles
+into a flat one. The second averages the shift between normal quantiles
 \[
   D(z)=N^{-1}\bigl(H(N(z))\bigr)-z ,
 \]
-which equals $V$ if the smile is flat, or powers of it, at equal $z$.
+which equals $V$ if the smile is flat, or powers of it, at equal $z$. Up to
+signs, $z+D(z)$ is the function $\alpha$ of
+\citet[eq.~(3.1)]{lucic2026variation}.
 
 \begin{proposition}\label{prop:probability}
 Let $f$ be a power or the logarithm. For every $z$ and every $\bar D>0$ there
@@ -731,11 +809,14 @@ blend of the two call prices with a fixed weight. The average of $f(V)$ with
 a fixed weight $0<u<1$, for a function $f$ with a continuous derivative
 $f'>0$, has $\omega=u$ and keeps flat smiles flat. It is therefore not always
 safe, whatever $f$. For the usual rule, \cref{prop:criterion} in the appendix
-is a condition on the two smiles at one strike that decides, up to a small
-term, whether some average of them has a negative density there.
+is a condition on the two smiles at one strike that decides, up to a term that
+vanishes as $V_1/V_0\to1$, whether some average of them has a negative density
+there.
 
-An independent event does not break the usual rule if the smile before it is
-flat, unless the volatility is very large.
+The usual rule never fails at the money
+\citep[Corollary~1]{lefloch2026linear}. An independent event does not break it
+at any strike if the smile before the event is flat, unless the volatility is
+very large.
 
 \begin{proposition}\label{prop:event}
 Let $V_0$ be constant, and let $V_1$ be the smile of $S_0e^\zeta$, where
@@ -746,7 +827,9 @@ where $g_u$ and $g_1$ are the functions $g$ of $V_u$ and $V_1$.
 \end{proposition}
 
 At equal delta or equal probability of exercise there is no such result, as
-\cref{tab:event} shows.
+the two smiles of \cref{tab:event} show.
+
+% The sections on the clock, the data and the results go here.
 
 \appendix
 \section{Proofs}\label{sec:proofs}
@@ -1018,6 +1101,46 @@ $v_i''(0)=\delta^2R(v_i)-v_i$. For the average, at $y=0$,
 \]
 By continuity $\Psi<0$ near $y=0$, and by \cref{lem:density} the average has
 butterfly arbitrage.
+
+\emph{Averages of the variance.} Fix $s$ with $24<s<24+\varepsilon$. For
+large $v$ consider the point $k=V=v$ on the ray $y=1$, and let $\ell$ be the
+line through its call price whose slope is \eqref{eq:digitals} for the
+derivative $V'$ that belongs to $w'=-s$. By the formulas in the proof of
+\cref{thm:variance} this means
+\begin{equation}\label{eq:steep}
+  -k(V^2)'=\frac{2v^2s}{2v^2-s},\qquad V'=-\frac{s}{2v^2-s} .
+\end{equation}
+Here $d_1=\frac v2-1$ and $d_2=-\frac v2-1$, so \eqref{eq:mills} holds with
+strict inequalities for large $v$, since $N(-d_1)/\varphi(d_1)$ is of order
+$1/v$. Let $W(k)$ be the total variance that belongs to $\ell$. By
+\eqref{eq:durrleman} with $g=0$,
+\[
+  W''=-2\Bigl(1-\frac{kW'}{2W}\Bigr)^2
+  +\frac{W'^2}2\Bigl(\frac1W+\frac14\Bigr),\qquad
+  W(v)=v^2,\quad W'(v)=-\frac{2vs}{2v^2-s} .
+\]
+Let $|k-v|\le1$. As long as $W$ is defined and $|W'|\le3$, $W''$ lies
+between $-2$ and $-2+\frac98$ up to a term that tends to zero as
+$v\to\infty$. As $W'(v)$ tends to zero too, for large $v$ this holds for all
+$|k-v|\le1$, with $W''\le-\frac45$ and $W(v\pm1)<v^2-\frac14$. Let $V$ be
+the smile for the maximum of $\ell$ and the call prices for a constant
+volatility $\check v<v$. As in the previous proof it is free of butterfly
+arbitrage. It equals $\check v$ outside an interval around $v$, and if
+$\check v$ is close to $v$, this interval lies in $(v-1,v+1)$ and its right
+end is close to $v$. On the interval $V^2=W$, and $-kW'$ is increasing,
+because its derivative $-W'-kW''$ is at least $\frac45(v-1)-3$. So
+$-k(V^2)'$ is at most its value at the right end, which is close to
+\eqref{eq:steep}, and hence to $s$ if $v$ is large.
+
+Take two smiles of this kind, for $v_0$ and $v_1=v_0+1$, with
+$-k(V_i^2)'\le24+\varepsilon$. They are ordered, since
+$V_0^2\le v_0^2+|W_0'(v_0)|$ by concavity. Near the ray $y=1$ both have
+$\Psi=0$, and on it both have $w'=-s$, so
+\[
+  w''=-E(w,-s)=-2w+s+\frac{s^2}8-\frac{s^2(s-24)}{16\,w} .
+\]
+As $s>24$, $E(w,-s)$ is strictly convex in $w$. So $w''+E<0$ for the average
+on the ray $y=1$ and near it, and the average has butterfly arbitrage.
 \end{proof}
 
 \begin{proof}[Proof of \cref{prop:powers}]
@@ -1111,6 +1234,14 @@ $X'=0$. So $D^2E$ is indefinite at $(X,0)$ for every $y$ and $v$, and two
 smiles follow as in the proof of \cref{prop:powers}(b).
 \end{proof}
 
+The average at equal $d_1$ need not even be a function of the strike. At
+$d_1=3$ let $V_0=0.1$, $V_0'=80$ and $V_1=0.3$, $V_1'=45$. By
+\eqref{eq:digitals} both probabilities of exercise are about one half, and
+\cref{lem:completion} gives two ordered smiles with these data. Along their
+average with equal weights, the derivative of $k$ in $y_{-1/2}=-d_1$ is
+$-0.0024$ at this point. As $k$ runs from $-\infty$ to $\infty$ along this
+curve, the curve meets some strikes more than once.
+
 \begin{proof}[Proof of \cref{prop:probability}]
 Let $\pi=N(z)$. From $H(\pi)=N(z+D)$ the strike exceeded with probability
 $\pi$ is $H'(\pi)=e^{-zD-D^2/2}(1+D')$, and $H$ is concave near $\pi$ if and
@@ -1177,7 +1308,11 @@ a fixed strike $P(K,c_0,c_1)=c_0+\omega(c_1-c_0)+o(c_1-c_0)<c_1$ if $v_1$ is
 close to $v_0$, that is $v<v_1$.
 \end{proof}
 
-The next result concerns the usual rule.
+The next result concerns the usual rule. By
+\citet[Corollary~2]{lefloch2026linear}, all averages are safe at a strike where
+$g_j\ge h_j^2-h_i^2$, with $h$ as below and $h_j$ the larger of the two values.
+The following condition is also close to necessary. Neither of the two contains
+the other.
 
 \begin{proposition}\label{prop:criterion}
 Let $w_i=V_i^2$ and $w_u=(1-u)w_0+uw_1$ at equal strike. At a strike where
