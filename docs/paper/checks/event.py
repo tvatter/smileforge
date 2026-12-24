@@ -120,20 +120,23 @@ for name, rule, la in (
   ("fixed d2", on_coordinate, half),
 ):
   for power in (1, 2):
-    g, k = min(
-      (rule(mpf(i) / 100, la, power)[2], mpf(i) / 100) for i in range(-120, 61)
-    )
+    grid = [mpf(i) / 100 for i in range(-120, 61)]
+    for step in ("1e-3", "1e-4", "0"):  # each time around the last minimum
+      g, k = min((rule(m, la, power)[2], m) for m in grid)
+      grid = [k + i * mpf(step) for i in range(-10, 11)]
     value = butterfly(rule, k, la, power)
     if (g < 0) != (rule is on_coordinate and la != 0) or (g < 0) != (value < 0):
       raise SystemExit(f"FAILED: V^{power}, {name}")
     K = e ** rule(k, la, power)[0]
-    print(f"V^{power}, {name}: least g {nstr(g, 3)} at strike {nstr(K, 3)},")
+    print(f"V^{power}, {name}: least g {nstr(g, 5)} at strike {nstr(K, 3)},")
     print(f"  butterfly {nstr(value, 3)}")
 for power in (1, 2):
-  rows = sorted(strike(mpf(i) / 100, power) for i in range(-95, 45))
-  rise, p, q = max(
-    (b / a - 1, p, q) for i, (p, a) in enumerate(rows) for q, b in rows[i:]
-  )
+  rows = sorted(strike(mpf(i) / 1000, power) for i in range(-950, 450))
+  rise, p, q, low = mpf(0), None, None, rows[0]
+  for z, K in rows:
+    low = min(low, (z, K), key=lambda m: m[1])
+    if K / low[1] - 1 > rise:
+      rise, p, q = K / low[1] - 1, low[0], z
   if rise <= 0:
     raise SystemExit("FAILED: fixed probability")
   print(f"D^{power} at fixed probability: the strike rises by", end=" ")

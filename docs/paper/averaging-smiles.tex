@@ -80,9 +80,9 @@ $24$ cannot be improved. Averages of the volatility at equal strike or at
 equal delta have no such guarantee: next to flat smiles of any level there
 are pairs whose average at equal delta has butterfly arbitrage. With normal
 (Bachelier) volatility no condition is needed. We hide expiries of options on
-the S\&P~500 index and on bitcoin and price them from their neighbors, with
+the S\&P~500 index, bitcoin and ether and price them from their neighbors, with
 quotes that had no part in the choice of the rule. Where the expiries are far
-apart, the error of averages along rays is 49\% to 70\% below that of the usual
+apart, the error of averages along rays is 28\% to 70\% below that of the usual
 rule, a total variance that is linear in time at equal strike.
 \end{abstract}
 
@@ -192,8 +192,9 @@ every differentiable smile without butterfly arbitrage, and
 $2k/V=-(d_1+d_2)$ increases (see also \citealt{sun2026monotonicity}).
 \citet{mingone2023smiles} describes the smiles, as functions of delta, along
 which $d_1$ and $d_2$ decrease. \citet{sun2026gaussian} studies the density in
-normalized coordinates; for normal volatility it is linear in $1/V$ along
-rays, and this is where \cref{thm:normal} starts.
+normalized coordinates; for normal volatility the condition that it is
+nonnegative is linear in $1/V$ along rays, and this is where \cref{thm:normal}
+starts.
 
 In practice, interpolation in time often follows a normalized strike. On
 currency markets options are quoted by delta, and their volatility is
@@ -338,7 +339,8 @@ and only if
 \end{lemma}
 
 The proof shows that $\varphi(d_2)\,v\,\Psi/J^2$ is the density of the ray on
-which $\log S$ falls. In strikes, the density of $S$ is
+which $\log S$ falls, apart from the singular part that comes from (ii) and from
+the mass of $S$ at zero. In strikes, the density of $S$ is
 \begin{equation}\label{eq:durrleman}
   C''(K)=\frac{\varphi(d_2)}{K\,V}\,g,\qquad
   g=\Bigl(1-\frac{kV'}V\Bigr)^2-\frac{V^2V'^2}4+VV'' ,
@@ -508,10 +510,16 @@ $v_u=(1-u)v_0+u\,v_1$ and $\Psi_i$, $J_i$ for the three smiles,
   +(J_1-J_0)(v_1'^2-v_0'^2)\Bigr).
 \end{split}
 \end{equation}
-Only the last term can be negative. It is not if the smile with the greater
-$|v'|$ also has the greater $J=dk/dy$. And since $|v'|<2$, it is at least
-$-u(1-u)\Psi_0$ if $V_0$ is flat, so that every smile without butterfly
-arbitrage can be averaged with a flat one, at any volatility.
+Only the last term can be negative. As
+$(1-u)\Psi_0+u\Psi_1\ge u(1-u)(\sqrt{\Psi_0}+\sqrt{\Psi_1})^2$, all averages of
+the two smiles are free of butterfly arbitrage if, on almost every ray,
+\begin{equation}\label{eq:every-weight}
+  (J_0-J_1)(v_1'^2-v_0'^2)\le4\bigl(\sqrt{\Psi_0}+\sqrt{\Psi_1}\bigr)^2 .
+\end{equation}
+This holds if the smile with the greater $|v'|$ also has the greater $J=dk/dy$.
+It also holds if $V_0$ is flat, since then $\Psi_0=J_0$ and $|v_1'|<2$. So every
+smile without butterfly arbitrage can be averaged with a flat one, at any
+volatility.
 
 \subsection{Black volatility: averages of the variance}\label{sec:variance}
 
@@ -534,7 +542,8 @@ $k$.
 \begin{proof}
 Let $w=v^2$ on the rays, with derivatives $w'$ and $w''$ in $y$, and
 $s=-yw'$. Then $J=(2w-s)/(2v)$ and $k(V^2)'=yvw'/J=-2ws/(2w-s)$. As $2w>s$,
-condition \eqref{eq:variance} is
+condition \eqref{eq:variance}, which holds on almost every ray because null sets
+of strikes and of rays correspond to each other by \cref{lem:coordinate}, is
 \begin{equation}\label{eq:variance-ray}
   w\,(24-s)\ge12\,s,\qquad\text{that is}\qquad
   s<24\ \text{ and }\ w\ge\frac{288}{24-s}-12 .
@@ -619,7 +628,7 @@ $V_1$ with the weight $u$ this means
   \frac{k_0}{V_0(k_0)}=\frac{k_1}{V_1(k_1)},\qquad (1-u)k_0+uk_1=k ,
 \end{equation}
 and for the average of the variances the same holds with squares in the first
-and the last equation.
+and the last equation, where $k_0$ and $k_1$ have the sign of $k$.
 
 At equal strike, a constant added to $V^2$ after the last expiry is safe at
 the money and far in the wings, but it needs a check in between
@@ -720,9 +729,10 @@ total volatility of $4\%$, as for two weeks at a volatility of $20\%$. The
 second adds one event, independent of the rest: the price rises by $23.4\%$
 with probability $70\%$ or falls by $54.6\%$ with probability $30\%$. The
 total volatility after the event is at most $58\%$. The averages at equal
-$d_1$ or $d_2$ imply negative densities. Those along rays do not, by
-\cref{thm:black,thm:variance}, and neither do those at equal strike, by
-\cref{prop:event}.
+$d_1$ or $d_2$ imply negative densities. Those along rays do not, because
+the first smile is flat: on every ray they are $\lambda v+\delta$ and
+$(\lambda^2v^2+\delta)^{1/2}$, which \cref{prop:ends} covers. Neither do those
+at equal strike, by \cref{prop:event}.
 
 \begin{table}[t]
 \centering
@@ -731,8 +741,8 @@ $d_1$ or $d_2$ imply negative densities. Those along rays do not, by
 Average with equal weights of & equal $k$ & equal $d_1$ & equal $d_2$
   & equal $k/V$\\
 \midrule
-total volatility $V$ & $0.551$ & $-0.160$ & $-0.088$ & $0.053$\\
-total variance $V^2$ & $0.368$ & $-0.380$ & $-0.115$ & $0.004$\\
+total volatility $V$ & $0.551$ & $-0.162$ & $-0.088$ & $0.053$\\
+total variance $V^2$ & $0.367$ & $-0.382$ & $-0.115$ & $0.004$\\
 \bottomrule
 \end{tabular}
 \caption{A flat smile and the smile after one event: least value over all
@@ -935,13 +945,14 @@ from the smiles of its two neighbors.
 
 \paragraph{Data.} We use end-of-day quotes of the options on the S\&P~500
 index (SPX) from ThetaData, for June 2023 to June 2025 and for January~2 to
-December~18, 2026, and quotes at noon UTC of the options on bitcoin and ether
-on the exchange Deribit, for every day from July to December 2025. We leave out
-SPX from July to December 2025, on which we had evaluated the fits before. Each
+December~18, 2026. For the options on bitcoin and ether we use quotes at noon
+UTC from the exchange Deribit, for every day from January 2022 to December 2024
+and from July to December 2025. We leave out SPX from July to December 2025, on
+which we had evaluated the fits before. Each
 strike gives one quote, the option that is out of the money, if its bid is positive
 and below its ask. We keep the expiries between two days and three years with
 at least twelve such quotes. This leaves about 55 expiries a day for SPX and
-nine or ten for each coin.
+eight to ten for each coin.
 
 \paragraph{Smiles.} In every smile, $V^2/V(0)^2$ is a cubic spline in
 $k/V(0)$ with straight wings, fitted by the method of
@@ -956,8 +967,9 @@ put--call parity, because the rules interpolate volatilities and not forwards.
 \paragraph{Clock and level.} For SPX we measure time in trading days. Each
 counts $0.6$ for the night before it and $0.4$ for the session, and weekends
 and holidays count zero. The two coins trade around the clock, and their time
-is calendar time. Let $w_0<w_1$ be the total variances at the money of two
-neighboring expiries at times $t_0<t_1$. In between, the total variance at the
+is calendar time, except in the third round below, where a day of a weekend
+counts $0.4$ of a weekday. Let $w_0<w_1$ be the total variances at the money of
+two neighboring expiries at times $t_0<t_1$. In between, the total variance at the
 money is
 \begin{equation}\label{eq:level-rule}
   w(t)=w_0\Bigl(\frac t{t_0}\Bigr)^p,\qquad
@@ -989,7 +1001,8 @@ more than two weeks away.
 with their pass marks in a public file before we requested the SPX quotes that
 test them.\footnote{File \texttt{docs/paper/protocol.md} in the repository of
 the title page. It also lists the days that are left out, and all results by
-claim.} This happened twice, because the first round failed.
+claim.} There were three such rounds: the first one failed, and the third one
+tests a clock for the two coins.
 
 \section{Results}\label{sec:results}
 
@@ -1020,7 +1033,8 @@ rule, and also below that of averages of $V^2$ at equal strike with the new
 level; that they lose nothing on the full chains; and that all smiles satisfy
 the condition of \cref{thm:black}. Every claim holds.
 
-% rules-report: power_far.csv, columns usual, strike, rays and the change.
+% rules-report: power_far.csv, columns usual, strike, rays and the change. The
+% clock of the coins is the calendar in 2025 and has slower weekends before.
 \begin{table}[t]
 \centering\small
 \setlength{\tabcolsep}{5pt}
@@ -1037,6 +1051,12 @@ SPX, 2026 & full & 0.018 & 0.017 & 0.016 & $-10$ [$-14$, $-6$] & 145 of 242\\
 Bitcoin, July--Dec.\ 2025 & full & 1.363 & 0.680 & 0.580 & $-57$ [$-65$, $-48$] & 166 of 184\\
  & factor $2.2$ & 1.656 & 0.733 & 0.645 & $-61$ [$-69$, $-52$] & 155 of 181\\
  & factor $5$ & 4.101 & 1.807 & 1.234 & $-70$ [$-75$, $-64$] & 178 of 182\\
+Bitcoin, 2022--2024 & full & 0.854 & 0.539 & 0.504 & $-41$ [$-48$, $-33$] & 805 of 1096\\
+ & factor $2.2$ & 0.839 & 0.592 & 0.561 & $-33$ [$-41$, $-25$] & 714 of 1062\\
+ & factor $5$ & 2.159 & 1.287 & 1.059 & $-51$ [$-57$, $-44$] & 806 of 1004\\
+Ether, 2022--2024 & full & 0.828 & 0.595 & 0.550 & $-34$ [$-39$, $-27$] & 740 of 1093\\
+ & factor $2.2$ & 0.862 & 0.649 & 0.621 & $-28$ [$-34$, $-21$] & 688 of 1055\\
+ & factor $5$ & 2.287 & 1.458 & 1.249 & $-45$ [$-51$, $-39$] & 740 of 945\\
 \midrule
 \multicolumn{7}{l}{\emph{Data already used, before we chose the level}}\\
 SPX, June 2023--Dec.\ 2024 & full & 0.056 & 0.056 & 0.053 & $-6$ [$-9$, $-2$] & 218 of 392\\
@@ -1061,8 +1081,8 @@ smaller error.}
 \label{tab:errors}
 \end{table}
 
-\Cref{tab:errors} gives the errors. On the SPX quotes of 2026, averages along
-rays have an error that is 49\% and 64\% smaller than that of the usual rule
+\Cref{tab:errors} gives the errors of all rounds. On the SPX quotes of 2026,
+averages along rays have an error that is 49\% and 64\% smaller than that of the usual rule
 on the two sparse chains, on almost every day. On the monthly chain it is
 37\% smaller. On the full chain it is 10\% smaller, but there all rules are
 close to the quotes. The level alone does not explain the gain on SPX: at equal
@@ -1070,6 +1090,21 @@ strike it does not lower the errors on the sparse chains. On bitcoin the level
 brings more than the rays, and both help. The data already used agrees, except
 that on the monthly chain of 2023 and 2024 averages at equal
 strike with the new level are slightly better than those along rays.
+
+\paragraph{A third round, on the two coins.} Within two weeks the new level was
+worse than the linear one on the coins. On the quotes of 2025 we traced this to
+weekends, when the coins trade but move less, and chose the weight $0.4$ for a
+day of a weekend. We then tested this clock, and the rule again, on every day
+from 2022 to 2024. We had searched these quotes for negative densities under
+the usual rule, but had computed no errors on them.
+
+The rule passed. At all maturities together, the error of averages along rays
+is 38\% (bitcoin) and 30\% (ether) smaller than that of the usual rule on the
+full chain, and 47\% and 41\% smaller on the sparsest one. It is smaller in
+each of the three years. Two claims failed. The slower weekends did not help,
+as we discuss below. And compared with averages of $V^2$ at equal strike with
+the same level, the error is 17\% and 14\% smaller on the sparsest chain, but
+only 7\% and 8\% smaller on the full one, where we had asked for 10\%.
 
 \paragraph{Maturity and skew.} \Cref{fig:hidden} shows the difference on one
 day. Between two expiries of the sparse chain, averages along rays follow the
@@ -1079,7 +1114,8 @@ estimate the exponent
 $\gamma$ on each day as the slope of $\log|b|$ in $\log a$ over the expiries of
 a class. Beyond two weeks it is well below $3/2$, and it decreases to about $1$,
 where averages along rays find the skew exactly. There they have the smaller
-error in the skew and in the prices, by more than half beyond 60 days. Within
+error in the skew and in the prices. Beyond 60 days it is at most about half
+that of averages of $V^2$ at equal strike with the same level. Within
 two weeks $\gamma$ is close to $3/2$, where \eqref{eq:skew} gives two errors of
 the same size and opposite sign. There is no gain there: averages along rays
 are 11\% and 12\% worse than those at equal strike with the same level. In
@@ -1133,8 +1169,8 @@ of the prices as in \cref{tab:errors}.}
 \end{table}
 
 \paragraph{The condition.} The smiles satisfy the assumptions of
-\cref{thm:black} with a wide margin. In all 213,925 pairs of neighboring smiles
-of this study, from both fits, $V^2-kVV'$ is at most $2.8$ up to the last ray
+\cref{thm:black} with a wide margin. In all 305,503 pairs of neighboring smiles
+of this study, from both fits, $V^2-kVV'$ is at most $4.8$ up to the last ray
 on which one of the two smiles is not straight yet, against a bound of $24$. A
 search over five averages of each pair on more than 3,000 rays found no
 negative density and no calendar arbitrage.
@@ -1147,7 +1183,8 @@ is always safe. The condition \eqref{eq:powers} for $\log V$ fails far out on
 every straight wing that is not flat, and the shape rule is an average of $V^2$
 at equal strike if the volatility at the money is the same at both expiries.
 Among the rules that are always safe, averages of $V$ along rays have the
-smallest error in five of the seven columns. Averages of strikes at equal
+smallest error in five of the seven columns, and on all three chains of either
+coin from 2022 to 2024. Averages of strikes at equal
 probability are better on the monthly chain, and averages of call prices on one
 sparse chain, but only after a program has inserted and certified four more
 smiles between the two. Without them, averages of call prices have two to ten
@@ -1194,11 +1231,19 @@ is $0.067$, both with the linear level.
 
 \paragraph{The first two weeks.} Very short maturities remain difficult. On SPX
 no rule is clearly the best there (\cref{tab:maturity}). On the full chains of
-bitcoin and ether, averages along rays have errors of $0.697$ and $0.940$ with
-the level \eqref{eq:level-rule}, but of $0.457$ and $0.532$ with the linear
-one, and the usual rule has $0.569$ and $0.611$. A likely reason is that events
-with known dates move the volatility at the money there, and no function of the
-two neighbors knows these dates.
+bitcoin and ether in 2025, averages along rays have errors of $0.697$ and
+$0.940$ with the level \eqref{eq:level-rule}, but of $0.457$ and $0.532$ with
+the linear one, and the usual rule has $0.569$ and $0.611$. The weekends explain
+this. With the slower weekends, averages along rays with the level
+\eqref{eq:level-rule} have errors of $0.350$ and $0.378$, and the usual rule has
+$0.481$ and $0.501$. But the weight was chosen on these days, and the third
+round does not confirm it. From 2022 to 2024 the slower weekends change the
+errors along rays from $0.598$ to $0.588$ for bitcoin and from $0.575$ to
+$0.588$ for ether. These years could hardly have shown a gain, as we noticed only
+afterwards. Every hidden expiry within two weeks is a Friday between two
+Fridays, a whole number of weeks away from both, and then the speed of the
+weekends matters little. In 2025 this is so for 39\% and 29\% of them, and the
+whole gain comes from the others.
 
 \section{Discussion}\label{sec:discussion}
 
@@ -1218,9 +1263,9 @@ come close to the quotes.
 
 The theorem allows any increasing volatility at the money, and says nothing
 about which one to take. Our first round shows that this choice matters as much
-as the coordinate. In the first weeks it matters more, and there a clock that
-jumps at the dates of scheduled events is the natural next step. Averages along
-such a clock stay free of arbitrage.
+as the coordinate. In the first weeks it matters more. A clock that knows the
+weekends and jumps at the dates of scheduled events is the natural next step
+there, and averages along rays stay free of arbitrage with any such clock.
 
 Our sparse chains come from hiding expiries of dense ones. Two tests are still
 to be done: on single stocks, whose chains are sparse by themselves, and on a
@@ -1294,11 +1339,10 @@ put
 \begin{equation}\label{eq:projective}
   X=\frac{x}{C(x)},\qquad Z=\frac1{C(x)} .
 \end{equation}
-Let $a+sx$ be a supporting line of $C$ at a point $x_0\in I$. Then $-s$ lies
-between $\Prob(S-F>x_0)$ and $\Prob(S-F\ge x_0)$, so the value
-$a=C(x_0)-sx_0$ of the line at $x=0$ lies between $\E[S-F;S-F>x_0]$ and
-$\E[S-F;S-F\ge x_0]$. Both are positive, because $S-F$ has mean zero and
-charges both sides of $x_0$. Hence $X$ is increasing in $x$: its derivative
+Let $a+sx$ be a supporting line of $C$ at a point $x_0\in I$. By the
+limits of $C$ we have $-1\le s\le0$, so the value of the line at $x=0$ is
+$a=C(x_0)-sx_0\ge\min\bigl(C(x_0),\,C(x_0)+x_0\bigr)>0$. Hence $X$ is
+increasing in $x$: its derivative
 is $a/C^2$. Dividing $C(x)\ge a+sx$ by $a\,C(x)$ gives $Z\le(1-sX)/a$, with
 equality at $x_0$. So $Z$ is a concave function of $X$, and its supporting
 lines are positive at $X=0$. As $x$ runs through $I$, $X$ runs through
@@ -1316,11 +1360,8 @@ homogeneous of degree one,
   Z_u(X)=\frac1{b_u(d)\,c(d)}=G\bigl(Z_0(X),Z_1(X)\bigr).
 \]
 As $-\rho\le1$, $G$ is concave on $(0,\infty)^2$, and it is increasing in
-both arguments. Therefore $Z_u$ is concave. If $a_i+s_iX$ is a supporting
-line of $Z_i$ at $X_0$ and $G_i\ge0$ are the partial derivatives of $G$ at
-$(Z_0(X_0),Z_1(X_0))$, then $G_0(a_0+s_0X)+G_1(a_1+s_1X)$ is a supporting
-line of $Z_u$ at $X_0$, by Euler's identity $G=G_0Z_0+G_1Z_1$. Its value
-$G_0a_0+G_1a_1$ at $X=0$ is again positive.
+both arguments. Therefore $Z_u$ is concave. Its supporting lines are again
+positive at $X=0$, since they lie above $Z_u$ and $Z_u(0)>0$.
 
 \emph{Back to prices.} The map \eqref{eq:projective} is its own inverse. Put
 $x=X/Z_u(X)$ and $C_u=1/Z_u(X)$, that is, $x=d\,b_u(d)$ and
@@ -1332,17 +1373,24 @@ $d\to\infty$, both $b_i(d)c(d)$ tend to $0$, so $C_u$ does. As
 $d\to-\infty$, both
 $b_i(d)c(d)+d\,b_i(d)=b_i(d)c(-d)$ tend to $0$, so $C_u+x=b_u(d)c(-d)$ does.
 Continued by $0$ on the right and by $-x$ on the left, $C_u$ is the call
-price function of a random variable with mean $F$.
+price function of a random variable with mean $F$. This variable is not
+constant, since $C_u(0)=b_u(0)\,c(0)>0$.
 
-\emph{Order.} If $B_0\le B_1$, then $b_0\le b_1$ on every ray, by the
-proof of \cref{lem:order}, so $b_u(d)$ is nondecreasing in $u$. By the same
-proof, $B_u(x)$ is nondecreasing in $u$.
+\emph{Order.} Let $I_i$ be the interval where $B_i>0$, that is, the set of the
+numbers $d\,b_i(d)$, $d\in\R$. The proof of \cref{lem:order}, with
+$x/B_0(x)=\pm\infty$ where $B_0(x)=0$, compares the two smiles at the strikes in
+$I_1$. Outside $I_1$ both vanish as soon as $B_0\le B_1$ or $b_0\le b_1$, since
+each of the two gives $I_0\subset I_1$. So $B_0\le B_1$ at every strike if and
+only if $b_0\le b_1$ on every ray. Hence $b_u(d)$ is nondecreasing in $u$, and so
+is $B_u(x)$.
 \end{proof}
 
 \begin{proof}[Proof of \cref{prop:ends}]
-The three smiles have $dk/dy$ equal to $\lambda J$, $J+\delta$ and
-$(vJ+\delta)/(v^2+\delta)^{1/2}$, which is positive, and the singular parts
-in \cref{lem:density} keep their sign. For the first smile
+In strikes the smile $\lambda v$ is $\lambda V(k/\lambda)$. The three smiles have
+$dk/dy$ equal to $\lambda J$, $J+\delta$ and
+$(vJ+\delta)/(v^2+\delta)^{1/2}$, which is positive. On every ray
+$|k|$ is at least $\lambda$ times its value on $V$, so $k$ runs through $\R$. The
+singular parts in \cref{lem:density} keep their sign. For the first smile
 \begin{equation}\label{eq:scaling}
   \Psi(y;\lambda v,\lambda v',\lambda v'')
   =\lambda\,\Psi(y;v,v',v'')+\frac{\lambda(1-\lambda^2)}4\,J\,v'^2\ge0 .
@@ -1365,7 +1413,8 @@ constant, which tends to infinity with $y$. The order follows from
 \subsection{A finite test for spline smiles}\label{sec:spline}
 
 Let $V(k)^2=a^2f(k/a)$, where $a>0$ is a scale and $f$ is a cubic spline,
-linear beyond its first and last knots. With $z=k/a$,
+linear beyond its first and last knots, with the money in between. With
+$z=k/a$,
 \[
   k(V^2)'=a^2z\,f'(z),\qquad
   V^2-kVV'=a^2\bigl(f(z)-\tfrac12z\,f'(z)\bigr).
