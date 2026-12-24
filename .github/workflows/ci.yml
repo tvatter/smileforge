@@ -104,7 +104,7 @@ jobs:
         with:
           enable-cache: true
       - name: Run the core tests with the lowest direct dependencies
-        run: uv run --python 3.11 --isolated --no-default-groups --group test --extra cvi --resolution lowest-direct pytest
+        run: make test-lowest
 
   build:
     name: Build

@@ -28,8 +28,10 @@ format: ## Apply ruff fixes and formatting
 test: ## Run the test suite with coverage
 	$(UV) run pytest --cov
 
+# The bench group pins Clarabel for the whole resolution, so its lower bound
+# (of the extra cvi) is given apart.
 test-lowest: ## Run the core tests against the lowest allowed NumPy, SciPy and Clarabel
-	$(UV) run --python 3.11 --isolated --no-default-groups --group test --extra cvi --resolution lowest-direct pytest
+	$(UV) run --python 3.11 --isolated --no-default-groups --group test --extra cvi --resolution lowest-direct --with clarabel==0.9.0 pytest
 
 replay: ## Regression benchmark; non-timing output must match data/fixtures/replay_measured.json
 	OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 $(UV) run python -m experiments.replay
