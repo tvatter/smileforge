@@ -118,8 +118,8 @@ of the inserted slices, certified together.
 % {btc,spx}-test_stage_accuracy.csv, columns expiry (rows fit and final) and
 % certified (row fit), of smileforge and CVI+ops; *_audit.csv, column flagged,
 % rows smileforge and CVI+ops; cvi_diagnosis.csv, row flagged, columns
-% spx-test and spx-test-LSCW-fit; timing.csv, column total, rows smileforge
-% and CVI, and cvi_compile / cvi_total, row CVI, sets btc and spx.
+% spx-test and spx-test-LSCW-fit; timing.csv, column total, row smileforge,
+% and columns fit and cvi_compile / cvi_total, row CVI+ops, sets btc and spx.
 We test the operations and LSCW on quotes held out of each fit, over six
 months of daily SPX and BTC chains and on synthetic markets: LSCW and CVI,
 set up as its paper prescribes, are each scored as fitted and with the
@@ -131,7 +131,7 @@ surface of both as fitted; the inserted slices bring both fits closer to
 held-out expiries, on BTC from 4.26 and 4.23 half-spreads outside the
 bid-ask spread to 0.86 and 0.87. LSCW keeps a lead on held-out strikes and
 wings, and takes 34\,ms on a BTC chain and 360\,ms on an SPX chain of more
-than fifty expiries, about 3.3 and 1.9 times faster than the fit of CVI
+than fifty expiries, about 3.2 and 1.9 times faster than the fit of CVI
 alone, most of which goes to building its program (\cref{tab:time}); the
 exact checks take most of the time of LSCW.
 
@@ -696,7 +696,7 @@ of $\bdelta$ gets a ridge of $10^{-10}$.
 
 \begin{table}[t]
 \centering\small
-\setlength{\tabcolsep}{4pt}
+\setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{@{}lll@{}}
 \toprule
 Obligation & Polynomial & Test \\
@@ -997,33 +997,44 @@ included.}
 \label{tab:results}
 \end{table*}
 
-% Numbers: timing.csv; LSCW: row smileforge, columns total, fit, repairs,
-% insert, checks; CVI: row CVI, columns cvi_total and cvi_solve; CVI with
-% the operations: row CVI+ops, column total.
+% Numbers: timing.csv, rows smileforge (LSCW) and CVI+ops (CVI): columns fit,
+% cvi_solve, repair, certify, insert, certify_inserted, gap_repair,
+% gap_certify, total. No gap fails (timing.json, failing) where there is --.
 \begin{table}[t]
 \centering\small
-\begin{tabular}{@{}lrrr@{}}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrr@{}}
 \toprule
-& Synthetic & BTC & SPX \\
+& \multicolumn{2}{c}{Synthetic} & \multicolumn{2}{c}{BTC}
+  & \multicolumn{2}{c@{}}{SPX} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
+& LSCW & CVI & LSCW & CVI & LSCW & CVI \\
 \midrule
-% Bold: the fastest total of each column. The parts are medians too, so
+% Bold: the faster total of each data set. The steps are medians too, so
 % they need not add up to the total.
-LSCW with the operations & \textbf{37} & \textbf{34} & \textbf{360} \\
-\quad fit & 2.5 & 2.6 & 31.2 \\
-\quad repair & 0.7 & 1.1 & 87.0 \\
-\quad insert & 1.0 & 0.9 & 3.5 \\
-\quad certify & 31.8 & 27.8 & 225.9 \\
-CVI as fitted & 133 & 112 & 683 \\
-\quad solver & 22.9 & 18.3 & 156.0 \\
-CVI with the operations & 196 & 213 & 1{,}437 \\
+Fit & 2.5 & 130 & 2.6 & 109 & 31 & 676 \\
+\quad solver alone & & 23 & & 18 & & 156 \\
+Repair & 0.7 & 8.2 & 1.1 & 7.9 & 51 & 80 \\
+Certify & 6.4 & 12 & 5.7 & 9.9 & 40 & 59 \\
+Insert & 1.0 & 1.0 & 0.9 & 0.8 & 3.5 & 3.4 \\
+Certify & 25 & 45 & 22 & 38 & 168 & 228 \\
+\addlinespace
+\multicolumn{7}{@{}l}{\emph{Failing gaps only}} \\
+Repair & -- & -- & -- & 20 & 21 & 232 \\
+Certify & -- & -- & -- & 19 & 9.4 & 159 \\
+\midrule
+Total & \textbf{37} & 196 & \textbf{34} & 213 & \textbf{360} & 1{,}437 \\
 \bottomrule
 \end{tabular}
-\caption{Median time in milliseconds on one core of an AMD Ryzen
+\caption{Time in milliseconds of LSCW and CVI, both with the operations,
+step by step in the order of \nameref{sec:repair}. The certificate runs on
+the repaired slices, then with the inserted slices and, if it rejects them,
+on each gap; the gaps that fail are repaired and certified again, with the
+published surface (--: no gap fails). Medians on one core of an AMD Ryzen
 Threadripper 2990WX (Python 3.12, NumPy 2.3.5, SciPy 1.17.0), over 15 fits
 of each of three synthetic markets and two BTC test days and 3 of each of
-seven SPX test days. The indented parts are medians too and need not add
-up. Repair: of the fitted slices and of failing gaps; certify: every exact
-check; solver: Clarabel alone. Bold: the fastest total.}
+seven SPX test days; medians need not add up. Solver alone: Clarabel. Bold:
+the faster total.}
 \label{tab:time}
 \end{table}
 
@@ -1104,13 +1115,14 @@ LSCW also leaves fewer gaps on the plain blend after their repair: 1.5\%
 against 6.5\% on SPX, 0.04\% against 0.6\% on BTC, none against 1.0\% on
 synthetic data.
 
-% timing.csv, ratios of column total: CVI and CVI+ops over smileforge; across
-% the SPX days, the same ratios of the medians of ms per input in timing.json.
+% timing.csv, row CVI+ops, columns fit and total, over column total of row
+% smileforge; across the SPX days, the same ratios of the medians of fit_ms
+% and ms per input in timing.json.
 \paragraph{Speed} At the median, the LSCW surface is about two to three and
 a half times faster than the fit of CVI alone, and four to six times
 faster than CVI with the operations (\cref{tab:time}); across the SPX days,
-the ratios go from 1.2 to 2.3 and from 3.1 to 4.8.
-% timing.csv, row CVI, cvi_compile / cvi_total and cvi_solve; row CVI+ops,
+the ratios go from 1.2 to 2.2 and from 3.1 to 4.8.
+% timing.csv, row CVI+ops, cvi_compile / cvi_total, cvi_solve and
 % total_solver, and its ratio to total of row smileforge.
 CVI spends most of its time building its program. Its paper reports the
 solver time only, 0.152\,s for an SPX surface of 20 knots, 46 expiries and
