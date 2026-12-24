@@ -60,8 +60,8 @@ Add or change a dependency with `uv add` (with `--group` for a group) so that
   identical. A change that does move numbers says why, regenerates
   `data/fixtures/replay_measured.json` and any expected values in the tests,
   and never widens a tolerance to pass. The replay scores LSCW at its fitted
-  expiries only: it does not see a change in CVI, in the inserted slices or
-  at dates between the expiries, which the tests and the benchmark cover.
+  expiries only: it does not see a change in CVI or at dates between the
+  expiries, which the tests and the benchmark cover.
 - **Benchmarks compare like with like.** Every model gets the same frozen
   observations and runs with the defaults of its function (`fit_lscw`,
   `fit_cvi`). CVI is our own implementation, written from the paper; the
