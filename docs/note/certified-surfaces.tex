@@ -70,6 +70,26 @@
 \begin{document}
 \maketitle
 
+% The last sentence: *_stage_accuracy.csv of sf-final, model smileforge,
+% column expiry of the stages repair and final, and columns certified and
+% fits of the stage final.
+\begin{abstract}
+We build flexible implied volatility surfaces that are free of static
+arbitrage at every strike and time up to the last expiry, not only on a grid.
+For spline slices, whose total variance is a cubic spline with affine wings,
+in any basis, and which are joined in time by blending calls, the absence of static
+arbitrage and of mass at zero is equivalent to finitely many polynomial sign
+conditions. Three operations apply to slices fitted by any method,
+\emph{Convex Volatility Interpolation} included: \emph{insert} adds slices
+between expiries to keep the blends short, \emph{repair} enforces sufficient
+conditions through quadratic programs, and \emph{certify} proves the
+conditions in exact arithmetic or rejects the surface. We propose the
+\emph{Level, Skew, Curvature, Wing} (LSCW) slice, whose fast, robust fit
+leaves the conditions to the repair. On held-out S\&P 500, bitcoin and
+synthetic option quotes, the inserted slices bring LSCW closer to unseen
+expiries, and every fit yields a certified surface.
+\end{abstract}
+
 \section{Introduction} \label{sec:intro}
 
 An options desk marks, hedges and quotes from an implied volatility
@@ -82,14 +102,15 @@ And it must be free of static arbitrage at every strike and every time up
 to the last expiry, not only at the points of a grid.
 
 Existing methods give up at least one of the four. Parametric families
-such as SVI \citep{gatheral2004parsimonious} and SSVI
+such as \emph{Stochastic Volatility Inspired} (SVI) slices
+\citep{gatheral2004parsimonious} and \emph{Surface SVI} (SSVI)
 \citep{gatheral2014arbitrage} come with analytic conditions for the absence
 of static arbitrage, but their shapes are limited: a slice that is
 non-convex in log-strike is out of reach. Flexible methods enforce the
 conditions at finitely many points, if at all. Price-space smoothing
 \citep{fengler2009arbitrage} gets convexity in strike from constraints at
-its knots, but orders maturities only at those knots. The convex
-volatility interpolation (CVI) of \citet{deschatres2026convex} imposes a
+its knots, but orders maturities only at those knots. The \emph{Convex
+Volatility Interpolation} (CVI) of \citet{deschatres2026convex} imposes a
 linearized butterfly condition and the calendar condition at finitely many
 strikes. It enforces nothing between those strikes and, beyond the
 outermost, only conditions on the wing slopes. Violations survive: on the
@@ -125,7 +146,7 @@ The three operations apply to existing models whose slices are spline slices,
 CVI among them. The CVI paper leaves an interpolation between expiries with a
 no-arbitrage guarantee to future work; inserted slices and the certified
 blend supply one for any spline slice. We also propose a model built for them.
-An \emph{LSCW slice} (level, skew, curvature, wings) is a spline slice whose
+The \emph{Level, Skew, Curvature, Wing} (LSCW) slice is a spline slice whose
 shape is a natural cubic spline, equal to one at the money, in which each group
 of parameters has one role: the level, the skew and the curvature at the money,
 and the slopes toward each wing.
@@ -141,9 +162,10 @@ of the inserted slices, certified together.
 % spx-test and spx-test-LSCW-fit; timing.csv, column total, row smileforge,
 % and columns fit and cvi_compile / cvi_total, row CVI+ops, sets btc and spx.
 We test the operations and LSCW on quotes held out of each fit, over six
-months of daily SPX and BTC chains and on synthetic markets: LSCW and CVI,
-set up as its paper prescribes, are each scored as fitted and with the
-three operations (\cref{tab:results}). As fitted, the two are about as far
+months of daily option chains on the S\&P 500 index (SPX) and on bitcoin
+(BTC), and on synthetic markets: LSCW and CVI, set up as its paper
+prescribes, are each scored as fitted and with the three operations
+(\cref{tab:results}). As fitted, the two are about as far
 from held-out expiries, and of the 1,638 SPX surfaces of each, the
 certificate accepts 5 of LSCW and none of CVI. With the operations, every
 surface is certified and an external audit flags none, against every SPX
@@ -206,9 +228,9 @@ concludes.
 deterministic discounting $D_T$, proportional carry and a positive forward
 $F_T$. With $x:=K/F_T$ and $k:=\log x$ the log-forward moneyness, the
 normalized call is $c(T,x):=C(K,T)/(D_TF_T)$ and the total implied variance
-is $w(k,T):=T\sigma^2(k,T)$; ATM refers to the forward, $k=0$. Primes
-denote derivatives in the argument: $k$ for $w$, $x$ for $c$ and, below,
-$z$ for $f$. Writing
+is $w(k,T):=T\sigma^2(k,T)$; at the money (ATM) refers to the forward,
+$k=0$. Primes denote derivatives in the argument: $k$ for $w$, $x$ for $c$
+and, below, $z$ for $f$. Writing
 $d_{1,2}(k):=-k/\sqrt{w}\pm\sqrt{w}/2$ and $\Phi$ for the standard normal
 distribution function, the normalized call is the Black price
 $c=\Phi(d_1)-x\,\Phi(d_2)$.
@@ -792,11 +814,12 @@ total standard deviation. The second derivative of a natural spline
 vanishes at its end knots, so the shape is of class $C^2$. Where the kind
 does not matter, we write the shape parameters $\beta_1,\dots,\beta_n$,
 with basis functions $\varphi_1,\dots,\varphi_n$, as in \cref{eq:family}
-with $\varphi_0=1$ and $\bbeta=(\beta_1,\dots,\beta_n)$. We call
-\cref{eq:slice} with the shape \cref{eq:basis} an \emph{LSCW slice},
-after its parameters: level, skew, curvature and wings. These are the
-parameters of each slice, not the level, skew and curvature principal
-components of the daily moves of a surface \citep{cont2002dynamics}.
+with $\varphi_0=1$ and $\bbeta=(\beta_1,\dots,\beta_n)$. An LSCW slice is
+\cref{eq:slice} with the shape \cref{eq:basis}, and its name lists its
+parameters: the level $a$, the skew $\beta_s$, the curvature $\beta_c$ and
+the wings $\beta^\pm_r$. These are the parameters of each slice, not the
+level, skew and curvature principal components of the daily moves of a
+surface \citep{cont2002dynamics}.
 
 By default, the grid is built from the quotes: knots at $0$ and $\pm h$,
 $h=0.5$, then doubling, $\pm2h,\pm4h,\dots$, out to an end knot on each
@@ -961,9 +984,9 @@ the \emph{test sets}:
     modes (base, sparse wings, outliers, a missing call wing) and five
     seeds;
   \item \emph{BTC}: Deribit BTC options at noon UTC on every day from
-    1 July to 31 December 2025: 184 days, with 8 to 11 expiries each (ETH
-    options, collected the same way, were used in development and are not
-    reported);
+    1 July to 31 December 2025: 184 days, with 8 to 11 expiries each
+    (options on ether, collected the same way, were used in development and
+    are not reported);
   \item \emph{SPX}: end-of-day SPX options from ThetaData on the trading
     days from 30 June to 31 December 2025, less three early closes
     (3 July, 28 November and 24 December): 126 days, with 52 to 57
@@ -1023,8 +1046,9 @@ SPX & LSCW as fitted & 0.209 & \textbf{0.0008} & 0.312 & 0.396 & 85.1
 \end{tabular}
 \caption{Held-out error by design and over all three designs (All), each
 fit over the held-out quotes that it prices. Synthetic (60 markets,
-in-sample for the grid and the prior of LSCW): truth IV RMSE in basis
-points, pooled over all markets. BTC test (184 days) and SPX test (126
+in-sample for the grid and the prior of LSCW): root mean squared error of
+the implied volatility against the truth, in basis points, pooled over all
+markets. BTC test (184 days) and SPX test (126
 days): per-snapshot mean distance outside the spread, in half-spreads,
 averaged over snapshots, with a fourth decimal for SPX strike blocks. In:
 share of all held-out quotes priced inside the spread. Certified: share of
@@ -1146,7 +1170,7 @@ fitted: the lead comes from the family and its fit.
 On SPX, CVI minus LSCW is negligible on strike blocks, $+0.0005$
 half-spreads, but $+0.26$ $[0.20,0.32]$ on wings. At held-out expiries, it
 is only $+0.017$ $[0.004,0.032]$ on BTC and $+0.003$ $[0.001,0.004]$ on
-SPX, but $42$ $[27,56]$\,bp per market on synthetic data.
+SPX, but $42$ $[27,56]$ basis points per market on synthetic data.
 % *_gaps.csv, rows all fits of smileforge and CVI+ops, column share_pct.
 LSCW also leaves fewer gaps on the plain blend after their repair: 1.5\%
 against 6.5\% on SPX, 0.04\% against 0.6\% on BTC, none against 1.0\% on
