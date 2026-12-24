@@ -43,7 +43,7 @@ import numpy as np
 import scipy.sparse as sp
 
 from .bspline import Clamped
-from .build import _result, build_surface
+from .build import _central, _result, build_surface
 from .exact import Rejected
 from .insert import _count, _lap
 
@@ -343,8 +343,10 @@ def fit_cvi(
   defaults are the paper's. The paper leaves these choices open:
 
   - anchor is sigma*, the ATM volatility estimated before the fit, one or one
-    per expiry in increasing order; by default the mid IV interpolated at
-    k = 0, or the nearest one.
+    per expiry in increasing order. By default it is that of fit_lscw's start:
+    the total variance of the mids interpolated at k = 0, or, at an expiry
+    quoted on one side of the forward only, its rate interpolated in time
+    from the expiries quoted on both sides.
   - knots is the number of knots, the same for every expiry, or the knots
     themselves in z = k / (sigma* sqrt(T)). The paper asks for 0 among them,
     for a range that spans the strikes to fit, and for more of them near the
@@ -383,11 +385,16 @@ def fit_cvi(
   if len(np.unique(e[np.isfinite(ask - bid)])) < n:
     raise ValueError("Every expiry needs a quote with a bid and an ask")
   if anchor is None:
-    at = [seen & (e == j) for j in range(n)]
-    anchor = [np.interp(0.0, k[i], mid[i]) for i in at]
-  anchor = np.broadcast_to(np.asarray(anchor, float), n)
-  if not np.isfinite(anchor).all() or (anchor <= 0).any():
-    raise ValueError("Expected a positive anchor, or one per expiry")
+    w = _central(t[seen], k[seen], (t * mid**2)[seen])
+    anchor = np.sqrt(w / times)
+  anchor = np.asarray(anchor, float)
+  if (
+    anchor.shape not in ((), (n,))
+    or not np.isfinite(anchor).all()
+    or (anchor <= 0).any()
+  ):
+    raise ValueError(f"Expected a positive anchor, or one per expiry ({n})")
+  anchor = np.broadcast_to(anchor, n)
   a = anchor * np.sqrt(times)
   z = k / a[e]
   if np.ndim(knots) == 0:

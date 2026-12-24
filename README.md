@@ -95,7 +95,7 @@ Each observation enters the loss on its own. `fit_cvi` reads such a row as a mid
 `fit_cvi` solves the quadratic program of Deschatres, "Convex volatility interpolation" (Risk, February 2026), written from the paper. The implied variance of each expiry is a cubic B-spline in $z=k/(\sigma^\ast\sqrt{T})$, fitted to the mids by least squares weighted by the inverse spread, with a penalty on the total variation of its convexity at the knots. The conditions against arbitrage are constraints of the program, most of them at a finite number of strikes and the density condition linearized; the repair and the certificate then deal with every strike.
 
 - `knots` (default 15) is the number of knots, placed evenly in $\operatorname{asinh}(z)$ out to the outermost quotes with 0 among them, or the knots themselves.
-- `anchor` is $\sigma^\ast$, one or one per expiry; by default the mid IV interpolated at $k=0$. It is data: the repairs hold it.
+- `anchor` is $\sigma^\ast$, one or one per expiry; by default the central volatility from which `fit_lscw` starts. It is data: the repairs hold it.
 - `strikes` (default 20) is the number of strikes of each such constraint, `passes` (default 2) the number of programs solved, the first without the density condition, and `smoothing` (default 0.05) the weight of the penalty. The defaults are the paper's.
 - `slices` and `trace` are those of `fit_lscw`; `trace` also records the time of the solver.
 

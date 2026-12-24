@@ -245,8 +245,10 @@ def test_fit_matches_the_frozen_reference(market):
   # not strictly convex away from the quotes: only the objective and the
   # volatilities at the quotes are determined.
   q, trace = quotes_of(market), {}
-  r = fit_cvi(q, trace=trace)
   t, k, mid = q[np.lexsort((q[:, 1], q[:, 0]))][:, :3].T
+  # Its anchor: the mid IV interpolated at the forward.
+  anchor = [np.interp(0.0, k[t == T], mid[t == T]) for T in np.unique(t)]
+  r = fit_cvi(q, anchor=anchor, trace=trace)
   assert r.surface.family == Clamped(market["knots"])
   assert trace["objective"] == pytest.approx(market["objective"], rel=1e-7)
   z = r.surface.family.at
@@ -256,9 +258,6 @@ def test_fit_matches_the_frozen_reference(market):
     at = z(k[t == T] / row[0])[0]
     iv = row[0] * np.sqrt(at @ row[1:] / T)
     np.testing.assert_allclose(iv, np.sqrt(at @ weights), atol=2e-6)
-    # The anchor: the mid IV interpolated at the forward.
-    anchor = np.interp(0.0, k[t == T], mid[t == T])
-    assert row[0] == anchor * np.sqrt(T)
   assert certify(r.surface.family, r.surface.parameters)
 
 
@@ -358,6 +357,28 @@ def test_one_input_format_for_both_models():
     fit(four, model="cvi", term_sd=0.1)
   with pytest.raises(TypeError, match=r"fit_lscw.*smoothing"):
     fit(four, smoothing=0.1)
+
+
+def test_anchor():
+  q = base()
+  times = np.array([0.1, 0.25, 0.5])
+
+  def anchors(q, **options):
+    levels = [
+      row[0] for row in fit_cvi(q, slices=0, **options).surface.parameters
+    ]
+    return levels / np.sqrt(times)
+
+  given = [0.19, 0.2, 0.22]
+  np.testing.assert_allclose(anchors(q, anchor=given), given)
+  # The second expiry is quoted on one side of the forward: its rate is
+  # interpolated in time. The mid of a quote without a bid counts.
+  q = q[(q[:, 0] != 0.25) | (q[:, 1] > 0)]
+  q[abs(q[:, 1]) < 0.02, 3] = np.nan
+  T, k, mid = q[:, :3].T
+  first, last = (np.interp(0, k[t == T], mid[t == T] ** 2) for t in (0.1, 0.5))
+  middle = first + (last - first) * 0.15 / 0.4
+  np.testing.assert_allclose(anchors(q) ** 2, [first, middle, last])
 
 
 def test_default_knots():

@@ -97,6 +97,26 @@ def _build(times, rows, x, family, metric, fixed_level, slices, trace):
   return Built(surface, fitted, repairs, insertion)
 
 
+def _central(t, k, w):
+  """Central total variance, the ATM a^2, of each expiry.
+
+  t, k and w are the quotes' times, log-moneyness and total variances,
+  sorted by (t, k); the result follows np.unique(t). The variance at k = 0
+  is interpolated from each expiry's quotes. An expiry quoted on one side
+  of the forward only says little about its central variance: its rate
+  w/T is interpolated in time from the expiries quoted on both sides, flat
+  beyond them. With no such expiry, the nearest quote's variance is kept.
+  It is LSCW's start, the scale of coverage_grid and CVI's anchor."""
+  times, split = np.unique(t, return_index=True)
+  ends = list(zip(split, np.r_[split[1:], len(t)]))
+  central = np.array([np.interp(0.0, k[a:b], w[a:b]) for a, b in ends])
+  both = np.array([k[a] <= 0 <= k[b - 1] for a, b in ends])
+  if both.any():
+    rate = np.interp(times, times[both], central[both] / times[both])
+    central = np.where(both, central, times * rate)
+  return central
+
+
 def _result(built, steps, idx, t, k, iv, err):
   """The Result of a fit: built with the errors of its fitted slices at
   quotes [t, k, iv, err] of the expiries idx."""

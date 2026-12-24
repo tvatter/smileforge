@@ -38,6 +38,7 @@ import json
 import numpy as np
 import pandas as pd
 
+from smileforge.build import _central
 from smileforge.cvi import _knots
 
 from . import black
@@ -47,9 +48,11 @@ from .report import DESIGNS, block_ci, iso_week
 
 
 def normalized(prep):
-  """z = k / (sigma* sqrt(T)) of CVI's training quotes."""
-  t = _train(prep)
-  return (t.k / (prep.sigma_star[t.e] * np.sqrt(t["T"]))).to_numpy()
+  """z = k / (sigma* sqrt(T)) of CVI's training quotes, in fit_cvi's sigma*."""
+  t = _train(prep).sort_values(["T", "k"])
+  T, k, iv = t[["T", "k", "mid_iv"]].to_numpy().T
+  _, e = np.unique(T, return_inverse=True)
+  return k / np.sqrt(_central(T, k, T * iv**2))[e]
 
 
 def quantile_knots(z, n=20):

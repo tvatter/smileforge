@@ -6,7 +6,7 @@ import time
 import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 
-from .build import _build, _result
+from .build import _build, _central, _result
 from .cvi import fit_cvi
 from .exact import validate_grid
 from .family import Natural, basis, family_of
@@ -49,26 +49,6 @@ def project(times, parameters, grid, scale=None):
   metric = np.eye(rows.shape[1])[None, :, :] / sd[:, :, None] ** 2
   out, it = repair(grid, rows, metric)
   return Surface(times, out, grid), it
-
-
-def _central(t, k, w):
-  """Central total variance, the ATM a^2, of each expiry.
-
-  t, k and w are the quotes' times, log-moneyness and total variances,
-  sorted by (t, k); the result follows np.unique(t). The variance at k = 0
-  is interpolated from each expiry's quotes. An expiry quoted on one side
-  of the forward only says little about its central variance: its rate
-  w/T is interpolated in time from the expiries quoted on both sides, flat
-  beyond them. With no such expiry, the nearest quote's variance is kept.
-  Both fit's start and coverage_grid use it."""
-  times, split = np.unique(t, return_index=True)
-  ends = list(zip(split, np.r_[split[1:], len(t)]))
-  central = np.array([np.interp(0.0, k[a:b], w[a:b]) for a, b in ends])
-  both = np.array([k[a] <= 0 <= k[b - 1] for a, b in ends])
-  if both.any():
-    rate = np.interp(times, times[both], central[both] / times[both])
-    central = np.where(both, central, times * rate)
-  return central
 
 
 RUNGS = (2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0)
