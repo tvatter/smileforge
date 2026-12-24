@@ -88,11 +88,6 @@ prove(
   (x + y * x1) / r**2,
 )
 
-# From the forward to the first expiry: the smile scaled by la.
-la = var("la")[0]
-Ps = (la * J) * (1 - (la * p) ** 2 / 4) - 2 * (la * p) ** 2 / (la * v) + la * q
-prove("scaling", Ps / la, Psi + (1 - la**2) * J * p**2 / 4)
-
 # Normal volatility on the ray x = t: Y = 1/b, c(t) = f - t n with f the
 # normal density at t and n = N(-t). In the projective coordinates
 # X = t / c, Z = Y / c, the curvature of Z is the linear criterion.
