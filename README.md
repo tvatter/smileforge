@@ -1,6 +1,6 @@
 # smileforge: certified arbitrage-free European volatility surfaces
 
-The smileforge package fits implied-volatility surfaces for European options. Each expiry is a natural cubic spline in normalized moneyness with a few interpretable parameters. A numerical solver proposes the fit. An independent check in exact rational arithmetic then certifies that the surface has no static arbitrage at any strike, from time zero to the last expiry, before the fit is published. The steps after the fit (repair, insertion of slices between the expiries, certificate) apply to any cubic spline with tangent wings: a second fit, convex volatility interpolation (CVI), goes through them too, and so can slices of your own ([Spline families](#spline-families)).
+The smileforge package fits implied-volatility surfaces for European options. Each expiry is a natural cubic spline in normalized moneyness with a few interpretable parameters. A numerical solver proposes the fit. An independent check in exact rational arithmetic then certifies that the surface has no static arbitrage at any strike, from time zero to the last expiry, before the fit is published. Between two expiries, the surface averages their total volatilities along rays from the origin, which keeps it free of arbitrage ([Evaluating the surface](#evaluating-the-surface)). The steps after the fit (repair and certificate) apply to any cubic spline with tangent wings: a second fit, convex volatility interpolation (CVI), goes through them too, and so can slices of your own ([Spline families](#spline-families)).
 
 ## Model
 
@@ -51,13 +51,12 @@ from smileforge import fit, certify
 
 truth, quotes, _ = synthetic("event")
 r = fit(quotes)
-s = r.surface  # certified, with 4 inserted slices per gap
-print(s.family.names(), r.fitted.parameters[0])
+s = r.surface  # certified, one slice per expiry
+print(s.family.names(), s.parameters[0])
 print(r.steps, r.repairs, r.iv_rmse, r.within_error, r.max_error_units)
 print(s.iv(0.25, [-0.15, 0.0, 0.15]))
 print(s.call(0.25, 0.0))  # C / (D_T F_T)
 assert certify(s.grid, s.parameters)
-print(r.insertion.rejected)  # gaps left on the plain blend, usually none
 ```
 
 ### Two fits
@@ -67,7 +66,7 @@ print(r.insertion.rejected)  # gaps left on the plain blend, usually none
 | `fit_lscw(quotes, ...)` | the [Model](#model) above, by a robust Gauss–Newton fit | `Natural` |
 | `fit_cvi(quotes, ...)` | convex volatility interpolation, a quadratic program | `Clamped` |
 
-Both repair, insert and certify the same way, and both return a `Result`: the certified `surface`, the `fitted` slices at the expiries, the report of the `insertion`, and the errors of the fitted slices at the quotes. `fit(quotes, model="lscw", **options)` calls one or the other by name (`"lscw"` or `"cvi"`) and passes the options on.
+Both repair and certify the same way, and both return a `Result`: the certified `surface`, the number of `repairs`, and the errors of the surface at the quotes. `fit(quotes, model="lscw", **options)` calls one or the other by name (`"lscw"` or `"cvi"`) and passes the options on.
 
 ### Input
 
@@ -86,8 +85,7 @@ Each observation enters the loss on its own. `fit_cvi` reads such a row as a mid
 - `grid` defaults to the grid of a `previous`, `start` or `prior_center` surface, so that a sequence of fits keeps one grid, and otherwise to `coverage_grid(quotes)`.
 - A matched `previous` surface sets both the starting point and the prior center. To separate the two, pass `start` (numerical initialization only) or `prior_center` (prior only).
 - `term_sd` (default 0.35) penalizes differences in shape between adjacent expiries as a random walk in time: the scale between two expiries is `term_sd` times the square root of their gap in years, about 0.1 over a month. Set an entry to `inf` at an event, and expiries on either side of it are no longer smoothed together. Calendar constraints still apply there.
-- `slices` (default 4) sets how many slices are inserted between adjacent expiries (see below); `slices=0` returns the fitted expiries only. `r.surface` is the published surface, `r.fitted` the fitted expiries alone and `r.insertion` the report of the insertion (`None` when `slices=0`). A published surface can serve as `previous`, `start` or `prior_center`: its rows at the expiries are used.
-- `trace`, a dict (default `None`), records for benchmarks the wall time of each stage (the fit, the insertion, every certificate and every repair) and the parameter rows after the fit, after the repair and as inserted. It changes no result, and nothing it records is certified.
+- `trace`, a dict (default `None`), records for benchmarks the wall time of each stage (the fit, every certificate and the repair) and the parameter rows after the fit and after the repair. It changes no result, and nothing it records is certified.
 - `project(times, parameters, grid)` certifies a set of supplied parameters, after a local repair if they fail, and returns `(surface, steps)`: a certified surface and the number of repair steps, 0 if the parameters were kept as they are.
 
 ### CVI options
@@ -97,16 +95,17 @@ Each observation enters the loss on its own. `fit_cvi` reads such a row as a mid
 - `knots` (default 15) is the number of knots, placed evenly in $\operatorname{asinh}(z)$ out to the outermost quotes with 0 among them, or the knots themselves.
 - `anchor` is $\sigma^\ast$, one or one per expiry; by default the central volatility from which `fit_lscw` starts. It is data: the repairs hold it.
 - `strikes` (default 20) is the number of strikes of each such constraint, `passes` (default 2) the number of programs solved, the first without the density condition, and `smoothing` (default 0.05) the weight of the penalty. The defaults are the paper's.
-- `slices` and `trace` are those of `fit_lscw`; `trace` also records the time of the solver.
+- `trace` is that of `fit_lscw`; it also records the time of the solver.
 
 A program that the solver does not solve to its tolerance raises `Rejected`, like slices that the repair cannot save.
 
 ### Evaluating the surface
 
 - `s.iv(T, k)`, `s.call(T, k)` and `s.otm(T, k)` accept one maturity $0<T\le T_{\text{last}}$ and any number of strikes. `otm` returns the out-of-the-money normalized price (put for $k<0$). It is computed in log space, so it keeps full relative precision in the wings.
-- Before the first expiry, total variance scales linearly in time at fixed $k$.
-- Between expiries, the surface interpolates normalized calls at fixed $K/F_T$. The weight does not depend on the strike. This is the construction of Gatheral–Jacquier Lemma 5.1 (§5.3), whose weight is linear in the ATM total standard deviation and nearly ATM-consistent; ours makes ATM total variance exactly linear in time, and reduces to theirs at short maturity. The IV accessor inverts the prices numerically.
-- When expiries are far apart, that blend is dominated in the wings by the later expiry's price, which inflates the wing implied volatilities between them. Both fits therefore call `insert(s, slices=4)`, which inserts slices in each gap, with $a^2$ linear in time (the ATM total variance for `Natural`, where $f(0)=1$) and the shape linear in time plus the least correction that makes both outward wing slopes linear in time too (so they stay in order), and certifies the new surface. A gap whose inserted slices fail the certificate is repaired, with the fitted slices held fixed, and certified again. It returns `Inserted(surface, expiries, rejected, checks, repairs)`; a gap that still fails keeps the plain blend and is listed in `rejected`, with the failed check in `checks` (`"spacing"` when the gap is too narrow to hold inserted times); `repairs` has one entry per gap.
+- At an expiry, the surface is the certified slice.
+- Between two expiries, it averages the total volatilities $V=\sigma\sqrt T$ of the two slices along rays from the origin: not at the same strike $k$, but at the same $k/V$. One weight $u$ for all rays makes ATM total variance linear in time (`s.weight`). Flat smiles stay flat, and two smiles of the same shape give that shape again.
+- These averages have no arbitrage if the two slices have none and meet a bound, $w-\tfrac12kw'\le24$ up to their straight wings, with a condition on the wings beyond. A flat smile meets it up to $V=4.9$, an implied volatility of 490% over one year. The certificate checks this bound for every surface of two expiries or more ([docs/certificate.md](docs/certificate.md#between-the-expiries)).
+- Before the first expiry, the surface keeps the shape of the first slice, $w(T,k)=s\,w_1(k/\sqrt s)$ with $s=T/T_1$: the average of this slice and a smile of zero volatility.
 
 ## Spline families
 
@@ -114,9 +113,9 @@ The steps after a fit work on any slice $w(k)=a^2f(k/a)$ whose shape $f$ is a cu
 
 - `Natural(grid)` is the default: the LSCW basis of the [Model](#model) section, with $\varphi_0=1$. A bare grid means `Natural(grid)` wherever a family is expected, so nothing changes for LSCW surfaces.
 - `Clamped(knots)` is the clamped cubic B-spline basis that CVI uses, with each end knot repeated four times and $\varphi_0=0$, on at least four increasing knots. A slice of `fit_cvi`, the implied variance $\sigma^2$ as a B-spline in $z=k/(\sigma^\ast\sqrt{T})$, is the row with level $\sigma^\ast\sqrt{T}$ and CVI's weights divided by $\sigma^{\ast2}$.
-- The three operations accept either: `repair(family, rows)` moves rows as little as it can, in the norm `metric`, until they should certify, and returns them with the number of steps; `insert(surface, slices)` places certified slices between the expiries; `certify(family, rows)` proves the rows or raises. `Surface(times, rows, family)` certifies too, and `s.family` is the family of a surface. `fit_lscw`, `project` and `s.grid` are for `Natural` only.
-- `build_surface(times, rows, family)` runs the whole sequence on slices fitted by any method. It certifies the slices, and only if they fail repairs them together and certifies them again; then it inserts slices, certifies them, and repairs the gaps that fail in the same way. What certifies is never moved. Both fits end with it.
-- `fixed_level=True`, in `build_surface`, `repair` and `insert`, is for a model whose level is data and not a parameter, such as CVI's $\sigma^\ast\sqrt{T}$: a repair then holds the levels and moves the shapes only.
+- The two operations accept either: `repair(family, rows)` moves rows as little as it can, in the norm `metric`, until they should certify, and returns them with the number of steps; `certify(family, rows)` proves the rows or raises. `Surface(times, rows, family)` certifies too, and `s.family` is the family of a surface. `fit_lscw`, `project` and `s.grid` are for `Natural` only.
+- `build_surface(times, rows, family)` runs the whole sequence on slices fitted by any method. It certifies the slices, and only if they fail repairs them together and certifies them again. What certifies is never moved. Both fits end with it.
+- `fixed_level=True`, in `build_surface` and `repair`, is for a model whose level is data and not a parameter, such as CVI's $\sigma^\ast\sqrt{T}$: a repair then holds the levels and moves the shapes only.
 - Any object with the interface of `smileforge.Family` is a family. The certificate first checks that its exact coefficients describe a $C^1$ spline, and rejects it otherwise. It proves the spline of `family.exact()`, while `Surface` evaluates `family.at()`, and nothing checks that the two agree: that is the family's responsibility ([docs/certificate.md](docs/certificate.md), Outside the scope). `Natural` and `Clamped` are consistent.
 
 For example, penalized splines fitted to each expiry on its own, which fail the certificate as they are:
@@ -140,7 +139,7 @@ for T in times:
   rows.append([a, *np.linalg.lstsq(A, y, rcond=None)[0]])
 
 r = build_surface(times, rows, family, fixed_level=True)  # or raises Rejected
-print(r.repairs, r.insertion.rejected, r.surface.iv(0.3, [-0.1, 0.0, 0.1]))
+print(r.repairs, r.surface.iv(0.3, [-0.1, 0.0, 0.1]))
 ```
 
 The certificate can still reject the result, and then no surface is published. The repair is local: it closes small violations, such as two smiles that cross a little or a density that dips below zero, but a slice that runs off where there are no quotes may be beyond repair. In this example, knots at ±8 with a tenth of the penalty are enough. Keep the knots near the quotes and penalize what the quotes do not determine.
@@ -155,16 +154,17 @@ The certificate covers static arbitrage for European options under these assumpt
 - proportional carry;
 - positive forwards.
 
-It holds for every positive strike, from time zero to the last fitted expiry. It concerns the mathematical spline defined by the stored binary64 parameters. Floating-point evaluation and IV inversion are tested separately.
+It holds for every positive strike, from time zero to the last fitted expiry. It concerns the mathematical spline defined by the stored binary64 parameters. Its floating-point evaluation is tested separately.
 
-- The `Surface` constructor reruns the exact certificate. Proofs are cached per slice and per pair of adjacent slices, keyed on the exact stored numbers, so a slice already proven (for example a fitted expiry inside a surface with inserted slices) is not proven again. That certificate checks four things in integer Bernstein arithmetic:
+- The `Surface` constructor reruns the exact certificate. Proofs are cached per slice and per pair of adjacent slices, keyed on the exact stored numbers, so a slice already proven (for example in a copy of the surface) is not proven again. That certificate checks five things in integer arithmetic:
     - variance stays positive;
     - the density stays nonnegative on every polynomial segment;
     - both infinite affine wings are valid;
-    - total variance does not decrease between adjacent expiries, at common $k$ over the merged knot partitions and the tails.
+    - total variance does not decrease between adjacent expiries, at common $k$ over the merged knot partitions and the tails;
+    - for two expiries or more, the slices meet the bound that keeps the smiles between them free of arbitrage.
 - A failed obligation raises a subclass of `Rejected`:
     - `Violation` when the exact spline provably breaks the condition. The exception's `k` attribute is a witness strike for a failed cell (the polynomial is negative there) and $\pm\infty$ for reversed tail slopes; for a failed wing (Lee bound, outward slope or wing quadratic) it is the end knot where the wing starts, which need not itself be a witness.
-    - `Inconclusive` when the sufficient test runs out of subdivisions (depth nine) without finding a witness, for example at a tangency.
+    - `Inconclusive` when a sufficient test fails without a witness of arbitrage: it runs out of subdivisions (depth nine), for example at a tangency, or the slices are beyond the bound for the smiles between them.
 
   The certificate is sound but not complete: a rejection is not a proof of arbitrage. Invalid input raises plain `Rejected`. In every case, treat the exception as a failed update and never publish a fallback surface. [docs/certificate.md](docs/certificate.md) maps each obligation to the arbitrage conditions it enforces.
 - A certified fit can still fit the quotes poorly, especially where few strikes are quoted. The method is a bounded local search, with no guarantee of a global optimum.
@@ -175,19 +175,18 @@ The criterion follows Gatheral and Jacquier, [Arbitrage-free SVI volatility surf
 
 - `src/smileforge/family.py`: spline families: the interface, `Natural` (the LSCW basis and its evaluation) and `family_of`.
 - `src/smileforge/bspline.py`: `Clamped`, the clamped cubic B-spline family, with exact coefficients by the Cox–de Boor recursion.
-- `src/smileforge/surface.py`: smile evaluation, normalized calls and interpolation in time.
+- `src/smileforge/surface.py`: smile evaluation, normalized calls and the averages along rays between expiries.
 - `src/smileforge/fit.py`: `fit_lscw`, a robust Gauss–Newton fit with priors and banded term smoothing (on by default); `project`; and `fit`, which calls a model by name.
 - `src/smileforge/cvi.py`: `fit_cvi`, the quadratic program of convex volatility interpolation in Clarabel's form.
 - `src/smileforge/build.py`: `build_surface`, the operations in sequence for any family, and the `Result` of a fit.
 - `src/smileforge/repair.py`: numerical proposals. It linearizes the active constraints and solves for corrections with a dual NNLS step.
 - `src/smileforge/exact.py`: the independent all-strike certificate, in Python integers and fractions, with proofs cached per slice and per adjacent pair.
-- `src/smileforge/insert.py`: certified slices inserted between the expiries, with a repair of the gaps that fail.
 
 Everything else supports the research and is never imported by `smileforge`:
 
 - `src/experiments/`: data collection and benchmarks ([src/experiments/README.md](src/experiments/README.md)).
     - `collect/`: snapshot collectors (SPX from Yahoo and ThetaData, Deribit public API, frozen quote caches).
-    - `benchmark/`: LSCW and CVI, each as fitted and followed by the three operations (repair, insert, certify), run in the same locked environment (the `bench` group).
+    - `benchmark/`: LSCW and CVI, each as fitted and followed by the two operations (repair, certify), run in the same locked environment (the `bench` group).
     - `demo.py`: controlled synthetic markets; `replay.py`: the regression benchmark.
 - `docs/`: [certificate.md](docs/certificate.md) (the obligations and the arbitrage conditions they enforce) and [note/certified-surfaces.tex](docs/note/certified-surfaces.tex) (a short LaTeX note with the mathematics of the method and the benchmark findings; `make note` builds the PDF, and `python -m experiments.note_figure` and `python -m experiments.note_basis` regenerate its figures, `docs/figures/note-smiles.pdf` and `docs/figures/note-basis.pdf`).
 - `data/`: `fixtures/` (regression fixtures, tracked) and `manifest.csv` (every frozen snapshot with its SHA-256, tracked). `snapshots/` and `results/` hold the snapshots and raw benchmark outputs; they stay out of git.

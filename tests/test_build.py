@@ -1,4 +1,4 @@
-"""The generic operations: repair, and the whole sequence to a certified
+"""The generic operations, repair and the whole sequence to a certified
 surface, on slices that neither fit of the library made."""
 
 import numpy as np
@@ -13,7 +13,6 @@ from smileforge import (
   build_surface,
   certify,
   fit_lscw,
-  insert,
   repair,
 )
 from smileforge.repair import center_metric
@@ -46,30 +45,25 @@ def test_penalized_splines_become_a_certified_surface():
   r = build_surface(times, rows, family, fixed_level=True, trace=trace)
   assert certify(family, r.surface.parameters)
   assert r.repairs > 0
-  assert r.fitted.times == tuple(times)
-  assert r.insertion is not None
-  assert r.insertion.rejected == ()
-  assert len(r.surface.times) == 5 * len(times) - 4
+  assert r.surface.times == tuple(times)
   # The levels are data, and the repair stays close to the fit.
-  assert [p[0] for p in r.fitted.parameters] == rows[:, 0].tolist()
+  assert [p[0] for p in r.surface.parameters] == rows[:, 0].tolist()
   t, k, iv, err = quotes.T
   model = np.array([r.surface.iv(T, x) for T, x in zip(t, k)])
   assert np.mean(abs(model - iv) <= 2 * err) > 0.95
-  # The sequence is the three operations, one after the other.
+  # The sequence is a repair and a certificate, one after the other.
   y, steps = repair(family, rows, fixed_level=True)
-  by_hand = insert(Surface(times, y, family), fixed_level=True)
   assert steps == r.repairs == trace["repairs"]
-  assert by_hand.surface == r.surface
+  assert Surface(times, y, family) == r.surface
   np.testing.assert_array_equal(trace["fitted"], rows)
   np.testing.assert_array_equal(trace["repaired"], y)
   assert trace["fitted_check"] == "tail order"
-  for stage in ("certify_fitted", "repair", "certify_repaired", "insert"):
+  for stage in ("certify_fitted", "repair", "certify_repaired"):
     assert trace[f"{stage}_ms"] > 0
-  # Without inserted slices, and with free levels.
-  plain = build_surface(times, rows, family, slices=0)
-  assert plain.insertion is None
-  assert plain.surface is plain.fitted
-  assert certify(family, plain.surface.parameters)
+  # With free levels.
+  free = build_surface(times, rows, family).surface
+  assert certify(family, free.parameters)
+  assert (np.array(free.parameters)[:, 0] != rows[:, 0]).any()
 
 
 def test_slices_that_run_off_are_rejected():
@@ -81,7 +75,6 @@ def test_slices_that_run_off_are_rejected():
     build_surface(times, rows, family, fixed_level=True, trace=trace)
   assert e.value.check == "wing"
   assert trace["certify_repaired_ms"] > 0
-  assert "insert_ms" not in trace
 
 
 def test_slices_that_certify_are_published_as_they_are():
@@ -97,7 +90,7 @@ def test_slices_that_certify_are_published_as_they_are():
   trace = {}
   r = build_surface([0.25, 0.5], rows, family, trace=trace)
   assert r.repairs == trace["repairs"] == 0
-  assert np.array(r.fitted.parameters).tobytes() == rows.tobytes()
+  assert np.array(r.surface.parameters).tobytes() == rows.tobytes()
   assert trace["repaired"].tobytes() == rows.tobytes()
   assert trace["fitted_check"] == ""
   assert "repair_ms" not in trace
@@ -123,7 +116,7 @@ def test_only_a_rejection_leads_to_a_repair(monkeypatch):
     build_surface(times[::-1], rows, family)
 
 
-def test_default_metric_is_the_one_of_the_inserted_slices():
+def test_default_metric_weights_the_center():
   times, rows, family, _ = penalized(NEAR, 0.01)
   M = center_metric(family)
   # The squared norm of a change in f, weighted towards the center.
@@ -133,11 +126,11 @@ def test_default_metric_is_the_one_of_the_inserted_slices():
   norm = weight @ (family.at(z)[0] @ b) ** 2
   assert b @ M[1:, 1:] @ b == pytest.approx(norm)
   each = np.repeat(M[None], len(times), axis=0)
-  a = build_surface(times, rows, family, slices=0)
-  assert a == build_surface(times, rows, family, metric=each, slices=0)
+  a = build_surface(times, rows, family)
+  assert a == build_surface(times, rows, family, metric=each)
   # Another metric, another repair.
   each = np.repeat(np.eye(1 + family.size)[None], len(times), axis=0)
-  assert a != build_surface(times, rows, family, metric=each, slices=0)
+  assert a != build_surface(times, rows, family, metric=each)
 
 
 def test_repair_takes_and_returns_levels():
@@ -149,7 +142,7 @@ def test_repair_takes_and_returns_levels():
   np.testing.assert_array_equal(rows, before)
   # What needs no repair comes back bit for bit: a level does not go
   # through its logarithm.
-  good = fit_lscw(synthetic("smooth")[1], slices=0).surface
+  good = fit_lscw(synthetic("smooth")[1]).surface
   P = np.array(good.parameters)
   P[:, 1:] = P[0, 1:]
   P[:, 0] = np.sqrt(good.times) / 3
@@ -179,16 +172,14 @@ def test_repair_takes_and_returns_levels():
 
 
 def test_build_surface_reproduces_lscw():
-  # LSCW's raw slices through the generic function, in its own metric up to
-  # the coupling of the expiries: another repair, but the same steps after.
+  # LSCW's repaired slices through the generic function, by family or grid.
   _, quotes, _ = synthetic("event")
   trace = {}
   r = fit_lscw(quotes, trace=trace)
   family = r.surface.family
   assert isinstance(family, Natural)
-  s = build_surface(r.fitted.times, trace["repaired"], family)
+  s = build_surface(r.surface.times, trace["repaired"], family)
   assert s.repairs == 0
-  assert s.fitted == r.fitted
   assert s.surface == r.surface
-  grid = build_surface(r.fitted.times, trace["repaired"], family.knots)
+  grid = build_surface(r.surface.times, trace["repaired"], family.knots)
   assert grid.surface == r.surface

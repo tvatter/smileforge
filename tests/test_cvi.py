@@ -358,7 +358,7 @@ def test_one_sided_quotes_count_beyond_their_side_only():
   def iv(mid, bid, ask):
     rows = q.copy()
     rows[at, 2:] = mid, bid, ask
-    r = fit_cvi(rows, knots=knots, anchor=0.2, slices=0)
+    r = fit_cvi(rows, knots=knots, anchor=0.2)
     return float(r.surface.iv(T, k))
 
   nan = np.nan
@@ -411,13 +411,13 @@ def test_one_input_format_for_both_models():
   wide = same.copy()
   wide[:, 4] += 0.004
   r = fit_cvi(wide)
-  at = [r.fitted.iv(T, k) for T, k in q[:, :2]]
+  at = [r.surface.iv(T, k) for T, k in q[:, :2]]
   worst = max(abs(np.ravel(at) - q[:, 2])) / 0.006
   assert r.max_error_units == pytest.approx(worst, rel=1e-9)
   # An error at or above the IV leaves no bid: the quote has an ask only.
   four[5, 3], same[5, 3:] = 0.5, (np.nan, q[5, 2] + 0.5)
-  r = fit(four, model="cvi", slices=0)
-  assert r.surface == fit_cvi(same, slices=0).surface
+  r = fit(four, model="cvi")
+  assert r.surface == fit_cvi(same).surface
   with pytest.raises(ValueError, match=r"\['cvi', 'lscw'\], not 'ssvi'"):
     fit(four, model="ssvi")
   # An option of the other model.
@@ -443,7 +443,6 @@ def test_options_act():
     ("strikes", 20, 5),
     ("passes", 2, 1),
     ("smoothing", 0.05, 0.5),
-    ("slices", 4, 1),
   ):
     assert fit_cvi(q, **{option: value}).surface == default
     assert fit_cvi(q, **{option: other}).surface != default
@@ -503,7 +502,7 @@ def test_expiry_with_one_quote(monkeypatch):
     k = 0.16 * np.sqrt(T) * z
     rows.append(np.c_[np.full(len(z), T), k, iv, iv - half, iv + half])
   q = np.concatenate(rows)
-  r = fit_cvi(q, slices=0)
+  r = fit_cvi(q)
   assert r.repairs > 0
   assert certify(r.surface.family, r.surface.parameters)
   # With a ridge of 1e-12 instead, the repair does not settle.
@@ -513,7 +512,7 @@ def test_expiry_with_one_quote(monkeypatch):
   )
   monkeypatch.setattr("smileforge.cvi.CENTER", 1e-12 * size)
   with pytest.raises(Rejected) as e:
-    fit_cvi(q, slices=0)
+    fit_cvi(q)
   assert e.value.check == "calendar"
 
 
@@ -522,9 +521,7 @@ def test_anchor():
   times = np.array([0.1, 0.25, 0.5])
 
   def anchors(q, **options):
-    levels = [
-      row[0] for row in fit_cvi(q, slices=0, **options).surface.parameters
-    ]
+    levels = [row[0] for row in fit_cvi(q, **options).surface.parameters]
     return levels / np.sqrt(times)
 
   given = [0.19, 0.2, 0.22]
@@ -552,9 +549,9 @@ def test_default_knots():
     assert np.ptp(np.diff(side)) < 2 / 64
   # Quotes on one side: 0 stays inside, and exact multiples stay put.
   assert _knots(np.array([0.5, 3.0]), 10)[[0, -1]].tolist() == [-1, 3]
-  r = fit_cvi(base(), knots=9, slices=0)
+  r = fit_cvi(base(), knots=9)
   assert len(r.surface.family.knots) == 9
-  # One expiry has no calendar rows and no gaps.
+  # One expiry has no calendar rows.
   one = fit_cvi(base()[:12])
   assert len(one.surface.times) == 1
 
@@ -585,7 +582,7 @@ def test_failed_program_is_rejected(monkeypatch):
 
   # A pass short of the tolerance is solved again, with more regularization.
   ending("Solved", "AlmostSolved", "Solved")
-  assert fit_cvi(base(), slices=0).steps == 2
+  assert fit_cvi(base()).steps == 2
   assert tries == [1e-8, 1e-8, 1e-7]
   # Twice is a failed fit, whatever the pass.
   for statuses in (
@@ -616,20 +613,19 @@ def test_trace_changes_nothing():
   r = fit_cvi(base(), trace=trace)
   assert r.surface == fit_cvi(base()).surface
   assert 0 < trace["solve_ms"] < trace["fit_ms"]
-  for stage in ("certify_fitted", "insert", "certify_inserted"):
-    assert trace[f"{stage}_ms"] > 0
+  assert trace["certify_fitted_ms"] > 0
   # These slices certify as fitted: no repair runs.
   assert trace["fitted_check"] == ""
   assert "repair_ms" not in trace
   np.testing.assert_array_equal(trace["repaired"], trace["fitted"])
-  # The levels are data: every repair holds them.
+  # The levels are data: the repair holds them.
   trace = {}
   r = fit_cvi(noisy(), trace=trace)
   assert trace["fitted_check"] != ""
   assert r.repairs > 0
   levels = trace["fitted"][:, 0]
   np.testing.assert_array_equal(trace["repaired"][:, 0], levels)
-  assert [row[0] for row in r.fitted.parameters] == levels.tolist()
+  assert [row[0] for row in r.surface.parameters] == levels.tolist()
 
 
 def test_invalid_input():
@@ -677,7 +673,6 @@ def test_invalid_input():
     dict(anchor=-0.2),
     dict(anchor=nan),
     dict(smoothing=-1),
-    dict(slices=-1),
   ):
     with pytest.raises(ValueError, match=r".+"):
       fit_cvi(q, **options)

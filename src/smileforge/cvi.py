@@ -50,9 +50,8 @@ import numpy as np
 import scipy.sparse as sp
 
 from .bspline import Clamped
-from .build import _central, _result, build_surface
+from .build import _central, _lap, _result, build_surface
 from .exact import Rejected
-from .insert import _count, _lap
 from .repair import center_metric
 
 LEE = 2 * 0.999
@@ -68,6 +67,18 @@ LOW = 0.05
 # The weight of center_metric in the repair's metric, relative to the Hessian
 # of the objective, by their traces (_Program.metric).
 CENTER = 1e-5
+
+
+def _count(value, name):
+  """value as an int, once checked to be a positive whole number."""
+  if (
+    isinstance(value, (bool, np.bool_))
+    or not np.isfinite(value)
+    or value < 1
+    or int(value) != value
+  ):
+    raise ValueError(f"{name} must be a positive integer")
+  return int(value)
 
 
 def _sparse(M, first, width):
@@ -346,11 +357,10 @@ def fit_cvi(
   strikes=20,
   passes=2,
   smoothing=0.05,
-  slices=4,
   trace=None,
 ):
   """Fit quotes by convex volatility interpolation (module docstring), then
-  certify, repair and insert (build_surface).
+  certify and repair (build_surface).
 
   quotes are rows [T, k, mid IV, bid IV, ask IV], with T in years and
   k = log(K/F): the input of the paper. A side that is not quoted is NaN,
@@ -390,15 +400,12 @@ def fit_cvi(
   - Where the solution of a pass has f below 0.05, the density constraints of
     the next one are linearized at 0.05.
 
-  slices certified slices are inserted between adjacent expiries by
-  `insert` (0 keeps the plain blend between fitted expiries).
-
-  The repairs hold the levels, which are data. That of the fitted slices
-  takes as metric the Hessian of the program's objective, with the square of
-  the total variation in place of it, plus 1e-5 of center_metric, relative to
-  the Hessian by their traces. An expiry with few quotes leaves directions
-  almost free in the Hessian alone, and the repair would swing its slice
-  along them without settling.
+  The repair holds the levels, which are data. It takes as metric the
+  Hessian of the program's objective, with the square of the total variation
+  in place of it, plus 1e-5 of center_metric, relative to the Hessian by
+  their traces. An expiry with few quotes leaves directions almost free in
+  the Hessian alone, and the repair would swing its slice along them without
+  settling.
 
   The returned surface is always certified: Rejected is raised if the solver
   does not reach its tolerance in a pass, and if the slices do not certify
@@ -410,8 +417,7 @@ def fit_cvi(
   last pass (objective). It changes no result.
   """
   t0 = time.perf_counter()
-  slices = _count(slices)
-  strikes, passes = _count(strikes, "strikes", 1), _count(passes, "passes", 1)
+  strikes, passes = _count(strikes, "strikes"), _count(passes, "passes")
   if not (np.isfinite(smoothing) and smoothing >= 0):
     raise ValueError("Expected a finite, nonnegative smoothing")
   t, k, mid, bid, ask = _quotes(quotes)
@@ -436,7 +442,7 @@ def fit_cvi(
   a = anchor * np.sqrt(times)
   z = k / a[e]
   if np.ndim(knots) == 0:
-    knots = _knots(z, _count(knots, "knots", 1))
+    knots = _knots(z, _count(knots, "knots"))
   family = Clamped(np.asarray(knots, float))
   # The paper leaves quotes outside the knots out of the least squares and
   # of the penalty below the bid.
@@ -451,8 +457,6 @@ def fit_cvi(
   if trace is not None:
     trace.update(solve_ms=program.solve_ms)
     trace.update(objective=out.obj_val + program.constant)
-  built = build_surface(
-    times, np.c_[a, weights], family, metric, True, slices, trace
-  )
+  built = build_surface(times, np.c_[a, weights], family, metric, True, trace)
   error = np.nanmean([(ask - mid)[seen], (mid - bid)[seen]], axis=0)
   return _result(built, passes, e[seen], t[seen], k[seen], mid[seen], error)

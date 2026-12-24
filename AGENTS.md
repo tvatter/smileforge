@@ -13,12 +13,12 @@ note [docs/note/certified-surfaces.tex](docs/note/certified-surfaces.tex).
   families live in `family.py` (the `Family` interface, `Natural` for LSCW,
   and `family_of`, which reads a bare knot grid as `Natural`) and
   `bspline.py` (`Clamped`, CVI's cubic B-splines). `exact.py`, `surface.py`,
-  `repair.py`, `insert.py` and `build.py` (the operations in sequence) take a
-  family; only `fit.py` is specific to LSCW and only `cvi.py` to CVI.
-- `fit`, `repair` and `insert` are functions that hide the modules of the
-  same name: write `from smileforge.insert import ...`, and
-  `importlib.import_module("smileforge.insert")` for the module itself (to
-  patch it in a test), never `import smileforge.insert as ...`.
+  `repair.py` and `build.py` (the operations in sequence) take a family; only
+  `fit.py` is specific to LSCW and only `cvi.py` to CVI.
+- `fit` and `repair` are functions that hide the modules of the same name:
+  write `from smileforge.repair import ...`, and
+  `importlib.import_module("smileforge.repair")` for the module itself (to
+  patch it in a test), never `import smileforge.repair as ...`.
 - `src/experiments/`: research support: snapshot collectors (`collect/`), the
   comparison harness (`benchmark/`), the demo and the replay benchmark.
 - `tests/`: pytest suite. `test_bench.py` needs the `bench` dependency group

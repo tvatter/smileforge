@@ -1,8 +1,8 @@
 """Certified normalized-variance splines for European options.
 
-fit, repair and insert are functions that hide the modules of the same name.
-`from smileforge.insert import ...` still reads the module; the module object
-is importlib.import_module("smileforge.insert").
+fit and repair are functions that hide the modules of the same name.
+`from smileforge.fit import ...` still reads the module; the module object is
+importlib.import_module("smileforge.fit").
 """
 
 from .build import Built, Result, build_surface
@@ -15,7 +15,6 @@ from .exact import (
 )
 from .family import Clamped, Family, Natural, family_of
 from .fit import coverage_grid, fit, fit_lscw, project
-from .insert import Inserted, insert
 from .repair import repair
 from .surface import Surface
 
@@ -24,7 +23,6 @@ __all__ = [
   "Clamped",
   "Family",
   "Inconclusive",
-  "Inserted",
   "Natural",
   "Rejected",
   "Result",
@@ -37,7 +35,6 @@ __all__ = [
   "fit",
   "fit_cvi",
   "fit_lscw",
-  "insert",
   "project",
   "repair",
 ]

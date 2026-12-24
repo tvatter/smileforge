@@ -6,11 +6,10 @@ import time
 import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 
-from .build import _build, _central, _result, build_surface
+from .build import _build, _central, _lap, _result, build_surface
 from .cvi import fit_cvi
 from .exact import validate_grid
 from .family import Natural, basis, family_of
-from .insert import _count, _lap
 from .repair import _checked
 from .surface import Surface
 
@@ -49,7 +48,7 @@ def project(times, parameters, grid, scale=None):
   if np.any(sd <= 0) or not np.isfinite(sd).all():
     raise ValueError("Invalid projection scale")
   metric = np.eye(rows.shape[1])[None, :, :] / sd[:, :, None] ** 2
-  r = build_surface(times, rows, grid, metric, slices=0)
+  r = build_surface(times, rows, grid, metric)
   return r.surface, r.repairs
 
 
@@ -156,8 +155,8 @@ def _term_step(x, h, g, weight):
 def _matched(source, grid, times):
   """Parameters of a Surface or (terms, knots) array, as [log(level), shape].
 
-  A Surface may hold more slices than the expiries, as a published one does;
-  its rows at the expiries are used."""
+  A Surface may hold more slices than the expiries: its rows at the
+  expiries are used."""
   if isinstance(source, Surface):
     times = tuple(map(float, times))
     rows = dict(zip(source.times, source.parameters))
@@ -187,7 +186,6 @@ def fit_lscw(
   term_sd=0.35,
   start=None,
   prior_center=None,
-  slices=4,
   roughness_sd=3.0,
   trace=None,
 ):
@@ -216,9 +214,6 @@ def fit_lscw(
   over a month. It broadcasts to (terms-1, knots-1); +inf turns it off,
   and an entry of +inf allows an event discontinuity in that gap.
 
-  slices certified slices are inserted between adjacent expiries by
-  `insert` (0 keeps the plain blend between fitted expiries); a warm start
-  from a surface with inserted slices uses its rows at the expiries.
   The returned surface is always certified. A poor fit to quotes is possible.
 
   trace, a dict, records for benchmarks the wall time (ms) of each stage:
@@ -244,7 +239,6 @@ def fit_lscw(
     or max_steps < 1
   ):
     raise ValueError("Expected positive Huber threshold and step budget")
-  slices = _count(slices)
   given = [s for s in (previous, start, prior_center) if isinstance(s, Surface)]
   if any(not isinstance(s.family, Natural) for s in given):
     raise ValueError(
@@ -310,7 +304,7 @@ def fit_lscw(
     _lap(trace, "fit_ms", t0)
   # A repair holds the local curvature from the last iteration fixed.
   # It couples the expiries (term smoothing), as a banded factor.
-  built = _build(times, fitted, x, Natural(grid), h, False, slices, trace)
+  built = _build(times, fitted, x, Natural(grid), h, False, trace)
   return _result(built, iteration, idx, t, k, iv, e)
 
 

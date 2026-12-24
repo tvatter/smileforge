@@ -17,7 +17,6 @@ from smileforge import (
   Violation,
   certify,
   fit_lscw,
-  insert,
   project,
 )
 from smileforge.exact import (
@@ -90,8 +89,8 @@ def test_certify_same_with_grid_or_family():
     certify(Natural(FIXTURE_GRID), [[1.0] * (len(FIXTURE_GRID) - 1)])
 
 
-def test_surface_insert_and_repair_same_with_grid_or_family():
-  s = fit_lscw(to_iv(bars()), slices=0, term_sd=np.inf).surface
+def test_surface_and_repair_same_with_grid_or_family():
+  s = fit_lscw(to_iv(bars()), term_sd=np.inf).surface
   g = s.grid
   assert s.family == Natural(g)
   t = Surface(s.times, s.parameters, Natural(g))
@@ -101,9 +100,6 @@ def test_surface_insert_and_repair_same_with_grid_or_family():
   k = np.linspace(-0.5, 0.5, 41)
   for time in (s.times[0] / 2, s.times[2], 0.5 * (s.times[3] + s.times[4])):
     assert s.iv(time, k).tobytes() == t.iv(time, k).tobytes()
-  one, two = insert(s, 4), insert(t, 4)
-  assert one.rejected
-  assert one == two
   x = np.array(s.parameters[3:6])
   x[1] = 0.5 * (x[0] + x[2])
   x[1, 0] = 1.02 * x[2, 0]
@@ -118,7 +114,7 @@ def test_surface_insert_and_repair_same_with_grid_or_family():
 
 
 def test_repair_can_hold_levels():
-  s = fit_lscw(to_iv(bars()), slices=0).surface
+  s = fit_lscw(to_iv(bars())).surface
   g, m = s.grid, len(s.grid)
   x = np.array(s.parameters[3:6])
   x[1] = 0.5 * (x[0] + x[2])
@@ -155,9 +151,9 @@ def test_repair_can_hold_levels():
 
 def test_fit_and_project_take_a_natural_family():
   q = to_iv(bars())
-  r = fit_lscw(q, slices=0)
+  r = fit_lscw(q)
   g = r.surface.grid
-  assert fit_lscw(q, grid=Natural(g), slices=0) == r
+  assert fit_lscw(q, grid=Natural(g)) == r
   p = replay("a")
   t = np.arange(1, len(p) + 1)
   assert project(t, p, Natural(FIXTURE_GRID)) == project(t, p, FIXTURE_GRID)
@@ -269,7 +265,7 @@ def clamped(knots, f):
   return family, np.linalg.lstsq(family.at(z)[0], f(z), rcond=None)[0]
 
 
-def test_clamped_surface_certifies_and_inserts():
+def test_clamped_surface_certifies():
   family, b = clamped(
     (-3.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0),
     lambda z: 1 + 0.05 * z * z,
@@ -283,12 +279,6 @@ def test_clamped_surface_certifies_and_inserts():
   inside = abs(k) <= 0.6
   np.testing.assert_allclose(s.iv(0.25, k)[inside], np.sqrt(w / 0.25)[inside])
   assert pickle.loads(pickle.dumps(s)) == s
-  r = insert(s, 4)
-  assert r.rejected == ()
-  assert r.repairs == (0,)
-  assert r.surface.family == family
-  assert len(r.surface.times) == 6
-  assert insert(s, 4, fixed_level=True) == r
 
 
 @pytest.mark.parametrize(
@@ -562,31 +552,6 @@ def test_clamped_certificate_is_sound_on_random_rows():
       assert f.min() > 0
       assert g.min() > -1e-10
     assert min(seen.values()) > 5  # both outcomes, often
-
-
-def test_insert_makes_a_squared_linear_when_f0_varies():
-  # For Clamped, f(0) is a parameter: the inserted slices interpolate a^2
-  # linearly in time, as insert's docstring says, so the ATM total
-  # variance a^2 f(0) of the inserted slices is not linear in time.
-  family, one = clamped(
-    (-3.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0),
-    lambda z: 1 + 0.05 * z * z,
-  )
-  _, two = clamped(family.knots, lambda z: 1.6 + 0.05 * z * z)
-  s = Surface([0.25, 0.5], [[0.2, *one], [0.3, *two]], family)
-  assert s.atm(0) == pytest.approx(0.04)
-  assert s.atm(1) == pytest.approx(0.09 * 1.6)
-  r = insert(s, 4)
-  assert r.rejected == ()
-  assert r.repairs == (0,)  # the levels are insert's, not a repair's
-  q = r.surface
-  t = np.array(q.times)
-  u = (t - 0.25) / 0.25
-  a = np.array(q.parameters)[:, 0]
-  np.testing.assert_allclose(a**2, (1 - u) * 0.04 + u * 0.09, rtol=1e-14)
-  theta = np.array([q.atm(i) for i in range(len(t))])
-  line = (1 - u) * theta[0] + u * theta[-1]
-  assert np.abs(theta - line)[1:-1].min() > 1e-3
 
 
 class Scaled:
