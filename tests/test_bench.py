@@ -1014,6 +1014,9 @@ def test_exponents_of_the_skew():
   out = exponents(s).loc["SPX"]
   assert out.days[">180d"] == 1
   assert out.g[">180d"] == pytest.approx(1.2)
+  # Chains with at most three expiries in every class have none at all.
+  assert exponents(s[::8]).index.names == ["underlying", "maturity"]
+  assert not len(exponents(s[::8]))
 
 
 def main_rows(x, design):

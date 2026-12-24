@@ -282,7 +282,8 @@ def exponents(s, fit="lscw"):
     ends = {k: b[k] for k in ("lo95", "hi95")}
     rows[key] = dict(g=t.g.mean(), **ends, below=(t.g < EVEN).mean())
     rows[key]["days"] = len(t)
-  return pd.DataFrame(rows).T.rename_axis(by[:2])
+  at = pd.MultiIndex.from_tuples(rows, names=by[:2])  # empty on short chains
+  return pd.DataFrame(rows.values(), at)
 
 
 def coverage(x, f):
