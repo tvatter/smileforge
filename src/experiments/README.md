@@ -56,9 +56,22 @@ bench report                          # tables in results/report: synthetic, btc
 
 The settings of both fits (smileforge's grid spacing and prior, CVI's knot placement) were chosen on development data, January to June 2025, which the test sets do not use.
 
+### Rules between expiries
+
+`rules` compares rules for the smile between two expiries: it hides expiries from the fit and prices their quotes from the two fitted neighbors. [docs/paper/protocol.md](../../docs/paper/protocol.md) defines the data, designs, rules, errors and claims, and was fixed before the new data was requested. Every table comes from two commands:
+
+```sh
+for d in spx-dev crypto-dev spx-2023-24 eth-test; do bench rules $d --workers 34; done   # results/rules-DATASET
+bench rules-report spx-2023-24 spx-dev eth-test crypto-dev   # results/rules-report
+```
+
+`rules` refuses snapshots that differ from `data/manifest.csv` and never overwrites a run. An SPX day takes about 45 s on one core, most of it for the dense arbitrage check of every gap.
+
 Implementation notes:
 
 - `benchmark/prep.py` estimates forwards, discounts, IV error scales and anchors from training rows only.
-- `benchmark/splits.py` holds out contiguous strike blocks, whole wings and interior expiries (round robin over five folds). Calls and puts at the same strike stay grouped.
+- `benchmark/prep.py` also holds the trading clock of the SPX snapshots (`trading_time`), with the exchange's holidays.
+- `benchmark/splits.py` holds out contiguous strike blocks, whole wings and interior expiries (round robin over five folds). Calls and puts at the same strike stay grouped. `between` hides the expiries that score the rules between expiries.
+- `benchmark/rules.py` defines these rules on its own, without the library's interpolation, and checks the conditions and the densities of the averages along rays. `rules_run.py` runs them, `rules_report.py` writes the tables and evaluates the claims.
 - `benchmark/audit.py` is the common finite-grid check in normalized calls.
 - `benchmark/models.py` contains the thin adapters.

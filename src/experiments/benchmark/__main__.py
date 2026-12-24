@@ -7,13 +7,22 @@
     python -m experiments.benchmark report [DATASET ...] [--out DIR]
     python -m experiments.benchmark diagnose [DATASET ...] [--workers N]
         [--model NAME] [--out DIR]
+    python -m experiments.benchmark rules DATASET [--workers N] [--name NAME]
+    python -m experiments.benchmark rules-report DATASET ... [--out DIR]
 
-DATASET: synthetic, btc-dev, btc-test, crypto-dev, crypto-test, spx-dev,
-spx-test. Snapshots are read from $SMILEFORGE_DATA (default: the
-repository's data/), results go to $SMILEFORGE_DATA/results/NAME (default
-DATASET-SPEC), the diagnosis of a model as fitted (CVI, CVI-fine or
-LSCW-fit) to results/cvi-diagnosis and the report to
-$SMILEFORGE_DATA/results/report. Thread pools are capped at one thread.
+DATASET: synthetic, btc-dev, btc-test, eth-dev, eth-test, crypto-dev,
+crypto-test, spx-dev, spx-test, spx-2023-24. Snapshots are read from
+$SMILEFORGE_DATA (default: the repository's data/), results go to
+$SMILEFORGE_DATA/results/NAME (default DATASET-SPEC), the diagnosis of a
+model as fitted (CVI, CVI-fine or LSCW-fit) to results/cvi-diagnosis and the
+report to $SMILEFORGE_DATA/results/report.
+
+`rules` scores the rules between expiries (rules_run.py), on snapshots that
+match data/manifest.csv, into the new directory results/rules-NAME (default
+DATASET). `rules-report` writes the tables and claims of such runs
+(rules_report.py) into results/rules-report.
+
+Thread pools are capped at one thread.
 """
 
 import argparse
@@ -33,6 +42,7 @@ for _v in (
 import pandas as pd  # noqa: E402
 
 from .. import DATA as ROOT  # noqa: E402
+from .. import REPO  # noqa: E402
 
 KINDS = ("smooth", "skew", "event")
 MODES = ("base", "sparse", "outliers", "no_call_wing")
@@ -51,16 +61,21 @@ def load(key):
 
 
 # Early-close sessions (13:00 ET): their end-of-day chains are near empty.
-EARLY_CLOSE = ("20250703", "20251128", "20251224")
+EARLY_CLOSE = (
+  *("20230703", "20231124", "20240703", "20241129", "20241224"),
+  *("20250703", "20251128", "20251224"),
+)
 # Whole ISO weeks on each side, like the weekly blocks of the bootstrap.
 SPX_TEST_FROM = pd.Timestamp("2025-06-30")  # Monday of ISO week 2025-W27
 
 
-def spx_2025(snap):
-  """ThetaData SPX end-of-day chains of 2025, early-close days excluded."""
+def spx(snap, *years):
+  """ThetaData SPX end-of-day chains of the years, early-close days
+  excluded."""
   return [
     p
-    for p in (snap / "spx").glob("*thetadata_2025*")
+    for year in years
+    for p in (snap / "spx").glob(f"*thetadata_{year}*")
     if p.stem.split("_")[-1][:8] not in EARLY_CLOSE
   ]
 
@@ -82,13 +97,14 @@ def keys(dataset):
     return sorted(str(p.relative_to(ROOT)) for p in ps)
 
   if dataset in ("spx-dev", "spx-test"):
-    return rel(p for p in spx_2025(snap) if (dataset == "spx-dev") == dev(p))
+    return rel(p for p in spx(snap, 2025) if (dataset == "spx-dev") == dev(p))
+  if dataset == "spx-2023-24":  # from June 2023 on, where the source starts
+    return rel(spx(snap, 2023, 2024))
   coin, _, part = dataset.partition("-")
-  if coin not in ("btc", "crypto") or part not in ("dev", "test"):
+  coins = {"btc": ["btc"], "eth": ["eth"], "crypto": ["btc", "eth"]}
+  if coin not in coins or part not in ("dev", "test"):
     raise SystemExit(f"Unknown dataset {dataset}")
-  files = list((snap / "btc").glob("*ome-cache_2025*"))
-  if coin == "crypto":
-    files += list((snap / "eth").glob("*ome-cache_2025*"))
+  files = [p for c in coins[coin] for p in (snap / c).glob("*ome-cache_2025*")]
 
   def day(p):
     return pd.Timestamp(p.stem.split("_")[-1])
@@ -104,11 +120,24 @@ DATASETS = (
   "synthetic",
   "btc-dev",
   "btc-test",
+  "eth-dev",
+  "eth-test",
   "crypto-dev",
   "crypto-test",
   "spx-dev",
   "spx-test",
+  "spx-2023-24",
 )
+
+
+def check_manifest(keys):
+  """Refuse a snapshot that is not the one the tracked manifest records."""
+  from ..collect.common import sha256
+
+  want = pd.read_csv(REPO / "data" / "manifest.csv").set_index("file").sha256
+  bad = [k for k in keys if want.get(k) != sha256(ROOT / k)]
+  if bad:
+    raise SystemExit(f"Not the snapshots of data/manifest.csv: {bad[:3]} ...")
 
 
 def main(argv=None):
@@ -137,6 +166,14 @@ def main(argv=None):
   d.add_argument("--model", default="CVI", choices=MODELS)
   d.add_argument("--limit", type=int)
   d.add_argument("--out", help="default: $SMILEFORGE_DATA/results/report")
+  b = sub.add_parser("rules")
+  b.add_argument("dataset")
+  b.add_argument("--workers", type=int, default=6)
+  b.add_argument("--name", help="results/rules-NAME, default: the data set")
+  b.add_argument("--limit", type=int)
+  c = sub.add_parser("rules-report")
+  c.add_argument("datasets", nargs="+")
+  c.add_argument("--out", help="default: $SMILEFORGE_DATA/results/rules-report")
   a = ap.parse_args(argv)
   out = ROOT / "results"
   out.mkdir(parents=True, exist_ok=True)
@@ -159,6 +196,19 @@ def main(argv=None):
     from .report import main as report
 
     report(out, a.datasets or None, a.out)
+  elif a.cmd == "rules":
+    from .rules_run import run
+
+    ks = keys(a.dataset)[: a.limit]
+    if a.dataset != "synthetic":
+      check_manifest(ks)
+    dest = out / f"rules-{a.name or a.dataset}"
+    print(f"{len(ks)} snapshots -> {dest}", flush=True)
+    run(load, ks, dest, a.workers)
+  elif a.cmd == "rules-report":
+    from .rules_report import main as rules_report
+
+    rules_report(out, a.datasets, a.out)
   elif a.cmd == "diagnose":
     from .report import DATASETS, fmt
 

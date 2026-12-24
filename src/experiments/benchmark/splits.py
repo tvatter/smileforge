@@ -1,9 +1,10 @@
 """Held-out designs over target groups. Each split is (name, fold, test mask).
 
 Groups are (expiry, strike) targets, so a call and a put at one strike and
-maturity always fall on the same side. All designs depend only on strike and
-expiry order, never on quotes, so the test set cannot leak into its own
-definition.
+maturity always fall on the same side. All designs depend only on strikes and
+expiry times, never on quotes, so the test set cannot leak into its own
+definition. `between` holds out whole expiries to score the rules between
+them (rules.py).
 """
 
 import numpy as np
@@ -46,6 +47,45 @@ def interior_expiries(groups, expiries, folds=5, block=1):
     for f in range(folds)
     if (fold == f).any()
   ]
+
+
+SPACINGS = (0.4, 0.8)
+
+
+def between(T, monthly=None):
+  """Designs that score the rules between expiries: {name: (kept, held out)},
+  as positions in the increasing maturities T.
+
+  - one-out: every third expiry is held out, from the third on, never the
+    last;
+  - monthlies: the expiries flagged in `monthly` are kept, and every second
+    one of the others between them is held out;
+  - thin-S, S in SPACINGS: from the first expiry on, the next one at least S
+    further in log sqrt(T) is kept, and every second one of the others before
+    the last kept is held out.
+
+  A design needs three kept expiries and one held out, else it is left
+  out."""
+  T = np.asarray(T, float)
+  at = np.arange(len(T))
+  kept = {"one-out": np.setdiff1d(at, at[2:-1:3])}
+  if monthly is not None:
+    kept["monthlies"] = at[np.asarray(monthly, bool)]
+  for s in SPACINGS:
+    keep = [0]
+    for i in at[1:]:
+      if 0.5 * np.log(T[i] / T[keep[-1]]) >= s:
+        keep.append(i)
+    kept[f"thin-{s}"] = np.array(keep)
+  out = {}
+  for name, keep in kept.items():
+    if len(keep) < 3:
+      continue
+    held = np.setdiff1d(at[keep[0] : keep[-1]], keep)
+    held = held if name == "one-out" else held[::2]
+    if len(held):
+      out[name] = keep, held
+  return out
 
 
 def all_splits(groups, expiries):
