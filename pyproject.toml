@@ -69,22 +69,12 @@ collect = [
 bench = [
   { include-group = "collect" },
   "matplotlib>=3.8",
-  # Exact pins: the solver stack CVI was measured with (its own lock).
-  "cvxpy==1.8.2",
-  "clarabel==0.11.1",
+  "clarabel==0.11.1",  # exact: the solver that CVI was measured with
   "tabulate>=0.9",  # pandas.DataFrame.to_markdown in benchmark/report.py
-  "cvi",
 ]
 
 [tool.uv]
 default-groups = ["dev", "bench"]
-# CVI declares plotly for its plotting module, which the benchmark never
-# imports. This marker can never hold, so plotly is dropped from the lock
-# (the uv equivalent of installing CVI with --no-deps).
-override-dependencies = ["plotly; sys_platform == 'never'"]
-
-[tool.uv.sources]
-cvi = { git = "https://github.com/Mathis-14/vol-surface-cvi", rev = "401a12b03ee2f900f9e4ee9344783daed371d084" }
 
 [tool.hatch.build.targets.wheel]
 # Only the methodology ships; src/experiments is research support.

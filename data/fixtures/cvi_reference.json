@@ -1,5 +1,5 @@
 {
- "about": "Fits of vol-surface-cvi (github.com/Mathis-14/vol-surface-cvi, commit 401a12b) through cvxpy 1.8.2 and Clarabel 0.11.1, with 20 positivity points instead of its 100. quotes: [T, k, mid IV, bid IV, ask IV], from the benchmark's synthetic markets; weights: B-spline weights of the variance, a row per expiry; objective: its value at the second pass.",
+ "about": "Fits of the unofficial open-source package vol-surface-cvi (github.com/Mathis-14/vol-surface-cvi, commit 401a12b03ee2f900f9e4ee9344783daed371d084) through cvxpy 1.8.2 and Clarabel 0.11.1, a reference that shares no code with smileforge.fit_cvi and that the repository no longer depends on. The positivity constraint is at 20 strikes instead of the package's 100, as in the paper. The package's calendar rows evaluate a slice at its end knot instead of beyond it, against the paper, which matters only where sigma* sqrt(T) decreases between two expiries: it increases on these markets, so no row was changed. quotes: [T, k, mid IV, bid IV, ask IV], from the benchmark's synthetic markets; weights: B-spline weights of the variance, a row per expiry; objective: its value at the second pass.",
  "markets": [
   {
    "market": "syn/smooth/base/0",
