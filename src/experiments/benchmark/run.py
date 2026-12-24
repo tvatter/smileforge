@@ -54,8 +54,8 @@ def _strata(prep_full):
 
 def pillar_sigma(prep, fitted):
   """ATM vol at each fitted expiry, for the audit's grid. A model may skip
-  expiries (the comparators need five training quotes), so its pillars can
-  be fewer than the expiries with a training quote."""
+  expiries (CVI needs five training quotes), so its pillars can be fewer
+  than the expiries with a training quote."""
   p = np.asarray(fitted.pillars, float)
   return prep.sigma_star[np.abs(prep.T[:, None] - p[None, :]).argmin(axis=0)]
 
