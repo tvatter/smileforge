@@ -132,7 +132,8 @@ roughness = 0.01 * np.diff(np.eye(family.size), 2, axis=0)
 times, rows = np.unique(quotes[:, 0]), []
 for T in times:
   k, iv = quotes[quotes[:, 0] == T, 1:3].T
-  a = np.interp(0, k, iv) * np.sqrt(T)  # the level: here data, sigma_ATM sqrt(T)
+  # The level a = sigma_ATM sqrt(T) is data here.
+  a = np.interp(0, k, iv) * np.sqrt(T)
   # A P-spline: least squares on the total variance, w(k) = a^2 f(k / a).
   A = np.r_[family.at(k / a)[0], roughness]
   y = np.r_[T * iv**2 / a**2, np.zeros(len(roughness))]
