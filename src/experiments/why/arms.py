@@ -178,11 +178,27 @@ def arms(which="all"):
     out += [(s, SHORT) for s in removals() if s.name == "clamped"]
   if which in ("all", "plain", "other"):
     out += [(s, SHORT) for s in OTHER]
+  if which == "main":  # on all 121 days of spx-dev
+    pool = {name_of(s): s for s, _ in arms()}
+    out += [(pool[n], SHORT) for n in MAIN]
   if which == "long":
     pool = {name_of(s): s for s, _ in arms()}
     out += [(pool[n], LONG) for n in SLOW]
   return out
 
+
+MAIN = (
+  "lscw-default",
+  "-term",
+  "-rough",
+  "-shape",
+  "-rough-shape",
+  "-term-rough",
+  "-term-shape",
+  "bare",
+  "cvi",
+  "cvi-free",
+)
 
 # Scored on held-out quotes.
 HELD_OUT = (
@@ -204,9 +220,11 @@ HELD_OUT = (
   "level-raw",
   "prior-values",
   "term-values",
+  "rough=0.3",
   "rough=1",
   "rough=10",
   "term=0.1",
+  "term=0.2",
   "term=0.7",
   "F00000",
   "F10000",

@@ -99,7 +99,7 @@ def job(args):
 
 def held_job(args):
   """One split of one snapshot, every arm of HELD_OUT."""
-  key, d = args
+  key, d, names = args
   mk, _ = _prep(key)
   g = mk.groups
   name, fold, test = splits_mod.all_splits(g, mk.expiries)[d]
@@ -117,7 +117,7 @@ def held_job(args):
     base["true_iv"] = tv
   pool = {name_of(s): s for s, _ in arms()}
   out = []
-  for a in HELD_OUT:
+  for a in names:
     rec = dict(key=key, split=name, fold=fold, arm=a, n=len(idx))
     try:
       f = run_fit(pool[a], prep)
@@ -177,11 +177,12 @@ def main(argv=None):
   out.mkdir(parents=True, exist_ok=True)
   ks = keys(a.set)[:: a.every]
   if a.held_out:
+    names = tuple(a.only.split(",")) if a.only else HELD_OUT
     jobs = []
     for k in ks:
       mk = load(k)
       n = len(splits_mod.all_splits(mk.groups, mk.expiries))
-      jobs += [(k, d) for d in range(n)]
+      jobs += [(k, d, names) for d in range(n)]
     call, stem = held_job, f"heldout-{a.set}"
   else:
     pool = arms(a.arms)
