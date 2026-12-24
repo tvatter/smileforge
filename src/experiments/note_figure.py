@@ -42,21 +42,27 @@ FIT, TRUTH, QUOTE, TEXT, AXIS = (
   "#191919",
   "#666666",
 )
-# Computer Modern, as in the note (cmr10 ships with matplotlib).
-STYLE = {
-  "font.family": "serif",
-  "font.serif": ["cmr10"],
-  "mathtext.fontset": "cm",
-  "axes.formatter.use_mathtext": True,
-  "font.size": 8,
-  "axes.edgecolor": AXIS,
-  "axes.linewidth": 0.6,
-  "axes.labelcolor": TEXT,
-  "xtick.color": AXIS,
-  "ytick.color": AXIS,
-  "xtick.major.width": 0.6,
-  "ytick.major.width": 0.6,
-}
+
+
+def style():
+  """The look of the figures: Computer Modern, as in the text (cmr10 ships
+  with matplotlib), and thin gray axes."""
+  plt.rcParams.update(
+    {
+      "font.family": "serif",
+      "font.serif": ["cmr10"],
+      "mathtext.fontset": "cm",
+      "axes.formatter.use_mathtext": True,
+      "font.size": 8,
+      "axes.edgecolor": AXIS,
+      "axes.linewidth": 0.6,
+      "axes.labelcolor": TEXT,
+      "xtick.color": AXIS,
+      "ytick.color": AXIS,
+      "xtick.major.width": 0.6,
+      "ytick.major.width": 0.6,
+    }
+  )
 
 
 def earnings_iv(T, k, jump=0.08):
@@ -173,7 +179,7 @@ def draw(panels, out, variance=True):
   def y(T, iv):
     return T * np.asarray(iv) ** 2 if variance else 100 * np.asarray(iv)
 
-  plt.rcParams.update(STYLE)
+  style()
   fig, ax = plt.subplots(
     1, 3, figsize=(6.9, 2.55), gridspec_kw=dict(wspace=0.3)
   )

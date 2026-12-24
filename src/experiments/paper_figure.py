@@ -33,7 +33,7 @@ from .benchmark.rules import Smile, average, strike
 from .benchmark.rules_report import BASE, RULE, chords
 from .benchmark.rules_run import MIN_QUOTES, level_between
 from .benchmark.splits import between
-from .note_figure import FIT, QUOTE, STYLE, TEXT, TRUTH
+from .note_figure import FIT, QUOTE, TEXT, TRUTH, style
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -86,7 +86,7 @@ def main(argv=None):
   kept, held = between(prep.T[e])[DESIGN]
   every, few = fit(t, e, tau), fit(t, e[kept], tau[kept])
 
-  plt.rcParams.update(STYLE)
+  style()
   fig, (a, b) = plt.subplots(
     1, 2, figsize=(6.2, 2.5), gridspec_kw=dict(wspace=0.28)
   )

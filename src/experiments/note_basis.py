@@ -22,13 +22,13 @@ from . import REPO
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from .note_figure import FIT, STYLE, TEXT, TRUTH
+from .note_figure import FIT, TEXT, TRUTH, style
 
 GRID = (-4.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 4.0)
 
 
 def draw(out):
-  plt.rcParams.update(STYLE)
+  style()
   z = np.linspace(-6, 6, 1201)
   phi = basis(GRID).at(z)[0]
   at = basis(GRID).at(np.array(GRID))[0]  # basis-function values at the knots
