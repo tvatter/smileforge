@@ -12,7 +12,7 @@ import scipy.sparse as sp
 
 import smileforge
 from smileforge import Clamped, Rejected, certify, fit, fit_cvi, fit_lscw
-from smileforge.cvi import LEE, _clarabel, _knots, _Program
+from smileforge.cvi import LEE, LOW, TIGHT, _clarabel, _knots, _Program
 
 pytest.importorskip("clarabel", reason="extra cvi not installed")
 
@@ -284,6 +284,37 @@ def test_solution_is_optimal():
   assert (h - M[:, : new.size] @ new.ravel()).min() > -1e-8
 
 
+def test_a_spread_near_zero():
+  # The least squares with the residuals as variables: its matrix holds the
+  # spreads' ratio, not the square of it, and no change of variables.
+  _, a, e, z, f = small(onesided=False)
+  f[1:, 20] = f[0, 20] - 1e-9, f[0, 20] + 1e-9
+  p = _Program(Clamped(KNOTS), a, e, z, f, STRIKES, SMOOTHING)
+  _, w = p.solve()
+  spread, n, m = f[2] - f[1], len(p.q), len(z)
+  spread[20] = TIGHT * np.median(spread[15:30])
+  root = 1 / (spread * np.sqrt(15))
+  B, at = p.family.at(z)[0], p.family.size * e[:, None]
+  X = np.zeros((m, n))
+  np.put_along_axis(X, at + np.arange(p.family.size), root[:, None] * B, 1)
+  fit = np.c_[X, -np.eye(m)]
+  A = sp.vstack([fit, sp.hstack([p.A, sp.csr_array((len(p.b), m))])])
+  c = _clarabel()
+  cones = [c.ZeroConeT(m + 6), c.NonnegativeConeT(len(p.b) - 6)]
+  settings = c.DefaultSettings()
+  settings.verbose = False
+  P = sp.diags_array(np.r_[np.zeros(n), np.full(m, 2.0)], format="csc")
+  cost = np.zeros(n + m)
+  cost[w.size : n] = SMOOTHING
+  b = np.r_[root * f[0], p.b]
+  out = c.DefaultSolver(P, cost, sp.csc_array(A), b, cones, settings).solve()
+  assert str(out.status) == "Solved"
+  other = np.reshape(out.x[: w.size], w.shape)
+  value = np.einsum("ij,ij->i", B, w[e])
+  np.testing.assert_allclose(value, np.sum(B * other[e], 1), atol=1e-6)
+  assert abs(value - f[0])[20] < 1e-6
+
+
 def base():
   """Rows [T, k, mid, bid, ask] of three expiries."""
   k = np.linspace(-0.3, 0.25, 12)
@@ -414,8 +445,12 @@ def test_failed_program_is_rejected(monkeypatch):
       def solve(self):
         steps.append(self.args[-1].max_step_fraction)
         out = real.DefaultSolver(*self.args).solve()
-        kept = {c: getattr(out, c) for c in ("x", "obj_val", "solve_time")}
-        return SimpleNamespace(status=statuses[len(steps) - 1], **kept)
+        status = statuses[len(steps) - 1]
+        x = np.array(out.x)
+        if status == "not finite":
+          status, x[0] = "Solved", np.nan
+        kept = {c: getattr(out, c) for c in ("obj_val", "solve_time")}
+        return SimpleNamespace(status=status, x=x, **kept)
 
     steps.clear()
     fake = SimpleNamespace(**{**vars(real), "DefaultSolver": Solver})
@@ -429,6 +464,7 @@ def test_failed_program_is_rejected(monkeypatch):
   for statuses in (
     ["Solved", "AlmostSolved", "AlmostSolved"],
     ["AlmostSolved", "PrimalInfeasible"],
+    ["Solved", "not finite", "not finite"],
   ):
     ending(*statuses)
     with pytest.raises(Rejected, match=statuses[-1]) as e:
@@ -437,12 +473,15 @@ def test_failed_program_is_rejected(monkeypatch):
     assert len(steps) == len(statuses)
 
 
-def test_nonpositive_variance_is_not_linearized():
+def test_linearization_at_a_least_variance():
+  # A constant f is one with equal weights. At a lower one than LOW, between
+  # the end knots and at them, the rows are those at LOW.
   p, *_ = small()
-  w, _ = shapes()
-  with pytest.raises(Rejected) as e:
-    p.density(-w)
-  assert e.value.check == "positivity"
+  M, h = p.density(np.full((3, p.family.size), LOW))
+  for f in (0.0, -1.0):
+    low, bound = p.density(np.full((3, p.family.size), f))
+    np.testing.assert_allclose((low - M).toarray(), 0, atol=1e-9)
+    np.testing.assert_allclose(bound, h, rtol=1e-12)
 
 
 def test_trace_changes_nothing():
@@ -469,6 +508,8 @@ def test_invalid_input():
     dict(mid=nan),
     dict(bid=-0.1),
     dict(bid=1.0),
+    dict(bid=q[0, 2]),
+    dict(ask=q[0, 2]),
     dict(ask=0.01),
     dict(ask=np.inf),
     dict(bid=nan, ask=nan),
@@ -486,16 +527,20 @@ def test_invalid_input():
   asks[:12, 3] = nan  # an expiry without a bid
   with pytest.raises(ValueError, match="Every expiry needs"):
     fit_cvi(asks)
+  with pytest.raises(ValueError, match="error below the IV"):
+    fit_cvi(np.c_[q[:, :3], q[:, 2]])
+  with pytest.raises(ValueError, match="on the knots"):
+    fit_cvi(q, knots=[50, 60, 70, 80])
+  with pytest.raises(ValueError, match=r"one per expiry \(3\)"):
+    fit_cvi(q, anchor=[0.2, 0.2])
   for options in (
     dict(strikes=0),
     dict(passes=0),
     dict(passes=1.5),
     dict(knots=0),
     dict(knots=[0, 1]),
-    dict(knots=[50, 60, 70, 80]),  # no quote on them
     dict(anchor=-0.2),
     dict(anchor=nan),
-    dict(anchor=[0.2, 0.2]),
     dict(smoothing=-1),
     dict(slices=-1),
   ):

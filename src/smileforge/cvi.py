@@ -58,6 +58,12 @@ LEE = 2 * 0.999
 # The default knots are multiples of 1 / GRID: the certificate's integers
 # grow with the denominators of the knots.
 GRID = 64
+# The smallest spread of an expiry, relative to its median one. The Hessian
+# squares their ratio: from about 1e-6 on, the solver returns a wrong optimum.
+TIGHT = 1e-4
+# The least f at which the density conditions are linearized. They need a
+# positive one, which no constraint gives between the strikes of the others.
+LOW = 0.05
 
 
 def _sparse(M, first, width):
@@ -123,9 +129,13 @@ class _Program:
     two = np.isfinite(ask - bid)
     count = np.bincount(e[two], minlength=n)
     if not count.all():
-      raise ValueError("Every expiry needs a quote with a bid and an ask")
+      raise ValueError(
+        "Every expiry needs a quote with a bid and an ask on the knots"
+      )
     cuts = np.r_[0, np.cumsum(count)]
-    w = 1 / (ask - bid)[two]
+    spread = (ask - bid)[two]
+    median = np.array([np.median(spread[i:j]) for i, j in pairwise(cuts)])
+    w = 1 / np.maximum(spread, TIGHT * median[e[two]])
     root = w / np.sqrt(count[e[two]])
     X, target = root[:, None] * B[two], root * mid[two]
     gram = 2 * np.array([X[i:j].T @ X[i:j] for i, j in pairwise(cuts)])
@@ -196,15 +206,14 @@ class _Program:
     return _sparse(M, self.family.size * e, len(self.q))
 
   def density(self, weights):
-    """The density conditions linearized at weights: rows M w <= h."""
+    """The density conditions linearized at weights, with f at least LOW:
+    rows M w <= h."""
     a, knots = self.a[:, None], self.family.knots
     # Between the end knots: f'' >= h(f, f'), the paper's (2), where
     # h = -2 g^2 + f'^2 / (2 f) + a^2 f'^2 / 8 and g = 1 - z f' / (2 f).
     z = np.linspace(knots[0], knots[-1], self.strikes + 2)[1:-1]
     B, B1, B2 = self.family.at(z, second=True)
-    f, d = weights @ B.T, weights @ B1.T
-    if (f <= 0).any() or (weights @ self.ends[0].T <= 0).any():
-      raise Rejected("Nonpositive variance where to linearize", "positivity")
+    f, d = np.maximum(weights @ B.T, LOW), weights @ B1.T
     g = 1 - z * d / (2 * f)
     by_f = -2 * g * z * d / f**2 - d**2 / (2 * f**2)
     by_d = 2 * g * z / f + d / f + a**2 * d / 4
@@ -214,7 +223,7 @@ class _Program:
     # At an end knot, where f'' = 0: m <= h(f), the paper's (3) and (4),
     # where h = 2 f / (|z| + s) and s^2 = f + a^2 f^2 / 4.
     B, M = self.ends
-    z, f = np.abs([knots[0], knots[-1]]), weights @ B.T
+    z, f = np.abs([knots[0], knots[-1]]), np.maximum(weights @ B.T, LOW)
     s = np.sqrt(f + a**2 * f**2 / 4)
     top = 2 * f / (z + s)
     by_f = 2 / (z + s) - top / (z + s) * (1 + a**2 * f / 2) / (2 * s)
@@ -248,12 +257,11 @@ class _Program:
         self.P, self.q, A, b, cones, settings
       ).solve()
       self.solve_ms += 1e3 * out.solve_time
-      if str(out.status) == "Solved":
-        y = self.x0 + self.scale * np.array(out.x)
+      y = self.x0 + self.scale * np.array(out.x)
+      status = str(out.status) if np.isfinite(y).all() else "not finite"
+      if status == "Solved":
         return out, y[: n * p].reshape(n, p)
-    raise Rejected(
-      f"Clarabel did not solve the program: {out.status}", "solver"
-    )
+    raise Rejected(f"Clarabel did not solve the program: {status}", "solver")
 
   def metric(self, weights):
     """The Hessian of the objective at weights, per expiry, with a unit
@@ -366,6 +374,12 @@ def fit_cvi(
     end knots included, for the variance and the calendar order, and strictly
     between the end knots for the density.
   - The margin on Lee's bound is 0.1%.
+  - A spread counts as at least 1e-4 of the median one of its expiry, in
+    variance, the unit of the weights. Those of the paper have no bound, and
+    one spread near zero would leave the solver no digits for the other
+    quotes.
+  - Where the solution of a pass has f below 0.05, the density constraints of
+    the next one are linearized at 0.05.
 
   slices certified slices are inserted between adjacent expiries by
   `insert` (0 keeps the plain blend between fitted expiries).
@@ -390,7 +404,10 @@ def fit_cvi(
   times, e = np.unique(t, return_inverse=True)
   n, seen = len(times), np.isfinite(mid)
   if len(np.unique(e[np.isfinite(ask - bid)])) < n:
-    raise ValueError("Every expiry needs a quote with a bid and an ask")
+    raise ValueError(
+      "Every expiry needs a quote with a bid and an ask, that is an error "
+      "below the IV in rows [T, k, IV, error]"
+    )
   if anchor is None:
     w = _central(t[seen], k[seen], (t * mid**2)[seen])
     anchor = np.sqrt(w / times)
