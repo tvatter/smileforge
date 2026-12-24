@@ -256,9 +256,8 @@ def certification(f):
   """Per model, over all its fits: failures and the median fit time of the
   run (fit_ms, under the run's parallel load, not one core, less the
   diagnostic that an arm runs after its method, as in timing); for the
-  models that certify, also whether the slices as fitted certify
-  (certified_first: CVI+ops's cvi_check is ""; smileforge repairs
-  before any check), the fits whose fitted slices the repair moves
+  models that certify, also the fits whose slices certify as fitted
+  (certified_first), those whose fitted slices the repair moves
   (repaired: a repair step), the check that rejects the slices as fitted
   (rejected_*), the gaps whose inserted slices needed a repair
   (gaps_repaired), and the medians of the time split recorded in the
@@ -273,16 +272,12 @@ def certification(f):
       failed=int((~g.ok.astype(bool)).sum()),
       fit_ms=float((g.fit_ms - diag).median()),
     )
-    if "cvi_check" in st:  # CVI+ops
-      first = st.cvi_check.dropna()  # absent if CVI's program failed
-      r["certified_first"] = int(first.eq("").sum())
-      r["repaired"] = int(st.repairs.fillna(0).gt(0).sum())
-    elif "repairs" in st:  # smileforge
-      first = pd.Series([], dtype=str)
-      r["repaired"] = int(st.repairs.fillna(0).gt(0).sum())
-    else:
+    if "repairs" not in st:
       rows[m] = r
       continue
+    first = st.fitted_check.dropna()  # absent if CVI's program failed
+    r["certified_first"] = int(first.eq("").sum())
+    r["repaired"] = int(st.repairs.fillna(0).gt(0).sum())
     for c, n in first[first.ne("")].value_counts().items():
       r[f"rejected_{c.replace(' ', '_')}"] = int(n)
     if "insert_repaired" in st:
@@ -424,10 +419,16 @@ def stage_accuracy(ts, f):
 
 # Stages grouped as tab:time reports them, each the median of the per-fit
 # sum: every repair (of the fitted slices and of failing gaps) and every
-# exact check (of the fitted slices, with the inserted slices, of the gaps).
+# exact check (of the slices as fitted and as repaired, with the inserted
+# slices, of the gaps).
 GROUPS = {
   "repairs": ("repair", "gap_repair"),
-  "checks": ("certify", "certify_inserted", "gap_certify"),
+  "checks": (
+    "certify_fitted",
+    "certify_repaired",
+    "certify_inserted",
+    "gap_certify",
+  ),
 }
 
 

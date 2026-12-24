@@ -62,7 +62,8 @@ def test_penalized_splines_become_a_certified_surface():
   assert by_hand.surface == r.surface
   np.testing.assert_array_equal(trace["fitted"], rows)
   np.testing.assert_array_equal(trace["repaired"], y)
-  for stage in ("repair", "certify", "insert", "certify_inserted"):
+  assert trace["fitted_check"] == "tail order"
+  for stage in ("certify_fitted", "repair", "certify_repaired", "insert"):
     assert trace[f"{stage}_ms"] > 0
   # Without inserted slices, and with free levels.
   plain = build_surface(times, rows, family, slices=0)
@@ -79,8 +80,47 @@ def test_slices_that_run_off_are_rejected():
   with pytest.raises(Rejected) as e:
     build_surface(times, rows, family, fixed_level=True, trace=trace)
   assert e.value.check == "wing"
-  assert trace["certify_ms"] > 0
+  assert trace["certify_repaired_ms"] > 0
   assert "insert_ms" not in trace
+
+
+def test_slices_that_certify_are_published_as_they_are():
+  # One shape at two levels a billionth apart certifies, but its calendar
+  # gap is below the margin of the repair, which alone moves the slices.
+  family = Clamped(NEAR)
+  shape = 1 + 0.05 * np.r_[-3, NEAR, 3] ** 2.0
+  rows = np.array([[0.2, *shape], [0.2 * (1 + 1e-9), *shape]])
+  assert certify(family, rows)
+  y, steps = repair(family, rows)
+  assert steps > 0
+  assert (y != rows).any()
+  trace = {}
+  r = build_surface([0.25, 0.5], rows, family, trace=trace)
+  assert r.repairs == trace["repairs"] == 0
+  assert np.array(r.fitted.parameters).tobytes() == rows.tobytes()
+  assert trace["repaired"].tobytes() == rows.tobytes()
+  assert trace["fitted_check"] == ""
+  assert "repair_ms" not in trace
+  assert "certify_repaired_ms" not in trace
+  # A wrong argument is an error all the same.
+  with pytest.raises(ValueError, match="Expected a metric of shape"):
+    build_surface([0.25, 0.5], rows, family, metric=np.eye(12)[None])
+  with pytest.raises(TypeError, match="fixed_level must be a bool"):
+    build_surface([0.25, 0.5], rows, family, fixed_level=[True, True])
+
+
+def test_only_a_rejection_leads_to_a_repair(monkeypatch):
+  # Wrong expiries, for one, are not something that a repair can fix.
+  times, rows, family, _ = penalized(NEAR, 0.01)
+
+  def never(*args, **kwargs):
+    raise AssertionError("repaired")
+
+  monkeypatch.setattr("smileforge.build._proposal", never)
+  with pytest.raises(AssertionError, match="repaired"):
+    build_surface(times, rows, family)
+  with pytest.raises(ValueError, match="strictly increasing maturity"):
+    build_surface(times[::-1], rows, family)
 
 
 def test_default_metric_is_the_one_of_the_inserted_slices():

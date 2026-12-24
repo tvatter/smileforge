@@ -243,7 +243,7 @@ def test_cvi_is_the_library_fit_before_its_repair():
   # Its time is that of the program.
   st = f.status
   assert 0 < st["solve_ms"] < st["stages"]["fit"] == kept["fit_ms"]
-  assert st["stages"]["certify"] == 0 < st["diagnostic_ms"]
+  assert st["stages"]["certify_fitted"] == 0 < st["diagnostic_ms"]
 
 
 def test_failed_cvi_program_is_a_failed_fit(monkeypatch):
@@ -257,7 +257,7 @@ def test_failed_cvi_program_is_a_failed_fit(monkeypatch):
     f = m.fit(prep)
     assert not f.ok
     assert f.status["check"] == "solver"
-    assert "cvi_check" not in f.status
+    assert "fitted_check" not in f.status
 
 
 def test_cvi_fine_is_cvi_with_more_strikes_and_passes():
@@ -287,7 +287,7 @@ def test_cvi_ops_publishes_the_library_surface():
   t = prep.t[["T", "k", "mid_iv", "iv_bid", "iv_ask"]]
   assert q == fit_cvi(t).surface
   # CVI as fitted fails the butterfly check; the repair makes it certify.
-  assert st["cvi_check"] == "butterfly"
+  assert st["fitted_check"] == "butterfly"
   assert st["repairs"] > 0
   # The same program as CVI's; the repair moves its slices a little.
   np.testing.assert_array_equal(
@@ -302,8 +302,8 @@ def test_cvi_ops_publishes_the_library_surface():
   assert st["insert_rejected"] == 0
   assert st["insert_repaired"] == 1
   assert not audit.audit(ops, pillar_sigma(prep, ops))["any"]
-  parts = ("fit", "repair", "certify", "insert", "certify_inserted")
-  assert all(st["stages"][c] > 0 for c in parts)
+  assert all(ms > 0 for ms in st["stages"].values())
+  assert "diagnostic_ms" not in st
   assert st["failing"] == st["rescued"] == 1
 
 
@@ -500,7 +500,7 @@ def test_timing_runs_once(tmp_path):
       assert r["fit_ms"] > sum(r[c] for c in parts[1:]) == 0
       continue
     assert all(r[c] >= 0 for c in parts)
-    for c in ("fit_ms", "certify_ms", "insert_ms", "certify_inserted_ms"):
+    for c in ("fit_ms", "certify_fitted_ms", "insert_ms"):
       assert r[c] > 0
     assert r["gaps"] == r["expiries"] - 1
   (cert,) = res["certify"]
@@ -514,7 +514,7 @@ def test_stages_are_timed_and_scored_for_every_certified_arm():
   from experiments.benchmark.run import run_snapshot
   from experiments.benchmark.stages import SCORED, STAGES
 
-  mk = load("syn/skew/sparse/0")
+  mk = load("syn/smooth/outliers/0")
   designs = splits.all_splits(mk.groups, mk.expiries)
   designs = [
     next(d for d in designs if d[0] == x)
@@ -546,11 +546,14 @@ def test_stages_are_timed_and_scored_for_every_certified_arm():
       y = x[x.stage == stage]
       assert len(y) == len(final)
       assert np.isfinite(y.pred_iv).mean() > 0.9
-  # The certificate of the slices as fitted is the arm's own when it ran
-  # one: CVI+ops's cvi_check.
-  g = f[f.model == "CVI+ops"]
-  check = g.status.map(lambda x: json.loads(x)["cvi_check"] == "")
-  assert (g.certifies_fit == check).all()
+  # Slices that certify as fitted are published as they are.
+  st = f.status.map(json.loads)
+  first = st.map(lambda x: x["fitted_check"] == "")
+  assert 0 < first.sum() < len(f)
+  assert (f.certifies_fit == first).all()
+  assert (st.map(lambda x: x["repairs"] == 0) == first).all()
+  for x in st[first]:
+    assert x["stages"]["repair"] == x["stages"]["certify_repaired"] == 0
 
 
 def test_stage_drafts_change_where_the_pipeline_changed_something():
@@ -609,10 +612,10 @@ def test_certification_fit_time_leaves_out_the_diagnostic():
   from experiments.benchmark import report
 
   st = [
-    dict(cvi_check="", repairs=0, diagnostic_ms=5.0),
-    dict(cvi_check="butterfly", repairs=2, diagnostic_ms=7.0),
-    dict(cvi_check="", repairs=0),  # no diagnostic recorded
-    dict(repairs=1),
+    dict(fitted_check="", repairs=0, diagnostic_ms=5.0),
+    dict(fitted_check="butterfly", repairs=2, diagnostic_ms=7.0),
+    dict(fitted_check="", repairs=0),  # no diagnostic recorded
+    dict(fitted_check="wing", repairs=1),
   ]
   f = pd.DataFrame(
     dict(
@@ -626,6 +629,7 @@ def test_certification_fit_time_leaves_out_the_diagnostic():
   assert cert.loc["CVI+ops", "fit_ms"] == 23.0  # median of 15, 23, 26
   assert cert.loc["smileforge", "fit_ms"] == 40.0
   assert cert.loc["CVI+ops", "certified_first"] == 2
+  assert cert.loc["smileforge", "certified_first"] == 0
   assert cert.loc["CVI+ops", "rejected_butterfly"] == 1
 
 
@@ -695,7 +699,7 @@ def test_report_tables(tmp_path):
   assert cvi.checks == cvi.repairs == cvi["insert"] == 0
   tj = pd.DataFrame(json.loads((tmp_path / "timing.json").read_text())["fits"])
   sf = tj[tj.model == "smileforge"]
-  for c in ("fit", "certify", "insert", "total"):
+  for c in ("fit", "certify_fitted", "insert", "total"):
     col = "ms" if c == "total" else f"{c}_ms"
     np.testing.assert_allclose(
       med.loc[("synthetic", "smileforge"), c], sf[col].median()

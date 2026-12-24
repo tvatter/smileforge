@@ -617,10 +617,11 @@ def test_trace_records_the_stages_and_changes_nothing():
   r, plain = fit_lscw(q, trace=tr), fit_lscw(q)
   assert r.surface.parameters == plain.surface.parameters
   assert r.surface.times == plain.surface.times
-  for s in ("fit", "repair", "certify", "insert", "certify_inserted"):
+  for s in ("fit", "certify_fitted", "repair", "certify_repaired", "insert"):
     assert tr[f"{s}_ms"] > 0
-  assert tr["gap_repair_ms"] > 0
-  assert tr["gap_certify_ms"] > 0
+  for s in ("certify_inserted", "gap_repair", "gap_certify"):
+    assert tr[f"{s}_ms"] > 0
+  assert tr["fitted_check"] == "butterfly"
   np.testing.assert_array_equal(tr["repaired"], r.fitted.parameters)
   assert tr["fitted"].shape == tr["repaired"].shape
   T, P = tr["inserted"]

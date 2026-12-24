@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from smileforge import Rejected, certify, fit_cvi, fit_lscw
+from smileforge import Rejected, fit_cvi, fit_lscw
 
 from . import black
 
@@ -149,7 +149,7 @@ class CVI:
   that the paper leaves open are documented there. Between expiries, the
   slices are blended as Fitted.iv does.
 
-  fit_cvi repairs and certifies after its program. The arm keeps only what
+  fit_cvi certifies and repairs after its program. The arm keeps only what
   the trace has of the program, and diagnostic_ms, for timing to take out,
   is the time of the rest."""
 
@@ -193,12 +193,8 @@ class CVI:
 
 class CVIOps(CVI):
   """CVI with the operations: the published surface of smileforge.fit_cvi,
-  with SLICES inserted slices per gap. If the slices are rejected after
-  their repair, the fit is a failed one (check).
-
-  cvi_check is the check that rejects CVI's slices as fitted, "" when they
-  certify as they are. fit_cvi repairs without it, so it runs after the
-  timed fit, and diagnostic_ms is its time."""
+  with SLICES inserted slices per gap. If the slices are rejected even after
+  their repair, the fit is a failed one (check)."""
 
   family, guarantee, time_interp = "CVI", "continuous certificate", "native"
 
@@ -211,14 +207,6 @@ class CVIOps(CVI):
     r, check, trace = self.run(prep, SLICES)
     status = {}
     record(status, trace)
-    t0 = time.perf_counter()
-    if "fitted" in trace:
-      try:
-        certify(trace["family"], trace["fitted"])
-        status["cvi_check"] = ""
-      except Rejected as e:
-        status["cvi_check"] = e.check
-    status["diagnostic_ms"] = 1e3 * (time.perf_counter() - t0)
     if r is None:
       status["check"] = check
       return Fitted(self.name, False, np.array([]), status=status)

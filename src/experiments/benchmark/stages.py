@@ -6,17 +6,20 @@ the stopwatch of smileforge.build_surface and insert (insert._lap) into
 a trace (a dict; they fill it with trace=):
 
 1. fit: the model's own fit;
-2. repair: the repair of the fitted slices;
-3. certify: the certificate of the fitted slices;
-4. insert: building the inserted slices of every gap (insert);
-5. certify_inserted: the certificate of the surface with all of them,
+2. certify_fitted: the certificate of the slices as fitted; if it rejects
+   them,
+3. repair: their repair, all together, and
+4. certify_repaired: the certificate of the repaired slices;
+5. insert: building the inserted slices of every gap (insert);
+6. certify_inserted: the certificate of the surface with all of them,
    then of each gap on its own if it is rejected;
-6. gap_repair: the repair of the inserted slices of each failing gap;
-7. gap_certify: the certificates of the repaired candidates, and of the
+7. gap_repair: the repair of the inserted slices of each failing gap;
+8. gap_certify: the certificates of the repaired candidates, and of the
    published surface, where a gap that still fails keeps the plain blend.
 
-The trace also keeps the parameter rows after the fit, after the repair
-and as inserted. Scoring comes after the fit, outside every timer: the
+The trace also keeps the parameter rows after the fit, after the repair (as
+fitted if they certify) and as inserted, and the check that rejects the
+slices as fitted. Scoring comes after the fit, outside every timer: the
 intermediate surfaces are not certified, so they are evaluated by Draft,
 which uses the code of smileforge.Surface without its certificate, and
 are never published. CVI, as fitted, records its fit only.
@@ -24,7 +27,6 @@ are never published. CVI, as fitted, records its fit only.
 
 import numpy as np
 
-from smileforge import Rejected, certify
 from smileforge.family import family_of
 from smileforge.surface import Surface
 
@@ -32,8 +34,9 @@ from .models import Fitted
 
 STAGES = (
   "fit",
+  "certify_fitted",
   "repair",
-  "certify",
+  "certify_repaired",
   "insert",
   "certify_inserted",
   "gap_repair",
@@ -48,15 +51,17 @@ SCORED = ("fit", "repair", "insert", "final")
 def record(status, trace):
   """Status entries of a trace: the time of every stage (stages, ms, 0 for
   a stage not reached), the time of CVI's solver in its fit (solve_ms), the
-  counts, the coarse split of the report (f_ms: fit and insert; r_ms: both
-  repairs; c_ms: every certificate) and the trace itself (dropped from the
-  stored status by models.plain)."""
+  check that rejects the slices as fitted, "" if they certify
+  (fitted_check), the counts, the coarse split of the report (f_ms: fit and
+  insert; r_ms: both repairs; c_ms: every certificate) and the trace itself
+  (dropped from the stored status by models.plain)."""
   ms = {s: float(trace.get(f"{s}_ms", 0.0)) for s in STAGES}
   status["stages"] = ms
-  status.update({c: trace[c] for c in ("solve_ms", *COUNTS) if c in trace})
+  kept = ("solve_ms", "fitted_check", *COUNTS)
+  status.update({c: trace[c] for c in kept if c in trace})
   status["f_ms"] = ms["fit"] + ms["insert"]
   status["r_ms"] = ms["repair"] + ms["gap_repair"]
-  status["c_ms"] = ms["certify"] + ms["certify_inserted"] + ms["gap_certify"]
+  status["c_ms"] = sum(v for s, v in ms.items() if "certify" in s)
   status["trace"] = trace
 
 
@@ -98,22 +103,9 @@ def _fitted(name, p, at, between):
   )
 
 
-def certifies(family, rows):
-  """Whether rows pass the exact certificate; None if it cannot be run."""
-  try:
-    certify(family, tuple(map(tuple, rows)))
-  except Rejected:
-    return False
-  except Exception:
-    return None
-  return True
-
-
 def drafts(fitted):
   """{stage: (Fitted, certifies)} for the SCORED stages of a successful
-  fit of a certified arm, from its trace; {} for any other fit. The fit
-  stage's certificate is the arm's own when it ran one (CVI+ops's
-  cvi_check), else it is checked here, after the fit."""
+  fit of a certified arm, from its trace; {} for any other fit."""
   st = fitted.status
   tr = st.get("trace")
   if not fitted.ok or tr is None or "repaired" not in tr:
@@ -121,12 +113,10 @@ def drafts(fitted):
   s, q = st["surface"], st["published"]
   p = np.array(s.times)
   fam = s.family
-  first = st.get("cvi_check")
-  first = certifies(fam, tr["fitted"]) if first is None else first == ""
   raw = Draft(p, tr["fitted"], fam)
   rep = Draft(p, tr["repaired"], fam)
   out = dict(
-    fit=(_fitted(fitted.model, p, raw, raw), first),
+    fit=(_fitted(fitted.model, p, raw, raw), tr["fitted_check"] == ""),
     repair=(_fitted(fitted.model, p, rep, rep), True),
   )
   if "inserted" in tr:

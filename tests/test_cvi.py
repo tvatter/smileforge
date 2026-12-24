@@ -616,9 +616,17 @@ def test_trace_changes_nothing():
   r = fit_cvi(base(), trace=trace)
   assert r.surface == fit_cvi(base()).surface
   assert 0 < trace["solve_ms"] < trace["fit_ms"]
-  for stage in ("repair", "certify", "insert", "certify_inserted"):
+  for stage in ("certify_fitted", "insert", "certify_inserted"):
     assert trace[f"{stage}_ms"] > 0
+  # These slices certify as fitted: no repair runs.
+  assert trace["fitted_check"] == ""
+  assert "repair_ms" not in trace
+  np.testing.assert_array_equal(trace["repaired"], trace["fitted"])
   # The levels are data: every repair holds them.
+  trace = {}
+  r = fit_cvi(noisy(), trace=trace)
+  assert trace["fitted_check"] != ""
+  assert r.repairs > 0
   levels = trace["fitted"][:, 0]
   np.testing.assert_array_equal(trace["repaired"][:, 0], levels)
   assert [row[0] for row in r.fitted.parameters] == levels.tolist()

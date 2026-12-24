@@ -289,15 +289,22 @@ def _free(shape, metric, fixed, fixed_level):
   return mask.ravel()
 
 
+def _measured(family, shape, metric, fixed=None, fixed_level=False):
+  """The metric of a repair of (slices, 1 + size) rows as an array, the
+  default one if it is None, once the family and the arguments of the repair
+  are checked: a wrong one is an error, not a repair that fails."""
+  _exact(family)
+  if metric is None:
+    metric = np.repeat(center_metric(family)[None], shape[0], axis=0)
+  metric = np.asarray(metric)
+  _free(shape, metric, fixed, fixed_level)
+  return metric
+
+
 def _proposal(family, rows, x, metric, fixed=None, fixed_level=False):
   """repair on rows, given also x, the rows with their log levels: a fit in
   log levels passes its own, as log(exp(x)) can differ from x in the last
-  bit."""
-  if metric is None:
-    metric = np.repeat(center_metric(family)[None], len(x), axis=0)
-  metric = np.asarray(metric)
-  # Before the try: a wrong argument is an error, not a rejected fit.
-  _free(x.shape, metric, fixed, fixed_level)
+  bit. The metric is that of _measured."""
   try:
     with np.errstate(over="raise", invalid="raise", divide="raise"):
       y, steps = _repair(family, x, metric, fixed, fixed_level)
@@ -337,6 +344,7 @@ def repair(family, rows, metric=None, fixed=None, fixed_level=False):
   cannot be solved."""
   family = family_of(family)
   rows = _checked(family, rows)
+  metric = _measured(family, rows.shape, metric, fixed, fixed_level)
   return _proposal(family, rows, _logged(rows), metric, fixed, fixed_level)
 
 

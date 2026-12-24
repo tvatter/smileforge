@@ -350,7 +350,7 @@ def fit_cvi(
   trace=None,
 ):
   """Fit quotes by convex volatility interpolation (module docstring), then
-  repair, insert and certify (build_surface).
+  certify, repair and insert (build_surface).
 
   quotes are rows [T, k, mid IV, bid IV, ask IV], with T in years and
   k = log(K/F): the input of the paper. A side that is not quoted is NaN,
@@ -401,9 +401,9 @@ def fit_cvi(
   along them without settling.
 
   The returned surface is always certified: Rejected is raised if the solver
-  does not reach its tolerance in a pass, and if the repaired slices do not
-  certify. In a Result, steps counts the passes. Needs Clarabel, the extra
-  smileforge[cvi].
+  does not reach its tolerance in a pass, and if the slices do not certify
+  even after their repair. In a Result, steps counts the passes. Needs
+  Clarabel, the extra smileforge[cvi].
 
   trace, a dict, records what it does in fit_lscw, with the solver's own
   time over the passes (solve_ms, a part of fit_ms) and the objective of the

@@ -337,8 +337,8 @@ def butterflies(k, y, half, tick, tol):
 
 
 def certificate(fam, rows):
-  """The exact certificate on slices as fitted (smileforge.certify, for CVI
-  as CVI+ops's cvi_check): the failed check ("" if they certify), its
+  """The exact certificate on slices as fitted (smileforge.certify, as
+  the arms' fitted_check): the failed check ("" if they certify), its
   kind, slice and witness k, and the size of the failure in floating point
   at the witness, negative: w for positivity, g for butterfly, the
   total-variance gap w_i - w_i-1 for calendar, the outward slope of that
