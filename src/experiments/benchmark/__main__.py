@@ -9,6 +9,7 @@
         [--model NAME] [--out DIR]
     python -m experiments.benchmark rules DATASET [--workers N] [--name NAME]
     python -m experiments.benchmark rules-report DATASET ... [--out DIR]
+    python -m experiments.benchmark rules-money DATASET [--workers N]
 
 DATASET: synthetic, btc-dev, btc-test, eth-dev, eth-test, crypto-dev,
 crypto-test, btc-2022-24, eth-2022-24, spx-dev, spx-test, spx-2023-24,
@@ -20,7 +21,10 @@ to results/cvi-diagnosis and the report to $SMILEFORGE_DATA/results/report.
 `rules` scores the rules between expiries (rules_run.py), on snapshots that
 match data/manifest.csv, into the new directory results/rules-NAME (default
 DATASET). `rules-report` writes the tables and claims of such runs
-(rules_report.py) into results/rules-report.
+(rules_report.py) into results/rules-report. `rules-money` prices digitals,
+variance swaps, forward starts and local volatilities under these rules
+(rules_money.py) into results/rules-money-DATASET.parquet and their summary
+into the .csv next to it.
 
 Thread pools are capped at one thread.
 """
@@ -185,6 +189,10 @@ def main(argv=None):
   c = sub.add_parser("rules-report")
   c.add_argument("datasets", nargs="+")
   c.add_argument("--out", help="default: $SMILEFORGE_DATA/results/rules-report")
+  m = sub.add_parser("rules-money")
+  m.add_argument("dataset")
+  m.add_argument("--workers", type=int, default=6)
+  m.add_argument("--limit", type=int)
   a = ap.parse_args(argv)
   out = ROOT / "results"
   out.mkdir(parents=True, exist_ok=True)
@@ -220,6 +228,17 @@ def main(argv=None):
     from .rules_report import main as rules_report
 
     rules_report(out, a.datasets, a.out)
+  elif a.cmd == "rules-money":
+    from . import rules_money
+
+    ks = keys(a.dataset)[: a.limit]
+    if a.dataset != "synthetic":
+      check_manifest(ks)
+    dest = out / f"rules-money-{a.dataset}.parquet"
+    rules_money.run(load, ks, dest, a.workers)
+    tab = rules_money.summary(pd.read_parquet(dest))
+    tab.to_csv(dest.with_suffix(".csv"))
+    print(tab.round(3).to_string())
   elif a.cmd == "diagnose":
     from .report import DATASETS, fmt
 

@@ -475,6 +475,13 @@ For every day of `spx-2023-24`, on the full chain and on `thin-0.4`, at every hi
 
 We report the differences between rules in volatility points, and as a share of the bid-ask spread of the same product: the tightest call spread around the strike for a digital, the strip's own spreads for a variance swap, the nearest at-the-money options for the rest. For the first two products the hidden quotes also give the market's value, so we report which rule comes closer. This part describes; it has no pass rule.
 
+Fixed on 25 December 2026, before the run, with the code (`rules_money.py`) tried on one day of 2024:
+
+- the same is done for `spx-2026`, the data of the second round;
+- the digital is a call spread between the two quoted strikes around the level, and every rule prices this same spread; the variance swap is the strip of the quoted strikes, for the market and for every rule;
+- the call that starts at the hidden date is priced for `rays`, `strike` and `blend` only, because it needs the whole surface up to the next kept expiry; its local volatility is that of a Markov chain that has the surface's option prices at 421 strikes and 33 dates;
+- results are given for hidden dates more than two weeks away, as means over days.
+
 ## Deviations
 
 1. **Index closes of 2023.** Decided on 24 December 2026, before the option quotes were requested (the access test above apart). ThetaData's free plan has option chains from June 2023 but the index from January 2024 only. The closes of June to December 2023 come from FRED's series SP500 instead, with 3 July and 24 November 2023 as early closes. The two sources agree to the cent on all 502 trading days of 2024 and 2025. The close decides only which side of a strike is read, put or call, and which strikes near the money give the forward. As a check, the claims are also reported for 2023 and 2024 apart.

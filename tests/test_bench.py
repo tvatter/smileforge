@@ -1221,3 +1221,95 @@ def test_rules_are_scored_on_both_clocks_for_spx():
     np.testing.assert_allclose(level["level"], want, rtol=1e-12)
     want = np.interp(np.log(time[held]), np.log(s.times), np.log(atm))
     np.testing.assert_allclose(np.log(level.power_level), want, atol=1e-12)
+
+
+def test_products_on_flat_smiles():
+  """Between flat smiles everything is known in closed form."""
+  from experiments.benchmark import rules_money as money
+  from experiments.benchmark.rules import Smile
+  from smileforge.family import Natural
+
+  fam = Natural((-2.0, -1.0, 0.0, 1.0, 2.0))
+  lo, hi = (Smile(fam, [a, *np.zeros(fam.size)]) for a in (0.1, 0.2))
+  times = np.array([0.5, 1.5])
+  k = np.linspace(-0.3, 0.3, 7)
+  for rule in ("strike", "rays", "d1"):
+    price = money.surface(rule, lo, hi, times, "linear")
+    local = money.local_variance(price, 0.9, k, 0.15, times)
+    np.testing.assert_allclose(local, 0.03, rtol=1e-3)
+    v = money.forward_start(price, (0.9, 1.5), (np.sqrt(0.022), 0.2))
+    assert v == pytest.approx(np.sqrt(0.018), rel=1e-9)
+  # With the other level the variance is a power of the time.
+  price = money.surface("rays", lo, hi, times, "power")
+  p = np.log(4) / np.log(3)
+  local = money.local_variance(price, 0.9, k, 0.15, times)
+  w = 0.01 * (0.9 / 0.5) ** p
+  np.testing.assert_allclose(local, p * w / 0.9, rtol=1e-3)
+  # A narrow call spread is a digital, and a dense strip the variance.
+  k = np.linspace(-2, 2, 4001)
+  o = black.otm(k, 0.04)
+  assert money.strip(k, o) == pytest.approx(0.04, rel=1e-5)
+  d2 = -(k[2100] + k[2099]) / 2 / 0.2 - 0.1
+  assert money.digital(k, o, 2100) == pytest.approx(money.ndtr(d2), rel=1e-5)
+
+
+def test_local_volatility_of_two_smiles(gaps):
+  """Dupire's formula in terms of the total variance, and a chain that keeps
+  every option price and the forward."""
+  from experiments.benchmark import rules_money as money
+  from experiments.benchmark.rules import digital
+
+  _, pairs = gaps
+  lo, hi = pairs[2]
+  times, t = np.array([1.0, 2.0]), 1.4
+  k = np.linspace(-2, 1.5, 8) * hi.atm
+  price = money.surface("strike", lo, hi, times, "linear")
+  (a, a1, a2), (b, b1, b2) = lo(k, True), hi(k, True)
+  w = 0.6 * a**2 + 0.4 * b**2
+  w1 = 2 * (0.6 * a * a1 + 0.4 * b * b1)
+  w2 = 2 * (0.6 * (a1**2 + a * a2) + 0.4 * (b1**2 + b * b2))
+  g = (1 - k * w1 / (2 * w)) ** 2 - w1**2 / 4 * (1 / w + 1 / 4) + w2 / 2
+  local = money.local_variance(price, t, k, hi.atm, times)
+  np.testing.assert_allclose(local, (b**2 - a**2) / g, rtol=2e-3)
+
+  k = hi.atm * np.linspace(-8, 6, 141)
+  for rule in money.RULES_FORWARD:
+    price = money.surface(rule, lo, hi, times, "power")
+    law, P = money.transition(price, np.linspace(t, 2, 9), k)
+    assert P.min() > -1e-14
+    np.testing.assert_allclose(P.sum(1), 1, rtol=1e-12)
+    np.testing.assert_allclose(P @ np.exp(k), np.exp(k), rtol=1e-12)
+    end = (law @ P[1:-1])[60:100]  # the law of the later smile
+    mid = (k[1:] + k[:-1]) / 2
+    np.testing.assert_allclose(
+      end, -np.diff(digital(hi, mid))[59:99], rtol=2e-2
+    )
+
+
+def test_products_at_a_hidden_expiry():
+  """One market: every rule prices what the market does, next to its price."""
+  from experiments.benchmark import rules_money as money
+  from experiments.benchmark.__main__ import load
+
+  key = "syn/skew/base/0"
+  x = pd.DataFrame(money.money(load(key), key))
+  assert np.isfinite(x.value.astype(float)).all()
+  for product in ("digital", "variance"):
+    y = x[(x["product"] == product) & (x.design == "one-out")]
+    y = y.set_index(["e", "z", "rule", "level"])[["value", "half"]]
+    y = y.unstack(["rule", "level"])
+    value, half = y["value"], y["half"]["market"]
+    error = value.sub(value["market"], axis=0).abs()
+    assert (half > 0).all()
+    assert (error["rays"].lt(half, axis=0)).all().all()
+  # The summary keeps what the market has no price for, with the spread at the
+  # money, and its distances are those above, over the days.
+  tab = money.summary(x)
+  assert set(tab.index.get_level_values("product")) == {
+    *("digital", "variance", "forward", "local")
+  }
+  assert (tab.half > 0).all()
+  far = value[value.index.get_level_values("e").isin(x[x["T"] > 14 / 365].e)]
+  got = tab.loc[("one-out", "variance", 0), "error rays power"]
+  want = (far["rays"]["power"] - far["market"]).abs().mean()
+  assert got == pytest.approx(want)
