@@ -1019,6 +1019,35 @@ def test_exponents_of_the_skew():
   assert not len(exponents(s[::8]))
 
 
+def test_skew_between_two_expiries():
+  from experiments.benchmark.rules_report import MATURITY, chords, skews
+
+  # The chords, exact where b = V V'(0) is affine in V^2 or in V.
+  a, a0, a1 = 0.2, 0.15, 0.3
+  for r, b in (("strike", lambda v: 1 + 3 * v**2), ("rays", lambda v: 1 - v)):
+    assert chords(a, a0, a1, b(a0), b(a1))[r] == pytest.approx(b(a) / a)
+
+  # b = c V^g: the smooth curve is the power itself, and the error is that of
+  # the chord.
+  g, T = 1.8, np.geomspace(0.02, 2, 9)
+  v = 0.2 * np.sqrt(T)
+  day = dict(snapshot="A", clock="trading", fit="lscw")
+  s = pd.DataFrame(dict(day, T=T, atm=v, slope=-0.3 * v ** (g - 1)))
+  x = pd.DataFrame(
+    dict(day, design="thin", e=[3, 5], T=T[[3, 5]], T0=T[[2, 4]], T1=T[[4, 6]])
+  ).assign(rule="rays", maturity=MATURITY[1][2])
+  out = skews(x, s).iloc[0]
+  l = np.log(T[4] / T[2]) / 2
+  for r, q in (("rays", 1), ("strike", 2)):
+    u = (np.exp(q * l / 2) - 1) / (np.exp(q * l) - 1)
+    e = (1 - u + u * np.exp(g * l)) / np.exp(g * l / 2) - 1
+    assert out[r] == pytest.approx(100 * e)
+    assert out[f"{r}_curve"] == pytest.approx(100 * e)
+    assert out[f"{r}_size"] == pytest.approx(100 * abs(e))
+  assert out.rays > 0 > out.strike
+  assert out.expiries == 2
+
+
 def main_rows(x, design):
   """The rows of a design scored beyond two weeks, with LSCW."""
   return x[(x.fit == "lscw") & (x.design == design) & x.beyond]

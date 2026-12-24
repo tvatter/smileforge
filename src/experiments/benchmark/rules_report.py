@@ -286,6 +286,52 @@ def exponents(s, fit="lscw"):
   return pd.DataFrame(rows.values(), at)
 
 
+def chords(a, a0, a1, b0, b1):
+  """The skew at the level a under BASE and RULE, between two expiries with
+  the levels a0 and a1 and with b = V V'(0) equal to b0 and b1: b is linear in
+  V(0)^2 under BASE and in V(0) under RULE."""
+  u = (a - a0) / (a1 - a0)
+  w = u * (a + a0) / (a1 + a0)
+  return {r: ((1 - q) * b0 + q * b1) / a for r, q in ((BASE, w), (RULE, u))}
+
+
+def skews(x, s, fit="lscw"):
+  """Error of the skew V'(0) at the held-out expiries, in percent, with
+  their own level: median and mean size, by design and maturity. The smiles
+  come from the fit to every expiry. `_curve` is the median that a smooth
+  curve predicts, the quadratic of log |b| in log V(0) over the day's
+  expiries, with b = V V'(0) (`chords`)."""
+  s = s[(s.clock == main_clock(s)) & (s.fit == fit) & (s.slope < 0)]
+  curve = {}
+  for key, t in s.groupby("snapshot"):
+    if len(t) > 6:
+      a = np.log(t.atm)
+      curve[key] = np.polyfit(a, a + np.log(-t.slope), 2)
+  one = x[x.rule == RULE].drop_duplicates(["snapshot", "design", "e"])
+  one = one[one.snapshot.isin(curve.keys())]
+  at = s.set_index(["snapshot", "T"])[["atm", "slope"]]
+  ends = [
+    at.reindex(pd.MultiIndex.from_frame(one[["snapshot", t]])).to_numpy().T
+    for t in ("T", "T0", "T1")
+  ]
+  (a, m), (a0, m0), (a1, m1) = ends
+  c = np.array([curve[key] for key in one.snapshot]).reshape(-1, 3).T
+
+  def smooth(a):
+    return -np.exp(np.polyval(c, np.log(a)))
+
+  got = chords(a, a0, a1, a0 * m0, a1 * m1)
+  told = chords(a, a0, a1, smooth(a0), smooth(a1))
+  parts = {}
+  for r in (BASE, RULE):
+    parts[r] = 100 * (got[r] / m - 1)
+    parts[f"{r}_curve"] = 100 * (told[r] * a / smooth(a) - 1)
+  inside = (a0 < a) & (a < a1)
+  g = one.assign(**parts)[inside].groupby(["design", "maturity"], observed=True)
+  size = g[[BASE, RULE]].agg(lambda e: e.abs().mean()).add_suffix("_size")
+  return g[list(parts)].median().join(size).assign(expiries=g.size())
+
+
 def coverage(x, f):
   """Days and fits behind each design: attempted, failed and why."""
   f = f.assign(tied=f.error == "two expiries at one time")
@@ -378,6 +424,8 @@ def main(results, datasets, dest=None):
   put("Error of the at-the-money volatility, in percent", tab, "level")
   tab = each(lambda ds, x, g, f, s: exponents(s))
   put("Exponent of the skew", tab, "exponents")
+  tab = each(lambda ds, x, g, f, s: skews(main_rows(x), s))
+  put("Error of the skew with the own level, in percent", tab, "skew")
   tab = each(
     lambda ds, x, g, f, s: table(main_rows(x), by=("design", "region"))
   )
