@@ -517,7 +517,7 @@ def test_default_knots():
 
 
 def test_failed_program_is_rejected(monkeypatch):
-  real, steps = _clarabel(), []
+  real, tries = _clarabel(), []
 
   def ending(*statuses):
     """Clarabel, with the status of each solve replaced."""
@@ -527,23 +527,23 @@ def test_failed_program_is_rejected(monkeypatch):
         self.args = args
 
       def solve(self):
-        steps.append(self.args[-1].max_step_fraction)
+        tries.append(self.args[-1].static_regularization_constant)
         out = real.DefaultSolver(*self.args).solve()
-        status = statuses[len(steps) - 1]
+        status = statuses[len(tries) - 1]
         x = np.array(out.x)
         if status == "not finite":
           status, x[0] = "Solved", np.nan
         kept = {c: getattr(out, c) for c in ("obj_val", "solve_time")}
         return SimpleNamespace(status=status, x=x, **kept)
 
-    steps.clear()
+    tries.clear()
     fake = SimpleNamespace(**{**vars(real), "DefaultSolver": Solver})
     monkeypatch.setattr("smileforge.cvi._clarabel", lambda: fake)
 
-  # A pass short of the tolerance is solved again, with shorter steps.
+  # A pass short of the tolerance is solved again, with more regularization.
   ending("Solved", "AlmostSolved", "Solved")
   assert fit_cvi(base(), slices=0).steps == 2
-  assert steps == [0.99, 0.99, 0.95]
+  assert tries == [1e-8, 1e-8, 1e-7]
   # Twice is a failed fit, whatever the pass.
   for statuses in (
     ["Solved", "AlmostSolved", "AlmostSolved"],
@@ -554,7 +554,7 @@ def test_failed_program_is_rejected(monkeypatch):
     with pytest.raises(Rejected, match=statuses[-1]) as e:
       fit_cvi(base())
     assert e.value.check == "solver"
-    assert len(steps) == len(statuses)
+    assert len(tries) == len(statuses)
 
 
 def test_linearization_at_a_least_variance():

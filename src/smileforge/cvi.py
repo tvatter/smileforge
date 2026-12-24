@@ -249,10 +249,11 @@ class _Program:
     ]
     settings = clarabel.DefaultSettings()
     settings.verbose = False
-    # It still stalls on 1 program in 500, not on the same ones with shorter
-    # steps: the second try, to the same tolerance, starts over with those.
-    for step in 0.99, 0.95:
-      settings.max_step_fraction = step
+    # With its regularization of the linear systems, 1e-8, it still stalls
+    # above its tolerance on 1 program in 1,000. The second try, to the same
+    # tolerance, starts over with 1e-7, 7% slower, which solved all of those.
+    for regularization in 1e-8, 1e-7:
+      settings.static_regularization_constant = regularization
       out = clarabel.DefaultSolver(
         self.P, self.q, A, b, cones, settings
       ).solve()
