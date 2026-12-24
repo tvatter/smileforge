@@ -7,6 +7,9 @@ the cell coordinate t and 4 in u; on each wing, the coefficients Q0 and Q1 of th
 polynomials in u of degree 4 and 3 (Q2 > 0 holds, as slopes average). Nonnegative tensor Bernstein coefficients,
 with bisection, prove that every intermediate smile is free of butterfly arbitrage, for every u at once.
 Python integers only, on top of smileforge.exact (private helpers of PR #13 at 5873176).
+
+Written independently of `certify_gaps` in pull request 12, which states the same test for the natural spline
+and is about 2.4 times faster. The two agree on 229 gaps of 11 surfaces and on the counterexample of the tests.
 """
 
 from itertools import pairwise

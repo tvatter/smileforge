@@ -70,7 +70,8 @@ is to interpolate total variance linearly in time at fixed $k$:
 Any increasing clock can replace $t$, business time for instance. Calendar
 order is immediate. Convexity in strike is not, and it is why
 \citet[Lemma~5.1]{gatheral2014arbitrage} blend prices instead. The next
-identity says what can go wrong, and by how much.
+identity says what can go wrong, and by how much. \Cref{prop:gap} is Lemma~6 of
+pull request \#12, restated for any family.
 
 \begin{proposition}[Linear total variance]\label{prop:linear}
 Let $w_0\le w_1$ be positive, of class $C^1$ and piecewise $C^2$, with
@@ -122,11 +123,11 @@ $B_u\ge-4\delta$ for all $u$, then $g_u\ge0$ for all $u$.
 Two natural-spline slices on the grid $(-4,-2,-1,-\frac12,0,\frac12,1,2,4)$
 that both certify and are in calendar order can have $g_u<0$ in between. One
 such pair has $\min g_0=0.0033$, $\min g_1=0.0040$ and
-$g_{0.35}(-0.25)=-0.035$ (\texttt{test\_prototypes.py}). The condition has to
-be checked.
+$g_{0.35}(-0.25)=-0.035$ (\texttt{test\_prototypes.py}). The tests of pull
+request \#12 have another. The condition has to be checked.
 \end{remark}
 
-\begin{proposition}[Certificate of a gap]\label{prop:gap}
+\begin{proposition}[Certificate of a gap, from pull request \#12]\label{prop:gap}
 Let $w_0,w_1$ be spline slices that satisfy the conditions of the slice
 proposition and of the calendar lemma.
 \begin{enumerate}[label=(\alph*)]
