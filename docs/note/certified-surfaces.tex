@@ -1049,15 +1049,14 @@ Certify & -- & -- & -- & 15 & \textbf{9.5} & 156 \\
 Total & \textbf{35} & 78 & \textbf{35} & 100 & \textbf{339} & 849 \\
 \bottomrule
 \end{tabular}
-\caption{Time in milliseconds of LSCW and CVI, both with the operations,
-step by step in the order of \cref{sec:repair}. The certificate stops at the
-first test that fails. With the inserted slices, it then runs on each gap; the
-gaps that fail are repaired and certified again, with the published surface.
-Medians on one core of an AMD Ryzen Threadripper 2990WX (Python 3.12, NumPy
-2.3.5, SciPy 1.17.0), over those that take the step (--: none) of 15 fits of
-each of three synthetic markets and two BTC test days and 3 of each of seven
-SPX test days; medians need not add up. Bold: the fastest of LSCW and CVI in
-each row and data set, ties included.}
+\caption{Median time in milliseconds of LSCW and CVI, both with the
+operations, step by step in the order of \cref{sec:repair}, over the fits that
+take the step (--: none). The certificate stops at the first test that fails;
+with inserted slices, it then runs on each gap. The last one includes the
+published surface. One core of an AMD Ryzen Threadripper 2990WX (Python 3.12,
+NumPy 2.3.5, SciPy 1.17.0); 15 fits of each of three synthetic markets and two
+BTC test days, 3 of each of seven SPX test days. Medians need not add up.
+Bold: the faster of the two, ties included.}
 \label{tab:time}
 \end{table}
 
@@ -1187,16 +1186,16 @@ expiries; and both with earlier programs for CVI, the first, with knots on
 $z\in[-6,6]$, far behind on SPX, the last with nearly the present scores.
 The changes since, to its training quotes and central variances, now those
 of LSCW, and to the metric of its repair, were settled on principle or on
-development data; so was the repair of rejected slices only, which moves no
-entry of \cref{tab:results}.
+development data; so was repairing only rejected slices, which moves no entry
+of \cref{tab:results}.
 
 % *_stage_accuracy.csv, stage fit of smileforge and CVI+ops, columns expiry
 % and certified / fits.
 \paragraph{The operations} As fitted, LSCW and CVI are about as far from
 the held-out expiries, which dominate the error over all designs
-(\cref{tab:results}). CVI certifies as fitted, and needs no repair, on 76, 45
-and 0\% of the synthetic, BTC and SPX fits, against 39, 73 and 0.3\% for LSCW:
-the constraints in its fit, which LSCW does without, do not replace the repair.
+(\cref{tab:results}). CVI certifies as fitted on 76, 45 and 0\% of the
+synthetic, BTC and SPX fits, LSCW on 39, 73 and 0.3\%: the constraints in the
+fit of CVI do not replace the repair.
 % *_stage_accuracy.csv, stages fit and repair of smileforge and CVI+ops,
 % columns all, wing and certified; *_audit.csv, rows smileforge and CVI+ops,
 % column failed.
