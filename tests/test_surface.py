@@ -513,7 +513,7 @@ def test_the_bound_is_24(family):
 
 def test_wings_that_start_too_late():
   # Up to the ray where the bound of the steeper slice stops, both slices
-  # must meet the bound; from there on, both must be on straight wings. The
+  # must meet the bound; from there on, both must be on their wings. The
   # flat slice goes straight on the ray 32, later than that.
   family = Natural((-32, -16, -8, -4, -2, -1, 0, 1, 2, 4, 8, 16, 32))
   smile = shape(family, lambda z: 2 * np.sqrt(1 + z * z) - 1).round(3)
@@ -522,6 +522,13 @@ def test_wings_that_start_too_late():
   assert "on the put wing of slice 1 beyond k=-6.4" in str(e)
   # With a wing of its own that rises, the first slice is straight earlier.
   assert certify(family, [[0.1, *smile], [0.2, *smile]])
+  # One side is enough.
+  for side, name in ((-1, "put"), (1, "call")):
+    line = Polynomial([-0.05, 0.95 * side])
+    one = shape(family, lambda z, p=line: 1.05 * np.sqrt(1 + z * z) + p(z))
+    e = refused(family, [[0.1, *flat(family)], [0.2, *one.round(3)]])
+    assert (e.slice, e.k) == (1, side * 6.4)
+    assert f"on the {name} wing of slice 1" in str(e)
 
 
 @pytest.mark.parametrize("side", [-1, 1])
@@ -555,22 +562,15 @@ def test_the_bound_is_for_adjacent_slices():
     assert (e.slice, e.k) == (i, -6.4)
 
 
-def test_wings_at_the_limit_of_their_condition():
-  # The larger the level, the steeper the wing: s (4 - m^2) = 4.02, then 3.97.
+def test_wings_of_any_slope():
+  # Steep wings need no bound, up to the slope 2 that no smile can have.
   family = Natural((-2.0, -1.0, 0.0, 1.0, 2.0))
-  smile = [0.3, 0.3, 0.4, 0.8]
-  assert certify(family, [[2.181, *smile], [2.182, *smile]])
-  e = refused(family, [[2.182, *smile], [2.183, *smile]])
-  assert "on the call wing of slice 1" in str(e)
-
-
-def test_a_flat_wing_does_not_excuse_the_other():
-  family = Clamped((-2.0, -1.0, 0.0, 1.0, 2.0))
-  smile = [1.085, 1.085, 1.117, 1.282, 2.181, 2.859, 3.203]
-  rows = [[1.899, *smile], [1.9, *smile]]
-  assert [len(w) for w in wings(family, rows, 0)] == [1, 1]
-  e = refused(family, rows)
-  assert "on the call wing of slice 1" in str(e)
+  smile = [0.0, 0.2, 0.5, 0.5]
+  slope = family.at(np.array([2.0]))[1] @ np.array(smile)
+  level = 1.99 / slope.item()
+  rows = [[level - 0.01, *smile], [level, *smile]]
+  s = Surface((1, 2), rows, family)
+  assert least_density(s) > 0
 
 
 def test_a_bound_that_stops_before_the_money():
@@ -578,32 +578,30 @@ def test_a_bound_that_stops_before_the_money():
   # it gets there: the ray where the bound stops is on the wrong side.
   smile = [1.3125, 1.2292, 1.0958, 1.0125, 0.9979, 1.001, 1.0031]
   rows = [[4.88, *smile], [4.881, *smile]]
-  assert all(stop < 0 for _, stop, _, _ in wings(BELOW, rows))
+  assert all(stop < 0 for _, stop in wings(BELOW, rows))
   e = refused(BELOW, rows)
   assert "on the call wing of slice 1" in str(e)
 
 
-def test_wings_too_far_apart():
-  # Both wings are straight in time, but the condition for their averages
-  # fails: total variances of 0.09 and 18 at the money.
-  family = Natural((-1.0, -0.5, 0.0, 0.5, 1.0))
-  rows = [[0.3, 0.6, 0.0, 0.4, 1.2], [4.24, 0.24, 0.73, 0.16, 0.42]]
-  e = refused(family, rows)
-  assert (e.slice, e.k) == (1, 4.24)
-  (start, stop, _, _), (late, soon, _, _) = wings(family, rows)
-  assert min(stop, soon) > max(start, late)
-  assert certify(family, [rows[1], [4.3, *rows[1][1:]]])
-  # On the ray, V rises faster than beta where the line of the wing is below
-  # zero at the money. With beta alone, this pair would pass.
-  family = Natural((-5.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0))
-  rows = [
-    [0.59, -0.01, 0.02, 0.02, -0.01, 0.02, 0.04, 0.09, 0.4],
-    [3.25, 0.0, 0.04, 0.02, 0.1, 0.02, 0.29, 0.46, 0.51],
-  ]
-  refused(family, rows)
-  (start, stop, c, _), (late, soon, d, beta) = wings(family, rows)
-  assert soon > max(start, late)
-  assert (soon + min(c, d)) * (4 - beta**2) > 4
+def test_wings_far_apart():
+  # Beyond the bound, the averages of straight wings are free of arbitrage
+  # whatever their levels and slopes: here total variances of 0.09 and 18 at
+  # the money, then wings whose lines are below zero at the money.
+  for grid, rows in (
+    (
+      (-1.0, -0.5, 0.0, 0.5, 1.0),
+      [[0.3, 0.6, 0.0, 0.4, 1.2], [4.24, 0.24, 0.73, 0.16, 0.42]],
+    ),
+    (
+      (-5.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0),
+      [
+        [0.59, -0.01, 0.02, 0.02, -0.01, 0.02, 0.04, 0.09, 0.4],
+        [3.25, 0.0, 0.04, 0.02, 0.1, 0.02, 0.29, 0.46, 0.51],
+      ],
+    ),
+  ):
+    s = Surface((1, 2), rows, Natural(grid))
+    assert least_density(s) > 0
 
 
 def wings(family, rows, side=1):
@@ -621,7 +619,7 @@ BELOW = Clamped((-3.0, -2.0, -1.0, -0.5, -0.25))
 def test_wing_numbers_in_rationals(family):
   # From w = alpha + beta x beyond the end knot, with x = k for calls and
   # x = -k for puts: the square of the ray x/V, with its sign, there and
-  # where w - k w'/2 = 24, then 4 alpha/beta^2 and beta.
+  # where w - k w'/2 = 24.
   g, ticks, div, coefficients = family.exact()
   middle = Polynomial([-(family.knots[0] + family.knots[-1]) / 2, 1])
   rows = [
@@ -645,7 +643,6 @@ def test_wing_numbers_in_rationals(family):
       stop = (48 - 2 * alpha) / beta
       assert alpha + beta * stop / 2 == 24
       want = [edge * abs(edge) / w, stop**2 / (alpha + beta * stop)]
-      want += [4 * alpha / beta**2, beta]
       assert wings(family, [row], side) == [want]
 
 

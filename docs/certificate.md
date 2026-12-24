@@ -65,7 +65,7 @@ Obligations 1 to 4 are the conditions above on the slices. Obligation 5 is for t
 | 2 | Density on each cell | $Q=16f^2g\ge0$ with $z=k/a$; $Q=4(2f-zf')^2-(4f+a^2f^2)f'^2+8f^2f''$ is a polynomial of degree 10 in the cell coordinate, with the cell's own $f''$ at its two knots | Nonnegative Bernstein form, depth 9 | `Violation` with witness $k$, or `Inconclusive` |
 | 3 | Both affine wings | Outward slope $m\ge0$ (otherwise $w$ reaches 0); Lee bound $a\,m<2$, i.e. $\lvert dw/dk\rvert<2$; along the wing $f=v+y$ with $y\ge0$, and $Q$ is exactly the quadratic $Q_2y^2+Q_1y+Q_0$ | Exact sign test of the quadratic ($Q_2>0$ and $Q_0\ge0$, then $Q_1\ge0$ or $Q_1^2\le4Q_2Q_0$). No bisection | Always `Violation` |
 | 4 | Calendar at fixed $k$ between adjacent expiries | $w_{i+1}(k)-w_i(k)\ge0$ for all $k$ | The difference is a cubic on each cell of the merged partition $\{a_iz_j\}\cup\{a_{i+1}z_j\}$, affine continuations included. Nonnegative Bernstein form, depth 9. Beyond the merged partition, both slices are affine. Gap $\ge0$ at the last breakpoint and ordered outward slopes then give gap $\ge0$ to infinity | `Violation` (negative end ordinate or reversed tail slopes, witness $k=\pm\infty$) or `Inconclusive` |
-| 5 | Averages along rays between adjacent expiries, on each side of the money | Some ray $k/\sqrt w=\pm Y$ splits the side in two. Before it, both slices have $w-\tfrac12kw'\le24$. From it on, both are on their wings, and the wings meet the condition below | On each cell, $24-a^2(f-\tfrac12zf')$ is a cubic: nonnegative Bernstein form, depth 9. On the wings, a comparison of rationals | Always `Inconclusive`: the slices are free of arbitrage, the smiles between them are not proven to be |
+| 5 | Averages along rays between adjacent expiries, on each side of the money | Some ray $k/\sqrt w=\pm Y$ splits the side in two. Before it, both slices have $w-\tfrac12kw'\le24$. From it on, both are on their wings | On each cell, $24-a^2(f-\tfrac12zf')$ is a cubic: nonnegative Bernstein form, depth 9. On the wings, a comparison of rationals | Always `Inconclusive`: the slices are free of arbitrage, the smiles between them are not proven to be |
 
 Obligation 3 covers the conditions as $k\to\pm\infty$:
 - In the right wing, a slope below 2 gives $d_1\to-\infty$, so calls vanish.
@@ -100,23 +100,19 @@ $$g=\frac{v^2\,\Psi}{P^3},\qquad \Psi(v,p,q)=P\Bigl(1-\frac{p^2}4\Bigr)-\frac{2p
 
 On a fixed ray, $\Psi$ is linear in $q$. Its Hessian in $(v,p)$ has the determinant $\frac{p^2}4\bigl(\frac{24P}{v^3}-1\bigr)$ and, where this is nonnegative, a negative trace. So $\Psi$ is concave on the set $v^3\le24P$, which is convex. The average of two smiles in this set has $\Psi\ge(1-u)\Psi_{i-1}+u\Psi_i\ge0$. In terms of the slice, $v^3/P=w-\tfrac12kw'$: this is the bound of obligation 5. At a knot, all this holds with the $q$ of either side.
 
-**Wings.** The bound fails far out on any wing that rises, where $w=\alpha+\beta\lvert k\rvert$ and $w-\tfrac12kw'=\alpha+\tfrac12\beta\lvert k\rvert$. There another argument replaces it. On such a wing
+**Wings.** The bound fails far out on any wing that rises, where $w=\alpha+\beta\lvert k\rvert$ and $w-\tfrac12kw'=\alpha+\tfrac12\beta\lvert k\rvert$. Where both slices are on their wings, no bound is needed. Let $y>0$. On a wing
 
-$$\Psi=P\Bigl(1-\frac{p^2}4-\frac{p^2}{v^2}\Bigr),\qquad\frac{v^2}{p^2}=y^2+\frac{4\alpha}{\beta^2},$$
+$$\Psi=P\Bigl(1-\frac{p^2}4-\frac{p^2}{v^2}\Bigr),\qquad q=\frac{p^2}v-\frac{y\,p^3}{v^2},\qquad p\ge0,$$
 
-so $q-2p^2/v=-P\,p^2/v^2$. The function $p^2/v$ is convex and $P$ is linear in $(v,p)$. So if $p_i^2/v_i^2\le\rho^2$ on both slices, their average has $\Psi\ge P\,(1-p^2/4-\rho^2)$. With $\lvert p_i\rvert\le\mu$ and the formula for $v^2/p^2$, a sufficient condition on all rays $\lvert y\rvert\ge Y$ is
+so obligation 3 says that $p_i^2/v_i^2\le1-p_i^2/4$ on both slices. For the average, with $\langle\cdot\rangle$ for the average of the two slices,
 
-$$\Bigl(Y^2+\min_i\frac{4\alpha_i}{\beta_i^2}\Bigr)\Bigl(1-\frac{\mu^2}4\Bigr)\ge1.$$
+$$\Psi=\Bigl[v\Bigl(1-\frac{p^2}4\Bigr)-\frac{2p^2}v+\Bigl\langle\frac{p_i^2}{v_i}\Bigr\rangle\Bigr]+y\Bigl[p\Bigl(1-\frac{p^2}4\Bigr)-\Bigl\langle\frac{p_i^3}{v_i^2}\Bigr\rangle\Bigr].$$
 
-A flat wing ($\beta=0$) has $p=q=0$ and meets both this condition and the bound of its end knot.
+In the second bracket, $p_i^3/v_i^2\le p_i-p_i^3/4$, and $p-p^3/4$ is concave for $p\ge0$: the bracket is nonnegative. In the first, $p^2/v$ is convex, so the bracket is at least $v(1-p^2/4)-p^2/v$. This is nonnegative if and only if $v\ge p\,(1-p^2/4)^{-1/2}$. Both slices satisfy this, and the right side is convex in $p$, so the average does too.
 
-**What is checked.** On each cell of each slice, the bound $w-\tfrac12kw'\le24$. A wing that rises meets the bound up to $\lvert k\rvert=(48-2\alpha)/\beta$; on each side of the money, for two adjacent slices, $Y$ is the smaller $\lvert y\rvert$ of these points. If both wings of a side are flat, the bound holds on the whole side. Otherwise the certificate requires that both end knots of the side lie on rays $\lvert y\rvert\le Y$, and the condition above with
+**What is checked.** On each cell of each slice, the bound $w-\tfrac12kw'\le24$. A wing that rises meets the bound up to $\lvert k\rvert=(48-2\alpha)/\beta$, and a flat wing meets it everywhere if its end knot does. On each side of the money, for two adjacent slices, $Y$ is the smaller $\lvert y\rvert$ of the points where the bound stops, and both end knots of the side must lie on rays $\lvert y\rvert\le Y$. The certificate compares the squares of these numbers, which are rational.
 
-$$\mu=\max_i\,\beta_i\max\Bigl(1,\frac{3+r_i}4\Bigr),\qquad r_i=\frac{Y^2}{Y^2+4\alpha_i/\beta_i^2}.$$
-
-This $\mu$ is valid, since $\lvert p_i\rvert=\tfrac12\beta_i\bigl(1+\sqrt{y^2/(y^2+4\alpha_i/\beta_i^2)}\bigr)$ and $\sqrt r\le(1+r)/2$. All these numbers are rational: no square root enters the comparison. The certificate first tries it once for all slices together, with the smallest $Y$; that proves every pair, and is enough on market data. Where it fails, the pairs are tried one by one.
-
-**Is it needed?** Obligations 1 to 4 alone do not suffice. `tests/test_surface.py` has two slices that pass them, with ATM total standard deviations 4.95 and 8, whose average has a negative density at the money, in rational arithmetic (`test_the_bound_is_needed`). Nor would a number larger than 24 do: two smiles with zero density at the money, just beyond 24 there, can have an average with a negative density (`test_no_larger_bound_would_do`). The bound matters only at such total variances: a flat smile meets it up to $\sqrt w=\sqrt{24}\approx4.9$, an implied volatility of 490% over one year. A wing whose slope is close to 2 can also leave obligation 5 unproven.
+**Is it needed?** Obligations 1 to 4 alone do not suffice. `tests/test_surface.py` has two slices that pass them, with ATM total standard deviations 4.95 and 8, whose average has a negative density at the money, in rational arithmetic (`test_the_bound_is_needed`). Nor would a number larger than 24 do: two smiles with zero density at the money, just beyond 24 there, can have an average with a negative density (`test_no_larger_bound_would_do`). The bound matters only at such total variances: a flat smile meets it up to $\sqrt w=\sqrt{24}\approx4.9$, an implied volatility of 490% over one year.
 
 ## Before the first expiry (no extra obligation)
 
@@ -139,7 +135,7 @@ The smile keeps its shape in $k/\sqrt\theta$, and ATM total variance is linear i
 
 Both exceptions subclass `Rejected`, and `Surface` refuses both. The certificate is sound but not complete: a rejection is not a proof of arbitrage. Invalid input, a family that fails its check included, raises plain `Rejected`.
 
-Obligations 1–3 and the cells of obligation 5 are proven per slice and obligation 4 per adjacent pair, each with that slice's or pair's own common denominators; the wings of obligation 5 are compared once per surface, or per pair where that fails. Each proof is a function of the family's exact coefficients and of the exact rationals that the stored floats denote, so proofs are cached on those coefficients, not on the family object, and those floats: a slice or pair already proven is not proven again. Only proofs are cached; a failure raises every time, with the position of its slice in the current call.
+Obligations 1–3 and the cells of obligation 5 are proven per slice and obligation 4 per adjacent pair, each with that slice's or pair's own common denominators; the wings of obligation 5 are compared per pair. Each proof is a function of the family's exact coefficients and of the exact rationals that the stored floats denote, so proofs are cached on those coefficients, not on the family object, and those floats: a slice or pair already proven is not proven again. Only proofs are cached; a failure raises every time, with the position of its slice in the current call.
 
 The numerical proposal in `repair.py` aims at obligations 1 to 4 only. It uses linearized cuts and a more conservative wing condition ($Q_1\ge0$, the slope of the wing quadratic at the end knot), with a cut $Q_0\ge0$ of its own at an end knot where some basis function has a nonzero second derivative, so never for `Natural`. It runs only on slices that the certificate rejects, and never decides acceptance.
 

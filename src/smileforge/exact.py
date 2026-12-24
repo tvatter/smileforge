@@ -489,10 +489,9 @@ def _pair(spline, before, after):
 def _bounded(spline, row):
   """Obligation 5 on the cells of a row already proven by _slice:
   w - k w'/2 <= 24. Returns what _between needs of the put and the call
-  wing, on which w = alpha + beta |k| (beta >= 0): the square of the ray
-  |k|/V where it starts, with the sign of the ray, and unless beta = 0 the
-  square, with its sign, of the ray where the bound stops, 4 alpha/beta^2
-  and beta."""
+  wing, on which w = alpha + beta |k| (beta >= 0): the squares, with their
+  signs, of the ray |k|/V where it starts and, unless beta = 0, of the ray
+  where the bound stops."""
   g, ticks = spline.g, spline.ticks
   a, ad, den, pieces, _ = _slice(spline, row)
   for j, p in enumerate(pieces):
@@ -519,58 +518,32 @@ def _bounded(spline, row):
       # starts on the other side of the money, where |k| counts as negative.
       A, B, slope = a * a * (v * h - dp * tick), ad * ad * den * h, g * dp
       n = 48 * B - 2 * A
-      wing += [
-        F(h * den * n * abs(n), (48 * B - A) * (a * slope) ** 2),
-        F(4 * den * h * (v * h - dp * tick), slope * slope),
-        F(a * slope, ad * h * den),
-      ]
+      wing.append(F(h * den * n * abs(n), (48 * B - A) * (a * slope) ** 2))
     wings.append(wing)
   return wings
 
 
 def _between(spline, rows):
   """Obligation 5 for rows already proven by _slice: on every ray, two
-  adjacent slices either both meet the bound of _bounded or are both on wings
-  straight and far enough for the averages of volatility along rays
+  adjacent slices either both meet the bound of _bounded or are both on their
+  wings, where the averages of volatility along rays need no bound
   (docs/certificate.md)."""
   slices = [_located(i, _bounded, spline, r) for i, r in enumerate(rows)]
   for side, wings in zip(("put", "call"), zip(*slices)):
-    if _late(wings) is None:
-      continue  # for all slices at once, so for every two of them
     for i, pair in enumerate(pairwise(wings)):
-      late = _late(pair)
-      if late is not None:
+      stops = [(wing[1], j) for j, wing in enumerate(pair) if len(wing) > 1]
+      # A wing that starts before the money needs the bound up to there.
+      if stops and min(stops)[0] < max(0, *(wing[0] for wing in pair)):
+        j = i + min(stops)[1]
         edge = spline.ticks[-1 if side == "call" else 0]
-        k = _strike(F(rows[i + late][0]) * F(edge, spline.g))
+        k = _strike(F(rows[j][0]) * F(edge, spline.g))
         raise Inconclusive(
           "Bound for the smiles between expiries unresolved on the"
-          f" {side} wing of slice {i + late} beyond k={k:.6g}",
+          f" {side} wing of slice {j} beyond k={k:.6g}",
           "interpolation",
-          i + late,
+          j,
           k,
         )
-
-
-def _late(wings):
-  """The index of the wing where the bound stops first, if the averages of
-  these wings of _bounded are not proven free of arbitrage from there on."""
-  sloped = [w[1:] for w in wings if len(w) > 1]
-  if not sloped:
-    return None  # flat wings: the bound of their end knots holds on them
-  # Up to the ray of square y all slices meet the bound; from there on all
-  # are straight. On a wing with c = 4 alpha/beta^2 and at rays of square y
-  # or more, (V'/V)^2 <= 1/(y + c), where V' = dV/d(ray) <= beta or, if
-  # c < 0, beta (1 + sqrt(r))/2 with r = y/(y + c), and sqrt(r) is at most
-  # (1 + r)/2. The averages are free of arbitrage if the largest of these
-  # bounds over the slices have (V'/V)^2 <= 1 - V'^2/4. All of this is
-  # weaker for fewer slices.
-  y = min(stop for stop, _, _ in sloped)
-  s = y + min(c for _, c, _ in sloped)
-  if 0 < y >= max(w[0] for w in wings) and s > 0:
-    m = max(b * max(1, (3 + y / (y + c)) / 4) for _, c, b in sloped)
-    if s * (4 - m * m) >= 4:
-      return None
-  return next(i for i, w in enumerate(wings) if y in w[1:2])
 
 
 def clear_cache():

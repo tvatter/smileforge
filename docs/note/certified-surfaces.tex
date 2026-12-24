@@ -130,9 +130,9 @@ Between two expiries, we average the total volatility $V=\sqrt w$ of the
 slices along rays from the origin of the $(k,V)$ plane: at equal $k/V$, not
 at equal strike. If the two slices are free of arbitrage and meet one more
 bound, so are their averages, at every strike and time (\cref{thm:rays}).
-The bound is a cubic inequality on each cell and a comparison of two numbers
-for the wings, and it allows any ATM volatility with $\sigma\sqrt T\le4.9$.
-So finitely many tests at the expiries guarantee the surface at every date.
+The bound is a cubic inequality on each cell, and one comparison of numbers
+says that it holds up to the straight wings, which need none. It allows any ATM
+volatility with $\sigma\sqrt T\le4.9$. So finitely many tests at the expiries guarantee the surface at every date.
 
 Two operations build on these facts and take the slices as they are fitted,
 by any method. \emph{Repair} enforces sufficient forms of the conditions on
@@ -569,13 +569,7 @@ is a $Y>0$ such that
   \item[\cond{cond:near}] on the rays $\lvert y\rvert\le Y$, both slices have
     $w-\frac12kw'\le24$;
   \item[\cond{cond:far}] on the rays $\lvert y\rvert\ge Y$, both are on their
-    wings, $w_i=\alpha_i+s_i\lvert k\rvert$, and
-    \[
-      \Bigl(1-\frac{\mu^2}4\Bigr)\min_iD_i^2\ge1,\qquad
-      D_i^2:=Y^2+\frac{4\alpha_i}{s_i^2},
-    \]
-    $\mu:=\max_i\frac12s_i\,(1+\max(1,Y/D_i))$, over the $i$ with $s_i>0$ (if
-    there is none, this holds).
+    wings.
 \end{itemize}
 Then, for $0\le u\le1$, $v_u:=(1-u)\,v_0+u\,v_1$ is a slice $w_u>0$ that
 satisfies \cref{cond:density,cond:limits}, and $w_u(k)$ is nondecreasing in
@@ -604,17 +598,25 @@ its second derivative in the direction $(\xi,\eta)$ of $(v,p)$ is
 \]
 So $\Psi$ at $v_u$ is at least $(1-u)\Psi_0+u\Psi_1\ge0$.
 
-\emph{Rays of \cref{cond:far}.} If $s_i=0$, $p_i=q_i=0$. If $s_i>0$, solving
-$v_i^2=\alpha_i+s_i\lvert y\rvert v_i$ gives
+\emph{Rays of \cref{cond:far}.} By symmetry, let $y>0$. Solving
+$v_i^2=\alpha_i+s_iyv_i$, with the outward slope $s_i\ge0$, gives $p_i\ge0$ and
 \[
-  \frac{v_i^2}{p_i^2}=y^2+\frac{4\alpha_i}{s_i^2},\qquad
-  \frac{2p_i^2}{v_i}-q_i=\frac{J_ip_i^2}{v_i^2}
+  q_i=\frac{p_i^2}{v_i}-\frac{y\,p_i^3}{v_i^2},\qquad
+  \Psi_i=J_i\Bigl(1-\frac{p_i^2}4-\frac{p_i^2}{v_i^2}\Bigr)\ge0.
 \]
-and $\lvert p_i\rvert=\frac12s_i\,(1+\lvert yp_i/v_i\rvert)$. So
-$p_i^2/v_i^2\le\rho^2:=1/\min_iD_i^2$ and $\lvert p_i\rvert\le\mu$. As $p^2/v$
-is convex in $(v,p)$ for $v>0$,
-$2p^2/v-q$ at $v_u$ is at most the average of its values at $v_0$ and $v_1$,
-hence at most $\rho^2J$, and $\Psi\ge J(1-\mu^2/4-\rho^2)\ge0$.
+Write $\langle\cdot\rangle$ for the average of the two slices with the weights
+$1-u$ and $u$, and $v$, $p$ for $v_u$ and its derivative. Then
+\[
+  \Psi=\Bigl[v\Bigl(1-\frac{p^2}4\Bigr)-\frac{2p^2}v
+  +\Bigl\langle\frac{p_i^2}{v_i}\Bigr\rangle\Bigr]
+  +y\Bigl[p\Bigl(1-\frac{p^2}4\Bigr)
+  -\Bigl\langle\frac{p_i^3}{v_i^2}\Bigr\rangle\Bigr].
+\]
+As $p_i^2/v_i^2\le1-\frac14p_i^2$ and $p-\frac14p^3$ is concave for $p\ge0$, the
+second bracket is nonnegative. As $p^2/v$ is convex in $(v,p)$ for $v>0$, the
+first is at least $v(1-\frac14p^2)-p^2/v$, which is nonnegative if and only if
+$v\ge X(p):=p\,(1-\frac14p^2)^{-1/2}$. The function $X$ is convex on $[0,2)$ and
+$v_i\ge X(p_i)$, so $v\ge\langle X(p_i)\rangle\ge X(p)$.
 
 \emph{Limits and order.} On the ray $y$, $-d_1=y-v/2$ and $-d_2=y+v/2$. Both
 are averages for $v_u$, so \cref{cond:limits} persists. By \cref{lem:rays},
@@ -622,24 +624,22 @@ $v_0\le v_1$ on every ray, so $v_u$ is nondecreasing in $u$ on every ray, and
 $w_u$ is so at every strike.
 \end{proof}
 
-% Largest w - k w'/2 between the end knots and steepest wing over the 294
-% certified surfaces of both fits to the 147 development snapshots: 2.44 and
-% 0.879 (~/rx-results/sf-rays/checks/extremes.txt). The pair of slices:
+% Largest w - k w'/2 between the end knots over the 294 certified surfaces of
+% both fits to the 147 development snapshots: 2.44
+% (~/rx-results/sf-rays/checks/extremes.txt). The pair of slices:
 % tests/test_surface.py, test_the_bound_is_needed.
-\paragraph{What the bounds exclude} The theorem uses only the smoothness of
-the slices and their straight wings; its two bounds are sufficient. At the
-money, \cref{cond:near} is $\sigma\sqrt T\le\sqrt{24}\approx4.9$, an implied
-volatility of 490\% at one year. On a rising wing, it holds up to
-$\lvert k\rvert=(48-2\alpha)/s$, and \cref{cond:far} must hold from there on:
-for a common slope $s$ and $\alpha=0$, it does up to
-$s=\sqrt{48/13}\approx1.92$, while $s<2$ in the absence of arbitrage. So the
-certificate of \cref{sec:repair} can refuse slices with a total volatility
-above about $4.9$ or a wing steeper than about $1.92$, although they are free
-of arbitrage. Listed options stay far from both: over all fits to our
-development data (\cref{sec:evidence}), $w-\frac12kw'$ is at most $2.5$ between
-the end knots, and no wing is steeper than $0.88$. Some bound is needed, as two
-slices with ATM total volatilities of $4.95$ and $8$ can satisfy all other
-conditions and have an average with a negative density.
+\paragraph{What the bound excludes} The theorem uses only the smoothness of
+the slices and their straight wings, and \cref{cond:near} is sufficient. At the
+money, it is $\sigma\sqrt T\le\sqrt{24}\approx4.9$, an implied volatility of
+490\% at one year. On a rising wing, it holds up to
+$\lvert k\rvert=(48-2\alpha)/s$, where the other slice must have reached its
+wing. So the certificate of \cref{sec:repair} can refuse slices with a total
+volatility above about $4.9$, although they are free of arbitrage. Listed
+options stay far from the bound: over all fits to our development data
+(\cref{sec:evidence}), $w-\frac12kw'$ is at most $2.5$ between the end knots.
+Some bound is needed, as two slices with ATM total volatilities of $4.95$ and
+$8$ can satisfy all other conditions and have an average with a negative
+density.
 \citet{vatter2026averaging} shows that no constant above $24$ would do, and
 treats smiles that are not splines and other coordinates. Averages at equal
 delta have no such guarantee, nor do those at equal strike: total variance
@@ -723,10 +723,9 @@ in floating point:
 The repair stops when no row is below the entry threshold, or after ten
 steps. It carries no convergence or optimality claim: its output goes to the
 certificate. Slices that certify are not repaired, as the margin would move
-some of them. The bounds \cref{cond:near,cond:far} are not among the rows, as
-no fit comes near them. The repair acts on the fitted parameters, not on the
-quotes,
-unlike the repair of arbitrage in traded prices of \citet*{cohen2020detecting}.
+some of them. The bound \cref{cond:near} is not among the rows, as no fit comes
+near it. The repair acts on the fitted parameters, not on the quotes, unlike
+the repair of arbitrage in traded prices of \citet*{cohen2020detecting}.
 
 \paragraph{Certify} The certificate proves the conditions of
 \cref{prop:surface} for the spline that the stored numbers define, not for
@@ -750,11 +749,9 @@ complete: a rejection is not a proof of arbitrage. It runs the tests of
     tested whether or not the end cell implies it.
   \item \emph{Averages.} On a cell, \cref{cond:near} is a cubic inequality,
     $a^2(f-\frac12zf')\le24$; on a rising wing, it holds up to
-    $\lvert k\rvert=(48-2\alpha)/s$. On each side of the money, $Y$ is the
-    smallest ray where this ends for one of the $N$ slices. All wings must
-    start before it, and \cref{cond:far} must hold there for all slices
-    together. In $\mu$, $Y/D_i$ is replaced by $\frac12(1+Y^2/D_i^2)$, which
-    is not smaller, so that all numbers compared are rational.
+    $\lvert k\rvert=(48-2\alpha)/s$. For two consecutive slices and on each side
+    of the money, both wings must start before the first of the two rays where
+    this ends. The squares of these rays are rational.
   \item \emph{Outcomes.} A test ends in a \emph{proof}; a
     \emph{violation}; or, after nine levels of subdivision, an
     \emph{inconclusive} test, as at a tangency, where the density touches
@@ -763,7 +760,7 @@ complete: a rejection is not a proof of arbitrage. It runs the tests of
     the test of $f>0$; wing slopes out of order are reported at
     $k=\pm\infty$. A failing wing is reported at its end knot: the
     conditions fail at or beyond it, so that strike need not be a witness.
-    Where \cref{cond:near} or \cref{cond:far} fails, the test is inconclusive:
+    Where the bounds for the averages fail, the test is inconclusive:
     the slices are free of arbitrage, but their averages may not be.
     Both violations and inconclusive tests are rejections, and there is no
     fallback to an uncertified or stale surface.
@@ -792,7 +789,7 @@ Obligation & Polynomial & Test \\
 4. Calendar, cells & $\Delta$, cubic & $\boldsymbol b_3(\Delta)\ge0$ \\
 \phantom{4. }Calendar, wings & slopes & \cref{eq:order} \\
 5. Averages, cells & $R$, cubic & $\boldsymbol b_3(R)\ge0$ \\
-\phantom{5. }Averages, wings & slopes, intercepts & \cref{cond:far} \\
+\phantom{5. }Averages, wings & end knots & \cref{cond:far} \\
 \bottomrule
 \end{tabular}
 \caption{The proof obligations of a spline surface, whatever its family:
