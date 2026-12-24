@@ -59,16 +59,11 @@ prove(
   "spline: V^2 - k V V'", a**2 * f - a * z * slope / 2, a**2 * (f - z * fz / 2)
 )
 
-# Wings, V^2 = al + be k, from the point where (near) stops.
-al, be, r = var("al be r")
+# Wings, V^2 = al + be k, at the point where (near) stops.
+al, be = var("al be")
 k = (48 - 2 * al) / be
 prove("wing: (near) stops", al + be * k - k * be / 2, 24)
 prove("wing: its ray", k**2 / (al + be * k), k**2 / (48 - al))
-prove(
-  "wing: for r < 1 the slope be (1 + r) / (2 r) is below be / r^2",
-  be / r**2 - be * (1 + r) / (2 * r),
-  be * (1 - r) * (2 + r) / (2 * r**2),
-)
 
 mp.dps = 40
 

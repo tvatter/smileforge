@@ -5,19 +5,18 @@
 """Averages at fixed strike: the exact criterion, one event, impossibility.
 
 Run with `uv run docs/paper/checks/strike.py`. The first part proves the
-identities by exact algebra. The second checks with 30 digits the two
-monotone functions behind the proposition on one event, and its conclusion
-on random events. The third builds two ordered smiles from three points, as
-in the proof of the impossibility theorem, and finds butterflies of negative
-value in the averages of V, V^2 and log V at fixed strike.
+identities by exact algebra. The second checks with 60 digits, on random
+events, the bounds behind the proposition on one event and its conclusion.
+The third builds two ordered smiles from three points, as in the proof of the
+impossibility theorem, and finds butterflies of negative value in the averages
+of V, V^2 and log V at fixed strike.
 """
 
 import random
 from fractions import Fraction as Q
-from itertools import pairwise
 
 from algebra import R, prove, var
-from mpmath import e, exp, log, mp, mpf, ncdf, nstr, sqrt
+from mpmath import e, exp, log, mp, mpf, ncdf, npdf, nstr, sqrt
 
 k, w0, r, p0, p1, g0, g1, u = var("k w0 r p0 p1 g0 g1 u")
 
@@ -54,20 +53,50 @@ prove(
   (1 - la) * g0 + la * g1 / r - la * (1 - la) * beta,
 )
 
-# One event after a flat smile: w0 is constant near the strike, u = s^2.
-s, h = var("s h")
-flat = (1 - s**2 + s**2 * r * h) / (1 - s**2 + s**2 * r)
+# One event after a flat smile v0. The smile V has the slope P at the strike
+# and h1 = 1 - k P / V, and its density function is g1.
+v0, V, P = var("v0 V P")
+ratio, hV = V / v0, 1 - k * P / V
+
+
+def durrleman(v, slope, curve):
+  return (1 - k * slope / v) ** 2 - v**2 * slope**2 / 4 + v * curve
+
+
+curve = (g1 - hV**2 + V**2 * P**2 / 4) / V  # the second derivative of V
+v = (1 - u) * v0 + u * V
+t = u * v / V
+h = (1 - u + u * ratio * hV) / (1 - u + u * ratio)
+prove("one event, averages of V: the value of h", h, 1 - k * u * P / v)
 prove(
-  "one event: h - s h1 has the sign of 1 - s (h1 - 1) + s^2 h1 (r - 1)",
-  flat - s * h,
-  (1 - s) * (1 - s * (h - 1) + s**2 * h * (r - 1)) / (1 - s**2 + s**2 * r),
+  "one event, averages of V: the value of g",
+  durrleman(v, u * P, u * curve),
+  t * g1 + h**2 - t * hV**2 + u * v * P**2 / 4 * (V - u * v),
 )
+mix = (1 - u) * v0**2 + u * V**2
+wk, wkk = 2 * u * V * P, 2 * u * (P**2 + V * curve)
+dens = (1 - k * wk / (2 * mix)) ** 2 + wkk / 2
+dens -= wk**2 / 4 * (1 / mix + R.of(1) / 4)
+h = (1 - u + u * ratio**2 * hV) / (1 - u + u * ratio**2)
+prove("one event, averages of V^2: the value of h", h, 1 - k * wk / (2 * mix))
 prove(
-  "one event: the other terms are nonnegative",
-  (g - u * g1).at(p0=0, g0=1)
-  - (((1 - u) * w0 + u * w1 * shape(w1, p1)) / w) ** 2
-  + u * shape(w1, p1) ** 2,
-  u * (1 - u) * p1**2 / 4 * (w0 / (w1 * w) + R.of(1) / 4),
+  "one event, averages of V^2: the value of g",
+  dens,
+  u * g1
+  + h**2
+  - u * hV**2
+  + u * (1 - u) * V**2 * P**2 * (v0**2 / (V**2 * mix) + R.of(1) / 4),
+)
+# The same price at another volatility s: m = N(-x) / phi(x) at x = -d2, and
+# the log strike moves at the rate 1 / m. In units of e^ka phi(x), A = e^ka
+# N(-x) is m and moves at the rate 1 - x'.
+ka, s, m = var("ka s m")
+x = ka / s + s / 2
+move = 1 / (m * s) - ka / s**2 + R.of(1) / 2
+prove(
+  "one event: s A moves at the rate (m^2 + x m - 1) / m",
+  m + s * (1 - move),
+  (m**2 + x * m - 1) / m,
 )
 
 
@@ -99,29 +128,7 @@ for case, wanted in (
     raise SystemExit("FAILED: the two conditions do not compare as claimed")
 print("criterion: neither Le Floc'h's Corollary 2 nor ours contains the other")
 
-mp.dps = 30
-
-
-def mills(x):
-  return ncdf(-x) * sqrt(2 * mp.pi) * exp(x * x / 2)
-
-
-def ratio(k, s):
-  """Call price divided by vega, at total volatility s."""
-  return mills(k / s - s / 2) - mills(k / s + s / 2)
-
-
-ks = [mpf(i) / 20 for i in range(1, 121)]
-for s2 in range(1, 13):
-  s = sqrt(mpf(s2))
-  f = [m * m * ratio(m, s) for m in ks]
-  if any(b < a for a, b in pairwise(f)):
-    raise SystemExit("FAILED: k^2 D is not monotone")
-for m in ks[::4]:
-  f = [(mpf(i) / 40) ** 3 / ratio(m, mpf(i) / 40) for i in range(4, 98)]
-  if any(b < a for a, b in pairwise(f)):
-    raise SystemExit("FAILED: s^3 / D is not monotone")
-print("one event: k^2 D and s^3 / D increase, on a grid with s^2 <= 12 and 6")
+mp.dps = 60
 
 
 def black(k, V):
@@ -129,38 +136,58 @@ def black(k, V):
 
 
 def implied(k, price):
-  low, high = mpf("1e-4"), mpf(12)
-  for _ in range(105):
+  low, high = mpf("1e-4"), mpf(40)
+  for _ in range(200):
     mid = (low + high) / 2
     low, high = (mid, high) if black(k, mid) < price else (low, mid)
   return (low + high) / 2
 
 
 rng = random.Random(9)
-largest, count = mpf(0), 0
+exercise, slopes, density, wide, count = [mpf(0)] * 2 + [mpf(9), 0, 0]
 while count < 400:
-  vol = mpf(rng.randint(2, 60)) / 100
-  prob = mpf(rng.randint(2, 98)) / 100
+  vol = mpf(rng.randint(2, 300)) / 100
+  prob = mpf(rng.randint(1, 99)) / 100
   gap = vol * rng.randint(1, 80) / 10
   top = -log(prob + (1 - prob) * exp(-gap))
   law = [(prob, top), (1 - prob, top - gap)]
   m = rng.uniform(-3, 3) * vol + rng.choice([top, top - gap])
   price = sum(q * exp(j) * black(m - j, vol) for q, j in law)
-  if min(price, price - 1 + e**m) < mpf("1e-18") or abs(m) < 1e-3:
+  if min(price, price - 1 + e**m, 1 - price) < mpf("1e-30") or abs(m) < 1e-3:
     continue
-  V = implied(m, price)
+  size = implied(m, price)
   tail = sum(q * ncdf(-(m - j) / vol - vol / 2) for q, j in law)
-  d2 = -m / V - V / 2
-  slope = (ncdf(d2) - tail) * sqrt(2 * mp.pi) * exp(d2 * d2 / 2)
-  if V * V > 6:
-    continue
-  largest = max(largest, (1 - m * slope / V) / (V / vol) ** 2)
+  mass = sum(q * npdf((m - j) / vol + vol / 2) for q, j in law) / vol
+  d2 = -m / size - size / 2
+  P1 = (ncdf(d2) - tail) / npdf(d2)
+  h1 = 1 - m * P1 / size
+  dens = size * mass / npdf(d2)
+  bend = (dens - h1**2 + (size * P1 / 2) ** 2) / size
+  if m > 0:
+    exercise = max(exercise, tail / ncdf(d2) * vol / size)
+  slopes = max(slopes, h1 * vol / size)
+  for i in range(1, 20):
+    c = mpf(i) / 20
+    # The average of V, then that of V^2, each with two derivatives.
+    a = (1 - c) * vol + c * size
+    b = sqrt((1 - c) * vol**2 + c * size**2)
+    b1 = c * size * P1 / b
+    b2 = (c * (P1**2 + size * bend) - b1**2) / b
+    for z, z1, z2 in ((a, c * P1, c * bend), (b, b1, b2)):
+      density = min(
+        density, (1 - m * z1 / z) ** 2 - (z * z1 / 2) ** 2 + z * z2
+      )
+  wide += size > sqrt(mpf(6))
   count += 1
-if largest > 1:
-  raise SystemExit("FAILED: h1 > w1 / w0 after one event")
+if max(exercise, slopes) > 1 or density < 0:
+  raise SystemExit("FAILED: one event")
 print(
-  f"one event: h1 / (w1 / w0) is at most {nstr(largest, 4)} in {count} cases"
+  f"one event, {count} cases, {wide} with V^2 > 6: P(S > K) V0 / (V N(d2)) is"
+  f" at most {nstr(exercise, 4)},\n  h1 V0 / V at most {nstr(slopes, 4)}, and"
+  f" the least g of an average is {nstr(density, 3)}"
 )
+
+mp.dps = 30
 
 # Impossibility: the lines from the prices x < y at the strike 1.2 to the
 # price z at the strike 3 are the calls of two ordered smiles in between.

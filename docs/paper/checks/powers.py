@@ -87,6 +87,24 @@ prove(
   last(v**2, -2 * y * v**2 * t),
 )
 
+# In strikes, with D = -k (V^2)' = 2 w (h - 1). The larger root of the bound in
+# D is 48 - 4 w + 4 r with r^2 = w^2 - 12 w + 144.
+D, r = var("D r")
+level = (h**2 * bound).at(c=2, v=0)  # the part without the volatility
+hD = 1 + D / (2 * w)
+prove("power 2: the part without the volatility", level, 48 * h)
+prove(
+  "power 2: the bound for -k (V^2)' at the total variance w",
+  48 * hD - w * (hD - 1) * (hD + 3),
+  (192 * w - 8 * (w - 12) * D - D**2) / (4 * w),
+)
+root = 48 - 4 * w + 4 * r
+prove(
+  "power 2: its root",
+  192 * w - 8 * (w - 12) * root - root**2,
+  16 * (w**2 - 12 * w + 144 - r**2),
+)
+
 # The logarithm: X = log v, X' = t, and dv/dX = v.
 E = (1 + y * t) * (1 - v**2 * t**2 / 4) - t**2
 Ex, Et = E.along(v=v), E.diff("t")

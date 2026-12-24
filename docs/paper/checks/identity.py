@@ -58,34 +58,45 @@ prove("(near) sum of squares", -second, first + (24 * J - v**3) / 16 * b**2)
 h = 1 - k * V1 / v
 prove("1 - k V'/V = v / J", h, v / J)
 prove("(near) v^3 / J = V^2 - k V V'", v**3 / J, v**2 - k * v * V1)
-prove("(far) slope: v' = V V' / (1 - k V'/V)", p, v * V1 / h)
+prove("(far) k (V^2)' = 2 y v^2 v' / J", k * w1, 2 * y * v**2 * p / J)
+line = p**2 / v - y * p**3 / v**2
+prove("(far) (V^2)'' = 2 v^2 (v'' - line) / J^3", w2, 2 * v**2 * (q - line) / J**3)
 prove(
-  "(far) y^2 (2 v'^2 / v - v'') / J = -k^2 V'' / (V (1 - k V'/V)^2)",
-  y**2 * (2 * p**2 / v - q) / J,
-  -(k**2) * V2 / (v * h**2),
+  "(far) g - (V^2)''/2 = (v^2 (1 - v'^2/4) - v'^2) / J^2",
+  v**2 * Psi / J**3 - w2 / 2,
+  (v**2 * (1 - p**2 / 4) - p**2) / J**2,
+)
+# The function X(p) = p (1 - p^2/4)^(-1/2) has X' = (1 - p^2/4)^(-3/2), which
+# increases on [0, 2).
+square = p**2 / (1 - p**2 / 4)
+prove(
+  "(far) X'^2 = (1 - p^2/4)^(-3)",
+  square.diff("p") ** 2 / (4 * square),
+  1 / (1 - p**2 / 4) ** 3,
 )
 
-# Straight wings, w = al + be k for k > 0, on the ray y. Put
-# r^2 = 1 + 4 al / (be y)^2; then al is constant along the wing when r moves
-# at the rate -(r^2 - 1) / (r y).
-be, r = var("be r")
-al = (be * y) ** 2 * (r**2 - 1) / 4
+# Two given smiles: the density of their average on a ray.
+u, v0, p0, q0, v1, p1, q1 = var("u v0 p0 q0 v1 p1 q1")
 
 
-def wing(f: R) -> R:
-  return f.along(y=1, r=-(r**2 - 1) / (r * y))
+def psi(v: R, p: R, q: R) -> R:
+  return (v + y * p) * (1 - p**2 / 4) - 2 * p**2 / v + q
 
 
-x = be * y * (1 + r) / 2
-x1 = wing(x)
-x2 = wing(x1)
-prove("straight wing: al is constant", wing(al), 0)
-prove("straight wing: w = al + be k", x**2, al + be * y * x)
-prove("straight wing: v' = be (1 + r) / (2 r)", x1, be * (1 + r) / (2 * r))
+vu, pu, qu = (
+  (1 - u) * a0 + u * a1 for a0, a1 in ((v0, v1), (p0, p1), (q0, q1))
+)
+J0, J1 = v0 + y * p0, v1 + y * p1
 prove(
-  "straight wing: y^2 (2 v'^2 / v - v'') = J / r^2",
-  y**2 * (2 * x1**2 / x - x2),
-  (x + y * x1) / r**2,
+  "average of two smiles: only the last term can be negative",
+  psi(vu, pu, qu),
+  (1 - u) * psi(v0, p0, q0)
+  + u * psi(v1, p1, q1)
+  + u * (1 - u) * 2 * v0 * v1 / vu * (p1 / v1 - p0 / v0) ** 2
+  + u
+  * (1 - u)
+  / 4
+  * ((vu + y * pu) * (p1 - p0) ** 2 + (J1 - J0) * (p1**2 - p0**2)),
 )
 
 # Normal volatility on the ray x = t: Y = 1/b, c(t) = f - t n with f the
