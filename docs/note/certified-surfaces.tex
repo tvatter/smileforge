@@ -65,7 +65,7 @@
   from Spline Slices\thanks{Working note. Code:
   \href{https://github.com/tvatter/smileforge}{github.com/tvatter/smileforge}.}}
 \author{Thibault Vatter}
-\date{December 23, 2026}
+\date{December 24, 2026}
 
 \begin{document}
 \maketitle
@@ -115,8 +115,8 @@ Volatility Interpolation} (CVI) of \citet{deschatres2026convex} imposes a
 linearized butterfly condition and the calendar condition at finitely many
 strikes. It enforces nothing between those strikes and, beyond the
 outermost, only conditions on the wing slopes. Violations survive: on the
-CVI surfaces that we audit, small ones, mostly between the checked strikes
-and around the end knots.
+CVI surfaces that we audit, they are too small to trade, and mostly between
+the checked strikes and around the end knots.
 
 Yet for slices of the form that CVI uses, the conditions need not be
 sampled. In a \emph{spline slice}, the total variance at one expiry is
@@ -923,10 +923,10 @@ largest undamped step is below $2\times10^{-7}$, or after six steps.
 % column repaired (certified within the ten steps of the repair): arms
 % -rough-shape, 121, and bare, 2. Both keep the prior on the level, use the
 % expiries with at least five quotes and are fitted to convergence.
-A small repair suffices nevertheless. Slices of one shape at increasing
-levels are free of static arbitrage if the last one is free of butterfly
-arbitrage (\cref{lem:shared}), and the coupling keeps consecutive shapes
-close where an expiry has no quotes. On 121 SPX days from January to June
+The fit ignores the conditions, yet a small repair suffices. Slices of one
+shape at increasing levels are free of static arbitrage if the last one is
+free of butterfly arbitrage (\cref{lem:shared}), and the coupling keeps
+consecutive shapes close where an expiry has no quotes. On 121 SPX days from January to June
 2025, at expiries with five quotes or more, the repair succeeds on every day
 with the coupling as the only penalty on the shapes, and on 2 without any.
 
