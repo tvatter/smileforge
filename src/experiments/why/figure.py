@@ -1,5 +1,5 @@
-"""The figure of the report: the shapes of every expiry of one SPX day, with
-and without what LSCW knows where there are no quotes.
+"""The figure of the report: the shapes of every expiry of one SPX day,
+fitted without any penalty, with those on each slice, and with the coupling.
 python -m experiments.why.figure OUT [KEY]"""
 
 import sys
@@ -29,9 +29,13 @@ def main(out, key="snapshots/spx/SPX_thetadata_20250219T210000Z.parquet"):
     {"font.size": 8, "axes.edgecolor": SOFT, "axes.labelcolor": INK}
   )
   fig, ax = plt.subplots(
-    1, 2, figsize=(7.2, 2.9), sharey=True, layout="constrained"
+    1, 3, figsize=(9.6, 2.9), sharey=True, layout="constrained"
   )
-  panels = (("bare", "Same spline, no penalty"), ("lscw", "LSCW as fitted"))
+  panels = (
+    ("bare", "No penalty"),
+    ("-term", "Shape prior and roughness, no coupling"),
+    ("-rough-shape", "Coupling, no shape prior, no roughness"),
+  )
   norm = LogNorm(2, 1000)
   for x, (name, title) in zip(ax, panels):
     f = run_fit(pool[name], prep)
@@ -63,9 +67,9 @@ def main(out, key="snapshots/spx/SPX_thetadata_20250219T210000Z.parquet"):
   )
   bar.set_label("days to expiry")
   bar.outline.set_visible(False)
-  ax[1].plot([], [], color=cmap(0.5), lw=1.2, label="within its quotes")
-  ax[1].plot([], [], color=OUT, lw=1.2, label="beyond its quotes")
-  ax[1].legend(frameon=False, loc="upper center", fontsize=7.5)
+  ax[2].plot([], [], color=cmap(0.5), lw=1.2, label="within its quotes")
+  ax[2].plot([], [], color=OUT, lw=1.2, label="beyond its quotes")
+  ax[2].legend(frameon=False, loc="upper center", fontsize=7.5)
   for ext in ("pdf", "png"):
     fig.savefig(f"{out}.{ext}", dpi=200)
 
