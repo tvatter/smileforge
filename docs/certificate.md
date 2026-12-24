@@ -111,7 +111,7 @@ This is the interpolation argument of GJ Lemma 5.1. `Surface.iv` inverts the ble
 
 Both exceptions subclass `Rejected`, and `Surface` refuses both. The certificate is sound but not complete: a rejection is not a proof of arbitrage. Invalid input, a family that fails its check included, raises plain `Rejected`.
 
-Obligations 1–3 are proven per slice and obligation 4 per adjacent pair, each with that slice's or pair's own common denominators. Each proof is a function of the family and of the exact rationals that the stored floats denote, so proofs are cached on the family and those floats: a slice or pair already proven is not proven again. Only proofs are cached; a failure raises every time, with the position of its slice in the current call.
+Obligations 1–3 are proven per slice and obligation 4 per adjacent pair, each with that slice's or pair's own common denominators. Each proof is a function of the family's exact coefficients and of the exact rationals that the stored floats denote, so proofs are cached on those coefficients, not on the family object, and those floats: a slice or pair already proven is not proven again. Only proofs are cached; a failure raises every time, with the position of its slice in the current call.
 
 The numerical proposal in `repair.py` uses linearized cuts and a more conservative wing condition ($Q_1\ge0$, the slope of the wing quadratic at the end knot), with a cut $Q_0\ge0$ of its own at an end knot where some basis function has a nonzero second derivative, so never for `Natural`. It never decides acceptance.
 

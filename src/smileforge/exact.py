@@ -14,9 +14,10 @@ Inconclusive. Both are Rejected, and neither may publish a surface.
 """
 
 from bisect import bisect_right
+from dataclasses import dataclass
 from fractions import Fraction as F
 from functools import lru_cache
-from itertools import pairwise
+from itertools import chain, pairwise
 from math import comb, inf, isfinite, lcm
 from operator import mul
 
@@ -284,40 +285,65 @@ def _segment(ks, coeff, a, l, r):
   return (y0, y1, y2, p[3] * d**3), h**3, a * a
 
 
-@lru_cache(maxsize=32)
+@dataclass(frozen=True, eq=False, slots=True)
+class _Spline:
+  """A family's exact coefficients, once checked (_checked). It is equal to
+  itself only, and _exact returns the same one for the same coefficients: a
+  cache keyed on it never confuses two splines, whatever the families' own
+  equality says."""
+
+  g: int
+  ticks: tuple
+  div: int
+  rows: tuple
+  constant: int
+
+
 def _exact(family):
-  """The family's exact coefficients, once checked to describe a C^1
+  """The _Spline of the family, from the coefficients that it gives."""
+  g, ticks, div, rows = family.exact()
+  rows = tuple(map(tuple, rows))
+  size, c = family.size, family.constant
+  try:
+    knots = tuple(family.knots)
+  except TypeError:
+    knots = None
+  # 1 == 1.0 == True, but only the first is an exact entry: the types are
+  # a part of the key.
+  kinds = frozenset(map(type, chain((g, div, size, c), ticks, *rows)))
+  return _checked(g, tuple(ticks), div, rows, size, c, knots, kinds)
+
+
+@lru_cache(maxsize=32)
+def _checked(g, ticks, div, rows, size, c, knots, kinds):
+  """The _Spline of these coefficients, once checked to describe a C^1
   piecewise cubic: integers, positive scales, increasing knots equal to
   family.knots, one row per cell coefficient with one entry per
   parameter, and value and slope continuous at the interior knots (a kink
   would put an atom in the density, which the cell and wing tests do not
   see)."""
-  out = family.exact()
-  g, ticks, div, rows = out
-  n, size, c = len(ticks) - 1, family.size, family.constant
-
-  def ints(*xs):
-    # bool is an int subclass, but True in a row is a mistake, not a 1.
-    return all(isinstance(x, int) and not isinstance(x, bool) for x in xs)
-
+  n = len(ticks) - 1
   if not (
-    ints(g, div, c, size, *ticks)
+    kinds == {int}
     and c in (0, 1)
     and g > 0
     and div > 0
     and n >= 1
     and all(l < r for l, r in pairwise(ticks))
     and len(rows) == 4 * n
-    and all(len(r) == size and ints(*r) for r in rows)
+    and all(len(r) == size for r in rows)
   ):
     raise Rejected("Invalid spline family")
   # The float evaluation (Surface, repair) reads family.knots: they must be
   # the knots proven here, exactly.
   try:
-    knots = tuple(F(*x.as_integer_ratio()) for x in family.knots)
+    same = all(
+      F(*x.as_integer_ratio()) == F(t, g)
+      for x, t in zip(knots, ticks, strict=True)
+    )
   except (AttributeError, TypeError, ValueError, OverflowError):
-    knots = None  # not numbers, or not finite
-  if knots is None or knots != tuple(F(t, g) for t in ticks):
+    same = False  # not numbers, not finite, or not as many
+  if not same:
     raise Rejected("Spline family knots differ from its exact knots")
   for j in range(1, n):
     h0, h1 = ticks[j] - ticks[j - 1], ticks[j + 1] - ticks[j]
@@ -326,34 +352,35 @@ def _exact(family):
       q0, q1 = rows[4 * j][r], rows[4 * j + 1][r]
       if sum(p) != q0 or (p[1] + 2 * p[2] + 3 * p[3]) * h1 != q1 * h0:
         raise Rejected(f"Spline family not C1 at knot {j}")
-  return out
+  return _Spline(g, ticks, div, rows, c)
 
 
 # Each slice's obligations 1-3 and each adjacent pair's obligation 4 are pure
-# functions of the exact rationals that the binary64 inputs denote, so their
-# proofs are cached on those inputs: re-certifying a slice or pair already
-# proven (in insert, or a surface rebuilt from the same rows) costs a lookup.
-# Float keys compare exactly; 0.0 == -0.0 denote the same rational. Only
-# proofs are cached: a failed obligation raises and is never stored.
+# functions of the family's exact coefficients (its _Spline) and of the exact
+# rationals that the binary64 inputs denote, so their proofs are cached on
+# those: re-certifying a slice or pair already proven (in insert, or a
+# surface rebuilt from the same rows) costs a lookup. Float keys compare
+# exactly; 0.0 == -0.0 denote the same rational. Only proofs are cached: a
+# failed obligation raises and is never stored.
 
 
 @lru_cache(maxsize=4096)
-def _slice(family, row):
+def _slice(spline, row):
   """Obligations 1-3 for one row. Returns its exact form for the pairs:
   level numerator and denominator, the shape denominator, the cell
   polynomials and the outward edge slopes (both scaled by that
   denominator)."""
-  g, ticks, div, mat = _exact(family)
+  g, ticks, div = spline.g, spline.ticks, spline.div
   a, ad = row[0].as_integer_ratio()
   bd, b = _common(row[1:])
   den = bd * div
   n = len(ticks) - 1
-  values = [sum(map(mul, t, b)) for t in mat]
+  values = [sum(map(mul, t, b)) for t in spline.rows]
   level = F(a, ad)
   pieces = []
   for j in range(n):
     p = values[4 * j : 4 * j + 4]
-    p[0] += family.constant * den
+    p[0] += spline.constant * den
     pieces.append(tuple(p))
 
     def at(t, j=j):
@@ -396,10 +423,10 @@ def _slice(family, row):
 
 
 @lru_cache(maxsize=4096)
-def _pair(family, before, after):
+def _pair(spline, before, after):
   """Obligation 4 for two adjacent rows, both already proven by _slice."""
-  g, ticks, _, _ = _exact(family)
-  one, two = _slice(family, before), _slice(family, after)
+  g, ticks = spline.g, spline.ticks
+  one, two = _slice(spline, before), _slice(spline, after)
   # Bring both rows to common denominators. All of them are powers of two
   # (times the basis divisor), so the larger one is a multiple of each.
   ad, den = max(one[1], two[1]), max(one[2], two[2])
@@ -460,7 +487,7 @@ def certify(family, parameters):
   from .family import family_of
 
   family = family_of(family)
-  _exact(family)
+  spline = _exact(family)
   rows = tuple(tuple(map(float, r)) for r in parameters)
   if not rows or any(
     len(r) != 1 + family.size or r[0] <= 0 or not all(map(isfinite, r))
@@ -468,7 +495,7 @@ def certify(family, parameters):
   ):
     raise Rejected("Invalid parameters or nonpositive level")
   for i, row in enumerate(rows):
-    _located(i, _slice, family, row)
+    _located(i, _slice, spline, row)
     if i:
-      _located(i, _pair, family, rows[i - 1], row)
+      _located(i, _pair, spline, rows[i - 1], row)
   return True

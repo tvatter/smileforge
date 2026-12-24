@@ -5,14 +5,14 @@ The exact acceptance decision lives in exact.py, independent of this solver.
 projection itself, on rows [log level, shape].
 """
 
-from functools import lru_cache
+from functools import lru_cache, wraps
 from math import comb
 
 import numpy as np
 from scipy.linalg import cho_solve_banded, solve_triangular
 from scipy.optimize import nnls
 
-from .exact import Rejected
+from .exact import Rejected, _exact
 from .family import family_of
 
 # Step budget of repair: projections that need more are left to the caller
@@ -23,7 +23,14 @@ STEPS = 10
 PAD = 2e-7
 
 
-@lru_cache(maxsize=32)
+def _per_family(f):
+  """f(family), cached on the family and on its exact coefficients: families
+  that compare equal but are not would otherwise share their matrices."""
+  cached = lru_cache(maxsize=32)(lambda spline, family: f(family))
+  return wraps(f)(lambda family: cached(_exact(family), family))
+
+
+@_per_family
 def _system(family):
   z = np.asarray(family.knots)
   e = np.diff(z)[:, None] / 3
@@ -212,7 +219,7 @@ def _cuts(family, x, pad, history=None):
   return np.vstack(rows), np.concatenate(rhs)
 
 
-@lru_cache(maxsize=32)
+@_per_family
 def center_metric(family):
   """A metric in (log level, shape) for a slice that comes without one: the
   squared norm of the change in f on the knot range, weighted towards the

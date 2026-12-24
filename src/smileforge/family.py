@@ -8,8 +8,9 @@ a > 0 first, and f = constant + sum_r beta_r phi_r. The certificate
 insert its float evaluation. LSCW's natural spline is `Natural`; CVI's
 clamped cubic B-spline is `Clamped` (bspline.py).
 
-A family is hashable and equal by content (it keys the proof caches), and
-provides:
+A family is hashable and equal by content (it keys the repair's caches,
+and surfaces compare it; the proofs are cached on its exact coefficients),
+and provides:
 
 - `knots`: the knots z_0 < ... < z_n, floats;
 - `size`: parameters per row, the level excluded;

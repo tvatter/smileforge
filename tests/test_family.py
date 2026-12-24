@@ -587,3 +587,51 @@ def test_insert_makes_a_squared_linear_when_f0_varies():
   theta = np.array([q.atm(i) for i in range(len(t))])
   line = (1 - u) * theta[0] + u * theta[-1]
   assert np.abs(theta - line)[1:-1].min() > 1e-3
+
+
+class Scaled:
+  """The basis of a natural spline times an integer. Its equality looks at
+  the knots only, against the interface, which asks for equality by content:
+  two scales compare equal."""
+
+  constant = 1
+
+  def __init__(self, base, scale):
+    self.base, self.scale = base, scale
+    self.knots, self.size = base.knots, base.size
+
+  def names(self):
+    return self.base.names()
+
+  def at(self, z, second=False):
+    return tuple(self.scale * m for m in self.base.at(z, second))
+
+  def exact(self):
+    g, ticks, div, rows = self.base.exact()
+    return g, ticks, div, tuple(tuple(self.scale * x for x in r) for r in rows)
+
+  def __hash__(self):
+    return hash(self.knots)
+
+  def __eq__(self, other):
+    return isinstance(other, Scaled) and self.knots == other.knots
+
+
+def test_nothing_is_shared_by_families_that_only_compare_equal():
+  from smileforge.repair import _system, center_metric
+
+  base = Natural((-2, -1, 0, 1, 2))
+  one, forty = Scaled(base, 1), Scaled(base, 40)
+  assert one == forty
+  shape = (-0.05, 0.2, 0.1, 0.1)
+  rows = [(0.3, *shape), (0.4, *shape)]
+  # The first family's certificate says nothing about the second one.
+  for n in (1, 2):
+    assert certify(one, rows[:n])
+    with pytest.raises(Violation) as e:
+      certify(forty, rows[:n])
+    assert e.value.check == "butterfly"
+  # So are the repair's matrices: they are those of the family repaired.
+  for f in (_system, center_metric):
+    got = [f(family) for family in (one, forty)]
+    assert not all(np.array_equal(x, y) for x, y in zip(*got))
