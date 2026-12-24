@@ -81,10 +81,9 @@ def plain(status):
 SLICES = 4
 
 
-def _train(prep, min_per_expiry=5):
-  t = prep.t[prep.train & np.isfinite(prep.t.mid_iv.to_numpy())]
-  counts = t.groupby("e").size()
-  return t[t.e.isin(counts[counts >= min_per_expiry].index)]
+def _train(prep):
+  """The training quotes, the same for every model."""
+  return prep.t[prep.train & np.isfinite(prep.t.mid_iv.to_numpy())]
 
 
 def published(name, r, status):
@@ -136,7 +135,7 @@ class Smileforge:
     from .stages import record
 
     trace = {}
-    t = _train(prep, 1)
+    t = _train(prep)
     rows = np.c_[t["T"], t.k, t.mid_iv, t.err]
     r = fit_lscw(rows, slices=SLICES, trace=trace)
     status = {}
@@ -147,9 +146,8 @@ class Smileforge:
 class CVI:
   """CVI as fitted: the slices of smileforge.fit_cvi on the training quotes
   before any repair, not certified. The program, its defaults and the choices
-  that the paper leaves open are documented there. Two rules are the
-  benchmark's: an expiry needs five training quotes, and between expiries
-  the slices are blended as Fitted.iv does.
+  that the paper leaves open are documented there. Between expiries, the
+  slices are blended as Fitted.iv does.
 
   fit_cvi repairs and certifies after its program. The arm keeps only what
   the trace has of the program, and diagnostic_ms, for timing to take out,

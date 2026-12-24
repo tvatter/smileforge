@@ -174,8 +174,7 @@ def test_audit_covers_a_model_that_skips_an_expiry():
   full = Smileforge().fit(prep)
   finite = prep.sigma_star[np.isfinite(prep.sigma_star)]
   assert np.array_equal(pillar_sigma(prep, full), finite)
-  # CVI fits only the expiries with five training quotes; the
-  # audit's grid must follow their pillars.
+  # The audit's grid must follow the pillars.
   p = full.pillars[1:]
   part = Fitted("part", True, p, lambda j, k: full.iv(p[j], k))
   sigma = pillar_sigma(prep, part)
@@ -220,13 +219,14 @@ def test_insertion_is_certified_and_reduces_blend_bias():
 def test_cvi_is_the_library_fit_before_its_repair():
   mk = build_market(market("smooth", "outliers", seed=0)[0])
   train = np.ones(len(mk.groups), bool)
-  train[np.flatnonzero(mk.groups.e == 0)[4:]] = False
+  train[np.flatnonzero(mk.groups.e == 0)[1:]] = False
   prep = prepare(mk, train)
   f = CVI().fit(prep)
   assert f.ok
-  # An expiry needs five training quotes.
-  np.testing.assert_array_equal(f.pillars, prep.T[1:])
-  t = prep.t[prep.t.e > 0]
+  # Every expiry with a training quote is fitted, as in LSCW.
+  np.testing.assert_array_equal(f.pillars, prep.T)
+  np.testing.assert_array_equal(f.pillars, Smileforge().fit(prep).pillars)
+  t = prep.t[train]
   quotes, trace = t[["T", "k", "mid_iv", "iv_bid", "iv_ask"]], {}
   r = fit_cvi(quotes, trace=trace)
   assert r.repairs > 0
