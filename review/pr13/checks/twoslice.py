@@ -1,6 +1,6 @@
-"""How far are the gaps from failing? Proposition 2 of proposal.tex: total variance linear in time is free of
-butterfly arbitrage if beta <= (sqrt(g0) + sqrt(g1))^2 at every strike, where beta depends on the two slices
-only. Evaluated on a dense grid of strikes (floating point, not a proof), gap by gap."""
+"""How far are the gaps from failing? The theorem of proposal.tex: total variance linear in time is free of
+butterfly arbitrage if beta <= (sqrt(r g0) + sqrt(g1))^2 at every strike, where beta and r = w1 / w0 depend on
+the two slices only. Evaluated on a dense grid of strikes (floating point, not a proof), gap by gap."""
 
 import os
 import sys
@@ -40,21 +40,26 @@ def strikes(family, r0, r1):
 
 
 def ratio(family, r0, r1):
-  """max over k of beta / (sqrt(g0) + sqrt(g1))^2, and of beta / (g0 + g1), a stronger condition but a polynomial
-  one: below 1, the gap is safe."""
+  """max over k of beta / (sqrt(r g0) + sqrt(g1))^2, and of beta / (r g0 + g1), a stronger condition but a
+  polynomial one: below 1, the gap is safe. Here r = w1 / w0."""
   k = strikes(family, r0, r1)
-  w0, d0, h0, g0 = parts(family, r0, k)
-  w1, d1, h1, g1 = parts(family, r1, k)
-  beta = (w1 - w0) / w0 * np.maximum(h0**2 - h1**2, 0)
-  beta += k**2 * (d0 * w1 - d1 * w0) ** 2 / (4 * w0**3 * w1)
-  room = (np.sqrt(np.maximum(g0, 0)) + np.sqrt(np.maximum(g1, 0))) ** 2
-  plain = np.maximum(g0, 0) + np.maximum(g1, 0)
-  return [np.max(beta / np.maximum(x, 1e-300)) for x in (room, plain)]
+  w0, _, h0, g0 = parts(family, r0, k)
+  w1, _, h1, g1 = parts(family, r1, k)
+  return ratios(w1 / w0, h0, h1, g0, g1)
+
+
+def ratios(r, h0, h1, g0, g1):
+  beta = (r - 1) * np.maximum(h0**2 - h1**2, 0) + r * (h0 - h1) ** 2
+  a, b = r * np.maximum(g0, 0), np.maximum(g1, 0)
+  return [
+    np.max(beta / np.maximum(x, 1e-300))
+    for x in ((np.sqrt(a) + np.sqrt(b)) ** 2, a + b)
+  ]
 
 
 if __name__ == "__main__":
   print("counterexample:", np.round(ratio(GRID, *PAIR), 2))
-  for ds, step in (("btc-test", 4), ("spx-test", 9)):
+  for ds, step in (("btc-test", 4), ("spx-test", 9), ("synthetic", 1)):
     for model in ("lscw", "cvi"):
       out, left = [], []
       for key in keys(ds)[::step]:

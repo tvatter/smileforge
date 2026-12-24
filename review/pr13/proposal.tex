@@ -1,258 +1,484 @@
-% Text and theory proposed in the review of PR #13, in the note's notation.
+% Draft of the academic version, prepared in the review of pull request 13.
 % latexmk -pdf -cd review/pr13/proposal.tex
 \documentclass[11pt,a4paper]{article}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
-\usepackage[a4paper,margin=2.4cm]{geometry}
+\usepackage[a4paper,margin=2.5cm]{geometry}
 \usepackage{amsmath,amssymb,amsthm,booktabs,graphicx,enumitem,xcolor}
 \graphicspath{{figures/}}
 \usepackage[round]{natbib}
 \usepackage[colorlinks,allcolors=blue!50!black]{hyperref}
 \usepackage[noabbrev,capitalize,nameinlink]{cleveref}
-\setlist{nosep,leftmargin=1.4em}
-\newtheorem{proposition}{Proposition}
-\newtheorem{corollary}{Corollary}
+\setlist{nosep,leftmargin=1.5em}
 \newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{definition}
+\newtheorem{example}[theorem]{Example}
 \theoremstyle{remark}
-\newtheorem{remark}{Remark}
-\newcommand{\rerun}[1]{\textcolor{red!70!black}{[#1]}}
-\title{Proposed text and theory for the note}
-\author{Review of smileforge PR \#13}
+\newtheorem{remark}[theorem]{Remark}
+\newcommand{\rerun}[1]{\textcolor{red!70!black}{#1}}
+\newcommand{\src}[1]{\textcolor{black!55}{\small\textsf{[#1]}}}
+\newcommand{\pos}[1]{(#1)^{+}}
+\newcommand{\dd}{\,\mathrm d}
+\title{When is total variance linear in time\\ free of arbitrage?}
+\author{Thibault Vatter\\[2pt]
+  \small Draft for discussion, prepared in the review of smileforge PR \#13}
 \date{December 24, 2026}
 
 \begin{document}
 \maketitle
 
-\noindent The notation is that of the note at commit 5873176. ``The slice
-proposition'', ``the wing lemma'' and ``the calendar lemma'' are its
-\texttt{prop:slice}, \texttt{lem:wing} and \texttt{lem:calendar}. Numbers in
-red have to come from a rerun of the benchmark. The other numbers come from the
-checks in \texttt{review/pr13/checks}.
+\begin{abstract}
+Total implied variance is often interpolated linearly in time between listed
+expiries. The rule keeps calendar order, but it can create butterfly arbitrage
+between two smiles that have none. We ask when it does. An exact identity for
+the density factor of the smiles in between gives a sufficient condition on the
+two listed smiles alone, with no test in time. On a surface that is strictly free
+of arbitrage and varies regularly in time, the condition holds once the expiries
+are close enough. For smiles that are cubic splines with affine
+wings, it reduces to finitely many polynomial inequalities in strike, which
+exact arithmetic can prove. A second test, in strike and time, is necessary and
+sufficient. We prove that the rule is free of arbitrage for all
+\rerun{3,622} pairs of consecutive expiries in surfaces fitted by two methods to
+S\&P 500, bitcoin and synthetic options. It fails for genuine laws of the
+underlying: two scheduled jumps in a row are enough.
+\end{abstract}
 
-\section{The academic paper}
+\noindent\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small
+\textbf{How to read this draft.} \src{note} marks material taken from
+\emph{Insert, Repair, Certify}, \src{\#12} from pull request 12, \src{new} what
+the review adds. Numbers in \rerun{red} come from part of the days and need a
+full run. \Cref{sec:map} says where each part of the note goes and what is left
+to do.}}
 
-\paragraph{Title} \emph{When is total variance linear in time free of
-arbitrage?}
+\section{Introduction}
 
-\paragraph{Abstract} Total implied variance is often interpolated linearly in
-time. This preserves calendar order but can create butterfly arbitrage between
-two smiles that have none. We give an exact identity for the density factor of
-the intermediate smiles. The defect is of second order in the difference of the
-two smiles, and it yields a condition on these two alone under which every
-intermediate smile is free of arbitrage. When the smiles are cubic splines with
-affine wings, freedom from arbitrage is equivalent to finitely many polynomial
-sign conditions, and a certificate in exact arithmetic proves them whenever they
-hold with a margin. On surfaces fitted to S\&P 500 and bitcoin options by two
-methods, the condition holds for \rerun{2,297 of 2,302} pairs of consecutive
-expiries, and the certificate proves the others.
+A volatility surface is quoted at a few expiries and read at all of them.
+Between two expiries, a common rule is to interpolate total implied variance
+linearly in time at a fixed log-forward strike. The rule needs no root search,
+gives a piecewise constant forward variance, and keeps calendar order as soon as
+the two smiles are ordered. It does not protect the density.
+\citet{qin2026bass} recall that convexity in strike may be lost between two
+smiles of different shapes. \citet[Proposition~3.3]{noguer2026mathematics}
+exhibits two smiles without butterfly arbitrage on an interval whose average has
+some.
+\citet[Lemma~5.1]{gatheral2014arbitrage} avoid the question and interpolate
+option prices, which is always safe and distorts the wings.
 
-\paragraph{Outline}
+The rule is used all the same, and the violations are rarely seen. This paper
+explains why, and says when to expect them.
+
 \begin{enumerate}
-\item Smiles, static arbitrage, and the two interpolations. The blend of calls
-  is free of arbitrage by construction and inflates the wings, which is known.
-\item The identity and the condition on two slices
-  (\cref{prop:linear,prop:two}). \emph{Written.}
-\item Spline smiles: the sign tests of a slice, from the note, and of a gap
-  (\cref{prop:gap}). \emph{Written.}
-\item The certificate, complete up to a margin (\cref{thm:complete}).
-  \emph{Written.}
-\item Slices of nearly one shape: the shared-shape lemma of the note, with a
-  tolerance. \emph{To be proved.}
-\item Density of certified spline surfaces. \emph{Outline in
-  \cref{sec:density}.}
-\item Evidence: how close the gaps come to failing, errors at held-out expiries,
-  local volatility, cost.
+\item \emph{An identity and a condition.} The density factor of the smiles in
+  between is a weighted average of the two given ones, plus a correction that we
+  write in closed form (\cref{prop:identity}). It yields a condition on the two
+  smiles alone (\cref{thm:two}). The correction is of second order in their
+  difference, so linear interpolation of any strictly arbitrage-free surface is
+  safe on a fine enough grid of expiries (\cref{thm:grid}).
+\item \emph{Failures.} They can occur close to the money, against a common rule
+  of thumb, and they occur for genuine laws when two scheduled jumps follow each
+  other (\cref{sec:fail}).
+\item \emph{A proof for each surface.} For cubic spline smiles with affine wings,
+  which include convex volatility interpolation \citep[CVI,][]{deschatres2026convex},
+  the condition amounts to polynomial inequalities in strike, and an exact test
+  in strike and time decides the cases that it leaves open
+  (\cref{sec:spline}). Integer arithmetic proves both, up to a margin that we
+  quantify (\cref{thm:complete}).
+\item \emph{Evidence.} Every gap of the market surfaces that we fit is proved with
+  the condition alone, usually with a wide margin. Linear interpolation is then as
+  accurate at unseen expiries as more elaborate rules on the S\&P 500, and its
+  local volatility is smoother (\cref{sec:evidence}).
 \end{enumerate}
-The paper stands without items 5 and 6. They would make it stronger.
 
-\section{Abstract and opening for the short version}
+\paragraph{Related work} Conditions for a smile to be free of butterfly arbitrage
+are known for parametric families
+\citep{gatheral2014arbitrage,martini2022no,clevenger2026wsvi}. In price space,
+several methods give surfaces free of static arbitrage at every strike and time
+\citep{kahale2004arbitrage,andreasen2011volatility,buehler2026sanos}. Fits in
+implied variance mostly impose the conditions at sampled strikes and leave the
+interpolation in time open \citep{deschatres2026convex}. Smiles with several
+modes, which cause the failures below, are studied by \citet{glasserman2023w} and
+documented before earnings announcements by \citet{alexiou2025pricing}.
 
-\paragraph{Title} \emph{Certified volatility surfaces from cubic splines}
+\section{Two ways to interpolate between smiles}\label{sec:setting}
 
-\paragraph{Abstract} Cubic splines in implied variance fit listed options
-well, but the conditions against static arbitrage are usually imposed at
-sampled strikes. We show that they can be proved instead. For spline smiles
-joined by a blend of their calls, the absence of static arbitrage at every
-strike and every time up to the last expiry amounts to the signs of finitely
-many polynomials on intervals. A small quadratic
-program repairs a fitted surface, and a proof in exact arithmetic accepts the
-stored numbers or rejects them. Both apply to existing fits. On six months of
-S\&P 500 chains, convex volatility interpolation (CVI) leaves at least one
-undefined local volatility inside the quoted strikes on \rerun{12 of 14} days,
-and none after the repair, at a cost of \rerun{x}\,ms per surface.
-
-\paragraph{Opening} A volatility surface is read far more often than it is
-fitted. Local volatility, forward volatility and every price off the listed
-strikes divide by a density or by a calendar spread. Where either is slightly
-negative, the violation is too small to trade and still large enough to stop a
-pricer. Most fitting methods impose the conditions at sampled strikes and check
-the rest by eye. This article shows how to impose them everywhere, for the
-smiles that cubic splines in implied variance produce, CVI
-\citep{deschatres2026convex} among them.
-
-\paragraph{References to add} \citet[Proposition~7.1]{deschatres2026skew} proves
-the equivalence that the note states after its wing lemma, for an end knot with
-$d_1d_2>1$. \citet{buehler2026sanos} obtain smooth price surfaces free of static
-arbitrage at every strike and time, in price space.
-
-\section{Between the expiries: total variance linear in time}
-
-Between two consecutive slices $w_0$ at $T$ and $w_1$ at $T^+$, the plain rule
-is to interpolate total variance linearly in time at fixed $k$:
-\begin{equation}\label{eq:linear}
-  w_u(k)=(1-u)\,w_0(k)+u\,w_1(k),\qquad u=\frac{t-T}{T^+-T}\in[0,1].
+\paragraph{Setting} \src{note} Let $k$ be the log-forward strike, $w(k)$ the total
+implied variance at one expiry and $c(x)$, $x=e^k$, the normalized call. Primes
+are derivatives in $k$. For $w>0$ of class $C^1$ and piecewise $C^2$, let
+\begin{equation}\label{eq:g}
+  h:=1-\frac{k\,w'}{2w},\qquad
+  g:=h^2-\frac{w'^2}{4}\Bigl(\frac1w+\frac14\Bigr)+\frac{w''}2 .
 \end{equation}
-Any increasing clock can replace $t$, business time for instance. Calendar
-order is immediate. Convexity in strike is not, and it is why
-\citet[Lemma~5.1]{gatheral2014arbitrage} blend prices instead. The next
-identity says what can go wrong, and by how much. \Cref{prop:gap} is Lemma~6 of
-pull request \#12, restated for any family.
+Up to a positive factor, $g$ is the risk-neutral density of $k$. We call $g$ the
+\emph{density factor}. The smile is free of butterfly arbitrage, with no mass at
+zero, if and only if
+\begin{enumerate}[label=(\roman*)]
+\item\label{i} $g\ge0$ at every $k$, on both sides of a jump of $w''$, and
+\item\label{ii} $d_1\to-\infty$ as $k\to\infty$ and $d_2\to\infty$ as
+  $k\to-\infty$, with $d_{1,2}=-k/\sqrt w\pm\sqrt w/2$.
+\end{enumerate}
+Such a smile has $h\ge\lvert w'\rvert/4\ge0$, because $d_1$ and $d_2$ decrease in
+$k$ \citep{fukasawa2012normalizing}. A surface is free of static arbitrage if its
+smiles satisfy \ref{i} and \ref{ii} and $w(k,\cdot)$ is nondecreasing.
 
-\begin{proposition}[Linear total variance]\label{prop:linear}
-Let $w_0\le w_1$ be positive, of class $C^1$ and piecewise $C^2$, with
-density factors $g_0,g_1\ge0$, and satisfy the limits \textup{(ii)}. Write
-$h_i:=1-kw_i'/(2w_i)$. For $0\le u\le1$, $w_u$ is positive, nondecreasing in
-$u$ and satisfies \textup{(ii)}, and its density factor is
+Take two smiles free of butterfly arbitrage, $w_0$ at $T_0$ and $w_1\ge w_0$ at
+$T_1>T_0$.
+
+\paragraph{Blending calls} \src{note} With an increasing weight
+$\alpha(t)\in[0,1]$, the calls $(1-\alpha)c_0+\alpha c_1$ are free of static
+arbitrage by construction \citep[Lemma~5.1]{gatheral2014arbitrage}: only the
+listed smiles need a proof. The price is paid in the wings. There, the blended
+call is dominated by that of the later smile, and nearly all the calendar
+variance accrues just after $T_0$. The effect is well known.
+\Cref{prop:blend} gives its size.
+
+\paragraph{Linear total variance} The rule that we study is
+\begin{equation}\label{eq:linear}
+  w_u:=(1-u)\,w_0+u\,w_1,\qquad u=\frac{t-T_0}{T_1-T_0}\in[0,1].
+\end{equation}
+Any increasing clock can replace $t$, business time for instance. Calendar order
+is immediate, and \ref{ii} follows from $w_u\le w_1$: at fixed $k>0$, $d_1$
+increases with $w$, and at fixed $k<0$, $d_2$ decreases with $w$. Only \ref{i}
+is in question.
+
+\section{A condition on the two smiles}\label{sec:condition}
+
+Write $g_u$ and $h_u$ for \cref{eq:g} at $w_u$, and let
+\[
+  r:=\frac{w_1}{w_0}\ge1,\qquad \lambda:=\frac{u\,w_1}{w_u}\in[0,1].
+\]
+
+\begin{proposition}[Identity]\label{prop:identity}\src{new}
+For $0\le u\le1$,
 \begin{equation}\label{eq:identity}
-  g_u=(1-u)\,g_0+u\,g_1+u(1-u)\,B_u,
+  g_u=(1-u)\,g_0+u\,g_1+(\lambda-u)(h_1^2-h_0^2)
+    -\lambda(1-\lambda)(h_1-h_0)^2+u(1-u)\,E_u,
 \end{equation}
 \[
-  B_u=\frac{w_1-w_0}{w_u}\,(h_1^2-h_0^2)
-  +\frac{(w_0'w_1-w_1'w_0)^2}{4\,w_0w_1w_u}\Bigl(1-\frac{k^2}{w_u}\Bigr)
-  +\frac{(w_1'-w_0')^2}{16},
+  \text{where}\qquad
+  E_u=\frac{(w_0'w_1-w_1'w_0)^2}{4\,w_0w_1w_u}+\frac{(w_1'-w_0')^2}{16}\ \ge0 .
 \]
-on each side of a jump of $w_0''$ or $w_1''$. Hence \cref{eq:linear} is free
-of static arbitrage on $[T,T^+]$ if and only if $g_u\ge0$ at every $k$ and
-every $u\in[0,1]$.
 \end{proposition}
 
 \begin{proof}
-Positivity and monotonicity are clear. For $k>0$, $d_1=-k/\sqrt w+\sqrt w/2$
-increases with $w$, so $d_1(w_u)\le d_1(w_1)\to-\infty$ as $k\to\infty$. For
-$k<0$, $d_2$ decreases with $w$, so $d_2(w_u)\ge d_2(w_1)\to+\infty$ as
-$k\to-\infty$. For the identity, let $\lambda:=u\,w_1/w_u$. Then
-$h_u=(1-\lambda)h_0+\lambda h_1$, so
+As $w_u'/w_u=(1-\lambda)w_0'/w_0+\lambda w_1'/w_1$, $h_u=(1-\lambda)h_0+\lambda
+h_1$, so
 \[
-  h_u^2=(1-\lambda)h_0^2+\lambda h_1^2-\lambda(1-\lambda)(h_1-h_0)^2,
+  h_u^2=(1-\lambda)h_0^2+\lambda h_1^2-\lambda(1-\lambda)(h_1-h_0)^2
+  =(1-u)h_0^2+u h_1^2+(\lambda-u)(h_1^2-h_0^2)-\lambda(1-\lambda)(h_1-h_0)^2 .
 \]
-where $\lambda-u=u(1-u)(w_1-w_0)/w_u$,
-$\lambda(1-\lambda)=u(1-u)\,w_0w_1/w_u^2$ and
-$h_1-h_0=k\,(w_0'w_1-w_1'w_0)/(2w_0w_1)$. Moreover
+Moreover,
 \begin{align*}
   \frac{w_u'^2}{w_u}&=(1-u)\frac{w_0'^2}{w_0}+u\frac{w_1'^2}{w_1}
     -u(1-u)\frac{(w_0'w_1-w_1'w_0)^2}{w_0w_1w_u},\\
   w_u'^2&=(1-u)w_0'^2+u\,w_1'^2-u(1-u)(w_1'-w_0')^2,
 \end{align*}
-and $w_u''$ is linear in $u$. Substituting in
-$g=h^2-w'^2/(4w)-w'^2/16+w''/2$ and collecting the terms in $u(1-u)$ gives
-\cref{eq:identity}. The last claim follows from the characterization of the
-note, slice by slice, and from the monotonicity in $u$.
+and $w_u''$ is linear in $u$. Inserting the three in \cref{eq:g} gives the claim.
 \end{proof}
 
-\begin{proposition}[A condition on the two slices]\label{prop:two}
-In the setting of \cref{prop:linear}, let $x^+:=\max(x,0)$ and
+\begin{theorem}[Condition on two smiles]\label{thm:two}\src{new}
+Let $w_0\le w_1$ be free of butterfly arbitrage. If, at every $k$,
+\begin{equation}\label{eq:condition}
+  \Bigl(1-\frac1r\Bigr)\pos{h_0^2-h_1^2}+(h_0-h_1)^2
+  \ \le\ \Bigl(\sqrt{g_0}+\sqrt{g_1/r}\Bigr)^2 ,
+\end{equation}
+then \cref{eq:linear} is free of static arbitrage on $[T_0,T_1]$.
+\end{theorem}
+
+\begin{proof}
+Let $s:=w_u/w_0=1-u+ur\ge1$. Then $u=\lambda s/r$, $1-u=(1-\lambda)s$ and
+$\lambda-u=\lambda(1-s/r)=s\,\lambda(1-\lambda)(1-1/r)$. For $a,b\ge0$,
+$(1-\lambda)a^2+\lambda b^2-\lambda(1-\lambda)(a+b)^2
+=((1-\lambda)a-\lambda b)^2\ge0$, so that
 \[
-  \beta:=\frac{w_1-w_0}{w_0}\,(h_0^2-h_1^2)^+
-    +\frac{k^2\,(w_0'w_1-w_1'w_0)^2}{4\,w_0^3\,w_1}.
+  (1-u)g_0+u g_1=s\Bigl[(1-\lambda)g_0+\lambda\frac{g_1}r\Bigr]
+  \ge s\,\lambda(1-\lambda)\Bigl(\sqrt{g_0}+\sqrt{g_1/r}\Bigr)^2 .
 \]
-If $\beta\le(\sqrt{g_0}+\sqrt{g_1})^2$ at every $k$, then $g_u\ge0$ at every $k$
-and every $u\in[0,1]$. In particular, $\beta\le g_0+g_1$ suffices.
+Dropping $E_u\ge0$ in \cref{eq:identity} and using $s\ge1$ in its fourth term,
+\[
+  g_u\ge s\,\lambda(1-\lambda)\Bigl[\bigl(\sqrt{g_0}+\sqrt{g_1/r}\bigr)^2
+    -\Bigl(1-\frac1r\Bigr)\pos{h_0^2-h_1^2}-(h_0-h_1)^2\Bigr]\ge0 .\qedhere
+\]
+\end{proof}
+
+\paragraph{Reading the condition} The left side compares the shapes of the two
+smiles. As
+\[
+  h_1-h_0=\frac k2\Bigl(\frac{w_0'}{w_0}-\frac{w_1'}{w_1}\Bigr),
+\]
+it is zero where the two smiles are proportional, and at the money. The right side
+is the room left by the two densities. A failure therefore needs two smiles of
+different shapes at a strike where $g_0$ and $g_1/r$ are both small. The left side is also
+of second order: if both $1-1/r$ and $\lvert h_1-h_0\rvert$ are of order $\delta$,
+it is of order $\delta^2$.
+
+\begin{theorem}[Fine grids]\label{thm:grid}\src{new}
+Let $w(k,t)$, $T\le t\le T'$, be a surface free of static arbitrage with
+$g\ge\mu>0$ and $h\le H$ at every $k$ and $t$. Suppose that $\log w(k,t)$ and
+$k\,\partial_k\log w(k,t)$ are Lipschitz in $t$ with constant $L$, uniformly in
+$k$. If consecutive expiries are at most
+\[
+  \delta=\frac1L\sqrt{\frac{\mu}{H+\frac14}}
+\]
+apart, total variance interpolated linearly between them is free of static
+arbitrage.
+\end{theorem}
+
+\begin{proof}
+Between two consecutive expiries, $1-1/r\le\log r\le L\delta$ and
+$\lvert h_0-h_1\rvert\le L\delta/2$. As $0\le h_i\le H$, the left side of
+\cref{eq:condition} is at most
+$L\delta\cdot\frac{L\delta}2\cdot2H+\frac{L^2\delta^2}4
+=L^2\delta^2\bigl(H+\frac14\bigr)=\mu\le g_0$.
+\end{proof}
+
+The bound says what matters: the speed at which the shape changes in time, and the
+smallest density factor. A scheduled jump makes the first infinite and the second
+nearly zero.
+
+\section{Where the rule fails}\label{sec:fail}
+
+\paragraph{Near the money} At equal variances $w_0=w_1$, $g$ is a quadratic
+function of the slope, concave if and only if $k^2\le w+w^2/4$. This suggests that
+averaging can only hurt beyond about one standard deviation, and one may read that
+it does so only for smiles that cross. % https://riskhub.org/blogs/svi-and-volatility-surface-interpolation
+Neither is true, because $w_0<w_1$ leaves
+the term $(\lambda-u)(h_1^2-h_0^2)$ in \cref{eq:identity}.
+
+\begin{example}\label{ex:near}\src{new}
+Two cubic spline smiles, given in the repository, are free of butterfly arbitrage,
+with $g_0,g_1\ge0.003$, and satisfy $w_1-w_0\ge0.16$ at every strike. At $u=0.16$,
+$g_u=-0.21$ at $k=-0.077$, where $\lvert k\rvert/\sqrt{w_0}=0.55$ and
+$\lvert k\rvert/\sqrt{w_u}=0.27$.
+\end{example}
+
+What is true follows from \cref{eq:identity}. As
+$\lambda(1-\lambda)(h_1-h_0)^2=u(1-u)\,\frac{k^2}{w_u}\,
+\frac{(w_0'w_1-w_1'w_0)^2}{4w_0w_1w_u}$, the last two terms are nonnegative
+together where $k^2\le w_u$. Within one standard deviation of the money, the rule
+can thus fail only where $h_1<h_0$, and at the money it never does.
+
+\paragraph{Scheduled jumps} Consider a lognormal law of standard deviation $v$
+times an independent jump with two values and mean one, a stylized announcement.
+
+\emph{One jump, between the two expiries.} The first smile is flat, with $g_0=1$.
+\Cref{eq:condition} holds for a symmetric jump of $\pm10\%$ with $v_0=2\%$ and
+$v_1=3\%$, and fails for $\pm20\%$. We found no arbitrage in between in either
+case, nor for any jump of standard deviation up to $20\%$ in \rerun{56}
+configurations: the condition is
+sufficient, not necessary.
+
+\begin{example}[Two jumps]\label{ex:two}\src{new}
+Before the first expiry, the price moves by $+2\%$ relative to its forward with
+probability $94\%$ and by $-31\%$ otherwise. Before the second, it rises by a further $12\%$ with
+probability $40\%$ and falls by $8\%$ otherwise. With $v_0=2\%$ and $v_1=2.5\%$,
+both smiles come from laws in convex order, so both are free of arbitrage and
+ordered. Halfway in time, linear total variance gives a negative density for
+strikes between $71\%$ and $73\%$ of the forward (\cref{fig:events}).
+\end{example}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=.94\textwidth]{events}
+\caption{The smiles of \cref{ex:two}. Left: total volatility $\sqrt w$. Right: the
+risk-neutral density of $\log(K/F)$ near the first fall. The shaded part is
+negative.}
+\label{fig:events}
+\end{figure}
+
+The first smile has a gap in its density below the money, and the second fills it
+in part. Linear interpolation cannot follow. The example is not isolated. Among
+\rerun{5,000} random pairs, with $v_0$ from $0.5\%$ to $8\%$ and two jumps of
+standard deviation up to $20\%$, the rule fails for \rerun{1,203}. \Cref{eq:condition} holds for \rerun{3,057}, none of
+which fails, and leaves \rerun{740} open.
+
+\section{Spline smiles: finitely many signs}\label{sec:spline}
+
+\subsection{Smiles and pairs}
+
+\src{note} A \emph{spline slice} is $w(k)=a^2f(k/a)$ with a level $a>0$ and a shape
+$f$ that is a cubic spline of class $C^1$ on fixed knots, continued along its
+tangents beyond the end knots. CVI's smiles are spline slices, and so are natural
+cubic splines in implied variance. The knots $az_j$ cut the $k$-axis into cells and
+two affine wings.
+
+\begin{proposition}[One slice]\label{prop:slice}\src{note, Proposition 1}
+On a cell, $16w^2g$ is a polynomial of degree at most $10$ in $k$. A spline slice
+satisfies $w>0$, \ref{i} and \ref{ii} if and only if $w>0$ and $16w^2g\ge0$ on
+every cell and, at each end knot $\hat k$, with $v:=w(\hat k)$, outward slope $m$
+and $U:=2v-\hat k\,w'(\hat k)$: $0\le m<2$,
+\[
+  Q_0:=4U^2-(4v+v^2)m^2\ge0,\quad\text{and}\quad
+  Q_1:=8U-(4+2v)m^2\ge0\ \ \text{or}\ \ Q_1^2\le4(4-m^2)Q_0 .
+\]
+\end{proposition}
+
+The condition on $Q_0$ is related to CVI's bound on the slope of a wing.
+\citet[Proposition~7.1]{deschatres2026skew} proves that this bound is equivalent to
+\ref{i} beyond an end knot where $d_1d_2>1$.
+
+\begin{lemma}[Two slices]\label{lem:calendar}\src{note, Lemma 5}
+$w_0\le w_1$ if and only if $w_1-w_0\ge0$ on every cell of the merged partition, on
+which it is a cubic, and the outward slopes of the wings are ordered.
+\end{lemma}
+
+\begin{lemma}[Before the first expiry]\label{lem:scale}\src{note, Lemma 3}
+If $w$ satisfies \ref{i} and \ref{ii}, so does $\lambda w$ for $0<\lambda\le1$.
+\end{lemma}
+
+\subsection{The condition, in strike alone}
+
+\begin{proposition}\label{prop:poly}\src{new}
+Let $N_i:=2w_i-kw_i'$, $P_i:=16w_i^2g_i$ and $X:=N_0w_1-N_1w_0$. The rule is free of
+static arbitrage between two arbitrage-free slices $w_0\le w_1$ if, on every cell of
+the merged partition and on both wings,
+\begin{align}
+  F_1&:=w_1^3P_0+w_0^3P_1-4w_1X^2\ \ge0,\label{eq:F1}\\
+  F_2&:=F_1-4(w_1-w_0)\,X\,(N_0w_1+N_1w_0)\ \ge0.\label{eq:F2}
+\end{align}
+$F_1$ and $F_2$ are polynomials in $k$, of degree at most $19$ on a cell and $5$ on
+a wing.
 \end{proposition}
 
 \begin{proof}
-As $w_u\ge w_0$ and the last term of $B_u$ is nonnegative, $B_u\ge-\beta$. Hence
-\[
-  g_u\ge(1-u)\,g_0+u\,g_1-u(1-u)\,(\sqrt{g_0}+\sqrt{g_1})^2
-  =\bigl((1-u)\sqrt{g_0}-u\sqrt{g_1}\bigr)^2\ge0.\qedhere
-\]
+As $g_0+g_1/r\le(\sqrt{g_0}+\sqrt{g_1/r})^2$, \cref{eq:condition} follows from
+$(h_0-h_1)^2\le g_0+g_1/r$ and
+$(1-\frac1r)(h_0^2-h_1^2)+(h_0-h_1)^2\le g_0+g_1/r$. With $h_i=N_i/(2w_i)$, both
+become $F_1\ge0$ and $F_2\ge0$ when multiplied by $16w_0^2w_1^3$. On a cell, $w_i$
+and $N_i$ have degree $3$ and $P_i$ degree $10$. On a wing, the degrees are $1$, $1$
+and $2$.
 \end{proof}
 
-Three consequences:
-\begin{itemize}
-\item With $\Delta:=w_1-w_0$, $w_0'w_1-w_1'w_0=w_0'\Delta-w_0\Delta'$, and
-  $h_0-h_1$ is proportional to it. So $\beta$ is quadratic in
-  $(\Delta,\Delta')$: linear interpolation can only fail where the slices are far
-  apart or where a density nearly vanishes.
-\item The condition does not involve time. On a cell of the merged partition,
-  $\beta\le g_0+g_1$ amounts to two polynomial inequalities of degree at most
-  $19$ in $k$ alone.
-\item Where $w_0'/w_0=w_1'/w_1$, $\beta=0$ and $g_u\ge0$ needs no condition.
-\end{itemize}
+\subsection{The exact test, in strike and time}
 
-\begin{remark}[Not automatic]
-Two natural-spline slices on the grid $(-4,-2,-1,-\frac12,0,\frac12,1,2,4)$
-that both certify and are in calendar order can have $g_u<0$ in between. One
-such pair has $\min g_0=0.0033$, $\min g_1=0.0040$ and
-$g_{0.35}(-0.25)=-0.035$ (\texttt{test\_prototypes.py}). There, $\beta$ reaches
-$14.8$ times $(\sqrt{g_0}+\sqrt{g_1})^2$. The tests of pull request \#12 have
-another pair.
-\end{remark}
-
-\begin{proposition}[Certificate of a gap, from pull request \#12]\label{prop:gap}
-Let $w_0,w_1$ be spline slices that satisfy the conditions of the slice
-proposition and of the calendar lemma.
+\begin{proposition}\label{prop:gap}\src{\#12, Lemma 6}
+Let $w_0\le w_1$ be arbitrage-free slices. The rule is free of static arbitrage
+between them if and only if
 \begin{enumerate}[label=(\alph*)]
-\item On a cell $[l,r]$ of the merged partition, with
-  $\xi=(k-l)/(r-l)\in[0,1]$ and dots for derivatives in $\xi$,
+\item on every cell $[l,l+\ell]$ of the merged partition, with
+  $k=l+\ell\xi$ and dots for derivatives in $\xi$,
   \[
-    P(\xi,u):=16(r-l)^2w_u^2g_u
-    =4\bigl(2(r-l)w_u-k\dot w_u\bigr)^2-(4w_u+w_u^2)\,\dot w_u^2
-      +8w_u^2\ddot w_u
+    4\bigl(2\ell w_u-k\dot w_u\bigr)^2-(4w_u+w_u^2)\,\dot w_u^2
+      +8w_u^2\ddot w_u\ \ge0\quad\text{for }(\xi,u)\in[0,1]^2,
   \]
-  is a polynomial of degree at most $10$ in $\xi$ and $4$ in $u$.
-\item Beyond an outermost breakpoint $\hat k$ of the merged partition, let
-  $V_u:=w_u(\hat k)$, let $S_u$ be the outward slope of $w_u$ and let
-  $U_u:=2V_u-\hat k\,w_u'(\hat k)$. Then $Q_0(u):=4U_u^2-(4V_u+V_u^2)S_u^2$ and
-  $Q_1(u):=8U_u-(4+2V_u)S_u^2$ are polynomials in $u$ of degree at most $4$
-  and $3$, and $0\le S_u<2$.
+  a polynomial of degree at most $10$ in $\xi$ and $4$ in $u$;
+\item beyond both outermost breakpoints, the conditions on $Q_0$ and $Q_1$ of
+  \cref{prop:slice} hold for $w_u$ at every $u\in[0,1]$. There, $Q_0$ and $Q_1$ are
+  polynomials in $u$ of degree at most $4$ and $3$.
 \end{enumerate}
-The interpolation \cref{eq:linear} is free of static arbitrage on $[T,T^+]$ if
-and only if $P\ge0$ on $[0,1]^2$ for every cell and, for every
-$u\in[0,1]$ and each wing, $Q_0(u)\ge0$ and either $Q_1(u)\ge0$ or
-$Q_1(u)^2\le4(4-S_u^2)\,Q_0(u)$.
 \end{proposition}
 
 \begin{proof}
-On a cell, $w_0$ and $w_1$ are cubics in $\xi$, so $w_u$ has bidegree
-$(3,1)$. The term $w_u^2\dot w_u^2$ has bidegree $(10,4)$ and the others less.
-On a wing, $w_u$ is affine in $k$, with value $V_u$ and outward slope
-$S_u=(1-u)S_0+uS_1\in[0,2)$ at $\hat k$: this is the wing lemma with $a=1$,
-$z=k$, $v=V_u$ and $m=S_u$. \Cref{prop:linear} gives the equivalence.
+The left side of (a) is $16\ell^2w_u^2g_u$, and $w_u$ has degree $3$ in $\xi$ and $1$
+in $u$. In a wing, $w_u$ is affine in $k$ with slope in $[0,2)$, and
+\cref{prop:slice} applies for each $u$.
 \end{proof}
 
-Nonnegative tensor Bernstein coefficients of $P$, of size $11\times5$, and
-nonnegative Bernstein coefficients of $Q_0$ and $Q_1$ prove a gap for every
-$u$ at once. The first interval $(0,T_1]$ is the case $w_0=0$, which the
-scaling lemma settles without a test. A gap that is not proved falls back on
-the blend of calls, which is always free of arbitrage.
+\begin{theorem}[Surfaces]\label{thm:surface}
+Take spline slices at $T_1<\dots<T_N$, total variance linear in time between them,
+and $w(k,t)=(t/T_1)\,w_1(k)$ before $T_1$. The surface has $w>0$ and is free of
+static arbitrage up to $T_N$, with no mass at zero, if and only if every slice
+satisfies \cref{prop:slice} and every two consecutive slices satisfy
+\cref{lem:calendar,prop:gap}. The conditions of \cref{prop:poly} can replace those of
+\cref{prop:gap}, and are then sufficient.
+\end{theorem}
 
-\paragraph{Evidence} Every gap tried was proved, between the fitted slices and
-without any inserted slice: 319 gaps of 37 BTC surfaces and 755 gaps of 14 SPX
-surfaces, for LSCW and for CVI, and 165 gaps of 15 synthetic markets for LSCW.
-\Cref{tab:two} evaluates the condition of \cref{prop:two} on a dense grid of
-strikes, in floating point: \cref{prop:gap} proves the five gaps that it leaves
-open. \Cref{tab:interp} compares the errors at held-out expiries.
+\begin{proof}
+Each statement is necessary at the slice times or between them. They are sufficient
+because $w$ increases in time on each interval, and the intervals share their end
+points.
+\end{proof}
+
+\section{Proofs in exact arithmetic}\label{sec:certificate}
+
+\src{note} The stored numbers are binary fractions, so every polynomial above has
+rational coefficients, and integer arithmetic decides its Bernstein coefficients
+without rounding. A polynomial whose Bernstein coefficients on an interval are
+nonnegative is nonnegative there \citep{farouki2012bernstein}. Where a coefficient is
+negative, the interval is halved. A negative value at an end point is a witness of
+arbitrage. The certificate runs, in order, the tests of the slices, of the pairs, and
+of the gaps: first \cref{prop:poly}, then \cref{prop:gap} where it does not
+conclude. A gap that fails keeps the blend of calls, which needs no proof.
+
+How many times must an interval be halved?
+
+\begin{theorem}[Completeness up to a margin]\label{thm:complete}\src{new}
+Let $R$ be a polynomial of degree $d$ on $[0,1]$ with $R\ge\mu>0$, and let $\kappa$ be
+the largest absolute Bernstein coefficient of $R''$. After $j$ halvings, the Bernstein
+coefficients of $R$ on every subinterval are nonnegative as soon as
+\[
+  4^{\,j}\ \ge\ \frac{\nu_d\,\kappa}{\mu},\qquad
+  \nu_d:=\frac{\lfloor d/2\rfloor\lceil d/2\rceil}{2d^2(d-1)},
+  \qquad \nu_{10}=\tfrac1{72},\quad \nu_{19}=\tfrac5{722}.
+\]
+\end{theorem}
+
+\begin{proof}
+On a subinterval of width $2^{-j}$, let $b_0,\dots,b_d$ be the Bernstein coefficients
+of $R$ and $D:=\max_i\lvert b_{i+2}-2b_{i+1}+b_i\rvert$. The second differences are
+the coefficients of $R''$ on the subinterval, times $4^{-j}/(d(d-1))$, and halving
+takes averages, so $D\le4^{-j}\kappa/(d(d-1))$. Let $\ell$ interpolate the points
+$(i/d,b_i)$ linearly and $q$ the points $(i/d,i^2)$. As $q$ has second differences
+$2$, $\frac D2q+\ell$ and $\frac D2q-\ell$ are convex. The Bernstein operator
+$\mathcal B$ maps $\ell$ to $R$ and does not decrease a convex function, so
+$\lvert\mathcal B\ell-\ell\rvert\le\frac D2(\mathcal Bq-q)$. At $i/d$, the bracket is
+$i(d-i)/d$, hence
+$b_i\ge\mu-\frac D{2d}\lfloor\frac d2\rfloor\lceil\frac d2\rceil$.
+\end{proof}
+
+The bound on $\lvert\mathcal B\ell-\ell\rvert$ is that of \citet{nairn1999sharp}. For
+two variables, the errors in each variable add, since evaluation at the nodes in one
+variable averages the second differences in the other. The certificate is thus
+complete for surfaces that satisfy the conditions with a margin. With nine halvings,
+it accepts a slice if $\min16w^2g\ge\kappa/(72\cdot4^9)\approx5.3\times10^{-8}\kappa$
+on every cell. Only a tangency can stay undecided.
+
+\section{Market surfaces}\label{sec:evidence}
+
+\paragraph{Surfaces} \src{note} We use end-of-day S\&P 500 chains (SPX) and daily
+bitcoin chains (BTC) from July to December 2025, and 60 synthetic markets, a third of
+them with a jump. Each chain is fitted by two methods whose smiles are spline slices:
+CVI, and LSCW, a natural spline whose shapes are coupled across expiries. As fitted,
+nearly no SPX surface is free of arbitrage at its own expiries. A repair moves the
+slices to the nearest ones, in the metric of the fit, that satisfy
+\cref{prop:slice,lem:calendar}, and the certificate accepts all of them
+(\cref{sec:repair}).
+
+\paragraph{How far are the gaps from failing?} \Cref{tab:margin} gives the largest
+ratio, over strikes, of the left side of \cref{eq:condition} to the right side.
+Below one, the gap is safe. The polynomial form of \cref{prop:poly} proves every gap
+in exact arithmetic.
 
 \begin{table}[ht]
 \centering\small
-\begin{tabular}{@{}lrrrr@{}}
+\begin{tabular}{@{}llrrrrr@{}}
 \toprule
-& & & \multicolumn{2}{c}{$\max_k\beta/(\sqrt{g_0}+\sqrt{g_1})^2$} \\
-\cmidrule(l){4-5}
-& Condition holds & With $g_0+g_1$ & Median & 99\% \\
+& & & & \multicolumn{3}{c}{Largest ratio over strikes} \\
+\cmidrule(l){5-7}
+Data & Fit & Gaps & Proved & Median & 99\% & Max \\
 \midrule
-BTC, LSCW & 396 of 396 & 396 & 0.04 & 0.42 \\
-BTC, CVI & 392 of 396 & 389 & 0.06 & 0.93 \\
-SPX, LSCW & 755 of 755 & 754 & 0.01 & 0.29 \\
-SPX, CVI & 754 of 755 & 753 & 0.01 & 0.44 \\
+BTC, 46 days & LSCW & 396 & 396 & 0.04 & 0.35 & 0.39 \\
+ & CVI & 396 & 396 & 0.05 & 0.52 & 0.69 \\
+SPX, 14 days & LSCW & 755 & 755 & 0.01 & 0.26 & 0.53 \\
+ & CVI & 755 & 755 & 0.01 & 0.35 & 0.60 \\
+Synthetic, 60 markets & LSCW & 660 & 660 & 0.01 & 0.84 & 0.91 \\
+ & CVI & 660 & 660 & 0.01 & 0.89 & 0.98 \\
 \bottomrule
 \end{tabular}
-\caption{The condition of \cref{prop:two} on the gaps between fitted slices, 46
-BTC days and 14 SPX days. A value below $1$ means that every intermediate smile
-is free of butterfly arbitrage.}
-\label{tab:two}
+\caption{The condition of \cref{thm:two} on the gaps between fitted expiries, after
+the repair. Proofs use \cref{prop:poly}. The ratios are computed on a grid of
+strikes.}
+\label{tab:margin}
 \end{table}
+
+\paragraph{Accuracy} \Cref{tab:accuracy} compares rules at expiries held out of the
+fits. The plain blend is the weakest, because of its wings. A remedy is to insert
+slices in each gap, so that calls are blended over short intervals only. The linear
+rule needs none: it ties the remedy on SPX and is $6\%$ behind on BTC. With one
+inserted slice, it is ahead on BTC (\rerun{0.808} against \rerun{0.851} on 92 days for
+LSCW).
 
 \begin{table}[ht]
 \centering\small
@@ -260,38 +486,62 @@ is free of butterfly arbitrage.}
 \toprule
 & \multicolumn{2}{c}{BTC (184 days)} & \multicolumn{2}{c}{SPX} \\
 \cmidrule(lr){2-3}\cmidrule(l){4-5}
-Between the fitted slices & LSCW & CVI & LSCW (42 days) & CVI (21 days) \\
+Between fitted expiries & LSCW & CVI & LSCW (42 days) & CVI (21 days) \\
 \midrule
-Blend of calls & 4.261 & 4.231 & 0.400 & 0.427 \\
-Blend of calls, $S=1$ & 1.349 & 1.333 & 0.364 & 0.381 \\
-Blend of calls, $S=4$ (the note) & 0.856 & 0.872 & 0.355 & 0.380 \\
-Blend of calls, $S=8$ & 0.826 & 0.846 & 0.355 & 0.379 \\
-Total variance linear in time, fixed $k$ & 0.912 & 0.926 & 0.355 & 0.377 \\
-ATM variance and shape linear, fixed $k/\sqrt{w(0)}$
-  & 0.813 & 0.837 & 0.355 & 0.378 \\
+Blend of calls & 4.261 & 4.231 & \rerun{0.400} & \rerun{0.427} \\
+Blend of calls, four inserted slices & 0.856 & 0.872 & \rerun{0.355} & \rerun{0.380} \\
+Total variance linear in time & 0.912 & 0.926 & \rerun{0.355} & \rerun{0.377} \\
 \bottomrule
 \end{tabular}
-\caption{Mean distance outside the spread at held-out expiries, in
-half-spreads, from the same repaired slices. $S$ is the number of inserted
-slices per gap. On 92 BTC days, LSCW with total variance linear in between is at
-0.914 with no inserted slice, 0.808 with one and 0.805 with four, against 0.851
-for the note's method.}
-\label{tab:interp}
+\caption{Mean distance of the predicted price outside the bid-ask spread at held-out
+expiries, in half-spreads, from the same repaired slices.}
+\label{tab:accuracy}
 \end{table}
 
-\section{What the blend of calls does in a wing}
+\paragraph{Local volatility} Dupire's local variance is $\partial_tw/g$, so it exists
+exactly where the surface is strictly free of arbitrage. Between the expiries of a
+BTC surface, the blend makes it fall steeply after each slice, inserted slices repeat
+the pattern, and the linear rule removes it (\cref{fig:lv}). The repair matters too.
+Halfway between expiries, at 101 strikes inside the quotes of \rerun{14} SPX days, the
+CVI surfaces as fitted have an undefined local volatility on \rerun{12} days, and the
+LSCW surfaces on \rerun{11}. Repaired, none has.
 
-\noindent The inflation of the wings is well known. The proposition gives its
-size. It is material for a remark, with a reference for the effect.
+\begin{figure}[ht]
+\centering
+\includegraphics[width=.92\textwidth]{local-vol-gap}
+\caption{Local volatility between two expiries of the BTC surface of 15 September
+2025, 102 and 193 days, from the same LSCW slices.}
+\label{fig:lv}
+\end{figure}
 
-\begin{proposition}\label{prop:blend}
-Let $c_0\le c_1$ be the calls of two slices whose right wings are affine, with
-slopes $0\le s_0<s_1<2$, and let $w_\alpha$ be the total variance of
-$(1-\alpha)c_0+\alpha c_1$ for $0<\alpha\le1$. As $k\to\infty$,
+\paragraph{Cost} In plain Python integers, proving the gaps of a surface with
+\cref{prop:gap} takes about \rerun{60}\,ms on BTC and \rerun{460}\,ms on SPX, and with
+\cref{prop:poly} about twice as long. Floating-point evaluation with an error bound
+settles at least \rerun{99.95\%} of the cells of \cref{prop:gap} in \rerun{3} and
+\rerun{11}\,ms. That bound is argued, not proved.
+
+\section{Conclusion}
+
+Linear total variance is safe between two smiles whose shapes are close, relative to
+the room that their densities leave. On equity index and bitcoin surfaces, the room is
+ample. Around scheduled events it can vanish, and then the rule creates arbitrage
+between two smiles that have none. The condition of \cref{thm:two} tells the two cases
+apart from the listed smiles alone, and for spline smiles exact arithmetic turns it
+into a proof. Three questions remain open: a condition that is also necessary, a rule
+that follows the density across an event, and rates and dividends that are not
+proportional.
+
+\appendix
+
+\section{The blend of calls in a wing}
+
+\begin{proposition}\label{prop:blend}\src{new, for a well-known effect}
+Let the right wings of $w_0\le w_1$ be affine, with slopes $0\le s_0<s_1<2$, and let
+$w_\alpha$ be the total variance of $(1-\alpha)c_0+\alpha c_1$, $0<\alpha\le1$. As
+$k\to\infty$,
 \[
-  w_1(k)-w_\alpha(k)\;\longrightarrow\;
-  \frac{8\,s_1^2}{4-s_1^2}\,\lvert\log\alpha\rvert,
-  \qquad\text{while}\quad w_1(k)-w_0(k)\sim(s_1-s_0)\,k .
+  w_1-w_\alpha\ \longrightarrow\ \frac{8\,s_1^2}{4-s_1^2}\,\lvert\log\alpha\rvert,
+  \qquad\text{while}\quad w_1-w_0\sim(s_1-s_0)\,k .
 \]
 The left wing is symmetric.
 \end{proposition}
@@ -300,141 +550,88 @@ The left wing is symmetric.
 Let $C(k,w)=\Phi(d_1)-e^k\Phi(d_2)$. As $C\le\Phi(d_1)$ and
 $\varphi(d)\ge\lvert d\rvert\,\Phi(d)$ for $d<0$,
 $\partial_w\log C=\varphi(d_1)/(2\sqrt w\,C)\ge\lvert d_1\rvert/(2\sqrt w)
-=(k/w-\frac12)/2$ where $d_1<0$. For $w\le w_1$ and $k$ large, this is at
-least a constant close to $(2-s_1)/(4s_1)>0$. Since $\alpha c_1\le c_\alpha\le
-c_1$, $w_1-w_\alpha$ is bounded, so $w_\alpha/k\to s_1$. Let $R$ be the Mills
-ratio, $R(y)=y^{-1}+O(y^{-3})$. Then
+=(k/w-\frac12)/2$ where $d_1<0$. For $w\le w_1$ and $k$ large, this is at least a
+constant close to $(2-s_1)/(4s_1)>0$. Since $\alpha c_1\le c_\alpha\le c_1$,
+$w_1-w_\alpha$ is bounded, so $w_\alpha/k\to s_1$. Let $R$ be the Mills ratio,
+$R(y)=y^{-1}+O(y^{-3})$. Then
 $C=\varphi(d_1)\,[R(\lvert d_1\rvert)-R(\lvert d_2\rvert)]$ with
 $\lvert d_2\rvert-\lvert d_1\rvert=\sqrt w$, so
 $\partial_w\log C=\frac{\lvert d_1d_2\rvert}{2w}\,(1+O(1/k))
-\to\frac{4-s_1^2}{8s_1^2}$, uniformly for $w$ between $w_\alpha$ and $w_1$.
-Finally $c_0/c_1\to0$ because $s_0<s_1$, so
-$\log c_1-\log c_\alpha\to\lvert\log\alpha\rvert$. Integrating
-$\partial_w\log C$ from $w_\alpha$ to $w_1$ gives the limit. Put--call symmetry
-gives the left wing.
+\to\frac{4-s_1^2}{8s_1^2}$, uniformly for $w$ between $w_\alpha$ and $w_1$. Finally,
+$c_0/c_1\to0$ because $s_0<s_1$, so
+$\log c_1-\log c_\alpha\to\lvert\log\alpha\rvert$. Integrating $\partial_w\log C$ from
+$w_\alpha$ to $w_1$ gives the limit, and put--call symmetry the left wing.
 \end{proof}
 
-At every time after $T$, however early, the blended wing is a bounded distance
-below the later wing. Nearly all of the calendar variance of the wing accrues
-just after $T$. Inserting slices repeats the jump at each of them.
-\Cref{fig:lv} shows the effect at strikes that a desk uses.
+\section{Fits and repair}\label{sec:repair}
 
-\begin{figure}[ht]
-\centering
-\includegraphics[width=.92\textwidth]{local-vol-gap}
-\caption{Dupire local volatility inside one gap of the BTC surface of
-15 September 2025, 102 to 193 days, from the same LSCW slices.}
-\label{fig:lv}
-\end{figure}
+\src{note, sections 4 and 5, to be shortened to about a page} The fits give one spline
+slice per expiry. The repair solves a few small quadratic programs on sufficient,
+linearized forms of the conditions of \cref{prop:slice,lem:calendar}, in the metric of
+the Hessian of the fit. It should run only on surfaces that the certificate rejects.
+For a fit with constraints of its own, such as CVI, the repair is a projection, not a
+step of sequential quadratic programming, because the gradient of the objective is not
+zero at the fit.
 
-\section{The certificate is complete up to a margin}
+LSCW and CVI use the same functions: with $f''=0$ at both end knots, a CVI slice is the
+natural cubic spline through its knot values. What separates them is LSCW's coupling of
+consecutive shapes. \Cref{thm:two} gives a reason for it beyond accuracy: it keeps
+$h_0-h_1$ small. On BTC, the largest ratio of \cref{tab:margin} is \rerun{0.39} for
+LSCW and \rerun{0.69} for CVI. When all slices have one shape, more is true.
 
-\begin{theorem}\label{thm:complete}
-Let $R$ be a polynomial of degree $d$ on $[0,1]$ with $R\ge\mu>0$, and let
-$\kappa$ be the largest absolute Bernstein coefficient of $R''$ in degree
-$d-2$. After $j$ halvings, every Bernstein coefficient of $R$ on every
-subinterval is nonnegative as soon as
-\[
-  4^{\,j}\ \ge\ \frac{\nu_d\,\kappa}{\mu},\qquad
-  \nu_d:=\frac{\lfloor d/2\rfloor\lceil d/2\rceil}{2d^2(d-1)},
-  \qquad \nu_3=\tfrac1{18},\quad \nu_{10}=\tfrac1{72}.
-\]
-\end{theorem}
+\begin{lemma}[Shared shape]\src{note, Lemma 6}
+Let $w_i(k)=a_i^2f(k/a_i)$ with $a_1\le\dots\le a_N$. If $w_N>0$ satisfies \ref{i} and
+\ref{ii}, so does every $w_i$, and $w_1\le\dots\le w_N$.
+\end{lemma}
 
-\begin{proof}
-On a subinterval of width $2^{-j}$, let $b_0,\dots,b_d$ be the Bernstein
-coefficients of $R$ in the local coordinate and
-$D:=\max_i\lvert b_{i+2}-2b_{i+1}+b_i\rvert$. The second differences are those
-of $R''$ on the subinterval, times $4^{-j}/(d(d-1))$, and halving takes
-averages, so $D\le4^{-j}\kappa/(d(d-1))$. Let $\ell$ interpolate the points
-$(i/d,b_i)$ linearly and $q$ the points $(i/d,i^2)$. As $q$ has second
-differences $2$, $\ell+\frac D2q$ and $\frac D2q-\ell$ are convex. The
-Bernstein operator $\mathcal B_d$ maps $\ell$ to the polynomial and does not
-decrease a convex function, so
-$\lvert\mathcal B_d\ell-\ell\rvert\le\frac D2(\mathcal B_dq-q)$. At $i/d$ the
-bracket is $i(d-i)/d$, hence
-$b_i\ge\mu-\frac D{2d}\lfloor\frac d2\rfloor\lceil\frac d2\rceil$.
-\end{proof}
+\section{From the note to this draft, and what is left}\label{sec:map}
 
-This is the bound of \citet{nairn1999sharp}, which quadratic coefficients
-attain. With nine halvings, the note's certificate therefore accepts every cell
-with $\min Q\ge\kappa/(72\cdot4^9)\approx5.3\times10^{-8}\,\kappa$. It is
-complete for surfaces that satisfy the conditions with a margin, and only a
-tangency can leave it undecided. Real-root isolation of $R$ would decide those
-too, as its coefficients are rational.
-
-The tensor coefficients of \cref{prop:gap} obey the same bound, with one term per
-variable. Evaluation at the nodes averages the coefficients in one variable and
-leaves their second differences in the other no larger, so the two errors add.
-Halving in both variables divides each by four.
-
-\section{LSCW next to CVI}
-
-\paragraph{Same functions} CVI requires $f''=0$ at both end knots. Its slice is
-then the natural cubic spline through its knot values, continued along its
-tangents, which is also what an LSCW slice is. On the same strikes the two
-families contain the same functions. They differ in three ways: LSCW fixes
-$f(0)=1$ and fits the level, CVI fixes the level and fits $f(0)$; the default
-knots differ; and the objectives differ. On three surfaces fitted by our CVI
-program, the slices differ from the natural spline through their knot values
-by at most $4\times10^{-11}$.
-
-\paragraph{The coupling} The term that penalizes
-$\lVert\boldsymbol\beta_{i+1}-\boldsymbol\beta_i\rVert^2$ is what separates the two fits. It is
-convex, so CVI's program can carry it unchanged. \Cref{tab:coupling} adds it to
-CVI with LSCW's scale $\tau=0.35$, untuned.
-
-\begin{table}[ht]
-\centering\small
-\begin{tabular}{@{}lrrrr@{}}
+\begin{center}\small
+\begin{tabular}{@{}p{.36\textwidth}p{.58\textwidth}@{}}
 \toprule
-& \multicolumn{2}{c}{BTC (184 days)} & \multicolumn{2}{c}{SPX (14 days)} \\
-\cmidrule(lr){2-3}\cmidrule(l){4-5}
-& Strikes & Wings & Strikes & Wings \\
+Before & Here \\
 \midrule
-LSCW & 0.108 & 0.266 & 0.0008 & 0.259 \\
-LSCW without the coupling & 0.319 & 0.599 & 0.0012 & 0.626 \\
-LSCW with squared loss & 0.108 & 0.266 & 0.0008 & 0.259 \\
-CVI & 0.160 & 0.370 & 0.0015 & 0.536 \\
-CVI on LSCW's knots & 0.153 & 0.353 & 0.0025 & 0.459 \\
-CVI with the coupling & 0.108 & 0.233 & 0.0013 & 0.358 \\
-CVI with the coupling, on LSCW's knots & 0.103 & 0.232 & 0.0021 & 0.288 \\
+Title, abstract, introduction & Replaced. The subject is the interpolation, not the
+  three operations \\
+2 Spline slices, Lemmas 1 and 2, Proposition 1 & \Cref{prop:slice}, stated in $w$
+  instead of $f$. The proofs move here unchanged \\
+2 Bernstein coefficients & \Cref{sec:certificate} \\
+3 Blend, Lemmas 3 to 5, Proposition 2 & \Cref{sec:setting,sec:spline}. The blend is the
+  alternative, not the subject \\
+4 Repair & \Cref{sec:repair}, one page. Constants stay in the repository \\
+4 Insert & One row of \cref{tab:accuracy}. The candidates and the correction of the
+  slopes go \\
+4 Certify, Table 1 & \Cref{sec:certificate} \\
+5 LSCW & Two sentences and the shared-shape lemma. The basis, the priors and the figures
+  go \\
+6 Methods, Data, Protocol & One page in \cref{sec:evidence}. The history of the test sets
+  goes to a footnote \\
+6 Results on strikes and wings, LSCW against CVI & Out: another question \\
+6 Audit & One sentence. The cost of trading the violations goes \\
+\midrule
+Pull request 12 & \Cref{prop:gap}, now the second line after \cref{prop:poly} \\
+Earlier proposal: condition with $w_0$ in place of $w_u$ & Replaced by \cref{thm:two},
+  sharper and proved in fewer lines \\
+Earlier proposal: density of certified splines & Out. \Cref{thm:grid} answers the
+  question that matters here \\
+Earlier proposal: text for \emph{Risk}, ablation of LSCW & Out \\
 \bottomrule
 \end{tabular}
-\caption{Mean distance outside the spread on held-out strike blocks and wings,
-in half-spreads, slices repaired. A diagnostic on the test days, not a tuned
-comparison.}
-\label{tab:coupling}
-\end{table}
+\end{center}
 
-\section{Density of certified surfaces: outline only}\label{sec:density}
-
-\noindent\textbf{Claim (density).} Let $c(T_1,\cdot)\le\dots\le c(T_N,\cdot)$
-be normalized calls free of butterfly arbitrage, with no mass at zero. For
-every $\varepsilon>0$ there is a spline surface that satisfies all conditions
-strictly and is within $\varepsilon$ of these prices, uniformly in strike.
-\emph{Restricting to certified splines costs nothing in flexibility.}
-
+\noindent\textbf{Left to do}
 \begin{enumerate}
-\item \emph{Bounded support.} For a call function $c$, let $\mathcal T_Rc$ be
-  the supremum of $0$ and of the affine functions below $c$ that are at most
-  $0$ at $R$. It is convex, at least $(1-x)^+$ for $R\ge1$, zero beyond $R$, and
-  increases to $c$ with $R$. As $c\le\tilde c$ implies
-  $\mathcal T_Rc\le\mathcal T_R\tilde c$, calendar order survives. The same
-  operator on puts bounds the support away from zero.
-\item \emph{Strictness.} Multiply each law by an independent mean-one lognormal
-  whose log-variance $\delta_i$ is small and increases with $i$. The densities
-  become positive and smooth, and calendar order strict.
-\item \emph{Wings.} \textbf{To be written out:} for such a law, $w\to\delta_i$
-  and $w'$, $kw'$, $w''\to0$ as $\lvert k\rvert\to\infty$, so $g\to1$. The
-  slice can then be bent to a constant far out while $g>0$ and the calendar
-  order remain strict.
-\item \emph{Splines.} On the remaining compact set, cubic spline interpolation
-  converges with two derivatives, uniformly. Strict inequalities pass to the
-  spline on fine enough knots, common to all slices in $k/a_i$.
+\item A thorough literature search on \cref{prop:identity,thm:two}. A first one found
+  the two preprints cited in the introduction, neither with a condition.
+\item Single names around earnings: the case where \cref{thm:two} should fail, on real
+  quotes. This is the evidence that a referee will ask for.
+\item Full runs for the numbers in red, over all test days.
+\item Code: port the certificate of pull request 12 to spline families, add
+  \cref{prop:poly} (prototype in \texttt{two\_slice.py}), and prove the error bound
+  of the filter or drop it.
+\item The proofs of \cref{prop:slice}, \cref{lem:calendar}, \cref{lem:scale} and the
+  shared-shape lemma, from the note.
 \end{enumerate}
-With \cref{thm:complete}, the certificate accepts the approximating surface
-after finitely many halvings.
 
 \bibliographystyle{plainnat}
 \bibliography{../../docs/note/references,extra}
