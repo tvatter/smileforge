@@ -14,7 +14,7 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 
-from smileforge import parameter_names
+from smileforge import Natural
 from smileforge.family import basis
 
 from . import REPO
@@ -48,7 +48,7 @@ def draw(out):
   z = np.linspace(-6, 6, 1201)
   phi = basis(GRID).at(z)[0]
   at = basis(GRID).at(np.array(GRID))[0]  # basis-function values at the knots
-  names = parameter_names(GRID)[1:]
+  names = Natural(GRID).names()[1:]
   knots = np.array(GRID)
 
   def polyline(j):

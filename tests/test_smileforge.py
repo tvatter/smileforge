@@ -19,12 +19,12 @@ from smileforge import (
   coverage_grid,
   fit_lscw,
   insert,
-  parameter_names,
   project,
 )
-from smileforge.exact import _density, _segment, _tail
+from smileforge.build import _central
+from smileforge.exact import _density, _segment, _tail, parameter_names
 from smileforge.family import basis
-from smileforge.fit import _central, _term_step, roughness
+from smileforge.fit import _term_step, roughness
 from smileforge.repair import STEPS, _repair
 
 

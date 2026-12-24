@@ -12,7 +12,6 @@ from .exact import (
   Rejected,
   Violation,
   certify,
-  parameter_names,
 )
 from .family import Clamped, Family, Natural, family_of
 from .fit import coverage_grid, fit, fit_lscw, project
@@ -39,7 +38,6 @@ __all__ = [
   "fit_cvi",
   "fit_lscw",
   "insert",
-  "parameter_names",
   "project",
   "repair",
 ]

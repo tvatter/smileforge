@@ -18,7 +18,7 @@ The basis functions $\varphi_r$ are fixed functions of a grid of normalized knot
 
 So the shape parameters set the slope of $f$ on each cell. The basis functions are natural cubic splines, continued along their tangent lines outside the knots, which smooth the corners; on each cell, $f$ is a cubic whose coefficients are affine in $\beta$.
 
-`parameter_names(grid)` gives the column order. By default `fit_lscw` builds the grid from the quotes with `coverage_grid(quotes)`: knots at 0 and ±0.5, then doubling (±1, ±2, ±4, ...) out to an outer knot on each side that covers the most extreme quoted $z$ of any expiry, rounded up to 2, 3, 4, 6, 8, 12, 16, 24 or 32 (32 is a cap). The knots at ±0.5 follow tight long-dated quotes (SPX) whose curvature lies within $|z|<1$; without them the fit bends the inner cells by moving unquoted outer knots. Any custom grid also works if it increases strictly, contains zero, has at least two knots on each side, and has its two knots nearest zero placed symmetrically.
+`Natural(grid).names()` gives the column order. By default `fit_lscw` builds the grid from the quotes with `coverage_grid(quotes)`: knots at 0 and ±0.5, then doubling (±1, ±2, ±4, ...) out to an outer knot on each side that covers the most extreme quoted $z$ of any expiry, rounded up to 2, 3, 4, 6, 8, 12, 16, 24 or 32 (32 is a cap). The knots at ±0.5 follow tight long-dated quotes (SPX) whose curvature lies within $|z|<1$; without them the fit bends the inner cells by moving unquoted outer knots. Any custom grid also works if it increases strictly, contains zero, has at least two knots on each side, and has its two knots nearest zero placed symmetrically.
 
 ## Install and run
 
@@ -47,12 +47,12 @@ The reference measurements in `data/fixtures/replay_measured.json` used Python 3
 
 ```python
 from experiments.demo import synthetic
-from smileforge import fit, parameter_names, certify
+from smileforge import fit, certify
 
 truth, quotes, _ = synthetic("event")
 r = fit(quotes)
 s = r.surface  # certified, with 4 inserted slices per gap
-print(parameter_names(s.grid), r.fitted.parameters[0])
+print(s.family.names(), r.fitted.parameters[0])
 print(r.steps, r.repairs, r.iv_rmse, r.within_error, r.max_error_units)
 print(s.iv(0.25, [-0.15, 0.0, 0.15]))
 print(s.call(0.25, 0.0))  # C / (D_T F_T)
