@@ -143,7 +143,7 @@ Two things already speak against the rule there. On SPX, hidden expiries within 
 - *before*: the last four closes before the release;
 - *ordinary*: three closes from the 15th calendar day after it, so that no expiry used spans another announcement.
 
-**Quotes.** Calls only, at all strikes: without a dividend before expiry, an American call is worth its European one, while a put is not. Expiries of 2 to 70 days, with at least 6 usable quotes.
+**Quotes.** Calls only, at all strikes: without a dividend before expiry, an American call is worth its European one, while a put is not. The forward comes from put-call parity near the money, once the early-exercise value of the puts, from a binomial tree, is taken off (it was a median of 0.01 to 0.07 half-spreads there in the pilot). The discount comes from the overnight rate. Expiries of 2 to 70 days, with at least 6 usable quotes.
 
 **Designs.** With the expiries after the release: hide the second one, or fit only the first and the last and hide those between. A third design has the release between the two fitted expiries.
 
