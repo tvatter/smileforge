@@ -25,3 +25,9 @@ data/results/
 docs/note/*
 !docs/note/*.tex
 !docs/note/*.bib
+
+# LaTeX build products of the paper (built by `make paper`)
+docs/paper/*
+!docs/paper/*.tex
+!docs/paper/*.bib
+!docs/paper/checks/

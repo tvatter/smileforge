@@ -1,5 +1,5 @@
 # Thin wrappers around uv. Run `make` for the list.
-.PHONY: help sync lint typecheck check format test test-lowest replay build note clean
+.PHONY: help sync lint typecheck check format test test-lowest replay build note paper clean
 .DEFAULT_GOAL := help
 
 UV := uv
@@ -40,7 +40,11 @@ build: ## Build the sdist and wheel into dist/
 note: ## Typeset the method note (latexmk, pdfLaTeX) into docs/note/
 	latexmk -pdf -cd -interaction=nonstopmode docs/note/certified-surfaces.tex
 
+paper: ## Typeset the paper on averaging smiles into docs/paper/
+	latexmk -pdf -cd -interaction=nonstopmode docs/paper/averaging-smiles.tex
+
 clean: ## Remove build artifacts and caches
 	rm -rf build/ dist/ htmlcov/ .coverage coverage.xml .pytest_cache/ .ruff_cache/
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
 	cd docs/note && latexmk -C -bibtex certified-surfaces.tex
+	cd docs/paper && latexmk -C -bibtex averaging-smiles.tex
