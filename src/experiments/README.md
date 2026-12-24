@@ -58,12 +58,16 @@ The settings of both fits (smileforge's grid spacing and prior, CVI's knot place
 
 ### Rules between expiries
 
-`rules` compares rules for the smile between two expiries: it hides expiries from the fit and prices their quotes from the two fitted neighbors. [docs/paper/protocol.md](../../docs/paper/protocol.md) defines the data, designs, rules, errors and claims, and was fixed before the new data was requested. Every table comes from two commands:
+`rules` compares rules for the smile between two expiries: it hides expiries from the fit and prices their quotes from the two fitted neighbors. [docs/paper/protocol.md](../../docs/paper/protocol.md) defines the data, designs, rules, errors and claims of its two rounds, each fixed before its new data was requested. Every table comes from two commands:
 
 ```sh
-for d in spx-dev crypto-dev spx-2023-24 eth-test; do bench rules $d --workers 34; done   # results/rules-DATASET
-bench rules-report spx-2023-24 spx-dev eth-test crypto-dev   # results/rules-report
+for d in spx-dev crypto-dev spx-2023-24 eth-test spx-2026 btc-test; do
+  bench rules $d --workers 34   # results/rules-DATASET
+done
+bench rules-report spx-2026 btc-test spx-2023-24 eth-test spx-dev crypto-dev   # results/rules-report
 ```
+
+`claims.csv` holds the claims of the first round, `second.csv` those of the second.
 
 `rules` refuses snapshots that differ from `data/manifest.csv` and never overwrites a run. An SPX day takes about 45 s on one core, most of it for the dense arbitrage check of every gap.
 

@@ -1,6 +1,11 @@
 # Protocol: which rule between two expiries?
 
-Fixed on 24 December 2026, before the rules were run on any of the new data below. This file and the code that makes every table were pushed first; the new SPX quotes were requested after that. Whatever departs from the protocol later goes into its last section, with the reason.
+There are two rounds, both fixed on 24 December 2026.
+
+1. **The first round** goes down to "Results of the first round". Its main claim failed on new SPX data. Its text, apart from those results, is the one pushed before that data was requested (commits 6069247 and 468daf1).
+2. **The second round** starts at "Second round". It changes one thing, the at-the-money level between two expiries, and tests it on other new data.
+
+Each time, this file and the code that makes every table were pushed before the new SPX quotes were requested. Whatever departs from the protocol goes into its last section, with the reason.
 
 ## Question
 
@@ -128,6 +133,134 @@ The same code gives these numbers on the development data, on which the rule was
 
 Two things already speak against the rule there. On SPX, hidden expiries within two weeks are priced worse than at fixed strike when the chain is thinned (0.832 against 0.782 at 0.4, and 1.738 against 1.365 at 0.8), which is why claim (a) starts at two weeks. And `rays-log` and `shape` are slightly more accurate than `rays` on SPX (0.278 and 0.277 against 0.294 on `thin-0.4`), although the conditions of claim (c) do not make them safe.
 
+## Results of the first round
+
+Run on 24 December 2026 at commit 8ae505d.
+
+| Claim | On | `rays` | `strike` | Change | 95% interval of the difference | Days better | Passes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| a | SPX 2023–24, `thin-0.4`, beyond two weeks | 0.673 | 0.633 | +6% | 0.014 to 0.067 | 151 of 393 | **no** |
+| a | SPX 2023–24, `thin-0.8`, beyond two weeks | 2.863 | 2.542 | +13% | 0.164 to 0.475 | 133 of 391 | **no** |
+| b | SPX 2023–24, full chain | 0.0803 | 0.0808 | −1% | −0.0019 to 0.0013 | 229 of 392 | yes |
+| c | SPX 2023–24, 58,246 gaps | | | | no failure | | yes |
+| d | SPX 2023–24, full chain, trading against calendar time | 0.0803 | 0.253 (calendar) | −68% | −0.186 to −0.160 | 388 of 392 | yes |
+| a | ETH, `thin-0.8`, beyond two weeks | 0.525 | 0.719 | −27% | −0.241 to −0.151 | 156 of 182 | yes |
+| b | ETH, full chain | 0.254 | 0.304 | −17% | −0.062 to −0.039 | 154 of 184 | yes |
+| c | ETH, 3,772 gaps | | | | no failure | | yes |
+
+**The main claim fails on SPX**, in 2023 (+11% and +17%) and in 2024 (+5% and +10%), and with CVI as the fit too. The other claims hold.
+
+**The cause is the level at the money, not the shape of the smile.** Beyond two weeks on SPX 2023–24:
+
+- With the hidden expiry's own level, rays come much closer than fixed strike: 0.154 against 0.419 on `thin-0.4` (better on 388 of 393 days), and 0.620 against 1.983 on `thin-0.8` (388 of 391).
+- The level that the clock gives, linear in trading time, was too high at 79% and 89% of the hidden expiries, by 0.8% and 2.9% of the volatility on average.
+- At fixed strike the skew in between comes out too flat, at 85% and 96% of these expiries. This lowers the puts, which are most of the quotes, and so hides part of a level that is too high. Along rays the skew is off by half as much, and the error of the level shows.
+
+## Second round
+
+### What changes
+
+Only the at-the-money level between two expiries. In the first round, total variance at the money was linear in the clock. Now it is a power of it. If w₀ and w₁ are the at-the-money total variances of the two expiries, at the clock times t₀ and t₁, then
+
+> w(t) = w₀ (t/t₀)^p, with p = log(w₁/w₀) / log(t₁/t₀).
+
+So log w is linear in log t. This level uses the two neighbors only and has no parameter. It increases with t and stays between w₀ and w₁, and it is exact when volatility does not depend on maturity. The theorem holds for any increasing level, so averages along rays stay free of arbitrage.
+
+**The rule under test** is `rays` with this level. **The rule to beat** stays the usual one, total variance linear in time at fixed strike. Fit, clock, designs and errors are those of the first round.
+
+### How the level was chosen
+
+On data already used, after the first round had failed. The table gives the mean size of the error of the at-the-money volatility, in percent, at hidden SPX expiries beyond two weeks: first for June 2023 to December 2024, then for January to June 2025.
+
+| Level between two expiries | Uses | `thin-0.4` | `thin-0.8` | `monthlies` | full chain |
+| --- | --- | --- | --- | --- | --- |
+| total variance linear in time (first round) | 2 expiries | 1.34, 0.66 | 3.41, 1.68 | 1.10, 0.74 | 0.43, 0.26 |
+| **total variance a power of time** | 2 expiries | 0.98, 0.54 | 1.74, 1.09 | 1.03, 0.58 | 0.42, 0.25 |
+| V linear in √t | 2 expiries | 1.12, 0.57 | 2.48, 1.24 | 1.04, 0.64 | 0.42, 0.25 |
+| volatility linear in log t | 2 expiries | 1.00, 0.55 | 1.83, 1.17 | 1.04, 0.57 | 0.42, 0.25 |
+| volatility linear in √t | 2 expiries | 1.00, 0.63 | 1.76, 1.53 | 1.08, 0.64 | 0.42, 0.25 |
+| six smooth curves (range) | all expiries | 0.96–1.00, 0.52 | 1.63–1.69, 1.04–1.12 | 1.03–1.10, 0.54–0.61 | 0.45–0.57, 0.26–0.35 |
+
+The six curves are monotone cubics of total variance in time, with and without the origin, of volatility in log t and of log w in log t, and a natural cubic spline and Akima's curve of volatility in log t.
+
+The power of time is the best of the levels that use two expiries, or within 0.01 of the best. The curves through all expiries are slightly better on thinned chains and worse on the full chain. Two levels were then tried on prices, the power of time and one of the curves (the monotone cubic with the origin), and the curve was again worse on the full SPX chain, though better on that of BTC and ETH.
+
+### Data
+
+| Name | Snapshots | Status |
+| --- | --- | --- |
+| `spx-2026` | SPX, end of day, 2 January to 18 December 2026 | new, the main evidence. No quote of these days was requested before this text was pushed. The set ends there because we had already looked at the days after it: a Yahoo snapshot of 21 December and ThetaData's row counts for 21 and 22 December |
+| `btc-test` | BTC on Deribit, 12:00 UTC, every day from 1 July to 31 December 2025 | not untouched. The library's own benchmark scored its fits there, between expiries too, and on 24 December 2026 also averages along rays with the linear level (0.759, against 0.911 for the usual rule, on its own choice of hidden expiries). New for the power of time and for `thin-0.8` |
+
+What is left out follows the rules of the first round. In 2026 that is the early close of 27 November. The exchange is closed all day on 1 January, 19 January, 16 February, 3 April, 25 May, 19 June, 3 July, 7 September, 26 November and 25 December 2026.
+
+### Claims
+
+All use LSCW, with days paired and weeks resampled as in the first round.
+
+| | Claim | Where | It passes if |
+| --- | --- | --- | --- |
+| 2a | On sparse chains, the rule under test beats the usual one beyond two weeks | SPX: `thin-0.4` and `thin-0.8`, one test each. BTC: `thin-0.8` | its mean error is at least 10% lower and the interval of the difference is below zero |
+| 2b | That is not the level alone: rays also beat fixed strike when both have the new level | the same three | the same |
+| 2c | On the full chain, nothing is lost | `one-out`. SPX: all maturities. BTC: beyond two weeks | its mean error is at most 0.005 half-spreads above that of the usual rule |
+| 2d | The theorem applies to real smiles | every gap of every fit | its conditions hold, and no average along rays has a negative density or a calendar violation |
+
+- (2c) starts at two weeks on BTC because the new level is worse below. On the full chain of ETH, July to December 2025, the error within two weeks was 0.940, against 0.532 along rays with the linear level and 0.611 for the usual rule. We report the short end with the secondary results.
+- As before, every line stands alone, and we report every line, passed or not. Both rounds go into the paper whatever comes out, and the rule and its level do not change after this one.
+
+### Secondary results
+
+These carry no pass rule:
+
+- claims (a) to (d) of the first round, on the new data;
+- the errors by maturity with both levels, the first two weeks included;
+- the error of the at-the-money volatility with both levels;
+- `monthlies` on SPX and `thin-0.4` on BTC;
+- the other rules with the new level;
+- claims (2a) to (2d) with CVI as the fit.
+
+### A prediction
+
+At the same level, rays and fixed strike differ in the skew they give in between. Suppose that V·V′ at the money grows with maturity like V^g. When volatility is about constant, this means that the skew of implied volatility decays like T^(g/2 − 1): like 1/√T for g = 1, and not at all for g = 2. For two expiries close to each other, rays then make the smaller error in the skew if g is below 3/2, and fixed strike if g is above 3/2.
+
+On the SPX days already used, g and the change in error from fixed strike to rays, both with the new level, were:
+
+| | 2–14 days | 14–60 days | 60–180 days | over 180 days |
+| --- | --- | --- | --- | --- |
+| g, June 2023 to December 2024 | 1.85 | 1.66 | 1.34 | 1.13 |
+| change on `thin-0.4`, `thin-0.8` | +2%, +11% | −4%, −2% | −43%, −59% | −55%, −65% |
+| g, January to June 2025 | 1.69 | 1.49 | 1.26 | 0.94 |
+| change on `thin-0.4`, `thin-0.8` | +7%, +28% | −18%, −32% | −71%, −65% | −74%, −66% |
+
+For SPX in 2026 we expect the same: g above 3/2 and no gain within two weeks, g below 3/2 and a clear gain beyond 60 days.
+
+### The same claims on data already used
+
+The level was chosen on these days, so this table confirms nothing. The new data has to. Fixed strike has the linear level in (2a) and (2c), and the new one in (2b).
+
+| Claim | On | rays, new level | fixed strike | Change | 95% interval of the difference | Days better | Passes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 2a | SPX, June 2023 to December 2024, `thin-0.4`, beyond two weeks | 0.404 | 0.633 | −36% | −0.256 to −0.200 | 364 of 393 | yes |
+| 2a | SPX, June 2023 to December 2024, `thin-0.8`, beyond two weeks | 1.154 | 2.542 | −55% | −1.511 to −1.259 | 378 of 391 | yes |
+| 2b | SPX, June 2023 to December 2024, `thin-0.4`, beyond two weeks | 0.404 | 0.598 | −32% | −0.213 to −0.175 | 375 of 393 | yes |
+| 2b | SPX, June 2023 to December 2024, `thin-0.8`, beyond two weeks | 1.154 | 2.101 | −45% | −1.038 to −0.857 | 371 of 391 | yes |
+| 2c | SPX, June 2023 to December 2024, full chain | 0.0791 | 0.0808 | −2% | −0.0040 to 0.0010 | 191 of 392 | yes |
+| 2d | SPX, June 2023 to December 2024, 58,246 gaps | | | | no failure | | yes |
+| 2a | SPX, January to June 2025, `thin-0.4`, beyond two weeks | 0.164 | 0.330 | −50% | −0.193 to −0.138 | 112 of 117 | yes |
+| 2a | SPX, January to June 2025, `thin-0.8`, beyond two weeks | 0.828 | 1.819 | −54% | −1.129 to −0.850 | 114 of 117 | yes |
+| 2b | SPX, January to June 2025, `thin-0.4`, beyond two weeks | 0.164 | 0.365 | −55% | −0.253 to −0.155 | 116 of 117 | yes |
+| 2b | SPX, January to June 2025, `thin-0.8`, beyond two weeks | 0.828 | 1.906 | −57% | −1.298 to −0.873 | 116 of 117 | yes |
+| 2c | SPX, January to June 2025, full chain | 0.0540 | 0.0564 | −4% | −0.0059 to 0.0007 | 67 of 117 | yes |
+| 2d | SPX, January to June 2025, 17,639 gaps | | | | no failure | | yes |
+| 2a | ETH, July to December 2025, `thin-0.8`, beyond two weeks | 0.367 | 0.719 | −49% | −0.493 to −0.225 | 152 of 182 | yes |
+| 2b | ETH, July to December 2025, `thin-0.8`, beyond two weeks | 0.367 | 0.557 | −34% | −0.232 to −0.151 | 157 of 182 | yes |
+| 2c | ETH, July to December 2025, full chain, beyond two weeks | 0.127 | 0.184 | −31% | −0.082 to −0.034 | 131 of 184 | yes |
+| 2d | ETH, July to December 2025, 3,772 gaps | | | | no failure | | yes |
+| 2a | BTC and ETH, January to June 2025, `thin-0.8`, beyond two weeks | 0.795 | 1.813 | −56% | −1.549 to −0.608 | 11 of 11 | yes |
+| 2b | BTC and ETH, January to June 2025, `thin-0.8`, beyond two weeks | 0.795 | 1.277 | −38% | −0.841 to −0.161 | 10 of 11 | yes |
+| 2c | BTC and ETH, January to June 2025, full chain, beyond two weeks | 0.309 | 0.580 | −47% | −0.377 to −0.164 | 11 of 13 | yes |
+| 2d | BTC and ETH, January to June 2025, 476 gaps | | | | no failure | | yes |
+
 ## Later parts, not run yet
 
 ### Single stocks
@@ -155,7 +288,7 @@ Two things already speak against the rule there. On SPX, hidden expiries within 
 
 ### What the choice of rule is worth in money
 
-For every day of `spx-2023-24`, on the full chain and on `thin-0.4`, at every hidden date and for each rule with the clock's level:
+For every day of `spx-2023-24`, on the full chain and on `thin-0.4`, at every hidden date and for each rule, with both levels of the second round:
 
 - a digital call at −1, 0 and 1 standard deviations;
 - a variance swap, from the strip of out-of-the-money options;
