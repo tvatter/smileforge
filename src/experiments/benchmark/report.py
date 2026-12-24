@@ -23,8 +23,7 @@ default):
   (SEED), so the numbers are reproducible;
 - failures, coverage and the external audit of the fits to all quotes;
 - per model, whether its slices as fitted certify, the repairs, and the
-  median fit time of the run (under its parallel load);
-- the gaps where smileforge (or CVI+ops) keeps no inserted slice.
+  median fit time of the run (under its parallel load).
 
 With results/timing.json (`timing`), also the single-core times (table
 tab:time, with the fit / repair / certify split)
@@ -259,10 +258,8 @@ def certification(f):
   models that certify, also the fits whose slices certify as fitted
   (certified_first), those whose fitted slices the repair moves
   (repaired: a repair step), the check that rejects the slices as fitted
-  (rejected_*), the gaps whose inserted slices needed a repair
-  (gaps_repaired), and the medians of the time split recorded in the
-  status (f_ms: fit and inserted slices; r_ms: repairs; c_ms: exact
-  checks; stages.record)."""
+  (rejected_*), and the medians of the time split recorded in the status
+  (f_ms: fit; r_ms: repair; c_ms: exact checks; stages.record)."""
   rows = {}
   for m, g in f.groupby("model"):
     st = pd.DataFrame(list(status(g)), index=g.index)
@@ -280,66 +277,11 @@ def certification(f):
     r["repaired"] = int(st.repairs.fillna(0).gt(0).sum())
     for c, n in first[first.ne("")].value_counts().items():
       r[f"rejected_{c.replace(' ', '_')}"] = int(n)
-    if "insert_repaired" in st:
-      r["gaps_repaired"] = int(st.insert_repaired.fillna(0).sum())
     for c in ("f_ms", "r_ms", "c_ms"):
       if c in st:
         r[c] = float(st[c].median())
     rows[m] = r
   return pd.DataFrame(rows).T.reindex(models_in(f))
-
-
-def gaps(t, f):
-  """Gaps between the fitted expiries of every smileforge fit, and those
-  that keep no inserted slice (insert_rejected). A fit's expiries are those
-  with a training quote: every quote of an expiry is a target of exactly
-  one strike-block fold, which gives each expiry's quote count."""
-  rows = []
-  for m in models_in(f):
-    g = f[f.model == m]
-    rej = status(g).map(lambda s: s.get("insert_rejected"))
-    if rej.isna().all() or m not in set(t.model.astype(str)):
-      continue
-    x = t[t.model == m]
-    n_e = (
-      x[x.split == "strike_block"]
-      .groupby(["snapshot", "e"], observed=True)
-      .size()
-      .rename("n")
-    )
-    held = (
-      x.groupby(["snapshot", "split", "fold", "e"], observed=True)
-      .size()
-      .rename("held")
-      .reset_index()
-      .merge(n_e.reset_index(), on=["snapshot", "e"])
-    )
-    lost = (
-      held[held.held >= held.n]
-      .groupby(["snapshot", "split", "fold"], observed=True)
-      .size()
-    )
-    E = n_e.groupby("snapshot", observed=True).size()
-    fitted = g.snapshot.map(E).to_numpy() - np.array(
-      [
-        lost.get(fit, 0)
-        for fit in zip(g.snapshot, g.split, g.fold, strict=True)
-      ]
-    )
-    d = pd.DataFrame(
-      dict(split=g.split.to_numpy(), gaps=fitted - 1, none=rej.to_numpy())
-    )
-    for level, h in [("all fits", d), ("full fits", d[d.split == "full"])]:
-      rows.append(
-        dict(
-          model=m,
-          fits=level,
-          gaps=int(h.gaps.sum()),
-          without_slices=int(h.none.sum()),
-          share_pct=100 * h.none.sum() / h.gaps.sum(),
-        )
-      )
-  return pd.DataFrame(rows)
 
 
 def data_summary(t, f, dataset):
@@ -391,7 +333,7 @@ def stage_load(results, dataset):
 def stage_accuracy(ts, f):
   """Per model and stage (stages.SCORED): accuracy by design and by
   maturity class on the held-out quotes, as accuracy and by_maturity, and
-  the successful fits whose surface at that stage certifies (certified, of
+  the successful fits whose slices at that stage certify (certified, of
   fits; empty for linear, which has no certificate)."""
   from .stages import SCORED
 
@@ -417,44 +359,35 @@ def stage_accuracy(ts, f):
   return t.set_index(["model", "stage"])
 
 
-# Stages grouped as tab:time reports them, each the median of the per-fit
-# sum: every repair (of the fitted slices and of failing gaps) and every
-# exact check (of the slices as fitted and as repaired, with the inserted
-# slices, of the gaps).
-GROUPS = {
-  "repairs": ("repair", "gap_repair"),
-  "checks": (
-    "certify_fitted",
-    "certify_repaired",
-    "certify_inserted",
-    "gap_certify",
-  ),
-}
+# The exact checks, grouped as tab:time reports them: the median of the
+# per-fit sum.
+CHECKING = ("certify_fitted", "certify_repaired")
 
 
 def stage_times(fits, by):
   """Median ms of every stage (stages.STAGES) over the fits that reach it (0
-  if none does), and over all fits of the GROUPS of stages (the median of
-  the per-fit sum), of the rest and of the total, per `by` groups of timed
-  fits, with the counts of gaps summed."""
-  from .stages import COUNTS, STAGES
+  if none does), and over all fits of the exact checks together (the median
+  of the per-fit sum), of the rest and of the total, per `by` groups of
+  timed fits."""
+  from .stages import STAGES
 
   cols = [f"{s}_ms" for s in STAGES if f"{s}_ms" in fits]
   if not cols:
     return pd.DataFrame()
   x = fits[fits[cols].notna().all(axis=1)].copy()
-  sums = [k for k, v in GROUPS.items() if all(f"{s}_ms" in fits for s in v)]
-  for k in sums:
-    x[f"{k}_ms"] = x[[f"{s}_ms" for s in GROUPS[k]]].sum(axis=1)
+  sums = []
+  if all(f"{s}_ms" in fits for s in CHECKING):
+    sums = ["checks_ms"]
+    x["checks_ms"] = x[[f"{s}_ms" for s in CHECKING]].sum(axis=1)
   x[cols] = x[cols].where(x[cols] > 0)
   g = x.groupby(by)
-  out = g[[*cols, *(f"{k}_ms" for k in sums), "other_ms", "ms"]].median()
+  out = g[[*cols, *sums, "other_ms", "ms"]].median()
   out[cols] = out[cols].fillna(0)
-  names = [c.removesuffix("_ms") for c in cols]
-  out.columns = [*names, *sums, "other", "total"]
-  for c in COUNTS:
-    if c in x:
-      out[c] = g[c].sum()
+  out.columns = [
+    *(c.removesuffix("_ms") for c in (*cols, *sums)),
+    "other",
+    "total",
+  ]
   out["fits"] = g.size()
   return out
 
@@ -462,8 +395,6 @@ def stage_times(fits, by):
 def run_stage_times(f):
   """stage_times of a data set's runs, from the stage times in the status
   (under the run's parallel load; total: fit_ms less any diagnostic)."""
-  from .stages import COUNTS
-
   st = pd.DataFrame(list(status(f)), index=f.index)
   if "stages" not in st:
     return pd.DataFrame()
@@ -472,9 +403,6 @@ def run_stage_times(f):
   diag = st.diagnostic_ms.fillna(0) if "diagnostic_ms" in st else 0.0
   x["ms"] = f.fit_ms[st.index] - diag
   x["other_ms"] = x.ms - st.stages.map(lambda d: sum(d.values()))
-  for c in COUNTS:
-    if c in st:
-      x[c] = st[c]
   x["model"] = f.model[st.index].astype(str)
   return stage_times(x, "model").reindex(models_in(x))
 
@@ -517,7 +445,7 @@ def timing(path):
     fit_ms = fits[fits.model == BASE].groupby("input").ms.median()
     cert["fit_ms"] = cert.input.map(fit_ms)
     cert["share"] = cert.certify_ms / cert.fit_ms
-    cert["ms_per_slice"] = cert.certify_ms / cert.slices
+    cert["ms_per_slice"] = cert.certify_ms / cert.expiries
   return tj["cpu"], tab, ratio, spread, cert, fits
 
 
@@ -547,7 +475,7 @@ def main(results, datasets=None, dest=None):
     t, f = load(results, ds)
     info = data_summary(t, f, ds)
     acc, mat, pair = accuracy(t), by_maturity(t), paired(t)
-    aud, gap, cert = audit(f), gaps(t, f), certification(f)
+    aud, cert = audit(f), certification(f)
     acc.to_csv(dest / f"{ds}_accuracy.csv")
     cert.to_csv(dest / f"{ds}_certification.csv")
     mat.to_csv(dest / f"{ds}_maturity.csv")
@@ -557,7 +485,6 @@ def main(results, datasets=None, dest=None):
       pair_cvi = paired(t, "CVI")
       pair_cvi.to_csv(dest / f"{ds}_paired_cvi.csv", index=False)
     aud.to_csv(dest / f"{ds}_audit.csv")
-    gap.to_csv(dest / f"{ds}_gaps.csv", index=False)
     unit = (
       "truth IV RMSE, bp (pooled)"
       if "se" in t
@@ -594,8 +521,6 @@ def main(results, datasets=None, dest=None):
       "\n### Certification, repairs and fit time (ms, median over the "
       "run's fits, under its parallel load)\n",
       fmt(cert),
-      "\n### Gaps without inserted slices\n",
-      fmt(gap) if len(gap) else "none",
       "\n",
     ]
     ts = stage_load(results, ds)
@@ -603,10 +528,10 @@ def main(results, datasets=None, dest=None):
       sa = stage_accuracy(ts, f)
       sa.to_csv(dest / f"{ds}_stage_accuracy.csv")
       md += [
-        "### Accuracy after each stage (fit, repair: fitted slices and "
-        "the plain blend; linear: repaired slices and total variance linear "
-        "in time, not certified; insert: inserted slices as built; final: as "
-        "published), and the fits whose surface certifies there\n",
+        "### Accuracy after each stage (fit, repair: the slices as fitted "
+        "and as repaired, with the benchmark's interpolation; linear: the "
+        "repaired slices and total variance linear in time, not certified; "
+        "final: as published), and the fits whose slices certify there\n",
         fmt(sa),
         "\n",
       ]
@@ -634,7 +559,7 @@ def main(results, datasets=None, dest=None):
       f"{cpu.get('numpy')}, SciPy {cpu.get('scipy')}. Stages of the "
       "certified arms (stages.STAGES), over the fits that reach them, and "
       "the rest of the fit (other), each a median, so they need not add up "
-      "to the total; counts of gaps summed over the fits\n",
+      "to the total\n",
       fmt(tab),
       "\n### Ratio to smileforge\n",
       fmt(ratio),

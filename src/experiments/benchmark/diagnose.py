@@ -126,7 +126,7 @@ def fitted(prep, model):
     return f, None, None, strikes
   trace = f.status["trace"]
   if model == "LSCW-fit":
-    f, _ = drafts(f)["fit"]  # a Draft: evaluated, never a Surface
+    f, _ = drafts(f)["fit"]  # evaluated, never a Surface
   return f, trace["family"], trace["fitted"], strikes
 
 

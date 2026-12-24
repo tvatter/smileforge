@@ -14,12 +14,19 @@ from experiments.benchmark.models import (  # noqa: E402
   Fitted,
   Smileforge,
   build_models,
+  smiles,
 )
 from experiments.benchmark.prep import build_market, prepare  # noqa: E402
 from experiments.benchmark.run import pillar_sigma  # noqa: E402
-from experiments.benchmark.stages import Draft  # noqa: E402
+from experiments.benchmark.stages import drafts  # noqa: E402
 from experiments.benchmark.synthetic import Truth, market, ssvi_w  # noqa: E402
-from smileforge import Rejected, Surface, fit_cvi, fit_lscw  # noqa: E402
+from smileforge import (  # noqa: E402
+  Natural,
+  Rejected,
+  Surface,
+  fit_cvi,
+  fit_lscw,
+)
 
 
 def usd_market(D=0.98, F=102.0, S=100.0, seed=0, n=6):
@@ -196,24 +203,23 @@ def test_sloped_forwards_keep_normalized_smiles():
   np.testing.assert_allclose(sa.parameters, sb.parameters, rtol=1e-7)
 
 
-def test_insertion_is_certified_and_reduces_blend_bias():
+def test_rays_reduce_the_bias_of_the_blend():
   df, tr = market("smooth", seed=2)
   mk = build_market(df, truth=tr)
-  g = mk.groups
-  prep = prepare(mk, np.ones(len(g), bool))
-  fine = Smileforge().fit(prep)
-  s = fine.status["surface"]  # the fitted expiries, without the slices
-  assert fine.status["insert_rejected"] == 0
-  k = np.linspace(-0.4, 0.4, 41)
-  for j in range(len(s.times)):  # pillars unchanged
-    np.testing.assert_array_equal(s.iv(s.times[j], k), fine.iv(s.times[j], k))
-  t = 0.5 * (s.times[3] + s.times[4])
+  prep = prepare(mk, np.ones(len(mk.groups), bool))
+  rays = Smileforge().fit(prep)
+  blend, _ = drafts(rays)["repair"]  # the same slices
+  k, p = np.linspace(-0.4, 0.4, 41), rays.pillars
+  for T in p:
+    np.testing.assert_array_equal(blend.iv(T, k), rays.iv(T, k))
+  t = 0.5 * (p[3] + p[4])
   truth = tr.iv(t, k)
 
   def err(f):
     return np.sqrt(np.mean((f.iv(t, k) - truth) ** 2))
 
-  assert err(fine) < 0.5 * err(s)
+  assert err(rays) < 0.5 * err(blend)
+  assert rays.iv(t, 0.0) == pytest.approx(blend.iv(t, 0.0), rel=1e-12)
 
 
 def test_cvi_is_the_library_fit_before_its_repair():
@@ -234,11 +240,12 @@ def test_cvi_is_the_library_fit_before_its_repair():
   np.testing.assert_array_equal(kept["fitted"], trace["fitted"])
   assert "repaired" not in kept
   # The slices as fitted, and linear in the variance beyond the end knots.
-  draft = Draft(trace["times"], trace["fitted"], trace["family"])
-  last = trace["family"].knots[-1]
-  for (a, *_), T in zip(trace["fitted"], f.pillars):
+  family = trace["family"]
+  last = family.knots[-1]
+  for (a, *b), T in zip(trace["fitted"], f.pillars):
     k = a * np.linspace(-1, last, 9)
-    np.testing.assert_allclose(f.iv(T, k), draft.iv(T, k), rtol=1e-14)
+    iv = a * np.sqrt(family.at(k / a)[0] @ b / T)
+    np.testing.assert_allclose(f.iv(T, k), iv, rtol=1e-14)
     assert np.abs(np.diff(f.iv(T, a * (last + k[-3:])) ** 2, 2)) < 1e-12
   # Its time is that of the program.
   st = f.status
@@ -282,10 +289,11 @@ def test_cvi_ops_publishes_the_library_surface():
   assert ops.ok
   assert plain.ok
   st = ops.status
-  s, q = st["surface"], st["published"]
-  assert isinstance(q, Surface)
+  s = st["surface"]
+  assert isinstance(s, Surface)
   t = prep.t[["T", "k", "mid_iv", "iv_bid", "iv_ask"]]
-  assert q == fit_cvi(t).surface
+  assert s == fit_cvi(t).surface
+  assert s.times == tuple(ops.pillars)
   # CVI as fitted fails the butterfly check; the repair makes it certify.
   assert st["fitted_check"] == "butterfly"
   assert st["repairs"] > 0
@@ -296,15 +304,9 @@ def test_cvi_ops_publishes_the_library_surface():
   k = np.linspace(-0.2, 0.2, 9)
   for T in ops.pillars:
     assert 0 < np.abs(ops.iv(T, k) - plain.iv(T, k)).max() < 5e-3
-  assert len(q.times) > len(s.times)  # inserted slices
-  # One gap needs its repaired slices with one tail made linear in time
-  # again (insert's per-side option): every gap keeps its slices.
-  assert st["insert_rejected"] == 0
-  assert st["insert_repaired"] == 1
   assert not audit.audit(ops, pillar_sigma(prep, ops))["any"]
   assert all(ms > 0 for ms in st["stages"].values())
   assert "diagnostic_ms" not in st
-  assert st["failing"] == st["rescued"] == 1
 
 
 def test_wing_lemma_matches_the_density_on_the_wing():
@@ -455,10 +457,9 @@ def test_lscw_diagnosis_audits_the_raw_slices(tmp_path):
   # The rows of the fit before its repair, evaluated without a certificate.
   trace = Smileforge().fit(prep).status["trace"]
   np.testing.assert_array_equal(rows, trace["fitted"])
-  raw = Draft(f.pillars, rows, fam)
-  assert not isinstance(raw, Surface)
-  T, k = f.pillars[2], np.linspace(-0.3, 0.3, 7)
-  np.testing.assert_array_equal(f.iv(T, k), raw.iv(T, k))
+  k = np.linspace(-0.3, 0.3, 7)
+  raw = smiles(f.pillars, rows, fam)
+  np.testing.assert_array_equal(f.iv(f.pillars[2], k), raw(2, k))
   assert points is None
   a = audit.audit(f, pillar_sigma(prep, f))
   assert good["flagged"] == a["any"]
@@ -500,12 +501,11 @@ def test_timing_runs_once(tmp_path):
       assert r["fit_ms"] > sum(r[c] for c in parts[1:]) == 0
       continue
     assert all(r[c] >= 0 for c in parts)
-    for c in ("fit_ms", "certify_fitted_ms", "insert_ms"):
+    for c in ("fit_ms", "certify_fitted_ms"):
       assert r[c] > 0
-    assert r["gaps"] == r["expiries"] - 1
   (cert,) = res["certify"]
-  # The published surface, with its inserted slices, is certified.
-  assert cert["slices"] == cert["expiries"] + 4 * (cert["expiries"] - 1)
+  assert cert["certify_ms"] > 0
+  assert cert["expiries"] == res["fits"][0]["expiries"]
   assert (tmp_path / "timing.json").exists()
 
 
@@ -535,7 +535,6 @@ def test_stages_are_timed_and_scored_for_every_certified_arm():
       assert r.certifies_linear is None
       assert r.certifies_repair
       assert r.certifies_final
-      assert r.certifies_insert == (st["failing"] == 0)
     x = s[s.model == arm]
     assert set(x.stage) == set(SCORED)
     # The final stage is the published surface: the targets themselves.
@@ -559,18 +558,13 @@ def test_stages_are_timed_and_scored_for_every_certified_arm():
 
 def test_stage_drafts_change_where_the_pipeline_changed_something():
   from experiments.benchmark.prep import from_iv
-  from experiments.benchmark.stages import drafts
   from experiments.replay import bars, to_iv
 
-  # The replay's bars: the repair moves every fitted slice, and the
-  # inserted slices of gaps 1, 4, 6, 8 and 9 fail as built and are
-  # repaired; no gap keeps the plain blend.
+  # The replay's bars: the repair moves every fitted slice.
   f = Smileforge().fit(from_iv(*to_iv(bars()).T))
-  st, tr = f.status, f.status["trace"]
-  assert st["insert_rejected"] == 0
-  d = drafts(f)
+  tr, d = f.status["trace"], drafts(f)
   assert {s: ok for s, (_, ok) in d.items()} == dict(
-    fit=False, repair=True, linear=None, insert=False, final=True
+    fit=False, repair=True, linear=None, final=True
   )
   p, k = f.pillars, np.linspace(-1.5, 1.5, 61)
 
@@ -579,12 +573,11 @@ def test_stage_drafts_change_where_the_pipeline_changed_something():
 
   moved = ~np.all(np.asarray(tr["fitted"]) == np.asarray(tr["repaired"]), 1)
   assert moved.all()
-  for j, T in enumerate(p):
+  for T in p:
     # At the expiries: the slices as fitted, else the repaired ones.
-    for stage in ("repair", "linear", "insert"):
+    for stage in ("repair", "linear"):
       assert np.array_equal(iv(stage, T), iv("final", T))
-    assert np.array_equal(iv("fit", T), iv("final", T)) == (not moved[j])
-  failed = {1, 4, 6, 8, 9}
+    assert not np.array_equal(iv("fit", T), iv("final", T))
   for i in range(len(p) - 1):
     # The baseline: total variance linear in time between the two slices.
     for u in (0.25, 0.5):
@@ -593,26 +586,24 @@ def test_stage_drafts_change_where_the_pipeline_changed_something():
       np.testing.assert_allclose(
         T * iv("linear", T) ** 2, (1 - u) * w[0] + u * w[1], rtol=1e-12
       )
-    # Between them: the plain blend before the insertion, the inserted
-    # slices as built, then as repaired where their gap failed.
+    # Between them: the call blend of the two, then the average along rays.
     assert not np.array_equal(iv("fit", T), iv("repair", T))
     assert not np.array_equal(iv("repair", T), iv("final", T))
-    assert np.array_equal(iv("insert", T), iv("final", T)) == (i not in failed)
 
 
-def test_draft_evaluates_as_the_surface():
+def test_smiles_evaluate_as_the_surface_does():
+  from experiments.replay import FIXTURE_GRID, bars, to_iv
 
-  mk = build_market(market("smooth", "outliers", seed=0)[0])
-  prep = prepare(mk, np.ones(len(mk.groups), bool))
-  tr = {}
-  t = prep.t[prep.train]
-  q = fit_lscw(np.c_[t["T"], t.k, t.mid_iv, t.err], trace=tr).surface
-  d = Draft(q.times, q.parameters, q.family)
+  s = fit_lscw(to_iv(bars())).surface
   k = np.linspace(-0.5, 0.5, 11)
-  for T in (q.times[0], 0.5 * (q.times[3] + q.times[4]), q.times[-1]):
-    np.testing.assert_array_equal(d.iv(T, k), q.iv(T, k))
-  T, P = tr["inserted"]
-  assert len(T) == len(P) == len(q.times)
+  iv = smiles(s.times, np.array(s.parameters), s.family)
+  for j, T in enumerate(s.times):
+    np.testing.assert_array_equal(iv(j, k), s.iv(T, k))
+  # Where the variance is not positive, there is no IV.
+  row = np.array([0.2, 0, 0, 0, 0, 0, -2, 0])  # down from the last call knots
+  iv = smiles([1.0], [row], Natural(FIXTURE_GRID))
+  assert np.isfinite(iv(0, np.array([0.0, 0.1]))).all()
+  assert np.isnan(iv(0, np.array([0.9])))
 
 
 def test_certification_fit_time_leaves_out_the_diagnostic():
@@ -640,29 +631,28 @@ def test_certification_fit_time_leaves_out_the_diagnostic():
   assert cert.loc["CVI+ops", "rejected_butterfly"] == 1
 
 
-def test_stage_times_groups_are_medians_of_per_fit_sums():
+def test_checks_are_the_median_of_per_fit_sums():
   from experiments.benchmark import report
   from experiments.benchmark.stages import STAGES
 
   rng = np.random.default_rng(0)
   x = pd.DataFrame({f"{s}_ms": rng.exponential(size=7) for s in STAGES}).assign(
-    model=["a"] * 4 + ["b"] * 3
+    model=["a"] * 6 + ["b"]
   )
-  # Two fits certify as fitted, and no gap of b fails.
-  x.loc[[0, 5], ["repair_ms", "certify_repaired_ms"]] = 0.0
-  x.loc[x.model == "b", "gap_repair_ms"] = 0.0
+  # Two fits certify as fitted, one of them b's only one.
+  x.loc[[0, 6], ["repair_ms", "certify_repaired_ms"]] = 0.0
   x["ms"] = x.filter(like="_ms").sum(axis=1) + 1.0
   x["other_ms"] = 1.0
   out = report.stage_times(x, "model")
   for m, g in x.groupby("model"):
-    for k, stages in report.GROUPS.items():
-      want = g[[f"{s}_ms" for s in stages]].sum(axis=1).median()
-      assert out.loc[m, k] == want
     # Not the sum of the medians, which the stage columns give.
+    checks = (g.certify_fitted_ms + g.certify_repaired_ms).median()
+    assert out.loc[m, "checks"] == checks
     assert out.loc[m, "total"] == g.ms.median()
-    # A stage is timed over the fits that reach it.
-    assert out.loc[m, "repair"] == g.repair_ms[g.repair_ms > 0].median()
-  assert out.loc["b", "gap_repair"] == 0
+  # A stage is timed over the fits that reach it.
+  a = x[x.model == "a"]
+  assert out.loc["a", "repair"] == a.repair_ms[a.repair_ms > 0].median()
+  assert out.loc["b", "repair"] == 0
   assert list(out.columns[-4:]) == ["checks", "other", "total", "fits"]
 
 
@@ -708,10 +698,10 @@ def test_report_tables(tmp_path):
   assert (med.total > 0).all()
   cvi = med.loc[("synthetic", "CVI")]
   assert 0 < cvi.cvi_solve < cvi.fit < cvi.total
-  assert cvi.checks == cvi.repairs == cvi["insert"] == 0
+  assert cvi.checks == cvi.repair == 0
   tj = pd.DataFrame(json.loads((tmp_path / "timing.json").read_text())["fits"])
   sf = tj[tj.model == "smileforge"]
-  for c in ("fit", "certify_fitted", "insert", "total"):
+  for c in ("fit", "certify_fitted", "total"):
     col = "ms" if c == "total" else f"{c}_ms"
     np.testing.assert_allclose(
       med.loc[("synthetic", "smileforge"), c], sf[col].median()
@@ -720,7 +710,7 @@ def test_report_tables(tmp_path):
     tmp_path / "report" / "synthetic_stage_accuracy.csv", index_col=[0, 1]
   )
   assert list(sa.index) == [
-    ("smileforge", s) for s in ("fit", "repair", "linear", "insert", "final")
+    ("smileforge", s) for s in ("fit", "repair", "linear", "final")
   ]
   # Nothing certifies the baseline; the published surface always is.
   assert list(sa.certified.isna()) == [s == "linear" for _, s in sa.index]

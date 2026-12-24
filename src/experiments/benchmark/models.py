@@ -49,7 +49,9 @@ class Fitted:
       return np.full(k.shape, np.nan)
     # Benchmark interpolation in normalized calls at fixed K/F, with the
     # strike-independent weight that makes ATM total variance exactly linear
-    # in T (after Gatheral-Jacquier Lemma 5.1), the same rule smileforge uses.
+    # in T (after Gatheral-Jacquier Lemma 5.1). smileforge averages total
+    # volatilities along rays instead, which needs slices that certify; the
+    # blend takes any, and its violations are fractions of theirs.
     i = int(np.searchsorted(p, T))
     u = (T - p[i - 1]) / (p[i] - p[i - 1])
     th = [
@@ -73,12 +75,7 @@ class Fitted:
 def plain(status):
   """A status without the surfaces and the stage trace (stages.record) that
   the certified arms keep in it."""
-  drop = ("surface", "published", "trace")
-  return {k: v for k, v in status.items() if k not in drop}
-
-
-# Slices inserted in each gap between expiries by the certified arms.
-SLICES = 4
+  return {k: v for k, v in status.items() if k not in ("surface", "trace")}
 
 
 def _train(prep):
@@ -86,23 +83,26 @@ def _train(prep):
   return prep.t[prep.train & np.isfinite(prep.t.mid_iv.to_numpy())]
 
 
+def smiles(times, rows, family):
+  """iv(j, k) of the slices [level, shape] at their expiries, computed as
+  smileforge.Surface does but without a certificate: NaN where the total
+  variance is not positive. Never a Surface, never published."""
+
+  def iv(j, k):
+    a, *b = rows[j]
+    f = family.constant + family.at(np.asarray(k) / a)[0] @ b
+    return np.sqrt(a * a * np.where(f > 0, f, np.nan) / times[j])
+
+  return iv
+
+
 def published(name, r, status):
-  """The Fitted of the published surface of a fit's Result r. The status gets
-  the surface at the fitted expiries (surface) and with the inserted slices
-  (published), the counts of the fit, and those of insert: the gaps that keep
-  no inserted slice (insert_rejected), the check that failed last in each of
-  them (insert_checks) and the gaps that a repair changed (insert_repaired)."""
-  s, q, inserted = r.fitted, r.surface, r.insertion
+  """The Fitted of the surface of a fit's Result r. The status gets the
+  surface and the counts of the fit."""
+  s = r.surface
   p = np.array(s.times)
   status.update(
-    steps=r.steps,
-    repairs=r.repairs,
-    knots=len(s.family.knots),
-    surface=s,
-    published=q,
-    insert_rejected=len(inserted.rejected),
-    insert_checks=",".join(inserted.checks),
-    insert_repaired=sum(n != 0 for n in inserted.repairs),
+    steps=r.steps, repairs=r.repairs, knots=len(s.family.knots), surface=s
   )
   return Fitted(
     name,
@@ -110,7 +110,7 @@ def published(name, r, status):
     p,
     lambda j, k: s.iv(p[j], k),
     lambda T, k: (
-      q.iv(T, k) if p[0] < T < p[-1] else np.full(np.shape(k), np.nan)
+      s.iv(T, k) if p[0] < T < p[-1] else np.full(np.shape(k), np.nan)
     ),
     status,
   )
@@ -118,9 +118,8 @@ def published(name, r, status):
 
 class Smileforge:
   """smileforge.fit_lscw on the training quotes, with its defaults (the coverage
-  grid of the training quotes, the roughness prior, term smoothing) and
-  SLICES inserted slices per gap. Every stage is timed and its parameters
-  kept (stages.record)."""
+  grid of the training quotes, the roughness prior, term smoothing). Every
+  stage is timed and its parameters kept (stages.record)."""
 
   family, guarantee, time_interp = (
     "smileforge",
@@ -137,7 +136,7 @@ class Smileforge:
     trace = {}
     t = _train(prep)
     rows = np.c_[t["T"], t.k, t.mid_iv, t.err]
-    r = fit_lscw(rows, slices=SLICES, trace=trace)
+    r = fit_lscw(rows, trace=trace)
     status = {}
     record(status, trace)
     return published(self.name, r, status)
@@ -158,14 +157,13 @@ class CVI:
   def __init__(self, name="CVI", strikes=20, passes=2):
     self.name, self.options = name, dict(strikes=strikes, passes=passes)
 
-  def run(self, prep, slices):
+  def run(self, prep):
     """fit_cvi's Result, or None and the check that rejected the fit, with
     its trace."""
     quotes = _train(prep)[["T", "k", "mid_iv", "iv_bid", "iv_ask"]]
     trace = {}
     try:
-      r = fit_cvi(quotes, **self.options, slices=slices, trace=trace)
-      return r, None, trace
+      return fit_cvi(quotes, **self.options, trace=trace), None, trace
     except Rejected as e:
       return None, e.check, trace
 
@@ -173,7 +171,7 @@ class CVI:
     from .stages import record
 
     t0 = time.perf_counter()
-    _, check, trace = self.run(prep, 0)
+    _, check, trace = self.run(prep)
     ms = 1e3 * (time.perf_counter() - t0)
     if "fitted" not in trace:  # the program itself failed
       return Fitted(self.name, False, np.array([]), status=dict(check=check))
@@ -181,20 +179,15 @@ class CVI:
     status = {}
     record(status, {c: trace[c] for c in own})
     status["diagnostic_ms"] = ms - trace["fit_ms"]
-    family, p = trace["family"], trace["times"]
-    a, weights = np.split(trace["fitted"], [1], axis=1)
-
-    def iv(j, k):
-      f = family.at(np.asarray(k) / a[j])[0] @ weights[j]
-      return a[j] * np.sqrt(np.where(f > 0, f, np.nan) / p[j])
-
+    p = trace["times"]
+    iv = smiles(p, trace["fitted"], trace["family"])
     return Fitted(self.name, True, p, iv, None, status)
 
 
 class CVIOps(CVI):
-  """CVI with the operations: the published surface of smileforge.fit_cvi,
-  with SLICES inserted slices per gap. If the slices are rejected even after
-  their repair, the fit is a failed one (check)."""
+  """CVI with the operations: the surface of smileforge.fit_cvi. If the
+  slices are rejected even after their repair, the fit is a failed one
+  (check)."""
 
   family, guarantee, time_interp = "CVI", "continuous certificate", "native"
 
@@ -204,7 +197,7 @@ class CVIOps(CVI):
   def fit(self, prep):
     from .stages import record
 
-    r, check, trace = self.run(prep, SLICES)
+    r, check, trace = self.run(prep)
     status = {}
     record(status, trace)
     if r is None:
@@ -220,10 +213,11 @@ def cvi_fine():
 
 
 def default_models():
-  """The 2x2 of the paper: two fits of spline slices, LSCW and CVI, each as
-  fitted and followed by the three operations (repair, insert, certify).
-  smileforge is LSCW with them, and its per-stage scores give LSCW as fitted
-  (stages.py); CVI is CVI as fitted and CVI+ops CVI with them."""
+  """The 2x2 of the note: two fits of spline slices, LSCW and CVI, each as
+  fitted and followed by the operations (repair and certify, then averages
+  along rays between the expiries). smileforge is LSCW with them, and its
+  per-stage scores give LSCW as fitted (stages.py); CVI is CVI as fitted and
+  CVI+ops CVI with them."""
   return [Smileforge(), CVI(), CVIOps()]
 
 

@@ -3,8 +3,8 @@
 Measured from common prepared observations (forwards, IVs), so what each
 fit derives from them (z, vegas, the program), its repairs and its mandatory
 validation are inside the timer; for the certified arms, that is the fit,
-the inserted slices and the exact certificate of the published surface. What
-an adapter runs beyond its method, and reports as status["diagnostic_ms"]
+the repair and the exact certificate of the published surface. What an
+adapter runs beyond its method, and reports as status["diagnostic_ms"]
 (CVI: everything after the fit), is taken out of the time. The common
 preparation is timed apart, and so is certifying smileforge's published
 surface alone, from an empty proof cache.
@@ -19,10 +19,10 @@ knots, the same for every arm.
 
 The arms (ARMS): smileforge (LSCW), CVI and CVI+ops. Each fit also
 records the time of every stage of the pipeline (stages.STAGES, as
-`{stage}_ms`, from smileforge's trace; for CVI the fit only), their counts,
-and other_ms, the rest (the adapter's selection of training rows, the
-fit's own residuals); the CVI arms also the time that Clarabel reports for
-its solves, a part of the fit (solve_ms). No surface is scored here.
+`{stage}_ms`, from smileforge's trace; for CVI the fit only) and other_ms,
+the rest (the adapter's selection of training rows, the fit's own
+residuals); the CVI arms also the time that Clarabel reports for its
+solves, a part of the fit (solve_ms). No surface is scored here.
 
 Inputs: three synthetic markets and two BTC test days, `reps` fits of each
 model; the SPX test days spx-test[::18] (seven days of 52 to 56 expiries),
@@ -45,7 +45,6 @@ from smileforge.exact import certify, clear_cache
 from .. import DATA
 from .models import build_models
 from .prep import prepare
-from .stages import COUNTS
 
 SMALL = [
   "syn/smooth/base/0",
@@ -140,13 +139,12 @@ def main(out, reps=15, spx_reps=3, keys=None, tag="timing", models=None):
         if "stages" in st:
           row.update({f"{k}_ms": v for k, v in st["stages"].items()})
           row["other_ms"] = ms - sum(st["stages"].values())
-          row.update({c: st[c] for c in COUNTS if c in st})
         if "solve_ms" in st:
           row["solve_ms"] = st["solve_ms"]
         fits.append(row)
     f = warm.get("smileforge")
     if f is not None and not isinstance(f, Exception):
-      q = f.status["published"]
+      q = f.status["surface"]
       ts = []
       for _ in range(n[r]):
         clear_cache()
@@ -158,8 +156,7 @@ def main(out, reps=15, spx_reps=3, keys=None, tag="timing", models=None):
           input=key,
           model="smileforge",
           certify_ms=float(np.median(ts)),
-          slices=len(q.times),
-          expiries=len(f.pillars),
+          expiries=len(q.times),
         )
       )
     print(f"timed {key}", flush=True)
