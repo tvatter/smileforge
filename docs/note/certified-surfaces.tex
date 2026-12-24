@@ -197,6 +197,8 @@ prices with a natural cubic spline under linear constraints, and
 \citet{fengler2015semi} constrain the B-spline coefficients of the whole
 call surface; \citet{andreasen2011volatility} obtain prices from one
 implicit finite-difference step of a local volatility model per expiry;
+\citet{buehler2026sanos} fit mixtures of Black--Scholes calls that are free
+of arbitrage by construction, at every strike and time;
 \citet*{monteiro2008recovering} recover a cubic-spline density that is
 nonnegative everywhere. In implied variance, the conditions are nonlinear.
 They are analytic for the parametric families: sufficient for SSVI
@@ -209,11 +211,10 @@ subdivision
 \citep{lane1981bounds,garloff1993bernstein,farouki2012bernstein}, in the
 propose-then-verify pattern of verified computation
 \citep{rump2010verification,peyrl2008computing}: floating point proposes,
-exact arithmetic verifies. To our knowledge, outside the parametric
-families, earlier work enforces the conditions at finitely many points,
-linearizes them, or guarantees them by construction in price or density
-space; we are not aware of an exact certificate for a fitted surface in
-implied variance.
+exact arithmetic verifies. For flexible shapes in implied variance, earlier
+work that we know of imposes the conditions between the wings at finitely many
+strikes; we are not aware of an exact certificate for the numbers of a fitted
+surface.
 
 \paragraph{Outline} \Cref{sec:slice} defines spline slices, of which CVI
 and LSCW slices are instances, and characterizes those that are free of
@@ -402,11 +403,13 @@ slope at the end knot by $2U\ge m\sqrt{4v+a^2v^2}$, that is $Q_0\ge0$ with
 $U\ge0$, and assumes the end knots far enough into the tails that
 $d_1d_2>1$ there, $4\hat z^2>4v+a^2v^2$. Under that assumption, for $v>0$
 and $m\ge0$, the latter a constraint of CVI, the bound implies the other
-conditions of \cref{lem:wing}: it gives $m\le2v/\sqrt{4v+a^2v^2}$, hence
-$a\,m<2$ and $Q_1\ge0$; without the assumption, $Q_1$ can be negative with
-$Q_1^2>4Q_2Q_0$, and the density is then negative on part of the wing. CVI
-imposes the bound linearized in $v$ at the solution of its previous pass,
-so the bound itself holds only once the passes have converged.
+conditions of \cref{lem:wing}: it is equivalent to the absence of butterfly
+arbitrage at and beyond the end knot
+\citep[Proposition~7.1]{deschatres2026skew}. Without the assumption, $Q_1$ can
+be negative with $Q_1^2>4Q_2Q_0$, and the density is then negative on part
+of the wing. CVI imposes the bound linearized in $v$ at the solution of its
+previous pass, so the bound itself holds only once the passes have
+converged.
 
 \begin{proposition}\label{prop:slice}
 A spline slice has $w>0$ and is free of butterfly arbitrage, with no mass
@@ -472,8 +475,9 @@ $w(0)$ at $T$ to $w^+(0)$ at $T^+$; when $w^+(0)\le w(0)$, $\alpha$ is
 instead linear in $t$. The weight increases from $0$ to $1$, and makes the
 ATM price $c(t,1)=\cATM(\theta(t))$ exactly consistent with ATM total
 variance linear in time; for an LSCW slice, $w(0)=a^2$.
-\citet[Lemma~5.1]{gatheral2014arbitrage} take the weight linear in
-$\sqrt\theta$, its short-maturity limit.
+It is the weight of \citet[Remark~2.12]{buehler2026sanos} for this $\theta(t)$;
+\citet[Lemma~5.1]{gatheral2014arbitrage} take it linear in $\sqrt\theta$, its
+short-maturity limit.
 
 \paragraph{Arbitrage-free surfaces} A surface is free of static arbitrage
 \citep[Theorems~2.1 and~2.9]{carr2005note,roper2010arbitrage} if, for
@@ -949,9 +953,14 @@ $k$ (\cref{sec:slice}), and so does their sum,
 $-2k/\sqrt{w_N}=-2z/\sqrt{f(z)}$, whose derivative in $z$ is
 $-(2f-zf')/f^{3/2}$: $2f-zf'\ge0$ at every $z$. At fixed $k$, $a^2f(k/a)$ has
 derivative $a^2(2f-zf')\ge0$ in $\log a$, so $w_i(k)$ is nondecreasing in $i$;
-\cref{prop:surface} gives the result. \citet[Theorem~4.16]{clevenger2026wsvi}
-assume $2f-zf'\ge0$ to prove this order.
+\cref{prop:surface} gives the result.
 \end{proof}
+
+For $w(k,t)=\theta_tf(k/\sqrt{\theta_t})$ with $\theta_t$ increasing, the
+inequality $2f-zf'\ge0$ is the calendar condition of
+\citet[Proposition~3.1]{guo2016generalized}, and an assumption of
+\citet[Theorem~4.16]{clevenger2026wsvi}; here it follows from the absence of
+butterfly arbitrage in the last slice.
 
 \paragraph{Surface} The operations of \cref{sec:repair} then run as put
 together there. A repair of the fitted slices takes as metric $M$ the
