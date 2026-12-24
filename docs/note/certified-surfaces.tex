@@ -21,8 +21,8 @@
 \usepackage[colorlinks,allcolors=blue!50!black]{hyperref}
 \usepackage[noabbrev,capitalize,nameinlink]{cleveref}
 
-\setcounter{secnumdepth}{0}
-\titleformat{\section}{\sffamily\Large}{}{0pt}{}
+\setcounter{secnumdepth}{1}
+\titleformat{\section}{\sffamily\Large}{\thesection}{0.7em}{}
 \titlespacing*{\section}{0pt}{2.4ex plus .6ex minus .2ex}{1.2ex}
 \titleformat{\paragraph}[runin]{\bfseries}{}{0pt}{}
 \titlespacing*{\paragraph}{0pt}{1.2ex plus .4ex}{0.7em}
@@ -31,8 +31,26 @@
 \newtheorem{proposition}{Proposition}
 \newtheorem{lemma}{Lemma}
 
-\Crefname{proposition}{Proposition}{Propositions}
-\Crefname{lemma}{Lemma}{Lemmas}
+% \cref prints an equation as its number, "(3)"; \Cref, for the start of a
+% sentence, adds the name, "Equation (3)". Each needs its three formats: the
+% ones that cleveref derives from \cref for \Cref fail on \textup.
+\crefformat{equation}{\textup{(#2#1#3)}}
+\crefrangeformat{equation}{\textup{(#3#1#4)} to~\textup{(#5#2#6)}}
+\crefmultiformat{equation}{\textup{(#2#1#3)}}{ and~\textup{(#2#1#3)}}
+  {, \textup{(#2#1#3)}}{ and~\textup{(#2#1#3)}}
+\Crefformat{equation}{Equation~\textup{(#2#1#3)}}
+\Crefrangeformat{equation}{Equations~\textup{(#3#1#4)} to~\textup{(#5#2#6)}}
+\Crefmultiformat{equation}{Equations~\textup{(#2#1#3)}}
+  { and~\textup{(#2#1#3)}}{, \textup{(#2#1#3)}}{ and~\textup{(#2#1#3)}}
+% The conditions (i) to (iii), numbered inside the text across sections.
+\newcounter{cond}
+\renewcommand{\thecond}{\roman{cond}}
+\newcommand{\cond}[1]{\refstepcounter{cond}\textup{(\thecond)}\label{#1}}
+\crefformat{cond}{\textup{(#2#1#3)}}
+\crefmultiformat{cond}{\textup{(#2#1#3)}}{ and~\textup{(#2#1#3)}}
+  {, \textup{(#2#1#3)}}{ and~\textup{(#2#1#3)}}
+% The steps of the pipeline, in the enumerate of "Putting things together".
+\crefname{step}{step}{steps}
 
 \newcommand{\dd}{\mathrm{d}}
 \newcommand{\cATM}{c_{\mathrm{ATM}}}
@@ -51,6 +69,8 @@
 
 \begin{document}
 \maketitle
+
+\section{Introduction} \label{sec:intro}
 
 An options desk marks, hedges and quotes from an implied volatility
 surface fitted to the listed quotes, and asks four things of it. The
@@ -173,13 +193,14 @@ linearizes them, or guarantees them by construction in price or density
 space; we are not aware of an exact certificate for a fitted surface in
 implied variance.
 
-\paragraph{Outline} The next section defines spline slices, of which CVI
+\paragraph{Outline} \Cref{sec:slice} defines spline slices, of which CVI
 and LSCW slices are instances, and characterizes those that are free of
-butterfly arbitrage. The one after joins spline slices of one family into
-a surface and characterizes those that are free of static arbitrage. A
-third describes the three operations for any family, repair, insert and
-certify, and the order in which they run. The last two define the LSCW
-slice and its fit, and report the evidence.
+butterfly arbitrage. \Cref{sec:surface} joins spline slices of one family
+into surfaces and characterizes those that are free of static arbitrage.
+\Cref{sec:repair} describes the three operations, for any family, and the
+order in which they run. \Cref{sec:lscw} defines the LSCW slice and its fit,
+\cref{sec:evidence} reports the evidence, and \cref{sec:conclusion}
+concludes.
 
 \paragraph{Notation and setting} We price European options under
 deterministic discounting $D_T$, proportional carry and a positive forward
@@ -218,14 +239,14 @@ $\bbeta:=(\beta_r)_r$ collects the shape parameters. Such splines form a
 vector space, so $f$ is one of them, with coefficients affine in $\bbeta$.
 The level is a parameter of the slice in some families and data in others.
 We consider two families: CVI, described next, and LSCW, defined in
-\nameref{sec:lscw}, whose shape is a natural cubic spline with $f(0)=1$
+\cref{sec:lscw}, whose shape is a natural cubic spline with $f(0)=1$
 and whose level is a parameter, the ATM total standard deviation.
 
 \paragraph{CVI} \citet{deschatres2026convex} fits the implied variance
 $\sigma^2$ of an expiry $T$ as a cubic spline in
 $z=k/(\sigma^*\sqrt{T})$, with a knot at zero and linear beyond the end
 knots, where $\sigma^*$ is an estimate of the ATM volatility made before
-the fit. In total variance, $w=T\sigma^2$ is \eqref{eq:slice} with level
+the fit. In total variance, $w=T\sigma^2$ is \cref{eq:slice} with level
 $a=\sigma^*\sqrt{T}$, which is data, and shape $f=\sigma^2/\sigma^{*2}$: a
 spline slice with $\varphi_0=0$ and, as basis functions, the $n+3$ cubic
 B-splines of the knots, with each end knot repeated four times. Here
@@ -237,13 +258,15 @@ spline that the fitted weights define is of class $C^1$, not $C^2$.
 \citep{carr2005note,roper2010arbitrage} if $x\mapsto c(T,x)$ is convex,
 with slope in $[-1,0]$, $(1-x)^+\le c\le1$ and $c\to0$ as $x\to\infty$.
 In total variance, for $w>0$ of class $C^2$, this holds with no mass at zero
-if and only if (i) $g(k)\ge0$ at every $k$, where
+if and only if \cond{cond:density} $g(k)\ge0$ at every $k$, where
 \begin{equation}\label{eq:g}
   g(k):=\Bigl(1-\frac{kw'}{2w}\Bigr)^2
     -\frac{w'^2}{4}\Bigl(\frac1w+\frac14\Bigr)+\frac{w''}{2},
 \end{equation}
-and (ii) $d_1(k)\to-\infty$ as $k\to\infty$ and $d_2(k)\to+\infty$ as
-$k\to-\infty$. The first half of (ii) encodes $c\to0$ as $x\to\infty$
+and \cond{cond:limits} $d_1(k)\to-\infty$ as $k\to\infty$ and
+$d_2(k)\to+\infty$ as
+$k\to-\infty$. The first half of \cref{cond:limits} encodes $c\to0$ as
+$x\to\infty$
 \citep[Theorem~2.9]{roper2010arbitrage}, the second the absence of mass at
 zero (\citealp[Proposition~2.5 of the preprint]{fukasawa2012normalizing};
 \citealp[Lemma~3.10]{demarco2017shapes}); both $d_1$ and $d_2$ decrease in
@@ -255,8 +278,10 @@ The knots $az_j$ of a spline slice split the $k$-axis into closed
 intervals, the \emph{knot cells}, and two half-lines beyond the end knots,
 the \emph{wings}. The slice is of class $C^1$, and of class $C^2$ on each
 knot cell and each wing, with one-sided second derivatives at the knots:
-where $w''$ jumps, (i) is read on each side. The rest of this section
-shows that $w>0$, (i) and (ii) still characterize such a slice, and
+where $w''$ jumps, \cref{cond:density} is read on each side. The rest of
+this section
+shows that $w>0$, \cref{cond:density,cond:limits} still characterize such a
+slice, and
 reduces them to finitely many sign tests on polynomials on each knot cell
 and wing and on the outward slopes of the wings.
 
@@ -270,7 +295,7 @@ $f>0$ and $Q\ge0$ on $[z_j,z_{j+1}]$, where
 
 \begin{proof}
 Since $w=a^2f(z)$ with $a>0$, $w>0$ if and only if $f>0$. Substituting
-$w'=af'(z)$ and $w''=f''(z)$ in \eqref{eq:g} gives $Q=16f^2g$, so that,
+$w'=af'(z)$ and $w''=f''(z)$ in \cref{eq:g} gives $Q=16f^2g$, so that,
 given $f>0$, $g\ge0$ if and only if $Q\ge0$.
 \end{proof}
 
@@ -293,13 +318,14 @@ $\boldsymbol{b}_3(f)>0$ and $\boldsymbol{b}_{10}(Q)\ge0$ thus prove the
 conditions of \cref{lem:cell}. This test, sufficient but not necessary,
 underlies the Bernstein algorithm for bounding the range of a polynomial
 \citep{garloff1993bernstein}; the certificate sharpens it by subdivision
-(see \nameref{sec:repair}). Sign conditions on
+(see \cref{sec:repair}). Sign conditions on
 Bernstein or B-spline coefficients have been imposed on call prices, where
 convexity and monotonicity in strike are linear in the coefficients
 \citep{fengler2015semi,kundu2016call}; here the polynomials are nonlinear
 in the parameters.
 
-Beyond the end knots, the limits in (ii) must hold as well. Each wing
+Beyond the end knots, the limits in \cref{cond:limits} must hold as well.
+Each wing
 starts at an end knot $\hat z$ and extends outward: the left wing from
 $\hat z=z_{-n_-}$ toward $-\infty$, the right wing from $\hat z=z_{n_+}$
 toward $+\infty$.
@@ -308,9 +334,10 @@ toward $+\infty$.
 Let $v:=f(\hat z)$ be the value of the shape at the end knot of a wing
 and $m$ its \emph{outward slope} there: $m:=-f'(\hat z)$ on the left wing
 and $m:=f'(\hat z)$ on the right wing. The wing satisfies $w>0$, $g\ge0$
-and its limit in (ii) if and only if $v>0$, $0\le a\,m<2$, $Q_0\ge0$, and
+and its limit in \cref{cond:limits} if and only if $v>0$, $0\le a\,m<2$,
+$Q_0\ge0$, and
 either $Q_1\ge0$ or $Q_1^2\le4Q_2Q_0$, where $Q_0$, $Q_1$ and $Q_2$, the
-coefficients of the wing's quadratic given in \eqref{eq:wing}, are
+coefficients of the wing's quadratic given in \cref{eq:wing}, are
 polynomials in $a$, $\hat z$, $v$ and $m$.
 \end{lemma}
 
@@ -319,7 +346,7 @@ On the wing, $f(z)=v+f'(\hat z)\,(z-\hat z)=v+y$ with
 $y:=m\,\lvert z-\hat z\rvert$, so $f'^2=m^2$, $f''=0$ and, as
 $(z-\hat z)\,f'(\hat z)=y$, $2f-zf'=U+y$ with
 $U:=2v-\hat z\,f'(\hat z)$, the value of $2f-zf'$ at the end knot. As in
-the proof of \cref{lem:cell}, $Q=16f^2g$, and \eqref{eq:Q} is the
+the proof of \cref{lem:cell}, $Q=16f^2g$, and \cref{eq:Q} is the
 quadratic $Q=Q_2y^2+Q_1y+Q_0$, where
 \begin{equation}\label{eq:wing}
   \begin{aligned}
@@ -329,7 +356,8 @@ quadratic $Q=Q_2y^2+Q_1y+Q_0$, where
 \end{equation}
 If $m<0$, $f$ reaches zero at a finite strike. If $m\ge0$, $f\ge v$ on the
 wing, with equality at the end knot, so $f>0$ if and only if $v>0$. The
-limit in (ii) is that of $d_1$ on the right and of $d_2$ on the left. With
+limit in \cref{cond:limits} is that of $d_1$ on the right and of $d_2$ on
+the left. With
 $s:=a\,m$, $w$ grows like $s\lvert k\rvert$: if $0\le s<2$, then
 $d_1\to-\infty$, resp.\ $d_2\to+\infty$; if $s=2$, then $d_1\to0$, resp.\
 $d_2\to0$; if $s>2$, the limit is infinite with the wrong sign. The limit
@@ -372,14 +400,18 @@ of class $C^1$ in $x$, and of class $C^2$ on each cell and each wing,
 where $c''$ is $g$ times a positive factor
 \citep[Lemma~2.2]{gatheral2014arbitrage}. As $c'$ is continuous, it is
 nondecreasing if and only if it is so on each cell and each wing: $c$ is
-convex if and only if (i) holds on each of them. A jump of $w''$ at a knot
+convex if and only if \cref{cond:density} holds on each of them. A jump of
+$w''$ at a knot
 is a jump of the density, not an atom. The rest of the characterization
-does not involve $w''$: the limits in (ii) are equivalent to $c\to0$ as
+does not involve $w''$: the limits in \cref{cond:limits} are equivalent to
+$c\to0$ as
 $x\to\infty$ and to the absence of mass at zero, and a convex $c$ between
-these bounds that vanishes at infinity has slope in $[-1,0]$. So (i) and
-(ii) apply as for class $C^2$. The knot cells and the two wings cover the
-$k$-axis: $w>0$ and (i) hold everywhere if and only if they hold on each
-cell and each wing, and (ii) concerns only the wings.
+these bounds that vanishes at infinity has slope in $[-1,0]$. So
+\cref{cond:density,cond:limits} apply as for class $C^2$. The knot cells and
+the two wings cover the
+$k$-axis: $w>0$ and \cref{cond:density} hold everywhere if and only if they
+hold on each
+cell and each wing, and \cref{cond:limits} concerns only the wings.
 \Cref{lem:cell,lem:wing} give the result.
 \end{proof}
 
@@ -387,13 +419,13 @@ cell and each wing, and (ii) concerns only the wings.
 
 A \emph{spline surface} is built from finitely many spline slices of one
 family, which share its knots: slice $i$, at time $T_i$, is
-$w_i(k)=a_i^2f_i(k/a_i)$, parametrized as in \eqref{eq:slice}
-and~\eqref{eq:family} with shape vector $\bbeta_i$, for $i=1,\dots,N$ and
+$w_i(k)=a_i^2f_i(k/a_i)$, parametrized as in
+\cref{eq:slice,eq:family} with shape vector $\bbeta_i$, for $i=1,\dots,N$ and
 $T_1<\dots<T_N$. Its \emph{outward wing slopes} in $k$ are
 $s_{-,i}:=-a_if_i'(z_{-n_-})$ and $s_{+,i}:=a_if_i'(z_{n_+})$, the
 products $a\,m$ of \cref{lem:wing}. Where the slices come from plays no
 role in this section: a fit to the quotes of an expiry, or a construction
-from other slices, as in \nameref{sec:repair}.
+from other slices, as in \cref{sec:repair}.
 
 The surface interpolates its slices in time. We distinguish two cases. For
 $0<t\le T_1$, we scale the first slice:
@@ -424,8 +456,10 @@ $\sqrt\theta$, its short-maturity limit.
 \paragraph{Arbitrage-free surfaces} A surface is free of static arbitrage
 \citep[Theorems~2.1 and~2.9]{carr2005note,roper2010arbitrage} if, for
 every $T>0$, the slice $c(T,\cdot)$ is free of butterfly arbitrage and
-(iii) $T\mapsto c(T,x)$ is nondecreasing for every $x>0$: there is no
-calendar arbitrage. With proportional carry, (iii) is stated at fixed
+\cond{cond:calendar} $T\mapsto c(T,x)$ is nondecreasing for every $x>0$:
+there is no
+calendar arbitrage. With proportional carry, \cref{cond:calendar} is stated
+at fixed
 $x=K/F_T$ \citep[Proposition~2.1]{fengler2009arbitrage}; since the
 Black price increases with $w$ at fixed $k$, it holds if and only if
 $w(k,T)$ is nondecreasing in $T$ at every $k$
@@ -435,23 +469,24 @@ and the blend preserve the conditions of each slice
 slices reduces to finitely many sign tests (\cref{lem:calendar}).
 
 \begin{lemma}[Scaling]\label{lem:scale}
-If a spline slice $w>0$ satisfies (i) and (ii), then so does the spline
+If a spline slice $w>0$ satisfies \cref{cond:density,cond:limits}, then so
+does the spline
 slice $\lambda w$, of level $a$ and shape $\lambda f$, for
 $0<\lambda\le1$.
 \end{lemma}
 
 \begin{proof}
-In \eqref{eq:g}, the scaling leaves $G_0:=(1-kw'/2w)^2$ unchanged, scales
+In \cref{eq:g}, the scaling leaves $G_0:=(1-kw'/2w)^2$ unchanged, scales
 $G_1:=w''/2-w'^2/(4w)$ by $\lambda$, and $G_2:=w'^2/16$ by $\lambda^2$.
 Hence $g$ becomes $g_\lambda=G_0+\lambda G_1-\lambda^2G_2$ with
 $G_0,G_2\ge0$, a concave function of $\lambda$; as $g_0=G_0\ge0$ and
 $g_1=g\ge0$, $g_\lambda\ge0$ on $[0,1]$. Since $\lambda\le1$, the scaling
 lowers $d_1$ at every $k>0$ and raises $d_2$ at every $k<0$, so the limits
-in (ii) persist.
+in \cref{cond:limits} persist.
 \end{proof}
 
 \citet[eq.~4.6]{clevenger2026wsvi} make the sibling observation at fixed
-$z$, where $g$ is affine and nonincreasing in $a^2$, by \eqref{eq:Q}.
+$z$, where $g$ is affine and nonincreasing in $a^2$, by \cref{eq:Q}.
 
 \begin{lemma}[Blend]\label{lem:blend}
 Let $c_0\le c_1$ be the normalized calls of two slices, each free of
@@ -468,7 +503,8 @@ $x\to0$) and $w>0$ (that is, $c>(1-x)^+$); and
 $\partial_\alpha c_\alpha=c_1-c_0\ge0$.
 \end{proof}
 
-At consecutive slices $w$ and $w^+$, (iii) reads $\Delta\ge0$ at every
+At consecutive slices $w$ and $w^+$, \cref{cond:calendar} reads $\Delta\ge0$
+at every
 $k$, where the \emph{calendar spread} $\Delta:=w^+-w$ is piecewise cubic in
 $k$, with breakpoints $az_j$ and $a^+z_j$. These form the \emph{merged
 partition}, whose \emph{cells} are the closed intervals between
@@ -487,7 +523,7 @@ The cells cover the $k$-axis between the two outermost breakpoints. Beyond
 one of them, $\hat k$, both slices are affine: at distance
 $\lvert k-\hat k\rvert$ from it,
 $\Delta(k)=\Delta(\hat k)+(s^+_\pm-s_\pm)\,\lvert k-\hat k\rvert$, which
-is nonnegative for every such $k$ if and only if \eqref{eq:order} holds
+is nonnegative for every such $k$ if and only if \cref{eq:order} holds
 and $\Delta(\hat k)\ge0$, a condition on the cell that $\hat k$ ends.
 \end{proof}
 
@@ -503,17 +539,17 @@ consecutive slices satisfy those of \cref{lem:calendar}.
 
 \begin{proof}
 Necessity: at each slice time, the surface is that slice, so
-\cref{prop:slice} gives (a) and, with (iii) at consecutive
+\cref{prop:slice} gives (a) and, with \cref{cond:calendar} at consecutive
 slices, \cref{lem:calendar} gives (b). Sufficiency: by (a), every
-slice is positive and satisfies (i) and (ii). So does $\lambda w_1$ on
-$(0,T_1]$, by \eqref{eq:short} and \cref{lem:scale}; it increases with
-$t$ and vanishes as $t\to0$, where $c(t,x)\to(1-x)^+$. Between
-consecutive slices, on $[T,T^+]$, \eqref{eq:blend} holds
-with $\alpha$ nondecreasing and, by (b) and \cref{lem:calendar},
-$c(T,\cdot)\le c(T^+,\cdot)$: by
+slice is positive and satisfies \cref{cond:density,cond:limits}. So does
+$\lambda w_1$ on
+$(0,T_1]$, by \cref{eq:short,lem:scale}; it increases with $t$ and
+vanishes as $t\to0$, where $c(t,x)\to(1-x)^+$. Between consecutive
+slices, on $[T,T^+]$, \cref{eq:blend} holds with $\alpha$ nondecreasing
+and, by (b) and \cref{lem:calendar}, $c(T,\cdot)\le c(T^+,\cdot)$: by
 \cref{lem:blend}, every $c(t,\cdot)$ is free of butterfly arbitrage,
 with $w>0$ and no mass at zero, and nondecreasing in $t$. These intervals
-share their end points, so (iii) holds up to $T_N$.
+share their end points, so \cref{cond:calendar} holds up to $T_N$.
 \end{proof}
 
 \section{Repair, Insert, Certify} \label{sec:repair}
@@ -522,7 +558,7 @@ From here on, $T_1<\dots<T_N$ are the $N$ quoted expiries. A fit to the
 quotes gives one spline slice per expiry, with level $a_i$ and shape
 vector $\bbeta_i$ at $T_i$: the \emph{fitted slices}, which form a spline
 surface. Only the fit depends on the family, and the LSCW fit is in
-\nameref{sec:lscw}: the three operations of this section apply to the
+\cref{sec:lscw}: the three operations of this section apply to the
 slices of any family, however fitted, and take from the fit a metric
 besides the slices. They are described one by one, then put together in
 the order in which they run.
@@ -557,7 +593,7 @@ in floating point:
   \item the Bernstein coefficients of $f$ on each cell;
   \item the Bernstein coefficients of $Q$ on each cell, recovered from its
     values at eleven Chebyshev--Lobatto nodes;
-  \item in each wing, $s_\pm$, $2-s_\pm$ and $Q_1$ of \eqref{eq:wing}:
+  \item in each wing, $s_\pm$, $2-s_\pm$ and $Q_1$ of \cref{eq:wing}:
     with $v>0$ from the first item and $Q_0\ge0$, they imply the
     conditions of \cref{lem:wing}. At an end knot where the second
     derivative of every basis function vanishes, as in a natural spline,
@@ -575,7 +611,7 @@ rejection fails the fit. It repairs the fitted parameters, not the quotes,
 unlike the repair of arbitrage in traded prices of \citet*{cohen2020detecting}.
 
 \paragraph{Insert} Between two consecutive slices, the surface blends
-their calls \eqref{eq:blend}. In a wing, the blended price is dominated by
+their calls \cref{eq:blend}. In a wing, the blended price is dominated by
 that of the later slice, so a blend between distant expiries inflates the
 wing implied volatilities. The insertion keeps each blend short: in the
 gap between the fitted slices $i$ and $i+1$, it builds $S$ \emph{inserted
@@ -596,7 +632,7 @@ time,
   s_{\pm,i,\ell}=(1-u_\ell)\,s_{\pm,i}+u_\ell\,s_{\pm,i+1},
 \]
 so that, up to rounding, they are ordered across the gap, as
-\eqref{eq:order} requires, whenever those of its two fitted slices are.
+\cref{eq:order} requires, whenever those of its two fitted slices are.
 Without it, $s_{\pm,i,\ell}$ is the product of the level $a_{i,\ell}$ and
 the outward slope of the shape, both monotone in $u_\ell$, and can rise
 and then fall within a gap when they move in opposite directions. Both
@@ -660,28 +696,29 @@ complete: a rejection is not a proof of arbitrage. It runs the tests of
 \paragraph{Putting things together} After the fit, the three operations
 run in a fixed order:
 \begin{enumerate}
-  \item The fitted slices are repaired together, in the metric of the fit,
-    and the spline surface that they form is certified. If the certificate
-    rejects it, or if a step of the repair cannot be solved, the fit
-    fails: no surface is published.
+  \crefalias{enumi}{step}
+  \item\label{step:fitted} The fitted slices are repaired together, in the
+    metric of the fit, and the spline surface that they form is certified.
+    If the certificate rejects it, or if a step of the repair cannot be
+    solved, the fit fails: no surface is published.
   \item $S$ slices, four by default, are inserted in each gap, except
     where the expiries are too close for $S$ increasing binary64 times
     strictly between them, and the spline surface of the fitted and the
     inserted slices is certified. If it passes, it is published.
-  \item Otherwise, each gap is certified on its own, as the spline surface
-    of its two fitted slices and its inserted slices. A gap that passes
-    keeps its inserted slices as built. In a gap that fails, the inserted
-    slices are repaired and the candidates are certified in turn, each
-    with the two fitted slices: the gap keeps the first that passes, and
-    no inserted slice if none does.
-  \item The spline surface of the fitted slices and of the inserted slices
-    kept is certified, and published.
+  \item\label{step:gaps} Otherwise, each gap is certified on its own, as the
+    spline surface of its two fitted slices and its inserted slices. A gap
+    that passes keeps its inserted slices as built. In a gap that fails, the
+    inserted slices are repaired and the candidates are certified in turn,
+    each with the two fitted slices: the gap keeps the first that passes,
+    and no inserted slice if none does.
+  \item\label{step:publish} The spline surface of the fitted slices and of
+    the inserted slices kept is certified, and published.
 \end{enumerate}
-The fitted slices do not change after the first step, and a gap without
-inserted slices is left to the blend \eqref{eq:blend} of its two fitted
-slices. The obligations of the last step are those of the first and of
-the gaps that passed in the third: the published surface is certified as
-a whole, by proofs already made.
+The fitted slices do not change after \cref{step:fitted}, and a gap without
+inserted slices is left to the blend \cref{eq:blend} of its two fitted
+slices. The obligations of \cref{step:publish} are those of
+\cref{step:fitted} and of the gaps that passed in \cref{step:gaps}: the
+published surface is certified as a whole, by proofs already made.
 
 \paragraph{Implementation constants} In the repair, the rows of $Q$, $Q_0$
 and $Q_1$ are divided by $16$, the rows $s_\pm$ by $a$, calendar rows by
@@ -703,9 +740,9 @@ Obligation & Polynomial & Test \\
 \midrule
 1. $f>0$ on each cell & cubic in $\xi$ & $\boldsymbol b_3(f)>0$ \\
 2. $g\ge0$ on each cell & $Q$, degree 10 & $\boldsymbol b_{10}(Q)\ge0$ \\
-3. Both wings & quadratic \eqref{eq:wing} & \cref{lem:wing} \\
+3. Both wings & quadratic \cref{eq:wing} & \cref{lem:wing} \\
 4. Calendar, cells & $\Delta$, cubic & $\boldsymbol b_3(\Delta)\ge0$ \\
-\phantom{4. }Calendar, wings & slopes & \eqref{eq:order} \\
+\phantom{4. }Calendar, wings & slopes & \cref{eq:order} \\
 \bottomrule
 \end{tabular}
 \caption{The proof obligations of a spline surface, whatever its family,
@@ -716,7 +753,7 @@ pair of consecutive slices.}
 
 \section{The LSCW Slice} \label{sec:lscw}
 
-The slices that we fit are spline slices \eqref{eq:slice} on a grid of
+The slices that we fit are spline slices \cref{eq:slice} on a grid of
 normalized knots
 $z_{-n_-}<\dots<z_{-1}<z_0=0<z_1<\dots<z_{n_+}$, with at least two knots on
 each side ($n_-,n_+\ge2$) and symmetric nearest knots, $z_{-1}=-z_1$.
@@ -754,9 +791,9 @@ and the level $a=\sqrt{w(0)}=\sigma_{\mathrm{ATM}}\sqrt{T}$ is the ATM
 total standard deviation. The second derivative of a natural spline
 vanishes at its end knots, so the shape is of class $C^2$. Where the kind
 does not matter, we write the shape parameters $\beta_1,\dots,\beta_n$,
-with basis functions $\varphi_1,\dots,\varphi_n$, as in \eqref{eq:family}
+with basis functions $\varphi_1,\dots,\varphi_n$, as in \cref{eq:family}
 with $\varphi_0=1$ and $\bbeta=(\beta_1,\dots,\beta_n)$. We call
-\eqref{eq:slice} with the shape \eqref{eq:basis} an \emph{LSCW slice},
+\cref{eq:slice} with the shape \cref{eq:basis} an \emph{LSCW slice},
 after its parameters: level, skew, curvature and wings. These are the
 parameters of each slice, not the level, skew and curvature principal
 components of the daily moves of a surface \citep{cont2002dynamics}.
@@ -825,7 +862,7 @@ ones instead of flattening toward $\bbeta_i=\boldsymbol{0}$, which matters
 since the wing slopes $s_\pm$ depend mostly on the last wing parameters on
 each side.
 
-We minimize \eqref{eq:objective} by Gauss--Newton steps with the
+We minimize \cref{eq:objective} by Gauss--Newton steps with the
 reweighting $\min(1,3/\lvert r_q\rvert)$ of iteratively reweighted least
 squares, using $\partial w/\partial\log a=a^2(2f-zf')$ and
 $\partial w/\partial\beta_r=a^2\varphi_r(z)$. The normal equations are
@@ -835,14 +872,14 @@ $N$. Steps are damped per expiry, so that $\log a_i$ moves by at most
 $0.2$ and each shape parameter by at most $1$, and the fit stops when the
 largest undamped step is below $2\times10^{-7}$, or after six steps.
 
-\paragraph{Surface} The operations of \nameref{sec:repair} then run as put
+\paragraph{Surface} The operations of \cref{sec:repair} then run as put
 together there. The repair of the fitted slices takes as metric $M$ the
-last Gauss--Newton Hessian of \eqref{eq:objective}, coupling included, and
+last Gauss--Newton Hessian of \cref{eq:objective}, coupling included, and
 moves the level and the shape of each slice; the repair of inserted slices
 moves their levels too, under its heavy weight. The \emph{LSCW surface} is
 the certified spline surface that results.
 
-\section{Numerical Evidence}
+\section{Numerical Evidence} \label{sec:evidence}
 
 % Declared here so that it floats to the top of the page of the Data
 % paragraph, which presents it; the two tables are declared before the
@@ -903,9 +940,9 @@ quotes}.
     directly.
 \end{itemize}
 Each fit is scored \emph{as fitted}, its slices joined by the blend
-\eqref{eq:blend} and nothing else (for CVI, its published method at the
+\cref{eq:blend} and nothing else (for CVI, its published method at the
 quoted expiries, its paper leaving the interpolation between them open),
-and \emph{with the operations} of \nameref{sec:repair}, with $S=4$ (for
+and \emph{with the operations} of \cref{sec:repair}, with $S=4$ (for
 LSCW, the LSCW surface). For CVI, whose level is data, both repairs hold
 the levels, and that of the fitted slices takes as metric the Hessian of
 its objective, with a quadratic penalty in place of the total variation,
@@ -1027,7 +1064,7 @@ Total & \textbf{37} & 196 & \textbf{34} & 213 & \textbf{360} & 1{,}437 \\
 \bottomrule
 \end{tabular}
 \caption{Time in milliseconds of LSCW and CVI, both with the operations,
-step by step in the order of \nameref{sec:repair}. The certificate runs on
+step by step in the order of \cref{sec:repair}. The certificate runs on
 the repaired slices, then with the inserted slices and, if it rejects them,
 on each gap; the gaps that fail are repaired and certified again, with the
 published surface (--: no gap fails). Medians on one core of an AMD Ryzen
@@ -1174,7 +1211,7 @@ of CVI, these 24 within the tolerance of its solver.
 Neither fit, constrained at sampled strikes or not, is free of arbitrage by
 itself; the operations remove what is left, and then no surface is flagged.
 
-\section{Conclusion}
+\section{Conclusion} \label{sec:conclusion}
 
 A flexible implied volatility surface can be fitted in a fraction of a
 second and be free of static arbitrage at every strike, rather than on a
