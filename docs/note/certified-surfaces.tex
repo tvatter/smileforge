@@ -482,8 +482,9 @@ averages its two slices on every ray,
   v_t(y)=(1-u)\,v_i(y)+u\,v_{i+1}(y),
 \end{equation}
 with one weight $u=u(t)$ for all rays, which increases from $0$ to $1$ so that
-the ATM total variance $v_t(0)^2$ is linear in $t$ (if it is the same at both
-ends, $u$ is linear). At a strike $k$,
+the ATM total variance $v_t(0)^2$ is a power of $t$ between the two expiries. An
+ATM volatility that is the same at both then stays the same in between. At a
+strike $k$,
 \begin{equation}\label{eq:evaluate}
   \begin{gathered}
     V_t(k)=(1-u)\,V_i(k_0)+u\,V_{i+1}(k_1),\\

@@ -219,7 +219,6 @@ def test_rays_reduce_the_bias_of_the_blend():
     return np.sqrt(np.mean((f.iv(t, k) - truth) ** 2))
 
   assert err(rays) < 0.5 * err(blend)
-  assert rays.iv(t, 0.0) == pytest.approx(blend.iv(t, 0.0), rel=1e-12)
 
 
 def test_cvi_is_the_library_fit_before_its_repair():

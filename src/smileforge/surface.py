@@ -5,7 +5,7 @@ from bisect import bisect_left
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from itertools import pairwise
-from math import isfinite, sqrt
+from math import exp, expm1, isfinite, log1p, sqrt
 from typing import SupportsFloat
 
 import numpy as np
@@ -218,11 +218,12 @@ class Surface:
   def _money(self, t, i):
     """The weight u of slice i at T_{i-1} < t < T_i (weight), and
     (V_1 - V_0)/V at the money for the slices i - 1 and i."""
-    s = (t - self.times[i - 1]) / (self.times[i] - self.times[i - 1])
-    lo, hi = self.atm(i - 1), self.atm(i)
-    v0, v1, v = sqrt(lo), sqrt(hi), sqrt(lo + s * (hi - lo))
-    # u = (v - v0) / (v1 - v0), without the cancellations.
-    return s * (v1 + v0) / (v + v0), (v1 - v0) / v
+    (t0, t1), (w0, w1) = self.times[i - 1 : i + 1], map(self.atm, (i - 1, i))
+    s = log1p((t - t0) / t0) / log1p((t1 - t0) / t0)
+    rise = log1p((w1 - w0) / w0) / 2  # log(V_1 / V_0)
+    # V = V_0 exp(s rise) at the money, and u = (V - V_0) / (V_1 - V_0).
+    u = expm1(s * rise) / expm1(rise) if rise else s
+    return u, expm1(rise) / exp(s * rise)
 
   def atm(self, i):
     """ATM total variance theta = w(0) = a^2 f(0) of slice i; positive on a
@@ -234,8 +235,9 @@ class Surface:
 
     At the money the average is (1 - u) sqrt(theta_{i-1}) + u sqrt(theta_i),
     theta being the ATM total variance (atm): this u makes it the root of
-    the theta(t) that is linear in t between the two. Any weight increasing
-    from 0 to 1 in t keeps the surface arbitrage-free."""
+    the theta(t) that is a power of t between the two, so that a constant
+    ATM volatility stays constant. Any weight increasing from 0 to 1 in t
+    keeps the surface arbitrage-free."""
     return self._money(t, i)[0]
 
   def call(self, t, k):

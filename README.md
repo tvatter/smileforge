@@ -103,7 +103,7 @@ A program that the solver does not solve to its tolerance raises `Rejected`, lik
 
 - `s.iv(T, k)`, `s.call(T, k)` and `s.otm(T, k)` accept one maturity $0<T\le T_{\text{last}}$ and any number of strikes. `otm` returns the out-of-the-money normalized price (put for $k<0$). It is computed in log space, so it keeps full relative precision in the wings.
 - At an expiry, the surface is the certified slice.
-- Between two expiries, it averages the total volatilities $V=\sigma\sqrt T$ of the two slices along rays from the origin: not at the same strike $k$, but at the same $k/V$. One weight $u$ for all rays makes ATM total variance linear in time (`s.weight`). Flat smiles stay flat, and two smiles of the same shape give that shape again.
+- Between two expiries, it averages the total volatilities $V=\sigma\sqrt T$ of the two slices along rays from the origin: not at the same strike $k$, but at the same $k/V$. One weight $u$ for all rays makes ATM total variance a power of time between the two expiries (`s.weight`), so that an ATM volatility that is the same at both stays the same in between. Flat smiles stay flat, and two smiles of the same shape give that shape again.
 - These averages have no arbitrage if the two slices have none and meet a bound, $w-\tfrac12kw'\le24$ up to their straight wings. A flat smile meets it up to $V=4.9$, an implied volatility of 490% over one year. The certificate checks this bound for every surface of two expiries or more ([docs/certificate.md](docs/certificate.md#between-the-expiries)).
 - Before the first expiry, the surface keeps the shape of the first slice, $w(T,k)=s\,w_1(k/\sqrt s)$ with $s=T/T_1$: the average of this slice and a smile of zero volatility.
 

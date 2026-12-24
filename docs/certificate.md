@@ -90,7 +90,7 @@ In terms of strikes, the point $(k,V)$ of the average is the average of the poin
 
 $$u=\frac{\sqrt{\theta(t)}-\sqrt{\theta_{i-1}}}{\sqrt{\theta_i}-\sqrt{\theta_{i-1}}},$$
 
-where $\theta_i=w_i(0)$ is the ATM total variance of slice $i$ (`Surface.atm`) and $\theta(t)$ is linear in $t$ between $\theta_{i-1}$ and $\theta_i$; if these are equal, $u$ is linear in $t$ too. On the ray $y=0$ the average is then $\sqrt{\theta(t)}$: ATM total variance is exactly linear in time, whatever the family. Any weight that increases from 0 to 1 would keep the guarantee.
+where $\theta_i=w_i(0)$ is the ATM total variance of slice $i$ (`Surface.atm`) and $\theta(t)=\theta_{i-1}(t/T_{i-1})^p$, with the power $p$ that gives $\theta(T_i)=\theta_i$; if $\theta_{i-1}=\theta_i$, $u$ is linear in $\log t$. On the ray $y=0$ the average is then $\sqrt{\theta(t)}$: ATM total variance is exactly a power of time, whatever the family, and an ATM volatility that is the same at both expiries stays the same in between. Any weight that increases from 0 to 1 would keep the guarantee.
 
 **Calendar.** Two smiles are ordered at each strike if and only if they are ordered on each ray, because each ray meets each smile once. So obligation 4 gives $v_{i-1}\le v_i$ on every ray, $v_t$ increases with $u$ on every ray, and $w(k,t)$ is nondecreasing in $t$ at each strike.
 

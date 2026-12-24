@@ -108,9 +108,9 @@ def average_on_rays(s, i, t, points):
     one, two = exact_volatility(s, i - 1), exact_volatility(s, i)
     T0, T1 = map(Decimal, s.times[i - 1 : i + 1])
     low, high = one(Decimal(0)), two(Decimal(0))
-    # The ATM total variance is linear in time.
-    line = (Decimal(t) - T0) / (T1 - T0)
-    u = ((low**2 + line * (high**2 - low**2)).sqrt() - low) / (high - low)
+    # The ATM total variance is a power of time.
+    line = (Decimal(t) / T0).ln() / (T1 / T0).ln()
+    u = (low * (high / low) ** line - low) / (high - low)
     out = []
     for z in points:
       k0 = Decimal(s.parameters[i - 1][0]) * Decimal(z)
@@ -258,7 +258,8 @@ def test_flat_smiles_stay_flat(family):
   s = Surface((0.25, 1.0), [[0.1, *one], [0.3, *one]], family)
   k = np.linspace(-3, 3, 31)
   for t in (0.1, 0.25, 0.3, 0.7, 1.0):
-    w = 0.01 + (0.09 - 0.01) * (t - 0.25) / 0.75 if t > 0.25 else 0.04 * t
+    # From 0.01 to 0.09 while the time grows by 4: a power, or linear before.
+    w = 0.01 * (4 * t) ** (np.log(9) / np.log(4) if t > 0.25 else 1)
     np.testing.assert_allclose(s.iv(t, k), np.sqrt(w / t), rtol=1e-14)
 
 
@@ -295,7 +296,7 @@ def test_mirrored_slices_give_the_mirrored_surface(family):
     np.testing.assert_allclose(one.iv(t, k), two.iv(t, -k), rtol=1e-12)
 
 
-def test_weight_makes_the_atm_variance_linear_for_any_family():
+def test_atm_variance_is_a_power_of_time_for_any_family():
   # One pair of flat slices, w = 0.09 and 0.16, written with the level a
   # and the shape f = b split two ways: the same surface.
   family = Clamped((-3.0, -1.0, 0.0, 1.0, 3.0))
@@ -308,7 +309,11 @@ def test_weight_makes_the_atm_variance_linear_for_any_family():
   k = np.linspace(-0.5, 0.5, 11)
   for t in (0.6, 0.75, 0.9):
     np.testing.assert_allclose(q.iv(t, k), s.iv(t, k), rtol=1e-12)
-    assert t * s.iv(t, 0.0) ** 2 == pytest.approx(0.09 + 0.14 * (t - 0.5))
+    power = np.log(16 / 9) / np.log(2)
+    assert t * s.iv(t, 0.0) ** 2 == pytest.approx(0.09 * (2 * t) ** power)
+  # Two expiries with one ATM volatility keep it in between.
+  s = Surface((0.5, 1.0), [[0.3, *ones], [0.3 * np.sqrt(2), *ones]], family)
+  np.testing.assert_allclose(s.iv(0.7, k), s.iv(0.5, 0.0), rtol=1e-14)
   # For LSCW's natural spline f(0) = 1: the ATM variance is a^2 exactly.
   r = fit_lscw(to_iv(bars())).surface
   assert all(r.atm(i) == r.parameters[i][0] ** 2 for i in range(len(r.times)))
@@ -355,7 +360,7 @@ def test_error_between_expiries_on_a_known_surface():
   for t in np.sqrt(T[:-1] * T[1:]):
     k = np.sqrt(t) * z
     errors.append(1e4 * np.mean((s.iv(t, k) - truth(t, k)) ** 2) ** 0.5)
-  pinned = [6.3919, 9.4961, 14.1007, 20.5442, 28.6508]
+  pinned = [2.8223, 4.4209, 6.9708, 10.6798, 15.2620]
   np.testing.assert_allclose(errors, pinned, rtol=1e-4)
 
 
