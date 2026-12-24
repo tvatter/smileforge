@@ -1,8 +1,8 @@
 """Clamped cubic B-spline family: CVI's slice basis with tangent wings.
 
 On knots z_0 < ... < z_{n-1} the clamped knot vector repeats each end knot
-four times, which gives n + 2 cubic B-splines in the order of the CVI
-package's CVIBasis, so CVI's B-spline weights are this family's parameters.
+four times, which gives n + 2 cubic B-splines, those of CVI, whose weights
+are this family's parameters.
 The B-splines are C2 across interior knots; beyond the end knots each one
 continues along its tangent, so a slice is C1 there and its second
 derivative may jump at an end knot.
@@ -76,7 +76,7 @@ class Clamped:
 
 
 def _vector(z):
-  """Clamped knot vector, as CVIBasis builds it."""
+  """Clamped knot vector: each end knot four times."""
   return (z[0],) * _DEGREE + tuple(z) + (z[-1],) * _DEGREE
 
 

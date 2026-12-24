@@ -337,18 +337,27 @@ def fit_cvi(
   are not symmetric around the mid, on which the weights depend, and the
   other quotes with one side only.
 
-  knots is the number of knots, the same for every expiry, or the knots
-  themselves in z = k / (sigma* sqrt(T)), 0 among them in the paper. A
-  number, up to the mid-to-high teens for liquid assets says the paper,
-  places them evenly in asinh(z) on each side of 0 out to the outermost
-  quotes. Beyond knots given, a quote only counts above its ask.
-  anchor is sigma*, the ATM volatility estimated before the fit, one or one
-  per expiry in increasing order; by default the mid IV interpolated at
-  k = 0, or the nearest one.
   strikes is the number of strikes of each constraint that holds at strikes
   only, passes the number of programs solved, the first without the density
   constraints, and smoothing the weight of the total variation of f''; the
-  defaults are the paper's.
+  defaults are the paper's. The paper leaves these choices open:
+
+  - anchor is sigma*, the ATM volatility estimated before the fit, one or one
+    per expiry in increasing order; by default the mid IV interpolated at
+    k = 0, or the nearest one.
+  - knots is the number of knots, the same for every expiry, or the knots
+    themselves in z = k / (sigma* sqrt(T)). The paper asks for 0 among them,
+    for a range that spans the strikes to fit, and for more of them near the
+    money, up to the mid-to-high teens for liquid assets. A number places
+    them evenly in asinh(z) on each side of 0, out to the outermost quotes
+    and at least to -1 and 1, then rounds them to multiples of 1/64, the end
+    knots outward, so that the certificate's integers stay small. Beyond
+    knots given, a quote only counts above its ask.
+  - The strikes of the constraints are evenly spaced in z: on the knot range,
+    end knots included, for the variance and the calendar order, and strictly
+    between the end knots for the density.
+  - The margin on Lee's bound is 0.1%.
+
   slices certified slices are inserted between adjacent expiries by
   `insert` (0 keeps the plain blend between fitted expiries).
 
