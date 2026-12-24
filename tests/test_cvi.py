@@ -12,7 +12,7 @@ import scipy.sparse as sp
 
 import smileforge
 from smileforge import Clamped, Rejected, certify, fit, fit_cvi, fit_lscw
-from smileforge.cvi import LEE, _knots, _Program
+from smileforge.cvi import LEE, _clarabel, _knots, _Program
 
 pytest.importorskip("clarabel", reason="extra cvi not installed")
 
@@ -272,8 +272,9 @@ def test_solution_is_optimal():
   M, h = p.density(w)
   A = sp.vstack([p.A, M]) @ sp.diags_array(p.scale)
   b = np.r_[p.b, h] - sp.vstack([p.A, M]) @ p.x0
-  x, dual = np.array(out.x), np.array(out.z)
-  slack = b - A @ x
+  x, slack = np.array(out.x), b - A @ np.array(out.x)
+  # The solver sees rows of unit norm.
+  dual = np.array(out.z) / np.sqrt((A * A).sum(axis=1))
   assert abs(slack[:6]).max() < 1e-9
   assert slack[6:].min() > -1e-9
   assert dual[6:].min() > -1e-9
@@ -380,29 +381,39 @@ def test_default_knots():
 
 
 def test_failed_program_is_rejected(monkeypatch):
-  solve, seen = _Program.solve, []
+  real, steps = _clarabel(), []
 
-  def fake(statuses):
-    def out(self, weights=None):
-      seen.append(weights is None)
-      sol, w = solve(self, weights)
-      status = statuses[len(seen) - 1]
-      return SimpleNamespace(
-        status=status, solve_time=sol.solve_time, obj_val=sol.obj_val
-      ), w
+  def ending(*statuses):
+    """Clarabel, with the status of each solve replaced."""
 
-    seen.clear()
-    monkeypatch.setattr(_Program, "solve", out)
+    class Solver:
+      def __init__(self, *args):
+        self.args = args
 
-  # An inaccurate first pass still gives a point to linearize at.
-  fake(["AlmostSolved", "Solved"])
+      def solve(self):
+        steps.append(self.args[-1].max_step_fraction)
+        out = real.DefaultSolver(*self.args).solve()
+        kept = {c: getattr(out, c) for c in ("x", "obj_val", "solve_time")}
+        return SimpleNamespace(status=statuses[len(steps) - 1], **kept)
+
+    steps.clear()
+    fake = SimpleNamespace(**{**vars(real), "DefaultSolver": Solver})
+    monkeypatch.setattr("smileforge.cvi._clarabel", lambda: fake)
+
+  # A pass short of the tolerance is solved again, with shorter steps.
+  ending("Solved", "AlmostSolved", "Solved")
   assert fit_cvi(base(), slices=0).steps == 2
-  assert seen == [True, False]
-  for statuses in (["Solved", "AlmostSolved"], ["PrimalInfeasible"]):
-    fake(statuses)
+  assert steps == [0.99, 0.99, 0.95]
+  # Twice is a failed fit, whatever the pass.
+  for statuses in (
+    ["Solved", "AlmostSolved", "AlmostSolved"],
+    ["AlmostSolved", "PrimalInfeasible"],
+  ):
+    ending(*statuses)
     with pytest.raises(Rejected, match=statuses[-1]) as e:
       fit_cvi(base())
     assert e.value.check == "solver"
+    assert len(steps) == len(statuses)
 
 
 def test_nonpositive_variance_is_not_linearized():

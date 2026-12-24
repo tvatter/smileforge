@@ -95,13 +95,15 @@ class _Program:
     misfit. In the weights themselves it is the small difference of terms
     about 1e4 times larger, and the solver, whose tolerance is relative to
     those, stops about 1e-5 (relative) off the optimum instead of 1e-9;
-  - scale gives the weights a unit second derivative. Without it the solver
-    stalls just above its tolerance on 1 market in 50."""
+  - scale gives the weights a unit second derivative. Without it, and rows
+    of A of unit norm, the solver stalls just above its tolerance on 1
+    market in 50."""
 
   def __init__(self, family, a, e, z, quotes, strikes, smoothing):
     """a: the levels; e, z: the expiry (sorted) and normalized strike of
     each quote; quotes: its mid, bid and ask in units of f."""
     self.family, self.a, self.strikes = family, a, strikes
+    self.solve_ms = 0.0  # the solver's own time, over the calls of solve
     knots = np.array(family.knots)
     f, d, dd = family.at(knots, second=True)
     self.ends = f[[0, -1]], d[[0, -1]] * [[-1], [1]]  # f and m there
@@ -221,6 +223,9 @@ class _Program:
     if weights is not None:
       M, h = self.density(weights)
       A, b = sp.vstack([A, M]), np.r_[b, h]
+    b, A = b - A @ self.x0, A @ sp.diags_array(self.scale)
+    norm = np.sqrt((A * A).sum(axis=1))
+    A, b = sp.csc_array(sp.diags_array(1 / norm) @ A), b / norm
     n, p = len(self.a), self.family.size
     cones = [
       clarabel.ZeroConeT(2 * n),
@@ -228,16 +233,20 @@ class _Program:
     ]
     settings = clarabel.DefaultSettings()
     settings.verbose = False
-    out = clarabel.DefaultSolver(
-      self.P,
-      self.q,
-      sp.csc_array(A @ sp.diags_array(self.scale)),
-      b - A @ self.x0,
-      cones,
-      settings,
-    ).solve()
-    y = self.x0 + self.scale * np.array(out.x)
-    return out, y[: n * p].reshape(n, p)
+    # It still stalls on 1 program in 500, not on the same ones with shorter
+    # steps: the second try, to the same tolerance, starts over with those.
+    for step in 0.99, 0.95:
+      settings.max_step_fraction = step
+      out = clarabel.DefaultSolver(
+        self.P, self.q, A, b, cones, settings
+      ).solve()
+      self.solve_ms += 1e3 * out.solve_time
+      if str(out.status) == "Solved":
+        y = self.x0 + self.scale * np.array(out.x)
+        return out, y[: n * p].reshape(n, p)
+    raise Rejected(
+      f"Clarabel did not solve the program: {out.status}", "solver"
+    )
 
   def metric(self, weights):
     """The Hessian of the objective at weights, per expiry, with a unit
@@ -345,10 +354,10 @@ def fit_cvi(
 
   The repairs hold the levels, which are data, and that of the fitted slices
   takes as metric the Hessian of the program's objective. The returned
-  surface is always certified: Rejected is raised if the solver fails, or
-  ends the last pass short of its tolerance, and if the repaired slices do
-  not certify. In a Result, steps counts the passes. Needs Clarabel, the
-  extra smileforge[cvi].
+  surface is always certified: Rejected is raised if the solver does not
+  reach its tolerance in a pass, and if the repaired slices do not certify.
+  In a Result, steps counts the passes. Needs Clarabel, the extra
+  smileforge[cvi].
 
   trace, a dict, records what it does in fit_lscw, with the solver's own
   time over the passes (solve_ms, a part of fit_ms) and the objective of the
@@ -381,26 +390,15 @@ def fit_cvi(
   f = np.array([mid, np.where(outside, np.nan, bid), ask]) ** 2 / anchor[e] ** 2
   program = _Program(family, a, e, z, f, strikes, smoothing)
   out, weights = program.solve()
-  solve_ms = 1e3 * out.solve_time
   for _ in range(passes - 1):
-    # To linearize at, an inaccurate solution does.
-    _check(out, "Solved", "AlmostSolved")
     out, weights = program.solve(weights)
-    solve_ms += 1e3 * out.solve_time
-  _check(out, "Solved")
   metric = program.metric(weights)
   _lap(trace, "fit_ms", t0)
   if trace is not None:
-    trace.update(solve_ms=solve_ms, objective=out.obj_val + program.constant)
+    trace.update(solve_ms=program.solve_ms)
+    trace.update(objective=out.obj_val + program.constant)
   built = build_surface(
     times, np.c_[a, weights], family, metric, True, slices, trace
   )
   error = np.nanmean([(ask - mid)[seen], (mid - bid)[seen]], axis=0)
   return _result(built, passes, e[seen], t[seen], k[seen], mid[seen], error)
-
-
-def _check(out, *accepted):
-  if str(out.status) not in accepted:
-    raise Rejected(
-      f"Clarabel did not solve the program: {out.status}", "solver"
-    )
