@@ -220,7 +220,9 @@ inverse functions of $\Omega$. The average has no butterfly arbitrage if both
 densities $\Omega'$ are log-concave, and no calendar arbitrage under a further
 condition on the two functions. \Cref{thm:variance} asks instead for an
 inequality on the slope of each smile, and for the calendar only that the
-smiles are ordered. \citet{pelts2016arbitrage} solves a forward equation
+smiles are ordered. One smile leaves $\Omega$ free on an interval of length
+one, so their rule depends on a further choice, and we do not compare it with
+the others in \cref{sec:results}. \citet{pelts2016arbitrage} solves a forward equation
 numerically between the expiries. Within a parametric family, conditions on
 the parameters can be enough: for SSVI \citep{gatheral2014arbitrage}, for its
 extension to other shapes \citep{guo2016generalized}, and for a version with
@@ -542,8 +544,8 @@ $k$.
 \begin{proof}
 Let $w=v^2$ on the rays, with derivatives $w'$ and $w''$ in $y$, and
 $s=-yw'$. Then $J=(2w-s)/(2v)$ and $k(V^2)'=yvw'/J=-2ws/(2w-s)$. As $2w>s$,
-condition \eqref{eq:variance}, which holds on almost every ray because null sets
-of strikes and of rays correspond to each other by \cref{lem:coordinate}, is
+condition \eqref{eq:variance}, which holds on almost every ray by
+\cref{lem:coordinate}, is
 \begin{equation}\label{eq:variance-ray}
   w\,(24-s)\ge12\,s,\qquad\text{that is}\qquad
   s<24\ \text{ and }\ w\ge\frac{288}{24-s}-12 .
@@ -729,10 +731,10 @@ total volatility of $4\%$, as for two weeks at a volatility of $20\%$. The
 second adds one event, independent of the rest: the price rises by $23.4\%$
 with probability $70\%$ or falls by $54.6\%$ with probability $30\%$. The
 total volatility after the event is at most $58\%$. The averages at equal
-$d_1$ or $d_2$ imply negative densities. Those along rays do not, because
-the first smile is flat: on every ray they are $\lambda v+\delta$ and
-$(\lambda^2v^2+\delta)^{1/2}$, which \cref{prop:ends} covers. Neither do those
-at equal strike, by \cref{prop:event}.
+$d_1$ or $d_2$ imply negative densities. Those along rays do not, by
+\cref{prop:ends}: since the first smile is flat, they scale the second one and
+add a constant to $V$ or to $V^2$ on every ray. Neither do those at equal
+strike, by \cref{prop:event}.
 
 \begin{table}[t]
 \centering
