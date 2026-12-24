@@ -75,6 +75,19 @@ def table(x, value="err", by=("design",)):
   return out.assign(days=one.day.nunique(), quotes=one.n.sum())
 
 
+def far_errors(x):
+  """Errors beyond SHORT with the level a power of the clock. `usual` is BASE
+  with the linear one; the columns after it compare RULE with it."""
+  x = x[x.beyond]
+  c = {
+    design: compare(g, value="power", against="err")
+    for design, g in x.groupby("design", observed=True)
+  }
+  keep = ["change", "change_lo95", "change_hi95", "better"]
+  out = table(x, "power").assign(usual=table(x)[BASE])
+  return out.join(pd.DataFrame(c).T[keep])
+
+
 def bootstrap(a, b, weeks, n=BOOT, seed=SEED):
   """The mean of a - b and the change mean(a) / mean(b) - 1 over days, with
   their 95% percentile intervals from resampled whole weeks."""
@@ -417,6 +430,8 @@ def main(results, datasets, dest=None):
   by = ("design", "maturity")
   tab = each(lambda ds, x, g, f, s: table(main_rows(x), "power", by))
   put("Error by maturity, the level a power of time", tab, "power_maturity")
+  far = each(lambda ds, x, g, f, s: far_errors(main_rows(x)))
+  put("Error beyond 14 days, the level a power of time", far, "power_far")
   tab = each(lambda ds, x, g, f, s: paired(main_rows(x), value="power"))
   tab = tab.reset_index("data").reset_index(drop=True)
   put(f"{RULE} minus {BASE}, both that level", tab, "paired_power", False)
