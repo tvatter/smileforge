@@ -374,12 +374,11 @@ each part of the note goes and what is left to do.
 | Section | Status |
 |---|---|
 | 1. Introduction | Drafted |
-| 2. Two ways to interpolate | Drafted, from the note |
-| 3. Identity, condition on two smiles, fine grids | Written, new |
-| 4. Failures: near the money, two scheduled jumps | Written, new |
-| 5. Spline smiles: finitely many signs | Written, from the note and #12, with the strike-only test new |
-| 6. Exact arithmetic, complete up to a margin | Written |
-| 7. Market surfaces | Drafted, needs full runs and single names |
+| 2. Smiles, splines and two interpolations | Drafted, from the note |
+| 3. Condition on two smiles: identity, fine grids, polynomial form for splines | Written, new |
+| 4. Certified spline surfaces: slices, pairs, gaps, exact arithmetic | Written, from the note and #12, with completeness new |
+| 5. Failures: near the money, two scheduled jumps | Written, new |
+| 6. Market surfaces | Drafted, needs full runs and single names |
 | Appendices: wings of the blend, fits and repair | First written, second to condense from the note |
 
 LSCW, the inserted slices and the comparison with CVI at strikes and wings leave the

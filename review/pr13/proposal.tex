@@ -77,15 +77,15 @@ explains why, and says when to expect them.
   smiles alone (\cref{thm:two}). The correction is of second order in their
   difference, so linear interpolation of any strictly arbitrage-free surface is
   safe on a fine enough grid of expiries (\cref{thm:grid}).
+\item \emph{A proof for each surface.} For cubic spline smiles with affine wings,
+  which include convex volatility interpolation \citep[CVI,][]{deschatres2026convex},
+  the condition amounts to polynomial inequalities in strike (\cref{prop:poly}), and
+  an exact test in strike and time decides the cases that it leaves open
+  (\cref{sec:spline}). Integer arithmetic proves both, up to a margin that we
+  quantify (\cref{thm:complete}).
 \item \emph{Failures.} They can occur close to the money, against a common rule
   of thumb, and they occur for genuine laws when two scheduled jumps follow each
   other (\cref{sec:fail}).
-\item \emph{A proof for each surface.} For cubic spline smiles with affine wings,
-  which include convex volatility interpolation \citep[CVI,][]{deschatres2026convex},
-  the condition amounts to polynomial inequalities in strike, and an exact test
-  in strike and time decides the cases that it leaves open
-  (\cref{sec:spline}). Integer arithmetic proves both, up to a margin that we
-  quantify (\cref{thm:complete}).
 \item \emph{Evidence.} Every gap of the market surfaces that we fit is proved with
   the condition alone, usually with a wide margin. Linear interpolation is then as
   accurate at unseen expiries as more elaborate rules on the S\&P 500, and its
@@ -99,10 +99,10 @@ several methods give surfaces free of static arbitrage at every strike and time
 \citep{kahale2004arbitrage,andreasen2011volatility,buehler2026sanos}. Fits in
 implied variance mostly impose the conditions at sampled strikes and leave the
 interpolation in time open \citep{deschatres2026convex}. Smiles with several
-modes, which cause the failures below, are studied by \citet{glasserman2023w} and
-documented before earnings announcements by \citet{alexiou2025pricing}.
+modes, which cause the failures of \cref{sec:fail}, are studied by
+\citet{glasserman2023w} and documented before earnings announcements by \citet{alexiou2025pricing}.
 
-\section{Two ways to interpolate between smiles}\label{sec:setting}
+\section{Smiles, splines and two interpolations}\label{sec:setting}
 
 \paragraph{Setting} \src{note} Let $k$ be the log-forward strike, $w(k)$ the total
 implied variance at one expiry and $c(x)$, $x=e^k$, the normalized call. Primes
@@ -123,8 +123,18 @@ Such a smile has $h\ge\lvert w'\rvert/4\ge0$, because $d_1$ and $d_2$ decrease i
 $k$ \citep{fukasawa2012normalizing}. A surface is free of static arbitrage if its
 smiles satisfy \ref{i} and \ref{ii} and $w(k,\cdot)$ is nondecreasing.
 
-Take two smiles free of butterfly arbitrage, $w_0$ at $T_0$ and $w_1\ge w_0$ at
-$T_1>T_0$.
+\paragraph{Spline smiles} \src{note} The smiles that we have in mind are cubic splines.
+A \emph{spline slice} is $w(k)=a^2f(k/a)$, with a level $a>0$ and a shape $f$ that is a
+cubic spline of class $C^1$ on fixed knots $z_j$, continued along its tangents beyond
+the end knots. The knots $az_j$ cut the $k$-axis into \emph{cells} and two affine
+\emph{wings}. CVI's smiles are spline slices, and so are natural cubic splines in
+implied variance. They bend into the shapes that markets take around events, and they
+turn conditions at every strike into signs of polynomials: on a cell, $w$ has degree
+$3$ and $16w^2g$ degree at most $10$. For two slices, cells are those of the \emph{merged partition},
+cut by the knots of both.
+
+\paragraph{The question} Take two smiles free of butterfly arbitrage, $w_0$ at $T_0$
+and $w_1\ge w_0$ at $T_1>T_0$. How should they be joined?
 
 \paragraph{Blending calls} \src{note} With an increasing weight
 $\alpha(t)\in[0,1]$, the calls $(1-\alpha)c_0+\alpha c_1$ are free of static
@@ -144,6 +154,11 @@ increases with $w$, and at fixed $k<0$, $d_2$ decreases with $w$. Only \ref{i}
 is in question.
 
 \section{A condition on the two smiles}\label{sec:condition}
+
+The results of this section hold for any two smiles. The last part specializes them to
+splines.
+
+\subsection{Identity and condition}
 
 Write $g_u$ and $h_u$ for \cref{eq:g} at $w_u$, and let
 \[
@@ -212,7 +227,10 @@ it is zero where the two smiles are proportional, and at the money. The right si
 is the room left by the two densities. A failure therefore needs two smiles of
 different shapes at a strike where $g_0$ and $g_1/r$ are both small. The left side is also
 of second order: if both $1-1/r$ and $\lvert h_1-h_0\rvert$ are of order $\delta$,
-it is of order $\delta^2$.
+it is of order $\delta^2$. The condition is not empty: \cref{sec:fail} gives smiles for
+which it fails, and the rule with it.
+
+\subsection{Fine grids of expiries}
 
 \begin{theorem}[Fine grids]\label{thm:grid}\src{new}
 Let $w(k,t)$, $T\le t\le T'$, be a surface free of static arbitrage with
@@ -238,6 +256,148 @@ The bound says what matters: the speed at which the shape changes in time, and t
 smallest density factor. A scheduled jump makes the first infinite and the second
 nearly zero.
 
+\subsection{Spline smiles: polynomials in strike}
+
+\Cref{eq:condition} has to be checked at every strike. For two spline slices, a slightly
+stronger form, without the square roots, is a finite test.
+
+\begin{proposition}\label{prop:poly}\src{new}
+Let $N_i:=2w_i-kw_i'$, $P_i:=16w_i^2g_i$ and $X:=N_0w_1-N_1w_0$. The rule is free of
+static arbitrage between two arbitrage-free slices $w_0\le w_1$ if, on every cell of
+the merged partition and on both wings,
+\begin{align}
+  F_1&:=w_1^3P_0+w_0^3P_1-4w_1X^2\ \ge0,\label{eq:F1}\\
+  F_2&:=F_1-4(w_1-w_0)\,X\,(N_0w_1+N_1w_0)\ \ge0.\label{eq:F2}
+\end{align}
+$F_1$ and $F_2$ are polynomials in $k$, of degree at most $19$ on a cell and $5$ on
+a wing.
+\end{proposition}
+
+\begin{proof}
+As $g_0+g_1/r\le(\sqrt{g_0}+\sqrt{g_1/r})^2$, \cref{eq:condition} follows from
+$(h_0-h_1)^2\le g_0+g_1/r$ and
+$(1-\frac1r)(h_0^2-h_1^2)+(h_0-h_1)^2\le g_0+g_1/r$. With $h_i=N_i/(2w_i)$, both
+become $F_1\ge0$ and $F_2\ge0$ when multiplied by $16w_0^2w_1^3$. On a cell, $w_i$
+and $N_i$ have degree $3$ and $P_i$ degree $10$. On a wing, the degrees are $1$, $1$
+and $2$.
+\end{proof}
+
+\section{Certified spline surfaces}\label{sec:spline}
+
+\Cref{prop:poly} settles a gap between two slices that are themselves free of
+arbitrage. This section completes it to a certificate of the whole surface.
+
+\subsection{Slices and pairs}
+
+\begin{proposition}[One slice]\label{prop:slice}\src{note, Proposition 1}
+A spline slice satisfies $w>0$, \ref{i} and \ref{ii} if and only if $w>0$ and
+$16w^2g\ge0$ on every cell and, at each end knot $\hat k$, with $v:=w(\hat k)$, outward
+slope $m$ and $U:=2v-\hat k\,w'(\hat k)$: $0\le m<2$,
+\[
+  Q_0:=4U^2-(4v+v^2)m^2\ge0,\quad\text{and}\quad
+  Q_1:=8U-(4+2v)m^2\ge0\ \ \text{or}\ \ Q_1^2\le4(4-m^2)Q_0 .
+\]
+\end{proposition}
+
+The condition on $Q_0$ is related to CVI's bound on the slope of a wing.
+\citet[Proposition~7.1]{deschatres2026skew} proves that this bound is equivalent to
+\ref{i} beyond an end knot where $d_1d_2>1$.
+
+\begin{lemma}[Two slices]\label{lem:calendar}\src{note, Lemma 5}
+$w_0\le w_1$ if and only if $w_1-w_0\ge0$ on every cell of the merged partition, on
+which it is a cubic, and the outward slopes of the wings are ordered.
+\end{lemma}
+
+\begin{lemma}[Before the first expiry]\label{lem:scale}\src{note, Lemma 3}
+If $w$ satisfies \ref{i} and \ref{ii}, so does $\lambda w$ for $0<\lambda\le1$.
+\end{lemma}
+
+\subsection{Gaps: a necessary and sufficient test}
+
+\begin{proposition}\label{prop:gap}\src{\#12, Lemma 6}
+Let $w_0\le w_1$ be arbitrage-free slices. The rule is free of static arbitrage
+between them if and only if
+\begin{enumerate}[label=(\alph*)]
+\item on every cell $[l,l+\ell]$ of the merged partition, with
+  $k=l+\ell\xi$ and dots for derivatives in $\xi$,
+  \[
+    4\bigl(2\ell w_u-k\dot w_u\bigr)^2-(4w_u+w_u^2)\,\dot w_u^2
+      +8w_u^2\ddot w_u\ \ge0\quad\text{for }(\xi,u)\in[0,1]^2,
+  \]
+  a polynomial of degree at most $10$ in $\xi$ and $4$ in $u$;
+\item beyond both outermost breakpoints, the conditions on $Q_0$ and $Q_1$ of
+  \cref{prop:slice} hold for $w_u$ at every $u\in[0,1]$. There, $Q_0$ and $Q_1$ are
+  polynomials in $u$ of degree at most $4$ and $3$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+The left side of (a) is $16\ell^2w_u^2g_u$, and $w_u$ has degree $3$ in $\xi$ and $1$
+in $u$. In a wing, $w_u$ is affine in $k$ with slope in $[0,2)$, and
+\cref{prop:slice} applies for each $u$.
+\end{proof}
+
+\subsection{The surface}
+
+\begin{theorem}[Surfaces]\label{thm:surface}
+Take spline slices at $T_1<\dots<T_N$, total variance linear in time between them,
+and $w(k,t)=(t/T_1)\,w_1(k)$ before $T_1$. The surface has $w>0$ and is free of
+static arbitrage up to $T_N$, with no mass at zero, if and only if every slice
+satisfies \cref{prop:slice} and every two consecutive slices satisfy
+\cref{lem:calendar,prop:gap}. The conditions of \cref{prop:poly} can replace those of
+\cref{prop:gap}, and are then sufficient.
+\end{theorem}
+
+\begin{proof}
+Each statement is necessary at the slice times or between them. They are sufficient
+because $w$ increases in time on each interval, and the intervals share their end
+points.
+\end{proof}
+
+\subsection{Proofs in exact arithmetic}\label{sec:certificate}
+
+\src{note} The stored numbers are binary fractions, so every polynomial above has
+rational coefficients, and integer arithmetic decides its Bernstein coefficients
+without rounding. A polynomial whose Bernstein coefficients on an interval are
+nonnegative is nonnegative there \citep{farouki2012bernstein}. Where a coefficient is
+negative, the interval is halved. A negative value at an end point is a witness of
+arbitrage. The certificate runs, in order, the tests of the slices, of the pairs, and
+of the gaps: first \cref{prop:poly}, then \cref{prop:gap} where it does not
+conclude. A gap that fails keeps the blend of calls, which needs no proof.
+
+How many times must an interval be halved?
+
+\begin{theorem}[Completeness up to a margin]\label{thm:complete}\src{new}
+Let $R$ be a polynomial of degree $d$ on $[0,1]$ with $R\ge\mu>0$, and let $\kappa$ be
+the largest absolute Bernstein coefficient of $R''$. After $j$ halvings, the Bernstein
+coefficients of $R$ on every subinterval are nonnegative as soon as
+\[
+  4^{\,j}\ \ge\ \frac{\nu_d\,\kappa}{\mu},\qquad
+  \nu_d:=\frac{\lfloor d/2\rfloor\lceil d/2\rceil}{2d^2(d-1)},
+  \qquad \nu_{10}=\tfrac1{72},\quad \nu_{19}=\tfrac5{722}.
+\]
+\end{theorem}
+
+\begin{proof}
+On a subinterval of width $2^{-j}$, let $b_0,\dots,b_d$ be the Bernstein coefficients
+of $R$ and $D:=\max_i\lvert b_{i+2}-2b_{i+1}+b_i\rvert$. The second differences are
+the coefficients of $R''$ on the subinterval, times $4^{-j}/(d(d-1))$, and halving
+takes averages, so $D\le4^{-j}\kappa/(d(d-1))$. Let $\ell$ interpolate the points
+$(i/d,b_i)$ linearly and $q$ the points $(i/d,i^2)$. As $q$ has second differences
+$2$, $\frac D2q+\ell$ and $\frac D2q-\ell$ are convex. The Bernstein operator
+$\mathcal B$ maps $\ell$ to $R$ and does not decrease a convex function, so
+$\lvert\mathcal B\ell-\ell\rvert\le\frac D2(\mathcal Bq-q)$. At $i/d$, the bracket is
+$i(d-i)/d$, hence
+$b_i\ge\mu-\frac D{2d}\lfloor\frac d2\rfloor\lceil\frac d2\rceil$.
+\end{proof}
+
+The bound on $\lvert\mathcal B\ell-\ell\rvert$ is that of \citet{nairn1999sharp}. For
+two variables, the errors in each variable add, since evaluation at the nodes in one
+variable averages the second differences in the other. The certificate is thus
+complete for surfaces that satisfy the conditions with a margin. With nine halvings,
+it accepts a slice if $\min16w^2g\ge\kappa/(72\cdot4^9)\approx5.3\times10^{-8}\kappa$
+on every cell. Only a tangency can stay undecided.
+
 \section{Where the rule fails}\label{sec:fail}
 
 \paragraph{Near the money} At equal variances $w_0=w_1$, $g$ is a quadratic
@@ -248,8 +408,8 @@ Neither is true, because $w_0<w_1$ leaves
 the term $(\lambda-u)(h_1^2-h_0^2)$ in \cref{eq:identity}.
 
 \begin{example}\label{ex:near}\src{new}
-Two cubic spline smiles, given in the repository, are free of butterfly arbitrage,
-with $g_0,g_1\ge0.003$, and satisfy $w_1-w_0\ge0.16$ at every strike. At $u=0.16$,
+Two spline slices, given in the repository, satisfy \cref{prop:slice,lem:calendar},
+with $g_0,g_1\ge0.003$ and $w_1-w_0\ge0.16$ at every strike. At $u=0.16$,
 $g_u=-0.21$ at $k=-0.077$, where $\lvert k\rvert/\sqrt{w_0}=0.55$ and
 $\lvert k\rvert/\sqrt{w_u}=0.27$.
 \end{example}
@@ -293,147 +453,6 @@ in part. Linear interpolation cannot follow. The example is not isolated. Among
 \rerun{5,000} random pairs, with $v_0$ from $0.5\%$ to $8\%$ and two jumps of
 standard deviation up to $20\%$, the rule fails for \rerun{1,203}. \Cref{eq:condition} holds for \rerun{3,057}, none of
 which fails, and leaves \rerun{740} open.
-
-\section{Spline smiles: finitely many signs}\label{sec:spline}
-
-\subsection{Smiles and pairs}
-
-\src{note} A \emph{spline slice} is $w(k)=a^2f(k/a)$ with a level $a>0$ and a shape
-$f$ that is a cubic spline of class $C^1$ on fixed knots, continued along its
-tangents beyond the end knots. CVI's smiles are spline slices, and so are natural
-cubic splines in implied variance. The knots $az_j$ cut the $k$-axis into cells and
-two affine wings.
-
-\begin{proposition}[One slice]\label{prop:slice}\src{note, Proposition 1}
-On a cell, $16w^2g$ is a polynomial of degree at most $10$ in $k$. A spline slice
-satisfies $w>0$, \ref{i} and \ref{ii} if and only if $w>0$ and $16w^2g\ge0$ on
-every cell and, at each end knot $\hat k$, with $v:=w(\hat k)$, outward slope $m$
-and $U:=2v-\hat k\,w'(\hat k)$: $0\le m<2$,
-\[
-  Q_0:=4U^2-(4v+v^2)m^2\ge0,\quad\text{and}\quad
-  Q_1:=8U-(4+2v)m^2\ge0\ \ \text{or}\ \ Q_1^2\le4(4-m^2)Q_0 .
-\]
-\end{proposition}
-
-The condition on $Q_0$ is related to CVI's bound on the slope of a wing.
-\citet[Proposition~7.1]{deschatres2026skew} proves that this bound is equivalent to
-\ref{i} beyond an end knot where $d_1d_2>1$.
-
-\begin{lemma}[Two slices]\label{lem:calendar}\src{note, Lemma 5}
-$w_0\le w_1$ if and only if $w_1-w_0\ge0$ on every cell of the merged partition, on
-which it is a cubic, and the outward slopes of the wings are ordered.
-\end{lemma}
-
-\begin{lemma}[Before the first expiry]\label{lem:scale}\src{note, Lemma 3}
-If $w$ satisfies \ref{i} and \ref{ii}, so does $\lambda w$ for $0<\lambda\le1$.
-\end{lemma}
-
-\subsection{The condition, in strike alone}
-
-\begin{proposition}\label{prop:poly}\src{new}
-Let $N_i:=2w_i-kw_i'$, $P_i:=16w_i^2g_i$ and $X:=N_0w_1-N_1w_0$. The rule is free of
-static arbitrage between two arbitrage-free slices $w_0\le w_1$ if, on every cell of
-the merged partition and on both wings,
-\begin{align}
-  F_1&:=w_1^3P_0+w_0^3P_1-4w_1X^2\ \ge0,\label{eq:F1}\\
-  F_2&:=F_1-4(w_1-w_0)\,X\,(N_0w_1+N_1w_0)\ \ge0.\label{eq:F2}
-\end{align}
-$F_1$ and $F_2$ are polynomials in $k$, of degree at most $19$ on a cell and $5$ on
-a wing.
-\end{proposition}
-
-\begin{proof}
-As $g_0+g_1/r\le(\sqrt{g_0}+\sqrt{g_1/r})^2$, \cref{eq:condition} follows from
-$(h_0-h_1)^2\le g_0+g_1/r$ and
-$(1-\frac1r)(h_0^2-h_1^2)+(h_0-h_1)^2\le g_0+g_1/r$. With $h_i=N_i/(2w_i)$, both
-become $F_1\ge0$ and $F_2\ge0$ when multiplied by $16w_0^2w_1^3$. On a cell, $w_i$
-and $N_i$ have degree $3$ and $P_i$ degree $10$. On a wing, the degrees are $1$, $1$
-and $2$.
-\end{proof}
-
-\subsection{The exact test, in strike and time}
-
-\begin{proposition}\label{prop:gap}\src{\#12, Lemma 6}
-Let $w_0\le w_1$ be arbitrage-free slices. The rule is free of static arbitrage
-between them if and only if
-\begin{enumerate}[label=(\alph*)]
-\item on every cell $[l,l+\ell]$ of the merged partition, with
-  $k=l+\ell\xi$ and dots for derivatives in $\xi$,
-  \[
-    4\bigl(2\ell w_u-k\dot w_u\bigr)^2-(4w_u+w_u^2)\,\dot w_u^2
-      +8w_u^2\ddot w_u\ \ge0\quad\text{for }(\xi,u)\in[0,1]^2,
-  \]
-  a polynomial of degree at most $10$ in $\xi$ and $4$ in $u$;
-\item beyond both outermost breakpoints, the conditions on $Q_0$ and $Q_1$ of
-  \cref{prop:slice} hold for $w_u$ at every $u\in[0,1]$. There, $Q_0$ and $Q_1$ are
-  polynomials in $u$ of degree at most $4$ and $3$.
-\end{enumerate}
-\end{proposition}
-
-\begin{proof}
-The left side of (a) is $16\ell^2w_u^2g_u$, and $w_u$ has degree $3$ in $\xi$ and $1$
-in $u$. In a wing, $w_u$ is affine in $k$ with slope in $[0,2)$, and
-\cref{prop:slice} applies for each $u$.
-\end{proof}
-
-\begin{theorem}[Surfaces]\label{thm:surface}
-Take spline slices at $T_1<\dots<T_N$, total variance linear in time between them,
-and $w(k,t)=(t/T_1)\,w_1(k)$ before $T_1$. The surface has $w>0$ and is free of
-static arbitrage up to $T_N$, with no mass at zero, if and only if every slice
-satisfies \cref{prop:slice} and every two consecutive slices satisfy
-\cref{lem:calendar,prop:gap}. The conditions of \cref{prop:poly} can replace those of
-\cref{prop:gap}, and are then sufficient.
-\end{theorem}
-
-\begin{proof}
-Each statement is necessary at the slice times or between them. They are sufficient
-because $w$ increases in time on each interval, and the intervals share their end
-points.
-\end{proof}
-
-\section{Proofs in exact arithmetic}\label{sec:certificate}
-
-\src{note} The stored numbers are binary fractions, so every polynomial above has
-rational coefficients, and integer arithmetic decides its Bernstein coefficients
-without rounding. A polynomial whose Bernstein coefficients on an interval are
-nonnegative is nonnegative there \citep{farouki2012bernstein}. Where a coefficient is
-negative, the interval is halved. A negative value at an end point is a witness of
-arbitrage. The certificate runs, in order, the tests of the slices, of the pairs, and
-of the gaps: first \cref{prop:poly}, then \cref{prop:gap} where it does not
-conclude. A gap that fails keeps the blend of calls, which needs no proof.
-
-How many times must an interval be halved?
-
-\begin{theorem}[Completeness up to a margin]\label{thm:complete}\src{new}
-Let $R$ be a polynomial of degree $d$ on $[0,1]$ with $R\ge\mu>0$, and let $\kappa$ be
-the largest absolute Bernstein coefficient of $R''$. After $j$ halvings, the Bernstein
-coefficients of $R$ on every subinterval are nonnegative as soon as
-\[
-  4^{\,j}\ \ge\ \frac{\nu_d\,\kappa}{\mu},\qquad
-  \nu_d:=\frac{\lfloor d/2\rfloor\lceil d/2\rceil}{2d^2(d-1)},
-  \qquad \nu_{10}=\tfrac1{72},\quad \nu_{19}=\tfrac5{722}.
-\]
-\end{theorem}
-
-\begin{proof}
-On a subinterval of width $2^{-j}$, let $b_0,\dots,b_d$ be the Bernstein coefficients
-of $R$ and $D:=\max_i\lvert b_{i+2}-2b_{i+1}+b_i\rvert$. The second differences are
-the coefficients of $R''$ on the subinterval, times $4^{-j}/(d(d-1))$, and halving
-takes averages, so $D\le4^{-j}\kappa/(d(d-1))$. Let $\ell$ interpolate the points
-$(i/d,b_i)$ linearly and $q$ the points $(i/d,i^2)$. As $q$ has second differences
-$2$, $\frac D2q+\ell$ and $\frac D2q-\ell$ are convex. The Bernstein operator
-$\mathcal B$ maps $\ell$ to $R$ and does not decrease a convex function, so
-$\lvert\mathcal B\ell-\ell\rvert\le\frac D2(\mathcal Bq-q)$. At $i/d$, the bracket is
-$i(d-i)/d$, hence
-$b_i\ge\mu-\frac D{2d}\lfloor\frac d2\rfloor\lceil\frac d2\rceil$.
-\end{proof}
-
-The bound on $\lvert\mathcal B\ell-\ell\rvert$ is that of \citet{nairn1999sharp}. For
-two variables, the errors in each variable add, since evaluation at the nodes in one
-variable averages the second differences in the other. The certificate is thus
-complete for surfaces that satisfy the conditions with a margin. With nine halvings,
-it accepts a slice if $\min16w^2g\ge\kappa/(72\cdot4^9)\approx5.3\times10^{-8}\kappa$
-on every cell. Only a tangency can stay undecided.
 
 \section{Market surfaces}\label{sec:evidence}
 
@@ -593,8 +612,8 @@ Before & Here \\
 \midrule
 Title, abstract, introduction & Replaced. The subject is the interpolation, not the
   three operations \\
-2 Spline slices, Lemmas 1 and 2, Proposition 1 & \Cref{prop:slice}, stated in $w$
-  instead of $f$. The proofs move here unchanged \\
+2 Spline slices, Lemmas 1 and 2, Proposition 1 & Defined in \cref{sec:setting}. Tests in
+  \cref{prop:slice}, stated in $w$ instead of $f$. The proofs move here unchanged \\
 2 Bernstein coefficients & \Cref{sec:certificate} \\
 3 Blend, Lemmas 3 to 5, Proposition 2 & \Cref{sec:setting,sec:spline}. The blend is the
   alternative, not the subject \\
