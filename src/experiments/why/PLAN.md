@@ -104,3 +104,11 @@ Any arm added later is marked as such in the summary.
 - On SPX, every arm but the main ones runs on every eighth day (16 days), not
   every fourth, for time, and the 60-step repairs are kept to the fits of
   `SLOW`.
+- The SPX runs of the plain splines (group `plain`) and the held-out SPX runs
+  cover every sixteenth day (8 days), and the 60-step repairs on SPX only
+  `bare`, `level-raw` and `F11000`. They ran on a cluster node, the rest on
+  the workstation; repair times are only compared within the main arms.
+- The held-out scores on BTC of the scales added late (roughness 0.3,
+  coupling 0.2) come from a separate run.
+- `published.py` (the package's own tensor P-spline, between expiries as
+  well) and `cases.py` were added after the SPX removals.
