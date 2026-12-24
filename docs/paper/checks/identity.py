@@ -60,7 +60,8 @@ prove("1 - k V'/V = v / J", h, v / J)
 prove("(near) v^3 / J = V^2 - k V V'", v**3 / J, v**2 - k * v * V1)
 prove("(far) k (V^2)' = 2 y v^2 v' / J", k * w1, 2 * y * v**2 * p / J)
 line = p**2 / v - y * p**3 / v**2
-prove("(far) (V^2)'' = 2 v^2 (v'' - line) / J^3", w2, 2 * v**2 * (q - line) / J**3)
+bend = 2 * v**2 * (q - line) / J**3
+prove("(far) (V^2)'' = 2 v^2 (v'' - line) / J^3", w2, bend)
 prove(
   "(far) g - (V^2)''/2 = (v^2 (1 - v'^2/4) - v'^2) / J^2",
   v**2 * Psi / J**3 - w2 / 2,

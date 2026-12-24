@@ -62,8 +62,8 @@ def run(name: str, n: int, draw, size: int) -> None:
       raise SystemExit(f"FAILED: {name} at y = {y}, {jets}")
     beyond += any(v**3 > 24 * (v + y * p) for v, p, _ in jets)
     done += 1
-  print(f"{name}, {size} smiles: {n} averages, none with a negative density", end="")
-  print(f" ({beyond} beyond (near))" if beyond else "")
+  text = f"{name}, {size} smiles: {n} averages, none with a negative density"
+  print(text + (f" ({beyond} beyond (near))" if beyond else ""))
 
 
 for size in (2, 3):

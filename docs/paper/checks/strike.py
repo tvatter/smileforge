@@ -174,9 +174,7 @@ while count < 400:
     b1 = c * size * P1 / b
     b2 = (c * (P1**2 + size * bend) - b1**2) / b
     for z, z1, z2 in ((a, c * P1, c * bend), (b, b1, b2)):
-      density = min(
-        density, (1 - m * z1 / z) ** 2 - (z * z1 / 2) ** 2 + z * z2
-      )
+      density = min(density, (1 - m * z1 / z) ** 2 - (z * z1 / 2) ** 2 + z * z2)
   wide += size > sqrt(mpf(6))
   count += 1
 if max(exercise, slopes) > 1 or density < 0:

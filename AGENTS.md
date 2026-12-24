@@ -58,8 +58,8 @@ Add or change a dependency with `uv add` (with `--group` for a group) so that
   K/F, linear extrapolation beyond the edge knots, a failed last solve
   counted as a failure). Snapshots are never overwritten, and
   `data/manifest.csv` records each one with its SHA-256.
-- **Generated results stay out of git**, except the figures the note uses
-  (`docs/figures/note-*.pdf`).
+- **Generated results stay out of git**, except the figures that the note and
+  the paper use (`docs/figures/note-*.pdf`, `docs/figures/paper-*.pdf`).
 
 ## Style
 
