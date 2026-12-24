@@ -67,7 +67,7 @@ TIGHT = 1e-4
 LOW = 0.05
 # The weight of center_metric in the repair's metric, relative to the Hessian
 # of the objective, by their traces (_Program.metric).
-CENTER = 1e-6
+CENTER = 1e-5
 
 
 def _sparse(M, first, width):
@@ -395,7 +395,7 @@ def fit_cvi(
 
   The repairs hold the levels, which are data. That of the fitted slices
   takes as metric the Hessian of the program's objective, with the square of
-  the total variation in place of it, plus 1e-6 of center_metric, relative to
+  the total variation in place of it, plus 1e-5 of center_metric, relative to
   the Hessian by their traces. An expiry with few quotes leaves directions
   almost free in the Hessian alone, and the repair would swing its slice
   along them without settling.
