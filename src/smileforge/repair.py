@@ -16,7 +16,7 @@ from .exact import Rejected
 from .family import family_of
 
 # Step budget of repair: projections that need more are left to the caller
-# (fit rejects, refine keeps the plain blend if the certificate fails).
+# (fit rejects, insert keeps the plain blend if the certificate fails).
 STEPS = 10
 # Margin of the float constraints: a row is violated when its gap is below
 # PAD, and a projection aims at a gap of 4 PAD.

@@ -451,7 +451,7 @@ def test_cached_failures_name_their_position():
 
 def test_cached_and_fresh_agree():
   _, q, _ = synthetic("event")
-  s = fit_lscw(q).surface  # refined by default
+  s = fit_lscw(q).surface  # with inserted slices
   p = np.array(s.parameters)
   tiny = p.copy()
   tiny[::7, 3] += 1e-300  # huge per-row denominators

@@ -8,6 +8,7 @@ from scipy.interpolate import CubicSpline
 from scipy.optimize import least_squares
 from scipy.special import ndtr
 
+import smileforge
 from experiments.demo import synthetic
 from experiments.replay import DATA, FIXTURE_GRID, bars, to_iv
 from smileforge import (
@@ -17,9 +18,9 @@ from smileforge import (
   certify,
   coverage_grid,
   fit_lscw,
+  insert,
   parameter_names,
   project,
-  refine,
 )
 from smileforge.exact import _density, _segment, _tail
 from smileforge.family import basis
@@ -324,7 +325,7 @@ def ssvi_iv(T, k, rho=-0.35):
   )
 
 
-# Refinement
+# Insertion
 
 
 @pytest.fixture(scope="module")
@@ -346,7 +347,7 @@ def ssvi_surface(ssvi_rows):
 
 def test_certified_and_closer_to_truth_between_expiries(ssvi_surface):
   s = ssvi_surface
-  r = refine(s, 4)
+  r = insert(s, 4)
   assert r.rejected == ()
   assert r.expiries == s.times
   assert len(r.surface.times) == len(s.times) + 4 * (len(s.times) - 1)
@@ -386,21 +387,21 @@ def test_default_slices_between_expiries(ssvi_rows):
 
 def test_trivial_cases(ssvi_surface):
   s = ssvi_surface
-  r = refine(s, 0)
+  r = insert(s, 0)
   assert r.surface is s
   assert (r.rejected, r.checks) == ((), ())
   assert r.repairs == (0,) * (len(s.times) - 1)  # one entry per gap
   one = Surface(s.times[:1], s.parameters[:1], s.grid)
-  r = refine(one, 4)
+  r = insert(one, 4)
   assert r.surface is one
   assert (r.rejected, r.checks, r.repairs) == ((), (), ())
   # Whole numbers of any type are accepted; bools and fractions are not.
-  two = refine(s, 2).surface
+  two = insert(s, 2).surface
   for n in (2.0, np.int64(2), np.float64(2)):
-    assert refine(s, n).surface == two
+    assert insert(s, n).surface == two
   for bad in (-1, 2.5, np.inf, np.nan, True, np.True_):
     with pytest.raises(ValueError, match="nonnegative integer"):
-      refine(s, bad)
+      insert(s, bad)
 
 
 def test_repair_holds_fixed_slices():
@@ -435,15 +436,22 @@ def test_repair_holds_fixed_slices():
   assert certify(g, y)
 
 
-def test_refinement_repairs_rejected_gaps(monkeypatch):
+@pytest.mark.parametrize("name", ["fit", "repair", "insert"])
+def test_function_and_its_module(name):
+  # The package exports the function under the module's name.
+  module = importlib.import_module(f"smileforge.{name}")
+  assert getattr(smileforge, name) is getattr(module, name)
+
+
+def test_insertion_repairs_rejected_gaps(monkeypatch):
   # Without term smoothing the long replay gaps leave interpolated slices
   # that fail the calendar check; repairing them recovers most gaps.
   s = fit_lscw(to_iv(bars()), slices=0, term_sd=np.inf).surface
-  module = importlib.import_module("smileforge.refine")
+  module = importlib.import_module("smileforge.insert")
   monkeypatch.setattr(module, "_repair", lambda g, x, m, **kw: (x, 0))
-  plain = refine(s, 4)
+  plain = insert(s, 4)
   monkeypatch.undo()
-  r = refine(s, 4)
+  r = insert(s, 4)
   assert plain.rejected
   assert set(plain.checks) == {"calendar"}
   assert len(r.rejected) < len(plain.rejected)
@@ -458,23 +466,23 @@ def test_refinement_repairs_rejected_gaps(monkeypatch):
   assert len(r.surface.times) == len(s.times) + 4 * kept
 
 
-def test_fit_refines_by_default():
+def test_fit_inserts_by_default():
   q = to_iv(bars())
   r, plain = fit_lscw(q), fit_lscw(q, slices=0)
-  assert plain.refinement is None
+  assert plain.insertion is None
   assert plain.fitted is plain.surface
-  assert r.refinement is not None
-  assert r.refinement.surface is r.surface
+  assert r.insertion is not None
+  assert r.insertion.surface is r.surface
   assert r.fitted.parameters == plain.surface.parameters
-  assert r.refinement.expiries == r.fitted.times
+  assert r.insertion.expiries == r.fitted.times
   rows = dict(zip(r.surface.times, r.surface.parameters))
   assert [rows[t] for t in r.fitted.times] == list(r.fitted.parameters)
   # Every gap keeps its slices. Where the interpolated slices fail, the
   # repair needs both candidates: the repaired slices pass as they are in
   # gaps 8 and 9, and only with their tails made linear in time again in
   # gaps 1, 4 and 6.
-  assert r.refinement.rejected == ()
-  assert [i for i, n in enumerate(r.refinement.repairs) if n] == [1, 4, 6, 8, 9]
+  assert r.insertion.rejected == ()
+  assert [i for i, n in enumerate(r.insertion.repairs) if n] == [1, 4, 6, 8, 9]
   assert len(r.surface.times) == len(r.fitted.times) * 5 - 4
   # The repair moves shapes and leaves the ATM variance a^2 of the
   # inserted slices nearly linear in time.
@@ -484,7 +492,7 @@ def test_fit_refines_by_default():
   u = (T[i] - T[lo]) / (T[hi] - T[lo])
   line = (1 - u) * P[lo, 0] ** 2 + u * P[hi, 0] ** 2
   assert abs(P[i, 0] ** 2 / line - 1).max() < 1e-4
-  # A warm start from the refined surface uses its rows at the expiries.
+  # A warm start from the published surface uses its rows at the expiries.
   a = fit_lscw(q, previous=r.surface, slices=0).surface
   b = fit_lscw(q, previous=r.fitted, slices=0).surface
   assert a.parameters == b.parameters
@@ -502,11 +510,11 @@ def test_expiries_ulps_apart_keep_the_plain_blend():
     for k in 0.5 * np.sqrt(T) * np.linspace(-3.0, 2.5, 30)
   ]
   r, plain = fit_lscw(rows), fit_lscw(rows, slices=0)
-  assert r.refinement is not None
+  assert r.insertion is not None
   assert r.fitted.parameters == plain.surface.parameters
-  assert r.refinement.rejected == (0,)
-  assert r.refinement.checks == ("spacing",)
-  assert r.refinement.repairs == (0, 0)
+  assert r.insertion.rejected == (0,)
+  assert r.insertion.checks == ("spacing",)
+  assert r.insertion.repairs == (0, 0)
   T = r.fitted.times
   assert T == (0.3, 0.1 + 0.2, 0.5)
   assert r.surface.times[:2] == T[:2]
@@ -518,7 +526,7 @@ def test_expiries_ulps_apart_keep_the_plain_blend():
   q = to_iv(bars())
   twin = q[q[:, 0] == 2].copy()
   twin[:, 0] = np.nextafter(2.0, 3.0)
-  r = fit_lscw(np.r_[q, twin]).refinement
+  r = fit_lscw(np.r_[q, twin]).insertion
   assert r is not None
   assert (r.rejected, r.checks) == ((1,), ("spacing",))
   assert r.repairs[1] == 0
@@ -585,7 +593,7 @@ def test_default_fit_keeps_one_grid():
   _, q, _ = synthetic("smooth")
   r = fit_lscw(q)
   assert r.surface.grid == coverage_grid(q)
-  assert r.refinement is not None
+  assert r.insertion is not None
   # Without the far puts the coverage grid would shrink; a warm start
   # keeps the grid of the surface it starts from.
   keep = np.zeros(len(q), bool)
@@ -618,7 +626,7 @@ def test_trace_records_the_stages_and_changes_nothing():
   T, P = tr["inserted"]
   assert len(T) == len(P) == len(r.surface.times)
   # Gaps 1, 4, 6, 8 and 9 fail as interpolated and are repaired
-  # (test_fit_refines_by_default).
+  # (test_fit_inserts_by_default).
   assert not tr["inserted_certified"]
   assert (tr["gaps"], tr["failing"], tr["rescued"], tr["blend"]) == (
     len(r.fitted.times) - 1,
@@ -648,8 +656,8 @@ def test_blend_weight_uses_the_atm_variance_of_any_family():
   assert all(r.atm(i) == r.parameters[i][0] ** 2 for i in range(len(r.times)))
 
 
-def test_refine_rejects_a_fixed_level_that_is_not_a_bool():
+def test_insert_rejects_a_fixed_level_that_is_not_a_bool():
   s = fit_lscw(to_iv(bars()), slices=0).surface
   with pytest.raises(TypeError):
-    refine(s, 4, fixed_level=np.array([True, False]))
-  assert refine(s, 1, fixed_level=np.True_).surface.times
+    insert(s, 4, fixed_level=np.array([True, False]))
+  assert insert(s, 1, fixed_level=np.True_).surface.times

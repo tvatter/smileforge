@@ -1,11 +1,11 @@
-"""Certified refinement of a surface in time.
+"""Certified slices inserted between the expiries of a surface.
 
 Between two fitted expiries, `Surface` blends normalized calls with one weight
 for all strikes. That is arbitrage-free, but in the wings the blended price
 is dominated by the later expiry's, so between distant expiries the wing
-implied volatilities are inflated. `refine` inserts slices inside each gap so
-that the blend only spans short sub-gaps, and certifies the refined surface as
-a whole. Inserted slices that fail are repaired with the fitted slices held
+implied volatilities are inflated. `insert` places slices inside each gap so
+that the blend only spans short sub-gaps, and certifies the new surface as a
+whole. Inserted slices that fail are repaired with the fitted slices held
 fixed.
 """
 
@@ -20,7 +20,7 @@ from .surface import Surface
 
 
 @dataclass(frozen=True)
-class Refined:
+class Inserted:
   surface: Surface  # certified, with the inserted slices
   expiries: tuple  # the fitted expiries, unchanged
   # Gaps i, between expiries[i] and expiries[i+1], left on the plain blend.
@@ -60,8 +60,10 @@ def _count(value, name="slices", least=0):
   return int(value)
 
 
-def refine(surface, slices=4, fixed_level=False, trace=None):
-  """Insert `slices` certified slices between each pair of fitted expiries.
+def insert(surface, slices=4, fixed_level=False, trace=None):
+  """Insert `slices` certified slices between each pair of fitted expiries,
+  repair the gaps that fail the certificate, and leave a gap on the plain
+  blend if the repair does not help.
 
   In each gap, a^2 (the ATM total variance for Natural, where f(0) = 1; not
   for a family whose f(0) varies) and the shape coefficients are linear in
@@ -72,7 +74,7 @@ def refine(surface, slices=4, fixed_level=False, trace=None):
   subject to those two linear constraints (the shape parameters are
   basis-function weights, not knot values, so they cannot be edited one by one).
 
-  The refined surface is certified as a whole. If it is rejected, each gap is
+  The new surface is certified as a whole. If it is rejected, each gap is
   checked on its own (its inserted slices and their adjacent pairs). The
   inserted slices of a gap that fails are repaired like fitted ones, with
   the fitted slices held fixed, in the same center-weighted norm of f, and
@@ -113,7 +115,7 @@ def refine(surface, slices=4, fixed_level=False, trace=None):
     if trace is not None:
       trace.update(inserted=(t, P), inserted_certified=True)
       trace.update(gaps=0, spacing=0, failing=0, rescued=0, blend=0)
-    return Refined(surface, surface.times, (), (), (0,) * (len(t) - 1))
+    return Inserted(surface, surface.times, (), (), (0,) * (len(t) - 1))
 
   def at(z):
     return family.at(np.array([float(z)]))[0][0]
@@ -209,7 +211,7 @@ def refine(surface, slices=4, fixed_level=False, trace=None):
 
   def result(ok, repairs):
     rejected = tuple(sorted(checks))
-    return Refined(
+    return Inserted(
       build(ok),
       surface.times,
       rejected,

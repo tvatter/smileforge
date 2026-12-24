@@ -16,7 +16,7 @@ operations that follow LSCW's fit, unchanged:
    level held (a is data, not a parameter of CVI), then the exact
    certificate. A fit that the certificate rejects
    after the repair is a failed fit: no uncertified surface is published;
-3. smileforge.refine with four inserted slices per gap and the levels of
+3. smileforge.insert with four inserted slices per gap and the levels of
    the inserted slices held at their interpolated values: insert, certify,
    repair the failing gaps, certify. Between expiries the surface is the
    certified surface's own interpolation of normalized calls, as for LSCW.
@@ -98,7 +98,7 @@ class CVIOps(CVI):
   CVI's slices as fitted, if any (cvi_check, "" when they certify as they
   are; checked after the timed fit, which repairs either way, as
   smileforge.fit does), the failed check of a failed fit (check),
-  refine's counts as for smileforge (refine_rejected, refine_checks,
+  insert's counts as for smileforge (refine_rejected, refine_checks,
   refine_repaired) and the length in days of each gap that keeps the
   plain blend (refine_days), the time of every stage of the pipeline
   (stages.record; fit: CVI's fit and the conversion to rows) and that of
@@ -130,7 +130,7 @@ class CVIOps(CVI):
   def _fit(self, prep, trace):
     from cvi.basis import CVIBasis
 
-    from smileforge.refine import _lap as lap
+    from smileforge.insert import _lap as lap
 
     t0 = time.perf_counter()
     knots, sl, weights, status = self.calibrate(prep)
@@ -156,7 +156,7 @@ class CVIOps(CVI):
       status["moved"] = float(np.max(np.abs(moves)))
     if built is None:
       return Fitted(self.name, False, np.array([]), status=status), raw
-    s, q, rf = built.fitted, built.surface, built.refinement
+    s, q, rf = built.fitted, built.surface, built.insertion
     status["surface"], status["published"] = s, q
     status["refine_rejected"] = len(rf.rejected)
     status["refine_checks"] = ",".join(rf.checks)

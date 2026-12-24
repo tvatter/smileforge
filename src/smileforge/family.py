@@ -5,7 +5,7 @@ cubic on each cell, C^1 at the knots and continued beyond the end knots by
 their tangents. A parameter row is [a, beta_1, ..., beta_size], the level
 a > 0 first, and f = constant + sum_r beta_r phi_r. The certificate
 (exact.py) reads a family's exact cell coefficients; Surface, repair and
-refine its float evaluation. LSCW's natural spline is `Natural`; CVI's
+insert its float evaluation. LSCW's natural spline is `Natural`; CVI's
 clamped cubic B-spline is `Clamped` (bspline.py).
 
 A family is hashable and equal by content (it keys the proof caches), and
@@ -44,7 +44,7 @@ class Family(Protocol):
 
   `exact()` and `at()` must describe the same spline, and nothing checks
   that they do. The certificate proves the spline of `exact()`, which it
-  checks to be C^1, and never calls `at()`; Surface, repair and refine
+  checks to be C^1, and never calls `at()`; Surface, repair and insert
   evaluate `at()`. That the two agree is the family's responsibility: a
   family whose `at()` is another spline gets a certificate that says
   nothing about the surface it evaluates. Natural and Clamped are

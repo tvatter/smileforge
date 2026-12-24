@@ -198,7 +198,7 @@ def test_sloped_forwards_keep_normalized_smiles():
   np.testing.assert_allclose(sa.parameters, sb.parameters, rtol=1e-7)
 
 
-def test_refinement_is_certified_and_reduces_blend_bias():
+def test_insertion_is_certified_and_reduces_blend_bias():
   df, tr = market("smooth", seed=2)
   mk = build_market(df, truth=tr)
   g = mk.groups
@@ -834,7 +834,7 @@ def test_library_cvi_is_the_benchmarks():
   assert r.surface.family == st["published"].family
   assert r.surface.times == st["published"].times
   assert r.repairs == st["repairs"] > 0
-  assert r.refinement.rejected == ()
+  assert r.insertion.rejected == ()
   assert trace["objective"] == pytest.approx(
     plain.status["objective"], rel=1e-6
   )
@@ -851,7 +851,7 @@ def test_library_cvi_is_the_benchmarks():
       np.testing.assert_allclose(v, ops.iv(between, k), atol=5e-6)
 
 
-def test_cvi_ops_certifies_cvi_and_refines():
+def test_cvi_ops_certifies_cvi_and_inserts():
   from experiments.benchmark.cvi_ops import CVIOps
   from experiments.benchmark.models import build_models
   from smileforge import Clamped, Surface, certify
@@ -885,7 +885,7 @@ def test_cvi_ops_certifies_cvi_and_refines():
     assert np.abs(v).max() <= sig[j] ** 2 * st["moved"] * (1 + 1e-9) + 1e-14
   assert len(q.times) > len(s.times)  # inserted slices
   # One gap needs its repaired slices with one tail made linear in time
-  # again (refine's per-side option): every gap keeps its slices.
+  # again (insert's per-side option): every gap keeps its slices.
   assert st["refine_rejected"] == 0
   assert st["refine_repaired"] == 1
   T = 0.5 * (s.times[2] + s.times[3])

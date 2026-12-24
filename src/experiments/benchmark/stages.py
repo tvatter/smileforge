@@ -2,14 +2,14 @@
 
 smileforge (LSCW) and CVI+ops run the same pipeline after their own fit,
 the three operations (repair, insert, certify), each stage timed with
-the stopwatch of smileforge.fit and smileforge.refine (refine._lap) into
+the stopwatch of smileforge.fit and smileforge.insert (insert._lap) into
 a trace (a dict; they fill it with trace=):
 
 1. fit: the model's own fit;
 2. repair: the repair of the fitted slices (CVI+ops: with the
    computation of its metric);
 3. certify: the certificate of the fitted slices;
-4. insert: building the inserted slices of every gap (refine);
+4. insert: building the inserted slices of every gap (insert);
 5. certify_inserted: the certificate of the surface with all of them,
    then of each gap on its own if it is rejected;
 6. gap_repair: the repair of the inserted slices of each failing gap;

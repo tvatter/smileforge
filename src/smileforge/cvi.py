@@ -45,7 +45,7 @@ import scipy.sparse as sp
 from .bspline import Clamped
 from .build import _result, build_surface
 from .exact import Rejected
-from .refine import _count, _lap
+from .insert import _count, _lap
 
 LEE = 2 * 0.999
 # The default knots are multiples of 1 / GRID: the certificate's integers
@@ -341,7 +341,7 @@ def fit_cvi(
   constraints, and smoothing the weight of the total variation of f''; the
   defaults are the paper's.
   slices certified slices are inserted between adjacent expiries by
-  `refine` (0 keeps the plain blend between fitted expiries).
+  `insert` (0 keeps the plain blend between fitted expiries).
 
   The repairs hold the levels, which are data, and that of the fitted slices
   takes as metric the Hessian of the program's objective. The returned

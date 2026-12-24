@@ -13,7 +13,7 @@ from smileforge import (
   build_surface,
   certify,
   fit_lscw,
-  refine,
+  insert,
   repair,
 )
 from smileforge.repair import center_metric
@@ -47,8 +47,8 @@ def test_penalized_splines_become_a_certified_surface():
   assert certify(family, r.surface.parameters)
   assert r.repairs > 0
   assert r.fitted.times == tuple(times)
-  assert r.refinement is not None
-  assert r.refinement.rejected == ()
+  assert r.insertion is not None
+  assert r.insertion.rejected == ()
   assert len(r.surface.times) == 5 * len(times) - 4
   # The levels are data, and the repair stays close to the fit.
   assert [p[0] for p in r.fitted.parameters] == rows[:, 0].tolist()
@@ -57,7 +57,7 @@ def test_penalized_splines_become_a_certified_surface():
   assert np.mean(abs(model - iv) <= 2 * err) > 0.95
   # The sequence is the three operations, one after the other.
   y, steps = repair(family, rows, fixed_level=True)
-  by_hand = refine(Surface(times, y, family), fixed_level=True)
+  by_hand = insert(Surface(times, y, family), fixed_level=True)
   assert steps == r.repairs == trace["repairs"]
   assert by_hand.surface == r.surface
   np.testing.assert_array_equal(trace["fitted"], rows)
@@ -66,7 +66,7 @@ def test_penalized_splines_become_a_certified_surface():
     assert trace[f"{stage}_ms"] > 0
   # Without inserted slices, and with free levels.
   plain = build_surface(times, rows, family, slices=0)
-  assert plain.refinement is None
+  assert plain.insertion is None
   assert plain.surface is plain.fitted
   assert certify(family, plain.surface.parameters)
 

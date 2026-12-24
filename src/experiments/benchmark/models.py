@@ -112,7 +112,7 @@ class Smileforge:
     rows = np.c_[t["T"], t.k, t.mid_iv, t.err]
     r = fit_lscw(rows, slices=SLICES, trace=trace)
     # surface: the fitted expiries; published: with the inserted slices.
-    s, q, rf = r.fitted, r.surface, r.refinement
+    s, q, rf = r.fitted, r.surface, r.insertion
     p = np.array(s.times)
     status = dict(
       steps=r.steps, repairs=r.repairs, surface=s, knots=len(s.family.knots)

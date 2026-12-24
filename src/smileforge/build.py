@@ -2,7 +2,7 @@
 
 The three operations in sequence: repair the slices together and certify
 them; insert slices between the expiries and certify them; repair and
-certify the gaps that fail (`refine`). `fit_lscw` and `fit_cvi` are a fit
+certify the gaps that fail (`insert`). `fit_lscw` and `fit_cvi` are a fit
 followed by this sequence.
 """
 
@@ -13,17 +13,17 @@ from dataclasses import dataclass
 import numpy as np
 
 from .family import family_of
-from .refine import Refined, _count, _lap, refine
+from .insert import Inserted, _count, _lap, insert
 from .repair import _checked, _logged, _proposal
 from .surface import Surface
 
 
 @dataclass(frozen=True)
 class Built:
-  surface: Surface  # published: refined between expiries unless slices=0
+  surface: Surface  # published: with inserted slices unless slices=0
   fitted: Surface  # the slices at the expiries only (surface if slices=0)
   repairs: int  # repair steps on the slices at the expiries
-  refinement: Refined | None  # None if slices=0
+  insertion: Inserted | None  # None if slices=0
 
 
 @dataclass(frozen=True)
@@ -46,23 +46,23 @@ def build_surface(
   family (or of the natural spline on a knot grid). They are repaired
   together and certified, then `slices` slices are inserted between each
   pair of expiries and certified, with a repair of the gaps that fail
-  (`refine`; 0 keeps the plain blend between the expiries).
+  (`insert`; 0 keeps the plain blend between the expiries).
 
   metric and fixed_level are those of `repair`: what a move of the fitted
   slices costs, best the Hessian of the fit's objective, by default the
-  center-weighted norm of the shape that `refine` uses; and whether the
+  center-weighted norm of the shape that `insert` uses; and whether the
   levels are data, which both repairs then hold.
 
-  Returns Built(surface, fitted, repairs, refinement): the surface, the
+  Returns Built(surface, fitted, repairs, insertion): the surface, the
   certified slices at the expiries, the repair steps they took and the
-  report of `refine` (None if slices=0). Raises Rejected if the repaired
+  report of `insert` (None if slices=0). Raises Rejected if the repaired
   slices fail the certificate, which can happen: a slice that runs off where
   there are no quotes may be beyond repair. A gap that fails keeps the plain
   blend, and the report lists it.
 
   trace, a dict, records for benchmarks the wall time (ms) of the repair
   (repair_ms) and of the certificate of the repaired slices (certify_ms),
-  then refine's; and the expiries (times), the rows as given (fitted) and as
+  then insert's; and the expiries (times), the rows as given (fitted) and as
   repaired (repaired) and the repair steps (repairs). It changes no
   result."""
   family = family_of(family)
@@ -92,9 +92,9 @@ def _build(times, rows, x, family, metric, fixed_level, slices, trace):
     trace.update(repaired=out, repairs=repairs)
   with _timed(trace, "certify_ms"):
     fitted = Surface(times, out, family)
-  refined = refine(fitted, slices, fixed_level, trace) if slices else None
-  surface = refined.surface if refined else fitted
-  return Built(surface, fitted, repairs, refined)
+  insertion = insert(fitted, slices, fixed_level, trace) if slices else None
+  surface = insertion.surface if insertion else fitted
+  return Built(surface, fitted, repairs, insertion)
 
 
 def _result(built, steps, idx, t, k, iv, err):

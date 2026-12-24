@@ -10,7 +10,7 @@ from .build import _build, _result
 from .cvi import fit_cvi
 from .exact import validate_grid
 from .family import Natural, basis, family_of
-from .refine import _count, _lap
+from .insert import _count, _lap
 from .repair import _checked, repair
 from .surface import Surface
 
@@ -174,7 +174,7 @@ def _term_step(x, h, g, weight):
 def _matched(source, grid, times):
   """Parameters of a Surface or (terms, knots) array, as [log(level), shape].
 
-  A Surface may hold more slices than the expiries, as a refined one does;
+  A Surface may hold more slices than the expiries, as a published one does;
   its rows at the expiries are used."""
   if isinstance(source, Surface):
     times = tuple(map(float, times))
@@ -235,13 +235,13 @@ def fit_lscw(
   and an entry of +inf allows an event discontinuity in that gap.
 
   slices certified slices are inserted between adjacent expiries by
-  `refine` (0 keeps the plain blend between fitted expiries); a warm start
-  from a refined surface uses its rows at the expiries.
+  `insert` (0 keeps the plain blend between fitted expiries); a warm start
+  from a surface with inserted slices uses its rows at the expiries.
   The returned surface is always certified. A poor fit to quotes is possible.
 
   trace, a dict, records for benchmarks the wall time (ms) of each stage:
   fit_ms (from the call to the fitted parameters), repair_ms and
-  certify_ms (the certificate of the fitted slices), then refine's; the
+  certify_ms (the certificate of the fitted slices), then insert's; the
   expiries (times) and the parameter rows [a, beta] after the fit (fitted)
   and after the repair (repaired). It changes no result.
   """
