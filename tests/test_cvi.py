@@ -471,6 +471,7 @@ def test_invalid_input():
     dict(passes=1.5),
     dict(knots=0),
     dict(knots=[0, 1]),
+    dict(knots=[50, 60, 70, 80]),  # no quote on them
     dict(anchor=-0.2),
     dict(anchor=nan),
     dict(anchor=[0.2, 0.2]),
