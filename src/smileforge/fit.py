@@ -1,28 +1,17 @@
-"""Robust direct fit in normalized smile parameters, with exact final checks."""
+"""LSCW: a robust direct fit in normalized smile parameters, with exact final
+checks; and `fit`, the entry point to a model by name."""
 
 import time
-from dataclasses import dataclass
 
 import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 
-from .exact import Rejected, validate_grid
+from .build import _build, _result
+from .exact import validate_grid
 from .family import Natural, basis, family_of
-from .refine import Refined, _count, _lap, refine
-from .repair import repair
+from .refine import _count, _lap
+from .repair import _checked, repair
 from .surface import Surface
-
-
-@dataclass(frozen=True)
-class Result:
-  surface: Surface  # published: refined between expiries unless slices=0
-  steps: int
-  repairs: int
-  iv_rmse: float
-  within_error: float
-  max_error_units: float
-  fitted: Surface  # the fitted expiries only (surface itself if slices=0)
-  refinement: Refined | None  # None if slices=0
 
 
 def _decode(x):
@@ -31,26 +20,13 @@ def _decode(x):
   return out
 
 
-def _proposal(grid, x, metric):
-  try:
-    y, it = repair(grid, x, metric)
-  except (
-    ValueError,
-    RuntimeError,
-    np.linalg.LinAlgError,
-    FloatingPointError,
-  ) as exc:
-    raise Rejected("Could not solve the local projection") from exc
-  return _decode(y), it
-
-
 def _grid(grid):
   """The knots of a natural-spline family or of a bare grid (which means
-  that family). fit and project only know LSCW's natural spline."""
+  that family). fit_lscw and project only know LSCW's natural spline."""
   family = family_of(grid)
   if not isinstance(family, Natural):
     raise ValueError(
-      "fit and project support natural-spline grids only, not "
+      "fit_lscw and project support natural-spline grids only, not "
       + type(family).__name__
     )
   return family.knots
@@ -63,23 +39,14 @@ def project(times, parameters, grid, scale=None):
   Returns (verified Surface, number of correction steps). No optimality claim.
   """
   grid = _grid(grid)
-  x = np.array(parameters, dtype=float, copy=True)
-  if (
-    x.ndim != 2
-    or not len(x)
-    or x.shape[1] != len(grid)
-    or (x[:, 0] <= 0).any()
-    or not np.isfinite(x).all()
-  ):
-    raise ValueError("Expected finite parameters with positive levels")
-  x[:, 0] = np.log(x[:, 0])
+  rows = _checked(Natural(grid), parameters)
   sd = np.broadcast_to(
-    [0.01] + [0.1] * (len(grid) - 1) if scale is None else scale, x.shape
+    [0.01] + [0.1] * (len(grid) - 1) if scale is None else scale, rows.shape
   )
   if np.any(sd <= 0) or not np.isfinite(sd).all():
     raise ValueError("Invalid projection scale")
-  metric = np.eye(x.shape[1])[None, :, :] / sd[:, :, None] ** 2
-  out, it = _proposal(grid, x, metric)
+  metric = np.eye(rows.shape[1])[None, :, :] / sd[:, :, None] ** 2
+  out, it = repair(grid, rows, metric)
   return Surface(times, out, grid), it
 
 
@@ -227,7 +194,7 @@ def _matched(source, grid, times):
   return x
 
 
-def fit(
+def fit_lscw(
   quotes,
   grid=None,
   previous=None,
@@ -300,7 +267,7 @@ def fit(
   given = [s for s in (previous, start, prior_center) if isinstance(s, Surface)]
   if any(not isinstance(s.family, Natural) for s in given):
     raise ValueError(
-      "A warm start needs a natural-spline surface: fit only fits Natural"
+      "A warm start needs a natural-spline surface: fit_lscw only fits Natural"
     )
   if grid is None:
     grid = given[0].family.knots if given else coverage_grid(rows)
@@ -358,27 +325,20 @@ def fit(
       x -= step / damp[:, None]
       if abs(step).max() < 2e-7:
         break
-    t0 = _lap(trace, "fit_ms", t0)
-    # Hold the local curvature from the last iteration fixed during repair.
-    out, repairs = _proposal(grid, x, h)
-    t0 = _lap(trace, "repair_ms", t0)
-    if trace is not None:
-      trace.update(times=times, fitted=_decode(x), repaired=out)
-      t0 = time.perf_counter()
-    surface = Surface(times, out, grid)
-    _lap(trace, "certify_ms", t0)
-    a = out[idx, 0]
-    H = basis(grid).at(k / a)[0]
-    f = 1 + np.einsum("ij,ij->i", H, out[idx, 1:])
-    residual = a * np.sqrt(f / t) - iv
-  refined = refine(surface, slices, trace=trace) if slices else None
-  return Result(
-    refined.surface if refined else surface,
-    iteration,
-    repairs,
-    float(np.mean(residual**2) ** 0.5),
-    float(np.mean(abs(residual) <= e)),
-    float(np.max(abs(residual) / e)),
-    surface,
-    refined,
-  )
+    fitted = _decode(x)
+    _lap(trace, "fit_ms", t0)
+  # Hold the local curvature from the last iteration fixed during repair.
+  # It couples the expiries (term smoothing), as a banded factor.
+  built = _build(times, fitted, x, Natural(grid), h, False, slices, trace)
+  return _result(built, iteration, idx, t, k, iv, e)
+
+
+MODELS = {"lscw": fit_lscw}
+
+
+def fit(quotes, model="lscw", **options):
+  """Fit quotes [T, k, IV, IV error] with a model, by its name in MODELS, and
+  return the Result of its function, which documents the options."""
+  if model not in MODELS:
+    raise ValueError(f"Expected a model among {sorted(MODELS)}, not {model!r}")
+  return MODELS[model](quotes, **options)

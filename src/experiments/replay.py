@@ -9,7 +9,7 @@ from time import perf_counter_ns
 import numpy as np
 import scipy
 
-from smileforge import Rejected, certify, fit, project
+from smileforge import Rejected, certify, fit_lscw, project
 from smileforge.exact import clear_cache
 
 from . import REPO
@@ -44,7 +44,7 @@ def scores(term_sd):
   out = np.zeros(len(b))
   train = np.zeros_like(out)
   for f in range(-1, 5):
-    surface = fit(to_iv(b[folds != f]), term_sd=term_sd).surface
+    surface = fit_lscw(to_iv(b[folds != f]), term_sd=term_sd).surface
     test = (folds == f) if f >= 0 else (folds >= 0)
     target = out if f >= 0 else train
     for t in np.unique(b[:, 0]):
@@ -66,7 +66,7 @@ def experiment(case, runs=20):
   for seed in range(17, 17 + runs):
     truth, quotes, held = synthetic(case, seed=seed)
     try:
-      res = fit(quotes)
+      res = fit_lscw(quotes)
     except Rejected:
       rejected += 1
       continue
@@ -109,7 +109,7 @@ def comparison(out, base):
 
 def timing():
   q = to_iv(bars())
-  s = fit(q).fitted
+  s = fit_lscw(q).fitted
   p = np.loadtxt(DATA / "replay_parameters_a.csv", delimiter=",")
   dates = np.arange(1, len(p) + 1)
 
@@ -119,8 +119,8 @@ def timing():
   out = {
     "projection_fast": elapsed(fast),
     "fast_cost": comparison(np.array(fast().parameters), p),
-    "replay_fit": elapsed(lambda: fit(q)),  # refined
-    "replay_fit_unrefined": elapsed(lambda: fit(q, slices=0)),
+    "replay_fit": elapsed(lambda: fit_lscw(q)),  # refined
+    "replay_fit_unrefined": elapsed(lambda: fit_lscw(q, slices=0)),
     "replay_certify": elapsed(lambda: certify(s.family, s.parameters)),
   }
   for case, n in (
@@ -130,7 +130,7 @@ def timing():
     ("smooth", 24),
   ):
     _, quotes, _ = synthetic(case, n=n)
-    out[case + str(n)] = elapsed(lambda q=quotes: fit(q))
+    out[case + str(n)] = elapsed(lambda q=quotes: fit_lscw(q))
   return out
 
 

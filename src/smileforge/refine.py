@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .exact import Rejected
-from .repair import repair
+from .repair import _repair, center_metric
 from .surface import Surface
 
 
@@ -47,16 +47,17 @@ def _lap(trace, key, t0):
   return now
 
 
-def _count(slices):
-  """slices as an int, once checked to be a nonnegative whole number."""
+def _count(value, name="slices", least=0):
+  """value as an int, once checked to be a whole number, 0 (or 1) or more."""
   if (
-    isinstance(slices, (bool, np.bool_))
-    or not np.isfinite(slices)
-    or slices < 0
-    or int(slices) != slices
+    isinstance(value, (bool, np.bool_))
+    or not np.isfinite(value)
+    or value < least
+    or int(value) != value
   ):
-    raise ValueError("slices must be a nonnegative integer")
-  return int(slices)
+    kind = "positive" if least else "nonnegative"
+    raise ValueError(f"{name} must be a {kind} integer")
+  return int(value)
 
 
 def refine(surface, slices=4, fixed_level=False, trace=None):
@@ -121,21 +122,12 @@ def refine(surface, slices=4, fixed_level=False, trace=None):
   # outward slopes of w(k) = a^2 f(k/a) in k are these multiplied by a; tail
   # order needs those nondecreasing in time.
   G = np.array([at(g[0] - 1) - at(g[0]), at(g[-1] + 1) - at(g[-1])])
-  z = np.linspace(g[0], g[-1], 81)
-  omega = np.exp(-0.5 * (z / 1.5) ** 2) + 1e-3
-  H = family.at(z)[0] * np.sqrt(omega)[:, None]
-  Mi = np.linalg.inv(H.T @ H + 1e-10 * np.eye(H.shape[1]))
+  # The center-weighted norm of the change in f, for the tails' correction
+  # and as the metric of the repair, per slice.
+  block = center_metric(family)
+  Mi = np.linalg.inv(block[1:, 1:])
   K = Mi @ G.T @ np.linalg.inv(G @ Mi @ G.T)
   u = np.arange(1, slices + 1) / (slices + 1)
-  # Repair metric per slice, in (log a, beta). The shape block is the same
-  # center-weighted norm of the change in f. A change e in log a moves total
-  # variance by about 2e at every z, as a change 2e of f would, which costs
-  # 4 e^2 sum(omega) in that norm; the level weight is 100 times that, so
-  # the repair moves shapes and leaves the interpolated ATM variance nearly
-  # untouched. With the level held, its weight is never used.
-  block = np.zeros((1 + family.size, 1 + family.size))
-  block[0, 0] = 400 * omega.sum()
-  block[1:, 1:] = H.T @ H + 1e-10 * np.eye(H.shape[1])
   metric = np.broadcast_to(block, (slices + 2, *block.shape))
   fixed = np.r_[True, np.zeros(slices, bool), True]
 
@@ -163,7 +155,7 @@ def refine(surface, slices=4, fixed_level=False, trace=None):
     x[:, 0] = np.log(x[:, 0])
     try:
       with np.errstate(over="raise", invalid="raise", divide="raise"):
-        y, steps = repair(
+        y, steps = _repair(
           family, x, metric, fixed=fixed, fixed_level=fixed_level
         )
     except (

@@ -1,5 +1,8 @@
 """Small local projections in a Gauss-Newton metric. These suggest candidates.
 The exact acceptance decision lives in exact.py, independent of this solver.
+
+`repair` is the public one, on rows [level, shape]; `_repair` is the
+projection itself, on rows [log level, shape].
 """
 
 from functools import lru_cache
@@ -9,6 +12,7 @@ import numpy as np
 from scipy.linalg import cho_solve_banded, solve_triangular
 from scipy.optimize import nnls
 
+from .exact import Rejected
 from .family import family_of
 
 # Step budget of repair: projections that need more are left to the caller
@@ -208,7 +212,125 @@ def _cuts(family, x, pad, history=None):
   return np.vstack(rows), np.concatenate(rhs)
 
 
-def repair(family, raw, metric, fixed=None, fixed_level=False):
+@lru_cache(maxsize=32)
+def center_metric(family):
+  """A metric in (log level, shape) for a slice that comes without one: the
+  squared norm of the change in f on the knot range, weighted towards the
+  center.
+
+  A change e in log a moves total variance by about 2e at every z, as a
+  change 2e of f would, which costs 4 e^2 sum(omega) in that norm; the level
+  weight is 100 times that, so that a repair moves shapes and leaves the
+  levels nearly untouched."""
+  z = np.linspace(family.knots[0], family.knots[-1], 81)
+  omega = np.exp(-0.5 * (z / 1.5) ** 2) + 1e-3
+  H = family.at(z)[0] * np.sqrt(omega)[:, None]
+  out = np.zeros((1 + family.size, 1 + family.size))
+  out[0, 0] = 400 * omega.sum()
+  out[1:, 1:] = H.T @ H + 1e-10 * np.eye(H.shape[1])
+  out.setflags(write=False)  # shared by every caller
+  return out
+
+
+def _checked(family, rows):
+  """A float copy of rows [level, shape] of the family, one per slice."""
+  rows = np.array(rows, dtype=float)
+  if (
+    rows.ndim != 2
+    or not len(rows)
+    or rows.shape[1] != 1 + family.size
+    or (rows[:, 0] <= 0).any()
+    or not np.isfinite(rows).all()
+  ):
+    raise ValueError("Expected finite parameters with positive levels")
+  return rows
+
+
+def _logged(rows):
+  out = rows.copy()
+  out[:, 0] = np.log(rows[:, 0])
+  return out
+
+
+def _free(shape, metric, fixed, fixed_level):
+  """Mask of the coordinates of (slices, 1 + size) rows that may move,
+  flat, None if nothing is held; checks the arguments of a repair."""
+  n, d = shape
+  if metric.ndim == 3 and metric.shape != (n, d, d):
+    raise ValueError(
+      f"Expected a metric of shape {(n, d, d)}, not {metric.shape}"
+    )
+  if not isinstance(fixed_level, (bool, np.bool_)):
+    raise TypeError("fixed_level must be a bool")
+  if fixed is None and not fixed_level:
+    return None
+  mask = np.ones((n, d), bool)
+  if fixed is not None:
+    fixed = np.asarray(fixed, bool)
+    if fixed.shape != (n,):
+      raise ValueError(
+        f"Expected one fixed flag per slice ({n}), not shape {fixed.shape}"
+      )
+    mask[fixed] = False
+  if fixed_level:
+    mask[:, 0] = False
+  if not mask.all() and metric.ndim != 3:
+    raise ValueError("Fixed slices or levels need a per-slice metric")
+  return mask.ravel()
+
+
+def _proposal(family, rows, x, metric, fixed=None, fixed_level=False):
+  """repair on rows, given also x, the rows with their log levels: a fit in
+  log levels passes its own, as log(exp(x)) can differ from x in the last
+  bit."""
+  if metric is None:
+    metric = np.repeat(center_metric(family)[None], len(x), axis=0)
+  metric = np.asarray(metric)
+  # Before the try: a wrong argument is an error, not a rejected fit.
+  _free(x.shape, metric, fixed, fixed_level)
+  try:
+    with np.errstate(over="raise", invalid="raise", divide="raise"):
+      y, steps = _repair(family, x, metric, fixed, fixed_level)
+      level = np.exp(y[:, 0])
+  except (
+    ValueError,
+    RuntimeError,
+    np.linalg.LinAlgError,
+    FloatingPointError,
+  ) as exc:
+    raise Rejected("Could not solve the local projection", "repair") from exc
+  # A level that has not moved is returned as it came, not through its log.
+  y[:, 0] = np.where(y[:, 0] == x[:, 0], rows[:, 0], level)
+  return y, steps
+
+
+def repair(family, rows, metric=None, fixed=None, fixed_level=False):
+  """Move slices the least until they meet the conditions of the
+  certificate, linearized and in floating point.
+
+  rows are [level, shape], one per expiry in increasing order, of the spline
+  family (or of the natural spline on a knot grid). Returns (rows, steps);
+  zero steps means that the rows came back unchanged. The result is a
+  proposal: only `certify` or `Surface` says whether it is free of
+  arbitrage, and a slice can be beyond repair.
+
+  metric measures the moves in (log level, shape) coordinates: one positive
+  definite matrix per slice, an array (slices, 1 + size, 1 + size). The
+  Hessian of the fit's objective is the natural choice, as a repair then
+  costs the fit the least; None is center_metric, the change in f weighted
+  towards the center. A metric that couples the slices is given by its
+  banded Cholesky factor (scipy.linalg.cholesky_banded, lower).
+
+  fixed marks slices that must not move, one flag per slice, and
+  fixed_level=True holds the level of every slice, for a model whose level
+  is data. Both need a metric per slice. Raises Rejected if a projection
+  cannot be solved."""
+  family = family_of(family)
+  rows = _checked(family, rows)
+  return _proposal(family, rows, _logged(rows), metric, fixed, fixed_level)
+
+
+def _repair(family, raw, metric, fixed=None, fixed_level=False):
   """Project onto local tangent halfspaces. A dual NNLS solve works on the
   selected rows. Regularize redundant rows and re-evaluate after each step.
 
@@ -225,30 +347,14 @@ def repair(family, raw, metric, fixed=None, fixed_level=False):
   family = family_of(family)
   x = raw.copy()
   n, d = x.shape
-  free = None
-  if not isinstance(fixed_level, (bool, np.bool_)):
-    raise TypeError("fixed_level must be a bool")
-  if fixed is not None or fixed_level:
-    mask = np.ones((n, d), bool)
-    if fixed is not None:
-      fixed = np.asarray(fixed, bool)
-      if fixed.shape != (n,):
-        raise ValueError(
-          f"Expected one fixed flag per slice ({n}), not shape {fixed.shape}"
-        )
-      mask[fixed] = False
-    if fixed_level:
-      mask[:, 0] = False
-    if not mask.all() and metric.ndim != 3:
-      raise ValueError("Fixed slices or levels need a per-slice metric")
-    if fixed_level:
-      # Decouple the held levels in the metric, so that a step on the shape
-      # alone stays on the shape: its inverse block is then the inverse of
-      # the shape block, the metric restricted to the shape.
-      metric = np.array(metric)
-      metric[:, 0, 1:] = 0
-      metric[:, 1:, 0] = 0
-    free = mask.ravel()
+  free = _free(x.shape, metric, fixed, fixed_level)
+  if fixed_level:
+    # Decouple the held levels in the metric, so that a step on the shape
+    # alone stays on the shape: its inverse block is then the inverse of
+    # the shape block, the metric restricted to the shape.
+    metric = np.array(metric)
+    metric[:, 0, 1:] = 0
+    metric[:, 1:, 0] = 0
   pad = PAD
   transform = None
   history = {}

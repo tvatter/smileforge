@@ -14,12 +14,14 @@ operations that follow LSCW's fit, unchanged:
    the problem of the pinned solver compiled once);
 2. repair in the metric of CVI's own objective (`metric`), each slice's
    level held (a is data, not a parameter of CVI), then the exact
-   certificate (smileforge.Surface). A fit that the certificate rejects
+   certificate. A fit that the certificate rejects
    after the repair is a failed fit: no uncertified surface is published;
 3. smileforge.refine with four inserted slices per gap and the levels of
    the inserted slices held at their interpolated values: insert, certify,
    repair the failing gaps, certify. Between expiries the surface is the
    certified surface's own interpolation of normalized calls, as for LSCW.
+
+Steps 2 and 3 are smileforge.build_surface, which fit_lscw runs too.
 
 The arm is not tuned: the design is fixed before any run and no rule
 selects among variants.
@@ -29,7 +31,7 @@ import time
 
 import numpy as np
 
-from smileforge import Clamped, Rejected, Surface, certify
+from smileforge import Clamped, Rejected, build_surface, certify
 
 from .models import CVI, SLICES, Fitted
 
@@ -128,8 +130,6 @@ class CVIOps(CVI):
   def _fit(self, prep, trace):
     from cvi.basis import CVIBasis
 
-    import smileforge
-    import smileforge.repair as rp
     from smileforge.refine import _lap as lap
 
     t0 = time.perf_counter()
@@ -140,45 +140,29 @@ class CVIOps(CVI):
     family = Clamped(knots)
     p = np.array([s.T for s in sl])
     sig = np.array([s.sigma_star for s in sl])
-    a = sig * np.sqrt(p)
     theta = np.array([weights[s.T] / s.sigma_star**2 for s in sl])
-    raw = family, np.c_[a, theta]
+    raw = family, np.c_[sig * np.sqrt(p), theta]
     t0 = lap(trace, "fit_ms", t0)
     H = metric(CVIBasis(knots), sl, weights, self.LAMBDA_REG)
+    lap(trace, "repair_ms", t0)
+    built = None
     try:
-      with np.errstate(over="raise", invalid="raise", divide="raise"):
-        y, status["repairs"] = rp.repair(
-          family, np.c_[np.log(a), theta], H, fixed_level=True
-        )
-    except (
-      ValueError,
-      RuntimeError,
-      np.linalg.LinAlgError,
-      FloatingPointError,
-    ) as exc:
-      lap(trace, "repair_ms", t0)
-      status["check"] = f"repair: {type(exc).__name__}"
-      return Fitted(self.name, False, np.array([]), status=status), raw
-    t0 = lap(trace, "repair_ms", t0)
-    # The level is held: use a itself, not exp(log a).
-    trace.update(times=p, fitted=raw[1], repaired=np.c_[a, y[:, 1:]])
-    status["moved"] = float(np.max(np.abs(y[:, 1:] - theta)))
-    t0 = time.perf_counter()
-    try:
-      s = Surface(p, trace["repaired"], family)
+      built = build_surface(p, raw[1], family, H, True, SLICES, trace)
     except Rejected as e:
-      lap(trace, "certify_ms", t0)
       status["check"] = e.check
+    if "repaired" in trace:
+      status["repairs"] = trace["repairs"]
+      moves = trace["repaired"][:, 1:] - theta
+      status["moved"] = float(np.max(np.abs(moves)))
+    if built is None:
       return Fitted(self.name, False, np.array([]), status=status), raw
-    lap(trace, "certify_ms", t0)
-    status["surface"] = s
-    rf = smileforge.refine(s, SLICES, fixed_level=True, trace=trace)
-    q, status["refine_rejected"] = rf.surface, len(rf.rejected)
+    s, q, rf = built.fitted, built.surface, built.refinement
+    status["surface"], status["published"] = s, q
+    status["refine_rejected"] = len(rf.rejected)
     status["refine_checks"] = ",".join(rf.checks)
     status["refine_repaired"] = int(sum(n != 0 for n in rf.repairs))
     # Length in days of each gap left on the plain blend.
     status["refine_days"] = [365 * float(p[i + 1] - p[i]) for i in rf.rejected]
-    status["published"] = q
     fitted = Fitted(
       self.name,
       True,

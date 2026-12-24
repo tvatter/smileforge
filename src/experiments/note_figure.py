@@ -24,7 +24,7 @@ import matplotlib
 import numpy as np
 import pandas as pd
 
-from smileforge import fit
+from smileforge import fit_lscw
 
 from . import DATA, REPO
 from .benchmark import black
@@ -90,7 +90,7 @@ def earnings(days=3, strikes=61, tick=1e-5, spread=0.004, seed=0):
   err = np.maximum(
     (ask - bid)[two] / 2 / black.vega(k[two], T * mid**2, T), 1e-4
   )
-  s = fit(np.c_[np.full(two.sum(), T), k[two], mid, err]).surface
+  s = fit_lscw(np.c_[np.full(two.sum(), T), k[two], mid, err]).surface
   grid = np.linspace(k[0], k[-1], 600)
   f = s.iv(T, k[two])
   return dict(
@@ -113,7 +113,7 @@ def surface(path, days=None, per_slice=40, xlim=None):
   m = build_market(pd.read_parquet(DATA / path))
   prep = prepare(m, np.ones(len(m.groups), bool))
   t = prep.t
-  s = fit(np.c_[t["T"], t.k, t.mid_iv, t.err]).surface
+  s = fit_lscw(np.c_[t["T"], t.k, t.mid_iv, t.err]).surface
   shown = range(len(prep.T))
   if days is not None:
     shown = sorted({int(np.argmin(abs(prep.T * 365 - d))) for d in days})

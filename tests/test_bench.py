@@ -675,13 +675,13 @@ def test_stage_drafts_change_where_the_pipeline_changed_something():
 
 def test_draft_evaluates_as_the_surface():
   from experiments.benchmark.stages import Draft
-  from smileforge import fit
+  from smileforge import fit_lscw
 
   mk = build_market(market("smooth", "outliers", seed=0)[0])
   prep = prepare(mk, np.ones(len(mk.groups), bool))
   tr = {}
   t = prep.t[prep.train]
-  q = fit(np.c_[t["T"], t.k, t.mid_iv, t.err], trace=tr).surface
+  q = fit_lscw(np.c_[t["T"], t.k, t.mid_iv, t.err], trace=tr).surface
   d = Draft(q.times, q.parameters, q.family)
   k = np.linspace(-0.5, 0.5, 11)
   for T in (q.times[0], 0.5 * (q.times[3] + q.times[4]), q.times[-1]):

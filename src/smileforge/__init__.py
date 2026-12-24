@@ -1,5 +1,6 @@
 """Certified normalized-variance splines for European options."""
 
+from .build import Built, Result, build_surface
 from .exact import (
   Inconclusive,
   Rejected,
@@ -8,11 +9,13 @@ from .exact import (
   parameter_names,
 )
 from .family import Clamped, Family, Natural, family_of
-from .fit import Result, coverage_grid, fit, project
+from .fit import coverage_grid, fit, fit_lscw, project
 from .refine import Refined, refine
+from .repair import repair
 from .surface import Surface
 
 __all__ = [
+  "Built",
   "Clamped",
   "Family",
   "Inconclusive",
@@ -22,11 +25,14 @@ __all__ = [
   "Result",
   "Surface",
   "Violation",
+  "build_surface",
   "certify",
   "coverage_grid",
   "family_of",
   "fit",
+  "fit_lscw",
   "parameter_names",
   "project",
   "refine",
+  "repair",
 ]

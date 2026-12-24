@@ -88,11 +88,10 @@ def _train(prep, min_per_expiry=5):
 
 
 class Smileforge:
-  """smileforge.fit on the training quotes, with its defaults (the coverage
-  grid of the training quotes, the roughness prior, term smoothing). The
-  SLICES inserted slices per gap are applied separately (refine), so that
-  they are timed and counted apart. Every stage is timed and its
-  parameters kept (stages.record)."""
+  """smileforge.fit_lscw on the training quotes, with its defaults (the coverage
+  grid of the training quotes, the roughness prior, term smoothing) and
+  SLICES inserted slices per gap. Every stage is timed and its parameters
+  kept (stages.record)."""
 
   family, guarantee, time_interp = (
     "smileforge",
@@ -104,26 +103,24 @@ class Smileforge:
     self.name = name
 
   def fit(self, prep):
-    from smileforge import fit, refine
+    from smileforge import fit_lscw
 
     from .stages import record
 
     trace = {}
     t = _train(prep, 1)
     rows = np.c_[t["T"], t.k, t.mid_iv, t.err]
-    # The slices are inserted below, timed and labeled apart.
-    r = fit(rows, slices=0, trace=trace)
-    s = r.surface
-    p = np.array(s.times)
+    r = fit_lscw(rows, slices=SLICES, trace=trace)
     # surface: the fitted expiries; published: with the inserted slices.
+    s, q, rf = r.fitted, r.surface, r.refinement
+    p = np.array(s.times)
     status = dict(
       steps=r.steps, repairs=r.repairs, surface=s, knots=len(s.family.knots)
     )
-    r = refine(s, SLICES, trace=trace)
-    q, status["refine_rejected"] = r.surface, len(r.rejected)
+    status["refine_rejected"] = len(rf.rejected)
     # For counting failures by obligation and the repair's work.
-    status["refine_checks"] = ",".join(r.checks)
-    status["refine_repaired"] = int(sum(n != 0 for n in r.repairs))
+    status["refine_checks"] = ",".join(rf.checks)
+    status["refine_repaired"] = int(sum(n != 0 for n in rf.repairs))
     status["published"] = q
     record(status, trace)
     return Fitted(

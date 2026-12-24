@@ -1,0 +1,114 @@
+"""From fitted slices to a certified surface, for any spline family.
+
+The three operations in sequence: repair the slices together and certify
+them; insert slices between the expiries and certify them; repair and
+certify the gaps that fail (`refine`). `fit_lscw` and `fit_cvi` are a fit
+followed by this sequence.
+"""
+
+import time
+from contextlib import contextmanager
+from dataclasses import dataclass
+
+import numpy as np
+
+from .family import family_of
+from .refine import Refined, _count, _lap, refine
+from .repair import _checked, _logged, _proposal
+from .surface import Surface
+
+
+@dataclass(frozen=True)
+class Built:
+  surface: Surface  # published: refined between expiries unless slices=0
+  fitted: Surface  # the slices at the expiries only (surface if slices=0)
+  repairs: int  # repair steps on the slices at the expiries
+  refinement: Refined | None  # None if slices=0
+
+
+@dataclass(frozen=True)
+class Result(Built):
+  """What a fit returns. The errors are those of the fitted slices at the
+  quotes with a mid IV, in units of the quote's IV error."""
+
+  steps: int  # Gauss-Newton steps (fit_lscw) or passes (fit_cvi)
+  iv_rmse: float
+  within_error: float
+  max_error_units: float
+
+
+def build_surface(
+  times, rows, family, metric=None, fixed_level=False, slices=4, trace=None
+):
+  """Certified surface from slices fitted by any method.
+
+  rows are the slices [level, shape] at the expiries `times`, of a spline
+  family (or of the natural spline on a knot grid). They are repaired
+  together and certified, then `slices` slices are inserted between each
+  pair of expiries and certified, with a repair of the gaps that fail
+  (`refine`; 0 keeps the plain blend between the expiries).
+
+  metric and fixed_level are those of `repair`: what a move of the fitted
+  slices costs, best the Hessian of the fit's objective, by default the
+  center-weighted norm of the shape that `refine` uses; and whether the
+  levels are data, which both repairs then hold.
+
+  Returns Built(surface, fitted, repairs, refinement): the surface, the
+  certified slices at the expiries, the repair steps they took and the
+  report of `refine` (None if slices=0). Raises Rejected if the repaired
+  slices fail the certificate, which can happen: a slice that runs off where
+  there are no quotes may be beyond repair. A gap that fails keeps the plain
+  blend, and the report lists it.
+
+  trace, a dict, records for benchmarks the wall time (ms) of the repair
+  (repair_ms) and of the certificate of the repaired slices (certify_ms),
+  then refine's; and the expiries (times), the rows as given (fitted) and as
+  repaired (repaired) and the repair steps (repairs). It changes no
+  result."""
+  family = family_of(family)
+  rows = _checked(family, rows)
+  return _build(
+    times, rows, _logged(rows), family, metric, fixed_level, slices, trace
+  )
+
+
+@contextmanager
+def _timed(trace, key):
+  t0 = time.perf_counter()
+  try:
+    yield
+  finally:
+    _lap(trace, key, t0)
+
+
+def _build(times, rows, x, family, metric, fixed_level, slices, trace):
+  """build_surface, given also x, the rows with log levels (_proposal)."""
+  slices = _count(slices)
+  if trace is not None:
+    trace.update(times=np.array(times), fitted=rows)
+  with _timed(trace, "repair_ms"):
+    out, repairs = _proposal(family, rows, x, metric, fixed_level=fixed_level)
+  if trace is not None:
+    trace.update(repaired=out, repairs=repairs)
+  with _timed(trace, "certify_ms"):
+    fitted = Surface(times, out, family)
+  refined = refine(fitted, slices, fixed_level, trace) if slices else None
+  surface = refined.surface if refined else fitted
+  return Built(surface, fitted, repairs, refined)
+
+
+def _result(built, steps, idx, t, k, iv, err):
+  """The Result of a fit: built with the errors of its fitted slices at
+  quotes [t, k, iv, err] of the expiries idx."""
+  s = built.fitted
+  a, shape = np.split(np.array(s.parameters)[idx], [1], axis=1)
+  H = s.family.at(k / a[:, 0])[0]
+  f = s.family.constant + np.einsum("ij,ij->i", H, shape)
+  residual = a[:, 0] * np.sqrt(f / t) - iv
+  return Result(
+    **vars(built),
+    steps=steps,
+    iv_rmse=float(np.mean(residual**2) ** 0.5),
+    within_error=float(np.mean(abs(residual) <= err)),
+    max_error_units=float(np.max(abs(residual) / err)),
+  )
