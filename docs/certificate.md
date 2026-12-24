@@ -88,7 +88,7 @@ The weight $\alpha(t)$ does not depend on the strike. GJ Lemma 5.1 (§5.3) takes
 
 This is the interpolation argument of GJ Lemma 5.1. `Surface.iv` inverts the blended price between $w_i(k)$ and $w_{i+1}(k)$, which bracket it, by Newton steps on the log price from the lower end, kept inside the bracket.
 
-**Inserted slices.** `insert`, which `fit` calls by default, adds no obligation either: it builds a new `Surface` whose inserted slices are ordinary slices of the same family, so the constructor certifies them and their adjacent pairs like any fitted expiry, and the blend above then applies across the shorter sub-gaps. Inserted slices that fail are repaired in floating point and certified again; the repair, as for fitted slices, decides nothing.
+**Inserted slices.** `insert`, which `build_surface` and so both fits call by default, adds no obligation either: it builds a new `Surface` whose inserted slices are ordinary slices of the same family, so the constructor certifies them and their adjacent pairs like any fitted expiry, and the blend above then applies across the shorter sub-gaps. Inserted slices that fail are repaired in floating point and certified again; the repair, as for fitted slices, decides nothing.
 
 **Before the first expiry.** For $0<t<T_1$ the surface uses $w(k,t)=\lambda w_1(k)$ with $\lambda=t/T_1$.
 

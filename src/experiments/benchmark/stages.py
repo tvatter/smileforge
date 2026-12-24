@@ -2,7 +2,7 @@
 
 smileforge (LSCW) and CVI+ops run the same pipeline after their own fit,
 the three operations (repair, insert, certify), each stage timed with
-the stopwatch of smileforge.fit and smileforge.insert (insert._lap) into
+the stopwatch of smileforge.build_surface and insert (insert._lap) into
 a trace (a dict; they fill it with trace=):
 
 1. fit: the model's own fit;

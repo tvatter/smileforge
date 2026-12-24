@@ -8,11 +8,17 @@ note [docs/note/certified-surfaces.tex](docs/note/certified-surfaces.tex).
 ## Layout
 
 - `src/smileforge/`: the method only. It depends on NumPy and SciPy and never
-  imports `experiments`. It is the only package in the wheel. Spline families
-  live in `family.py` (the `Family` interface, `Natural` for LSCW, and
-  `family_of`, which reads a bare knot grid as `Natural`) and `bspline.py`
-  (`Clamped`, CVI's cubic B-splines). `exact.py`, `surface.py`, `repair.py`
-  and `insert.py` take a family; only `fit.py` is specific to LSCW.
+  imports `experiments`; `fit_cvi` alone also needs Clarabel, the extra
+  `cvi`, imported when it runs. It is the only package in the wheel. Spline
+  families live in `family.py` (the `Family` interface, `Natural` for LSCW,
+  and `family_of`, which reads a bare knot grid as `Natural`) and
+  `bspline.py` (`Clamped`, CVI's cubic B-splines). `exact.py`, `surface.py`,
+  `repair.py`, `insert.py` and `build.py` (the operations in sequence) take a
+  family; only `fit.py` is specific to LSCW and only `cvi.py` to CVI.
+- `fit`, `repair` and `insert` are functions that hide the modules of the
+  same name: write `from smileforge.insert import ...`, and
+  `importlib.import_module("smileforge.insert")` for the module itself (to
+  patch it in a test), never `import smileforge.insert as ...`.
 - `src/experiments/`: research support: snapshot collectors (`collect/`), the
   comparison harness (`benchmark/`), the demo and the replay benchmark.
 - `tests/`: pytest suite. `test_bench.py` needs the `bench` dependency group
@@ -34,7 +40,7 @@ benchmarks. On Python 3.12 the lock reproduces the reference stack (NumPy
 | `make check` | ruff check, ruff format check, codespell, ty |
 | `make format` | ruff fixes and formatting |
 | `make test` | pytest with coverage |
-| `make test-lowest` | core tests against the lowest allowed NumPy and SciPy |
+| `make test-lowest` | core tests against the lowest allowed NumPy, SciPy and Clarabel |
 | `make replay` | the regression benchmark |
 | `make build` | sdist and wheel |
 | `make note` | typesets the note `docs/note/certified-surfaces.tex` (latexmk) |

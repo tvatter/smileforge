@@ -97,7 +97,7 @@ class CVIOps(CVI):
   the largest change of a shape parameter (moved), the check that rejects
   CVI's slices as fitted, if any (cvi_check, "" when they certify as they
   are; checked after the timed fit, which repairs either way, as
-  smileforge.fit does), the failed check of a failed fit (check),
+  smileforge.build_surface does), the failed check of a failed fit (check),
   insert's counts as for smileforge (refine_rejected, refine_checks,
   refine_repaired) and the length in days of each gap that keeps the
   plain blend (refine_days), the time of every stage of the pipeline
