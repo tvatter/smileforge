@@ -20,7 +20,7 @@ from .. import DATA as DATA_ROOT
 # Column, dtype and meaning. Times are UTC. NaN means not quoted.
 SCHEMA = {
   "source": "string",  # e.g. yfinance, deribit-public, ome-cache
-  "underlying": "string",  # SPX, BTC, ETH
+  "underlying": "string",  # SPX, NDX, RUT, BTC, ETH
   "snapshot_utc": "datetime64[ns, UTC]",  # nominal snapshot time
   "quote_utc": "datetime64[ns, UTC]",  # best estimate of the quote time
   "expiry_utc": "datetime64[ns, UTC]",  # exercise/settlement time
