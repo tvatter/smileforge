@@ -2,7 +2,8 @@
 quarterly results: the fifth round of docs/paper/protocol.md.
 
 The snapshots are those of collect/theta_stock.py, taken before an
-announcement (window `before`) and at least 15 days after it (`ordinary`).
+announcement (window `before`) and at least 15 days after it (`ordinary`). Of
+the ten closes before it, `next` and `ends` take the last LAST only.
 
 The options are American. A stock without a dividend has calls that are worth
 European ones, so only the calls are used, at all strikes. Their forward comes
@@ -36,7 +37,14 @@ import numpy as np
 import pandas as pd
 
 from .. import DATA
-from ..collect.theta_stock import NY, announcements, eve, path, windows
+from ..collect.theta_stock import (
+  NY,
+  announcements,
+  eve,
+  last_closes,
+  path,
+  windows,
+)
 from . import black, rules_report
 from .models import _train
 from .prep import build_market, prepare, trading_time
@@ -49,6 +57,7 @@ FITS = ("lscw", "cvi")
 EVENT = "strike-event"
 MIN_DAYS, MAX_DAYS = 2, 70.1  # 70 days, and an hour if the clocks change
 MIN_QUOTES = 6
+LAST = 4  # closes before an announcement, `across` takes all of the window
 # Put-call parity uses the narrowest band of |log(K / spot)| with this many
 # strikes at which both sides are quoted.
 BANDS, PAIRS = (0.03, 0.06, 0.12), 4
@@ -212,6 +221,7 @@ def score(df, a, window):
   """The rows of errors, gaps, fits and chains of the snapshot df, in a window
   of the announcement a."""
   prep, x = prepared(df)
+  close = df.snapshot_utc.iloc[0]
   t, tau = _train(prep), trading_time(prep.market)
   day = x.expiry_utc.dt.tz_convert(NY).dt.date.to_numpy("datetime64[D]")
   quotes = t.groupby("e").size().reindex(x.index, fill_value=0)
@@ -222,7 +232,7 @@ def score(df, a, window):
     symbol=a["symbol"],
     announcement=f"{a['symbol']} {a['day']}",
     window=window,
-    day=f"{df.snapshot_utc.iloc[0]:%Y%m%d}",
+    day=f"{close:%Y%m%d}",
     clock="trading",
   )
   x = x.assign(expiry=day.astype(str), quotes=quotes, use=use, before=before)
@@ -230,9 +240,11 @@ def score(df, a, window):
   chains = [dict(head, **row) for row in x.to_dict("records")]
   e = np.flatnonzero(use)
   errors, gaps, fits = [], [], []
-  for (design, (kept, hidden)), fit in product(
-    designs(len(e), int(before[e].sum())).items(), FITS
-  ):
+  found = designs(len(e), int(before[e].sum()))
+  first = last_closes(a["day"], a["session"], LAST)[0]
+  if window == "before" and np.datetime64(f"{close:%Y-%m-%d}") < first:
+    found = {name: x for name, x in found.items() if name == "across"}
+  for (design, (kept, hidden)), fit in product(found.items(), FITS):
     at = dict(head, design=design, fit=fit)
     row = dict(at, ok=False, error="")
     fits.append(row)
@@ -312,18 +324,21 @@ def daily(x, value="own"):
 
 def compare(x, base=BASE, value="own"):
   """RULE against the rule `base` on the rows x: means over the snapshots that
-  both price, and intervals that resample whole announcements. `better` counts
-  the announcements on which RULE has the smaller error."""
+  both price, and intervals that resample whole weeks of announcements, since
+  many companies report in the same week. `better` counts the announcements on
+  which RULE has the smaller error."""
   d = daily(x[x.rule.isin((RULE, base))], value).dropna()
   if d.empty:  # the rest is nan, and no claim passes
     return dict(snapshots=0, announcements=0, better=0)
   a, b = d[RULE].to_numpy(), d[base].to_numpy()
-  block = d.index.get_level_values("announcement")
-  each = d.groupby(block).mean()
+  name = d.index.get_level_values("announcement")  # it ends with the day
+  week = pd.to_datetime(name.str[-10:]).strftime("%G-%V")
+  each = d.groupby(name).mean()
   return dict(
     {RULE: a.mean(), "base": b.mean()},
-    **rules_report.bootstrap(a, b, block),
+    **rules_report.bootstrap(a, b, week),
     snapshots=len(d),
+    weeks=week.nunique(),
     announcements=len(each),
     better=int((each[RULE] < each[base]).sum()),
   )
@@ -419,7 +434,7 @@ def report(out):
     "hidden quotes of a snapshot, then over snapshots, with the hidden "
     f"expiry's own at-the-money variance. diff and change: {RULE} against the "
     f"rule in the column base, {BASE} if no other is named, with 95% intervals "
-    "over resamples of whole announcements.\n",
+    "over resamples of whole weeks of announcements.\n",
   ]
   for name, (title, table) in tables.items():
     table.to_csv(out / f"{name}.csv")

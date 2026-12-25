@@ -83,23 +83,35 @@ def test_windows_around_an_announcement():
       " ".join(f"{d:%m-%d}" for d in w[x]) for x in ("before", "ordinary")
     ]
 
-  # After the close of a Tuesday, just after Good Friday, 18 April.
+  # Ten closes, the last one after the close of a Tuesday, just after Good
+  # Friday, 18 April.
   assert days("2025-04-22", "after") == [
-    "04-16 04-17 04-21 04-22",
+    "04-08 04-09 04-10 04-11 04-14 04-15 04-16 04-17 04-21 04-22",
     "05-07 05-08 05-09",
   ]
   # Before the open of a Monday: the last close is that of the Friday.
-  assert days("2025-08-04", "before")[0] == "07-29 07-30 07-31 08-01"
+  assert days("2025-08-04", "before")[0].endswith("07-29 07-30 07-31 08-01")
   # On a Saturday, and the 15th day after it is a Sunday.
-  want = ["10-28 10-29 10-30 10-31", "11-17 11-18 11-19"]
-  assert days("2025-11-01", "before") == want
+  before, ordinary = days("2025-11-01", "before")
+  assert before.endswith("10-28 10-29 10-30 10-31")
+  assert ordinary == "11-17 11-18 11-19"
   # The early closes of 24 November and 3 July 2023 are left out, and nothing
   # is there before June 2023.
-  assert days("2023-11-28", "before")[0] == "11-21 11-22 11-27"
+  before = "11-13 11-14 11-15 11-16 11-17 11-20 11-21 11-22 11-27"
+  assert days("2023-11-28", "before")[0] == before
   assert days("2023-06-15", "after")[1] == "06-30 07-05"
   assert days("2023-06-01", "after")[0] == "06-01"
   # The exchange was closed on 9 January 2025.
-  assert days("2025-01-10", "before")[0] == "01-03 01-06 01-07 01-08"
+  assert days("2025-01-10", "before")[0].endswith("01-03 01-06 01-07 01-08")
+
+
+def test_a_window_fits_in_one_request():
+  days = [
+    d
+    for a in theta_stock.announcements().itertuples()
+    for d in theta_stock.windows(a.day, a.session).values()
+  ]
+  assert max((d[-1] - d[0]).days for d in days) + 70 <= theta_stock.DAYS
 
 
 def test_the_list_of_announcements():
@@ -253,15 +265,22 @@ def test_the_rules_on_a_made_up_chain():
   assert not errors.cut.any()
   assert gaps.ok.all()
   assert (gaps[["g", "g_rays"]] > 0).all(axis=None)
+  # The fifth close before the announcement, and those before it, are for the
+  # design that has the announcement between the two smiles.
+  df = chain("2024-01-23", ["2024-01-26", *after])
+  assert {x["design"] for x in stocks.score(df, CASE, "before")[2]} == {
+    "across"
+  }
 
 
-def test_means_over_snapshots_and_blocks_of_announcements():
+def test_means_over_snapshots_and_blocks_of_weeks():
   # Two snapshots of one announcement and one of another, in two regions.
+  A, B = "A 2024-01-29", "B 2024-02-05"
   rows = [
-    ("A", "1", "core", 2, 1.0, 2.0),
-    ("A", "1", "wing", 2, 3.0, 2.0),
-    ("A", "2", "core", 4, 2.0, 6.0),
-    ("B", "1", "core", 1, 0.5, 0.25),
+    (A, "1", "core", 2, 1.0, 2.0),
+    (A, "1", "wing", 2, 3.0, 2.0),
+    (A, "2", "core", 4, 2.0, 6.0),
+    (B, "1", "core", 1, 0.5, 0.25),
   ]
   x = pd.DataFrame(
     [
@@ -275,12 +294,18 @@ def test_means_over_snapshots_and_blocks_of_announcements():
   np.testing.assert_allclose(d.strike, [1.0, 1.5, 0.25])
   c = stocks.compare(x)
   assert (c["snapshots"], c["announcements"], c["better"]) == (3, 2, 1)
+  assert c["weeks"] == 2
   assert c["rays"] == pytest.approx(2 / 3)
   assert c["base"] == pytest.approx(2.75 / 3)
   assert c["change"] == pytest.approx(2 / 2.75 - 1)
   # Resamples of two whole blocks have three values of the mean difference.
   assert c["lo95"] == pytest.approx(-0.5)
   assert c["hi95"] == pytest.approx(0.25)
+
+  # Two announcements of one week are one block: nothing to resample.
+  c = stocks.compare(x.replace(B, "B 2024-02-02"))
+  assert (c["announcements"], c["weeks"]) == (2, 1)
+  assert c["lo95"] == c["hi95"] == pytest.approx(c["diff"])
 
   # A rule without a price in one region has no error on that snapshot.
   def lost(rows):
@@ -370,13 +395,13 @@ def test_the_collector_resumes(monkeypatch, tmp_path):
   monkeypatch.setattr(
     theta_stock, "announcements", lambda: pd.DataFrame([CASE])
   )
-  days = [date(2024, 1, d) for d in (24, 25, 26, 29)]
+  days = [date(2024, 1, d) for d in (16, 17, 18, 19, 22, 23, 24, 25, 26, 29)]
   days += [date(2024, 2, d) for d in (13, 14, 15)]
-  request = dict(symbol="BRKB", expiration="*", max_dte=77)
+  request = dict(symbol="BRKB", expiration="*", max_dte=theta_stock.DAYS)
   theta_stock.collect(tmp_path)
   assert asked == [
     ("option_history_eod", request | dict(start_date=a, end_date=b))
-    for a, b in (days[:4:3], days[4::2])
+    for a, b in (days[:10:9], days[10::2])
   ]
   paths = [theta_stock.path(tmp_path, "BRK.B", day) for day in days]
   assert sorted((tmp_path / "snapshots" / "brk.b").iterdir()) == paths

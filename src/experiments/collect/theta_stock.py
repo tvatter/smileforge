@@ -1,10 +1,10 @@
 """End-of-day option chains of single stocks around their quarterly results.
 
 data/announcements.csv lists the announcements. `windows` gives the two
-windows of each: its last four closes before the announcement, and three
-closes from the 15th calendar day after it. One request to ThetaData covers a
-window, with all strikes and the expiries of the next DAYS days, and every day
-of the window becomes a snapshot.
+windows of each: the last ten closes before the announcement, and three closes
+from the 15th calendar day after it. One request to ThetaData covers a window,
+with all strikes and the expiries of the next DAYS days, and every day of the
+window becomes a snapshot.
 
 The options are American and deliver shares. They stop trading with the stock
 at 16:00 New York time, the time of the snapshot, so their last quotes before
@@ -46,8 +46,8 @@ HOLIDAYS = np.append(
   Holidays().holidays("2023", "2027").to_numpy(), CLOSED.to_datetime64()
 ).astype("datetime64[D]")
 # The evaluation uses expiries of up to 70 days. The report does not say from
-# which day of a window it counts them, and a window has at most a week.
-DAYS = 77
+# which day of a window it counts them, and a window has at most 17 days.
+DAYS = 87
 TICKS = (0.01, 0.05, 3.0)
 
 
@@ -60,11 +60,16 @@ def eve(day, session):
   return np.datetime64(day, "D") - (session == "before")
 
 
+def last_closes(day, session, n):
+  """The last n trading days whose close comes before the announcement."""
+  return np.busday_offset(
+    eve(day, session), np.arange(1 - n, 1), "backward", holidays=HOLIDAYS
+  )
+
+
 def windows(day, session):
   """The closes before an announcement and those of ordinary days after it."""
-  before = np.busday_offset(
-    eve(day, session), np.arange(-3, 1), "backward", holidays=HOLIDAYS
-  )
+  before = last_closes(day, session, 10)
   ordinary = np.busday_offset(
     np.datetime64(day, "D") + 15, np.arange(3), "forward", holidays=HOLIDAYS
   )
