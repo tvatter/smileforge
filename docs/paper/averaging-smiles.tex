@@ -44,14 +44,14 @@ static arbitrage, whatever increasing clock chooses the weight. The constant $24
 cannot be improved, and the smiles in our data stay far below it. At equal strike
 or equal delta no such bound is enough: for every smooth monotone function of the
 volatility there are pairs of smiles, as close to a flat one as we like, whose
-average has butterfly arbitrage. We then hide expiries of options on the S\&P~500
-index, bitcoin and ether and price them from their neighbors. What matters for
-accuracy is that strikes are scaled by the volatility. With the same volatility at
-the money, beyond two weeks, errors on sparse chains are 55\% and 64\% below those
-at equal strike for the index in 2026, and 4\% to 18\% below for the coins from 2022
-to 2024. On the full index chain almost all rules are close to the quotes. Among
-the rules that are this accurate, averages of $V$ along rays are the only ones that
-we can prove to be free of arbitrage for smiles with straight wings.
+average has butterfly arbitrage. We then hide expiries of options on
+\pending{three stock indexes}, bitcoin and ether and price them from their
+neighbors. What matters for accuracy is that strikes are scaled by the volatility.
+With the same volatility at the money, beyond two weeks, errors on sparse chains are
+55\% and 64\% below those at equal strike for the S\&P~500 in 2026, and 4\% to 18\%
+below for the coins from 2022 to 2024. On full index chains almost all rules are
+close to the quotes. Of the rules that are this accurate, we can prove only averages
+of $V$ along rays to be free of arbitrage for smiles with straight wings.
 \end{abstract}
 
 \section{Introduction}
@@ -180,18 +180,21 @@ requested the quotes of 2026. On the two sparse chains of that year, beyond two
 weeks, the error of averages along rays is 55\% and 64\% below that of averages of
 $V^2$ at equal strike with the same volatility at the money. On the sparse chains
 of bitcoin and ether from 2022 to 2024 the level brings most of the gain over the
-usual rule, and the rays a further 4\% to 18\%. Where the expiries of the index are
+usual rule, and the rays a further 4\% to 18\%. \pending{On the Nasdaq-100 and the
+Russell~2000 the results are like those on the S\&P~500.} Where the expiries of the index are
 dense, all averages but that of call prices are close to the quotes. Within two
 weeks the rays bring no gain on the sparse chains of the index.
 
 \paragraph{Both.} What matters for accuracy is that strikes are scaled by the
 volatility, and rays are not the only way to do this. Averages of $V$ at equal
 $d_1$ or $d_2$, of $\log V$ along rays, and of the shape of the smile after its
-level is divided out have errors within 12\% of those of $V$ along rays on every
-chain, while averages at equal strike have up to 2.8 times the error. Among these
-accurate rules, averages of $V$ along rays are the only ones for which we can prove
-safety up to straight wings. Our condition for $\log V$ excludes such wings unless
-they are flat (\cref{cor:log}).
+level is divided out have errors within \pending{12\%} of those of $V$ along rays on
+every chain, while averages at equal strike have up to \pending{2.8} times the error.
+Among these accurate rules, averages of $V$ along rays are the only ones for which we
+can prove safety up to straight wings. Our condition for $\log V$ excludes such wings
+unless they are flat (\cref{cor:log}). The rules that are safe without a condition are
+less accurate: on the two sparse chains of 2026 they have at least
+\pending{1.6 times} the error.
 
 A proof is in the text if it shows why the result is true, and in the appendices
 otherwise.
@@ -1601,24 +1604,26 @@ listed smile, needed until both neighbors have straight wings, and it holds on a
 our data with a wide margin. At equal strike or equal delta no
 bound on each smile is enough, and every pair of neighbors has to be tested itself.
 
-\paragraph{Accuracy.} The usual rule rarely fails on market data, so safety alone
-would be a modest reason to replace it. The skew is a second one. At long maturities
+\paragraph{Accuracy.} On market smiles the usual rule almost never fails
+(\cref{sec:rules}), so safety alone would be a modest reason to replace it. The skew
+is a second one. At long maturities
 the skew of SPX decays nearly like the inverse of the square root of the maturity.
 There averages along rays give nearly the right skew between two expiries, while
 averages of $V^2$ at equal strike make it too flat. With the same volatility at the
 money, averages along rays lower the error on the two sparse chains of 2026 by 55\%
-and 64\%. On the full chain the expiries are close to each other, and all rules but
-the average of call prices come close to the quotes. The choice also matters more
-for products that depend on the surface between two dates, such as forward-starting
-options, than for those that pay at one date.
+and 64\%. \pending{The two other indexes agree.} On the full chain the expiries are
+close to each other, and all averages but that of call prices come close to the
+quotes. The choice also matters more for products that depend on the surface between
+two dates, such as forward-starting options, than for those that pay at one date.
+\pending{There the local volatility along rays is closer to that of the full chain.}
 
 \paragraph{Both.} What makes the difference is that strikes are scaled by the
 volatility. Averages at equal $d_1$ or $d_2$, of $\log V$ along rays, and of the
 shape of the smile do this as well, and they are about as accurate. For averages of
 $V$ along rays we know a condition on each listed smile that is enough and allows
 straight wings. For the others we know none, so with them every pair of neighbors
-has to be tested.
-% After the rerun: how many pairs have a negative density at equal d_2?
+has to be tested. At equal $d_2$ this test does find something, a negative density
+between the smiles of \pending{$n$} pairs in our data.
 
 \paragraph{Limits.} The coordinate does not work alone. The theorem allows any
 increasing volatility at the money and does not say which one to take, and our first
@@ -1628,9 +1633,9 @@ sparse chains of SPX. A clock that knows the weekends and jumps at the dates of
 scheduled events is the natural next step there, and averages along rays stay free
 of arbitrage with any such clock.
 
-Our sparse chains come from hiding expiries of dense ones. Two tests are still
-to be done: on single stocks, whose chains are sparse by themselves, and on a
-longer history of the index.
+Our sparse chains come from hiding expiries of dense ones, and the three indexes
+move together. Two tests are still to be done: on single stocks, whose chains are
+sparse by themselves, and on a longer history of the index.
 
 \FloatBarrier
 
