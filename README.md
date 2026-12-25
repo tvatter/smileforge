@@ -103,7 +103,7 @@ r = build_surface(times, rows, family, metric, fixed_level=True)
 
 As fitted, these smiles fall to zero beyond the last call. The repair levels them off and hardly moves them at the quotes.
 
-**Not every slice can be saved.** The repair takes 30 steps at most, and a wing that runs off too far stays rejected. A repaired slice also says little where there are no quotes. Keep the knots near them, as `coverage_grid` does, penalize what they do not determine, and leave expiries with few quotes to the interpolation. On 100 synthetic markets, the fit above is always saved, and all but once with two more knots at ±8 and a hundredth of the penalty.
+**Not every slice can be saved.** The repair takes 30 steps at most, which can last minutes on a surface of 50 expiries, and a wing that runs off too far stays rejected. A repaired slice also says little where there are no quotes. Keep the knots near them, as `coverage_grid` does, penalize what they do not determine, and leave expiries with few quotes to the interpolation. On 100 synthetic markets, the fit above is always saved, and all but once with two more knots at ±8 and a hundredth of the penalty.
 
 ## The two fits
 
@@ -132,7 +132,7 @@ The parameters `[level, skew, curv, put1, call1, ...]` are read off the smile: t
 - `strikes=20`: how many for each constraint.
 - `passes=2`: programs solved in turn, the first without the density condition.
 
-The defaults follow the paper. The evidence in our note also uses the knots of LSCW, less smoothing and tied expiries, with which CVI and LSCW are equally accurate:
+The defaults follow the paper. The evidence in our note also uses the knots of LSCW, less smoothing and tied expiries. This makes CVI much more accurate, about as much as LSCW:
 
 ```python
 import numpy as np

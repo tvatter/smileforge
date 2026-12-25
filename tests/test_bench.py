@@ -483,11 +483,12 @@ def test_note_tables_against_a_calculation_by_hand():
   ):
     assert row in text.splitlines()
 
-  # No report of a refused fit to all quotes, or if a certified surface has a
-  # violation.
-  one = f.assign(snapshot="btc_1", refused=["wing"] + [""] * (len(f) - 1))
-  with pytest.raises(SystemExit, match=r"(?s)Refused.*btc_1.*P-splines"):
-    report.audits(a, one)
+  # No tables with a refused fit to all quotes, and no audit if a certified
+  # surface has a violation.
+  one = f.assign(refused=["wing"] + [""] * (len(f) - 1))
+  tables["btc-test"] = *tables["btc-test"][:2], report.audits(a, one)
+  with pytest.raises(SystemExit, match="BTC: a fit to all"):
+    report.note_tables(tables)
   a.iloc[-1, a.columns.get_loc("local")] = 1
   with pytest.raises(SystemExit, match="Violations"):
     report.audits(a, f)

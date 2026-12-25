@@ -212,9 +212,6 @@ def moves(t):
 
 def audits(a, f):
   full = f[f.split == "full"]
-  bad = full.loc[full.refused != "", ["snapshot", "model", "refused"]]
-  if len(bad):
-    raise SystemExit(f"Refused fits to all quotes:\n{bad.to_string()}")
   bad = a[(a.stage == "final") & (a.flagged | (a.local > 0))]
   if len(bad):
     raise SystemExit(f"Violations of certified surfaces:\n{bad.to_string()}")
@@ -222,6 +219,7 @@ def audits(a, f):
   check = full.groupby("model").fitted_check
   out = dict(
     surfaces=raw.size(),
+    refused=full.refused.ne("").groupby(full.model).sum(),
     flagged=raw.flagged.sum(),
     cert_rejected=check.agg(lambda c: c.fillna("").ne("").sum()),
     local_surfaces=raw.local.agg(lambda n: (n > 0).sum()),
@@ -323,7 +321,8 @@ def rows(first, *columns):
 
 def note_tables(tables):
   """The rows of the note's three tables, from the stage_accuracy, the timing
-  and the audit of each data set."""
+  and the audit of each data set. None if a fit to all quotes was refused: the
+  audits then cover fewer surfaces of it."""
   errors, times, counts = [], [], []
   for dataset, (acc, time, aud) in tables.items():
     name = dataset.split("-")[0]
@@ -350,6 +349,8 @@ def note_tables(tables):
     ]
     times.append(f"{head}\n{rows(FITS.values(), *columns)}")
     aud = aud.reindex(FITS)
+    if aud.refused.any():
+      raise SystemExit(f"{name}: a fit to all quotes was refused")
     text = f"{name}, {aud.surfaces.max():.0f} surfaces"
     head = rf"\multicolumn{{5}}{{@{{}}l}}{{\emph{{{text}}}}} \\"
     columns = [

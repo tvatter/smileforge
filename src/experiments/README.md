@@ -60,7 +60,7 @@ bench settings
 bench run synthetic
 bench run synthetic --models squared  # LSCW with a squared loss
 bench run btc-test                    # BTC, July to December 2025
-bench run spx-test                    # SPX, ISO weeks 27 to 53 of 2025
+bench run spx-test                    # SPX, 30 June to 31 December 2025
 bench run btc-2022-24                 # new days, at held-out strikes and wings only
 bench run spx-2026
 # 3. Single-core times, on an idle machine, and the moves of the surfaces when the quotes move
