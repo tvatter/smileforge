@@ -96,9 +96,11 @@ def _cuts(family, x, pad, history):
   a, b = np.exp(x[:, 0]), x[:, 1:]
   rows, rhs = [], []
   use = {}
-  # The size of f on each slice, 1 for a level near the ATM one.
+  # The size of f on each slice, 1 for a level near the ATM one, and that of
+  # its slope: a smaller f, for a larger level, is steeper by the square root.
   at_knots = c + b @ family.at(np.asarray(family.knots, float))[0].T
-  unit = np.clip(np.median(at_knots, axis=1), 1e-12, 1)
+  unit = np.clip(np.median(abs(at_knots), axis=1), 1e-12, 1)
+  steep = np.sqrt(unit)
 
   def active(key, bad):
     use[key] = bad
@@ -125,9 +127,9 @@ def _cuts(family, x, pad, history):
     add(i, np.c_[np.zeros(i.size), C[r, t]], pos[i, r, t], unit)
   m = b @ M.T
   s = m * a[:, None]
-  i, j = active("m", m < pad * unit[:, None])
+  i, j = active("m", m < pad * steep[:, None])
   if i.size:
-    add(i, np.c_[np.zeros(i.size), M[j]], m[i, j], unit)
+    add(i, np.c_[np.zeros(i.size), M[j]], m[i, j], steep)
   i, j = active("lee", 2 - s < pad)
   if i.size:
     add(i, np.c_[-s[i, j], -a[i, None] * M[j]], 2 - s[i, j], np.ones(n))
@@ -175,7 +177,7 @@ def _cuts(family, x, pad, history):
 
   if n > 1:
     # Outward asymptotic slopes must increase with maturity.
-    ds, size = np.diff(s, axis=0), a[1:] * unit[1:]
+    ds, size = np.diff(s, axis=0), a[1:] * steep[1:]
     i, j = active(
       "slope",
       np.broadcast_to(np.any(ds < pad * size[:, None], axis=0), ds.shape),
@@ -251,8 +253,14 @@ def center_metric(family):
   change 2e of f would, which costs 4 e^2 sum(omega) in that norm; the level
   weight is 100 times that, so that a repair moves shapes and leaves the
   levels nearly untouched."""
-  z = np.linspace(family.knots[0], family.knots[-1], 81)
+  # Gauss-Legendre on every cell: no change of f escapes, however fine or
+  # uneven the knots.
+  node, weight = np.polynomial.legendre.leggauss(4)
+  knots = np.asarray(family.knots, float)
+  half = np.diff(knots)[:, None] / 2
+  z = (knots[:-1, None] + half * (1 + node)).ravel()
   omega = np.exp(-0.5 * (z / 1.5) ** 2) + 1e-3
+  omega *= (half * weight).ravel()
   H = family.at(z)[0] * np.sqrt(omega)[:, None]
   out = np.zeros((1 + family.size, 1 + family.size))
   out[0, 0] = 400 * omega.sum()
@@ -299,6 +307,17 @@ def _measured(family, shape, metric, fixed_level):
     )
   if not np.isfinite(metric).all():
     raise ValueError("Expected a finite metric")
+  if not banded:
+    gap = np.abs(metric - metric.transpose(0, 2, 1)).max()
+    if gap > 1e-8 * np.abs(metric).max():
+      raise ValueError("Expected a symmetric metric per slice")
+    try:
+      np.linalg.cholesky(metric)
+    except np.linalg.LinAlgError:
+      raise ValueError(
+        "The metric of a slice is not positive definite, as where no quote "
+        "informs a parameter: add a small multiple of the identity"
+      ) from None
   if not isinstance(fixed_level, (bool, np.bool_)):
     raise TypeError("fixed_level must be a bool")
   if fixed_level and banded:
@@ -340,9 +359,10 @@ def repair(family, rows, metric=None, fixed_level=False):
   metric measures the moves in (log level, shape) coordinates: one positive
   definite matrix per slice, an array (slices, 1 + size, 1 + size). The
   Hessian of the fit's objective is the natural choice, as a repair then
-  costs the fit the least; None is center_metric, the change in f weighted
-  towards the center. A metric that couples the slices is given by its
-  banded Cholesky factor (scipy.linalg.cholesky_banded, lower).
+  costs the fit the least; where the fit ties the expiries, without this tie,
+  which would hold each slice in its place. None is center_metric, the change
+  in f weighted towards the center. A metric that couples the slices is given
+  by its banded Cholesky factor (scipy.linalg.cholesky_banded, lower).
 
   fixed_level=True holds the level of every slice, for a model whose level
   is data. It needs a metric per slice. Raises Rejected if a projection

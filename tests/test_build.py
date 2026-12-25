@@ -3,6 +3,7 @@ surface, on slices that neither fit of the library made."""
 
 import numpy as np
 import pytest
+from scipy.integrate import trapezoid
 
 from experiments.demo import synthetic
 from smileforge import (
@@ -115,6 +116,34 @@ def test_the_repair_of_a_spline_of_total_variance():
   np.testing.assert_allclose(atm, vol, rtol=0.03)
 
 
+def test_a_repair_does_not_depend_on_the_level():
+  # The same slices written with levels 64 times as large: f is 4096 times as
+  # small, on knots 64 times as close. All the conditions are broken: density,
+  # calendar order, and slopes in the wings.
+  knots = np.array([-4.0, -2, -1, 0, 1, 2, 4])
+  small, large = Clamped(knots), Clamped(knots / 64)
+  z = np.linspace(-4, 4, 200)
+  f = 0.4 + 0.02 * z**2 - 0.1 * z
+  B = small.at(z)[0]
+  b = np.linalg.lstsq(B, np.array([f, f - 0.1, 0.9 * f]).T, rcond=None)[0].T
+  b[0, 4] += 0.4
+  b[1, -1] -= 0.4
+  b[2] += 0.5
+  b[2, 0] = b[2, 1]  # above the slices before it, but flat on the left
+  a = np.array([0.1, 0.105, 0.11])[:, None]
+  M = np.eye(1 + small.size)
+  M[1:, 1:] = B.T @ B / len(z) + 1e-3 * np.eye(small.size)
+  N = M.copy()
+  N[1:, 1:] *= 4096**2
+  M, N = (np.repeat(x[None], 3, axis=0) for x in (M, N))
+  x, steps = repair(small, np.c_[a, b], M, fixed_level=True)
+  y, same = repair(large, np.c_[64 * a, b / 4096], N, fixed_level=True)
+  assert steps == same > 1
+  assert certify(small, x)
+  assert certify(large, y)
+  np.testing.assert_allclose(4096 * y[:, 1:], x[:, 1:], rtol=1e-9)
+
+
 def test_slices_that_run_off():
   # The event's quotes on knots far beyond them. With next to no penalty, the
   # weights reach 117, and the repair still brings them back. With less, they
@@ -221,12 +250,16 @@ def test_only_a_rejection_leads_to_a_repair(monkeypatch):
 def test_default_metric_weights_the_center():
   times, rows, family, _ = penalized(NEAR, 0.01)
   M = center_metric(family)
-  # The squared norm of a change in f, weighted towards the center.
-  z = np.linspace(-3, 3, 81)
+  # The integral of the squared change in f, weighted towards the center.
+  z = np.linspace(-3, 3, 60_001)
   weight = np.exp(-0.5 * (z / 1.5) ** 2) + 1e-3
   b = np.random.default_rng(0).normal(size=family.size)
-  norm = weight @ (family.at(z)[0] @ b) ** 2
-  assert b @ M[1:, 1:] @ b == pytest.approx(norm)
+  norm = trapezoid(weight * (family.at(z)[0] @ b) ** 2, z)
+  assert b @ M[1:, 1:] @ b == pytest.approx(norm, rel=1e-3)
+  # No parameter is free, even with knots much closer than those of the wings.
+  fine = Clamped((-32, *np.arange(-1, 1.01, 0.125), 32))
+  scale = np.linalg.eigvalsh(center_metric(fine)[1:, 1:])
+  assert scale[0] > 1e-6 * scale[-1]
   each = np.repeat(M[None], len(times), axis=0)
   a = build_surface(times, rows, family)
   assert a == build_surface(times, rows, family, metric=each)
@@ -266,11 +299,14 @@ def test_repair_takes_and_returns_levels():
     metric[0, 0, 0] = bad
     with pytest.raises(ValueError, match="Expected a finite metric"):
       repair(family, rows, metric=metric)
-  # A metric that is not positive definite: the projection has no solution.
-  singular = np.zeros((len(rows), 1 + family.size, 1 + family.size))
-  with pytest.raises(Rejected) as e:
-    repair(family, rows, metric=singular)
-  assert e.value.check == "repair"
+  # A direction that costs nothing, and half of a symmetric matrix.
+  metric[0, 0, 0] = 0
+  with pytest.raises(ValueError, match="not positive definite") as e:
+    repair(family, rows, metric=metric)
+  assert not isinstance(e.value, Rejected)
+  metric[0, 0, :] = 1
+  with pytest.raises(ValueError, match="symmetric"):
+    repair(family, rows, metric=metric)
 
 
 def test_build_surface_reproduces_lscw():
