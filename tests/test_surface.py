@@ -225,13 +225,13 @@ def test_strikes_where_newton_cycles(monkeypatch):
 @pytest.mark.parametrize(
   ("rows", "t", "points"),
   [
-    (WIGGLES, 1.12, (-1.38658, -1.38634)),
+    (WIGGLES, 1.1332, (-1.38658, -1.38634)),
     (
       [
         [0.09, 0.03, 0.58, 0.19, -0.22, 0.09, -0.65, 0.33, -0.06],
         [0.16, -0.16, 0.2, 0.42, 0.1, 0.01, 0.25, 0.24, 0.14],
       ],
-      1.22,
+      1.264,
       (2.01246, 2.01306),
     ),
   ],
@@ -243,6 +243,30 @@ def test_steps_that_only_nibble_at_the_bracket(monkeypatch, rows, t, points):
   _, k, v = average_on_rays(s, 1, t, np.linspace(*points, 9))
   monkeypatch.setattr("smileforge.surface._STEPS", 15)
   np.testing.assert_allclose(np.sqrt(t) * s.iv(t, k), v, rtol=1e-14)
+
+
+def test_one_ulp_from_an_expiry():
+  # The average is the slice of this expiry, up to rounding. Before the last
+  # one, its weight is 1, and a step to the end of the bracket would divide
+  # by zero there.
+  s = Surface((0.3, 1), WIGGLES, KNOTS)
+  after, before = np.nextafter(0.3, 1), np.nextafter(1, 0)
+  assert s.weight(before, 1) == 1
+  k = np.linspace(-3, 3, 121)
+  for t, T in ((after, 0.3), (before, 1)):
+    np.testing.assert_allclose(s.iv(t, k), s.iv(T, k), rtol=1e-14)
+
+
+def test_slices_far_apart_on_a_ray():
+  # Right after the first expiry, these rays meet the second slice where V is
+  # about 1e9 times V on the first one. The steps are in this ratio, whose
+  # rounding error alone is above 1e-7.
+  rows = [[1e-4, 0, 0, 0, 0], [1, 0.5, 0.5, 0.5, 0.5]]
+  s = Surface((1, 2), rows, (-3, -1, 0, 1, 3))
+  t, k = 1 + 1e-9, np.arange(20, 101)
+  v, u = np.sqrt(t) * s.iv(t, k), s.weight(t, 1)
+  one, two = (jet(s, i, k / v)[0] for i in (0, 1))
+  np.testing.assert_allclose(v, (1 - u) * one + u * two, rtol=1e-14)
 
 
 def test_too_few_steps_are_an_error_not_a_wrong_value(monkeypatch):
@@ -261,6 +285,15 @@ def test_flat_smiles_stay_flat(family):
     # From 0.01 to 0.09 while the time grows by 4: a power, or linear before.
     w = 0.01 * (4 * t) ** (np.log(9) / np.log(4) if t > 0.25 else 1)
     np.testing.assert_allclose(s.iv(t, k), np.sqrt(w / t), rtol=1e-14)
+
+
+def test_a_slice_twice():
+  # With one ATM variance at both expiries, the weight is the limit of those
+  # for a small rise: linear in log time. The average is the slice itself.
+  s = Surface((1, 8), WIGGLES[:1] * 2, KNOTS)
+  k = np.linspace(-1, 1, 21)
+  assert s.weight(2, 1) == pytest.approx(1 / 3, rel=1e-15)
+  np.testing.assert_allclose(np.sqrt(2) * s.iv(2, k), s.iv(1, k), rtol=1e-14)
 
 
 @pytest.mark.parametrize("family", FAMILIES)
@@ -326,6 +359,14 @@ def test_before_the_first_expiry_the_shape_is_kept(fixture_surface):
     np.testing.assert_allclose(
       s.iv(t, k), s.iv(T, k * np.sqrt(T / t)), rtol=1e-14
     )
+
+
+def test_a_variance_that_underflows_is_an_error():
+  # Not a volatility of zero, nor its price.
+  s = Surface((1,), WIGGLES[:1], KNOTS)
+  for f in (s.iv, s.otm, s.call):
+    with pytest.raises(FloatingPointError, match="represent"):
+      f(5e-324, 0)
 
 
 def test_shapes_of_k_are_kept():
@@ -534,6 +575,24 @@ def test_wings_that_start_too_late():
     e = refused(family, [[0.1, *flat(family)], [0.2, *one.round(3)]])
     assert (e.slice, e.k) == (1, side * 6.4)
     assert f"on the {name} wing of slice 1" in str(e)
+
+
+def test_the_first_of_two_stops_counts():
+  # The bound stops on both call wings. On the first one it does so where
+  # the rays still meet the second slice in a cell: that is too early, though
+  # the second slice meets the bound until both are on their wings.
+  rows = [[3.9, 0.2, 0.3, 0.1, 0.2], [4.4, 0.1, 0.1, 0.1, 0.2]]
+  e = refused(Natural((-3, -1, 0, 1, 3)), rows)
+  assert (e.slice, e.k) == (0, 11.7)
+  assert "on the call wing" in str(e)
+
+
+def test_an_undecided_bound_is_refused():
+  # A bump takes w - k w'/2 above 24, by 9e-7 and between two points of the
+  # finest subdivision: neither a proof nor a witness.
+  row = [4.5795, 1, 1, 1, 1.2, 1, 1]
+  e = refused(Clamped((-2, -1, 1, 2)), [row, row])
+  assert "on interval 2: unresolved" in str(e)
 
 
 @pytest.mark.parametrize("side", [-1, 1])
