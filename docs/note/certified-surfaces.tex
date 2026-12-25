@@ -61,12 +61,12 @@
   Slices\thanks{Working note. Code:
   \href{https://github.com/tvatter/smileforge}{github.com/tvatter/smileforge}.}}
 \author{Thibault Vatter}
-\date{December 24, 2026}
+\date{December 25, 2026}
 
 \begin{document}
 \maketitle
 
-% The last sentence: *_stage_accuracy.csv of sf-rays, model smileforge,
+% The last sentence: *_stage_accuracy.csv of sf-power, model smileforge,
 % column expiry of the stages repair (blend) and final (rays), and columns
 % certified and fits of the stage final.
 \begin{abstract}
@@ -157,7 +157,7 @@ expiries, and the Hessian of its objective is the metric of the repair. The
 \emph{LSCW surface} consists of the slices at the quoted expiries, repaired if
 need be, and of their averages along rays, certified together.
 
-% Numbers: results/report/ of the run tree sf-rays (see Numerical Evidence):
+% Numbers: results/report/ of the run tree sf-power (see Numerical Evidence):
 % {btc,spx}-test_stage_accuracy.csv, columns expiry (rows fit and final) and
 % certified (row fit), of smileforge and CVI+ops; *_audit.csv, column flagged,
 % rows smileforge and CVI+ops; cvi_diagnosis.csv, row flagged, columns
@@ -172,7 +172,7 @@ surfaces of each, the certificate accepts 5 of LSCW and none of CVI. With the
 operations, every surface is certified and an external audit flags none,
 against every SPX surface of both as fitted; the averages along rays bring
 both fits closer to held-out expiries than a plain blend, on BTC from 4.26 and
-4.23 half-spreads outside the bid-ask spread to 0.76 and 0.79. Total variance
+4.23 half-spreads outside the bid-ask spread to 0.54 and 0.57. Total variance
 linear in time gives 0.91 and 0.93 there, and it is not free of arbitrage in
 general. LSCW keeps a lead on held-out strikes and wings. Its fit
 is 6.9 times faster than that of CVI on a BTC chain and 3.4 times on an SPX
@@ -984,32 +984,32 @@ coupling included, and moves the level and the shape of each slice. The
 % precision shown marks every tied figure.
 Synthetic & LSCW as fitted & 226 & 60 & 105 & 347 & 71.3 & 39.2 \\
 & LSCW, linear in time & 146 & \textbf{55} & \textbf{97} & 216 & 88.3 & -- \\
-& LSCW with the operations & \textbf{142} & \textbf{55} & \textbf{97}
-  & \textbf{210} & \textbf{89.1} & \textbf{100.0} \\
+& LSCW with the operations & \textbf{133} & \textbf{55} & \textbf{97}
+  & \textbf{194} & \textbf{88.6} & \textbf{100.0} \\
 & CVI as fitted & 234 & 87 & 125 & 351 & 68.0 & 75.8 \\
 & CVI, linear in time & 164 & 87 & 125 & 232 & 81.5 & -- \\
-& CVI with the operations & 162 & 87 & 125 & 227 & 82.5
+& CVI with the operations & 153 & 87 & 125 & 212 & 81.9
   & \textbf{100.0} \\
 \addlinespace
 BTC & LSCW as fitted & 1.807 & 0.110 & 0.279 & 4.261 & 57.2 & 73.2 \\
 & LSCW, linear in time & 0.449 & \textbf{0.108} & \textbf{0.266} & 0.911 & 70.1
   & -- \\
-& LSCW with the operations & \textbf{0.388} & \textbf{0.108}
-  & \textbf{0.266} & \textbf{0.759} & \textbf{72.6} & \textbf{100.0} \\
+& LSCW with the operations & \textbf{0.299} & \textbf{0.108}
+  & \textbf{0.266} & \textbf{0.539} & \textbf{74.4} & \textbf{100.0} \\
 & CVI as fitted & 1.829 & 0.160 & 0.370 & 4.231 & 56.1 & 44.8 \\
 & CVI, linear in time & 0.491 & 0.159 & 0.370 & 0.926 & 68.5 & -- \\
-& CVI with the operations & 0.435 & 0.159 & 0.370 & 0.786 & 70.7
+& CVI with the operations & 0.348 & 0.159 & 0.370 & 0.571 & 72.3
   & \textbf{100.0} \\
 \addlinespace
 SPX & LSCW as fitted & 0.209 & \textbf{0.0008} & 0.312 & 0.396 & 85.1
   & 0.3 \\
 & LSCW, linear in time & \textbf{0.187} & 0.0009 & \textbf{0.288}
   & \textbf{0.353} & \textbf{86.5} & -- \\
-& LSCW with the operations & 0.189 & 0.0009
-  & \textbf{0.288} & 0.356 & \textbf{86.5} & \textbf{100.0} \\
+& LSCW with the operations & 0.188 & 0.0009
+  & \textbf{0.288} & 0.354 & 86.4 & \textbf{100.0} \\
 & CVI as fitted & 0.237 & 0.0015 & 0.558 & 0.398 & 83.2 & 0.0 \\
 & CVI, linear in time & 0.217 & 0.0015 & 0.547 & 0.354 & 84.5 & -- \\
-& CVI with the operations & 0.218 & 0.0015 & 0.547 & 0.357 & 84.4
+& CVI with the operations & 0.217 & 0.0015 & 0.547 & 0.355 & 84.4
   & \textbf{100.0} \\
 \bottomrule
 \end{tabular}
@@ -1064,9 +1064,9 @@ Bold: the faster of the two, ties included.}
 \end{table}
 
 % Every number of this section comes from the report results/report/ of the
-% run tree sf-rays (~/rx-results/sf-rays, commit 21216a5), whose CVI-fine and
-% diagnoses of the fits are those of sf-first (96434ed): the averages along
-% rays do not move them. Rows:
+% run tree sf-power (~/rx-results/sf-power, commit af1526d). Its CVI-fine and
+% diagnoses of the fits are those of sf-first (96434ed) and its times those of
+% sf-rays (21216a5): the surface between the expiries does not move them. Rows:
 % smileforge is LSCW with the operations, and its stage fit LSCW as fitted;
 % CVI is CVI as fitted; CVI+ops is CVI with the operations, and its stage fit
 % the same fit as CVI; CVI-fine is the finer design of the Audit paragraph.
@@ -1122,7 +1122,8 @@ the knot range, with weights $e^{-z^2/4.5}+10^{-3}$ ($10^{-5}$, relative to
 the Hessian by their traces).
 A baseline, \emph{linear in time}, joins the certified slices of either fit
 by total variance linear in time at fixed $K/F$, without a certificate between
-the expiries.
+the expiries. It differs from the averages along rays in the level, too, whose
+ATM total variance is a power of time.
 The settings of LSCW and the knots and metric of CVI were chosen on
 \emph{development data}, market data from January to June 2025, which the
 results below do not use; the synthetic markets also served for the grid and
@@ -1193,19 +1194,23 @@ distance, pooled over markets in \cref{tab:results}, per market when paired.
 % on SPX. Run tree sf-final, *_accuracy.csv, row CVI: 0.237 on SPX and 1.829
 % on BTC. Choices since then: checks/metric and checks/dev-checks of sf-cvi.
 % The repair of rejected slices only: sf-first against sf-cvi,
-% checks/compare.txt. The inserted slices: sf-first, *_stage_accuracy.csv,
+% checks/compare.txt. The inserted slices, then the averages along rays with
+% the ATM variance linear in time: sf-first and sf-rays, *_stage_accuracy.csv,
 % column expiry, stage final.
 The test sets had been scored before: BTC with earlier versions of LSCW;
 SPX with a variant of it not kept; both with earlier programs for CVI, the
 first, with knots on $z\in[-6,6]$, far behind on SPX, the last with nearly the
-present scores; and both with a blend of calls between more slices, inserted
-between the expiries, in place of the averages along rays: 0.856 (LSCW) and
-0.872 (CVI) at held-out BTC expiries, 0.354 and 0.357 at SPX ones.
+present scores; and both with two other surfaces between the expiries. A blend
+of calls between more slices, inserted between the expiries, gave 0.856 (LSCW)
+and 0.872 (CVI) at held-out BTC expiries, and 0.354 and 0.357 at SPX ones.
+Averages along rays with an ATM total variance linear in time gave 0.759 and
+0.786, and 0.356 and 0.357.
 The changes since, to the training quotes and central variances of CVI, now
 those of LSCW, to the metric of its repair and to the surface between the
-expiries, were settled on principle or on development data; so was repairing
-only rejected slices, which moves no entry of \cref{tab:results}. The baseline
-was scored last, and set nothing.
+expiries, were settled on principle or on other data; so was repairing only
+rejected slices, which moves no entry of \cref{tab:results}. The present level,
+a power of time, was chosen on SPX chains from June 2023 to June 2025. The
+baseline set nothing.
 
 % *_stage_accuracy.csv, stage fit of smileforge and CVI+ops, columns expiry
 % and certified / fits.
@@ -1225,10 +1230,11 @@ fails.
 % smileforge and CVI+ops, column expiry; sf-linear, checks/audit.txt, has the
 % audit of the baseline.
 The averages along rays, not the repair, cut the error of the plain blend at
-held-out expiries for both fits: by a factor of about 5.5 on BTC, by 35 to
-39\% on synthetic markets and by 10\% on SPX. The error of total variance
-linear in time is 18 to 20\% larger on BTC, 2 to 3\% larger on synthetic
-markets and 1\% smaller on SPX. The averages add the guarantee: linear in
+held-out expiries for both fits: by a factor of 7 to 8 on BTC, by 40 to 44\% on
+synthetic markets and by 11\% on SPX. The error of total variance linear in
+time is 62 to 69\% larger on BTC, 10 to 11\% larger on synthetic markets and
+the same on SPX, within 0.3\%. On BTC, about 60\% of this gain comes from the
+level and the rest from the rays. The averages add the guarantee: linear in
 time, the audit below flags one of the 370 CVI surfaces and none of the LSCW
 ones, and a certificate would need its own proof in every gap.
 
@@ -1239,8 +1245,8 @@ fitted: the lead comes from the family and its fit.
 % (SPX) and expiry.
 On SPX, CVI minus LSCW is negligible on strike blocks, $+0.0005$
 half-spreads, but $+0.26$ $[0.20,0.32]$ on wings. At held-out expiries, it
-is $+0.027$ $[0.015,0.040]$ on BTC, $+0.0014$ $[0.0007,0.0023]$ on SPX and
-$+40$ $[25,54]$ basis points per market on synthetic data.
+is $+0.032$ $[0.021,0.044]$ on BTC, $+0.0013$ $[0.0006,0.0022]$ on SPX and
+$+40$ $[25,55]$ basis points per market on synthetic data.
 
 % timing.csv, columns fit and total, row CVI+ops over row smileforge.
 \paragraph{Speed} Fit against fit, LSCW is 7.7, 6.9 and 3.4 times faster than
