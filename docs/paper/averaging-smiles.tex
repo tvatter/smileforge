@@ -1,25 +1,6 @@
 % Averaging volatility smiles without arbitrage.
 % Build with `make paper` (latexmk, pdfLaTeX). The PDF is not tracked.
-% The scripts in checks/ prove the identities in exact arithmetic.
-%
-% To read before submission; none of us has read these, so the text neither
-% cites them nor claims priority:
-%   Lucic, Arbitrage-free volatility in delta space: Abel ODEs and surface
-%     interpolation (slides of the MathFinance talk of September 11, 2026).
-%   Reiner, Calendar spreads, characteristic functions, and variance
-%     interpolation (2000); The characteristic curve approach to
-%     arbitrage-free time interpolation of volatility (2004).
-%   Sun, the companion to arXiv:2609.14212 on projective coordinates of option
-%     prices, announced there and not on arXiv on December 24, 2026.
-% Cited, but known to us only through texts that we also cite:
-%   Andreasen and Huge (Risk, 2011), through Homescu (2011, Section 6.4) and
-%     Le Floc'h (2026); Conze and Henry-Labordere (2021), through Acciaio et
-%     al. (2025) and Qin et al. (2024).
-% Cited from its abstract and from two texts that describe it, still to be
-% read: Guyon and El Amrani (SSRN 4174538, 2022; Risk, August 2023).
-% Cited from its abstract only: French and Roll (1986).
-% Not cited, and known to us only through texts that we cite: Le Floc'h (SSRN
-% 2175001, 2012); Clark's book on currency options (2011).
+% `make paper-checks` runs the scripts in checks/, which test every result.
 \documentclass[11pt,a4paper]{article}
 
 \input{preamble}
@@ -1230,7 +1211,7 @@ $T_0<T_1$. At a time $t$ in between, the total volatility at the money is
 \end{equation}
 So it is a power of time between the two expiries. This level has no parameter,
 increases with time, and is exact if the volatility at the money does not depend on
-the expiry. \citet[footnote~4]{ulrich2020option} recommend a volatility that is linear in
+the expiry. Unlike a linear one, it depends on when the clock starts. \citet[footnote~4]{ulrich2020option} recommend a volatility that is linear in
 $\log t$, which is close to it. The level sets the weight of every
 average, so that all of them agree at the money. The only exception is the
 \emph{usual rule}, the average of $V^2$ at equal strike with the \emph{linear
@@ -1762,7 +1743,9 @@ of arbitrage with any such clock.
 
 The sparse chains of the indexes and of the coins come from hiding expiries of
 dense ones, and the three indexes move together. A longer history of the index is
-still to be tested.
+still to be tested. Our stocks pay no dividends: with cash dividends strikes do not
+scale with the forward, and an order of the smiles at equal $k$ no longer excludes
+calendar arbitrage.
 
 \FloatBarrier
 
