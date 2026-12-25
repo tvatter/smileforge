@@ -82,7 +82,7 @@ rays keep the guarantee between two expiries. The last three apply to
 its 1,638 fits to S\&P 500 chains, none certifies as fitted and all do once
 repaired. They apply as well to P-splines fitted to each expiry alone, and to
 the slices that we propose, \emph{Level, Skew, Curvature, Wing} (LSCW), which
-are intuitive, three to eight times faster to fit than CVI, and nearly as
+are intuitive, three to nine times faster to fit than CVI, and nearly as
 accurate as CVI at its best.
 \end{abstract}
 
@@ -165,7 +165,7 @@ almost no accuracy at held-out quotes. P-splines, which know nothing of
 arbitrage, even gain: their error in the wings of SPX falls from 1.12 to 0.62
 half-spreads. LSCW is within 0.07 half-spreads of CVI with optimized settings on
 market data, and its fit is 3 times faster on SPX, where a certified surface
-takes 98\,ms.
+takes 97\,ms.
 
 \Cref{sec:slice,sec:surface} give the conditions, \cref{sec:repair} the steps
 and \cref{sec:lscw} LSCW.
@@ -567,8 +567,8 @@ to our development data (\cref{sec:evidence}). Beyond, a steep wing can break it
 before the other slice reaches its own wing: this alone rejects one fit of
 \cref{sec:evidence}. Without the bound, two slices with ATM total volatilities
 of $4.95$ and $8$ can satisfy all other conditions and have an average with a
-negative density, and no constant above $24$ would do
-\citep{vatter2026averaging}.
+negative density, as an exact test in our code shows.
+\citet{vatter2026averaging} proves that no constant above $24$ would do.
 
 \begin{proposition}\label{prop:surface}
 A spline surface has $w>0$ and is free of static arbitrage up to $T_N$,
@@ -852,27 +852,30 @@ across an event; the calendar constraint applies there all the same. The last
 term penalizes the roughness of each shape, with $\varsigma=3$. It matters where
 no neighbor informs the shape.
 
-We minimize \cref{eq:objective} by at most six damped Gauss--Newton iterations,
-with the reweighting $\min(1,3/\lvert r_q\rvert)$ of iteratively reweighted
-least squares. The normal equations are block tridiagonal, with blocks of size
-$n+1$ coupled only through the shapes, and are solved by a banded Cholesky
-factorization in time linear in $N$.
+We minimize \cref{eq:objective} by damped Gauss--Newton iterations, with the
+reweighting $\min(1,3/\lvert r_q\rvert)$ of iteratively reweighted least
+squares, until one changes no parameter by $10^{-4}$: typically four to seven.
+The normal equations are block tridiagonal, with blocks of size $n+1$ coupled
+only through the shapes, and are solved by a banded Cholesky factorization in
+time linear in $N$.
 
 % The factor: work/me/couple.py of the handoff, every fifth of the 121 SPX
-% development days, median time of the repair: 45 ms with the coupling, 763
-% without it (term_sd = inf).
+% development days, median time of the repair: 45 to 68 ms with the coupling,
+% 763 to 1,077 without it (term_sd = inf), in three measurements on the hub.
 The coupling also helps the repair: slices of one shape at increasing levels are
 free of static arbitrage if the last one is free of butterfly arbitrage
 (\cref{lem:shared}), and it holds consecutive shapes close. On 25 days of SPX
-development data, the median repair takes 17 times longer without it. The metric
-$M$ of the repair is the last Gauss--Newton Hessian of \cref{eq:objective},
-coupling included.
+development data, the median repair takes more than ten times longer without it.
+The metric $M$ of the repair is the last Gauss--Newton Hessian of
+\cref{eq:objective}, coupling included.
 
 \section{Numerical Evidence} \label{sec:evidence}
 
 % Every number of this section comes from results/report/ of the run tree
-% sf-update (~/rx-results/sf-update, commit 5cd21c6), and the comments name the
-% file.
+% sf-lscw-conv (~/rx-results/sf-lscw-conv), and the comments name the file. It
+% holds P-splines and CVI as run at 5cd21c6 (sf-update), and LSCW as run at
+% 5c3a9bb, where its fit iterates until it converges. All times are of the same
+% machine.
 % The fits are called P-splines, CVI, CVI-optimized and LSCW there. The stages
 % of *_stage_accuracy.csv are fit (as fitted), repair, linear (certified slices
 % joined by total variance linear in time) and final (after the steps).
@@ -927,19 +930,19 @@ column within a data set, unless all four are equal.}
 P-splines & 3.1 & 0.4 & 2.9 & 4.1 & 11 \\
 CVI & 19 & 6.0 & 3.8 & 6.0 & 26 \\
 CVI, optimized & 17 & 4.1 & 4.1 & \textbf{3.7} & 22 \\
-LSCW & \textbf{2.4} & 2.6 & \textbf{2.6} & 4.0 & \textbf{9.9} \\
+LSCW & \textbf{2.0} & 2.5 & \textbf{2.6} & 4.0 & \textbf{9.0} \\
 \addlinespace
 \multicolumn{6}{@{}l}{\emph{BTC}} \\
 P-splines & 2.8 & 0.4 & 4.2 & 3.7 & 11 \\
 CVI & 17 & 1.9 & \textbf{2.6} & 4.7 & 25 \\
 CVI, optimized & 16 & 3.8 & 2.9 & \textbf{1.5} & 20 \\
-LSCW & \textbf{2.7} & 3.5 & 3.4 & 3.7 & \textbf{7.3} \\
+LSCW & \textbf{2.0} & 3.4 & 3.3 & 3.7 & \textbf{6.4} \\
 \addlinespace
 \multicolumn{6}{@{}l}{\emph{SPX}} \\
 P-splines & \textbf{17} & 0.5 & 1116 & 24 & 1164 \\
 CVI & 102 & 0.8 & 36 & 29 & 172 \\
 CVI, optimized & 89 & 0.7 & \textbf{20} & \textbf{23} & 137 \\
-LSCW & 30 & 0.5 & 39 & 24 & \textbf{98} \\
+LSCW & 30 & 0.5 & 39 & 24 & \textbf{97} \\
 \bottomrule
 \end{tabular}
 \caption{Median time of each step in milliseconds, over the fits that take it.
@@ -1183,9 +1186,9 @@ more than the parametrization: they take the error of CVI in the wings of SPX
 from 0.55 to 0.22.
 
 % timing.csv, column fit, CVI-optimized over LSCW, on the three data sets.
-What LSCW adds is speed, and parameters that can be read. Its fit is 7, 6 and 3
+What LSCW adds is speed, and parameters that can be read. Its fit is 8, 8 and 3
 times faster than that of the optimized CVI on synthetic, BTC and SPX data, and
-the certified surface comes 2.2, 2.8 and 1.4 times faster.
+the certified surface comes 2.4, 3.2 and 1.4 times faster.
 % stability.csv, column all: LSCW, CVI and CVI-optimized.
 It is as stable: when every mid price is drawn again inside its spread, LSCW and
 both fits of CVI move by 0.19 half-spreads at the quotes on BTC, and by 0.08 to
@@ -1209,10 +1212,10 @@ volatility.} The picture is much the same. The repair lowers the errors of the
 P-splines, and raises no error of any fit by more than 0.005 half-spreads. In
 the wings, LSCW is within 0.05 half-spreads of the optimized CVI: 0.22 against
 0.18 on SPX, 0.18 against 0.14 on BTC. On four SPX days, a violation of CVI is
-worth up to four times its trading cost. After the steps, all but 3 of the
+worth up to four times its trading cost. After the steps, all but 4 of the
 42,774 fits certify: one of P-splines on BTC, which breaks the bound
-\cref{cond:near} alone, and one of P-splines and one of LSCW on SPX, on which
-the repair spends minutes before it gives up.
+\cref{cond:near} alone, and on SPX, one of P-splines and two of LSCW, both on the
+same day. There the repair gives up after half a minute to five minutes.
 
 \section{Conclusion} \label{sec:conclusion}
 

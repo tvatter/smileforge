@@ -119,7 +119,7 @@ The parameters `[level, skew, curv, put1, call1, ...]` are read off the smile: t
 - `term_sd=0.35`: ties consecutive expiries, with this standard deviation of a parameter's change per square root of a year; `inf` across an event.
 - `roughness_sd=3`: scale of a penalty on $\int f''^2$, which continues the trend of the quotes into the wings.
 - `huber=3`: beyond this many quote errors, a residual counts linearly.
-- `max_steps=6`: Gauss–Newton steps.
+- `max_steps=30`: at most so many Gauss–Newton steps. The fit usually ends after 4 to 7.
 
 ### CVI
 

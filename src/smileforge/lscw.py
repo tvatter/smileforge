@@ -183,7 +183,7 @@ def fit_lscw(
   grid=None,
   previous=None,
   prior_sd=None,
-  max_steps=6,
+  max_steps=30,
   huber=3.0,
   term_sd=0.35,
   start=None,
@@ -217,7 +217,9 @@ def fit_lscw(
   and an entry of +inf allows an event discontinuity in that gap.
 
   A residual beyond huber errors counts linearly instead of quadratically.
-  max_steps bounds the Gauss-Newton steps.
+  The Gauss-Newton steps end with one that changes no parameter by 1e-4 or
+  more. max_steps bounds their number: a result with that many `steps` may
+  not have converged.
 
   The returned surface is always certified. A poor fit to quotes is possible.
 
@@ -294,7 +296,7 @@ def fit_lscw(
         1, np.maximum(abs(step[:, 0]) / 0.20, abs(step[:, 1:]).max(1) / 1.0)
       )
       x -= step / damp[:, None]
-      if abs(step).max() < 2e-7:
+      if abs(step).max() < 1e-4:
         break
     fitted = _decode(x)
     _lap(trace, "fit_ms", t0)
