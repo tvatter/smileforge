@@ -187,7 +187,8 @@ that is nonnegative everywhere; \citet{buehler2026sanos} fit mixtures of
 Black--Scholes calls that are free of arbitrage at every strike and time.
 
 In implied variance, the conditions are nonlinear. They are analytic for SSVI
-\citep{gatheral2014arbitrage} and for raw SVI slices \citep{martini2022no}. WSVI
+\citep{gatheral2014arbitrage}, for its extension with a correlation per expiry
+\citep{mingone2022arbitrage} and for raw SVI slices \citep{martini2022no}. WSVI
 \citep{clevenger2026wsvi} factors total variance into a level and a
 dimensionless shape, as a spline slice does. For flexible shapes, earlier work
 that we know of \citep[see][Table~8]{wiese2026gromm} penalizes the conditions
@@ -251,8 +252,10 @@ examples; \cref{sec:lscw} adds LSCW.
 \paragraph{P-splines} This textbook smoother \citep{eilers1996flexible} is
 applied to each expiry alone. Its basis functions are the $n+3$ cubic B-splines
 of the knots, with each end knot repeated four times, and $\varphi_0=0$; a
-least-squares fit penalizes the differences of consecutive weights. The level is
-data, such as the ATM total standard deviation interpolated from the quotes.
+least-squares fit penalizes the squares of $f''$ at the knots, which are second
+differences of the weights, scaled for uneven knots \citep{li2022general}. The
+level is data, such as the ATM total standard deviation interpolated from the
+quotes.
 Once the knots are set, the fit knows nothing of arbitrage or of the other
 expiries.
 
@@ -930,7 +933,7 @@ volatility against the truth, in basis points. BTC (184 days) and SPX (126
 days): mean distance outside the spread in half-spreads, per snapshot, averaged
 over snapshots. Certified: share of all fits, those to all quotes included,
 whose surface the certificate accepts. Bold: the best of each column within a
-data set, ties included.}
+data set, unless all four are equal.}
 \label{tab:results}
 \end{table*}
 
@@ -966,8 +969,9 @@ LSCW & ?? & ?? & ?? & ?? & ?? \\
 (--: none). Repair and the second certificate: rejected fits only. The
 certificate stops at the first test that fails. One core of an AMD Ryzen
 Threadripper 2990WX (Python 3.12, NumPy 2.3.5, SciPy 1.17.0), on all test days
-and three synthetic markets, three fits of each. Medians need not add up. Bold:
-the fastest, ties included.}
+and all synthetic markets, three fits of each. Medians need not add up. Bold:
+the fastest, unless all four are equal; none for the first certificate, which is
+fast when it rejects.}
 \label{tab:time}
 \end{table}
 
@@ -1014,9 +1018,10 @@ fitted to a part of the quotes of an option chain, the \emph{training quotes},
 and scored on the others, the \emph{held-out quotes}.
 % settings.csv: the penalty; smoothing and term_sd of CVI-optimized.
 \begin{itemize}
-  \item \emph{P-splines} \citep{eilers1996flexible}: weighted least squares on
-    total variance, for each expiry with five quotes or more, alone. The knots
-    are those of LSCW, and the penalty, of weight ??, is on second differences.
+  \item \emph{P-splines} \citep{eilers1996flexible,li2022general}: weighted
+    least squares on total variance, for each expiry with five quotes or more,
+    alone. The knots are those of LSCW, as evenly spaced ones do worse, and the
+    weight of the penalty is ??.
   \item \emph{CVI}, as in its paper \citep{deschatres2026convex}: one quadratic
     program over all expiries, solved by the interior-point code Clarabel
     \citep{goulart2026clarabel} in two passes, the second adding the butterfly
@@ -1066,14 +1071,12 @@ earlier, on the same data and, for LSCW, on the synthetic markets.%
 % the coupling, and with a squared loss; CVI with the coupling, and with the
 % knots of LSCW too).
 \footnote{The test sets had been scored before: with earlier versions of both
-fits, among them LSCW with a tighter prior on its shape; with two other surfaces
-between the expiries, a blend of calls between inserted slices and averages
-along rays with an ATM total variance linear in time, both further from held-out
-BTC expiries and as close to SPX ones; with SSVI, far from the BTC and SPX
-quotes; with our conditions inside the program of CVI, no more accurate than its
-repair; and with four variants of LSCW and CVI, with or without the coupling, on
-all BTC days and 14 SPX days. The weight between expiries was chosen on SPX
-chains from June 2023 to June 2025.}
+fits; with two other surfaces between the expiries, as close to held-out SPX
+expiries and further from BTC ones; with SSVI, far from the quotes of both; with
+our conditions inside the program of CVI, no more accurate than its repair; and,
+on all BTC days and 14 SPX days, with the coupling given to CVI or taken from
+LSCW. The weight between expiries was chosen on SPX chains from June 2023 to
+June 2025.}
 
 Each fit is scored \emph{as fitted} and \emph{after the steps} of
 \cref{sec:repair}. As averages along rays need slices without arbitrage, the
@@ -1085,7 +1088,8 @@ paper of CVI leaves this step to future work.
 % cvi.py, _Program.metric, and CENTER = 1e-5, chosen in checks/metric;
 % _repair.py, center_metric.
 The repair holds the levels where they are data. For CVI, its metric has squares
-in place of the absolute values of the total variation.
+in place of the absolute values of the total variation, and leaves out the
+products between expiries of the coupling.
 
 \paragraph{Data} There are three data sets, each made of \emph{snapshots},
 the option chain of one underlying at one time; the BTC and SPX sets are
@@ -1132,12 +1136,15 @@ A price $\hat P$ predicted for a held-out quote with bid $B$ and ask $A$
 is scored by its \emph{distance outside the spread},
 $\max(B-\hat P,0,\hat P-A)$ in half-spreads $(A-B)/2$, floored at half a
 tick; on synthetic markets, the error of the implied volatility replaces it.
-% *_stage_accuracy.csv, unpriced over quotes; report.BOOT.
-The fewer than 0.1\% of quotes not priced are left out of the mean, and a
-surface that is still rejected after its repair is counted but not scored.
-Differences between two fits are means per snapshot over the quotes that both
-price, with 95\% percentile intervals from 2,000 bootstrap resamples of whole
-ISO weeks.
+% *_left_out.csv, row all, left_out_pct; *_stage_accuracy.csv, unpriced over
+% quotes, stage fit; report.BOOT.
+All fits are scored on the same quotes: where one of them has no price after the
+steps, because its surface is rejected or starts later, the expiry is left out
+for all, ?? to ??\% of the quotes. The scores as fitted also leave out the
+quotes where a fitted variance is not positive, ??\% for the P-splines on
+synthetic markets and none for the others. Differences between two fits are
+means per snapshot, with 95\% percentile intervals from 2,000 bootstrap
+resamples of whole ISO weeks.
 
 % *_stage_accuracy.csv, stages fit and final, columns certified and fits, the
 % four fits on the three data sets: 4 x (780 + 2,392 + 1,638) = 19,240 fits.
@@ -1195,8 +1202,8 @@ before it, however the slices are joined in time.
 % last one is not computed, end with "The local volatility need not be smooth."
 As fitted, it fails between the quotes on nearly all SPX surfaces of every fit,
 at ?? to ??\% of the strikes; after the steps, nowhere. The local volatility is
-still not smooth: on SPX, it is above four times the implied one at ?? to ??\%
-of these strikes.
+still not smooth: halfway between two SPX expiries, it is above four times the
+implied one at ?? to ??\% of the strikes.
 
 % spx-test_paired.csv, LSCW against CVI-optimized, stratum split, level wing;
 % *_stage_accuracy.csv, stage final. Before the run, on 10 SPX days: 0.190
