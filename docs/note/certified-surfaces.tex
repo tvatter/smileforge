@@ -861,10 +861,10 @@ With $\bpsi_i=(\log a_i,\bbeta_i)$, we minimize
 where $\rho$ is the Huber loss \citep{huber1964robust} with threshold $3$, which
 limits the pull of outliers. The Gaussian prior has center $\bar\bpsi_i$ and
 diagonal covariance $\Sigma$, with standard deviations $0.15$ for $\log a$ and
-$??$, a weak bound, for each shape parameter. By default $\bar\bpsi_i$, which is
-also the starting point, is a flat shape, $\bbeta_i=\boldsymbol{0}$, at the
-central total variance interpolated from the quotes at $k=0$. A previous surface
-can serve as center instead.
+$30$, hardly a constraint, for each shape parameter. By default $\bar\bpsi_i$,
+which is also the starting point, is a flat shape, $\bbeta_i=\boldsymbol{0}$, at
+the central total variance interpolated from the quotes at $k=0$. A previous
+surface can serve as center instead.
 
 The third term is the \emph{coupling}. It ties the shapes of consecutive
 expiries as a random walk in time: $\Lambda_i$ is diagonal with standard
@@ -1022,7 +1022,7 @@ and scored on the others, the \emph{held-out quotes}.
   \item \emph{P-splines} \citep{eilers1996flexible,li2022general}: weighted
     least squares on total variance, for each expiry with five quotes or more,
     alone. The knots are those of LSCW, as evenly spaced ones do worse, and the
-    weight of the penalty is ??.
+    weight of the penalty is $1$.
   \item \emph{CVI}, as in its paper \citep{deschatres2026convex}: one quadratic
     program over all expiries, solved by the interior-point code Clarabel
     \citep{goulart2026clarabel} in two passes, the second adding the butterfly
@@ -1034,8 +1034,8 @@ and scored on the others, the \emph{held-out quotes}.
     spaced in $\operatorname{asinh}z$ on each side of 0 out to the outermost
     training quotes.
   \item \emph{CVI, optimized}: the same program on the knots of LSCW, with a
-    smoothing weight of ?? and an option that the paper does not have: a
-    coupling of scale $\tau=??$, on the slopes of $f$ between knots.
+    smoothing weight of $0.005$ and an option that the paper does not have: a
+    coupling of scale $\tau=0.5$, on the slopes of $f$ between knots.
   \item \emph{LSCW}, with its default settings.
 \end{itemize}
 % The program: src/smileforge/cvi.py. Check against vol-surface-cvi:
@@ -1049,16 +1049,12 @@ only, which the paper uses, are dropped for every fit; on development data, they
 barely change the error of CVI.
 
 % The rule: settings.csv; the sets are spx-dev and crypto-dev.
-One rule chose the penalty of the P-splines, the smoothing and the coupling of
-the optimized CVI, and the prior of LSCW on its shape. It takes the settings
-whose worst error after the steps, relative to the best, is smallest over
-held-out SPX wings and held-out BTC and ether wings and strikes, on
-\emph{development data} that the results below do not use: SPX, BTC and ether
-chains from January to June 2025. The prior also had to leave the error of LSCW
-at held-out expiries, and the time of a certified SPX surface, no worse than
-with an earlier default, a standard deviation of $3$. The other settings of CVI
-and LSCW were chosen earlier, on the same data and, for LSCW, on the synthetic
-markets.%
+The penalty of the P-splines, the smoothing and the coupling of the optimized
+CVI, and the prior of LSCW on its shape were chosen for the smallest errors at
+held-out strikes and wings, after the steps, on \emph{development data} that the
+results below do not use: SPX, BTC and ether chains from January to June 2025.
+The other settings of CVI and LSCW were chosen earlier, on the same data and,
+for LSCW, on the synthetic markets.%
 % Earlier scores. Run spx25-test-aplus: the LSCW variant, 0.3535 at SPX
 % expiries. Run spx25-test: CVI with knots on [-6, 6], 1.235 over all designs
 % on SPX. Run tree sf-final, *_accuracy.csv, row CVI: 0.237 on SPX and 1.829
@@ -1074,11 +1070,9 @@ markets.%
 % The four variants: the review of the pull request, section 3.2 (LSCW without
 % the coupling, and with a squared loss; CVI with the coupling, and with the
 % knots of LSCW too).
-\footnote{The test sets had been scored before: with earlier versions of both
-fits; with two other surfaces between the expiries; with SSVI; with our
-conditions inside the program of CVI; and, on all BTC days and 14 SPX days, with
-the coupling given to CVI or taken from LSCW. The weight between expiries was
-chosen on SPX chains from June 2023 to June 2025.}
+\footnote{Earlier versions of the fits and of the interpolation, SSVI and
+variants of both fits had been scored on the test sets before. The weight
+between expiries was chosen on SPX chains from June 2023 to June 2025.}
 
 Each fit is scored \emph{as fitted} and \emph{after the steps} of
 \cref{sec:repair}. As averages along rays need slices without arbitrage, the

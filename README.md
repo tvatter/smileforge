@@ -115,7 +115,7 @@ The parameters `[level, skew, curv, put1, call1, ...]` are read off the smile: t
 
 - `grid=coverage_grid(quotes)`: the knots, at 0, ±0.5, ±1, then doubling, out to the last quotes.
 - `previous=None`: a surface for the same expiries, to start from and center the prior on.
-- `prior_sd`: standard deviations of the prior, 0.15 on $\log a$ and 3 on the other parameters. <!-- setting -->
+- `prior_sd`: standard deviations of the prior, 0.15 on $\log a$ and 30 on the other parameters.
 - `term_sd=0.35`: ties consecutive expiries, with this standard deviation of a parameter's change per square root of a year; `inf` across an event.
 - `roughness_sd=3`: scale of a penalty on $\int f''^2$, which continues the trend of the quotes into the wings.
 - `huber=3`: beyond this many quote errors, a residual counts linearly.
@@ -132,7 +132,7 @@ The parameters `[level, skew, curv, put1, call1, ...]` are read off the smile: t
 - `strikes=20`: how many for each constraint.
 - `passes=2`: programs solved in turn, the first without the density condition.
 
-The defaults follow the paper. The evidence in our note also uses the knots of LSCW, less smoothing <!-- setting --> and tied expiries, <!-- setting --> with which CVI and LSCW are equally accurate:
+The defaults follow the paper. The evidence in our note also uses the knots of LSCW, less smoothing and tied expiries, with which CVI and LSCW are equally accurate:
 
 ```python
 import numpy as np
@@ -140,7 +140,7 @@ from smileforge import coverage_grid, fit_cvi
 
 T, k, mid_iv, _ = np.transpose(quotes)
 grid = coverage_grid(np.c_[T, k, mid_iv])  # takes no NaN: no bid, no ask
-r = fit_cvi(quotes, knots=grid, smoothing=0.005, term_sd=0.35)
+r = fit_cvi(quotes, knots=grid, smoothing=0.005, term_sd=0.5)
 ```
 
 ## Evaluating the surface
