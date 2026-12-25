@@ -1,12 +1,13 @@
 # Protocol: which rule between two expiries?
 
-There are three rounds. The first two were fixed on 24 December 2026, the third on 25 December.
+There are four rounds. The first two were fixed on 24 December 2026, the others on 25 December.
 
 1. **The first round** goes down to "Results of the first round". Its main claim failed on new SPX data. Its text, apart from those results, is the one pushed before that data was requested (commits 6069247 and 468daf1).
 2. **The second round** starts at "Second round". It changes one thing, the at-the-money level between two expiries, and tests it on other new data. Every claim passed: see "Results of the second round".
 3. **The third round** starts at "Third round". It is about the two coins only, and gives them a clock that slows down at weekends. That clock did not help, but the rule passed again: see "Results of the third round".
+4. **The fourth round** starts at "Fourth round". It tests the second round's rule on two other indexes, the Nasdaq-100 and the Russell 2000.
 
-Each time, this file and the code that makes every table were pushed before the new quotes were requested or exported. Whatever departs from the protocol goes into its last section, with the reason.
+Each time, this file and the code that makes every table were pushed before the new quotes were requested or exported. GitHub's log of pushes gives the times, here in UTC, all on 24 December 2026: 20:51:58 and 20:57:33 for the first round, 22:32:16 for the second and 23:30:39 for the third. The commits named below stay available under the tags `paper-evidence-*`. Whatever departs from the protocol goes into the section "Deviations", with the reason.
 
 ## Question
 
@@ -439,6 +440,61 @@ Secondary results:
 - **CVI as the fit** gives nearly the same numbers and the same outcome of (3b) to (3d). It refuses 3 chains of BTC and 18 of ETH, in which a quote has a bid below its intrinsic value and an ask of the whole forward.
 - **The condition.** The largest V² − kVV′ is 4.8, against the bound of 24.
 
+## Fourth round
+
+Fixed on 25 December 2026, before any of its quotes was requested, except those of the access test below. Only the markets are new. The rule under test, its level, the fit, the clock, the designs and the errors are those of the second round, and the rule to beat is still the usual one.
+
+### Data
+
+| Name | Snapshots | Status |
+| --- | --- | --- |
+| `ndx` | options on the Nasdaq-100 index, end of day, 2 June 2023 to 18 December 2026 | new. No quote of them was ever stored or scored here |
+| `rut` | options on the Russell 2000 index, the same days | the same |
+
+Both are European and settle in cash: the contracts with the roots NDX and RUT at the open, those with the roots NDXP and RUTW at the close. They come from the same source as the SPX chains (`python -m experiments.collect.theta_spx --index NDX`). An access test requested the four roots on 1 June 2023, and that day is left out. We tried the whole evaluation on it, and looked at counts only, at no error of a rule. From 9 February 2026 on, RUT options trade until 17:00 instead of 16:15, so their last quotes are later.
+
+What is left out follows the rules of the first round. The early closes from 2025 on are 3 July, 28 November and 24 December 2025 and 27 November 2026. One rule is new: all strikes of these options are multiples of 5 points, so records at any other strike are left out, and we count them. On one SPX day, 9 July 2024, the source has thousands of records at strikes that no contract has, and the library refuses most fits of that day. The SPX data keep these records, because they were scored with them.
+
+**These markets are not independent of SPX.** Both indexes move with it, and the level of the rule was chosen on SPX days from June 2023 to June 2025. So every claim has to hold twice: on all days, and on the days from 1 July 2025 on, on which nothing was chosen for any index.
+
+**The level of the index** only decides which option is read at a strike, the put or the call, and which strikes near the money give the forward. For SPX it is the close. Here the options themselves give it, because at the strike where a call and a put cost the same, the strike equals the forward. We take the first expiry that is at least two days away and has ten strikes with two-sided quotes of both. The level is the median of K + C − P over the five of them at which the two mid prices are closest.
+
+We compared this level with the close on the SPX days already used. On 883 days it is 3 basis points higher on average, with a standard deviation of 16. On 12 days spread over January to June 2025 we also compared the errors. The mean errors of rays and of fixed strike change by less than 3%, both in the same direction, and on every day and chain the better of the two stays the better one.
+
+### Claims
+
+All use LSCW, with days paired and weeks resampled as before. Each line is tested on each index alone.
+
+| | Claim | Where | It passes if |
+| --- | --- | --- | --- |
+| 4a | On sparse chains, the rule under test beats the usual one beyond two weeks | `thin-0.4` and `thin-0.8`, one test each | its mean error is at least 10% lower and the interval of the difference is below zero |
+| 4b | That is not the level alone: rays also beat fixed strike at the same level | the same two, once with the new level for both and once with the hidden expiry's own | the same |
+| 4c | On the full chain, nothing is lost | `one-out`, all maturities | its mean error is at most 0.005 half-spreads above that of the usual rule |
+| 4d | The theorem applies to real smiles | every gap of every fit | its conditions hold, and no average along rays has a negative density or a calendar violation |
+| 4e | The local volatility of a sparse chain is closer to that of the full chain | `thin-0.4` and `thin-0.8`, beyond two weeks, one test each | its mean error is at least 10% lower than with the usual rule and the interval of the difference is below zero |
+
+As before, every line stands alone, we report every line, passed or not, and the rule does not change afterwards.
+
+**The error in (4e).** It is taken at every hidden expiry j beyond two weeks that has another expiry of the full chain on each side, at most as far as the two kept neighbors: t₊ is the closest one that is at least 15% later on the clock, t₋ the closest one that is at least 13% earlier.
+
+- The local variance at the log-strike k is (∂w/∂t)/g. Here w is the total variance, g is Durrleman's function of the smile at t_j, and ∂w/∂t is (w(t₊) − w(t₋))/(t₊ − t₋) at equal k. Derivatives in k are central differences of 0.05 V_j(0).
+- The reference takes the full chain's own fitted smiles at the three times. A rule takes what it gives there between the two kept neighbors. So the differences in time and strike are the same for all.
+- The strikes are k = z V_j(0) with z = −2, −1, 0, 1, 2 and V_j(0) of the full chain. A negative local variance counts as zero.
+- The error is the mean over the five strikes of the distance between the two local volatilities, in volatility points. The error of a day is the mean over its hidden expiries.
+
+This definition was tried on 27 days of `spx-2026`. The rule under test was closer to the reference than the usual one on 26 of them with `thin-0.4` and on 27 with `thin-0.8`.
+
+### Secondary results
+
+These carry no pass rule:
+
+- all claims with CVI as the fit;
+- errors by maturity, the first two weeks included, and year by year;
+- `monthlies`;
+- the other rules, with four more that the reviews of the paper asked for (see "Deviations"), and for each rule the number of gaps in which it gives a negative density at some weight;
+- the errors in volatility points, and the share of the hidden quotes whose spread contains the model price;
+- the prediction of the second round on the skew.
+
 ## What the choice of rule is worth in money
 
 For every day of `spx-2023-24`, on the full chain and on `thin-0.4`, at every hidden date and for each rule, with both levels of the second round:
@@ -538,6 +594,17 @@ On `thin-0.4`:
 2. **The skew's error.** Added to the secondary results of the second round at 23:42 on 24 December 2026, while the SPX chains of 2026 were being downloaded and before any of them was read. It explains the prediction and changes no claim.
 3. **One more table.** Added to the report on 25 December 2026, after the results of the second round: the error of every rule beyond two weeks, all with the new level, and the usual rule next to them. The paper uses it, and it changes no claim. The report was then made again on another machine, and every number agreed to ten digits.
 4. **Two days of the money part.** Its first run, started at 00:46 on 25 December 2026 at commit 7d59970, stopped after 273 days at the full chain of 9 July 2024, whose fit the library refuses. No result had been seen: the prices are written at the end, and the log only counts them. The program now leaves out what the main evaluation leaves out: this fit, and 31 December 2024, on which two expiries fall at one trading time. It then ran again from the first day.
+
+5. **What the review of the paper asked for.** Decided on 25 December 2026, when the results of the first three rounds and of the money part were known. So nothing here is a claim, and nothing here changes the rule or its level. On the data scored so far, the tables also give:
+   - four more rules: averages of normal volatility along rays, one implicit time step between the two expiries (Andreasen and Huge), a local volatility that is constant in time between them, and the Bass model;
+   - for every rule, the number of gaps in which it has a negative density at some weight, and the largest V² − kVV′ up to the last ray on which one of the two smiles is not straight. The 4.8 of the third round only looked between the end knots;
+   - the errors in volatility points, and the share of the hidden quotes whose spread contains the model price;
+   - the errors of rays and of fixed strike without any fit, with straight lines through the mid quotes of the two neighbors;
+   - both clocks for the two coins;
+   - the local volatility of the sparse chains against that of the full chain, as defined in the fourth round;
+   - SPX from July to December 2025 (`spx-test`). It was left out so far because it had served before: the library's own benchmark had scored its fits there and, on the full chain in calendar time, averages along rays with both levels. It had no part in the choice of the rule or of the level.
+
+   The old and the new numbers will come from one run of everything at one commit. The claims must come out as reported here.
 
 ## Reproducibility
 
