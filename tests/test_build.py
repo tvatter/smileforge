@@ -93,6 +93,28 @@ def test_wings_that_run_off_are_brought_back():
   assert np.mean(abs(model - iv) <= 2 * err) > 0.95
 
 
+def test_the_repair_of_a_spline_of_total_variance():
+  # With level 1, f is the total variance itself, 1e-4 at one day. Only the
+  # last two slices cross, at 20% and 19% volatility: the repair must see to
+  # them and leave the others where they are.
+  times = np.array([1, 2, 7, 30, 90, 91]) / 365
+  vol = np.array([0.2, 0.2, 0.2, 0.2, 0.2, 0.19])
+  family = Clamped((-0.6, -0.3, -0.15, -0.05, 0, 0.05, 0.15, 0.3, 0.6))
+  k = np.linspace(-0.6, 0.6, 200)
+  rows = []
+  for w in times * vol**2:
+    x = k / np.sqrt(w)
+    f = w * (1 - 0.12 * x + 0.04 * x**2 / (1 + 0.2 * abs(x)))
+    rows.append([1, *np.linalg.lstsq(family.at(k)[0], f, rcond=None)[0]])
+  with pytest.raises(Rejected, match="pair 4, 5"):
+    certify(family, rows)
+  r = build_surface(times, rows, family)
+  assert r.repairs < 5
+  atm = [r.surface.iv(T, 0.0) for T in times]
+  np.testing.assert_allclose(atm[:4], vol[:4], rtol=6e-3)
+  np.testing.assert_allclose(atm, vol, rtol=0.03)
+
+
 def test_slices_that_run_off():
   # The event's quotes on knots far beyond them. With next to no penalty, the
   # weights reach 117, and the repair still brings them back. With less, they

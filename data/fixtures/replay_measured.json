@@ -39,7 +39,7 @@
       "inputs": 732,
       "trials": 20,
       "rejected": 0,
-      "truth_rmse_bp": 13.425328732018091,
+      "truth_rmse_bp": 13.42532903395186,
       "mean_repairs": 1.4,
       "mean_coverage": 0.7209699453551912
     },

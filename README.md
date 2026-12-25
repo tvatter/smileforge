@@ -75,7 +75,7 @@ Slices qualify if they are cubic splines of total or implied variance in $z=k/a$
 Knots that are multiples of 1/64 make the exact tests much faster. Two options of `build_surface` describe the fit:
 
 - `fixed_level=True`: $a$ is data, not a parameter, and the repair holds it.
-- `metric`: what a move of each slice costs. Best is the Hessian of the fit in $\log a$ and the rest of the row: the repair then moves least where the quotes say most.
+- `metric`: what a move of each slice costs. Pass the Hessian of the fit in $\log a$ and the rest of the row: the repair then moves least where the quotes say most. Without it, it keeps the center of each smile, and errors at the quotes can grow.
 
 P-splines, for example, fit each expiry on its own, with a penalty on the second derivative of $f$ at the knots:
 
@@ -103,7 +103,7 @@ r = build_surface(times, rows, family, metric, fixed_level=True)
 
 As fitted, these smiles fall to zero beyond the last call. The repair levels them off and hardly moves them at the quotes.
 
-**Not every slice can be saved.** The repair takes 30 steps at most, which can last minutes on a surface of 50 expiries, and a wing that runs off too far stays rejected. A repaired slice also says little where there are no quotes. Keep the knots near them, as `coverage_grid` does, penalize what they do not determine, and leave expiries with few quotes to the interpolation. On 100 synthetic markets, the fit above is always saved, and all but once with two more knots at ±8 and a hundredth of the penalty.
+**Not every slice can be saved.** The repair takes 30 steps at most, which can last minutes on a surface of 50 expiries, and a wing that runs off too far stays rejected. A repaired slice also says little where there are no quotes. And if one expiry is far off, because of a wrong forward for example, the repair moves its neighbors to meet it: compare the errors at the quotes before and after. Keep the knots near them, as `coverage_grid` does, penalize what they do not determine, and leave expiries with few quotes to the interpolation. On 100 synthetic markets, the fit above is always saved, and all but once with two more knots at ±8 and a hundredth of the penalty.
 
 ## The two fits
 

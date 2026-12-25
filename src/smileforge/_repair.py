@@ -25,7 +25,8 @@ from .family import family_of
 # (the fits reject if the certificate then fails).
 STEPS = 30
 # Margin of the float constraints: a row is violated when its gap is below
-# PAD, and a projection aims at a gap of 4 PAD.
+# PAD, and a projection aims at a gap of 4 PAD. Gaps are in units of f, or of
+# its square: a level that is not the ATM one, such as 1, makes f tiny.
 PAD = 2e-7
 # Violated conditions contradict each other if meeting them all takes a step
 # more than REACH times as long as meeting the farthest one.
@@ -95,6 +96,9 @@ def _cuts(family, x, pad, history):
   a, b = np.exp(x[:, 0]), x[:, 1:]
   rows, rhs = [], []
   use = {}
+  # The size of f on each slice, 1 for a level near the ATM one.
+  at_knots = c + b @ family.at(np.asarray(family.knots, float))[0].T
+  unit = np.clip(np.median(at_knots, axis=1), 1e-12, 1)
 
   def active(key, bad):
     use[key] = bad
@@ -104,9 +108,10 @@ def _cuts(family, x, pad, history):
       history[key] = bad.copy()
     return np.where(history[key])
 
-  def add(i, grad, gap, both=False):
+  def add(i, grad, gap, unit, both=False):
     if not len(i):
       return
+    grad, gap = grad / unit[i, None], gap / unit[i]
     A = np.zeros((len(i), n * dim))
     width = dim * (1 + int(both))
     A[np.arange(len(i))[:, None], dim * i[:, None] + np.arange(width)] = grad
@@ -115,26 +120,26 @@ def _cuts(family, x, pad, history):
 
   # Positive f on every cell, positive outward slopes and a*m < 2.
   pos = c + np.einsum("jti,ni->njt", C, b)
-  i, r, t = active("pos", pos < pad)
+  i, r, t = active("pos", pos < pad * unit[:, None, None])
   if i.size:
-    add(i, np.c_[np.zeros(i.size), C[r, t]], pos[i, r, t])
+    add(i, np.c_[np.zeros(i.size), C[r, t]], pos[i, r, t], unit)
   m = b @ M.T
   s = m * a[:, None]
-  i, j = active("m", m < pad)
+  i, j = active("m", m < pad * unit[:, None])
   if i.size:
-    add(i, np.c_[np.zeros(i.size), M[j]], m[i, j])
+    add(i, np.c_[np.zeros(i.size), M[j]], m[i, j], unit)
   i, j = active("lee", 2 - s < pad)
   if i.size:
-    add(i, np.c_[-s[i, j], -a[i, None] * M[j]], 2 - s[i, j])
+    add(i, np.c_[-s[i, j], -a[i, None] * M[j]], 2 - s[i, j], np.ones(n))
   # Sufficient tail condition Q'(0)/m >= 0. The exact test is less restrictive.
   # Outward signed coordinates of the end knots.
   v, ab = c + b @ V.T, knots[[0, -1]] * [-1, 1]
   tail = v - 0.5 * ab * m - (4 + 2 * a[:, None] ** 2 * v) * m**2 / 16
-  i, j = active("tail", tail < pad)
+  i, j = active("tail", tail < pad * unit[:, None])
   if i.size:
     dt = (1 - s * s / 8)[i, j, None] * V[j]
     dt -= (0.5 * ab + (4 + 2 * a[:, None] ** 2 * v) * m / 8)[i, j, None] * M[j]
-    add(i, np.c_[-(s * s * v)[i, j] / 4, dt], tail[i, j])
+    add(i, np.c_[-(s * s * v)[i, j] / 4, dt], tail[i, j], unit)
   if curved.any():
     # Q_0/16 >= 0: Q/16 at the end knot from the wing side, where f'' = 0.
     # On the cell side it is Q_0/16 + f^2 f''/2, so it needs a row of its
@@ -142,12 +147,12 @@ def _cuts(family, x, pad, history):
     # has w > 0: with w |w| for w^2, the row leads there from w < 0 too.
     w = v - 0.5 * ab * m
     edge = w * abs(w) - (4 + a[:, None] ** 2 * v) * v * m * m / 16
-    i, j = active("edge", curved & (edge < pad))
+    i, j = active("edge", curved & (edge < pad * unit[:, None] ** 2))
     if i.size:
       dv = 2 * abs(w) - (4 + 2 * a[:, None] ** 2 * v) * m * m / 16
       dm = -ab * abs(w) - (4 + a[:, None] ** 2 * v) * v * m / 8
       grad = dv[i, j, None] * V[j] + dm[i, j, None] * M[j]
-      add(i, np.c_[-((s * v)[i, j] ** 2) / 8, grad], edge[i, j])
+      add(i, np.c_[-((s * v)[i, j] ** 2) / 8, grad], edge[i, j], unit**2)
 
   # Derivatives of Q/16 in normalized coordinates.
   f, d, dd = [np.einsum("jti,ni->njt", p, b) for p in (H, J, K)]
@@ -156,7 +161,7 @@ def _cuts(family, x, pad, history):
   u = 2 * f - z * d
   q = 0.25 * u * u - (4 * f + aa * f * f) * d * d / 16 + 0.5 * f * f * dd
   cert = q @ T.T
-  i, r, t = active("q", cert < pad)
+  i, r, t = active("q", cert < pad * unit[:, None, None] ** 2)
   if i.size:
     qf = u - (4 + 2 * aa * f) * d * d / 16 + f * dd
     qd = -0.5 * z * u - (4 * f + aa * f * f) * d / 8
@@ -166,19 +171,20 @@ def _cuts(family, x, pad, history):
       np.einsum("ij,ij,ijk->ik", T[t], w[i, r], b0[r])
       for w, b0 in ((qf, H), (qd, J), (qdd, K))
     )
-    add(i, np.c_[np.sum(T[t] * qa[i, r], axis=1), grad], cert[i, r, t])
+    add(i, np.c_[np.sum(T[t] * qa[i, r], axis=1), grad], cert[i, r, t], unit**2)
 
   if n > 1:
     # Outward asymptotic slopes must increase with maturity.
-    ds = np.diff(s, axis=0)
+    ds, size = np.diff(s, axis=0), a[1:] * unit[1:]
     i, j = active(
-      "slope", np.broadcast_to(np.any(ds < pad * a[1:, None], axis=0), ds.shape)
+      "slope",
+      np.broadcast_to(np.any(ds < pad * size[:, None], axis=0), ds.shape),
     )
     if i.size:
       G = np.c_[
         -s[i, j], -a[i, None] * M[j], s[i + 1, j], a[i + 1, None] * M[j]
       ]
-      add(i, G / a[i + 1, None], ds[i, j] / a[i + 1], True)
+      add(i, G, ds[i, j], size, True)
     # Merged breakpoints at fixed k, plus one midpoint subdivision.
     # A knot at zero is at k = 0 on every slice: keep it once.
     scaled = a[:, None] * knots
@@ -203,8 +209,8 @@ def _cuts(family, x, pad, history):
     v, d, dd = (r[j] - l[j] for j in range(3))
     # Value endpoints appear once. All four Bernstein ordinates are covered.
     vals = np.c_[v, v[:, :-1] + width * d[:, :-1], v[:, 1:] - width * d[:, 1:]]
-    norm = a[1:] ** 2
-    i, j = active("cal", vals < pad * norm[:, None])
+    size = a[1:] ** 2 * unit[1:]
+    i, j = active("cal", vals < pad * size[:, None])
     if i.size:
       # Include the movement of breakpoints when either log a changes.
       dk = np.empty((*k.shape, 2))
@@ -229,7 +235,7 @@ def _cuts(family, x, pad, history):
       move = (d[i, m0] + delta * dd[i, m0])[:, None] * dk[i, m0]
       move += d[i, m0, None] * (dk[i, m1] - dk[i, m0]) / 3
       G[:, [0, dim]] += move
-      add(i, G / norm[i, None], vals[i, j] / norm[i], True)
+      add(i, G, vals[i, j], size, True)
   if not rows or not any(m.any() for m in use.values()):
     return None
   return np.vstack(rows), np.concatenate(rhs)
