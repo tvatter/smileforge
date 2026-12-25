@@ -172,9 +172,9 @@ class _Program:
 
   def _misfit(self, e, z, quotes):
     """The quotes with both sides as least squares: the rows X on the weights
-    of their expiry, the targets, and the first row of each expiry and the
-    end. Those with one side go to excess: E w - excess <= bound, on the
-    weights w of their expiry, both scaled so that the cost is excess^2."""
+    of their expiry, the targets, and the bounds of each expiry's rows. Those
+    with one side go to excess: E w - excess <= bound, on the weights w of
+    their expiry, both scaled so that the cost is excess^2."""
     B = self.family.at(z)[0]
     mid, bid, ask = quotes
     two = np.isfinite(ask - bid)
