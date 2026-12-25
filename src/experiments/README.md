@@ -3,7 +3,7 @@
 This package supports the research around `smileforge` and is never imported by it.
 
 - `collect/`: collectors that freeze option snapshots in one schema (`collect/common.py`). They never fit, filter or fill quotes.
-- `benchmark/`: the comparison of the note `docs/note/certified-surfaces.tex`, a 2x2: two fits of spline slices, LSCW (`smileforge.fit_lscw`) and CVI, each as fitted and followed by the three operations (repair, insert, certify). The models are `smileforge` (LSCW with the operations; its per-stage scores give LSCW as fitted, and the baseline without inserted slices, total variance linear in time), `CVI` (the slices of `smileforge.fit_cvi` before its repair) and `CVI+ops` (its published surface). `CVI-fine` (`--models cvi-fine`, not in the default set) is CVI with 50 constrained strikes and five passes, to check whether a finer discretization and more passes remove its violations. All models get the same frozen observations. CVI is written from its paper; the docstring of `fit_cvi` lists the choices that the paper leaves open.
+- `benchmark/`: the evidence of the note `docs/note/certified-surfaces.tex`: what the steps repair, certify and interpolate do for four fits of spline slices. The fits (`benchmark/models.py`) are `P-splines`, `CVI` with the settings of its paper, `CVI-optimized` and `LSCW`. All get the same frozen observations and take the same steps after their own fit.
 - `demo.py`: small synthetic markets. `replay.py`: the regression benchmark on `data/fixtures` (its non-timing outputs must match `replay_measured.json`). `note_figure.py`, `note_basis.py`: the note's figures.
 
 The `smileforge` package itself depends on NumPy and SciPy, and on Clarabel for `fit_cvi`. All commands below run from the repository root in the project environment (`uv run`, or with it activated).
@@ -25,7 +25,7 @@ Everything is read from and written to `$SMILEFORGE_DATA`, which defaults to the
 - `snapshots/{spx,ndx,rut,btc,eth}/*.parquet`, and a folder for each single stock: frozen snapshots, one file each, never overwritten;
 - `manifest.csv`: each snapshot with its SHA-256 (tracked in git);
 - `announcements.csv`: the quarterly results of the round on single stocks, with the source of each date and how it was checked (tracked in git);
-- `results/<run>/`: raw per-snapshot outputs of the benchmark, `results/timing.json`, and `results/report/` for the tables.
+- `results/DATASET-SPEC/`: the tables of a run, three files per snapshot; `results/timing/`, `results/stability/`: one table per data set; `results/report/`: the tables of the note. The commands on the rules between expiries, below, name their own.
 
 `snapshots/` and `results/` are not tracked. The harness reads snapshots and never fetches data itself.
 
@@ -48,18 +48,48 @@ PYTHONPATH=src $OME/.venv/bin/python -m experiments.collect.ome_export --asset B
 
 ## Commands
 
-Thread pools are capped at one thread. The note's evidence comes from these runs; `report` pools the runs of a data set (directories `results/DATASET` and `results/DATASET-*`).
+Thread pools are capped at one thread. A run resumes where it stopped, and refuses snapshots that are not those of `data/manifest.csv`. Add `--limit 3` to try a command on three snapshots.
 
 ```sh
 bench() { uv run python -m experiments.benchmark "$@"; }
-bench run synthetic                   # smileforge, CVI and CVI+ops -> results/synthetic-default
-bench run btc-test                    # BTC, July to December 2025 (crypto-test adds ETH)
+# 1. The settings of the fits, on January to June 2025 -> results/report/settings.csv
+bench run spx-dev --models tuning
+bench run crypto-dev --models tuning
+bench settings
+# 2. The four fits
+bench run synthetic
+bench run synthetic --models squared  # LSCW with a squared loss
+bench run btc-test                    # BTC, July to December 2025
 bench run spx-test                    # SPX, ISO weeks 27 to 53 of 2025
-taskset -c 2 uv run python -m experiments.benchmark timing   # single-core times, results/timing.json
-bench report                          # tables in results/report: synthetic, btc-test, spx-test
+bench run btc-2022-24                 # new days, at held-out strikes and wings only
+bench run spx-2026
+# 3. Single-core times, on an idle machine, and the moves of the surfaces when the quotes move
+taskset -c 2 uv run python -m experiments.benchmark timing synthetic btc-test spx-test
+bench stability synthetic btc-test spx-test
+bench report                          # results/report: note_tables.tex, RESULTS.md, CSV files
+# 4. The certified surfaces of January to June 2025, all quotes used: the largest
+# w - k w'/2 between the end knots (bound), and the cells left to the exact test
+uv run python - <<'EOF'
+from experiments.benchmark.__main__ import ROOT, load, snapshots
+from experiments.benchmark.run import run_many
+import pandas as pd
+
+out = ROOT / "results" / "dev-full"
+days = snapshots("spx-dev") + snapshots("crypto-dev")
+print("failed:", [x for x in run_many(load, days, out, designs=("full",)) if x[1]])
+a = pd.concat(map(pd.read_parquet, out.glob("*.audits.parquet")))
+a = a[a.stage == "final"].groupby("model")
+print(a.agg({"bound": "max", "cells": "sum", "exact_cells": "sum"}))
+EOF
 ```
 
-The settings of both fits (smileforge's grid spacing and prior, CVI's knot placement) were chosen on development data, January to June 2025, which the test sets do not use.
+How it scores:
+
+- `benchmark/prep.py` estimates forwards, discounts and IV errors from training rows only. `benchmark/splits.py` holds out blocks of strikes, wings and interior expiries; a call and a put at the same strike stay together.
+- `benchmark/stages.py`: each fit is scored as fitted, after the repair, and as published. Averages along rays need slices that certify, so slices as fitted are joined by a blend of their normalized calls; total variance linear in time between the repaired slices is a baseline.
+- All fits and stages are scored at the same held-out expiries, those that every fit prices. A fit that the certificate still rejects after the repair counts as refused and prices none; P-splines leave expiries with fewer than five quotes to the interpolation, so they have no price before the second expiry if the first one is that short. `DATASET_left_out.csv` has the share of the quotes that this leaves out, by design.
+- `benchmark/audit.py` looks at a surface from outside: arbitrage on a grid, its value over its trading cost, and strikes without a local volatility. `report` stops if it finds anything in a certified surface, or if a fit to all quotes is refused.
+- The settings follow a rule, `report.settings`: among the candidates `models.tuning`, the one whose errors after the steps are never far from the best on SPX wings and on BTC and ETH wings and strikes.
 
 ### Rules between expiries
 
@@ -93,9 +123,6 @@ uv run python -m experiments.benchmark.stocks report --tex docs/paper/tables
 
 Implementation notes:
 
-- `benchmark/prep.py` estimates forwards, discounts, IV error scales and anchors from training rows only.
-- `benchmark/prep.py` also holds the trading clock of the SPX snapshots (`trading_time`), with the exchange's holidays.
-- `benchmark/splits.py` holds out contiguous strike blocks, whole wings and interior expiries (round robin over five folds). Calls and puts at the same strike stay grouped. `between` hides the expiries that score the rules between expiries.
+- `benchmark/prep.py` also holds the trading clock of the indexes (`trading_time`), with the exchange's holidays, and that of the coins (`weekend_time`). `between` in `benchmark/splits.py` hides the expiries.
+- `rules_run.lscw` is `fit_lscw` with the prior that the protocol fixed; the library's default is weaker now.
 - `benchmark/rules.py` defines these rules on its own, without the library's interpolation, and checks the conditions and the densities of the averages. `rules_run.py` runs them, `rules_money.py` prices products and local volatilities, `rules_report.py` writes the tables and evaluates the claims, and `rules_tex.py` turns tables into rows for the paper.
-- `benchmark/audit.py` is the common finite-grid check in normalized calls.
-- `benchmark/models.py` contains the thin adapters.

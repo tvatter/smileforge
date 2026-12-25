@@ -1,26 +1,35 @@
 """Small local projections in a Gauss-Newton metric. These suggest candidates.
 The exact acceptance decision lives in exact.py, independent of this solver.
 
+A step of the repair is the shortest move, in that metric, that meets the
+violated conditions of the certificate, linearized where the slices stand: a
+least-distance problem, solved by nonnegative least squares (Lawson and
+Hanson, 1974, chapter 23).
+
 `repair` is the public one, on rows [level, shape]; `_repair` is the
 projection itself, on rows [log level, shape].
 """
 
+from contextlib import suppress
 from functools import lru_cache, wraps
 from math import comb
 
 import numpy as np
-from scipy.linalg import cho_solve_banded, solve_triangular
+from scipy.linalg.lapack import dtbtrs  # ty: ignore[missing-module-member] (compiled)
 from scipy.optimize import nnls
 
 from .exact import Rejected, _exact
 from .family import family_of
 
 # Step budget of repair: projections that need more are left to the caller
-# (fit rejects, insert keeps the plain blend if the certificate fails).
-STEPS = 10
+# (the fits reject if the certificate then fails).
+STEPS = 30
 # Margin of the float constraints: a row is violated when its gap is below
 # PAD, and a projection aims at a gap of 4 PAD.
 PAD = 2e-7
+# Violated conditions contradict each other if meeting them all takes a step
+# more than REACH times as long as meeting the farthest one.
+REACH = 100
 
 
 def _per_family(f):
@@ -65,7 +74,15 @@ def _system(family):
   )
 
 
-def _cuts(family, x, pad, history=None):
+@_per_family
+def _slopes(family):
+  """The slope of each basis function between consecutive knots, a row per
+  cell. It measures a step in the shape, whatever the family's parameters."""
+  z = np.asarray(family.knots)
+  return np.diff(family.at(z)[0], axis=0) / np.diff(z)[:, None]
+
+
+def _cuts(family, x, pad, history):
   """Rows of linearized inequalities in (log a, beta), for slices of the
   spline family (or knot grid, for the natural spline).
 
@@ -81,8 +98,6 @@ def _cuts(family, x, pad, history=None):
 
   def active(key, bad):
     use[key] = bad
-    if history is None:
-      return np.where(bad)
     if key in history:
       history[key] |= bad
     else:
@@ -123,13 +138,14 @@ def _cuts(family, x, pad, history=None):
   if curved.any():
     # Q_0/16 >= 0: Q/16 at the end knot from the wing side, where f'' = 0.
     # On the cell side it is Q_0/16 + f^2 f''/2, so it needs a row of its
-    # own where the basis curves at the end knot.
+    # own where the basis curves at the end knot. A slice free of arbitrage
+    # has w > 0: with w |w| for w^2, the row leads there from w < 0 too.
     w = v - 0.5 * ab * m
-    edge = w * w - (4 + a[:, None] ** 2 * v) * v * m * m / 16
+    edge = w * abs(w) - (4 + a[:, None] ** 2 * v) * v * m * m / 16
     i, j = active("edge", curved & (edge < pad))
     if i.size:
-      dv = 2 * w - (4 + 2 * a[:, None] ** 2 * v) * m * m / 16
-      dm = -ab * w - (4 + a[:, None] ** 2 * v) * v * m / 8
+      dv = 2 * abs(w) - (4 + 2 * a[:, None] ** 2 * v) * m * m / 16
+      dm = -ab * abs(w) - (4 + a[:, None] ** 2 * v) * v * m / 8
       grad = dv[i, j, None] * V[j] + dm[i, j, None] * M[j]
       add(i, np.c_[-((s * v)[i, j] ** 2) / 8, grad], edge[i, j])
 
@@ -259,10 +275,15 @@ def _logged(rows):
   return out
 
 
-def _free(shape, metric, fixed, fixed_level):
-  """Mask of the coordinates of (slices, 1 + size) rows that may move,
-  flat, None if nothing is held; checks the arguments of a repair."""
+def _measured(family, shape, metric, fixed_level):
+  """The metric of a repair of (slices, 1 + size) rows as an array, the
+  default one if it is None, once the family and the arguments of the repair
+  are checked: a wrong one is an error, not a repair that fails."""
+  _exact(family)
   n, d = shape
+  if metric is None:
+    metric = np.repeat(center_metric(family)[None], n, axis=0)
+  metric = np.asarray(metric)
   # A banded factor has its diagonal, positive, in its first row.
   banded = metric.ndim == 2 and metric.shape[1] == n * d
   if metric.shape != (n, d, d) and not (banded and (metric[0] > 0).all()):
@@ -270,44 +291,22 @@ def _free(shape, metric, fixed, fixed_level):
       f"Expected a metric of shape {(n, d, d)}, or a lower banded Cholesky "
       f"factor with {n * d} columns, not an array of shape {metric.shape}"
     )
+  if not np.isfinite(metric).all():
+    raise ValueError("Expected a finite metric")
   if not isinstance(fixed_level, (bool, np.bool_)):
     raise TypeError("fixed_level must be a bool")
-  if fixed is None and not fixed_level:
-    return None
-  mask = np.ones((n, d), bool)
-  if fixed is not None:
-    fixed = np.asarray(fixed, bool)
-    if fixed.shape != (n,):
-      raise ValueError(
-        f"Expected one fixed flag per slice ({n}), not shape {fixed.shape}"
-      )
-    mask[fixed] = False
-  if fixed_level:
-    mask[:, 0] = False
-  if not mask.all() and metric.ndim != 3:
-    raise ValueError("Fixed slices or levels need a per-slice metric")
-  return mask.ravel()
-
-
-def _measured(family, shape, metric, fixed=None, fixed_level=False):
-  """The metric of a repair of (slices, 1 + size) rows as an array, the
-  default one if it is None, once the family and the arguments of the repair
-  are checked: a wrong one is an error, not a repair that fails."""
-  _exact(family)
-  if metric is None:
-    metric = np.repeat(center_metric(family)[None], shape[0], axis=0)
-  metric = np.asarray(metric)
-  _free(shape, metric, fixed, fixed_level)
+  if fixed_level and banded:
+    raise ValueError("Fixed levels need a per-slice metric")
   return metric
 
 
-def _proposal(family, rows, x, metric, fixed=None, fixed_level=False):
+def _proposal(family, rows, x, metric, fixed_level):
   """repair on rows, given also x, the rows with their log levels: a fit in
   log levels passes its own, as log(exp(x)) can differ from x in the last
   bit. The metric is that of _measured."""
   try:
     with np.errstate(over="raise", invalid="raise", divide="raise"):
-      y, steps = _repair(family, x, metric, fixed, fixed_level)
+      y, steps = _repair(family, x, metric, fixed_level)
       level = np.exp(y[:, 0])
   except (
     ValueError,
@@ -321,9 +320,10 @@ def _proposal(family, rows, x, metric, fixed=None, fixed_level=False):
   return y, steps
 
 
-def repair(family, rows, metric=None, fixed=None, fixed_level=False):
-  """Move slices the least until they meet the conditions of the
-  certificate, linearized and in floating point.
+def repair(family, rows, metric=None, fixed_level=False):
+  """Move slices until they meet the conditions of the certificate, in
+  floating point. Each step is the shortest that meets them linearized; the
+  sum of several steps need not be the shortest move.
 
   rows are [level, shape], one per expiry in increasing order, of the spline
   family (or of the natural spline on a knot grid). Returns (rows, steps);
@@ -338,34 +338,58 @@ def repair(family, rows, metric=None, fixed=None, fixed_level=False):
   towards the center. A metric that couples the slices is given by its
   banded Cholesky factor (scipy.linalg.cholesky_banded, lower).
 
-  fixed marks slices that must not move, one flag per slice, and
   fixed_level=True holds the level of every slice, for a model whose level
-  is data. Both need a metric per slice. Raises Rejected if a projection
+  is data. It needs a metric per slice. Raises Rejected if a projection
   cannot be solved."""
   family = family_of(family)
   rows = _checked(family, rows)
-  metric = _measured(family, rows.shape, metric, fixed, fixed_level)
-  return _proposal(family, rows, _logged(rows), metric, fixed, fixed_level)
+  metric = _measured(family, rows.shape, metric, fixed_level)
+  return _proposal(family, rows, _logged(rows), metric, fixed_level)
 
 
-def _repair(family, raw, metric, fixed=None, fixed_level=False):
-  """Project onto local tangent halfspaces. A dual NNLS solve works on the
-  selected rows. Regularize redundant rows and re-evaluate after each step.
+def _least(G, h):
+  """The shortest y with G' y >= h, by one nonnegative least squares (Lawson
+  and Hanson, 1974, chapter 23). If the conditions contradict each other, or
+  nearly (REACH), a compromise: the worst of the violated ones (h > 0) alone,
+  and each may be missed, at a price."""
+  norm = np.sqrt(np.einsum("ij,ij->j", G, G))
+  norm[norm == 0] = np.inf  # A condition that no y moves is left out.
+  G, h = G / norm, h / norm  # h is now the distance to each condition.
+  order, far = np.argsort(-h), h.max()
+  within, worst = np.sum(h >= -REACH * far), min(np.sum(h > 0), 2 * len(G))
+  for count, slack in ((within, 0), (worst, worst)):
+    rows = order[:count]
+    b = h[rows] / far
+    E = np.vstack([G[:, rows], 1e-2 * np.eye(slack, count), b])
+    e = np.zeros(len(E))
+    e[-1] = 1
+    # The nnls of SciPy 1.13 may not converge, or meet a singular matrix.
+    with suppress(RuntimeError, np.linalg.LinAlgError):
+      r = E @ nnls(E, e, maxiter=10 * count)[0] - e
+      if slack or r[-1] < -1 / REACH**2:
+        return -far * r[: len(G)] / r[-1]
+  raise RuntimeError("No step found")
+
+
+def _repair(family, raw, metric, fixed_level=False):
+  """Move to the nearest point of the violated conditions, linearized; then
+  look again, as the conditions are not linear. The rows of all steps so far
+  stay in, so that a step does not undo the ones before. A step is shortened
+  if log a would move by more than 0.2, or the slope of f between two
+  consecutive knots by more than 2. A step starts from the last point, not
+  from raw: this reaches the conditions sooner, and from further away.
 
   Rows are [log level, beta] of slices of the spline family (a knot grid
-  means the natural spline, family.Natural).
+  means the natural spline, natural.Natural). The metric is that of
+  _measured.
 
-  `fixed` optionally marks slices that must not move. Their rows come back
-  unchanged; constraints that involve them and a free slice still apply,
-  and constraints on fixed slices alone are left out. `fixed_level=True`
-  holds only the level of every slice (as for a family whose level is
-  data, not a parameter): the shapes move in the metric restricted to the
-  shape. Holding anything needs a per-slice (three-dimensional) metric.
+  `fixed_level=True` holds the level of every slice (as for a family whose
+  level is data, not a parameter): the shapes move in the metric restricted
+  to the shape.
   """
   family = family_of(family)
   x = raw.copy()
   n, d = x.shape
-  free = _free(x.shape, metric, fixed, fixed_level)
   if fixed_level:
     # Decouple the held levels in the metric, so that a step on the shape
     # alone stays on the shape: its inverse block is then the inverse of
@@ -373,44 +397,28 @@ def _repair(family, raw, metric, fixed=None, fixed_level=False):
     metric = np.array(metric)
     metric[:, 0, 1:] = 0
     metric[:, 1:, 0] = 0
-  pad = PAD
-  transform = None
+  if metric.ndim == 3:
+    # With metric = L L', a step s is the point y = L' s of _least's space.
+    transform = np.linalg.inv(np.linalg.cholesky(metric)).transpose(0, 2, 1)
+  slopes = _slopes(family)
   history = {}
   for it in range(STEPS):
-    cuts = _cuts(family, x, pad, history)
-    if cuts is not None and free is not None:
-      # Rows are 4 * pad - gap, and a row is violated when gap < pad. Stop
-      # when no row that a free coordinate can move is violated.
-      A, h = cuts
-      A = A * free
-      keep = A.any(axis=1)
-      cuts = (A[keep], h[keep]) if (h[keep] > 3 * pad).any() else None
+    cuts = _cuts(family, x, PAD, history)
     if cuts is None:
       return x, it
-    if transform is None and metric.ndim == 3:
-      transform = np.linalg.inv(np.linalg.cholesky(metric)).transpose(0, 2, 1)
     A, h = cuts
-    # Cap dense work in pathological cases. Rebuild constraints next step.
-    if len(h) > 2 * n * d:
-      ix = np.argpartition(-h, 2 * n * d)[: 2 * n * d]
-      A, h = A[ix], h[ix]
+    if fixed_level:
+      A[:, ::d] = 0  # The shapes alone move.
     if metric.ndim == 2:
-      # Cholesky band of the coupled normal equations.
-      HA = cho_solve_banded((metric, True), A.T).T
+      y = _least(dtbtrs(metric, A.T, uplo="L")[0], h)
+      step = dtbtrs(metric, y[:, None], uplo="L", trans="T")[0].reshape(n, d)
     else:
-      # ty cannot match einsum's overloads for these operands.
-      U = np.einsum("mni,nij->mnj", A.reshape(-1, n, d), transform)  # ty: ignore[no-matching-overload]
-      HA = np.einsum("mnj,nij->mni", U, transform).reshape(-1, n * d)  # ty: ignore[no-matching-overload]
-    scale = np.sqrt(np.maximum(1e-30, np.sum(A * HA, axis=1)))
-    HA /= scale[:, None]
-    A /= scale[:, None]
-    h /= scale
-    gram = A @ HA.T
-    gram.flat[:: len(h) + 1] += 1e-8
-    L = np.linalg.cholesky(gram)
-    dual = nnls(L.T, solve_triangular(L, h, lower=True), maxiter=10 * len(h))[0]
-    step = (HA.T @ dual).reshape(n, d)
+      G = A.reshape(-1, n, d).transpose(1, 0, 2) @ transform
+      y = _least(G.transpose(0, 2, 1).reshape(n * d, -1), h)
+      step = (transform @ y.reshape(n, d, 1))[..., 0]
     x += step / max(
-      1.0, np.max(abs(step[:, 0])) / 0.2, np.max(abs(step[:, 1:])) / 0.7
+      1.0,
+      np.max(abs(step[:, 0])) / 0.2,
+      np.max(abs(step[:, 1:] @ slopes.T)) / 2,
     )
   return x, STEPS

@@ -23,14 +23,14 @@ from smileforge import (
   fit_lscw,
 )
 from smileforge.exact import (
+  _bounded,
+  _pair,
   _scan,
+  _slice,
   _tail,
-  basis_coefficients,
   clear_cache,
-  parameter_names,
 )
-from smileforge.family import basis
-from smileforge.surface import _log_time_value
+from smileforge.natural import basis, basis_coefficients, parameter_names
 
 
 def replay(panel="b"):
@@ -321,15 +321,6 @@ def test_iv_price_round_trip():
       assert abs(np.sqrt(w / t) / vv - 1.0) <= 1e-12
 
 
-def test_times_next_to_an_expiry():
-  # One ulp beyond an expiry the weight rounds to 0 or 1: price that slice.
-  s = fit_lscw(to_iv(bars()), term_sd=0.15).surface
-  k = np.linspace(-0.25, 0.25, 11)
-  for T in s.times[1:-1]:
-    for t in (np.nextafter(T, 0), np.nextafter(T, 2 * T)):
-      np.testing.assert_allclose(s.iv(t, k), s.iv(T, k), rtol=1e-9)
-
-
 def test_far_wings_stay_in_bounds():
   # Log-space time values keep far wings finite, positive and below bounds.
   s = Surface((0.01,), [[0.01] + [0.0] * 7], FIXTURE_GRID)
@@ -364,7 +355,7 @@ def test_unsmoothed_event_keeps_calendar():
   ts[n // 2] = np.inf
   # The fit is certified; the infinite entry frees the change in shape
   # across the event gap only.
-  free, tied = (fit_lscw(q, term_sd=x, slices=0).surface for x in (ts, 0.15))
+  free, tied = (fit_lscw(q, term_sd=x).surface for x in (ts, 0.15))
   jump = [
     abs(np.diff(np.array(s.parameters)[:, 1:], axis=0)).max(1)
     for s in (free, tied)
@@ -380,7 +371,7 @@ def test_unsmoothed_event_keeps_calendar():
   # scales, and not the default.
   _, smooth, _ = synthetic("smooth")
   off, big, rough = (
-    np.array(fit_lscw(smooth, slices=0, roughness_sd=r).surface.parameters)
+    np.array(fit_lscw(smooth, roughness_sd=r).surface.parameters)
     for r in (np.inf, 1e12, 3.0)
   )
   np.testing.assert_allclose(off, big, rtol=0, atol=1e-12)
@@ -431,6 +422,14 @@ def test_fixture_outcomes_pinned():
     assert outcome(replay(panel)) == want  # with the cache warm
 
 
+def test_clear_cache_forgets_every_proof():
+  proofs = _slice, _pair, _bounded
+  certify(FIXTURE_GRID, replay())
+  assert all(proof.cache_info().currsize for proof in proofs)
+  clear_cache()
+  assert not any(proof.cache_info().currsize for proof in proofs)
+
+
 def test_cached_failures_name_their_position():
   # A failing row or pair reports the index where it sits in this call.
   good, bad = replay("b")[0], replay("d")[0]
@@ -451,7 +450,7 @@ def test_cached_failures_name_their_position():
 
 def test_cached_and_fresh_agree():
   _, q, _ = synthetic("event")
-  s = fit_lscw(q).surface  # with inserted slices
+  s = fit_lscw(q).surface
   p = np.array(s.parameters)
   tiny = p.copy()
   tiny[::7, 3] += 1e-300  # huge per-row denominators
@@ -461,29 +460,3 @@ def test_cached_and_fresh_agree():
     clear_cache()
     assert outcome(rows, s.grid) == warm
   assert outcome(tiny, s.grid) is True
-
-
-# Inversion between expiries
-def bisect_w(s, t, k):
-  """Reference: plain bisection of the blended log time value."""
-  lo, hi, tv = s._slice(t, k)
-  for _ in range(60):
-    mid = 0.5 * (lo + hi)
-    under = _log_time_value(k, mid) < tv
-    lo, hi = np.where(under, mid, lo), np.where(under, hi, mid)
-  return 0.5 * (lo + hi)
-
-
-def test_iv_between_expiries_matches_bisection():
-  _, q, _ = synthetic("event")
-  for s in (
-    fit_lscw(to_iv(bars()), term_sd=0.15, slices=0).surface,
-    fit_lscw(q, term_sd=0.15).surface,
-  ):
-    for i in range(len(s.times) - 1):
-      a = s.parameters[i][0]
-      k = a * np.linspace(-8.0, 6.0, 701)
-      for u in (1e-12, 1e-6, 0.01, 0.5, 0.99, 1 - 1e-6, 1 - 1e-12):
-        t = s.times[i] + u * (s.times[i + 1] - s.times[i])
-        ref = np.sqrt(bisect_w(s, t, k) / t)
-        np.testing.assert_allclose(s.iv(t, k), ref, rtol=3e-13, atol=0)

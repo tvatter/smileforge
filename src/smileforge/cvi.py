@@ -39,6 +39,20 @@ penalizes the quotes with one side only: N' and the sum of the vegas are over
 those. The optimum is not unique where an expiry has no quotes: only the
 total variation and the constraints hold f there, and several shapes can
 reach the same objective. The fit is the one that the solver stops at.
+
+The option term_sd ties each expiry to the next, so that one without quotes
+in a wing takes its shape there from the others. With s_i,j the slope of f
+from knot j to knot j + 1 at expiry i, and N the mean number per expiry of
+the quotes with both sides, it adds to the objective
+
+  1/(2 N) sum (s_i+1,j - s_i,j)^2 / (2 term_sd^2 (T_i+1 - T_i)).
+
+This term is not in the paper, whose author names a coupling across expiries
+among what a production system adds. It is that of fit_lscw, and term_sd
+means the same in both: the standard deviation, per square root of a year, of
+the change in the slope of f between two knots. Hence 1/(2 N): fit_lscw sums
+half the squares of errors in units of half the spread, where CVI averages,
+over the quotes of an expiry, the squares of errors in units of the spread.
 """
 
 import time
@@ -48,12 +62,12 @@ from typing import Any
 
 import numpy as np
 import scipy.sparse as sp
+from scipy.linalg import solveh_banded
 
+from ._repair import center_metric
 from .bspline import Clamped
-from .build import _central, _result, build_surface
+from .build import _central, _lap, _result, _term_weights, build_surface
 from .exact import Rejected
-from .insert import _count, _lap
-from .repair import center_metric
 
 LEE = 2 * 0.999
 # The default knots are multiples of 1 / GRID: the certificate's integers
@@ -68,6 +82,18 @@ LOW = 0.05
 # The weight of center_metric in the repair's metric, relative to the Hessian
 # of the objective, by their traces (_Program.metric).
 CENTER = 1e-5
+
+
+def _count(value, name):
+  """value as an int, once checked to be a positive whole number."""
+  if (
+    isinstance(value, (bool, np.bool_))
+    or not np.isfinite(value)
+    or value < 1
+    or int(value) != value
+  ):
+    raise ValueError(f"{name} must be a positive integer")
+  return int(value)
 
 
 def _sparse(M, first, width):
@@ -101,6 +127,19 @@ def _one_sided(a, z, bid, ask, e, q):
   return one, np.where(above, 1, -1) * np.sqrt(weight), bound
 
 
+def _tied_solve(H, tie, y):
+  """x with M x = y, both (n, p), for the block tridiagonal M with the blocks
+  H on its diagonal and -tie[i] between i and i + 1."""
+  if not tie.any():
+    return np.linalg.solve(H, y[..., None])[..., 0]
+  n, p = y.shape
+  below = np.zeros((n, 3 * p, p))  # the columns of M from its diagonal down
+  below[:, :p], below[:-1, p : 2 * p] = H, -tie
+  i, j = np.indices((2 * p, p))
+  band = below[:, i + j, j].swapaxes(0, 1).reshape(2 * p, n * p)
+  return solveh_banded(band, y.ravel(), lower=True).reshape(n, p)
+
+
 class _Program:
   """The quadratic program in Clarabel's form: minimize x'Px / 2 + q'x with
   A y = b on the first 2n rows and A y <= b on the others, y = x0 + scale x.
@@ -116,22 +155,30 @@ class _Program:
     of A of unit norm, the solver stalls just above its tolerance on 1
     market in 50."""
 
-  def __init__(self, family, a, e, z, quotes, strikes, smoothing):
+  def __init__(self, family, a, e, z, quotes, strikes, smoothing, term):
     """a: the levels; e, z: the expiry (sorted) and normalized strike of
-    each quote; quotes: its mid, bid and ask in units of f."""
+    each quote; quotes: its mid, bid and ask in units of f; term: the
+    _term_weights of the slopes of f from knot to knot."""
     self.family, self.a, self.strikes = family, a, strikes
     self.solve_ms = 0.0  # the solver's own time, over the calls of solve
-    knots = np.array(family.knots)
-    f, d, dd = family.at(knots, second=True)
+    f, d, dd = family.at(np.array(family.knots), second=True)
     self.ends = f[[0, -1]], d[[0, -1]] * [[-1], [1]]  # f and m there
-    D = np.diff(dd, axis=0)
-    B = family.at(z)[0]
-    n, p, t = len(a), family.size, len(D)
+    self.curved = dd[[0, -1]]  # f'' there
+    self.jumps = np.diff(dd, axis=0)  # of f'', from knot to knot
+    X, target, cuts = self._misfit(e, z, quotes)
+    tie = self._tie(term, cuts[-1] / len(a))
+    self._objective(X, target, cuts, tie, smoothing)
+    self._constraints()
 
-    # The quotes with both sides.
+  def _misfit(self, e, z, quotes):
+    """The quotes with both sides as least squares: the rows X on the weights
+    of their expiry, the targets, and the bounds of each expiry's rows. Those
+    with one side go to excess: E w - excess <= bound, on the weights w of
+    their expiry, both scaled so that the cost is excess^2."""
+    B = self.family.at(z)[0]
     mid, bid, ask = quotes
     two = np.isfinite(ask - bid)
-    count = np.bincount(e[two], minlength=n)
+    count = np.bincount(e[two], minlength=len(self.a))
     if not count.all():
       raise ValueError(
         "Every expiry needs a quote with a bid and an ask on the knots"
@@ -141,58 +188,84 @@ class _Program:
     median = np.array([np.median(spread[i:j]) for i, j in pairwise(cuts)])
     w = 1 / np.maximum(spread, TIGHT * median[e[two]])
     root = w / np.sqrt(count[e[two]])
-    X, target = root[:, None] * B[two], root * mid[two]
+    q = np.bincount(e[two], w**2)
+    one, side, bound = _one_sided(self.a[e], z, bid, ask, e, q)
+    self.excess = e[one], side[:, None] * B[one], side * bound
+    return root[:, None] * B[two], root * mid[two], cuts
+
+  def _tie(self, term, N):
+    """The matrices of the term, which is half the sum over the gaps of
+    c' tie c, with c the change of the weights from an expiry to the next.
+    N: the mean number per expiry of the quotes with both sides. In the two
+    cells next to 0, fit_lscw ties the mean and the difference of the slopes
+    instead, its skew and curvature."""
+    knots = np.array(self.family.knots)
+    S = np.diff(self.family.at(knots)[0], axis=0) / np.diff(knots)[:, None]
+    return (S.T * (term / (2 * N))[:, None]) @ S
+
+  def _objective(self, X, target, cuts, tie, smoothing):
+    """The change of variables, and P, q and the constant of the objective in
+    the new ones; and its hessian in the weights, one block per expiry."""
+    D, n, p = self.jumps, len(self.a), self.family.size
     gram = 2 * np.array([X[i:j].T @ X[i:j] for i, j in pairwise(cuts)])
-    # The Hessian of the objective in the weights. The total variation has
-    # none: its square stands in for it, so that directions that the quotes
-    # leave free have a cost. For the change of variables a relative ridge
-    # makes it definite.
+    gram[:-1] += tie
+    gram[1:] += tie
+    # The total variation has no Hessian: its square stands in for it, so
+    # that directions that the quotes leave free have a cost. For the change
+    # of variables a relative ridge makes it definite.
     self.hessian = H = gram + 2 * smoothing * D.T @ D
     H = H + 1e-12 * np.trace(H, 0, 1, 2)[:, None, None] * np.eye(p)
     moment = 2 * np.add.reduceat(X * target[:, None], cuts[:-1])
-    center = np.linalg.solve(H, moment[..., None])[..., 0]
-    error = np.einsum("ij,ij->i", X, center[e[two]]) - target
+    center = _tied_solve(H, tie, moment)
+    at = np.repeat(center, np.diff(cuts), axis=0)
+    error = np.einsum("ij,ij->i", X, at) - target
     gradient = 2 * np.add.reduceat(X * error[:, None], cuts[:-1])
-    self.constant = error @ error
+    change = np.diff(center, axis=0)
+    pull = np.einsum("ijk,ik->ij", tie, change)
+    gradient[:-1] -= pull
+    gradient[1:] += pull
+    self.constant = error @ error + np.sum(change * pull) / 2
     unit = 1 / np.sqrt(np.diagonal(H, 0, 1, 2))
 
-    # The quotes with one side only: E w - excess <= bound, on the weights w
-    # of their expiry, both scaled so that the cost is excess^2.
-    q = np.bincount(e[two], w**2)
-    one, root, bound = _one_sided(a[e], z, bid, ask, e, q)
-    E, bound = root[:, None] * B[one], root * bound
-    self.excess = e[one], E, bound
-
-    k = len(bound)
+    t, k = len(D), len(self.excess[2])
     self.x0 = np.r_[center.ravel(), np.zeros(n * t + k)]
     self.scale = np.r_[unit.ravel(), np.ones(n * t + k)]
     self.q = np.r_[
       (unit * gradient).ravel(), np.full(n * t, smoothing), np.zeros(k)
     ]
-    gram *= unit[:, :, None] * unit[:, None, :]
+    # The block of each expiry, then the one that ties it to the next.
+    blocks = np.zeros((n, p, 2 * p))
+    blocks[..., :p] = np.triu(gram * (unit[:, :, None] * unit[:, None, :]))
+    blocks[:-1, :, p:] = -tie * (unit[:-1, :, None] * unit[1:, None, :])
     self.P = sp.block_diag(
       [
-        _sparse(np.triu(gram), p * np.arange(n), n * p),
+        _sparse(blocks, p * np.arange(n), n * p),
         sp.csr_array((n * t, n * t)),
         2 * sp.eye_array(k),
       ],
       format="csc",
     )
 
+  def _constraints(self):
+    """A and b, without the rows of the density, which solve adds."""
+    a, D, slope, knots = self.a, self.jumps, self.ends[1], self.family.knots
+    e, E, bound = self.excess
+    n, p, t, k = len(a), self.family.size, len(D), len(bound)
+
     def each(M):  # the same block at every expiry
       return np.broadcast_to(M, (n, *M.shape))
 
-    points = np.linspace(knots[0], knots[-1], strikes)
-    B, slope = family.at(points)[0], self.ends[1]
+    points = np.linspace(knots[0], knots[-1], self.strikes)
+    B = self.family.at(points)[0]
     r = (a[:-1] / a[1:])[:, None]
-    later = family.at(r * points)[0]  # at the same k
+    later = self.family.at(r * points)[0]  # at the same k
     r = r[..., None]
     bounds = np.tile(np.eye(t), (2, 1))
     A = [
-      self._rows(each(dd[[0, -1]])),
+      self._rows(each(self.curved)),
       self._rows(each(np.r_[D, -D]))
       - _sparse(each(bounds), n * p + t * np.arange(n), len(self.q)),
-      self._rows(E[:, None], e[one])
+      self._rows(E[:, None], e)
       - _sparse(np.ones((k, 1, 1)), n * (p + t) + np.arange(k), len(self.q)),
       self._rows(-B[None]),
       self._rows(each(-slope)),
@@ -346,11 +419,11 @@ def fit_cvi(
   strikes=20,
   passes=2,
   smoothing=0.05,
-  slices=4,
+  term_sd=np.inf,
   trace=None,
 ):
   """Fit quotes by convex volatility interpolation (module docstring), then
-  certify, repair and insert (build_surface).
+  certify and repair (build_surface).
 
   quotes are rows [T, k, mid IV, bid IV, ask IV], with T in years and
   k = log(K/F): the input of the paper. A side that is not quoted is NaN,
@@ -364,7 +437,15 @@ def fit_cvi(
   strikes is the number of strikes of each constraint that holds at strikes
   only, passes the number of programs solved, the first without the density
   constraints, and smoothing the weight of the total variation of f''; the
-  defaults are the paper's. The paper leaves these choices open:
+  defaults are the paper's.
+
+  term_sd ties the shapes of consecutive expiries, as in fit_lscw: it is the
+  standard deviation, per square root of a year, of the change in the slope
+  of f between two knots. It broadcasts to (expiries - 1, knots - 1), and an
+  entry of +inf lets the slope jump there. The default, +inf, is the paper's
+  program, which has no such term (module docstring).
+
+  The paper leaves these choices open:
 
   - anchor is sigma*, the ATM volatility estimated before the fit, one or one
     per expiry in increasing order. By default it is that of fit_lscw's start:
@@ -390,15 +471,12 @@ def fit_cvi(
   - Where the solution of a pass has f below 0.05, the density constraints of
     the next one are linearized at 0.05.
 
-  slices certified slices are inserted between adjacent expiries by
-  `insert` (0 keeps the plain blend between fitted expiries).
-
-  The repairs hold the levels, which are data. That of the fitted slices
-  takes as metric the Hessian of the program's objective, with the square of
-  the total variation in place of it, plus 1e-5 of center_metric, relative to
-  the Hessian by their traces. An expiry with few quotes leaves directions
-  almost free in the Hessian alone, and the repair would swing its slice
-  along them without settling.
+  The repair holds the levels, which are data. It takes as metric the
+  Hessian of the program's objective, one block per expiry, with the square
+  of the total variation in place of it, plus 1e-5 of center_metric, relative
+  to the Hessian by their traces. An expiry with few quotes leaves directions
+  almost free in the Hessian alone, and the repair would swing its slice along
+  them.
 
   The returned surface is always certified: Rejected is raised if the solver
   does not reach its tolerance in a pass, and if the slices do not certify
@@ -410,8 +488,7 @@ def fit_cvi(
   last pass (objective). It changes no result.
   """
   t0 = time.perf_counter()
-  slices = _count(slices)
-  strikes, passes = _count(strikes, "strikes", 1), _count(passes, "passes", 1)
+  strikes, passes = _count(strikes, "strikes"), _count(passes, "passes")
   if not (np.isfinite(smoothing) and smoothing >= 0):
     raise ValueError("Expected a finite, nonnegative smoothing")
   t, k, mid, bid, ask = _quotes(quotes)
@@ -436,13 +513,14 @@ def fit_cvi(
   a = anchor * np.sqrt(times)
   z = k / a[e]
   if np.ndim(knots) == 0:
-    knots = _knots(z, _count(knots, "knots", 1))
+    knots = _knots(z, _count(knots, "knots"))
   family = Clamped(np.asarray(knots, float))
   # The paper leaves quotes outside the knots out of the least squares and
   # of the penalty below the bid.
   outside = (z < family.knots[0]) | (z > family.knots[-1])
   f = np.array([mid, np.where(outside, np.nan, bid), ask]) ** 2 / anchor[e] ** 2
-  program = _Program(family, a, e, z, f, strikes, smoothing)
+  term = _term_weights(term_sd, times, len(family.knots) - 1)
+  program = _Program(family, a, e, z, f, strikes, smoothing, term)
   out, weights = program.solve()
   for _ in range(passes - 1):
     out, weights = program.solve(weights)
@@ -451,8 +529,6 @@ def fit_cvi(
   if trace is not None:
     trace.update(solve_ms=program.solve_ms)
     trace.update(objective=out.obj_val + program.constant)
-  built = build_surface(
-    times, np.c_[a, weights], family, metric, True, slices, trace
-  )
+  built = build_surface(times, np.c_[a, weights], family, metric, True, trace)
   error = np.nanmean([(ask - mid)[seen], (mid - bid)[seen]], axis=0)
   return _result(built, passes, e[seen], t[seen], k[seen], mid[seen], error)

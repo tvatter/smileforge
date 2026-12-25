@@ -1,24 +1,24 @@
 """Benchmark CLI. Run in the project environment (`uv run`).
 
     python -m experiments.benchmark run DATASET [--models SPEC] [--workers N]
-        [--name NAME]
-    python -m experiments.benchmark timing [--reps N] [--models SPEC]
-        [--tag TAG]
-    python -m experiments.benchmark report [DATASET ...] [--out DIR]
-    python -m experiments.benchmark diagnose [DATASET ...] [--workers N]
-        [--model NAME] [--out DIR]
+    python -m experiments.benchmark settings
+    python -m experiments.benchmark timing DATASET ... [--models SPEC]
+        [--reps N]
+    python -m experiments.benchmark stability DATASET ... [--models SPEC]
+        [--workers N]
+    python -m experiments.benchmark report [DATASET ...]
     python -m experiments.benchmark rules DATASET [--workers N] [--name NAME]
     python -m experiments.benchmark rules-report DATASET ... [--out DIR]
         [--tex DIR]
     python -m experiments.benchmark rules-money DATASET [--workers N]
     python -m experiments.benchmark rules-local DATASET [--workers N]
 
-DATASET: synthetic, btc-dev, btc-test, eth-dev, eth-test, crypto-dev,
-crypto-test, btc-2022-24, eth-2022-24, spx-dev, spx-test, spx-2023-24,
-spx-2026, ndx, rut. Snapshots are read from $SMILEFORGE_DATA (default: the
-repository's data/), results go to $SMILEFORGE_DATA/results/NAME (default
-DATASET-SPEC), the diagnosis of a model as fitted (CVI, CVI-fine or LSCW-fit)
-to results/cvi-diagnosis and the report to $SMILEFORGE_DATA/results/report.
+`run` fits the models of SPEC (models.build_models: `default`, the four fits)
+to every snapshot of the data set, and resumes where it stopped (run.py).
+`settings` applies the rule that chooses their settings (report.settings) to
+the runs of `tuning` on spx-dev and crypto-dev. `timing` times the fits on one
+core (timing.py) and `stability` measures how far they move when the quotes
+do (stability.py). `report` makes the tables of the note (report.py).
 
 `rules` scores the rules between expiries (rules_run.py), on snapshots that
 match data/manifest.csv, into the new directory results/rules-NAME (default
@@ -31,13 +31,16 @@ results/rules-money-DATASET.parquet and their summary into the .csv next to
 it. `rules-local` compares the local volatility of sparse chains with that of
 the full chain, into results/rules-local-DATASET.parquet.
 
-Thread pools are capped at one thread.
+Snapshots are read from $SMILEFORGE_DATA (default: the repository's data/) and
+must be those of data/manifest.csv; results go to $SMILEFORGE_DATA/results.
+--limit N takes N snapshots only, to try a command: spread evenly over the
+data set, but the first N for `rules`, `rules-money` and `rules-local`. Thread
+pools are capped at one thread.
 """
 
 import argparse
 import os
 import sys
-from pathlib import Path
 
 for _v in (
   "OPENBLAS_NUM_THREADS",
@@ -172,32 +175,56 @@ def check_manifest(keys):
     raise SystemExit(f"Not the snapshots of data/manifest.csv: {bad[:3]} ...")
 
 
-def main(argv=None):
-  from .diagnose import MODELS, diagnose, table
+# The snapshots that a complete data set has.
+SIZES = {
+  "synthetic": 60,
+  "btc-dev": 13,
+  "crypto-dev": 26,
+  "spx-dev": 121,
+  "btc-test": 184,
+  "spx-test": 126,
+  "btc-2022-24": 1096,
+  "spx-2026": 242,
+}
+# Days whose hidden expiries belong to the paper on averages along rays.
+NO_EXPIRIES = ("btc-2022-24", "spx-2026")
 
+
+def snapshots(dataset, limit=None):
+  """The keys of a complete data set, or `limit` of them, evenly spread. The
+  longest ones first, so that no worker is left alone with one."""
+  ks = keys(dataset)
+  if len(ks) != SIZES.get(dataset, len(ks)):
+    raise SystemExit(f"{dataset}: {len(ks)} of {SIZES[dataset]} snapshots")
+  if limit:
+    ks = ks[:: max(1, len(ks) // limit)][:limit]
+  if dataset != "synthetic":
+    check_manifest(ks)
+    ks.sort(key=lambda k: -(ROOT / k).stat().st_size)
+  return ks
+
+
+def main(argv=None):
   ap = argparse.ArgumentParser(
     prog="python -m experiments.benchmark", description=__doc__.splitlines()[0]
   )
   sub = ap.add_subparsers(dest="cmd", required=True)
+  sub.add_parser("settings")
+  sub.add_parser("report").add_argument("datasets", nargs="*")
   r = sub.add_parser("run")
   r.add_argument("dataset")
   r.add_argument("--models", default="default")
-  r.add_argument("--workers", type=int, default=6)
-  r.add_argument("--name")
-  r.add_argument("--limit", type=int)
   t = sub.add_parser("timing")
-  t.add_argument("--reps", type=int, default=15)
-  t.add_argument("--models", help="default: timing.ARMS")
-  t.add_argument("--tag", default="timing")
-  p = sub.add_parser("report")
-  p.add_argument("datasets", nargs="*", default=None)
-  p.add_argument("--out", help="default: $SMILEFORGE_DATA/results/report")
-  d = sub.add_parser("diagnose")
-  d.add_argument("datasets", nargs="*", default=None)
-  d.add_argument("--workers", type=int, default=6)
-  d.add_argument("--model", default="CVI", choices=MODELS)
-  d.add_argument("--limit", type=int)
-  d.add_argument("--out", help="default: $SMILEFORGE_DATA/results/report")
+  t.add_argument("datasets", nargs="+")
+  t.add_argument("--models", default="default")
+  t.add_argument("--reps", type=int, default=3)
+  s = sub.add_parser("stability")
+  s.add_argument("datasets", nargs="+")
+  s.add_argument("--models", default="CVI,CVI-optimized,LSCW")
+  for p in (r, s):
+    p.add_argument("--workers", type=int, default=6)
+  for p in (r, t, s):
+    p.add_argument("--limit", type=int)
   b = sub.add_parser("rules")
   b.add_argument("dataset")
   b.add_argument("--workers", type=int, default=6)
@@ -214,26 +241,48 @@ def main(argv=None):
     m.add_argument("--limit", type=int)
   a = ap.parse_args(argv)
   out = ROOT / "results"
-  out.mkdir(parents=True, exist_ok=True)
 
   if a.cmd == "run":
-    from .run import run_many
+    from .run import DESIGNS, run_many
 
-    ks = keys(a.dataset)[: a.limit]
-    dest = out / (a.name or f"{a.dataset}-{a.models}")
+    designs = [
+      d
+      for d in DESIGNS
+      if not (d == "expiry" and a.dataset in NO_EXPIRIES)
+      and not (d == "full" and a.models == "tuning")
+    ]
+    ks = snapshots(a.dataset, a.limit)
+    dest = out / f"{a.dataset}-{a.models}".replace("/", "_")
     print(f"{len(ks)} snapshots -> {dest}", flush=True)
-    for key, n, err in run_many(load, ks, dest, a.models, a.workers):
-      print(f"{key}: {n} target rows" + (f"\n{err}" if err else ""), flush=True)
+    failed = 0
+    for key, error in run_many(load, ks, dest, a.models, a.workers, designs):
+      print(key, error or "", flush=True)
+      failed += error is not None
+    return f"{failed} snapshots failed" if failed else 0
+  if a.cmd == "settings":
+    from .report import fmt, settings
+
+    t = settings(out)
+    (out / "report").mkdir(exist_ok=True)
+    t.to_csv(out / "report" / "settings.csv")
+    print(fmt(t.reset_index()))
   elif a.cmd == "timing":
     from .models import build_models
-    from .timing import main as timing
+    from .timing import timing
 
-    models = build_models(a.models) if a.models else None
-    timing(out, a.reps, tag=a.tag, models=models)
+    for ds in a.datasets:
+      path = out / "timing" / f"{ds}.parquet"
+      timing(load, snapshots(ds, a.limit), build_models(a.models), path, a.reps)
+  elif a.cmd == "stability":
+    from .stability import stability
+
+    for ds in a.datasets:
+      path = out / "stability" / f"{ds}.parquet"
+      stability(load, snapshots(ds, a.limit), a.models, path, a.workers)
   elif a.cmd == "report":
-    from .report import main as report
+    from .report import report
 
-    report(out, a.datasets or None, a.out)
+    report(out, a.datasets)
   elif a.cmd == "rules":
     from .rules_run import run
 
@@ -261,16 +310,6 @@ def main(argv=None):
       tab = rules_money.summary(pd.read_parquet(dest))
       tab.to_csv(dest.with_suffix(".csv"))
       print(tab.round(3).to_string())
-  elif a.cmd == "diagnose":
-    from .report import DATASETS, fmt
-
-    for ds in a.datasets or DATASETS:
-      diagnose(ds, a.workers, a.limit, a.model)
-    dest = Path(a.out) if a.out else out / "report"
-    dest.mkdir(parents=True, exist_ok=True)
-    tab = table(out)
-    tab.to_csv(dest / "cvi_diagnosis.csv")
-    print(fmt(tab))
 
 
 if __name__ == "__main__":

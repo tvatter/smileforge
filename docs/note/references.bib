@@ -1,13 +1,36 @@
 % References of the note certified-surfaces.tex (natbib, plainnat).
 % Every entry was checked against the publisher (via its DOI), arXiv, SSRN or
-% the authors' own copy. The two Risk articles have no DOI: risk.net gives
-% their authors, titles and issues (May 2004, March 2011); the pages of
-% kahale2004arbitrage are those cited by Gatheral and Jacquier (2014), the
+% the authors' own copy. Three Risk articles have no DOI: risk.net gives their
+% authors, titles and issues (January 1994, May 2004, March 2011); the pages of
+% dupire1994pricing are those cited by Fengler (2009), among many others, the
+% pages of kahale2004arbitrage those cited by Gatheral and Jacquier (2014), the
 % pages of andreasen2011volatility those cited by Risk itself ("Cutting Edge
-% introduction: Continuity error"). The two software entries were checked
-% against their GitHub repositories (owner, pinned commit and its date) and,
-% for fast-vollib, against its CITATION.cff and the Zenodo record of version
-% 0.2.51, whose tag is the pinned commit ea4f7dd.
+% introduction: Continuity error"). The software entry was checked against its
+% GitHub repository (owner, pinned commit and its date).
+
+@inproceedings{ackerer2020deep,
+  author    = {Ackerer, Damien and Tagasovska, Natasa and Vatter, Thibault},
+  title     = {Deep smoothing of the implied volatility surface},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume    = {33},
+  pages     = {11552--11563},
+  publisher = {Curran Associates},
+  year      = {2020},
+  url       = {https://proceedings.neurips.cc/paper_files/paper/2020/hash/858e47701162578e5e627cd93ab0938a-Abstract.html}
+}
+
+@article{alexiou2025pricing,
+  author  = {Alexiou, Lykourgos and Goyal, Amit and Kostakis, Alexandros and
+             Rompolis, Leonidas},
+  title   = {Pricing event risk: Evidence from concave implied volatility
+             curves},
+  journal = {Review of Finance},
+  volume  = {29},
+  number  = {4},
+  pages   = {963--1007},
+  year    = {2025},
+  doi     = {10.1093/rof/rfaf016}
+}
 
 @article{andreasen2011volatility,
   author  = {Andreasen, Jesper and Huge, Brian},
@@ -67,17 +90,6 @@
   doi     = {10.1080/1350486X.2020.1846573}
 }
 
-@article{cont2002dynamics,
-  author  = {Cont, Rama and da Fonseca, Jos{\'e}},
-  title   = {Dynamics of implied volatility surfaces},
-  journal = {Quantitative Finance},
-  volume  = {2},
-  number  = {1},
-  pages   = {45--60},
-  year    = {2002},
-  doi     = {10.1088/1469-7688/2/1/304}
-}
-
 @article{demarco2017shapes,
   author  = {De Marco, Stefano and Hillairet, Caroline and Jacquier,
              Antoine},
@@ -109,6 +121,37 @@
   year         = {2026},
   note         = {Revised November 2026},
   url          = {https://volptima.com/maximum-skew-constraint.pdf}
+}
+
+@misc{deschatres2026slides,
+  author       = {Desch{\^a}tres, Fabrice},
+  title        = {Convex volatility interpolation},
+  howpublished = {Slides, WBS 22nd Quantitative Finance Conference, Valletta,
+                  October 2},
+  year         = {2026},
+  url          = {https://volptima.com/cvi-wbs26-slides.pdf}
+}
+
+@article{dupire1994pricing,
+  author  = {Dupire, Bruno},
+  title   = {Pricing with a smile},
+  journal = {Risk},
+  volume  = {7},
+  number  = {1},
+  pages   = {18--20},
+  month   = jan,
+  year    = {1994}
+}
+
+@article{eilers1996flexible,
+  author  = {Eilers, Paul H. C. and Marx, Brian D.},
+  title   = {Flexible smoothing with {B}-splines and penalties},
+  journal = {Statistical Science},
+  volume  = {11},
+  number  = {2},
+  pages   = {89--121},
+  year    = {1996},
+  doi     = {10.1214/ss/1038425655}
 }
 
 @article{farouki2012bernstein,
@@ -157,20 +200,6 @@
   note    = {Preprint: arXiv:1008.5055}
 }
 
-@incollection{garloff1986convergent,
-  author    = {Garloff, J{\"u}rgen},
-  title     = {Convergent bounds for the range of multivariate polynomials},
-  booktitle = {Interval Mathematics 1985},
-  editor    = {Nickel, Karl},
-  series    = {Lecture Notes in Computer Science},
-  volume    = {212},
-  pages     = {37--56},
-  publisher = {Springer},
-  address   = {Berlin, Heidelberg},
-  year      = {1986},
-  doi       = {10.1007/3-540-16437-5_5}
-}
-
 @article{garloff1993bernstein,
   author  = {Garloff, J{\"u}rgen},
   title   = {The {Bernstein} algorithm},
@@ -205,6 +234,30 @@
   doi     = {10.1080/14697688.2013.819986}
 }
 
+@article{glasserman2023w,
+  author  = {Glasserman, Paul and Pirjol, Dan},
+  title   = {{W}-shaped implied volatility curves and the {Gaussian} mixture
+             model},
+  journal = {Quantitative Finance},
+  volume  = {23},
+  number  = {4},
+  pages   = {557--577},
+  year    = {2023},
+  doi     = {10.1080/14697688.2023.2165448}
+}
+
+@article{goulart2026clarabel,
+  author  = {Goulart, Paul J. and Chen, Yuwen},
+  title   = {Clarabel: An interior-point solver for conic programs with
+             quadratic objectives},
+  journal = {Mathematical Programming Computation},
+  volume  = {18},
+  number  = {4},
+  pages   = {1279--1361},
+  year    = {2026},
+  doi     = {10.1007/s12532-026-00320-7}
+}
+
 @article{guo2016generalized,
   author  = {Guo, Gaoyue and Jacquier, Antoine and Martini, Claude and
              Neufcourt, Leo},
@@ -214,7 +267,8 @@
   number  = {1},
   pages   = {619--641},
   year    = {2016},
-  doi     = {10.1137/120900320}
+  doi     = {10.1137/120900320},
+  note    = {Proposition numbers as in the preprint, arXiv:1210.7111}
 }
 
 @article{huber1964robust,
@@ -226,6 +280,19 @@
   pages   = {73--101},
   year    = {1964},
   doi     = {10.1214/aoms/1177703732}
+}
+
+@article{jackel2014clamping,
+  author  = {J{\"a}ckel, Peter},
+  title   = {Clamping down on arbitrage},
+  journal = {Wilmott},
+  volume  = {2014},
+  number  = {71},
+  pages   = {54--69},
+  year    = {2014},
+  doi     = {10.1002/wilm.10329},
+  note    = {Sections numbered as in the author's version},
+  url     = {http://www.jaeckel.org/ClampingDownOnArbitrage.pdf}
 }
 
 @article{kahale2004arbitrage,
@@ -293,6 +360,16 @@
   url          = {https://ssrn.com/abstract=7855060}
 }
 
+@misc{li2022general,
+  author       = {Li, Zheyuan and Cao, Jiguo},
+  title        = {General {P}-splines for non-uniform {B}-splines},
+  howpublished = {Preprint, arXiv:2201.06808},
+  year         = {2022},
+  eprint       = {2201.06808},
+  archivePrefix = {arXiv},
+  url          = {https://arxiv.org/abs/2201.06808}
+}
+
 @article{martini2022no,
   author  = {Martini, Claude and Mingone, Arianna},
   title   = {No arbitrage {SVI}},
@@ -315,6 +392,18 @@
   url          = {https://github.com/Mathis-14/vol-surface-cvi}
 }
 
+@article{mingone2022arbitrage,
+  author  = {Mingone, Arianna},
+  title   = {No arbitrage global parametrization for the {eSSVI} volatility
+             surface},
+  journal = {Quantitative Finance},
+  volume  = {22},
+  number  = {12},
+  pages   = {2205--2217},
+  year    = {2022},
+  doi     = {10.1080/14697688.2022.2117076}
+}
+
 @article{monteiro2008recovering,
   author  = {Monteiro, Ana Margarida and T{\"u}t{\"u}nc{\"u}, Reha H. and
              Vicente, Lu{\'\i}s N.},
@@ -326,6 +415,29 @@
   pages   = {525--542},
   year    = {2008},
   doi     = {10.1016/j.ejor.2007.02.041}
+}
+
+@article{nairn1999sharp,
+  author  = {Nairn, D. and Peters, J. and Lutterkort, D.},
+  title   = {Sharp, quantitative bounds on the distance between a polynomial
+             piece and its {B{\'e}zier} control polygon},
+  journal = {Computer Aided Geometric Design},
+  volume  = {16},
+  number  = {7},
+  pages   = {613--631},
+  year    = {1999},
+  doi     = {10.1016/S0167-8396(99)00026-6}
+}
+
+@misc{noguer2026mathematics,
+  author        = {{Noguer i Alonso}, Miquel},
+  title         = {The mathematics of volatility surfaces},
+  howpublished  = {Preprint, arXiv:2608.05198},
+  year          = {2026},
+  eprint        = {2608.05198},
+  archivePrefix = {arXiv},
+  primaryClass  = {q-fin.MF},
+  url           = {https://arxiv.org/abs/2608.05198}
 }
 
 @article{peyrl2008computing,
@@ -358,4 +470,35 @@
   pages   = {287--449},
   year    = {2010},
   doi     = {10.1017/S096249291000005X}
+}
+
+@article{shewchuk1997adaptive,
+  author  = {Shewchuk, Jonathan Richard},
+  title   = {Adaptive precision floating-point arithmetic and fast robust
+             geometric predicates},
+  journal = {Discrete \& Computational Geometry},
+  volume  = {18},
+  number  = {3},
+  pages   = {305--363},
+  year    = {1997},
+  doi     = {10.1007/PL00009321}
+}
+
+@misc{vatter2026averaging,
+  author       = {Vatter, Thibault},
+  title        = {Averaging volatility smiles without arbitrage},
+  howpublished = {Working paper},
+  year         = {2026},
+  url          = {https://github.com/tvatter/smileforge}
+}
+
+@misc{wiese2026gromm,
+  author        = {Wiese, Magnus and Buehler, Hans and Horvath, Blanka},
+  title         = {{GROMM}: Generative risk-neutral option market models},
+  howpublished  = {Preprint, arXiv:2610.16732},
+  year          = {2026},
+  eprint        = {2610.16732},
+  archivePrefix = {arXiv},
+  primaryClass  = {q-fin.MF},
+  url           = {https://arxiv.org/abs/2610.16732}
 }

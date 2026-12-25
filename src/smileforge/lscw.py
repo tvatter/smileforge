@@ -1,17 +1,22 @@
 """LSCW: a robust direct fit in normalized smile parameters, with exact final
-checks; and `fit`, the entry point to either model."""
+checks."""
 
 import time
 
 import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 
-from .build import _build, _central, _result, build_surface
-from .cvi import fit_cvi
-from .exact import validate_grid
-from .family import Natural, basis, family_of
-from .insert import _count, _lap
-from .repair import _checked
+from ._repair import _checked
+from .build import (
+  _build,
+  _central,
+  _lap,
+  _result,
+  _term_weights,
+  build_surface,
+)
+from .family import family_of
+from .natural import Natural, basis, validate_grid
 from .surface import Surface
 
 
@@ -49,7 +54,7 @@ def project(times, parameters, grid, scale=None):
   if np.any(sd <= 0) or not np.isfinite(sd).all():
     raise ValueError("Invalid projection scale")
   metric = np.eye(rows.shape[1])[None, :, :] / sd[:, :, None] ** 2
-  r = build_surface(times, rows, grid, metric, slices=0)
+  r = build_surface(times, rows, grid, metric)
   return r.surface, r.repairs
 
 
@@ -63,10 +68,11 @@ def coverage_grid(quotes, h=0.5):
   each side: the most extreme quoted z = k/a over all expiries, rounded up
   to the next of RUNGS. The outer knot is capped at the last rung, 32:
   quotes beyond z = +-32 lie on the affine wing past it. a is each
-  expiry's ATM total standard deviation, estimated as fit's start does,
+  expiry's ATM total standard deviation, estimated as fit_lscw's start does,
   so that an expiry quoted on one side of the forward takes its level from
-  the others. Rows are [T, k, IV, ...], as for fit: finite, with T and IV
-  positive.
+  the others. Rows are [T, k, IV, ...], as for fit_lscw: finite, with T and IV
+  positive. The default h suits tight, long-dated SPX quotes, whose curvature
+  lies within |z| < 1.
   """
   rows = np.asarray(quotes, float)
   if (
@@ -154,16 +160,11 @@ def _term_step(x, h, g, weight):
 
 
 def _matched(source, grid, times):
-  """Parameters of a Surface or (terms, knots) array, as [log(level), shape].
-
-  A Surface may hold more slices than the expiries, as a published one does;
-  its rows at the expiries are used."""
+  """Parameters of a Surface or (terms, knots) array, as [log(level), shape]."""
   if isinstance(source, Surface):
-    times = tuple(map(float, times))
-    rows = dict(zip(source.times, source.parameters))
-    if source.family != Natural(grid) or not all(t in rows for t in times):
+    if source.family != Natural(grid) or source.times != tuple(times):
       raise ValueError("Warm start requires matching maturities and grid")
-    source = [rows[t] for t in times]
+    source = source.parameters
   x = np.array(source, dtype=float)
   if (
     x.shape != (len(times), len(grid))
@@ -187,7 +188,6 @@ def fit_lscw(
   term_sd=0.35,
   start=None,
   prior_center=None,
-  slices=4,
   roughness_sd=3.0,
   trace=None,
 ):
@@ -207,7 +207,7 @@ def fit_lscw(
   both sides.
 
   prior_sd broadcasts to (terms, knots) in [log(level), skew, curv, ...]
-  coordinates; by default 0.15 on log(level) and 3 on the shape
+  coordinates; by default 0.15 on log(level) and 30 on the shape
   parameters. roughness_sd adds a prior on the roughness of each shape,
   the integral of f''(z)^2 over the knots divided by 2 roughness_sd^2;
   +inf turns it off. term_sd penalizes changes in shape between adjacent
@@ -216,9 +216,9 @@ def fit_lscw(
   over a month. It broadcasts to (terms-1, knots-1); +inf turns it off,
   and an entry of +inf allows an event discontinuity in that gap.
 
-  slices certified slices are inserted between adjacent expiries by
-  `insert` (0 keeps the plain blend between fitted expiries); a warm start
-  from a surface with inserted slices uses its rows at the expiries.
+  A residual beyond huber errors counts linearly instead of quadratically.
+  max_steps bounds the Gauss-Newton steps.
+
   The returned surface is always certified. A poor fit to quotes is possible.
 
   trace, a dict, records for benchmarks the wall time (ms) of each stage:
@@ -244,7 +244,6 @@ def fit_lscw(
     or max_steps < 1
   ):
     raise ValueError("Expected positive Huber threshold and step budget")
-  slices = _count(slices)
   given = [s for s in (previous, start, prior_center) if isinstance(s, Surface)]
   if any(not isinstance(s.family, Natural) for s in given):
     raise ValueError(
@@ -272,7 +271,7 @@ def fit_lscw(
     x = _matched(previous, grid, times)
     prior = x.copy()
   sd = np.broadcast_to(
-    [0.15] + [3.0] * (m - 1) if prior_sd is None else prior_sd, x.shape
+    [0.15] + [30.0] * (m - 1) if prior_sd is None else prior_sd, x.shape
   )
   if not np.isfinite(sd).all() or (sd <= 0).any():
     raise ValueError("Expected positive, finite prior scales")
@@ -282,22 +281,13 @@ def fit_lscw(
   rough = np.zeros((m, m))
   if np.isfinite(roughness_sd):  # +inf: no roughness prior
     rough[1:, 1:] = roughness(grid) / roughness_sd**2
-  # Check term_sd before broadcasting: with one expiry it broadcasts to an
-  # empty array, on which any test passes.
-  ts = np.asarray(term_sd, float)
-  if np.isnan(ts).any() or (ts <= 0).any():
-    raise ValueError("Expected positive term scales")
-  ts = np.broadcast_to(ts, (n - 1, m - 1))
-  if n > 1:
-    ts = ts * np.sqrt(np.diff(times))[:, None]
-    wt = np.column_stack([np.zeros(n - 1), 1 / ts**2])
-  else:
-    wt = None
+  term = _term_weights(term_sd, times, m - 1)
+  term = np.column_stack([np.zeros(n - 1), term])  # none on the level
   with np.errstate(over="raise", invalid="raise", divide="raise"):
     for iteration in range(1, int(max_steps) + 1):  # noqa: B007 (read after the loop)
       h, g = _loss(grid, x, idx, k, w, err, split, prior, sd, huber, rough)
-      if wt is not None:
-        h, step = _term_step(x, h, g, wt)
+      if n > 1:
+        h, step = _term_step(x, h, g, term)
       else:
         step = np.linalg.solve(h, g[..., None])[..., 0]
       damp = np.maximum(
@@ -310,17 +300,5 @@ def fit_lscw(
     _lap(trace, "fit_ms", t0)
   # A repair holds the local curvature from the last iteration fixed.
   # It couples the expiries (term smoothing), as a banded factor.
-  built = _build(times, fitted, x, Natural(grid), h, False, slices, trace)
+  built = _build(times, fitted, x, Natural(grid), h, False, trace)
   return _result(built, iteration, idx, t, k, iv, e)
-
-
-MODELS = {"lscw": fit_lscw, "cvi": fit_cvi}
-
-
-def fit(quotes, model="lscw", **options):
-  """Fit quotes with a model, "lscw" or "cvi", and return the Result of its
-  function, fit_lscw or fit_cvi, which documents the options. Both take rows
-  [T, k, IV, IV error], and "cvi" also [T, k, mid IV, bid IV, ask IV]."""
-  if model not in MODELS:
-    raise ValueError(f"Expected a model among {sorted(MODELS)}, not {model!r}")
-  return MODELS[model](quotes, **options)
