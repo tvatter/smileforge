@@ -18,7 +18,6 @@ from smileforge import (
   project,
   repair,
 )
-from smileforge._repair import STEPS, _repair
 from smileforge.build import _central
 from smileforge.exact import _density, _segment, _tail
 from smileforge.lscw import _term_step, roughness
@@ -359,38 +358,6 @@ def ssvi_rows():
   )
 
 
-def test_repair_holds_fixed_slices():
-  s = fit_lscw(to_iv(bars())).surface
-  g, m = s.grid, len(s.grid)
-  x = np.array(s.parameters[3:6])
-  x[1] = 0.5 * (x[0] + x[2])
-  x[1, 0] = 1.02 * x[2, 0]  # above the later level
-  with pytest.raises(Rejected):
-    certify(g, x)
-  x[:, 0] = np.log(x[:, 0])
-  metric = np.broadcast_to(np.diag([100.0] + [1.0] * (m - 1)), (3, m, m))
-  y, steps = _repair(g, x, metric, fixed=[True, False, True])
-  assert steps > 0
-  assert y[[0, 2]].tobytes() == x[[0, 2]].tobytes()
-  y[:, 0] = np.exp(y[:, 0])
-  assert certify(g, y)
-  with pytest.raises(ValueError, match=r"one fixed flag per slice \(3\)"):
-    _repair(g, x, metric, fixed=[True, False])
-  # A flat fixed slice has zero wing slopes: its own float rows (slopes at
-  # least the margin) stay violated, and the free slice cannot move them.
-  # The repair stops once the free slice's rows hold, before the budget.
-  x = np.array(s.parameters[3:6])
-  x[0] = [0.5 * x[2, 0]] + [0.0] * (m - 1)
-  x[1] = 0.5 * (x[0] + x[2])
-  x[1, 0] = 1.02 * x[2, 0]
-  certify(g, x[[0, 2]])
-  x[:, 0] = np.log(x[:, 0])
-  y, steps = _repair(g, x, metric, fixed=[True, False, True])
-  assert 0 < steps < STEPS
-  y[:, 0] = np.exp(y[:, 0])
-  assert certify(g, y)
-
-
 # Default grid and prior
 def test_coverage_grid_knots():
   # a = 0.2 at T = 1 and 0.1 at T = 0.25: quoted z in [-2.5, 1.5] and
@@ -466,6 +433,8 @@ def test_default_fit_keeps_one_grid():
     assert s.grid == r.surface.grid
   with pytest.raises(ValueError, match="matching maturities and grid"):
     fit_lscw(q, grid=FIXTURE_GRID, previous=r.surface)
+  with pytest.raises(ValueError, match="matching maturities and grid"):
+    fit_lscw(q[q[:, 0] > q[0, 0]], previous=r.surface)  # one expiry fewer
 
 
 def test_trace_records_the_stages_and_changes_nothing():

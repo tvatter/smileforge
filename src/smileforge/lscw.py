@@ -152,16 +152,11 @@ def _term_step(x, h, g, weight):
 
 
 def _matched(source, grid, times):
-  """Parameters of a Surface or (terms, knots) array, as [log(level), shape].
-
-  A Surface may hold more slices than the expiries: its rows at the
-  expiries are used."""
+  """Parameters of a Surface or (terms, knots) array, as [log(level), shape]."""
   if isinstance(source, Surface):
-    times = tuple(map(float, times))
-    rows = dict(zip(source.times, source.parameters))
-    if source.family != Natural(grid) or not all(t in rows for t in times):
+    if source.family != Natural(grid) or source.times != tuple(times):
       raise ValueError("Warm start requires matching maturities and grid")
-    source = [rows[t] for t in times]
+    source = source.parameters
   x = np.array(source, dtype=float)
   if (
     x.shape != (len(times), len(grid))

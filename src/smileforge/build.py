@@ -67,9 +67,9 @@ def build_surface(
 
 
 def _lap(trace, key, t0):
-  """Add the wall time since t0 (ms) to trace[key] when there is a trace."""
+  """Record the wall time since t0 (ms) as trace[key], if there is a trace."""
   if trace is not None:
-    trace[key] = trace.get(key, 0.0) + 1e3 * (time.perf_counter() - t0)
+    trace[key] = 1e3 * (time.perf_counter() - t0)
 
 
 @contextmanager
@@ -85,7 +85,7 @@ def _build(times, rows, x, family, metric, fixed_level, trace):
   """build_surface, given also x, the rows with log levels (_proposal)."""
   # Before the certificate: a wrong argument is an error even if the slices
   # need no repair.
-  metric = _measured(family, x.shape, metric, fixed_level=fixed_level)
+  metric = _measured(family, x.shape, metric, fixed_level)
   if trace is not None:
     trace.update(times=np.array(times), fitted=rows, family=family)
   surface, check, repairs = None, "", 0
@@ -98,9 +98,7 @@ def _build(times, rows, x, family, metric, fixed_level, trace):
     trace.update(fitted_check=check)
   if surface is None:
     with _timed(trace, "repair_ms"):
-      rows, repairs = _proposal(
-        family, rows, x, metric, fixed_level=fixed_level
-      )
+      rows, repairs = _proposal(family, rows, x, metric, fixed_level)
   if trace is not None:
     trace.update(repaired=rows, repairs=repairs)
   if surface is None:

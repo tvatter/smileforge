@@ -18,6 +18,7 @@ from smileforge import (
   certify,
   fit_lscw,
   project,
+  repair,
 )
 from smileforge._repair import _repair
 from smileforge.exact import clear_cache
@@ -103,11 +104,12 @@ def test_surface_and_repair_same_with_grid_or_family():
   x[:, 0] = np.log(x[:, 0])
   m = len(g)
   metric = np.broadcast_to(np.diag([100.0] + [1.0] * (m - 1)), (3, m, m))
-  fixed = [True, False, True]
-  y, steps = _repair(g, x, metric, fixed=fixed)
-  z, again = _repair(Natural(g), x, metric, fixed=fixed)
+  y, steps = _repair(g, x, metric)
+  z, again = _repair(Natural(g), x, metric)
   assert steps == again > 0
   assert y.tobytes() == z.tobytes()
+  y[:, 0] = np.exp(y[:, 0])
+  assert certify(g, y)
 
 
 def test_repair_can_hold_levels():
@@ -124,26 +126,25 @@ def test_repair_can_hold_levels():
   block = np.eye(m)
   block[0, 1:] = block[1:, 0] = 0.1
   metric = np.broadcast_to(block, (3, m, m))
-  y, steps = _repair(g, x, metric, fixed=[True, False, True], fixed_level=True)
+  y, steps = _repair(g, x, metric, fixed_level=True)
   assert steps > 0
-  assert y[[0, 2]].tobytes() == x[[0, 2]].tobytes()
   assert y[:, 0].tobytes() == x[:, 0].tobytes()
   y[:, 0] = np.exp(y[:, 0])
   assert certify(g, y)
   with pytest.raises(TypeError, match="bool"):
-    _repair(g, x, metric, fixed_level=[True, True, True])
+    repair(g, y, metric, fixed_level=[True, True, True])
   with pytest.raises(ValueError, match="Expected a metric of shape"):
-    _repair(g, x, np.eye(3 * m), fixed_level=True)
-  # Holding nothing needs no per-slice metric: the banded factor of a
-  # coupled metric (here the identity) is fine, and nothing changes.
+    repair(g, y, np.eye(3 * m), fixed_level=True)
+  # Free levels need no per-slice metric: the banded factor of a coupled
+  # metric is fine, here the identity.
   band = np.zeros((m + 1, 3 * m))
   band[0] = 1
   with pytest.raises(ValueError, match="per-slice metric"):
-    _repair(g, x, band, fixed_level=True)
+    repair(g, y, band, fixed_level=True)
   y, steps = _repair(g, x, band)
-  z, again = _repair(g, x, band, fixed=[False] * 3)
+  z, again = _repair(g, x, np.broadcast_to(np.eye(m), (3, m, m)))
   assert steps == again > 0
-  assert y.tobytes() == z.tobytes()
+  np.testing.assert_allclose(y, z, rtol=0, atol=1e-12)
 
 
 def test_fit_and_project_take_a_natural_family():
@@ -310,10 +311,9 @@ def test_clamped_without_zero_knot_repairs_calendar():
   x[:, 0] = np.log(x[:, 0])
   m = 1 + family.size
   metric = np.broadcast_to(np.eye(m), (2, m, m))
-  y, steps = _repair(family, x, metric, fixed=[True, False], fixed_level=True)
+  y, steps = _repair(family, x, metric, fixed_level=True)
   assert steps > 0
-  assert y[0].tobytes() == x[0].tobytes()
-  assert y[1, 0] == x[1, 0]
+  assert y[:, 0].tobytes() == x[:, 0].tobytes()
   y[:, 0] = np.exp(y[:, 0])
   assert certify(family, y)
 

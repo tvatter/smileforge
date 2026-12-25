@@ -150,10 +150,6 @@ def test_repair_takes_and_returns_levels():
   same, steps = repair(good.grid, P)
   assert steps == 0
   assert same.tobytes() == P.tobytes()
-  # Slices held fixed, too.
-  fixed = np.arange(len(rows)) % 2 == 0
-  y, steps = repair(family, y, fixed=fixed)
-  assert steps == 0
   for bad in (-rows, rows * np.nan):
     with pytest.raises(ValueError, match="positive levels"):
       repair(family, bad)
@@ -162,8 +158,6 @@ def test_repair_takes_and_returns_levels():
       repair(family, bad)
   with pytest.raises(ValueError, match="Expected a metric of shape"):
     repair(family, rows, metric=np.eye(1 + family.size)[None])
-  with pytest.raises(ValueError, match="one fixed flag per slice"):
-    repair(family, rows, fixed=[True])
   # A metric that is not positive definite: the projection has no solution.
   singular = np.zeros((len(rows), 1 + family.size, 1 + family.size))
   with pytest.raises(Rejected) as e:

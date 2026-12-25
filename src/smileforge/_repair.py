@@ -259,10 +259,15 @@ def _logged(rows):
   return out
 
 
-def _free(shape, metric, fixed, fixed_level):
-  """Mask of the coordinates of (slices, 1 + size) rows that may move,
-  flat, None if nothing is held; checks the arguments of a repair."""
+def _measured(family, shape, metric, fixed_level):
+  """The metric of a repair of (slices, 1 + size) rows as an array, the
+  default one if it is None, once the family and the arguments of the repair
+  are checked: a wrong one is an error, not a repair that fails."""
+  _exact(family)
   n, d = shape
+  if metric is None:
+    metric = np.repeat(center_metric(family)[None], n, axis=0)
+  metric = np.asarray(metric)
   # A banded factor has its diagonal, positive, in its first row.
   banded = metric.ndim == 2 and metric.shape[1] == n * d
   if metric.shape != (n, d, d) and not (banded and (metric[0] > 0).all()):
@@ -272,42 +277,18 @@ def _free(shape, metric, fixed, fixed_level):
     )
   if not isinstance(fixed_level, (bool, np.bool_)):
     raise TypeError("fixed_level must be a bool")
-  if fixed is None and not fixed_level:
-    return None
-  mask = np.ones((n, d), bool)
-  if fixed is not None:
-    fixed = np.asarray(fixed, bool)
-    if fixed.shape != (n,):
-      raise ValueError(
-        f"Expected one fixed flag per slice ({n}), not shape {fixed.shape}"
-      )
-    mask[fixed] = False
-  if fixed_level:
-    mask[:, 0] = False
-  if not mask.all() and metric.ndim != 3:
-    raise ValueError("Fixed slices or levels need a per-slice metric")
-  return mask.ravel()
-
-
-def _measured(family, shape, metric, fixed=None, fixed_level=False):
-  """The metric of a repair of (slices, 1 + size) rows as an array, the
-  default one if it is None, once the family and the arguments of the repair
-  are checked: a wrong one is an error, not a repair that fails."""
-  _exact(family)
-  if metric is None:
-    metric = np.repeat(center_metric(family)[None], shape[0], axis=0)
-  metric = np.asarray(metric)
-  _free(shape, metric, fixed, fixed_level)
+  if fixed_level and banded:
+    raise ValueError("Fixed levels need a per-slice metric")
   return metric
 
 
-def _proposal(family, rows, x, metric, fixed=None, fixed_level=False):
+def _proposal(family, rows, x, metric, fixed_level):
   """repair on rows, given also x, the rows with their log levels: a fit in
   log levels passes its own, as log(exp(x)) can differ from x in the last
   bit. The metric is that of _measured."""
   try:
     with np.errstate(over="raise", invalid="raise", divide="raise"):
-      y, steps = _repair(family, x, metric, fixed, fixed_level)
+      y, steps = _repair(family, x, metric, fixed_level)
       level = np.exp(y[:, 0])
   except (
     ValueError,
@@ -321,7 +302,7 @@ def _proposal(family, rows, x, metric, fixed=None, fixed_level=False):
   return y, steps
 
 
-def repair(family, rows, metric=None, fixed=None, fixed_level=False):
+def repair(family, rows, metric=None, fixed_level=False):
   """Move slices the least until they meet the conditions of the
   certificate, linearized and in floating point.
 
@@ -338,34 +319,30 @@ def repair(family, rows, metric=None, fixed=None, fixed_level=False):
   towards the center. A metric that couples the slices is given by its
   banded Cholesky factor (scipy.linalg.cholesky_banded, lower).
 
-  fixed marks slices that must not move, one flag per slice, and
   fixed_level=True holds the level of every slice, for a model whose level
-  is data. Both need a metric per slice. Raises Rejected if a projection
+  is data. It needs a metric per slice. Raises Rejected if a projection
   cannot be solved."""
   family = family_of(family)
   rows = _checked(family, rows)
-  metric = _measured(family, rows.shape, metric, fixed, fixed_level)
-  return _proposal(family, rows, _logged(rows), metric, fixed, fixed_level)
+  metric = _measured(family, rows.shape, metric, fixed_level)
+  return _proposal(family, rows, _logged(rows), metric, fixed_level)
 
 
-def _repair(family, raw, metric, fixed=None, fixed_level=False):
+def _repair(family, raw, metric, fixed_level=False):
   """Project onto local tangent halfspaces. A dual NNLS solve works on the
   selected rows. Regularize redundant rows and re-evaluate after each step.
 
   Rows are [log level, beta] of slices of the spline family (a knot grid
-  means the natural spline, natural.Natural).
+  means the natural spline, natural.Natural). The metric is that of
+  _measured.
 
-  `fixed` optionally marks slices that must not move. Their rows come back
-  unchanged; constraints that involve them and a free slice still apply,
-  and constraints on fixed slices alone are left out. `fixed_level=True`
-  holds only the level of every slice (as for a family whose level is
-  data, not a parameter): the shapes move in the metric restricted to the
-  shape. Holding anything needs a per-slice (three-dimensional) metric.
+  `fixed_level=True` holds the level of every slice (as for a family whose
+  level is data, not a parameter): the shapes move in the metric restricted
+  to the shape.
   """
   family = family_of(family)
   x = raw.copy()
   n, d = x.shape
-  free = _free(x.shape, metric, fixed, fixed_level)
   if fixed_level:
     # Decouple the held levels in the metric, so that a step on the shape
     # alone stays on the shape: its inverse block is then the inverse of
@@ -378,18 +355,17 @@ def _repair(family, raw, metric, fixed=None, fixed_level=False):
   history = {}
   for it in range(STEPS):
     cuts = _cuts(family, x, pad, history)
-    if cuts is not None and free is not None:
-      # Rows are 4 * pad - gap, and a row is violated when gap < pad. Stop
-      # when no row that a free coordinate can move is violated.
-      A, h = cuts
-      A = A * free
-      keep = A.any(axis=1)
-      cuts = (A[keep], h[keep]) if (h[keep] > 3 * pad).any() else None
     if cuts is None:
       return x, it
+    A, h = cuts
+    if fixed_level:
+      # The shapes alone move. A row that they cannot move is left out: the
+      # calendar order of natural splines at k = 0, where f = 1.
+      A[:, ::d] = 0
+      keep = A.any(axis=1)
+      A, h = A[keep], h[keep]
     if transform is None and metric.ndim == 3:
       transform = np.linalg.inv(np.linalg.cholesky(metric)).transpose(0, 2, 1)
-    A, h = cuts
     # Cap dense work in pathological cases. Rebuild constraints next step.
     if len(h) > 2 * n * d:
       ix = np.argpartition(-h, 2 * n * d)[: 2 * n * d]
