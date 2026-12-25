@@ -40,7 +40,7 @@ These are left out, and nothing else is:
 
 ## Fit
 
-`fit_lscw` with its defaults (branch `feat/spline-families`, commit 34d061d), on the quotes of the kept expiries only. The rules read its certified slices at those expiries. `fit_cvi`, with its defaults too, repeats everything as a check.
+`fit_lscw` with its defaults (branch `feat/spline-families`, commit 34d061d), on the quotes of the kept expiries only. The rules read its certified slices at those expiries. `fit_cvi`, with its defaults too, repeats everything as a check. The default prior of `fit_lscw` on the shape became ten times weaker after the runs (a standard deviation of 30 instead of 3), and this evaluation keeps the 3 that was fixed here before the new data (`rules_run.lscw`).
 
 Forwards and discounts come from put-call parity at each expiry, the hidden ones included: the rules interpolate volatility, not forwards.
 
