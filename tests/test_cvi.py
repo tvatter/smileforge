@@ -43,7 +43,10 @@ def quotes_of(market):
   return np.array(market["quotes"], float)  # null becomes NaN
 
 
-def small(onesided=True):
+FREE = np.zeros((2, len(KNOTS) - 1))  # no term between three expiries
+
+
+def small(onesided=True, term=FREE):
   """A program of three expiries, the level of the second above that of the
   third, with its quotes [e, z, mid, bid, ask] in units of f, and anchors."""
   rng = np.random.default_rng(3)
@@ -56,7 +59,7 @@ def small(onesided=True):
   if onesided:
     bid[::4], ask[3::8] = np.nan, np.nan
   f = np.array([mid, bid, ask])
-  program = _Program(Clamped(KNOTS), a, e, z, f, STRIKES, SMOOTHING)
+  program = _Program(Clamped(KNOTS), a, e, z, f, STRIKES, SMOOTHING, term)
   return program, a, e, z, f
 
 
@@ -312,7 +315,7 @@ def test_a_spread_near_zero():
   # spreads' ratio, not the square of it, and no change of variables.
   _, a, e, z, f = small(onesided=False)
   f[1:, 20] = f[0, 20] - 1e-9, f[0, 20] + 1e-9
-  p = _Program(Clamped(KNOTS), a, e, z, f, STRIKES, SMOOTHING)
+  p = _Program(Clamped(KNOTS), a, e, z, f, STRIKES, SMOOTHING, FREE)
   _, w = p.solve()
   spread, n, m = f[2] - f[1], len(p.q), len(z)
   spread[20] = TIGHT * np.median(spread[15:30])
@@ -421,8 +424,8 @@ def test_one_input_format_for_both_models():
   with pytest.raises(ValueError, match=r"\['cvi', 'lscw'\], not 'ssvi'"):
     fit(four, model="ssvi")
   # An option of the other model.
-  with pytest.raises(TypeError, match=r"fit_cvi.*term_sd"):
-    fit(four, model="cvi", term_sd=0.1)
+  with pytest.raises(TypeError, match=r"fit_cvi.*huber"):
+    fit(four, model="cvi", huber=2.0)
   with pytest.raises(TypeError, match=r"fit_lscw.*smoothing"):
     fit(four, smoothing=0.1)
 

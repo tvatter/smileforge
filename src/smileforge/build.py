@@ -127,6 +127,19 @@ def _central(t, k, w):
   return central
 
 
+def _term_weights(term_sd, times, size):
+  """The weights 1 / (term_sd^2 (T_i+1 - T_i)) of the squared changes in
+  shape between consecutive expiries, (expiries - 1, size). term_sd
+  broadcasts to that shape, and +inf gives 0."""
+  # Checked before broadcasting: with one expiry it broadcasts to an empty
+  # array, on which any test passes.
+  ts = np.asarray(term_sd, float)
+  if np.isnan(ts).any() or (ts <= 0).any():
+    raise ValueError("Expected positive term scales")
+  ts = np.broadcast_to(ts, (len(times) - 1, size))
+  return 1 / (ts * np.sqrt(np.diff(times))[:, None]) ** 2
+
+
 def _result(built, steps, idx, t, k, iv, err):
   """The Result of a fit: built with the errors of its slices at quotes
   [t, k, iv, err] of the expiries idx."""
