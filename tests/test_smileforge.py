@@ -267,6 +267,25 @@ def test_fit_matches_independent_least_squares():
   np.testing.assert_allclose([np.log(a), *beta], x, rtol=0, atol=1e-7)
 
 
+def test_the_default_fit_converges_on_steep_wings():
+  # A step moves a shape parameter by 1 at most. The far wings of these
+  # smiles, as those of some stocks, have slopes of f above 6.
+  z = np.linspace(-30, 30, 80)
+  f = 1 + 8 * (np.sqrt(144 + z**2) - 12)
+  q = np.concatenate(
+    [
+      np.c_[np.full(80, T), a * z, a * np.sqrt(f / T), np.full(80, 0.002)]
+      for T, a in ((0.02, 0.02), (0.04, 0.025))
+    ]
+  )
+  r = fit_lscw(q)
+  assert 6 < r.steps < 30
+  assert r.iv_rmse < 0.02
+  best = np.array(fit_lscw(q, max_steps=100).surface.parameters)
+  np.testing.assert_allclose(r.surface.parameters, best, rtol=0, atol=1e-4)
+  assert fit_lscw(q, max_steps=6).iv_rmse > 0.05  # six steps are too few
+
+
 def test_one_sided_expiry_starts_from_the_others():
   # T = 0.5 is quoted on puts only, with a smile: its central variance
   # rate is interpolated in time between the flat 0.2 at T = 0.25 and the
