@@ -92,16 +92,16 @@ def write_run(results, name, underlying, days):
   """A run in the layout of rules_run.py with random errors: three hidden
   expiries a day and design, the first one within two weeks, and three pairs
   of neighbors, of which `rays` fails in none and the others in some. One
-  average at equal d2 is no function of the strike."""
+  average at equal d2 is no function of the strike. A coin has no monthlies."""
   from experiments.benchmark import rules_report as report
   from experiments.benchmark.rules import AVERAGES
   from experiments.benchmark.rules_run import REGIONS
 
-  rng = np.random.default_rng([*name.encode()])
+  rng, coin = np.random.default_rng([*name.encode()]), underlying == "BTC"
   levels = dict(
     day=days,
     clock=["trading", "calendar"],
-    design=report.DESIGNS,
+    design=[d for d in report.DESIGNS if not (coin and d == "monthlies")],
     fit=["lscw", "cvi", "none"],
     e=[6, 12, 18],
   )
@@ -512,7 +512,7 @@ def test_rows_have_the_numbers_of_the_report(reported, tmp_path):
     assert row[2:] == [*want[:2], "--", want[2]]
 
   y = y[(y.fit == "lscw") & (y.design == "thin-0.8") & ~y.beyond]
-  row = cells(tmp_path, "weekends")[3]
+  row = cells(tmp_path, "weekends")[2]
   assert row == ["", "factor $5$"] + [
     f"{mean(y[y.clock == clock], *at):.3f}"
     for clock in ("calendar", "trading")
@@ -586,10 +586,11 @@ def test_every_table_that_the_paper_reads(reported, tmp_path):
   # The lines of the rounds: 5 + 3, 6 + 4, 6 + 6 and 10 + 10.
   lines = [len(cells(tmp_path, f"claims-{i}")) for i in (1, 2, 3, 4)]
   assert lines == [8, 10, 12, 20]
-  assert len(cells(tmp_path, "weekends")) == 4 * 4
-  # Every rule has a row: errors on the chains of two data sets, then the
-  # pairs with a negative density, for averages that have it at each weight.
-  got = {" & ".join(r[:-10]): r[-10:] for r in cells(tmp_path, "rules")}
+  assert len(cells(tmp_path, "weekends")) == 4 * 3
+  # Every rule has a row of twelve columns: three with its name, its errors on
+  # the chains of two data sets, and the pairs with a negative density, for the
+  # averages that have one at each weight.
+  got = {" & ".join(r[:-9]): r[-9:] for r in cells(tmp_path, "rules")}
   labels = {r: label for block in tex.RULES for r, label in block.items()}
   assert set(got) == {labels[r] for r in ("usual", *RULES)}
   far = [
@@ -602,6 +603,7 @@ def test_every_table_that_the_paper_reads(reported, tmp_path):
       f"{mean(q[q.design == design], rule, col):.3f}"
       for q in far
       for design in tex.CHAINS
+      if (q.design == design).any()
     ]
     want += [f"{len(bad)}", f"{bad[f'quoted_{rule}'].sum()}"]
     assert got[labels[name]] == want
