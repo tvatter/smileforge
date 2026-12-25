@@ -1,28 +1,18 @@
-# /// script
-# requires-python = ">=3.11"
-# dependencies = ["mpmath==1.3.0"]
-# ///
 """The whole surface: its two ends, local volatility and the spline test.
 
-Run with `uv run docs/paper/checks/surface.py`. The first part proves the
-identities by exact algebra: scaling before the first expiry, adding a
-constant on every ray after the last one, the local variance, and the
-rational numbers that decide the conditions for spline smiles with straight
-wings. The second part checks the formula for the local variance against
-Dupire's equation, with option prices of 40 digits at nearby times and
+The first part proves the identities by exact algebra: scaling before the
+first expiry and adding a constant on every ray after the last one
+(prop:ends), the local variance (eq:local), and the rational numbers that
+decide the two conditions for a smile whose total variance is a spline with
+straight wings. The second part checks the formula for the local variance
+against Dupire's equation, with option prices of 40 digits at nearby times and
 strikes of a surface between two smiles.
 """
 
-from algebra import prove, var
-from mpmath import e, mp, mpf, ncdf, nstr, sqrt
+from mpmath import mp, mpf, nstr
+from tools import call, density, prove, psi, solve, sqrt, var
 
 y, v, p, q = var("y v p q")
-
-
-def psi(y, v, p, q):
-  return (v + y * p) * (1 - p**2 / 4) - 2 * p**2 / v + q
-
-
 J, Psi = v + y * p, psi(y, v, p, q)
 g, h, V1 = v**2 * Psi / J**3, v / J, p / J
 
@@ -34,12 +24,12 @@ prove(
   Psi + (1 - la**2) * J * p**2 / 4,
 )
 prove("the limit of la in strikes", 4 * Psi / (J * p**2), 4 * g / (v * V1) ** 2)
-prove("a constant added to v", Psi.diff("v"), 1 - p**2 / 4 + 2 * p**2 / v**2)
+prove("a constant added to v", Psi.diff(v), 1 - p**2 / 4 + 2 * p**2 / v**2)
 w, w1 = var("w w1")
 E = (2 * w + y * w1) * (1 - w1**2 / (16 * w)) - 3 * w1**2 / (2 * w)
 prove(
   "a constant added to v^2",
-  E.diff("w"),
+  E.diff(w),
   2 * (1 - w1**2 / (16 * w))
   + (2 * w + y * w1) * w1**2 / (16 * w**2)
   + 3 * w1**2 / (2 * w**2),
@@ -59,10 +49,10 @@ prove(
   "spline: V^2 - k V V'", a**2 * f - a * z * slope / 2, a**2 * (f - z * fz / 2)
 )
 
-# Wings, V^2 = al + be k, at the point where (near) stops.
+# Wings, V^2 = al + be k, at the point where V^2 - k V V' reaches 24.
 al, be = var("al be")
 k = (48 - 2 * al) / be
-prove("wing: (near) stops", al + be * k - k * be / 2, 24)
+prove("wing: V^2 - k V V' is 24", al + be * k - k * be / 2, 24)
 prove("wing: its ray", k**2 / (al + be * k), k**2 / (48 - al))
 
 mp.dps = 40
@@ -85,16 +75,11 @@ class Smile:
 
   def on(self, ray):
     """The smile and two derivatives in the ray, at the ray."""
-    low, high = mpf(-20), mpf(20)
-    for _ in range(140):
-      mid = (low + high) / 2
-      low, high = (mid, high) if mid < ray * self.jet(mid)[0] else (low, mid)
-    k = (low + high) / 2
+    k = solve(lambda k: k - ray * self.jet(k)[0], mpf(-20), mpf(20))
     V, P, Q = self.jet(k)
     J = V / (1 - k * P / V)
-    g = (1 - k * P / V) ** 2 - (V * P / 2) ** 2 + V * Q
     p = P * J
-    return V, p, g * J**3 / V**2 - (J * (1 - p * p / 4) - 2 * p * p / V)
+    return V, p, density(k, V, P, Q) * J**3 / V**2 - psi(ray, V, p, 0)
 
 
 def average(jets, u, power):
@@ -108,19 +93,18 @@ def average(jets, u, power):
   return [v, p, q], (v1**2 - v0**2) / (2 * v)
 
 
+def on(ray, u, power):
+  """The average on a ray, as a jet, and its derivative in the weight."""
+  return average([x.on(ray) for x in pair], u, power)
+
+
 def ray_of(k, u, power):
   """The ray on which the average meets the strike k."""
-  low, high = mpf(-9), mpf(9)
-  for _ in range(140):
-    mid = (low + high) / 2
-    level = average([x.on(mid) for x in pair], u, power)[0][0]
-    low, high = (mid, high) if mid * level < k else (low, mid)
-  return (low + high) / 2
+  return solve(lambda ray: ray * on(ray, u, power)[0][0] - k, mpf(-9), mpf(9))
 
 
 def price(k, u, power):
-  V = average([x.on(ray_of(k, u, power)) for x in pair], u, power)[0][0]
-  return ncdf(-k / V + V / 2) - e**k * ncdf(-k / V - V / 2)
+  return call(k, on(ray_of(k, u, power), u, power)[0][0])
 
 
 pair = [
@@ -131,7 +115,7 @@ u, step = mpf("0.4"), mpf("1e-9")
 for power in (1, 2):
   for k in (mpf("-0.2"), mpf("0.05")):
     ray = ray_of(k, u, power)
-    (v, p, q), rate = average([x.on(ray) for x in pair], u, power)
+    (v, p, q), rate = on(ray, u, power)
     formula = 2 * (v + ray * p) ** 2 * rate / psi(ray, v, p, q)
     here = price(k, u, power)
     in_time = (price(k, u + step, power) - price(k, u - step, power)) / 2 / step
