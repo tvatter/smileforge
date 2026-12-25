@@ -161,8 +161,9 @@ class Surface:
     the same shape. They can cycle where a ray is almost tangent to a smile:
     after a few steps, one that leaves the bracket of the root, or is not
     half as long as the one before, gives way to a bisection. The steps stop
-    below 1e-7, and the last one enters the result to first order: the error
-    left is of the order of its square."""
+    below 1e-7, or 1e-13 x for a large x, whose rounding can exceed 1e-7, and
+    the last one enters the result to first order: the error left is of the
+    order of its square."""
     knots, a, _, table = self._pieces
     both = np.array([[i - 1], [i]])
     first, k = both * (len(knots) + 1), k / a[both]
@@ -187,7 +188,7 @@ class Surface:
       gap, slope = y0 - y1, d0 + d1
       step = gap / slope
       size = abs(step)
-      done = size < 1e-7
+      done = size < np.maximum(1e-7, 1e-13 * x)
       if done.all():
         return 1 / (y0 - d0 * step)
       if n < _FREE:

@@ -245,6 +245,18 @@ def test_steps_that_only_nibble_at_the_bracket(monkeypatch, rows, t, points):
   np.testing.assert_allclose(np.sqrt(t) * s.iv(t, k), v, rtol=1e-14)
 
 
+def test_slices_far_apart_on_a_ray():
+  # Right after the first expiry, these rays meet the second slice where V is
+  # about 1e9 times V on the first one. The steps are in this ratio, whose
+  # rounding error alone is above 1e-7.
+  rows = [[1e-4, 0, 0, 0, 0], [1, 0.5, 0.5, 0.5, 0.5]]
+  s = Surface((1, 2), rows, (-3, -1, 0, 1, 3))
+  t, k = 1 + 1e-9, np.arange(20, 101)
+  v, u = np.sqrt(t) * s.iv(t, k), s.weight(t, 1)
+  one, two = (jet(s, i, k / v)[0] for i in (0, 1))
+  np.testing.assert_allclose(v, (1 - u) * one + u * two, rtol=1e-14)
+
+
 def test_too_few_steps_are_an_error_not_a_wrong_value(monkeypatch):
   s = panel("b")
   monkeypatch.setattr("smileforge.surface._STEPS", 2)
