@@ -4,6 +4,7 @@ dependencies."""
 
 import numpy as np
 import pytest
+from scipy.special import ndtr
 
 pd = pytest.importorskip("pandas", reason="benchmark group not installed")
 pytest.importorskip("clarabel", reason="benchmark group not installed")
@@ -126,7 +127,8 @@ def test_flat_smiles_stay_flat_under_the_volatility_rules():
   fam = Natural((-2.0, -1.0, 0.0, 1.0, 2.0))
   lo, hi = (Smile(fam, [a, *np.zeros(fam.size)]) for a in (0.1, 0.3))
   k = np.linspace(-1, 1, 21)
-  for name in RULES.keys() - {"quantiles", "blend"}:
+  others = {"quantiles", "blend", "normal", "implicit", "diffusion", "bass"}
+  for name in RULES.keys() - others:
     o = RULES[name](lo, hi, 0.4, 0.04, k)
     np.testing.assert_allclose(o, black.otm(k, 0.04), rtol=1e-11, err_msg=name)
 
@@ -197,6 +199,107 @@ def test_quantiles_against_the_least_average_of_calls(gaps):
   )
   o = RULES["quantiles"](lo, hi, 0.4, level, k)
   np.testing.assert_allclose(o, want, rtol=1e-7, atol=1e-11)
+
+
+def test_normal_volatility_averaged_along_its_rays(gaps):
+  from scipy.optimize import brentq
+  from scipy.stats import norm
+
+  from experiments.benchmark.rules import RULES
+
+  def price(x, b):
+    """Out of the money, x = K / F - 1, for normal moves with deviation b."""
+    return b * norm.pdf(x / b) - abs(x) * norm.sf(abs(x) / b)
+
+  def on_ray(smile, y):
+    """The normal volatility at the strike with x = y b."""
+
+    def miss(b):
+      k = np.log1p([y * b])
+      return price(y * b, b) - black.otm(k, smile(k)[0] ** 2)[0]
+
+    return brentq(miss, 1e-4, 0.9, xtol=1e-15, rtol=1e-14)
+
+  y = np.array([-1.0, -0.3, 0.0, 0.4, 1.7])
+  for lo, hi in gaps[1][::4]:
+    b = np.array([[on_ray(q, x) for x in y] for q in (lo, hi)])
+    b = 0.7 * b[0] + 0.3 * b[1]
+    o = np.array([price(*x) for x in zip(y * b, b)])
+    level = black.implied_w(0.0, o[2])
+    got = RULES["normal"](lo, hi, 0.5, level, np.log1p(y * b))
+    np.testing.assert_allclose(got, o, rtol=1e-6)
+
+
+class Displaced:
+  """The smile of c + (1 - c) L, with L lognormal of total volatility s."""
+
+  def __init__(self, c, s):
+    self.c, self.s = c, s
+    self.atm = self(np.zeros(1))[0][0]
+
+  def __call__(self, k):
+    end = 12 * self.s  # constant beyond, where there is no probability left
+    k, inside = np.clip(k, -end, end), np.abs(k) < end
+    x = np.log((np.exp(k) - self.c) / (1 - self.c))
+    v = np.sqrt(black.implied_w(k, (1 - self.c) * black.otm(x, self.s**2)))
+    # The probability of a price above the strike, in both ways.
+    a, b = -k / v - v / 2, -x / self.s - self.s / 2
+    side = np.where(k < 0, -1, 1)
+    slope = side * (ndtr(side * a) - ndtr(side * b)) * np.exp(a * a / 2)
+    return v, np.where(inside, slope * black.SQRT2PI, 0)
+
+
+@pytest.mark.parametrize("c", [0.0, -0.3, 0.2])
+def test_dynamic_rules_between_displaced_lognormal_laws(c):
+  """dS = v (S - c) dW, whose v is constant, is a local volatility that does
+  not depend on time, and a martingale of Bass."""
+  from experiments.benchmark.rules import RULES
+
+  lo, hi = Displaced(c, 0.1), Displaced(c, 0.12)
+  for u in (0.2, 0.7):
+    q = Displaced(c, np.sqrt((1 - u) * 0.1**2 + u * 0.12**2))
+    k = np.linspace(-4, 4, 17) * q.atm
+    for name, error in (("diffusion", 1e-4), ("bass", 2e-6)):
+      o = RULES[name](lo, hi, 0.5, q.atm**2, k)
+      v = np.sqrt(black.implied_w(k, o))
+      np.testing.assert_allclose(v, q(k)[0], rtol=error, err_msg=name)
+
+
+def test_the_implicit_step_solves_its_equation(gaps):
+  from experiments.benchmark.rules import RULES
+
+  def bend(x, K):
+    """The second derivative in K, for x at the strikes K."""
+    left, right = np.diff(x, axis=0) / np.diff(K, axis=0)
+    return 2 * (right - left) / (K[2] - K[0])
+
+  for lo, hi in gaps[1][::4]:
+    level = 0.6 * lo.atm**2 + 0.4 * hi.atm**2
+    k = np.array([-1.5, -0.8, -0.3, 0.3, 0.7, 1.2]) * hi.atm
+    k = k + 0.05 * hi.atm * np.array([[-1], [0], [1]])
+    a, b = (black.otm(k, q(k)[0] ** 2) for q in (lo, hi))
+    c = RULES["implicit"](lo, hi, 0.4, level, k.ravel()).reshape(k.shape)
+    # (C - C0) / C'' is the same share of (C1 - C0) / C1'' at all strikes.
+    K = np.exp(k)
+    t = (c - a)[1] / bend(c, K) * bend(b, K) / (b - a)[1]
+    np.testing.assert_allclose(t, t[0], rtol=3e-3)
+    assert 0 < t[0] < 1
+
+
+def test_the_rules_with_a_price_process_are_free_of_arbitrage(gaps):
+  from experiments.benchmark.rules import RULES
+
+  for lo, hi in gaps[1][::3]:
+    k = np.linspace(-3, 2, 101) * hi.atm
+    levels = lo.atm**2 + np.linspace(0, 1, 5) * (hi.atm**2 - lo.atm**2)
+    for name in ("normal", "implicit", "diffusion", "bass"):
+      c = np.array([RULES[name](lo, hi, 0.5, w, k) for w in levels])
+      # Calls increase in time, and decrease in the strike and are convex.
+      assert (np.diff(c, axis=0) > 0).all(), name
+      slope = np.diff(c + np.maximum(-np.expm1(k), 0)) / np.diff(np.exp(k))
+      assert (slope > -1).all(), name
+      assert (slope < 0).all(), name
+      assert (np.diff(slope) > 0).all(), name
 
 
 def test_density_on_rays_against_black_prices(gaps):
