@@ -132,7 +132,7 @@ The parameters `[level, skew, curv, put1, call1, ...]` are read off the smile: t
 - `strikes=20`: how many for each constraint.
 - `passes=2`: programs solved in turn, the first without the density condition.
 
-The defaults follow the paper. The evidence in our note also uses the knots of LSCW, less smoothing <!-- setting --> and tied expiries <!-- setting -->, with which CVI and LSCW are equally accurate:
+The defaults follow the paper. The evidence in our note also uses the knots of LSCW, less smoothing <!-- setting --> and tied expiries, <!-- setting --> with which CVI and LSCW are equally accurate:
 
 ```python
 import numpy as np
