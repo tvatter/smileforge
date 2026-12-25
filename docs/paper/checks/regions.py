@@ -51,7 +51,7 @@ for draw, name in (
 ):
   for size in (2, 3):
     done = beyond = 0
-    while done < 10_000:
+    while done < 20_000:
       y = rational(-9, 9)
       jets = [draw(y) for _ in range(size)]
       if None in jets:

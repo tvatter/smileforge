@@ -48,7 +48,7 @@ MEANS = {
 }
 failures = dict.fromkeys(MEANS, 0)
 pairs = 0
-while pairs < 1000:
+while pairs < 1500:
   first, second = law(), law()
   if len(set(first[0])) < 2 or len(set(second[0])) < 2:
     continue
