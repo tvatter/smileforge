@@ -286,6 +286,22 @@ def test_the_default_fit_converges_on_steep_wings():
   assert fit_lscw(q, max_steps=6).iv_rmse > 0.05  # six steps are too few
 
 
+def test_a_fit_that_overshoots_goes_back():
+  # Full Gauss-Newton steps go back and forth for good between two points
+  # here: seven quotes on a smile and one far off it.
+  k = [-0.18189, -0.17687, -0.17505, -0.07729]
+  k += [-0.03515, 0.05012, 0.06018, 0.10341]
+  iv = [0.40009, 0.40057, 0.39577, 0.3553, 0.33935, 0.3032, 0.41046, 0.28265]
+  error = [0.0161, 0.01536, 0.01509, 0.00549]
+  error += [0.00377, 0.00372, 0.00396, 0.00553]
+  q = np.c_[np.full(8, 0.02656), k, iv, error]
+  r = fit_lscw(q)
+  assert r.steps < 30
+  best = fit_lscw(q, max_steps=1000)
+  assert r.steps == best.steps
+  assert r.surface.parameters == best.surface.parameters
+
+
 def test_one_sided_expiry_starts_from_the_others():
   # T = 0.5 is quoted on puts only, with a smile: its central variance
   # rate is interpolated in time between the flat 0.2 at T = 0.25 and the

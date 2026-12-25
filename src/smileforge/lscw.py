@@ -138,7 +138,9 @@ def _loss(grid, x, idx, k, w, err, split, prior, sd, huber, rough):
   grad = np.add.reduceat(Y * u[:, None], split, axis=0) + (x - prior) / sd**2
   hess += rough  # on the shape itself, whatever the prior center
   grad += x @ rough
-  return hess, grad
+  near = np.minimum(abs(u), huber)
+  cost = np.sum(near * (2 * abs(u) - near)) + np.sum((x @ rough) * x)
+  return hess, grad, (cost + np.sum(((x - prior) / sd) ** 2)) / 2
 
 
 def _term_step(x, h, g, weight):
@@ -286,16 +288,26 @@ def fit_lscw(
   term = _term_weights(term_sd, times, m - 1)
   term = np.column_stack([np.zeros(n - 1), term])  # none on the level
   with np.errstate(over="raise", invalid="raise", divide="raise"):
+    least, move = np.inf, np.zeros_like(x)
     for iteration in range(1, int(max_steps) + 1):  # noqa: B007 (read after the loop)
-      h, g = _loss(grid, x, idx, k, w, err, split, prior, sd, huber, rough)
+      H, g, cost = _loss(
+        grid, x, idx, k, w, err, split, prior, sd, huber, rough
+      )
+      cost += np.sum(term * np.diff(x, axis=0) ** 2) / 2
+      if cost > least:  # too far: go back half the way
+        move /= 2
+        x += move
+        continue
+      least = cost
       if n > 1:
-        h, step = _term_step(x, h, g, term)
+        h, step = _term_step(x, H, g, term)
       else:
-        step = np.linalg.solve(h, g[..., None])[..., 0]
+        h, step = H, np.linalg.solve(H, g[..., None])[..., 0]
       damp = np.maximum(
         1, np.maximum(abs(step[:, 0]) / 0.20, abs(step[:, 1:]).max(1) / 1.0)
       )
-      x -= step / damp[:, None]
+      move = step / damp[:, None]
+      x -= move
       if abs(step).max() < 1e-4:
         break
     fitted = _decode(x)
