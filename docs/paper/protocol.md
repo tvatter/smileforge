@@ -439,6 +439,74 @@ Secondary results:
 - **CVI as the fit** gives nearly the same numbers and the same outcome of (3b) to (3d). It refuses 3 chains of BTC and 18 of ETH, in which a quote has a bid below its intrinsic value and an ask of the whole forward.
 - **The condition.** The largest V² − kVV′ is 4.8, against the bound of 24.
 
+## What the choice of rule is worth in money
+
+For every day of `spx-2023-24`, on the full chain and on `thin-0.4`, at every hidden date and for each rule, with both levels of the second round:
+
+- a digital call at −1, 0 and 1 standard deviations;
+- a variance swap, from the strip of out-of-the-money options;
+- an at-the-money call that starts at the hidden date and ends at the next kept expiry, priced under the local volatility of the rule's surface;
+- that local volatility itself, at 0, ±1 and ±2 standard deviations.
+
+We report the differences between rules in volatility points, and as a share of the bid-ask spread of the same product: the tightest call spread around the strike for a digital, the strip's own spreads for a variance swap, the nearest at-the-money options for the rest. For the first two products the hidden quotes also give the market's value, so we report which rule comes closer. This part describes; it has no pass rule.
+
+Fixed on 25 December 2026, before the run, with the code (`rules_money.py`) tried on one day of 2024:
+
+- the same is done for `spx-2026`, the data of the second round;
+- the digital is a call spread between the two quoted strikes around the level, and every rule prices this same spread; the variance swap is the strip of the quoted strikes, for the market and for every rule;
+- the call that starts at the hidden date is priced for `rays`, `strike` and `blend` only, because it needs the whole surface up to the next kept expiry; its local volatility is that of a Markov chain that has the surface's option prices at 421 strikes and 33 dates;
+- results are given for hidden dates more than two weeks away, as means over days.
+
+### Results
+
+Run on 25 December 2026, from 01:04 to 01:33, at commit 66dc8ed, on the days of the main evaluation (deviation 4). Every number below is a mean over days, for hidden dates more than two weeks away: 5,719 and 7,599 on the full chain and on `thin-0.4` for `spx-2023-24`, and 3,609 and 4,838 for `spx-2026`. None of the three rules that price the forward start had a negative density on its grid.
+
+**A product that pays on one hidden date hardly depends on the rule, not even on the sparse chain. A call that starts on that date does there, by about one half-spread, and the local volatility by 1.5 to 6 half-spreads.**
+
+Each cell gives `spx-2023-24` / `spx-2026`, in percentage points: of probability for a digital, of volatility for the rest. The differences are between rays with the new level and another rule: the usual one (the mean size, then the mean of rays minus the usual rule), fixed strike with the new level, and the average of call prices with the new level (mean sizes).
+
+On the full chain:
+
+| Product | Half-spread | Usual rule, size | Usual rule, mean | Fixed strike, size | Call prices, size |
+| --- | --- | --- | --- | --- | --- |
+| Digital at −1 sd | 20.00 / 19.96 | 0.01 / 0.01 | +0.01 / +0.01 | 0.01 / 0.00 | 0.02 / 0.02 |
+| Digital at the money | 33.80 / 53.03 | 0.02 / 0.02 | +0.02 / +0.02 | 0.02 / 0.02 | 0.01 / 0.01 |
+| Digital at +1 sd | 6.41 / 7.62 | 0.02 / 0.02 | −0.02 / −0.02 | 0.01 / 0.01 | 0.02 / 0.02 |
+| Variance swap | 0.42 / 0.35 | 0.01 / 0.00 | 0.00 / 0.00 | 0.01 / 0.01 | 0.03 / 0.03 |
+| Forward start | 0.18 / 0.17 | 0.06 / 0.05 | +0.04 / +0.03 | 0.01 / 0.01 | 0.13 / 0.15 |
+| Local volatility at −2 sd | 0.18 / 0.17 | 0.10 / 0.13 | −0.05 / −0.10 | 0.11 / 0.15 | 0.32 / 0.36 |
+| Local volatility at −1 sd | 0.18 / 0.17 | 0.07 / 0.08 | +0.01 / +0.04 | 0.08 / 0.10 | 0.11 / 0.11 |
+| Local volatility at the money | 0.18 / 0.17 | 0.04 / 0.04 | −0.01 / 0.00 | 0.00 / 0.01 | 0.02 / 0.02 |
+| Local volatility at +1 sd | 0.18 / 0.17 | 0.06 / 0.07 | −0.01 / −0.01 | 0.04 / 0.05 | 0.18 / 0.21 |
+| Local volatility at +2 sd | 0.18 / 0.17 | 0.14 / 0.29 | +0.02 / +0.07 | 0.12 / 0.27 | 0.45 / 0.67 |
+
+On `thin-0.4`:
+
+| Product | Half-spread | Usual rule, size | Usual rule, mean | Fixed strike, size | Call prices, size |
+| --- | --- | --- | --- | --- | --- |
+| Digital at −1 sd | 19.30 / 20.23 | 0.15 / 0.14 | +0.13 / +0.13 | 0.06 / 0.06 | 0.37 / 0.30 |
+| Digital at the money | 32.88 / 52.92 | 0.30 / 0.30 | +0.30 / +0.30 | 0.31 / 0.30 | 0.18 / 0.10 |
+| Digital at +1 sd | 6.44 / 7.35 | 0.30 / 0.25 | −0.28 / −0.23 | 0.13 / 0.11 | 0.25 / 0.27 |
+| Variance swap | 0.40 / 0.35 | 0.07 / 0.09 | +0.01 / +0.05 | 0.12 / 0.14 | 0.42 / 0.47 |
+| Forward start | 0.16 / 0.18 | 0.18 / 0.19 | +0.12 / +0.08 | 0.05 / 0.07 | 0.52 / 0.59 |
+| Local volatility at −2 sd | 0.16 / 0.18 | 0.47 / 0.62 | −0.14 / −0.20 | 0.59 / 0.81 | 2.29 / 2.41 |
+| Local volatility at −1 sd | 0.16 / 0.18 | 0.41 / 0.53 | +0.16 / +0.34 | 0.43 / 0.59 | 0.62 / 0.61 |
+| Local volatility at the money | 0.16 / 0.18 | 0.25 / 0.26 | −0.09 / −0.07 | 0.05 / 0.05 | 0.32 / 0.34 |
+| Local volatility at +1 sd | 0.16 / 0.18 | 0.37 / 0.41 | −0.16 / −0.19 | 0.22 / 0.27 | 1.17 / 1.49 |
+| Local volatility at +2 sd | 0.16 / 0.18 | 0.78 / 1.12 | −0.16 / +0.01 | 0.62 / 0.98 | 3.16 / 4.13 |
+
+- **The forward start** differs by more than one half-spread at 52% / 62% of the hidden dates of the sparse chain, and at 18% / 22% on the full one. Most of the difference comes from the level: with the same level, fixed strike differs from rays by about a third as much on the sparse chain, and a fifth on the full one.
+- **The local volatility** at the money also differs because of the level. Away from the money the coordinate alone makes a difference of 0.2 to 1 points on the sparse chain.
+- **The digital's spread** is wide because the two strikes are neighbors. The differences between rules are small in themselves, at most 0.3 points of probability.
+- **Distance to the market.** On the sparse chain rays are closer than the usual rule for all three digitals. For the variance swap the two are equally close, and on the full chain every distance is the same to within 0.01. A few quotes dominate these means: the median distance of a digital on the full chain is 0.1 to 0.5 for every range of maturities. The other two products have no market price, so nothing here says which rule is right for them.
+
+| On `thin-0.4` | Usual rule | Rays, new level | Days on which rays are closer | 95% interval of the difference |
+| --- | --- | --- | --- | --- |
+| Digital at −1 sd | 0.716 / 2.324 | 0.683 / 2.297 | 296 of 393 / 180 of 242 | −0.039 to −0.027 / −0.033 to −0.021 |
+| Digital at the money | 1.174 / 1.566 | 1.093 / 1.469 | 325 of 393 / 221 of 242 | −0.089 to −0.071 / −0.108 to −0.087 |
+| Digital at +1 sd | 0.621 / 0.628 | 0.511 / 0.580 | 331 of 393 / 177 of 242 | −0.128 to −0.094 / −0.065 to −0.031 |
+| Variance swap | 0.180 / 0.143 | 0.178 / 0.134 | 177 of 393 / 109 of 242 | −0.009 to 0.003 / −0.020 to 0.003 |
+
 ## Later parts, not run yet
 
 ### Single stocks
@@ -464,26 +532,9 @@ Secondary results:
 
 **Pass rule.** For the first two designs, before announcements and on ordinary days: rays at least 10% below fixed strike, with a 95% interval below zero, resampling whole announcements. For the third design there is no claim: in the pilot the two rules tied, rays being better near the money and worse beyond two standard deviations.
 
-### What the choice of rule is worth in money
-
-For every day of `spx-2023-24`, on the full chain and on `thin-0.4`, at every hidden date and for each rule, with both levels of the second round:
-
-- a digital call at −1, 0 and 1 standard deviations;
-- a variance swap, from the strip of out-of-the-money options;
-- an at-the-money call that starts at the hidden date and ends at the next kept expiry, priced under the local volatility of the rule's surface;
-- that local volatility itself, at 0, ±1 and ±2 standard deviations.
-
-We report the differences between rules in volatility points, and as a share of the bid-ask spread of the same product: the tightest call spread around the strike for a digital, the strip's own spreads for a variance swap, the nearest at-the-money options for the rest. For the first two products the hidden quotes also give the market's value, so we report which rule comes closer. This part describes; it has no pass rule.
-
-Fixed on 25 December 2026, before the run, with the code (`rules_money.py`) tried on one day of 2024:
-
-- the same is done for `spx-2026`, the data of the second round;
-- the digital is a call spread between the two quoted strikes around the level, and every rule prices this same spread; the variance swap is the strip of the quoted strikes, for the market and for every rule;
-- the call that starts at the hidden date is priced for `rays`, `strike` and `blend` only, because it needs the whole surface up to the next kept expiry; its local volatility is that of a Markov chain that has the surface's option prices at 421 strikes and 33 dates;
-- results are given for hidden dates more than two weeks away, as means over days.
-
 ## Deviations
 
 1. **Index closes of 2023.** Decided on 24 December 2026, before the option quotes were requested (the access test above apart). ThetaData's free plan has option chains from June 2023 but the index from January 2024 only. The closes of June to December 2023 come from FRED's series SP500 instead, with 3 July and 24 November 2023 as early closes. The two sources agree to the cent on all 502 trading days of 2024 and 2025. The close decides only which side of a strike is read, put or call, and which strikes near the money give the forward. As a check, the claims are also reported for 2023 and 2024 apart.
 2. **The skew's error.** Added to the secondary results of the second round at 23:42 on 24 December 2026, while the SPX chains of 2026 were being downloaded and before any of them was read. It explains the prediction and changes no claim.
 3. **One more table.** Added to the report on 25 December 2026, after the results of the second round: the error of every rule beyond two weeks, all with the new level, and the usual rule next to them. The paper uses it, and it changes no claim. The report was then made again on another machine, and every number agreed to ten digits.
+4. **Two days of the money part.** Its first run, started at 00:46 on 25 December 2026 at commit 7d59970, stopped after 273 days at the full chain of 9 July 2024, whose fit the library refuses. No result had been seen: the prices are written at the end, and the log only counts them. The program now leaves out what the main evaluation leaves out: this fit, and 31 December 2024, on which two expiries fall at one trading time. It then ran again from the first day.
