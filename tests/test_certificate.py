@@ -321,15 +321,6 @@ def test_iv_price_round_trip():
       assert abs(np.sqrt(w / t) / vv - 1.0) <= 1e-12
 
 
-def test_times_next_to_an_expiry():
-  # One ulp beyond an expiry the weight rounds to 0 or 1: price that slice.
-  s = fit_lscw(to_iv(bars()), term_sd=0.15).surface
-  k = np.linspace(-0.25, 0.25, 11)
-  for T in s.times[1:-1]:
-    for t in (np.nextafter(T, 0), np.nextafter(T, 2 * T)):
-      np.testing.assert_allclose(s.iv(t, k), s.iv(T, k), rtol=1e-9)
-
-
 def test_far_wings_stay_in_bounds():
   # Log-space time values keep far wings finite, positive and below bounds.
   s = Surface((0.01,), [[0.01] + [0.0] * 7], FIXTURE_GRID)

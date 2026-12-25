@@ -212,7 +212,7 @@ class Surface:
       s = t / self.times[0]
       return s * self._at(0, k / sqrt(s))
     u, x = self._money(t, i)
-    if u >= 1:  # within rounding of the expiry
+    if u >= 1:  # within rounding of the expiry: a step could divide by 0
       return self._at(i, k)
     return self._average(i, u, x, np.ravel(k)).reshape(np.shape(k))
 
