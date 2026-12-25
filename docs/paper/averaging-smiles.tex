@@ -15,8 +15,8 @@
 %   Andreasen and Huge (Risk, 2011), through Homescu (2011, Section 6.4) and
 %     Le Floc'h (2026); Conze and Henry-Labordere (2021), through Acciaio et
 %     al. (2025) and Qin et al. (2024).
-% Cited from its abstract and from two texts that describe it: Guyon and El
-% Amrani (SSRN 4174538, 2022; Risk, August 2023).
+% Cited from its abstract and from two texts that describe it, still to be
+% read: Guyon and El Amrani (SSRN 4174538, 2022; Risk, August 2023).
 % Not cited, and known to us only through texts that we cite: Le Floc'h (SSRN
 % 2175001, 2012); Clark's book on currency options (2011).
 \documentclass[11pt,a4paper]{article}
@@ -161,10 +161,12 @@ averages of $V^2$ along rays the single condition $-k(V^2)'\le24$ is enough
 money. With normal volatility no condition is needed (\cref{thm:normal}). All this
 holds for every increasing clock, that is, for every choice of the level
 (\cref{cor:surface}). So each listed smile is checked once, and nothing is left to
-test between the expiries. The smiles in our data stay far below the bound, and
-events hardly change this. Take an expiry in two weeks with a volatility of $20\%$
-and add independent events, however many and however large. The smile respects the
-bound wherever its volatility is at most about $500\%$ (\cref{lem:events}).
+test between the expiries. The surface extends to the dates before the first and
+after the last expiry, and its local volatility is explicit (\cref{sec:surface}).
+The smiles in our data stay far below the bound, and events hardly change this.
+Take an expiry in two weeks with a volatility of $20\%$ and add independent
+events, however many and however large. The smile respects the bound wherever its
+volatility is at most about $500\%$ (\cref{lem:events}).
 
 The reason is a matter of convexity. At a fixed strike, the condition for a
 nonnegative density contains the square of $h=1-kV'/V$. Under the usual rule
@@ -216,7 +218,8 @@ $d_1$ or $d_2$, of $\log V$ along rays, and of the shape of the smile after its
 level is divided out have errors within 12\% of those of $V$ along rays on every
 chain, while averages at equal strike have up to 2.8 times the error. Among these
 accurate rules, averages of $V$ along rays are the only ones for which we can prove
-safety up to straight wings.
+safety up to straight wings. Our condition for $\log V$ excludes such wings unless
+they are flat (\cref{cor:log}).
 
 A proof is in the text if it shows why the result is true, and in the appendices
 otherwise.
