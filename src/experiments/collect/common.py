@@ -20,7 +20,7 @@ from .. import DATA as DATA_ROOT
 # Column, dtype and meaning. Times are UTC. NaN means not quoted.
 SCHEMA = {
   "source": "string",  # e.g. yfinance, deribit-public, ome-cache
-  "underlying": "string",  # SPX, BTC, ETH
+  "underlying": "string",  # SPX, NDX, RUT, BTC, ETH
   "snapshot_utc": "datetime64[ns, UTC]",  # nominal snapshot time
   "quote_utc": "datetime64[ns, UTC]",  # best estimate of the quote time
   "expiry_utc": "datetime64[ns, UTC]",  # exercise/settlement time
@@ -75,7 +75,9 @@ def save(df, source, underlying, stamp, root=DATA_ROOT):
   path = folder / f"{underlying}_{source}_{stamp:%Y%m%dT%H%M%SZ}.parquet"
   if path.exists():
     raise FileExistsError(path)
-  df.to_parquet(path, index=False)
+  part = path.with_suffix(".part")  # a stopped run leaves no cut snapshot
+  df.to_parquet(part, index=False)
+  part.rename(path)
   manifest = Path(root) / "manifest.csv"
   new = not manifest.exists()
   with open(manifest, "a", newline="") as f:

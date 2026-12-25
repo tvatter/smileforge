@@ -22,7 +22,7 @@ The dependencies live in two groups of `pyproject.toml`: `collect` (pandas, pyar
 
 Everything is read from and written to `$SMILEFORGE_DATA`, which defaults to the repository's `data/`:
 
-- `snapshots/{spx,btc,eth}/*.parquet`: frozen snapshots, one file each, never overwritten;
+- `snapshots/{spx,ndx,rut,btc,eth}/*.parquet`: frozen snapshots, one file each, never overwritten;
 - `manifest.csv`: each snapshot with its SHA-256 (tracked in git);
 - `results/<run>/`: raw per-snapshot outputs of the benchmark, `results/timing.json`, and `results/report/` for the tables.
 
@@ -34,6 +34,8 @@ uv run python -m experiments.collect.yf_spx                    # ^SPX chain from
 # environment or in the repository's untracked .env; the free tier covers
 # 2023-06-01 onward with a one-day delay). Resumes where an interrupted run stopped.
 uv run python -m experiments.collect.theta_spx --start 2025-01-01 --end 2025-12-31
+# the same for the options on the Nasdaq-100 (NDX, NDXP) and Russell 2000 (RUT, RUTW)
+uv run python -m experiments.collect.theta_spx --index NDX --start 2023-06-02 --end 2026-12-18
 uv run python -m experiments.collect.deribit_public --currency BTC
 # daily 2025 Deribit snapshots from the OME quote caches. This collector runs
 # outside the uv environment, with OME's interpreter, which has the `ome` package:
@@ -58,16 +60,21 @@ The settings of both fits (smileforge's grid spacing and prior, CVI's knot place
 
 ### Rules between expiries
 
-`rules` compares rules for the smile between two expiries: it hides expiries from the fit and prices their quotes from the two fitted neighbors. [docs/paper/protocol.md](../../docs/paper/protocol.md) defines the data, designs, rules, errors and claims of its two rounds, each fixed before its new data was requested. Every table comes from two commands:
+`rules` compares rules for the smile between two expiries: it hides expiries from the fit and prices their quotes from the two fitted neighbors. [docs/paper/protocol.md](../../docs/paper/protocol.md) defines the data, designs, rules, errors and claims of its rounds, each fixed before its new data was requested. Every table comes from these commands:
 
 ```sh
-for d in spx-dev crypto-dev spx-2023-24 eth-test spx-2026 btc-test; do
-  bench rules $d --workers 34   # results/rules-DATASET
+sets="spx-dev spx-2023-24 spx-2026 spx-test crypto-dev eth-test btc-test btc-2022-24 eth-2022-24 ndx rut"
+for d in $sets; do
+  bench rules $d --workers 34         # results/rules-DATASET
+  bench rules-local $d --workers 34   # local volatility of the sparse chains
 done
-bench rules-report spx-2026 btc-test spx-2023-24 eth-test spx-dev crypto-dev   # results/rules-report
+for d in spx-2023-24 spx-2026; do
+  bench rules-money $d --workers 34   # what the choice of rule is worth
+done
+bench rules-report $sets              # results/rules-report
 ```
 
-`claims.csv` holds the claims of the first round, `second.csv` those of the second.
+`claims.csv`, `second.csv`, `third.csv` and `fourth.csv` hold the claims of the four rounds. With `--tex DIR`, `rules-report` also writes the rows of the paper's tables.
 
 `rules` refuses snapshots that differ from `data/manifest.csv` and never overwrites a run. An SPX day takes about 45 s on one core, most of it for the dense arbitrage check of every gap.
 
@@ -76,6 +83,6 @@ Implementation notes:
 - `benchmark/prep.py` estimates forwards, discounts, IV error scales and anchors from training rows only.
 - `benchmark/prep.py` also holds the trading clock of the SPX snapshots (`trading_time`), with the exchange's holidays.
 - `benchmark/splits.py` holds out contiguous strike blocks, whole wings and interior expiries (round robin over five folds). Calls and puts at the same strike stay grouped. `between` hides the expiries that score the rules between expiries.
-- `benchmark/rules.py` defines these rules on its own, without the library's interpolation, and checks the conditions and the densities of the averages along rays. `rules_run.py` runs them, `rules_report.py` writes the tables and evaluates the claims.
+- `benchmark/rules.py` defines these rules on its own, without the library's interpolation, and checks the conditions and the densities of the averages. `rules_run.py` runs them, `rules_money.py` prices products and local volatilities, `rules_report.py` writes the tables and evaluates the claims, and `rules_tex.py` turns tables into rows for the paper.
 - `benchmark/audit.py` is the common finite-grid check in normalized calls.
 - `benchmark/models.py` contains the thin adapters.

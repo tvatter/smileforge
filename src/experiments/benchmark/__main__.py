@@ -15,7 +15,7 @@
 
 DATASET: synthetic, btc-dev, btc-test, eth-dev, eth-test, crypto-dev,
 crypto-test, btc-2022-24, eth-2022-24, spx-dev, spx-test, spx-2023-24,
-spx-2026. Snapshots are read from $SMILEFORGE_DATA (default: the
+spx-2026, ndx, rut. Snapshots are read from $SMILEFORGE_DATA (default: the
 repository's data/), results go to $SMILEFORGE_DATA/results/NAME (default
 DATASET-SPEC), the diagnosis of a model as fitted (CVI, CVI-fine or LSCW-fit)
 to results/cvi-diagnosis and the report to $SMILEFORGE_DATA/results/report.
@@ -115,6 +115,14 @@ def keys(dataset):
     return rel(
       p for p in spx(snap, 2026) if p.stem.split("_")[-1][:8] <= "20261218"
     )
+  # From 2 June 2023, after the day that tested the access to the source.
+  if dataset in ("ndx", "rut"):
+    return rel(
+      p
+      for p in (snap / dataset).glob("*thetadata_*")
+      if "20230602" <= (d := p.stem.split("_")[-1][:8]) <= "20261218"
+      and d not in EARLY_CLOSE
+    )
   coin, _, part = dataset.partition("-")
   coins = {"btc": ["btc"], "eth": ["eth"], "crypto": ["btc", "eth"]}
   if coin in ("btc", "eth") and part == "2022-24":  # every day
@@ -147,6 +155,8 @@ DATASETS = (
   "spx-test",
   "spx-2023-24",
   "spx-2026",
+  "ndx",
+  "rut",
 )
 
 
