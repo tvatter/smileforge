@@ -315,6 +315,8 @@ def compare(x, base=BASE, value="own"):
   both price, and intervals that resample whole announcements. `better` counts
   the announcements on which RULE has the smaller error."""
   d = daily(x[x.rule.isin((RULE, base))], value).dropna()
+  if d.empty:  # the rest is nan, and no claim passes
+    return dict(snapshots=0, announcements=0, better=0)
   a, b = d[RULE].to_numpy(), d[base].to_numpy()
   block = d.index.get_level_values("announcement")
   each = d.groupby(block).mean()

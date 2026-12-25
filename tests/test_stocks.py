@@ -282,6 +282,19 @@ def test_means_over_snapshots_and_blocks_of_announcements():
   assert c["lo95"] == pytest.approx(-0.5)
   assert c["hi95"] == pytest.approx(0.25)
 
+  # A rule without a price in one region has no error on that snapshot.
+  def lost(rows):
+    return x.assign(own=x.own.mask(rows & (x.rule == "strike")))
+
+  assert stocks.compare(lost(x.region == "wing"))["snapshots"] == 2
+  # Without any price there is nothing to compare, and no claim passes.
+  x = x.assign(fit="lscw", window="before", design="next")
+  x = pd.concat([x, lost(x.n > 0).assign(design="ends")])
+  c = stocks.claims(x).droplevel(["fit", "window"])
+  assert c.snapshots.to_dict() == {"next": 3, "ends": 0}
+  assert np.isnan(c.change["ends"])
+  assert not c.passed["ends"]
+
 
 def test_run_and_report(monkeypatch, tmp_path, capfd):
   from experiments.benchmark import __main__ as cli
