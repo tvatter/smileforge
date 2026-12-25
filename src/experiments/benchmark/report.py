@@ -5,20 +5,21 @@ moves (stability.py), and writes CSV files, the same tables in RESULTS.md and
 the rows of the note's tables, note_tables.tex. For each data set:
 
 - stage_accuracy: per fit and stage (stages.STAGES), the error at held-out
-  quotes over all designs, by design and by maturity class; the quotes, and
-  those left out because the stage has no price for them (unpriced); the fits,
-  and those whose slices the certificate accepts (certified). A refused fit is
-  not certified and not scored, at any stage. The error is the mean distance
-  outside the spread in half-spreads, per snapshot, then averaged over
-  snapshots; on synthetic markets, the root of the mean squared error of the
-  implied volatility, in basis points;
-- paired: each fit less LSCW after the steps, by design, on the held-out
-  expiries that both price: the mean difference per snapshot, with a 95%
-  percentile interval from BOOT resamples of whole ISO weeks (of markets, on
-  synthetic data);
+  quotes over all designs, by design and by maturity class. The error is the
+  mean distance outside the spread in half-spreads, per snapshot, then
+  averaged over snapshots; on synthetic markets, the root of the mean squared
+  error of the implied volatility, in basis points. All fits are scored at
+  the same held-out expiries: those that every one of them prices, which a
+  refused fit does not. Within these, a stage leaves out the quotes where a
+  slice has no positive variance (unpriced). Then the number of fits, and of
+  those whose slices the certificate accepts (certified);
+- paired: each fit less LSCW after the steps, by design: the mean difference
+  per snapshot, with a 95% percentile interval from BOOT resamples of whole
+  ISO weeks (of markets, on synthetic data);
 - audit: the audit (audit.py) of the fits to all quotes before the steps; but
-  local_above4_pct and bound are of the certified surfaces. There is no report
-  if one of these has a violation, or a strike without a local volatility;
+  local_above4_pct, bound, cells and exact_cells are of the certified
+  surfaces. There is no report if one of these has a violation, or a strike
+  without a local volatility;
 - steps: the median time of each step in the run, under its parallel load;
 - refused: the refused fits, with the check that refused them.
 
@@ -97,12 +98,12 @@ def stage_accuracy(x, f):
 
 
 def strata(x):
-  """Synthetic markets: the error at strikes and wings by truth and by mode of
-  the quotes."""
-  x = x[x.split.isin(["strike_block", "wing"])]
+  """Synthetic markets, after the steps: the error at strikes and wings by
+  truth and by mode of the quotes."""
+  x = x[(x.stage == "final") & x.split.isin(["strike_block", "wing"])]
   part = x.snapshot.str.split("/", expand=True)
   truth, mode = (level(x.assign(by=part[i]), "by").unstack() for i in (1, 2))
-  return truth.join(mode)
+  return truth.join(mode).droplevel("stage").reindex(ordered(x.model))
 
 
 def day(snapshots):
@@ -131,13 +132,23 @@ def block_ci(diff, blocks, n=BOOT, seed=SEED):
   return df.d.mean(), *np.percentile(stats, [2.5, 97.5])
 
 
+HELD = ["snapshot", "split", "fold", "e"]  # a held-out expiry
+
+
+def shared(x):
+  """The errors at the held-out expiries that every model prices after its
+  steps."""
+  n = x[(x.stage == "final") & (x.priced > 0)].groupby(HELD).size()
+  every = n.index[n == x.model.nunique()]
+  return x[pd.MultiIndex.from_frame(x[HELD]).isin(every)]
+
+
 def after(x):
   """The errors after the steps, a column per model, NaN where it does not
   price, and the quotes: a row per held-out expiry."""
   x = x[(x.stage == "final") & (x.priced > 0)]
-  by = ["snapshot", "split", "fold", "e"]
-  e = x.pivot(index=by, columns="model", values="error")
-  return e, x.groupby(by).quotes.first()
+  e = x.pivot(index=HELD, columns="model", values="error")
+  return e, x.groupby(HELD).quotes.first()
 
 
 def per_snapshot(e, n):
@@ -149,39 +160,37 @@ def per_snapshot(e, n):
 
 def paired(x, base="LSCW"):
   e, n = after(x)
-  rows = []
+  rows = {}
   for m in ordered(e.columns.drop(base)):
-    both = e[[m, base]].dropna()
-    for design, g in [("all", both), *both.groupby("split")]:
+    for design, g in [("all", e), *e.groupby("split")]:
       s = per_snapshot(g, n)
-      blocks = s.index
-      if synthetic(x):
-        s = np.sqrt(s)
-      else:
-        blocks = iso_week(blocks)
-      mean, lo, hi = block_ci((s[m] - s[base]).to_numpy(), blocks)
-      row = dict(model=m, design=design, diff=mean, lo95=lo, hi95=hi)
-      rows.append(row | dict(snapshots=len(s), quotes=n[g.index].sum()))
-  return pd.DataFrame(rows).set_index(["model", "design"])
+      s, week = (
+        (np.sqrt(s), s.index) if synthetic(x) else (s, iso_week(s.index))
+      )
+      rows[m, design] = block_ci((s[m] - s[base]).to_numpy(), week)
+  return pd.DataFrame(rows, ["diff", "lo95", "hi95"]).T.rename_axis(
+    ["model", "design"]
+  )
 
 
 def steps(f):
   """The median ms of each step over the fits that take it, of the total, and
   of CVI's solver, a part of its fit; and the mean of the total. Without the
   refused fits."""
-  g = f[f.refused == ""].groupby("model", sort=False)
+  g = f[f.refused == ""].groupby("model")
   out = g[[*STEPS, "ms", "solve_ms"]].median()
   out.columns = [*(s.removesuffix("_ms") for s in STEPS), "total", "cvi_solve"]
-  return out.assign(mean_total=g.ms.mean(), fits=g.size())
+  out = out.assign(mean_total=g.ms.mean(), fits=g.size())
+  return out.reindex(ordered(f.model))
 
 
 def moves(t):
   """The mean moves (stability.py) over the snapshots where every model has
   one, and the refused fits."""
   whole = t.groupby("snapshot")["all"].transform(lambda x: x.notna().all())
-  g = t[whole].groupby("model", sort=False)
+  g = t[whole].groupby("model")
   out = g[["all", "wing"]].mean().assign(snapshots=g.size())
-  return out.join(t.groupby("model").failed.sum())
+  return out.join(t.groupby("model").failed.sum()).reindex(ordered(t.model))
 
 
 def audits(a, f):
@@ -204,6 +213,7 @@ def audits(a, f):
       out[f"{name}_over_cost{s}_max"] = ratio.max()
       out[f"{name}_over_cost{s}_surfaces"] = ratio.agg(lambda v: (v > 1).sum())
   out["bound"] = done.bound.max()
+  out["cells"], out["exact_cells"] = done.cells.sum(), done.exact_cells.sum()
   return pd.DataFrame(out).reindex(ordered(a.model))
 
 
@@ -266,11 +276,11 @@ def cells(values, show, best=None):
   """A column of a table of the note: `show` of each value, "--" for none. The
   best one (min or max) is in bold, with all that show the same number."""
   text = ["--" if np.isnan(v) else show(v) for v in values]
-  seen = [float(x) for x in text if x != "--"]
-  top = best(seen) if best and seen else None
-  return [
-    rf"\textbf{{{x}}}" if x != "--" and float(x) == top else x for x in text
-  ]
+  if best:
+    top = best((float(x) for x in text if x != "--"), default=None)
+    bold = [x != "--" and float(x) == top for x in text]
+    text = [rf"\textbf{{{x}}}" if b else x for x, b in zip(text, bold)]
+  return text
 
 
 def milliseconds(v):
@@ -278,8 +288,10 @@ def milliseconds(v):
 
 
 def two_digits(v):
-  text = np.format_float_positional(v, 2, fractional=False, min_digits=2)
-  return text.rstrip(".") if v else "0"
+  if v < 0.01:
+    return "$<$0.01" if v else "0"
+  v = float(f"{v:.1e}")
+  return f"{v:.{max(1 - int(np.floor(np.log10(v))), 0)}f}"
 
 
 def rows(first, *columns):
@@ -354,12 +366,16 @@ def report(results, datasets=()):
       print(f"{ds}: no run")
       continue
     r = load(results, ds, "default", "squared")
-    f, x = r.fits, r.errors
+    f, x = r.fits, shared(r.errors)
+    held, kept = (
+      y.groupby("model").quotes.sum().max() for y in (f, x[x.stage == "final"])
+    )
     refused = f[f.refused != ""].set_index("model")
     most = f.groupby("model").repairs.max().reindex(ordered(f.model))
     text = (
       f"{ds}: {f.snapshot.nunique()} of {SIZES[ds]} snapshots, "
-      f"{len(refused)} of {len(f)} fits refused; most repair steps: "
+      f"{len(refused)} of {len(f)} fits refused, {held - kept} of {held} "
+      "held-out quotes left out; most repair steps: "
       + ", ".join(f"{m} {n:.0f}" for m, n in most.items())
     )
     print(text)

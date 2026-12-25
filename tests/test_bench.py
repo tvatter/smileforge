@@ -27,7 +27,7 @@ from experiments.benchmark.run import (  # noqa: E402
 )
 from experiments.benchmark.stages import STAGES, drafts  # noqa: E402
 from experiments.benchmark.synthetic import market, ssvi_w  # noqa: E402
-from smileforge import Rejected  # noqa: E402
+from smileforge import Rejected, Surface, exact  # noqa: E402
 
 FITS = {m.name: m for m in models.default()}
 
@@ -240,6 +240,21 @@ def test_audit_finds_known_arbitrage():
     assert r["local"] == concave.sum() + fall.sum() > 0
 
 
+def test_exact_cells_are_those_that_reach_the_exact_test(monkeypatch):
+  prep = everything(build_market(market("smooth", seed=0)[0]))
+  s, seen = FITS["LSCW"].fit(prep)["surface"], []
+  density = exact._density
+  monkeypatch.setattr(
+    exact, "_density", lambda *a: seen.append(a) or density(*a)
+  )
+  monkeypatch.setattr("smileforge.filter.BOUND", 4e-4)  # leaves half the cells
+  exact.clear_cache()
+  Surface(s.times, s.parameters, s.family)
+  r = audit.audit(s, prep)
+  assert r["cells"] == len(s.times) * (len(s.family.knots) - 1)
+  assert 0 < r["exact_cells"] == len(seen) < r["cells"]
+
+
 def test_local_volatility_agrees_with_dupire():
   prep = everything(build_market(market("skew", seed=0)[0]))
   s = FITS["LSCW"].fit(prep)["surface"]
@@ -405,6 +420,7 @@ def test_note_tables_against_a_calculation_by_hand():
   )
   time = [fitted("x", m, [ok], t) for m, x in zip(error, ms) for t in x]
   shape = dict(strikes=200, gaps=100, above4=1, bound=2.0)
+  shape |= dict(cells=9, exact_cells=1)
   shape |= dict.fromkeys(("butterfly_quoted", "inversion_quoted"), 0.0)
   a = pd.DataFrame(
     [
@@ -448,7 +464,7 @@ def test_note_tables_against_a_calculation_by_hand():
     r"\multicolumn{5}{@{}l}{\emph{BTC, 2 surfaces}} \\",
     r"P-splines & 2 & 4 & 2 & 130 \\",
     r"CVI & 1 & 2 & 1 & 0.13 \\",
-    r"LSCW & 1 & 1 & 1 & 0.0040 \\",
+    r"LSCW & 1 & 1 & 1 & $<$0.01 \\",
   ):
     assert row in text.splitlines()
 
@@ -458,16 +474,35 @@ def test_note_tables_against_a_calculation_by_hand():
     report.audits(a, f)
 
 
-def test_pairs_share_their_quotes_and_resample_whole_weeks():
-  one = {
-    ("CVI", "final", "wing"): [2, np.nan],
-    ("LSCW", "final", "wing"): [1, 5],
-  }
-  days = ("20251229", "20251231", "20260102")  # in one ISO week
-  x = pd.concat(scored(f"btc_{d}T080000Z", one) for d in days)
-  row = report.paired(x).loc["CVI", "wing"]
-  assert (row["diff"], row.snapshots, row.quotes) == (1, 3, 30)
-  assert np.isnan(row.lo95)
+def test_two_digits():
+  shown = {0: "0", 0.004: "$<$0.01", 0.0996: "0.10", 0.2954: "0.30"}
+  shown |= {1.04: "1.0", 9.96: "10", 61.6: "62", 126.4: "130"}
+  assert {v: report.two_digits(v) for v in shown} == shown
+
+
+def test_fits_are_compared_on_the_same_quotes():
+  no = np.nan
+  x = scored(
+    "btc_20250101T080000Z",
+    {
+      ("CVI", "fit", "wing"): [3, 4, 9],
+      ("CVI", "final", "wing"): [2, no, 9],  # one expiry without a price
+      ("LSCW", "fit", "wing"): [2, 6, 1],
+      ("LSCW", "final", "wing"): [1, 5, 1],
+      ("LSCW", "final", "expiry"): [7, 7, 7],  # CVI's fit was refused
+    },
+  )
+  x = report.shared(x)
+  assert set(zip(x.split, x.e)) == {("wing", 0), ("wing", 2)}
+  error = report.level(x).unstack()
+  assert list(error.fit) == [6, 1.5]
+  assert list(error.final) == [5.5, 1]
+  assert report.paired(x).loc[("CVI", "wing"), "diff"] == 5.5 - 1
+
+
+def test_intervals_resample_whole_weeks():
+  days = ("20251229", "20251231", "20260102")
+  assert set(report.iso_week([f"x_{d}T080000Z" for d in days])) == {"2026-01"}
   diff, weeks = np.tile([1.0, -1.0], 9), np.repeat(np.arange(9), 2)
   assert report.block_ci(diff, weeks) == (0, 0, 0)
   _, lo, hi = report.block_ci(diff, np.arange(18))
