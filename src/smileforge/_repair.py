@@ -65,7 +65,15 @@ def _system(family):
   )
 
 
-def _cuts(family, x, pad, history=None):
+@_per_family
+def _slopes(family):
+  """The slope of each basis function between consecutive knots, a row per
+  cell. It measures a step in the shape, whatever the family's parameters."""
+  z = np.asarray(family.knots)
+  return np.diff(family.at(z)[0], axis=0) / np.diff(z)[:, None]
+
+
+def _cuts(family, x, pad, history):
   """Rows of linearized inequalities in (log a, beta), for slices of the
   spline family (or knot grid, for the natural spline).
 
@@ -81,8 +89,6 @@ def _cuts(family, x, pad, history=None):
 
   def active(key, bad):
     use[key] = bad
-    if history is None:
-      return np.where(bad)
     if key in history:
       history[key] |= bad
     else:
@@ -331,6 +337,8 @@ def repair(family, rows, metric=None, fixed_level=False):
 def _repair(family, raw, metric, fixed_level=False):
   """Project onto local tangent halfspaces. A dual NNLS solve works on the
   selected rows. Regularize redundant rows and re-evaluate after each step.
+  A step is shortened if log a would move by more than 0.2, or the slope of
+  f between two consecutive knots by more than 0.7.
 
   Rows are [log level, beta] of slices of the spline family (a knot grid
   means the natural spline, natural.Natural). The metric is that of
@@ -351,6 +359,7 @@ def _repair(family, raw, metric, fixed_level=False):
     metric[:, 0, 1:] = 0
     metric[:, 1:, 0] = 0
   pad = PAD
+  slopes = _slopes(family)
   transform = None
   history = {}
   for it in range(STEPS):
@@ -387,6 +396,8 @@ def _repair(family, raw, metric, fixed_level=False):
     dual = nnls(L.T, solve_triangular(L, h, lower=True), maxiter=10 * len(h))[0]
     step = (HA.T @ dual).reshape(n, d)
     x += step / max(
-      1.0, np.max(abs(step[:, 0])) / 0.2, np.max(abs(step[:, 1:])) / 0.7
+      1.0,
+      np.max(abs(step[:, 0])) / 0.2,
+      np.max(abs(step[:, 1:] @ slopes.T)) / 0.7,
     )
   return x, STEPS

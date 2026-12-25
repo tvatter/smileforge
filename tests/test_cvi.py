@@ -21,6 +21,7 @@ from smileforge import (
   repair,
 )
 from smileforge._repair import center_metric
+from smileforge.build import _term_weights
 from smileforge.cvi import (
   CENTER,
   LEE,
@@ -37,13 +38,17 @@ FIXTURE = Path(__file__).parents[1] / "data/fixtures/cvi_reference.json"
 REFERENCE = json.loads(FIXTURE.read_text())["markets"]
 KNOTS = (-3.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0)
 SMOOTHING, STRIKES = 0.05, 20
+TIMES = np.array([0.1, 0.25, 0.5])
+# Scales of the term: none, one, one per gap with a jump, one per gap and cell.
+JUMP = [[0.02], [np.inf]]
+SCALES = np.inf, 0.02, JUMP, np.geomspace(0.01, 0.1, 14).reshape(2, 7)
 
 
 def quotes_of(market):
   return np.array(market["quotes"], float)  # null becomes NaN
 
 
-def small(onesided=True):
+def small(onesided=True, term_sd=np.inf):
   """A program of three expiries, the level of the second above that of the
   third, with its quotes [e, z, mid, bid, ask] in units of f, and anchors."""
   rng = np.random.default_rng(3)
@@ -56,7 +61,8 @@ def small(onesided=True):
   if onesided:
     bid[::4], ask[3::8] = np.nan, np.nan
   f = np.array([mid, bid, ask])
-  program = _Program(Clamped(KNOTS), a, e, z, f, STRIKES, SMOOTHING)
+  term = _term_weights(term_sd, TIMES, len(KNOTS) - 1)
+  program = _Program(Clamped(KNOTS), a, e, z, f, STRIKES, SMOOTHING, term)
   return program, a, e, z, f
 
 
@@ -70,8 +76,9 @@ def shapes(n=3, seed=0):
   return w + rng.normal(0, 0.01, w.shape), rng.normal(size=w.shape)
 
 
-def objective(w, a, e, z, f, smoothing=SMOOTHING):
-  """The paper's objective, from its formulas, one quote at a time."""
+def objective(w, a, e, z, f, smoothing=SMOOTHING, term_sd=np.inf):
+  """The paper's objective and the term, from their formulas, one quote and
+  one slope at a time."""
   family, total = Clamped(KNOTS), 0.0
   for j in range(len(a)):
     fit = family.at(z)[0] @ w[j]
@@ -94,13 +101,19 @@ def objective(w, a, e, z, f, smoothing=SMOOTHING):
       total += np.mean(share * excess**2)
     c = family.at(np.array(KNOTS), second=True)[2] @ w[j]
     total += smoothing * np.abs(np.diff(c)).sum()
+  N = np.isfinite(f[2] - f[1]).sum() / len(a)
+  slope = np.diff(w @ family.at(np.array(KNOTS))[0].T) / np.diff(KNOTS)
+  for (i, j), sd in np.ndenumerate(np.broadcast_to(term_sd, (2, 7))):
+    change, gap = slope[i + 1, j] - slope[i, j], TIMES[i + 1] - TIMES[i]
+    total += change**2 / (2 * sd**2 * gap) / (2 * N)
   return total
 
 
-def test_objective_is_the_papers():
+@pytest.mark.parametrize("term_sd", SCALES, ids=["inf", "one", "gap", "cell"])
+def test_objective_is_the_papers_and_the_term(term_sd):
   # In the solver's variables, with the bounds on |differences of f''| and
   # the excesses at their least.
-  p, a, e, z, f = small()
+  p, a, e, z, f = small(term_sd=term_sd)
   n, size, t = 3, p.family.size, len(KNOTS) - 1
   owner, E, bound = p.excess
   assert len(bound) == np.isnan(f[1:]).sum() > 10
@@ -117,7 +130,14 @@ def test_objective_is_the_papers():
     assert (p.A @ y - p.b)[rows].max() < 1e-12
     x = (y - p.x0) / p.scale
     value = x @ (P @ x) / 2 + p.q @ x + p.constant
-    assert value == pytest.approx(objective(w, a, e, z, f), rel=1e-12)
+    direct = objective(w, a, e, z, f, term_sd=term_sd)
+    assert value == pytest.approx(direct, rel=1e-12)
+  # At x0 its gradient is zero, with the square of the total variation in
+  # place of it.
+  w, D = p.x0[: n * size].reshape(n, size), np.diff(c, axis=0)
+  gradient = (p.q / p.scale)[: w.size].reshape(w.shape)
+  gradient += 2 * SMOOTHING * w @ D.T @ D
+  np.testing.assert_allclose(gradient, 0, atol=1e-6)
 
 
 def with_center(H, family):
@@ -127,7 +147,7 @@ def with_center(H, family):
 
 
 def test_metric_is_the_hessian_of_the_objective():
-  p, a, e, z, f = small()
+  p, a, e, z, f = small(term_sd=JUMP)
   w, _ = shapes(seed=1)
   c = np.diff(p.family.at(np.array(KNOTS), second=True)[2], axis=0)
   H = p.metric(w)
@@ -143,7 +163,7 @@ def test_metric_is_the_hessian_of_the_objective():
           v = w.copy()
           v[j, r] += x * h
           v[j, s] += y * h
-          D[r, s] += x * y * objective(v, a, e, z, f, 0.0) / (4 * h * h)
+          D[r, s] += x * y * objective(v, a, e, z, f, 0, JUMP) / (4 * h * h)
     D = with_center(D + 2 * SMOOTHING * c.T @ c, p.family)
     np.testing.assert_allclose(H[j, 1:, 1:], D, atol=1e-8 * abs(D).max())
 
@@ -284,10 +304,11 @@ def test_fit_matches_the_frozen_reference(market):
   assert certify(r.surface.family, r.surface.parameters)
 
 
-def test_solution_is_optimal():
+@pytest.mark.parametrize("term_sd", [np.inf, 0.02])
+def test_solution_is_optimal(term_sd):
   # Karush-Kuhn-Tucker conditions of the last pass, from the solver's primal
   # and dual vectors: enough for the optimum of a convex program.
-  p, *_ = small()
+  p, *_ = small(term_sd=term_sd)
   _, w = p.solve()
   out, new = p.solve(w)
   assert str(out.status) == "Solved"
@@ -312,7 +333,8 @@ def test_a_spread_near_zero():
   # spreads' ratio, not the square of it, and no change of variables.
   _, a, e, z, f = small(onesided=False)
   f[1:, 20] = f[0, 20] - 1e-9, f[0, 20] + 1e-9
-  p = _Program(Clamped(KNOTS), a, e, z, f, STRIKES, SMOOTHING)
+  none = np.zeros((2, len(KNOTS) - 1))
+  p = _Program(Clamped(KNOTS), a, e, z, f, STRIKES, SMOOTHING, none)
   _, w = p.solve()
   spread, n, m = f[2] - f[1], len(p.q), len(z)
   spread[20] = TIGHT * np.median(spread[15:30])
@@ -342,7 +364,7 @@ def base():
   """Rows [T, k, mid, bid, ask] of three expiries."""
   k = np.linspace(-0.3, 0.25, 12)
   rows = []
-  for T in (0.1, 0.25, 0.5):
+  for T in TIMES:
     x = k * np.sqrt(T / 0.25)
     iv = 0.2 - 0.12 * x + 0.35 * x**2
     rows.append(np.c_[np.full(12, T), x, iv, iv - 0.004, iv + 0.004])
@@ -421,8 +443,8 @@ def test_one_input_format_for_both_models():
   with pytest.raises(ValueError, match=r"\['cvi', 'lscw'\], not 'ssvi'"):
     fit(four, model="ssvi")
   # An option of the other model.
-  with pytest.raises(TypeError, match=r"fit_cvi.*term_sd"):
-    fit(four, model="cvi", term_sd=0.1)
+  with pytest.raises(TypeError, match=r"fit_cvi.*huber"):
+    fit(four, model="cvi", huber=2.0)
   with pytest.raises(TypeError, match=r"fit_lscw.*smoothing"):
     fit(four, smoothing=0.1)
 
@@ -443,9 +465,34 @@ def test_options_act():
     ("strikes", 20, 5),
     ("passes", 2, 1),
     ("smoothing", 0.05, 0.5),
+    ("term_sd", np.inf, 0.35),
   ):
     assert fit_cvi(q, **{option: value}).surface == default
     assert fit_cvi(q, **{option: other}).surface != default
+
+
+def test_term_scale_grows_with_the_square_root_of_the_gap():
+  # As for fit_lscw: at times 4x and half the IVs the total variances are the
+  # same, and so is the fit with half the scale, bit for bit.
+  q, later = noisy(), noisy() * [4, 1, 0.5, 0.5, 0.5]
+  tied = fit_cvi(q, term_sd=0.2).surface.parameters
+  assert fit_cvi(later, term_sd=0.1).surface.parameters == tied
+  assert fit_cvi(later, term_sd=0.2).surface.parameters != tied
+
+
+def test_a_strong_term_gives_all_expiries_one_shape():
+  q = base()
+  q = q[(q[:, 0] != 0.25) | (q[:, 1] < 0)]  # the second has puts only
+
+  def spread(**options):
+    """Of the slopes of f between two knots, over the expiries."""
+    s = fit_cvi(q, **options).surface
+    knots = np.array(s.family.knots)
+    f = np.array(s.parameters)[:, 1:] @ s.family.at(knots)[0].T
+    return np.ptp(np.diff(f) / np.diff(knots), axis=0).max()
+
+  assert spread(term_sd=1e-3) < 1e-3
+  assert spread() > 0.1
 
 
 def test_each_pass_is_linearized_at_the_one_before(monkeypatch):
@@ -502,18 +549,23 @@ def test_expiry_with_one_quote(monkeypatch):
     k = 0.16 * np.sqrt(T) * z
     rows.append(np.c_[np.full(len(z), T), k, iv, iv - half, iv + half])
   q = np.concatenate(rows)
-  r = fit_cvi(q)
-  assert r.repairs > 0
-  assert certify(r.surface.family, r.surface.parameters)
-  # With a ridge of 1e-12 instead, the repair does not settle.
-  size = r.surface.family.size
+
+  def moved():
+    """The largest change of f at a knot in the repair of the last slice."""
+    trace = {}
+    r = fit_cvi(q, trace=trace)
+    assert r.repairs > 0
+    assert certify(r.surface.family, r.surface.parameters)
+    B = r.surface.family.at(np.array(r.surface.family.knots))[0]
+    return abs(B @ (trace["repaired"] - trace["fitted"])[-1, 1:]).max()
+
+  assert moved() < 0.5
+  # With a ridge of 1e-12 instead, the repair swings this slice away.
   monkeypatch.setattr(
-    "smileforge.cvi.center_metric", lambda family: np.eye(1 + size)
+    "smileforge.cvi.center_metric", lambda family: np.eye(1 + family.size)
   )
-  monkeypatch.setattr("smileforge.cvi.CENTER", 1e-12 * size)
-  with pytest.raises(Rejected) as e:
-    fit_cvi(q)
-  assert e.value.check == "calendar"
+  monkeypatch.setattr("smileforge.cvi.CENTER", 1e-12 * 17)  # 17 weights
+  assert moved() > 5
 
 
 def test_anchor():
@@ -551,9 +603,10 @@ def test_default_knots():
   assert _knots(np.array([0.5, 3.0]), 10)[[0, -1]].tolist() == [-1, 3]
   r = fit_cvi(base(), knots=9)
   assert len(r.surface.family.knots) == 9
-  # One expiry has no calendar rows.
+  # One expiry has no calendar rows, and nothing to tie.
   one = fit_cvi(base()[:12])
   assert len(one.surface.times) == 1
+  assert fit_cvi(base()[:12], term_sd=0.1).surface == one.surface
 
 
 def test_failed_program_is_rejected(monkeypatch):
@@ -673,9 +726,14 @@ def test_invalid_input():
     dict(anchor=-0.2),
     dict(anchor=nan),
     dict(smoothing=-1),
+    dict(term_sd=-0.1),
+    dict(term_sd=nan),
+    dict(term_sd=np.ones(3)),
   ):
     with pytest.raises(ValueError, match=r".+"):
       fit_cvi(q, **options)
+  with pytest.raises(ValueError, match="term scales"):
+    fit_cvi(q[:12], term_sd=0)  # even if one expiry has nothing to tie
 
 
 def test_without_clarabel(monkeypatch):

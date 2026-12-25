@@ -7,7 +7,14 @@ import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 
 from ._repair import _checked
-from .build import _build, _central, _lap, _result, build_surface
+from .build import (
+  _build,
+  _central,
+  _lap,
+  _result,
+  _term_weights,
+  build_surface,
+)
 from .family import family_of
 from .natural import Natural, basis, validate_grid
 from .surface import Surface
@@ -270,22 +277,13 @@ def fit_lscw(
   rough = np.zeros((m, m))
   if np.isfinite(roughness_sd):  # +inf: no roughness prior
     rough[1:, 1:] = roughness(grid) / roughness_sd**2
-  # Check term_sd before broadcasting: with one expiry it broadcasts to an
-  # empty array, on which any test passes.
-  ts = np.asarray(term_sd, float)
-  if np.isnan(ts).any() or (ts <= 0).any():
-    raise ValueError("Expected positive term scales")
-  ts = np.broadcast_to(ts, (n - 1, m - 1))
-  if n > 1:
-    ts = ts * np.sqrt(np.diff(times))[:, None]
-    wt = np.column_stack([np.zeros(n - 1), 1 / ts**2])
-  else:
-    wt = None
+  term = _term_weights(term_sd, times, m - 1)
+  term = np.column_stack([np.zeros(n - 1), term])  # none on the level
   with np.errstate(over="raise", invalid="raise", divide="raise"):
     for iteration in range(1, int(max_steps) + 1):  # noqa: B007 (read after the loop)
       h, g = _loss(grid, x, idx, k, w, err, split, prior, sd, huber, rough)
-      if wt is not None:
-        h, step = _term_step(x, h, g, wt)
+      if n > 1:
+        h, step = _term_step(x, h, g, term)
       else:
         step = np.linalg.solve(h, g[..., None])[..., 0]
       damp = np.maximum(
