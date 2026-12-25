@@ -538,3 +538,11 @@ On `thin-0.4`:
 2. **The skew's error.** Added to the secondary results of the second round at 23:42 on 24 December 2026, while the SPX chains of 2026 were being downloaded and before any of them was read. It explains the prediction and changes no claim.
 3. **One more table.** Added to the report on 25 December 2026, after the results of the second round: the error of every rule beyond two weeks, all with the new level, and the usual rule next to them. The paper uses it, and it changes no claim. The report was then made again on another machine, and every number agreed to ten digits.
 4. **Two days of the money part.** Its first run, started at 00:46 on 25 December 2026 at commit 7d59970, stopped after 273 days at the full chain of 9 July 2024, whose fit the library refuses. No result had been seen: the prices are written at the end, and the log only counts them. The program now leaves out what the main evaluation leaves out: this fit, and 31 December 2024, on which two expiries fall at one trading time. It then ran again from the first day.
+
+## Reproducibility
+
+Checked on 25 December 2026, on 34 days spread over `spx-2023-24`, `spx-2026` and the coins' data of 2022 to 2025:
+
+- **Another machine.** With LSCW, the fit of the main results, the errors computed on a second machine agree with the stored ones to nine digits. With CVI the fits depend slightly on the machine: the error of a day changes by at most 0.004 half-spreads.
+- **The final library of #13.** It gives the same tables as the version used here, bit for bit.
+- **Another program.** A prototype written before this one, with its own code for the rules, gave the errors of seven rules on the development days of SPX, for the full chain, the monthly one and `thin-0.4`. They agree to within 0.003.
