@@ -257,6 +257,11 @@ some years the gain is so small that its interval contains zero: over the usual 
 the Russell~2000 in 2024, and over equal strike for the coins in 2023 at the factor
 $2.2$.
 
+The method of the first fit has changed since we fixed the tests: its default prior on
+the shape of a smile is now ten times weaker. We keep the earlier one. On a sample of 73
+days of SPX and the coins, the new one changes no mean error along rays or at equal
+strike by more than $0.014$ half-spreads.
+
 \Cref{tab:regions} splits the quotes by $|k|/V(0)$, the distance of their strike from the
 money in standard deviations, with the $V(0)$ of the hidden expiry.
 On all these data but the Russell~2000, the gain over the usual rule is greatest within
