@@ -157,7 +157,7 @@ Run on 24 December 2026 at commit 8ae505d.
 
 - With the hidden expiry's own level, rays come much closer than fixed strike: 0.154 against 0.419 on `thin-0.4` (better on 388 of 393 days), and 0.620 against 1.983 on `thin-0.8` (388 of 391).
 - The level that the clock gives, linear in trading time, was too high at 79% and 89% of the hidden expiries, by 0.8% and 2.9% of the volatility on average.
-- At fixed strike the skew in between comes out too flat, at 85% and 96% of these expiries. This lowers the puts, which are most of the quotes, and so hides part of a level that is too high. Along rays the skew is off by half as much, and the error of the level shows.
+- At fixed strike the skew in between comes out too flat, at 85% and 96% of these expiries. This lowers the puts, which are most of the quotes, and so hides part of a level that is too high. Along rays the error of the skew is 24% and 38% smaller on average, and that of the level shows.
 
 ## Second round
 
@@ -771,7 +771,7 @@ Secondary results, with LSCW on calls unless stated:
 | ordinary days, *ends*, out of the money | −16% [−23%, −10%] | −44% [−51%, −36%] | −18% [−35%, +3%] |
 | before results, *across*, out of the money | −2% [−11%, +8%] | −20% [−27%, −13%] | +39% [+21%, +59%] |
 
-- **All rules**, on the closes that each rule can price, and the number of pairs of neighbors on which it has a negative density at some weight, out of 8,617 with LSCW, 8,603 with CVI and 8,612 with the options out of the money. Before announcements, four rules have a smaller error than `rays` both in *next* and in *ends*, by 2% to 12%: `rays-variance`, `d1`, `quantiles` and normal volatility along rays. The last two are 54% worse than `rays` for *ends* on ordinary days. We do not switch.
+- **All rules**, on the closes that each rule can price, and the number of pairs of neighbors on which it has a negative density at some weight, out of 8,617 with LSCW, 8,603 with CVI and 8,612 with the options out of the money. Before announcements, four rules have a smaller error than `rays` both in *next* and in *ends*, by 2% to 12%: `rays-variance`, `d1`, `quantiles` and normal volatility along rays. The last two are 52% and 53% worse than `rays` for *ends* on ordinary days. We do not switch.
 
 | Rule | before, *next* | before, *ends* | ordinary, *next* | ordinary, *ends* | before, *across* | negative: LSCW | CVI | out of the money |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
