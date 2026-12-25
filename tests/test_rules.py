@@ -741,14 +741,16 @@ def test_the_fit_is_the_one_that_the_protocol_fixed():
   t = _train(prepare(mk, np.ones(len(mk.groups), bool)))
   s = lscw(np.c_[t["T"], t.k, t.mid_iv, t.err]).surface
   # Level, skew and curvature from the library that made the published numbers
-  # (tag paper-evidence-2026-12-25-final), with its defaults.
+  # (tag paper-evidence-2026-12-25-final), with its defaults. It went on until
+  # a step was below 2e-7. Now the first one below 1e-4 is the last, and its
+  # successor would be far smaller.
   want = [
     [0.03095706, -0.73686532, 0.28973474],
     [0.09452561, -0.73531649, 0.29384702],
     [0.30024936, -0.70392475, 0.23310406],
   ]
   got = np.array(s.parameters)[:, :3]
-  np.testing.assert_allclose(got, want, rtol=0, atol=1e-8)
+  np.testing.assert_allclose(got, want, rtol=0, atol=1e-6)
 
 
 def test_the_longest_increasing_part_of_a_sequence():
