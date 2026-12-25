@@ -1,6 +1,8 @@
-"""Benchmark harness tests. Skipped without the benchmark dependencies."""
+"""Benchmark tests. Skipped without the benchmark dependencies."""
 
-import json
+from dataclasses import replace
+from itertools import combinations
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -8,25 +10,30 @@ import pytest
 pd = pytest.importorskip("pandas", reason="benchmark group not installed")
 pytest.importorskip("clarabel", reason="benchmark group not installed")
 
-from experiments.benchmark import audit, black, splits  # noqa: E402
-from experiments.benchmark.models import (  # noqa: E402
-  CVI,
-  Fitted,
-  Smileforge,
-  build_models,
-  smiles,
+from experiments.benchmark import __main__ as cli  # noqa: E402
+from experiments.benchmark import (  # noqa: E402
+  audit,
+  black,
+  models,
+  report,
+  splits,
+  stability,
 )
 from experiments.benchmark.prep import build_market, prepare  # noqa: E402
-from experiments.benchmark.run import pillar_sigma  # noqa: E402
-from experiments.benchmark.stages import drafts  # noqa: E402
-from experiments.benchmark.synthetic import Truth, market, ssvi_w  # noqa: E402
-from smileforge import (  # noqa: E402
-  Natural,
-  Rejected,
-  Surface,
-  fit_cvi,
-  fit_lscw,
+from experiments.benchmark.run import (  # noqa: E402
+  STEPS,
+  predict,
+  run_snapshot,
 )
+from experiments.benchmark.stages import STAGES, drafts  # noqa: E402
+from experiments.benchmark.synthetic import market, ssvi_w  # noqa: E402
+from smileforge import Rejected  # noqa: E402
+
+FITS = {m.name: m for m in models.default()}
+
+
+def everything(market):
+  return prepare(market, np.ones(len(market.groups), bool))
 
 
 def usd_market(D=0.98, F=102.0, S=100.0, seed=0, n=6):
@@ -94,653 +101,456 @@ def test_parity_recovers_forward_and_discount():
 
 
 def test_no_holdout_leakage():
+  held = ["bid", "ask", "cbid", "cask", "pbid", "pask"]
   for df in (usd_market(), market("event", "base", seed=3)[0]):
-    mk = build_market(df)
-    for _name, _fold, test in splits.all_splits(mk.groups, mk.expiries):
-      a = prepare(mk, ~test)
-      bad = build_market(df)
-      g = bad.groups
-      g.loc[test, ["bid", "ask", "cbid", "cask", "pbid", "pask"]] *= 3.0
-      b = prepare(bad, ~test)
+    mk, bad = build_market(df), build_market(df)
+    for _, _, test in splits.all_splits(mk.groups, mk.expiries):
+      bad.groups = mk.groups.copy()
+      bad.groups.loc[test, held] *= 3.0
+      a, b = prepare(mk, ~test), prepare(bad, ~test)
       for x, y in ((a.F, b.F), (a.D, b.D), (a.sigma_star, b.sigma_star)):
         np.testing.assert_array_equal(x, y)
-      tr = ~test
-      pd.testing.assert_frame_equal(a.t[tr], b.t[tr])
-      fa, fb = Smileforge().fit(a), Smileforge().fit(b)
-      assert fa.status["surface"].parameters == fb.status["surface"].parameters
+      pd.testing.assert_frame_equal(a.t[~test], b.t[~test])
+      assert not a.t[test].equals(b.t[test])
+    for m in FITS.values():  # on the last split
+      x, y = (m.fit(p)["fitted"] for p in (a, b))
+      np.testing.assert_array_equal(x, y)
 
 
 def test_split_designs():
-  mk = build_market(market("smooth", "base", seed=0)[0])
-  g = mk.groups
-  blocks = splits.strike_blocks(g)
-  assert np.all(sum(m.astype(int) for _, _, m in blocks) == 1)
-  for _, g_e in g.groupby("e"):
-    fold = np.zeros(len(g), int)
-    for _, f, m in blocks:
-      fold[m] = f
-    f_e = fold[g_e.sort_values("strike").index]
-    assert np.all(np.diff(f_e)[np.diff(f_e) != 0] != 0)
-  held = splits.interior_expiries(g, mk.expiries)
-  es = np.unique(g.e)
-  inner = es[1:-1]
-  assert len(held) == min(5, len(inner))
-  count = np.zeros(len(g), int)
-  per_fold = []
-  for name, _, m in held:
-    assert name == "expiry"
-    held_e = np.unique(g.e[m])
-    assert not np.isin([es[0], es[-1]], held_e).any()
-    # Whole expiries: every target of a held expiry is held out.
-    assert np.array_equal(m, np.isin(g.e, held_e))
-    count += m
-    per_fold.append(len(held_e))
-  # Each interior expiry held out exactly once, ends never.
-  assert np.all(count[np.isin(g.e, inner)] == 1)
-  assert np.all(count[~np.isin(g.e, inner)] == 0)
-  # Round robin over sorted interior expiries: about a fifth per fold.
-  assert max(per_fold) - min(per_fold) <= 1
-  assert sum(per_fold) == len(inner)
-  # Calls and puts share a (K, T) group, so they fall on the same side.
-  assert not g.duplicated(["e", "strike"]).any()
-  # Few interior expiries leave no empty fold.
-  three = g[g.e.isin(es[:4])]
-  assert [f for _, f, _ in splits.interior_expiries(three, mk.expiries)] == [
-    0,
-    1,
-  ]
-  put, call = [m for _, _, m in splits.wings(g)]
+  g = (mk := build_market(market("smooth", "base", seed=0)[0])).groups
+  assert not g.duplicated(["e", "strike"]).any()  # calls and puts together
+  blocks = [m for _, _, m in splits.strike_blocks(g)]
+  assert (sum(m.astype(int) for m in blocks) == 1).all()
+  put, call = (m for _, _, m in splits.wings(g))
   assert (g.side[put] == "P").all()
   assert (g.side[call] == "C").all()
-
-
-def test_audit_flags_known_arbitrage():
-  truth = Truth("smooth")
-  p = np.array([0.1, 0.2, 0.4])
-  good = Fitted("ok", True, p, lambda j, k: truth.iv(p[j], k))
-  assert not audit.audit(good, np.full(3, 0.5))["any"]
-  # Calendar: the middle pillar carries less total variance than the first.
-  bad = Fitted(
-    "cal", True, p, lambda j, k: truth.iv(p[j], k) * (0.6 if j == 1 else 1.0)
-  )
-  assert audit.audit(bad, np.full(3, 0.5))["calendar"]["count"] > 0
-
-  # Butterfly: a narrow dip in IV makes calls locally concave in strike.
-  def dip(j, k):
-    return truth.iv(p[j], k) * (
-      1 - 0.5 * np.exp(-((np.asarray(k) / 0.01) ** 2))
-    )
-
-  r = audit.audit(Fitted("bf", True, p, dip), np.full(3, 0.5))
-  assert r["convexity"]["count"] > 0
-
-
-def test_audit_covers_a_model_that_skips_an_expiry():
-  mk = build_market(market("skew", seed=0)[0])
-  prep = prepare(mk, np.ones(len(mk.groups), bool))
-  full = Smileforge().fit(prep)
-  finite = prep.sigma_star[np.isfinite(prep.sigma_star)]
-  assert np.array_equal(pillar_sigma(prep, full), finite)
-  # The audit's grid must follow the pillars.
-  p = full.pillars[1:]
-  part = Fitted("part", True, p, lambda j, k: full.iv(p[j], k))
-  sigma = pillar_sigma(prep, part)
-  assert np.array_equal(sigma, finite[1:])
-  assert not audit.audit(part, sigma)["any"]
+  # Whole expiries, each interior one once, and never the first or the last.
+  expiries = np.unique(g.e)
+  held = [m for _, _, m in splits.interior_expiries(g, mk.expiries)]
+  inner = np.isin(g.e, expiries[1:-1])
+  np.testing.assert_array_equal(sum(m.astype(int) for m in held), inner)
+  for m in held:
+    np.testing.assert_array_equal(m, np.isin(g.e, np.unique(g.e[m])))
 
 
 def test_sloped_forwards_keep_normalized_smiles():
-  a = build_market(market("smooth", seed=1, mu=0.0)[0])
-  b = build_market(market("smooth", seed=1, mu=1.0)[0])
-  pa = prepare(a, np.ones(len(a.groups), bool))
-  pb = prepare(b, np.ones(len(b.groups), bool))
-  np.testing.assert_allclose(pa.t.k, pb.t.k, atol=1e-12)
-  np.testing.assert_allclose(pa.t.mid_iv, pb.t.mid_iv, rtol=1e-9)
-  sa, sb = (
-    Smileforge().fit(pa).status["surface"],
-    Smileforge().fit(pb).status["surface"],
+  a, b = (
+    everything(build_market(market("smooth", seed=1, mu=mu)[0])).t
+    for mu in (0.0, 1.0)
   )
-  np.testing.assert_allclose(sa.parameters, sb.parameters, rtol=1e-7)
+  np.testing.assert_allclose(a.k, b.k, atol=1e-12)
+  np.testing.assert_allclose(a.mid_iv, b.mid_iv, rtol=1e-9)
+
+
+def test_p_splines_minimize_their_penalized_errors():
+  prep = everything(build_market(market("skew", "outliers", seed=1)[0]))
+  t = prep.t.sample(frac=1, random_state=0)  # in any order
+  t, trace = t.drop(t.index[t.e == 3][4:]), {}  # four quotes are left there
+  s = models.p_splines(t, trace, penalty=2.0).surface
+  assert set(prep.T) - set(s.times) == {prep.T[3]}
+  assert s.iv(prep.T[3], 0.0) > 0  # from the expiries around it
+  q = t[t.e == 5]
+  T, k, iv, err = q[["T", "k", "mid_iv", "err"]].to_numpy().T
+  i = s.times.index(T[0])
+
+  def objective(b):
+    rows = trace["fitted"].copy()
+    rows[i, 1:] = b
+    fit = replace(drafts(trace | dict(refused="x"))["fit"], parameters=rows)
+    misfit = (T * fit.iv(T[0], k) ** 2 - T * iv**2) / (2 * T * iv * err)
+    return (misfit**2).sum() + 2.0 * (np.diff(b, 2) ** 2).sum()
+
+  b = trace["fitted"][i, 1:]
+  steps = 1e-3 * np.r_[np.eye(len(b)), -np.eye(len(b))]
+  assert min(objective(b + d) for d in steps) > objective(b)
+
+
+def test_drafts_change_where_a_step_changed_something():
+  prep = everything(build_market(market("smooth", "outliers", seed=0)[0]))
+  d = drafts(FITS["CVI"].fit(prep))
+  assert tuple(d) == STAGES
+  p, k = prep.T, np.linspace(-0.4, 0.4, 41)
+  w = {s: np.array([T * d[s].iv(T, k) ** 2 for T in p]) for s in STAGES}
+  assert (w["fit"] != w["repair"]).any(axis=1).all()  # it moves every slice
+  for stage in ("repair", "linear"):
+    np.testing.assert_allclose(w[stage], w["final"], rtol=1e-14)
+  t = 0.75 * p[3] + 0.25 * p[4]
+  mid = {s: t * d[s].iv(t, k) ** 2 for s in STAGES}
+  line = 0.75 * w["final"][3] + 0.25 * w["final"][4]
+  np.testing.assert_allclose(mid["linear"], line, rtol=1e-12)
+  # The blend of calls, whose weight makes the variance linear at the money.
+  assert mid["repair"][20] == pytest.approx(line[20], rel=1e-9)
+  c = [black.call(k, x) for x in (*w["final"][3:5], mid["repair"])]
+  u = (c[2] - c[0]) / (c[1] - c[0])
+  np.testing.assert_allclose(u, u[20], rtol=1e-6)
 
 
 def test_rays_reduce_the_bias_of_the_blend():
-  df, tr = market("smooth", seed=2)
-  mk = build_market(df, truth=tr)
-  prep = prepare(mk, np.ones(len(mk.groups), bool))
-  rays = Smileforge().fit(prep)
-  blend, _ = drafts(rays)["repair"]  # the same slices
-  k, p = np.linspace(-0.4, 0.4, 41), rays.pillars
-  for T in p:
-    np.testing.assert_array_equal(blend.iv(T, k), rays.iv(T, k))
-  t = 0.5 * (p[3] + p[4])
-  truth = tr.iv(t, k)
-
-  def err(f):
-    return np.sqrt(np.mean((f.iv(t, k) - truth) ** 2))
-
-  assert err(rays) < 0.5 * err(blend)
-
-
-def test_cvi_is_the_library_fit_before_its_repair():
-  mk = build_market(market("smooth", "outliers", seed=0)[0])
-  train = np.ones(len(mk.groups), bool)
-  train[np.flatnonzero(mk.groups.e == 0)[1:]] = False
-  prep = prepare(mk, train)
-  f = CVI().fit(prep)
-  assert f.ok
-  # Every expiry with a training quote is fitted, as in LSCW.
-  np.testing.assert_array_equal(f.pillars, prep.T)
-  np.testing.assert_array_equal(f.pillars, Smileforge().fit(prep).pillars)
-  t = prep.t[train]
-  quotes, trace = t[["T", "k", "mid_iv", "iv_bid", "iv_ask"]], {}
-  r = fit_cvi(quotes, trace=trace)
-  assert r.repairs > 0
-  kept = f.status["trace"]
-  np.testing.assert_array_equal(kept["fitted"], trace["fitted"])
-  assert "repaired" not in kept
-  # The slices as fitted, and linear in the variance beyond the end knots.
-  family = trace["family"]
-  last = family.knots[-1]
-  for (a, *b), T in zip(trace["fitted"], f.pillars):
-    k = a * np.linspace(-1, last, 9)
-    iv = a * np.sqrt(family.at(k / a)[0] @ b / T)
-    np.testing.assert_allclose(f.iv(T, k), iv, rtol=1e-14)
-    assert np.abs(np.diff(f.iv(T, a * (last + k[-3:])) ** 2, 2)) < 1e-12
-  # Its time is that of the program.
-  st = f.status
-  assert 0 < st["solve_ms"] < st["stages"]["fit"] == kept["fit_ms"]
-  assert st["stages"]["certify_fitted"] == 0 < st["diagnostic_ms"]
-
-
-def test_failed_cvi_program_is_a_failed_fit(monkeypatch):
-  def fail(*args):
-    raise Rejected("No solution", "solver")
-
-  mk = build_market(market("skew", "sparse", seed=0)[0])
-  prep = prepare(mk, np.ones(len(mk.groups), bool))
-  monkeypatch.setattr("smileforge.cvi._Program.solve", fail)
-  for m in build_models("CVI,CVI+ops"):
-    f = m.fit(prep)
-    assert not f.ok
-    assert f.status["check"] == "solver"
-    assert "fitted_check" not in f.status
-
-
-def test_cvi_fine_is_cvi_with_more_strikes_and_passes():
-  (m,) = build_models("cvi-fine")
-  assert m.name == "CVI-fine"
-  assert "CVI-fine" not in [x.name for x in build_models()]
-  mk = build_market(market("skew", "sparse", seed=0)[0])
-  prep = prepare(mk, np.ones(len(mk.groups), bool))
-  t, trace = prep.t, {}
-  quotes = t[["T", "k", "mid_iv", "iv_bid", "iv_ask"]]
-  fit_cvi(quotes, strikes=50, passes=5, trace=trace)
-  rows = m.fit(prep).status["trace"]["fitted"]
-  np.testing.assert_array_equal(rows, trace["fitted"])
-
-
-def test_cvi_ops_publishes_the_library_surface():
-  assert [m.name for m in build_models("cvi-ops")] == ["CVI+ops"]
-  mk = build_market(market("smooth", "outliers", seed=0)[0])
-  prep = prepare(mk, np.ones(len(mk.groups), bool))
-  (m,) = build_models("CVI+ops")
-  ops, plain = m.fit(prep), CVI().fit(prep)
-  assert ops.ok
-  assert plain.ok
-  st = ops.status
-  s = st["surface"]
-  assert isinstance(s, Surface)
-  t = prep.t[["T", "k", "mid_iv", "iv_bid", "iv_ask"]]
-  assert s == fit_cvi(t).surface
-  assert s.times == tuple(ops.pillars)
-  # CVI as fitted fails the butterfly check; the repair makes it certify.
-  assert st["fitted_check"] == "butterfly"
-  assert st["repairs"] > 0
-  # The same program as CVI's; the repair moves its slices a little.
-  np.testing.assert_array_equal(
-    st["trace"]["fitted"], plain.status["trace"]["fitted"]
+  df, truth = market("smooth", seed=2)
+  prep = everything(build_market(df))
+  d, k = drafts(FITS["LSCW"].fit(prep)), np.linspace(-0.4, 0.4, 41)
+  t = prep.T[3:5].mean()
+  rays, blend = (
+    np.square(d[s].iv(t, k) - truth.iv(t, k)).mean()
+    for s in ("final", "repair")
   )
-  k = np.linspace(-0.2, 0.2, 9)
-  for T in ops.pillars:
-    assert 0 < np.abs(ops.iv(T, k) - plain.iv(T, k)).max() < 5e-3
-  assert not audit.audit(ops, pillar_sigma(prep, ops))["any"]
-  assert all(ms > 0 for ms in st["stages"].values())
-  assert "diagnostic_ms" not in st
+  assert rays < 0.25 * blend
 
 
-def test_wing_lemma_matches_the_density_on_the_wing():
-  from experiments.benchmark.diagnose import wing, wing_fail
+def calls(s, T, k):
+  return black.call(k, T * s.iv(T, k) ** 2)
 
+
+def test_audit_finds_known_arbitrage():
+  prep = everything(build_market(market("smooth", seed=0)[0]))
+  f = FITS["LSCW"].fit(prep)
+  s, p = f["surface"], prep.T
+  # Half a unit of price for every option.
+  prep = replace(prep, t=prep.t.assign(bid=0.0, ask=1.0))
+  k = np.linspace(-2.5, 2.5, 801)
+  span = prep.t.groupby("e").k.agg(["min", "max"]).to_numpy()
+  quoted = np.array([(k >= lo) & (k <= hi) for lo, hi in span])
+
+  r = audit.audit(s, prep)
+  assert not r["flagged"]
+  assert r["local"] == r["butterfly"] == r["inversion"] == 0
+  assert r["strikes"] == quoted.sum() + (quoted[1:] & quoted[:-1]).sum()
+
+  # A slice below the one before it, and one whose calls are concave.
+  for column, value, check in ((0, None, "calendar"), (3, -0.5, "convexity")):
+    rows = np.array(s.parameters)
+    rows[4, column] = value or 0.8 * rows[4, column]
+    bad = replace(drafts(f)["fit"], parameters=rows)
+    r = audit.audit(bad, prep)
+    assert r["flagged"]
+    assert r[check] > 0
+    c = np.array([calls(bad, T, k) for T in p])
+    drop = c[:-1] - c[1:]
+    assert r["inversion"] == pytest.approx(max(drop.max(), 0))
+    # No local volatility: calls that are concave in the strike, or that
+    # fall with time, between the quotes.
+    h = 1e-4
+    left, right = (
+      np.array([(calls(bad, T, k + u) - x) / np.expm1(u) for T, x in zip(p, c)])
+      for u in (-h, h)
+    )
+    concave = quoted & (right < left)
+    fall = quoted[1:] & quoted[:-1] & (drop > 0)
+    assert r["local"] == concave.sum() + fall.sum() > 0
+
+
+def test_local_volatility_agrees_with_dupire():
+  prep = everything(build_market(market("skew", seed=0)[0]))
+  s = FITS["LSCW"].fit(prep)["surface"]
+  k, h = np.linspace(-0.2, 0.2, 41), 1e-3
+  for i in range(len(prep.T) - 1):
+    t, d = prep.T[i : i + 2].mean(), 1e-3 * np.diff(prep.T[i : i + 2])[0]
+    low, mid, high = (calls(s, t, k + u) for u in (-h, 0, h))
+    time = (calls(s, t + d, k) - calls(s, t - d, k)) / (2 * d)
+    # x^2 c'' in x = K / F, from differences in k = log x.
+    bend = (high - 2 * mid + low) / h**2 - (high - low) / (2 * h)
+    ratio = np.sqrt(2 * time / bend) / s.iv(t, k)
+    r = np.sort(ratio)
+    times = r[np.diff(r).argmax() :][:2].mean()  # in the widest gap
+    seen = audit.above(s, i, k, times)
+    np.testing.assert_array_equal(seen, ratio > times)
+    assert 0 < seen.sum() < len(k)
+
+
+def test_worst_ratio_against_every_triple_of_strikes():
   rng = np.random.default_rng(0)
-  seen = set()
-  for _ in range(300):
-    a, v = rng.uniform(0.05, 1.5), rng.uniform(0.05, 3.0)
-    ze = rng.choice([-1.0, 1.0]) * rng.uniform(0.5, 8.0)
-    m = rng.uniform(0.0, 2.0 / a)
-    ok, s, g0, g = wing(a, ze, v, m)
-    # Durrleman's g in k along the wing, w = a^2 (v + m u), u = |z - ze|.
-    u = np.r_[0.0, np.geomspace(1e-6, 1e6, 40001)]
-    k = a * (ze + np.sign(ze) * u)
-    w, wp = a * a * (v + m * u), np.sign(ze) * a * m
-    ref = (1 - k * wp / (2 * w)) ** 2 - wp**2 / 4 * (1 / w + 0.25)
-    assert ref[0] == pytest.approx(g0, rel=1e-9, abs=1e-12)
-    assert s == pytest.approx(a * m)
-    low = min(ref.min(), (4 - (a * m) ** 2) / 16)  # and its limit
-    assert g <= low + 1e-12
-    assert low - g < 1e-6
-    if abs(g) > 1e-9:
-      assert ok == (g > 0)
-      seen.add(ok)
-    # The first failed condition: here only Q_0 or Q_1 can fail.
-    fail = wing_fail(a, ze, v, m)
-    assert fail == ("" if ok else "Q0" if g0 < 0 else "Q1")
-  assert seen == {True, False}
-  assert wing_fail(1.0, 2.0, 0.5, -1e-12) == "slope"
-  assert wing_fail(1.0, 2.0, 0.5, 2.0) == "lee"
-
-
-def test_butterflies_against_every_triple_of_strikes():
-  from itertools import combinations, pairwise
-
-  from experiments.benchmark.diagnose import butterflies, worst_ratio
-
-  rng = np.random.default_rng(0)
-  k = np.linspace(-0.4, 0.4, 25)
-  x = np.exp(k)
-  smooth = np.array([black.call(q, 0.04) for q in k])
-  assert butterflies(k, smooth, x, x, 1e-10) == []
+  x = np.exp(np.linspace(-0.4, 0.4, 25))
+  calls = black.call(np.log(x), 0.04)
+  assert audit.worst_ratio(x, calls, x) == 0
   for _ in range(5):
-    y = smooth + 2e-3 * rng.random(25)  # calls that are not convex
-    half, tick = 1e-3 * (1 + rng.random(25)), 1e-3 * (1 + rng.random(25))
-    best = ratio = 0.0
+    y = calls + 2e-3 * rng.random(25)  # not convex
+    half = 1e-3 * (1 + rng.random(25))
+    best = 0.0
     for l, q, r in combinations(range(25), 3):
       lam = (x[r] - x[q]) / (x[r] - x[l])
       gap = y[q] - lam * y[l] - (1 - lam) * y[r]
-      cost = lam * half[l] + half[q] + (1 - lam) * half[r]
-      best, ratio = max(best, gap), max(ratio, gap / cost)
-    b = butterflies(k, y, half, tick, 1e-10)
-    assert max(q["price"] for q in b) == pytest.approx(best, rel=1e-12)
-    assert worst_ratio(x, y, half) == pytest.approx(ratio, rel=1e-12)
-    # Each one is at its recorded strikes, which no other one straddles.
-    ends = [(q["k"][0], q["k"][2]) for q in b]
-    assert all(r <= l for (_, r), (l, _) in pairwise(ends))
-    for q in b:
-      l, m, r = np.searchsorted(k, q["k"])
-      assert l < m < r
-      lam = (x[r] - x[m]) / (x[r] - x[l])
-      gap = y[m] - lam * y[l] - (1 - lam) * y[r]
-      cost = lam * half[l] + half[m] + (1 - lam) * half[r]
-      assert q["price"] == pytest.approx(gap, rel=1e-12)
-      assert q["ticks"] == pytest.approx(gap / tick[m], rel=1e-12)
-      assert q["over_cost"] == pytest.approx(gap / cost, rel=1e-12)
+      best = max(best, gap / (lam * half[l] + half[q] + (1 - lam) * half[r]))
+    assert audit.worst_ratio(x, y, half) == pytest.approx(best, rel=1e-12)
 
 
-def test_cvi_diagnosis_on_one_market(tmp_path):
-  import copy
+def test_a_refused_fit_is_counted_and_never_scored(monkeypatch):
+  def fail(*args):
+    raise Rejected("No solution", "solver")
 
-  from experiments.benchmark.diagnose import SOLVER_TOL, surface, table
-
-  r = surface("syn/smooth/outliers/0")
-  assert r["ok"]
-  assert r["flagged"]
-  assert 0 < r["conv_n"] <= r["convexity_n"]
-  assert r["cal_n"] == r["nonpositive"] == 0
-  b = r["butterflies"]
-  assert 0 < len(b) <= r["conv_n"]
-  assert all(q["K"][0] < q["K"][1] < q["K"][2] for q in b)
-  # The ratio to the cost is at least the largest butterfly's.
-  assert max(q["over_cost"] for q in b) <= r["conv_over_cost"] < 1
-  assert r["conv_over_cost_quoted"] <= r["conv_over_cost"]
-  assert not r["inversions"]
-  assert r["cal_over_cost"] == 0
-  assert all(q["ok"] and q["fail"] == "" for q in r["wings"])
-  # The certificate rejects these slices with a witness where floating
-  # point confirms a negative density, as does the dense scan of that
-  # slice; calendar order holds at CVI's own calendar strikes.
-  cert, pts = r["cert"], r["points"]
-  assert (cert["check"], cert["kind"]) == ("butterfly", "Violation")
-  assert cert["size"] < -SOLVER_TOL
-  assert pts["g_dense"][cert["slice"]] < 0
-  assert len(pts["cal_points"]) == len(pts["g_points"]) - 1
-  assert max(pts["cal_points"]) < 1e-12
-  # Three made-up records that the audit does not flag: a rejection at the
-  # solver's tolerance, one beyond it, and one whose witness is at the
-  # tolerance but whose dense scan is not.
-  quiet = []
-  for size, low in ((-1e-12, 0.1), (-1e-3, 0.1), (-1e-12, -1e-3)):
-    q = copy.deepcopy(r)
-    q["flagged"], q["cert"]["size"] = False, size
-    q["points"]["g_dense"] = [low] * len(pts["g_dense"])
-    quiet.append(q)
-  d = tmp_path / "cvi-diagnosis"
-  d.mkdir()
-  (d / "synthetic.json").write_text(json.dumps([r, *quiet]))
-  (d / "old.json").write_text(json.dumps([dict(key="x", ok=True)]))
-  t = table(tmp_path)
-  assert list(t.columns) == ["synthetic"]  # the old format is skipped
-  c = t["synthetic"]
-  assert c.surfaces == 4
-  assert c.flagged == 1
-  assert c.conv_surfaces == 4
-  assert c.conv_butterflies == 4 * len(b)
-  top = max(b, key=lambda q: q["price"])
-  assert c.conv_price_worst == c.conv_price_median_surface_worst == top["price"]
-  assert [c.conv_K_low, c.conv_K_mid, c.conv_K_high] == top["K"]
-  assert c.conv_over_cost_max == r["conv_over_cost"]
-  assert c.conv_over_cost_quoted_max == r["conv_over_cost_quoted"]
-  outside = sum(not q["quoted"] for q in b)
-  assert c.conv_butterflies_beyond_quotes == 4 * outside
-  assert c.slices == 4 * len(pts["g_points"])
-  assert c.wings == 4 * len(r["wings"])
-  assert c.wings_fail == c.cal_runs == c.nonpositive == 0
-  assert c.wings_g0_min == min(q["g0"] for q in r["wings"])
-  assert c.slices_g_points_neg == 0
-  assert c.slices_g_dense_neg == 1 + len(pts["g_dense"])
-  assert c.cert_rejected == 4
-  assert c.cert_rejected_not_flagged == 3
-  assert c.cert_not_flagged_tolerance == 1
-  assert c.cert_not_flagged_missed == 2
-
-
-def test_lscw_diagnosis_audits_the_raw_slices(tmp_path):
-  from experiments.benchmark.__main__ import load
-  from experiments.benchmark.diagnose import fitted, surface, table
-
-  # Sound slices, and slices whose variance turns negative far out in a
-  # wing: a surface of its own row, flagged without an audit.
-  keys = ("syn/smooth/base/0", "syn/event/outliers/2")
-  good, bad = (surface(key, "LSCW-fit") for key in keys)
-  mk = load(keys[0])
-  prep = prepare(mk, np.ones(len(mk.groups), bool))
-  f, fam, rows, points = fitted(prep, "LSCW-fit")
-  # The rows of the fit before its repair, evaluated without a certificate.
-  trace = Smileforge().fit(prep).status["trace"]
-  np.testing.assert_array_equal(rows, trace["fitted"])
-  k = np.linspace(-0.3, 0.3, 7)
-  raw = smiles(f.pillars, rows, fam)
-  np.testing.assert_array_equal(f.iv(f.pillars[2], k), raw(2, k))
-  assert points is None
-  a = audit.audit(f, pillar_sigma(prep, f))
-  assert good["flagged"] == a["any"]
-  assert good["convexity_n"] == a["convexity"]["count"]
-  assert good["nonpositive"] == 0
-  assert "g_points" not in good["points"]
-  assert bad["flagged"]
-  assert bad["nonpositive"] == 4
-  assert "convexity_n" not in bad
-  assert bad["cert"]["check"]
-  d = tmp_path / "cvi-diagnosis"
-  d.mkdir()
-  (d / "synthetic-LSCW-fit.json").write_text(json.dumps([good, bad]))
-  c = table(tmp_path)["synthetic-LSCW-fit"]
-  assert c.surfaces == 2
-  assert c.nonpositive == 1
-  assert c.flagged == 1 + good["flagged"]
-  assert "slices_g_points_neg" not in c
-
-
-def test_timing_runs_once(tmp_path):
-  from experiments.benchmark import timing
-  from experiments.benchmark.stages import STAGES
-
-  res = timing.main(tmp_path, reps=1, keys=[("syn/skew/sparse/0", "reps")])
-  assert sorted(r["model"] for r in res["fits"]) == sorted(
-    timing.ARMS.split(",")
+  # A solver that fails, and a repair that changes nothing.
+  monkeypatch.setattr("smileforge.cvi._Program.solve", fail)
+  monkeypatch.setattr(
+    "smileforge.build._proposal", lambda _, rows, *a: (rows, 0)
   )
-  assert all(r["ok"] for r in res["fits"])
-  parts = [f"{s}_ms" for s in STAGES]
-  for r in res["fits"]:
-    if r["model"].startswith("CVI"):
-      assert 0 < r["solve_ms"] < r["fit_ms"]
-    np.testing.assert_allclose(
-      sum(r[c] for c in parts) + r["other_ms"], r["ms"]
+  mk = cli.load("syn/smooth/outliers/0")
+  r = run_snapshot(mk, [FITS["CVI"], FITS["LSCW"]])
+  f = r["fits"].set_index(["model", "split", "fold"])
+  assert (f.loc["CVI"].refused == "solver").all()
+  f = f.loc["LSCW"]
+  assert (f.refused == f.fitted_check).all()
+  done = f[f.refused == ""].drop("full", errors="ignore")
+  assert 0 < len(done) < 12
+  e = r["errors"]
+  assert set(e.model) == {"LSCW"}
+  for _, x in e.groupby("stage"):
+    assert set(zip(x.split, x.fold)) == set(done.index)
+  # The audit has the slices as fitted of a fit that was refused.
+  assert f.refused["full", 0]
+  assert list(zip(r["audits"].model, r["audits"].stage)) == [("LSCW", "fit")]
+
+
+def scored(key, values, quotes=10):
+  """The errors of a run on one snapshot, from the mean error of each (model,
+  stage, split): a number, or one per held-out expiry, NaN for no price."""
+  rows = []
+  for (m, stage, split), v in values.items():
+    for e, x in enumerate(np.atleast_1d(v)):
+      row = dict(snapshot=key, model=m, stage=stage, split=split, fold=0, e=e)
+      n = quotes if x == x else 0
+      row |= dict(T=0.1, quotes=quotes, priced=n, error=n and n * x)
+      rows.append(row)
+  return pd.DataFrame(rows)
+
+
+def fitted(key, model, checks, ms=(1.0, 1.0, 1.0, 1.0)):
+  """The fits of a model to one snapshot, from the check that rejects each as
+  fitted and the one that refuses it."""
+  f = pd.DataFrame(checks, columns=["fitted_check", "refused"])
+  times = dict(zip(STEPS, ms), ms=np.nansum(ms), solve_ms=np.nan)
+  return f.assign(snapshot=key, model=model, split="full", repairs=4, **times)
+
+
+def test_the_rule_against_a_calculation_by_hand(tmp_path):
+  names = ["A/1", "A/2", "A/3", "B/1", "B/2"]
+
+  def run(dataset, day, **errors):
+    key = f"{dataset}_{day}T160000Z"
+    values = {
+      (m, "final", split): v
+      for split, row in errors.items()
+      for m, v in zip(names, row)
+    }
+    values["A/1", "fit", "wing"] = 99.0  # as fitted: not for the rule
+    checks = {m: [("", ""), ("wing", "")] for m in names}
+    checks["A/3"] = [("wing", "wing"), ("wing", "")]
+    f = pd.concat(fitted(key, m, checks[m], (9, 1, 2, 3)) for m in names)
+    folder = tmp_path / f"{dataset}-dev-tuning"
+    folder.mkdir(exist_ok=True)
+    tables = dict(errors=scored(key, values), fits=f, audits=f[["model"]])
+    for name, x in tables.items():
+      x.to_parquet(folder / f"{key}.{name}.parquet")
+
+  run("spx", "20250106", wing=(2, 1, 1, 50, 60), expiry=(1, 0.5, 3, 1, 1))
+  # A/3 has no price at the second expiry, because its fit was refused: this
+  # one counts with the largest error of A/1 and A/2, 6, and not with B's.
+  wing = ([2, 6], [1, 1], [0, np.nan], [50, 99], [60, 60])
+  run("spx", "20250107", wing=wing, expiry=(3, 1.5, 3, 1, 1))
+  for coin, day, x in (("btc", "01", 4), ("eth", "01", 2), ("btc", "15", 1)):
+    run(
+      "crypto",
+      f"{coin}_202501{day}",
+      wing=(1, 1.5, 1, 1, 1),
+      strike_block=(1, 3, 1, 1, 1),
+      expiry=(5, x, 5, 1, 1),
     )
-    assert r["other_ms"] >= 0
-    if r["model"] == "CVI":  # as fitted
-      assert r["fit_ms"] > sum(r[c] for c in parts[1:]) == 0
-      continue
-    assert all(r[c] >= 0 for c in parts)
-    for c in ("fit_ms", "certify_fitted_ms"):
-      assert r[c] > 0
-  (cert,) = res["certify"]
-  assert cert["certify_ms"] > 0
-  assert cert["expiries"] == res["fits"][0]["expiries"]
-  assert (tmp_path / "timing.json").exists()
+
+  t = report.settings(tmp_path)
+  a = t.loc[names[:3]]
+  assert list(a.spx_wing) == [3, 1, 2]
+  assert list(a.crypto_wing) == [1, 1.5, 1]
+  assert list(a.crypto_strike_block) == [1, 3, 1]
+  assert list(a.worst_ratio) == [3, 3, 2]
+  assert list(t.index[t.chosen]) == ["A/3", "B/2"]
+  # The mean and the standard error of the daily differences to A/1: -0.5
+  # and -1.5 on SPX, the mean of -1 and -3 and then -4 on the coins.
+  b = t.loc["A/2"]
+  assert (b.spx_expiry_diff, b.spx_expiry_se) == (-1, 0.5)
+  assert (b.crypto_expiry_diff, b.crypto_expiry_se) == (-3, 1)
+  assert list(a.spx_before) == [50, 50, 0]
+  assert list(a.spx_after) == [100, 100, 50]
+  assert (t.spx_steps_ms == 6).all()
 
 
-def test_stages_are_timed_and_scored_for_every_certified_arm():
-  from experiments.benchmark.__main__ import load
-  from experiments.benchmark.run import run_snapshot
-  from experiments.benchmark.stages import SCORED, STAGES
+def test_note_tables_against_a_calculation_by_hand():
+  # Mean errors at strikes, wings and expiries, before the steps; half of
+  # them after. A second snapshot has 40 quotes for 10, and errors three
+  # times as large: twice these numbers as a mean over the snapshots.
+  error = {
+    "P-splines": (0.3, 3, 4),
+    "CVI": (0.2, 0.5, 5),
+    "CVI-optimized": (0.1, 0.2001, 6),
+    "LSCW": (0.1, 0.2, 7),
+  }
 
-  mk = load("syn/smooth/outliers/0")
-  designs = splits.all_splits(mk.groups, mk.expiries)
-  designs = [
-    next(d for d in designs if d[0] == x)
-    for x in ("strike_block", "wing", "expiry")
-  ]
-  arms = build_models("smileforge,CVI+ops")
-  t, f, s = run_snapshot(mk, arms, "syn", designs, do_audit=False)
-  for arm in ("smileforge", "CVI+ops"):
-    g = f[f.model == arm]
-    assert g.ok.all()
-    for _, r in g.iterrows():
-      st = json.loads(r.status)
-      assert set(st["stages"]) == set(STAGES)
-      assert st["stages"]["fit"] > 0
-      assert "trace" not in st
-      for stage in set(SCORED) - {"linear"}:
-        assert r[f"certifies_{stage}"] in (True, False)
-      assert r.certifies_linear is None
-      assert r.certifies_repair
-      assert r.certifies_final
-    x = s[s.model == arm]
-    assert set(x.stage) == set(SCORED)
-    # The final stage is the published surface: the targets themselves.
-    final = x[x.stage == "final"].drop(columns="stage").reset_index(drop=True)
-    pd.testing.assert_frame_equal(
-      final, t[t.model == arm].reset_index(drop=True)
-    )
-    for stage in SCORED:
-      y = x[x.stage == stage]
-      assert len(y) == len(final)
-      assert np.isfinite(y.pred_iv).mean() > 0.9
-  # Slices that certify as fitted are published as they are.
-  st = f.status.map(json.loads)
-  first = st.map(lambda x: x["fitted_check"] == "")
-  assert 0 < first.sum() < len(f)
-  assert (f.certifies_fit == first).all()
-  assert (st.map(lambda x: x["repairs"] == 0) == first).all()
-  for x in st[first]:
-    assert x["stages"]["repair"] == x["stages"]["certify_repaired"] == 0
+  def errors(key, unit):
+    x = {
+      (m, stage, split): unit * v / n
+      for stage, n in (("fit", 1), ("final", 2))
+      for m, row in error.items()
+      for split, v in zip(("strike_block", "wing", "expiry"), row)
+    }
+    more = {i: 3 * v for i, v in x.items()}
+    return pd.concat([scored(key % 1, x), scored(key % 15, more, 40)])
 
-
-def test_stage_drafts_change_where_the_pipeline_changed_something():
-  from experiments.benchmark.prep import from_iv
-  from experiments.replay import bars, to_iv
-
-  # The replay's bars: the repair moves every fitted slice.
-  f = Smileforge().fit(from_iv(*to_iv(bars()).T))
-  tr, d = f.status["trace"], drafts(f)
-  assert {s: ok for s, (_, ok) in d.items()} == dict(
-    fit=False, repair=True, linear=None, final=True
+  ok, moved, bad = ("", ""), ("wing", ""), ("slope", "slope")
+  checks = ([moved] * 4, [ok, bad, ok, bad], [ok] * 4, [ok, ok, ok, moved])
+  f = pd.concat(fitted("x", *x) for x in zip(error, checks))
+  no = np.nan
+  ms = (
+    [(16, 5, 2000, 7), (18, 6, 2200, 8), (17, 5, 2100, 9)],
+    [(99, 3, no, no), (101, 3, 40, 3.04), (103, 3, no, no)],
+    [(80, 4, 9.2, 3.3), (81, 4, 9.4, 3.1)],
+    [(9.0, 2, no, no), (9.4, 2.2, no, no), (30, 2.4, no, no)],
   )
-  p, k = f.pillars, np.linspace(-1.5, 1.5, 61)
-
-  def iv(stage, T):
-    return d[stage][0].iv(T, k)
-
-  moved = ~np.all(np.asarray(tr["fitted"]) == np.asarray(tr["repaired"]), 1)
-  assert moved.all()
-  for T in p:
-    # At the expiries: the slices as fitted, else the repaired ones.
-    for stage in ("repair", "linear"):
-      assert np.array_equal(iv(stage, T), iv("final", T))
-    assert not np.array_equal(iv("fit", T), iv("final", T))
-  for i in range(len(p) - 1):
-    # The baseline: total variance linear in time between the two slices.
-    for u in (0.25, 0.5):
-      T = p[i] + u * (p[i + 1] - p[i])
-      w = [p[j] * iv("final", p[j]) ** 2 for j in (i, i + 1)]
-      np.testing.assert_allclose(
-        T * iv("linear", T) ** 2, (1 - u) * w[0] + u * w[1], rtol=1e-12
+  time = [fitted("x", m, [ok], t) for m, x in zip(error, ms) for t in x]
+  shape = dict(strikes=200, gaps=100, above4=1, bound=2.0)
+  shape |= dict.fromkeys(("butterfly_quoted", "inversion_quoted"), 0.0)
+  a = pd.DataFrame(
+    [
+      dict(model=m, stage="fit", flagged=x[0], local=x[1], butterfly=x[2])
+      | dict(inversion=x[3], **shape)
+      for m, x in zip(
+        [*error, *error],
+        (
+          *((1, 9, 3.91, 0.2), (0, 2, 0, 0), (0, 0, 0, 0), (1, 1, 0, 0.004)),
+          *((1, 5, 0.1, 126), (1, 0, 0.126, 0), (0, 0, 0, 0), (0, 0, 0, 0)),
+        ),
       )
-    # Between them: the call blend of the two, then the average along rays.
-    assert not np.array_equal(iv("fit", T), iv("repair", T))
-    assert not np.array_equal(iv("repair", T), iv("final", T))
-
-
-def test_smiles_evaluate_as_the_surface_does():
-  from experiments.replay import FIXTURE_GRID, bars, to_iv
-
-  s = fit_lscw(to_iv(bars())).surface
-  k = np.linspace(-0.5, 0.5, 11)
-  iv = smiles(s.times, np.array(s.parameters), s.family)
-  for j, T in enumerate(s.times):
-    np.testing.assert_array_equal(iv(j, k), s.iv(T, k))
-  # Where the variance is not positive, there is no IV.
-  row = np.array([0.2, 0, 0, 0, 0, 0, -2, 0])  # down from the last call knots
-  iv = smiles([1.0], [row], Natural(FIXTURE_GRID))
-  assert np.isfinite(iv(0, np.array([0.0, 0.1]))).all()
-  assert np.isnan(iv(0, np.array([0.9])))
-
-
-def test_certification_fit_time_leaves_out_the_diagnostic():
-  from experiments.benchmark import report
-
-  st = [
-    dict(fitted_check="", repairs=0, diagnostic_ms=5.0),
-    dict(fitted_check="butterfly", repairs=2, diagnostic_ms=7.0),
-    dict(fitted_check="", repairs=0),  # no diagnostic recorded
-    dict(fitted_check="wing", repairs=1),
-  ]
-  f = pd.DataFrame(
-    dict(
-      model=["CVI+ops"] * 3 + ["smileforge"],
-      ok=True,
-      fit_ms=[20.0, 30.0, 26.0, 40.0],
-      status=[json.dumps(s) for s in st],
-    )
+    ]
   )
-  cert = report.certification(f)
-  assert cert.loc["CVI+ops", "fit_ms"] == 23.0  # median of 15, 23, 26
-  assert cert.loc["smileforge", "fit_ms"] == 40.0
-  assert cert.loc["CVI+ops", "certified_first"] == 2
-  assert cert.loc["smileforge", "certified_first"] == 0
-  assert cert.loc["CVI+ops", "rejected_butterfly"] == 1
+  done = a.assign(stage="final", flagged=0, local=0)
+  a = pd.concat([a, done]).astype(dict(flagged=bool))
 
-
-def test_checks_are_the_median_of_per_fit_sums():
-  from experiments.benchmark import report
-  from experiments.benchmark.stages import STAGES
-
-  rng = np.random.default_rng(0)
-  x = pd.DataFrame({f"{s}_ms": rng.exponential(size=7) for s in STAGES}).assign(
-    model=["a"] * 6 + ["b"]
-  )
-  # Two fits certify as fitted, one of them b's only one.
-  x.loc[[0, 6], ["repair_ms", "certify_repaired_ms"]] = 0.0
-  x["ms"] = x.filter(like="_ms").sum(axis=1) + 1.0
-  x["other_ms"] = 1.0
-  out = report.stage_times(x, "model")
-  for m, g in x.groupby("model"):
-    # Not the sum of the medians, which the stage columns give.
-    checks = (g.certify_fitted_ms + g.certify_repaired_ms).median()
-    assert out.loc[m, "checks"] == checks
-    assert out.loc[m, "total"] == g.ms.median()
-  # A stage is timed over the fits that reach it.
-  a = x[x.model == "a"]
-  assert out.loc["a", "repair"] == a.repair_ms[a.repair_ms > 0].median()
-  assert out.loc["b", "repair"] == 0
-  assert list(out.columns[-4:]) == ["checks", "other", "total", "fits"]
-
-
-def test_timing_reduces_cvi_to_its_solver_per_fit(tmp_path):
-  from experiments.benchmark import report
-
-  def row(model, ms, fit_ms, **more):
-    other = ms - fit_ms
-    more.update(ms=ms, fit_ms=fit_ms, other_ms=other)
-    return dict(input="syn/a", model=model, **more)
-
-  # (total, CVI's fit, its solver) per fit; the medians of the three are
-  # of different fits, so the reduction has to be per fit.
-  cvi = [(100.0, 90.0, 10.0), (50.0, 20.0, 15.0), (70.0, 69.0, 2.0)]
-  fits = [row("CVI+ops", t, c, solve_ms=s) for t, c, s in cvi]
-  fits += [row("smileforge", t, 1.0) for t in (5.0, 7.0)]
-  path = tmp_path / "timing.json"
-  path.write_text(json.dumps(dict(cpu={}, fits=fits)))
-  tab = report.timing(path)[1].loc["synthetic"]
-  assert tab.loc["CVI+ops", "total"] == 70
-  assert tab.loc["CVI+ops", "cvi_solve"] == 10
-  assert tab.loc["CVI+ops", "total_solver"] == 20  # of 20, 45 and 3
-  assert tab.loc["smileforge", "total"] == 6
-  assert np.isnan(tab.loc["smileforge", "total_solver"])
-
-
-def test_report_tables(tmp_path):
-  from experiments.benchmark import report, timing
-  from experiments.benchmark.__main__ import load
-  from experiments.benchmark.run import run_many
-
-  out = tmp_path / "synthetic-test"
-  for _, n, err in run_many(
-    load, ["syn/skew/sparse/0"], out, "smileforge,CVI", workers=1
+  tables = {}
+  for dataset, key, unit in (
+    ("synthetic", "syn/smooth/base/%d", 1000),
+    ("btc-test", "btc_202501%02dT080000Z", 1),
   ):
-    assert n
-    assert err is None
-  models = build_models("smileforge,CVI")
-  timing.main(tmp_path, 2, keys=[("syn/skew/sparse/0", "reps")], models=models)
-  report.main(tmp_path, ["synthetic"], tmp_path / "report")
-  med = pd.read_csv(tmp_path / "report" / "timing.csv", index_col=[0, 1])
-  assert list(med.index) == [("synthetic", "smileforge"), ("synthetic", "CVI")]
-  assert (med.total > 0).all()
-  cvi = med.loc[("synthetic", "CVI")]
-  assert 0 < cvi.cvi_solve < cvi.fit < cvi.total
-  assert cvi.checks == cvi.repair == 0
-  tj = pd.DataFrame(json.loads((tmp_path / "timing.json").read_text())["fits"])
-  sf = tj[tj.model == "smileforge"]
-  for c in ("fit", "certify_fitted", "total"):
-    col = "ms" if c == "total" else f"{c}_ms"
-    np.testing.assert_allclose(
-      med.loc[("synthetic", "smileforge"), c], sf[col].median()
-    )
-  sa = pd.read_csv(
-    tmp_path / "report" / "synthetic_stage_accuracy.csv", index_col=[0, 1]
-  )
-  assert list(sa.index) == [
-    ("smileforge", s) for s in ("fit", "repair", "linear", "final")
+    x = errors(key, unit)
+    acc = report.stage_accuracy(x, f)
+    tables[dataset] = acc, report.steps(pd.concat(time)), report.audits(a, f)
+  text = report.note_tables(tables)
+  # The root of the mean over all quotes, (10 v + 40 3 v) / 50 = 2.6 v.
+  for row in (
+    r"Synthetic & P-splines & 28 & 20 & 88 & 62 & \textbf{102} & \textbf{72} "
+    r"& 0.0 & \textbf{100.0} \\",
+    r"BTC & P-splines & 0.600 & 0.300 & 6.000 & 3.000 & \textbf{8.000} "
+    r"& \textbf{4.000} & 0.0 & \textbf{100.0} \\",
+    r"& CVI & 0.400 & 0.200 & 1.000 & 0.500 & 10.000 & 5.000 & 50.0 & 50.0 \\",
+    r"& CVI, optimized & \textbf{0.200} & \textbf{0.100} & \textbf{0.400} "
+    r"& \textbf{0.200} & 12.000 & 6.000 & \textbf{100.0} & \textbf{100.0} \\",
+    r"& LSCW & \textbf{0.200} & \textbf{0.100} & \textbf{0.400} "
+    r"& \textbf{0.200} & 14.000 & 7.000 & 75.0 & \textbf{100.0} \\",
+    r"P-splines & 17 & 5.0 & 2100 & 8.0 & 2131 \\",
+    r"CVI & 101 & 3.0 & 40 & \textbf{3.0} & 106 \\",
+    r"LSCW & \textbf{9.4} & \textbf{2.2} & -- & -- & \textbf{12} \\",
+    r"\multicolumn{5}{@{}l}{\emph{BTC, 2 surfaces}} \\",
+    r"P-splines & 2 & 4 & 2 & 130 \\",
+    r"CVI & 1 & 2 & 1 & 0.13 \\",
+    r"LSCW & 1 & 1 & 1 & 0.0040 \\",
+  ):
+    assert row in text.splitlines()
+
+  # A certified surface with a violation: no report.
+  a.iloc[-1, a.columns.get_loc("local")] = 1
+  with pytest.raises(SystemExit, match="Violations"):
+    report.audits(a, f)
+
+
+def test_pairs_share_their_quotes_and_resample_whole_weeks():
+  one = {
+    ("CVI", "final", "wing"): [2, np.nan],
+    ("LSCW", "final", "wing"): [1, 5],
+  }
+  days = ("20251229", "20251231", "20260102")  # in one ISO week
+  x = pd.concat(scored(f"btc_{d}T080000Z", one) for d in days)
+  row = report.paired(x).loc["CVI", "wing"]
+  assert (row["diff"], row.snapshots, row.quotes) == (1, 3, 30)
+  assert np.isnan(row.lo95)
+  diff, weeks = np.tile([1.0, -1.0], 9), np.repeat(np.arange(9), 2)
+  assert report.block_ci(diff, weeks) == (0, 0, 0)
+  _, lo, hi = report.block_ci(diff, np.arange(18))
+  assert lo < -0.2 < 0.2 < hi
+
+
+def test_a_surface_through_every_mid_moves_by_half_a_half_spread(monkeypatch):
+  prep = everything(cli.load(key := "syn/smooth/base/0"))
+  t = stability.redraw(prep, np.random.default_rng(0)).t
+  assert t.mid_iv.between(t.iv_bid, t.iv_ask).all()
+  assert (t.mid_iv != prep.t.mid_iv).all()
+  pd.testing.assert_frame_equal(t.assign(mid_iv=prep.t.mid_iv), prep.t)
+
+  def through(prep):
+    def iv(T, k):
+      q = prep.t[prep.t["T"] == T].sort_values("k")
+      return np.interp(k, q.k, q.mid_iv)
+
+    return dict(refused="", surface=SimpleNamespace(times=prep.T, iv=iv))
+
+  arms = [
+    SimpleNamespace(name="through", fit=through),
+    SimpleNamespace(name="refused", fit=lambda prep: dict(refused="wing")),
   ]
-  # Nothing certifies the baseline; the published surface always is.
-  assert list(sa.certified.isna()) == [s == "linear" for _, s in sa.index]
-  st = pd.read_csv(tmp_path / "report" / "stage_time.csv")
-  assert set(st.source) == {"run", "single core"}
-  acc = pd.read_csv(tmp_path / "report" / "synthetic_accuracy.csv", index_col=0)
-  assert list(acc.index) == ["smileforge", "CVI"]
-  # The final stage is the published surface.
-  final = sa.xs("final", level="stage").loc["smileforge"]
-  np.testing.assert_allclose(final["all"], acc.loc["smileforge", "all"])
-  pair = pd.read_csv(tmp_path / "report" / "synthetic_paired.csv")
-  t = pd.concat(pd.read_parquet(p) for p in out.glob("*.targets.parquet"))
-  t = t[t.split != "full"]
-  err = (1e4 * (t.pred_iv - t.true_iv)) ** 2
-  r = np.sqrt(err.groupby(t.model).mean())
-  np.testing.assert_allclose(acc.loc["CVI", "all"], r["CVI"], rtol=1e-12)
-  # One market: its paired difference is the difference of the two RMSEs.
-  row = pair[(pair.model == "CVI") & (pair.stratum == "all")].iloc[0]
-  np.testing.assert_allclose(row["diff"], r["CVI"] - r["smileforge"])
-  aud = pd.read_csv(tmp_path / "report" / "synthetic_audit.csv", index_col=0)
-  assert aud.loc["smileforge", "failed"] == 0
-  assert aud.loc["smileforge", "flagged"] == 0
-  cert = pd.read_csv(
-    tmp_path / "report" / "synthetic_certification.csv", index_col=0
+  monkeypatch.setattr(stability, "build_models", lambda _: arms)
+  a, b = stability.redrawn(cli.load, "", 4, key)
+  assert a["all"] == pytest.approx(0.5, abs=0.03)
+  assert a["wing"] == pytest.approx(0.5, abs=0.05)
+  assert (a["failed"], b["failed"]) == (0, 5)
+  # The mean is over the snapshots where every model moves.
+  t = pd.DataFrame(
+    [a, b | dict(all=0.2), a | dict(snapshot="x"), b | dict(snapshot="x")]
   )
-  f = pd.concat(pd.read_parquet(p) for p in out.glob("*.fits.parquet"))
-  sf = f[f.model == "smileforge"]
-  moved = sf.status.map(lambda s: json.loads(s)["repairs"] > 0).sum()
-  assert cert.loc["smileforge", "fits"] == len(sf) == 13
-  assert cert.loc["smileforge", "repaired"] == moved
-  cvi = f[f.model == "CVI"]
-  rest = cvi.status.map(lambda s: json.loads(s)["diagnostic_ms"])
-  assert cert.loc["CVI", "fit_ms"] == (cvi.fit_ms - rest).median()
-  assert np.isnan(cert.loc["CVI", "repaired"])
+  m = report.moves(t)
+  assert (m.snapshots == 1).all()
+  assert list(m.failed) == [0, 10]
+
+
+def test_a_data_set_is_complete_and_that_of_the_manifest(tmp_path, monkeypatch):
+  names = [f"{i}.parquet" for i in range(13)]
+  for name in names:
+    (tmp_path / name).write_text("no snapshot of the manifest")
+  monkeypatch.setattr(cli, "ROOT", tmp_path)
+  monkeypatch.setattr(cli, "keys", lambda _: names[1:])
+  with pytest.raises(SystemExit, match="12 of 13"):
+    cli.snapshots("btc-dev")
+  monkeypatch.setattr(cli, "keys", lambda _: names)
+  with pytest.raises(SystemExit, match="manifest"):
+    cli.snapshots("btc-dev")
+
+
+def test_from_the_run_to_the_report(tmp_path, monkeypatch, capsys):
+  monkeypatch.setattr(cli, "ROOT", tmp_path)
+  one = ["synthetic", "--limit", "1"]
+  assert cli.main(["run", *one, "--workers", "1"]) == 0
+  files = {p: p.stat().st_mtime_ns for p in tmp_path.rglob("*.parquet")}
+  assert cli.main(["run", *one, "--workers", "1"]) == 0  # nothing is left
+  assert files == {p: p.stat().st_mtime_ns for p in files}
+  cli.main(["timing", *one, "--reps", "2"])
+  cli.main(["stability", *one, "--models", "LSCW", "--workers", "1"])
+  cli.main(["report", "synthetic"])
+  assert "0 of 52 fits refused" in capsys.readouterr().out
+
+  out = tmp_path / "results" / "report"
+  acc = pd.read_csv(out / "synthetic_stage_accuracy.csv", index_col=[0, 1])
+  mk, squares = cli.load("syn/smooth/base/0"), []
+  for _, _, test in splits.all_splits(mk.groups, mk.expiries):
+    prep, idx = prepare(mk, ~test), np.flatnonzero(test)
+    t = prep.t.iloc[idx]
+    s = FITS["LSCW"].fit(prep)["surface"]
+    true = [mk.truth.iv(T, k) for T, k in zip(t["T"], t.k)]
+    squares.append((predict(s, prep, idx) - true) ** 2)
+  rmse = 1e4 * np.sqrt(np.concatenate(squares).mean())
+  assert acc.loc[("LSCW", "final"), "all"] == pytest.approx(rmse, rel=1e-9)
+  assert (acc.unpriced == 0).all()
+
+  raw = pd.read_parquet(tmp_path / "results" / "timing" / "synthetic.parquet")
+  assert (raw.groupby("model").size() == 2).all()
+  assert (raw[list(STEPS)].sum(axis=1) <= raw.ms).all()
+  ms = pd.read_csv(out / "timing.csv", index_col=[0, 1]).loc["synthetic"]
+  for m, g in raw.groupby("model"):
+    assert ms.total[m] == pytest.approx(g.ms.median())
+    assert ms.repair[m] == pytest.approx(g.repair_ms.median(), nan_ok=True)
+  move = pd.read_csv(out / "stability.csv", index_col=[0, 1])
+  assert 0 < move.loc[("synthetic", "LSCW"), "all"] < 0.5
+  assert (out / "note_tables.tex").read_text().count("LSCW") == 3
