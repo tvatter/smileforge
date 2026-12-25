@@ -1,0 +1,50 @@
+name: Paper
+
+on:
+  # No branch filter: a stacked pull request targets the branch below it.
+  pull_request:
+    paths:
+      - docs/paper/**
+      - docs/figures/paper-*
+      - Makefile
+      - uv.lock
+      - .github/workflows/paper.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UV_LOCKED: "1"
+  FORCE_COLOR: "1"
+
+jobs:
+  checks:
+    name: Check the theorems
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2  # no floating major tag upstream
+        with:
+          enable-cache: true
+      - name: Run the scripts in docs/paper/checks
+        run: make paper-checks
+
+  typeset:
+    name: Typeset
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install TeX Live
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            latexmk texlive-latex-extra cm-super
+      - name: Typeset the paper
+        run: make paper

@@ -40,8 +40,8 @@ build: ## Build the sdist and wheel into dist/
 note: ## Typeset the method note (latexmk, pdfLaTeX) into docs/note/
 	latexmk -pdf -cd -interaction=nonstopmode docs/note/certified-surfaces.tex
 
-paper: ## Typeset the paper on averaging smiles into docs/paper/
-	latexmk -pdf -cd -interaction=nonstopmode docs/paper/averaging-smiles.tex
+paper: ## Typeset the paper into docs/paper/; fails on an undefined reference
+	latexmk -pdf -cd -interaction=nonstopmode -Werror docs/paper/averaging-smiles.tex
 
 PAPER_CHECKS := $(filter-out %/tools.py,$(wildcard docs/paper/checks/*.py))
 .PHONY: $(PAPER_CHECKS)
