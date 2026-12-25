@@ -1401,7 +1401,7 @@ prices as in \cref{tab:levels}. All averages but the usual rule have the level
 
 \subsection{Which other rules, and are they safe on real smiles?}\label{sec:rules}
 
-% rules, and rules.csv of the other data sets.
+% rules, and power_far.csv of all data sets.
 \paragraph{Accuracy.} \Cref{tab:rules} compares all rules of this paper. All but
 the usual one have the level \eqref{eq:level-rule}. What matters is that strikes are
 scaled by the volatility. Averages of $V$ at equal $d_1$ or $d_2$, of $\log V$ along
@@ -1409,8 +1409,8 @@ rays, and of the shape $V^2/V(0)^2$ at equal $k/V(0)$ have errors within
 \pending{12\%} of those of $V$ along rays, on these chains and on all others that we
 scored. Averages at equal strike have up to $2.8$ times the error. Those of $\log V$
 and of the shape are slightly more accurate than those of $V$. Averages of $V^2$
-along rays, which need only one condition on each smile, are about 20\% worse on the
-monthly and sparse chains of SPX.
+along rays, which need only one condition on each smile, have errors 14\% to 29\%
+higher on the monthly and sparse chains of SPX.
 
 % rules.tex of rules_tex.py. The last block and the counts come with the rerun;
 % then the line with \pending goes.
@@ -1460,21 +1460,22 @@ guarantee and no accuracy. One that averages at equal strike gains both.
 
 % rules; power_far.csv for the smiles inserted (factor 2.2 in 2026, monthly in
 % 2023-24).
-\paragraph{Rules without a condition.} Some rules are always safe, and most of them
-pay for it in accuracy. Averages of normal volatility along rays (\cref{thm:normal})
-and of strikes at equal probability have errors \pending{8\%} and 8\% below those of
-$V$ along rays on the monthly chain of 2026. On the two sparse chains they are
-\pending{66\% and 78\%} and 81\% and 89\% higher, because their skew is too flat
-(\cref{sec:skew}). Averages of call prices have six to seven times the error on
-these three chains. They come close if a program first inserts four certified smiles
-in every gap, as an earlier version of ours did. On two chains this was even
-slightly better than rays, with errors of $0.295$ against $0.307$ (factor $2.2$ in
-2026) and of $0.269$ against $0.289$ (monthly, 2023 and 2024). The last three rows
-are one implicit step \citep{andreasen2011volatility}, a local volatility that is
-constant in time between the two expiries, and the Bass model. On the monthly and
-sparse chains of SPX they have \pending{3 to 9 times} the error of averages along
-rays. A local volatility that does not change in time makes the skew even flatter
-than the usual rule does (\cref{sec:skew}).
+\paragraph{Rules without a condition.} Some rules are always safe, and most of
+them pay for it in accuracy. Averages of normal volatility along rays
+(\cref{thm:normal}) and of strikes at equal probability have errors \pending{8\%}
+and 8\% below those of $V$ along rays on the monthly chain of 2026. On the two
+sparse chains they are \pending{66\% and 78\%} and 81\% and 89\% higher, because
+their skew is too flat (\cref{sec:skew}). Averages of call prices have six to
+seven times the error on these three chains. If a program first inserts four
+certified smiles in every gap, as an earlier version of ours did, their errors are
+at most \pending{50\%} above those along rays on all our data, and on two chains
+slightly below: $0.295$ against $0.307$ (factor $2.2$ in 2026) and $0.269$ against
+$0.289$ (monthly, 2023 and 2024). The last three rows are one implicit step
+\citep{andreasen2011volatility}, a local volatility that is constant in time
+between the two expiries, and the Bass model. On the monthly and sparse chains of
+SPX they have \pending{3 to 9 times} the error of averages along rays. A local
+volatility that does not change in time makes the skew even flatter than the usual
+rule does (\cref{sec:skew}).
 
 \subsection{Do the results hold on two other indexes?}\label{sec:indexes}
 
