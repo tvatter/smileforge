@@ -217,3 +217,18 @@ def test_a_stopped_write_leaves_no_snapshot(monkeypatch, tmp_path):
   files = list((tmp_path / "snapshots" / "rut").iterdir())
   assert sorted(p.suffix for p in files) == [".parquet"] * 3
   assert [len(pd.read_parquet(p)) for p in files] == [3 * 2 * 21] * 3
+
+
+def test_the_days_of_ndx_and_rut(monkeypatch, tmp_path):
+  main = pytest.importorskip("experiments.benchmark.__main__")
+  monkeypatch.setattr(main, "ROOT", tmp_path)
+  folder = tmp_path / "snapshots" / "ndx"
+  folder.mkdir(parents=True)
+  # The access test, two ordinary days, an early close and a later day.
+  for d in ("20230601", "20230602", "20231124", "20261218", "20261221"):
+    (folder / f"NDX_thetadata_{d}T210000Z.parquet").touch()
+  assert main.keys("ndx") == [
+    f"snapshots/ndx/NDX_thetadata_{d}T210000Z.parquet"
+    for d in ("20230602", "20261218")
+  ]
+  assert main.keys("rut") == []
