@@ -50,9 +50,6 @@ For several data sets, if the report has them all:
 - rules: errors of every rule on COLUMNS, then the pairs of neighboring smiles
   of all data in which it gives a negative density, and those inside quotes. A
   comment ends the row of a rule that could not price some hidden expiries;
-- repair: beyond two weeks, by data and chain, the usual rule, the tested and
-  repaired surface of the old library, rays, and the change from the second to
-  the third. All are from the runs of the paper's tag, with the old forwards;
 - rules-cycle: the errors of every rule on the chain `cycle`, a column per
   index, if the report has any;
 - violations: for every average, the pairs of neighboring smiles of all data
@@ -392,16 +389,6 @@ def surfaces(tab):
   return by_block(tab.index, row)
 
 
-def repair(tab):
-  """tab: rules_report.repaired by data set."""
-  tab = tab.xs(("lscw", "beyond 14d"), level=("fit", "span"))
-  for ds in tab.index.unique("data"):
-    label = NAMES.get(ds.partition(":")[0], ds)
-    for design, start in chains(tab.loc[ds], label):
-      r = tab.loc[(ds, design)]
-      yield cells(*start, *fixed(r[["usual", "repair", RULE]]), change(r))
-
-
 def violations(tab):
   """tab: rules_report.distinct."""
   tab = tab.xs("density", level="what")
@@ -597,10 +584,9 @@ def write(tabs, out):
       if "against_mid" in part:
         put(f"mid-{ds}", mid(part["against_mid"], label))
     if "surfaces" in part:
-      clock = "trading" if ":" not in ds else "calendar"
-      t = part["surfaces"]
-      clock = clock if clock in t.index.unique("clock") else "calendar"
-      put(f"surfaces-{ds}", surfaces(t.loc[(clock, "lscw", "all")]))
+      t = part["surfaces"].xs(("lscw", "all"), level=("fit", "design"))
+      clock = t.index.unique("clock")[-1]  # trading time, if the data has it
+      put(f"surfaces-{ds}", surfaces(t.loc[clock]))
     if {*FREE} <= {*part["against"].index.unique("against")}:
       put(f"free-{ds}", free(part["against"], label))
     if "money" in part:
@@ -609,8 +595,6 @@ def write(tabs, out):
   for i, (name, sets) in enumerate(ROUNDS.items(), 1):
     if {*sets} <= {*data}:
       put(f"claims-{i}", claims(tabs[name], sets))
-  if "repair" in tabs:
-    put("repair", repair(tabs["repair"]))
   if "distinct_all" in tabs:
     put("violations", violations(tabs["distinct_all"]))
   coins = [ds for ds in NAMES if {ds, f"{ds}:calendar"} <= {*data}]

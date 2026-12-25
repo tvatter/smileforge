@@ -237,7 +237,6 @@ def main(argv=None):
   c.add_argument("datasets", nargs="+")
   c.add_argument("--out", help="default: $SMILEFORGE_DATA/results/rules-report")
   c.add_argument("--tex", help="directory for the rows of the paper's tables")
-  c.add_argument("--published", help="results of the tag, for the table repair")
   for name in ("rules-money", "rules-local"):
     m = sub.add_parser(name)
     m.add_argument("dataset")
@@ -299,7 +298,7 @@ def main(argv=None):
   elif a.cmd == "rules-report":
     from .rules_report import main as rules_report
 
-    rules_report(out, a.datasets, a.out, a.tex, a.published)
+    rules_report(out, a.datasets, a.out, a.tex)
   elif a.cmd in ("rules-money", "rules-local"):
     from . import rules_money
 

@@ -140,13 +140,6 @@ def surfaces(tab):
       yield [*(f"`{x}`" for x in start), f"`{rule}`", f"{r.days:.0f}", *shares]
 
 
-def repair(tab):
-  """tab: rules_report.repaired by data set."""
-  for (data, fit, *chain), r in tab.iterrows():
-    errors = (f"{r[c]:.3f}" for c in ("usual", BASE, "repair", RULE))
-    yield [f"`{data}`", f"`{fit}`", *chain, *errors, change(r)]
-
-
 def stocks(tab):
   """tab: stocks.levels, with the smiles fitted to calls by LSCW."""
   own = tab.xs(("own", "lscw"), level=("level", "fit")).index
@@ -289,15 +282,6 @@ def tables(results):
       mid(distances, power),
     ),
   )
-  if (rules / "repair.csv").exists():
-    parts.append(
-      (
-        "The tested and repaired surface of the old library, with the old "
-        "forwards: runs of the tag",
-        ["Data", "Fit", "Chain", "Span", *errors[:2], "`repair`", *three[1:]],
-        repair(read(rules, "repair", "data", "fit", "design", "span")),
-      )
-    )
   return "\n".join(markdown(*part) for part in parts)
 
 

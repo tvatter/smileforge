@@ -27,7 +27,7 @@ from .rules_money import summary
 from .rules_run import INDEXES, TABLES
 
 RULE, BASE = "rays", "strike"
-ORDER = [*RULES, "library"]
+ORDER = [*RULES]
 DESIGNS = ["one-out", "monthlies", "cycle", "thin-0.4", "thin-0.8"]
 # The other rules that never give arbitrage between free smiles.
 FREE = ("rays-variance", "normal", "quantiles", "greater")
@@ -67,7 +67,7 @@ def load(results, dataset):
   """The tables errors, gaps, fits and smiles of a data set's run."""
   d = Path(results) / f"rules-{dataset}"
   x, g, f, s = (pd.read_parquet(d / f"{name}.parquet") for name in TABLES)
-  x = cycles(x)
+  x = cycles(x[x.rule != "library"])  # it repeats RULE (rules_run.py)
   for t in (x, s):
     t["maturity"] = pd.cut(t["T"] * 365, *MATURITY[:1], labels=MATURITY[1])
   x["beyond"] = x["T"] * 365 > SHORT
@@ -422,30 +422,6 @@ def surfaces(g, by=("clock", "fit", "design")):
   return tab.reorder_levels([*by, "rule"]).sort_index(level=[*by])
 
 
-def repaired(x):
-  """The surface that the library published before it averaged along rays, under
-  the name `repair`: calls averaged between two dates, with four more slices in
-  each gap that are tested and repaired. It is the rule `library` of the runs x
-  that the paper's tag holds. In later runs `library` repeats rays. So the table
-  compares it with the rules of those same runs, with their forwards, at the
-  level that is a power of time: by fit, design and span, the errors and the
-  change from `repair` to rays."""
-  x = x[x.rule.isin([RULE, BASE, "library"])]
-  rows = {}
-  for (fit, design, far), g in x.groupby(["fit", "design", "beyond"]):
-    errors = daily(g, "power")
-    if "library" in errors:
-      at = fit, design, "beyond 14d" if far else "within 14d"
-      c = versus(errors[RULE], errors["library"].rename("repair"))
-      rows[at] = {
-        "usual": daily(g)[BASE].mean(),
-        BASE: errors[BASE].mean(),
-        **c,
-      }
-  names = pd.MultiIndex.from_tuples(rows, names=["fit", "design", "span"])
-  return pd.DataFrame(rows.values(), names)
-
-
 def reach(g):
   """By fit, over the pairs of neighboring smiles g, the largest V^2 - k V V'
   between the end knots (`near`), up to the last ray on which one smile is not
@@ -732,10 +708,9 @@ def coverage(x, f):
   return out
 
 
-def main(results, datasets, dest=None, tex=None, published=None):
+def main(results, datasets, dest=None, tex=None):
   """Write the report on the runs `datasets` into the directory dest, and the
-  rows of the paper's tables (rules_tex.py) into the directory tex. published:
-  the results of the runs of the paper's tag, for the table `repaired`."""
+  rows of the paper's tables (rules_tex.py) into the directory tex."""
   results = Path(results)
   dest = Path(dest) if dest else results / "rules-report"
   dest.mkdir(parents=True, exist_ok=True)
@@ -985,18 +960,6 @@ def main(results, datasets, dest=None, tex=None, published=None):
   if money:
     tab = pd.concat(money, names=["data"])
     put("What the choice of the rule is worth, in points", tab, "money")
-  if published:
-    tab = {}
-    for ds in data:
-      name, _, clock = ds.partition(":")
-      x = load(published, name)[0]
-      tab[ds] = repaired(x[x.clock == (clock or main_clock(x))])
-    put(
-      "The tested and repaired surface of the old library, with the old "
-      "forwards (runs of the tag)",
-      pd.concat(tab, names=["data"]),
-      "repair",
-    )
   (dest / "RULES.md").write_text("\n".join(md))
   print(f"wrote {dest}")
   if tex:

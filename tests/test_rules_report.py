@@ -487,24 +487,6 @@ def test_days_with_a_violation(run):
   ).all()
 
 
-def test_the_repaired_surface_of_the_old_library(run):
-  """The rule `library` of an old run under another name, next to the rules of
-  this run."""
-  from experiments.benchmark import rules_report as report
-
-  x = run[0]
-  x = x[x.clock == "trading"]
-  tab = report.repaired(x)
-  r = tab.loc[("cvi", "cycle", "beyond 14d")]
-  y = x[(x.fit == "cvi") & (x.design == "cycle") & x.beyond]
-  assert r.repair == pytest.approx(mean(y, "library", "power"))
-  assert r.rays == pytest.approx(mean(y, "rays", "power"))
-  assert r.usual == pytest.approx(mean(y, "strike", "err"))
-  assert r.change == pytest.approx(r.rays / r.repair - 1)
-  # Without this rule there is no table.
-  assert report.repaired(x[x.rule != "library"]).empty
-
-
 def write_money(results, name, days):
   """Prices of products, as those of rules_money.money, at random."""
   from experiments.benchmark import rules_money as money
@@ -542,7 +524,7 @@ def reported(tmp_path_factory):
   data = ["ndx", "btc-test:calendar", "btc-test"]
   with pytest.MonkeyPatch.context() as patch:
     patch.setattr(rules_tex, "write", lambda t, tex: tabs.update(t))
-    rules_report.main(out, data, out / "report", out / "tables", out)
+    rules_report.main(out, data, out / "report", out / "tables")
   return out / "report", tabs, ndx, btc, local
 
 
@@ -681,11 +663,6 @@ def test_rows_have_the_numbers_of_the_report(reported, tmp_path):
   cases = [r[0] for r in cells(tmp_path, "robust-ndx")]
   assert cases == list(tex.CASES.values())
   assert len(cells(tmp_path, "regions-ndx")) == 3
-  row = next(r for r in cells(tmp_path, "repair") if r[1] == "factor $5$")
-  assert row[2:5] == [
-    f"{mean(thin, *at):.3f}"
-    for at in (("strike", "err"), ("library", "power"), ("rays", "power"))
-  ]
   assert len(cells(tmp_path, "maturity-ndx")) == 14
   assert cells(tmp_path, "local-ndx")[1][-1].endswith(f" of {len(DAYS[14:24])}")
   every, few = (cells(tmp_path, f"money{x}-ndx") for x in ("", "-short"))
@@ -744,7 +721,7 @@ def test_tables_of_the_additions(reported, tmp_path):
   pairs.to_csv(tmp_path / "stocks" / "distinct.csv")
 
   parts = additions.tables(tmp_path).split("**")
-  assert len(parts) == 1 + 2 * 16
+  assert len(parts) == 1 + 2 * 15
   rows = {}
   for title, text in zip(parts[1::2], parts[2::2], strict=True):
     lines = [x for x in text.splitlines() if x]
@@ -804,9 +781,6 @@ def test_tables_of_the_additions(reported, tmp_path):
   r = tabs["surfaces"].loc[(data, clock, fit, chain, "white")]
   assert row[5:7] == ["10", f"{100 * r.iloc[1]:.1f}"]
   assert row[-1] == f"{100 * r.iloc[-1]:.1f}"
-  row = rows["The tested and repaired surface of the old library"][0]
-  r = tabs["repair"].loc[(row[0].strip("`"), row[1].strip("`"), *row[2:4])]
-  assert row[-3:] == [f"{r.repair:.3f}", f"{r.rays:.3f}", additions.change(r)]
   row = next(r for r in rows["Violations of each rule"] if r[0] == "`d2`")
   r = tabs["distinct_all"].loc[("d2", "density", "everywhere")]
   assert row[1] == "density"
