@@ -29,6 +29,7 @@ if the report has no such table:
 
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from .rules_money import summary
@@ -119,9 +120,12 @@ def pct(x):
 
 
 def change(r, name="change"):
-  """A change with its 95% interval, in percent."""
-  lo, hi = (pct(r[f"{name}_{end}"]) for end in ("lo95", "hi95"))
-  return f"{pct(r[name])} [{lo}, {hi}]"
+  """A change with its 95% interval, in percent, if there is an error at all."""
+  ends = r[[name, f"{name}_lo95", f"{name}_hi95"]].astype(float)
+  if not np.isfinite(ends).all():
+    return "--"
+  x, lo, hi = map(pct, ends)
+  return f"{x} [{lo}, {hi}]"
 
 
 def chains(tab, label):

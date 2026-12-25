@@ -254,6 +254,13 @@ def test_negative_densities(run):
     assert r.nearest == min(abs(q[f"z_{rule}"]) for q in bad)
     y = far[far.design == "thin-0.8"]
     assert r["thin-0.8"] == pytest.approx(mean(y, rule, "power"), rel=1e-12)
+  # A rule that prices nothing on some day is averaged over the other days.
+  gone = main.day.isin(DAYS[:2]) & (main.e == 18) & (main.design == "thin-0.8")
+  y = main.assign(power=main.power.mask(gone & (main.rule == "d2")))
+  got, y = report.every_rule(y, g), far[far.design == "thin-0.8"]
+  assert got.unpriced.to_dict() == dict.fromkeys(tab.index, 0) | {"d2": 2}
+  want = mean(y[~y.day.isin(DAYS[:2])], "d2", "power")
+  assert got["thin-0.8"]["d2"] == pytest.approx(want, rel=1e-12)
   # The usual rule averages the same V^2 with other weights.
   assert tab.negative["usual"] == tab.negative["strike"]
   assert tab["thin-0.8"]["usual"] == pytest.approx(mean(y, "strike", "err"))
@@ -424,6 +431,9 @@ def test_formats_of_the_rows():
     "$-12$",
   ]
   assert tex.fixed([1.0006, float("nan")]) == ["1.001", "--"]
+  r = pd.Series(dict(change=-0.1, change_lo95=-0.253, change_hi95=0.02))
+  assert tex.change(r) == "$-10$ [$-25$, $+2$]"
+  assert tex.change(r * np.nan) == "--"
   at = pd.MultiIndex.from_product(
     [
       ["one-out", "thin-0.4"],

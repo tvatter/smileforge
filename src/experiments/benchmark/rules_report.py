@@ -322,11 +322,15 @@ def reach(g):
 
 def every_rule(x, g):
   """One row a rule: its errors beyond SHORT by design, with the level a power
-  of the clock, after `usual`, BASE with the linear one, and its `densities`
-  over the pairs g. The usual rule's are those of BASE."""
+  of the clock, after `usual`, BASE with the linear one; the hidden expiries
+  that it could not price (`unpriced`), whose days its means leave out; and
+  its `densities` over the pairs g. The usual rule's are those of BASE."""
   far = far_errors(x)
   out = far[["usual", *(r for r in ORDER if r in far)]].T
   out = out[[d for d in DESIGNS if d in out]].rename_axis("rule")
+  lost = x[x.beyond & x.power.isna()]
+  lost = lost.drop_duplicates(["snapshot", "design", "e", "rule"])
+  out["unpriced"] = lost.groupby("rule").size().reindex(out.index, fill_value=0)
   bad = densities(g)
   if len(bad):
     out = out.join(pd.concat([bad.loc[[BASE]].rename({BASE: "usual"}), bad]))
@@ -443,7 +447,7 @@ def fourth(x, g, v, fit="lscw"):
   main = x[(x.clock == main_clock(x)) & (x.fit == fit)]
   usual = dict(value="power", against="err")
   rows = list(gain("4a", main, True, **usual))
-  for value, name in (("power", "the new level"), ("own", "its own level")):
+  for value, name in (("power", "new level"), ("own", "own level")):
     for row in gain("4b", main, True, value=value):
       rows.append(dict(row, on=f"{row['on']}, {name}"))
   c = compare(main[main.design == "one-out"], **usual)
