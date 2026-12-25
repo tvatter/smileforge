@@ -1,17 +1,17 @@
-"""Averages of V and V^2 at equal k/V^a next to flat smiles (prop:between).
+"""Averages of V and V^2 at equal k/V^r next to flat smiles (prop:between).
 
-The script proves the density in the coordinate x = k/V^a, and writes its sign
+The script proves the density in the coordinate x = k/V^r, and writes its sign
 as that of X'' + E(X, X') for X = V and X = V^2. Averages are safe to second
 order next to flat smiles if the second derivative of E is negative
-semidefinite at X' = 0. The script finds all a between 0 and 1 for which this
+semidefinite at X' = 0. The script finds all r between 0 and 1 for which this
 holds at every level of the volatility and at every strike.
 """
 
 import sympy as sp
 from tools import along, density, prove, var
 
-a, x, v, z, p, q, y, X1 = var("a x v z p q y X1")
-rate = a * z / v  # dz/dv for z = v^a
+r, x, v, z, p, q, y, X1 = var("r x v z p q y X1")
+rate = r * z / v  # dz/dv for z = v^r
 
 
 def d(f):
@@ -20,36 +20,36 @@ def d(f):
 
 
 k = x * z
-J, D = d(k), v + a * x * p
-prove("dk/dx = v^(a - 1) D", J, z / v * D)
+J, D = d(k), v + r * x * p
+prove("dk/dx = v^(r - 1) D", J, z / v * D)
 V1 = p / J
 V2 = d(V1) / J
-Phi = D * ((v - (1 - a) * x * p) ** 2 * z**2 / v**4 - p**2 / 4)
-Phi += -2 * a * p**2 / v + a * (1 - a) * x * p**3 / v**2
+Phi = D * ((v - (1 - r) * x * p) ** 2 * z**2 / v**4 - p**2 / 4)
+Phi += -2 * r * p**2 / v + r * (1 - r) * x * p**3 / v**2
 g = density(k, v, V1, V2)
-prove("g = v^(4 - 2 a) (Phi + v'') / D^3", g, v**4 / z**2 * (Phi + q) / D**3)
+prove("g = v^(4 - 2 r) (Phi + v'') / D^3", g, v**4 / z**2 * (Phi + q) / D**3)
 
 for name, f1, f2, E11, E12, scale, det, least in (
   (
     "V",
     1,
     0,
-    -2 * (1 - a) * (2 * a - 1) * z**2 / v**3,
-    2 * (1 - a) * (2 - 3 * a) * y * z / v**2,
+    -2 * (1 - r) * (2 * r - 1) * z**2 / v**3,
+    2 * (1 - r) * (2 - 3 * r) * y * z / v**2,
     v**4 / z**2,
-    4 * (1 - a) ** 2 * (7 * a - 3 - 3 * a**2) * y**2
-    + (1 - a) * (2 * a - 1) * (8 * a + v**2),
+    4 * (1 - r) ** 2 * (7 * r - 3 - 3 * r**2) * y**2
+    + (1 - r) * (2 * r - 1) * (8 * r + v**2),
     (7 - sp.sqrt(13)) / 6,
   ),
   (
     "V^2",
     2 * v,
     2,
-    -2 * a * (1 - a) * z**2 / v**4,
-    (1 - a) * (2 - 3 * a) * y * z / v**3,
+    -2 * r * (1 - r) * z**2 / v**4,
+    (1 - r) * (2 - 3 * r) * y * z / v**3,
     4 * v**6 / z**2,
-    4 * (1 - a) ** 2 * (10 * a - 4 - 3 * a**2) * y**2
-    + 2 * a * (1 - a) * (8 * a + 4 + v**2),
+    4 * (1 - r) ** 2 * (10 * r - 4 - 3 * r**2) * y**2
+    + 2 * r * (1 - r) * (8 * r + 4 + v**2),
     (5 - sp.sqrt(13)) / 3,
   ),
 ):
@@ -73,8 +73,8 @@ for name, f1, f2, E11, E12, scale, det, least in (
   signs = [-second[0].subs({v: 1, z: 1}), *sp.Poly(found, y, v).coeffs()]
   safe = sp.Interval(0, 1)
   for sign in signs:
-    safe &= sp.solveset(sp.factor(sign) >= 0, a, sp.S.Reals)
+    safe &= sp.solveset(sp.factor(sign) >= 0, r, sp.S.Reals)
   if safe != sp.Interval(least, 1):
-    raise SystemExit(f"FAILED: averages of {name} are safe for a in {safe}")
-  print(f"{name}: safe to second order exactly for a from {least} to 1", end="")
+    raise SystemExit(f"FAILED: averages of {name} are safe for r in {safe}")
+  print(f"{name}: safe to second order exactly for r from {least} to 1", end="")
   print(f" ({float(least):.4f})")

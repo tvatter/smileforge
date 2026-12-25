@@ -3,7 +3,7 @@
 With a = V(0) and b = V(0) V'(0), the script proves that the average of V along
 rays averages (a, b), that of V^2 at equal strike (a^2, b) and that of V^2
 along rays (a^2, a b), always with the weight of the average. It then proves
-the constants of the error when b is a function B(a), for these rules and for
+the constants of the error when b is a function b(a), for these rules and for
 the others in the text (eq:factor). The last two rest on expansions of nearly
 flat smiles, where a is small and b of the order of a^2: of their normal
 volatility, their strikes at a given probability, and their moments. Last, the

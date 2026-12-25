@@ -1,4 +1,4 @@
-"""Smooth rules at equal strike that are always safe (thm:strike).
+"""Smooth rules at equal strike that are safe for all smiles (thm:strike).
 
 Take two smiles whose call prices are lines between the strikes K and L, with
 the same price at L. Next to L a smooth rule averages the two lines with a
@@ -7,11 +7,33 @@ average of f(V) with the weight u has omega = u. The script takes V, V^2 and
 log V with equal weights: the averages start along the blend at L, but fall
 below it, and a butterfly has a negative value. The average of two flat smiles
 also falls below the blend. All numbers have 30 digits.
+
+For omega = 0 the theorem says nothing, and there are such rules: the price
+C0 + G(C1 - C0) with a convex G, G(0) = G'(0) = 0 and G' <= 1. Its second
+derivative is a sum of three terms that are not negative.
 """
 
 import numpy as np
+import sympy as sp
 from mpmath import mp, mpf, nstr
-from tools import butterfly, call, log, meet, polygon, sqrt
+from tools import along, butterfly, call, log, meet, polygon, prove, sqrt, var
+
+# The two call prices with two derivatives in K, and G as a function of D.
+C0, C1, S0, S1, B0, B1 = var("C0 C1 S0 S1 B0 B1")
+G = sp.Function("G")
+
+
+def d(f):
+  return along(f, C0=S0, C1=S1, S0=B0, S1=B1)
+
+
+D = C1 - C0
+G1, G2 = (sp.diff(G(D), C1, n) for n in (1, 2))
+prove(
+  "second derivative of C0 + G(C1 - C0)",
+  d(d(C0 + G(D))).doit(),
+  (1 - G1) * B0 + G1 * B1 + G2 * (S1 - S0) ** 2,
+)
 
 mp.dps = 30
 K, L, end, low = mpf("1.2"), mpf(3), mpf("1e-4"), mpf("0.05")

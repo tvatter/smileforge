@@ -4,7 +4,7 @@ A price is lognormal with total volatility V0, times an independent factor of
 mean one. Its smile V1 has 1 - k V1'/V1 <= V1/V0, and averages of V or V^2 with
 the flat smile V0 at equal strike are safe. The script proves the identities
 behind this, and tests both statements on random factors with four outcomes.
-For a rise or a fall by one factor R it finds the largest V1^2 - k V1 V1'.
+For a rise or a fall by one factor m it finds the largest V1^2 - k V1 V1'.
 
 Then it computes the table: two pairs of smiles, averaged with equal weights in
 five coordinates, and the least density function g of each average. It searches
@@ -140,13 +140,13 @@ print(f"  {levels} for V0 = 1%, 2%, 4%")
 if bound > 24:
   raise SystemExit("FAILED: the level after events")
 
-# A factor R or 1/R of mean one, after a flat smile of 2%.
-for r, wanted in ((2, 1.1), (5, 7.4), (15, 23.7), (16, 24.9)):
-  law = Law(0.02, [1 / (r + 1), r / (r + 1)], [np.log(r), -np.log(r)])
-  k = np.linspace(-1.5, 1.5, 8001) * np.log(r)
+# A factor m or 1/m of mean one, after a flat smile of 2%.
+for m, wanted in ((2, 1.1), (5, 7.4), (15, 23.7), (16, 24.9)):
+  law = Law(0.02, [1 / (m + 1), m / (m + 1)], [np.log(m), -np.log(m)])
+  k = np.linspace(-1.5, 1.5, 8001) * np.log(m)
   V, V1, _ = law.jet(k)
   most = max(V * V - k * V * V1)
-  print(f"V0 = 2%, a factor {r} or 1/{r}: V^2 - k V V' <= {most:.3f}")
+  print(f"V0 = 2%, a factor {m} or 1/{m}: V^2 - k V V' <= {most:.3f}")
   if abs(most - wanted) > 0.05:
     raise SystemExit(f"FAILED: the largest value is not {wanted}")
 
