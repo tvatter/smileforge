@@ -71,10 +71,12 @@ done
 for d in spx-2023-24 spx-2026; do
   bench rules-money $d --workers 34   # what the choice of rule is worth
 done
-bench rules-report $sets              # results/rules-report
+# results/rules-report, and the rows of the paper's tables. The coins of 2025
+# were scored in calendar time first.
+bench rules-report $sets btc-test:calendar eth-test:calendar --tex docs/paper/tables
 ```
 
-`claims.csv`, `second.csv`, `third.csv` and `fourth.csv` hold the claims of the four rounds. With `--tex DIR`, `rules-report` also writes the rows of the paper's tables.
+`claims.csv`, `second.csv`, `third.csv` and `fourth.csv` hold the claims of the four rounds.
 
 `rules` refuses snapshots that differ from `data/manifest.csv` and never overwrites a run. An SPX day takes about 45 s on one core, most of it for the dense arbitrage check of every gap.
 
