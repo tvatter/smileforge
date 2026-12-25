@@ -31,6 +31,7 @@ import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
+from functools import partial
 from itertools import pairwise, product
 from pathlib import Path
 
@@ -328,12 +329,17 @@ def compare(x, base=BASE):
   )
 
 
-def by(x, columns, base=BASE):
-  """`compare` for each level of the columns."""
+def every(x):
+  """The mean error of every rule, over the snapshots that all of them
+  price."""
+  d = daily(x).dropna()
+  return d.mean().to_dict() | dict(snapshots=len(d))
+
+
+def by(x, columns, f=compare):
+  """f of the rows of x at each level of the columns."""
   g = x.groupby(columns, sort=False)
-  return pd.DataFrame({key: compare(y, base) for key, y in g}).T.rename_axis(
-    columns
-  )
+  return pd.DataFrame({key: f(y) for key, y in g}).T.rename_axis(columns)
 
 
 def claims(x):
@@ -373,25 +379,23 @@ def report(out):
   tables = {
     "claims": ("The claims", claims(x)),
     "accuracy": (
-      "Error of every rule",
-      pd.DataFrame(
-        {key: daily(y).mean() for key, y in x.groupby(["fit", *at])}
-      ).T.rename_axis(["fit", *at]),
+      "Error of every rule, on the snapshots that all of them price",
+      by(x, ["fit", *at], every),
     ),
     "others": (
       f"{RULE} against every other rule",
       pd.concat(
         {
-          rule: by(main[main.rule.isin((RULE, rule))], at, rule)
-          for rule in [*RULES, EVENT]
-          if rule not in (RULE, EVENT)
+          rule: by(main, at, partial(compare, base=rule))
+          for rule in RULES
+          if rule != RULE
         },
-        names=["rule"],
+        names=["against"],
       ),
     ),
     "event": (
       f"{RULE} against {EVENT}, across the announcement",
-      by(x[x.design == "across"], ["fit"], EVENT),
+      by(x[x.design == "across"], "fit", partial(compare, base=EVENT)),
     ),
     "regions": ("By region of strikes", by(main, [*at, "region"])),
     "names": ("By name", by(main, [*at, "symbol"])),
