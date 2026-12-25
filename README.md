@@ -22,7 +22,7 @@ It needs Python 3.11 or later, NumPy and SciPy.
 
 ### From your own slices
 
-A slice is the total variance of one expiry, $w(k)=T\sigma(k)^2$ with $k=\log(K/F)$, written as $a^2f(k/a)$. The level $a$ is a scale, such as the at-the-money volatility times $\sqrt T$, and $f$ is a cubic spline with the same knots at every expiry, here given by its B-spline weights:
+A slice is the total variance of one expiry, $w(k)=T\sigma(k)^2$ with $k=\log(K/F)$, written as $a^2f(k/a)$. The level $a$ is a scale, such as the at-the-money volatility times $\sqrt T$, which makes $f$ about one at the money; $f$ is a cubic spline with the same knots at every expiry, here given by its B-spline weights:
 
 ```python
 from smileforge import Clamped, build_surface
@@ -70,12 +70,12 @@ Slices qualify if they are cubic splines of total or implied variance in $z=k/a$
 
 - `Clamped(knots)`: the weights of $f$ in cubic B-splines, each end knot repeated four times: `c` in SciPy's `BSpline`. For a spline in another basis, take the weights that give its values at many points: `np.linalg.lstsq(family.at(z)[0], f(z))[0]`.
 - `Natural(knots)`, or the bare knots: the parameters of [LSCW](#lscw), for natural splines with $f(0)=1$.
-- Your own, with the interface in the docstring of `smileforge.Family`.
+- Your own, with the interface in the docstring of `smileforge.Family`: for slices whose knots differ between expiries, for example, on the union of these knots.
 
 Knots that are multiples of 1/64 make the exact tests much faster. Two options of `build_surface` describe the fit:
 
 - `fixed_level=True`: $a$ is data, not a parameter, and the repair holds it.
-- `metric`: what a move of each slice costs. Pass the Hessian of the fit in $\log a$ and the rest of the row: the repair then moves least where the quotes say most. Without it, it keeps the center of each smile, and errors at the quotes can grow.
+- `metric`: what a move of each slice costs. Pass the Hessian of the fit in $\log a$ and the rest of the row: the repair then moves least where the quotes say most. It must be positive definite: add a small multiple of the identity where no quote informs a parameter. If the fit ties the expiries, leave the tie out. Without a metric, the repair keeps the center of each smile, and errors at the quotes can grow.
 
 P-splines, for example, fit each expiry on its own, with a penalty on the second derivative of $f$ at the knots:
 
@@ -101,7 +101,7 @@ for T in times:
 r = build_surface(times, rows, family, metric, fixed_level=True)
 ```
 
-As fitted, these smiles fall to zero beyond the last call. The repair levels them off and hardly moves them at the quotes.
+As fitted, these smiles fall to zero beyond the last call. The repair levels them off and hardly moves them at the quotes. Compare `r.surface.iv(T, k)` with your fit at one expiry: a row in the wrong units can still be free of arbitrage.
 
 **Not every slice can be saved.** The repair takes 30 steps at most, which can last minutes on a surface of 50 expiries, and a wing that runs off too far stays rejected. A repaired slice also says little where there are no quotes. And if one expiry is far off, because of a wrong forward for example, the repair moves its neighbors to meet it: compare the errors at the quotes before and after. Keep the knots near them, as `coverage_grid` does, penalize what they do not determine, and leave expiries with few quotes to the interpolation. On 108 synthetic markets of the benchmark (seeds 0 to 8), the fit above is always saved, and all but twice with two more knots at ±8 and a hundredth of the penalty.
 

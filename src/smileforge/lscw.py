@@ -220,7 +220,8 @@ def fit_lscw(
 
   A residual beyond huber errors counts linearly instead of quadratically.
   The Gauss-Newton steps end with one that changes no parameter by 1e-4 or
-  more. One that raises the objective is halved, until it does not.
+  more. One that raises the objective is taken again, half as long, until it
+  does not.
   max_steps bounds the number of steps, each halving included: a result with
   that many `steps` may not have converged.
 
@@ -289,17 +290,17 @@ def fit_lscw(
   term = _term_weights(term_sd, times, m - 1)
   term = np.column_stack([np.zeros(n - 1), term])  # none on the level
   with np.errstate(over="raise", invalid="raise", divide="raise"):
-    least, move = np.inf, np.zeros_like(x)
+    least, best, step, share = np.inf, x, np.zeros_like(x), 1.0
     for iteration in range(1, int(max_steps) + 1):  # noqa: B007 (read after the loop)
       H, g, cost = _loss(
         grid, x, idx, k, w, err, split, prior, sd, huber, rough
       )
       cost += np.sum(term * np.diff(x, axis=0) ** 2) / 2
-      if cost > least:  # too far: go back half the way
-        move /= 2
-        x += move
+      if cost > least:  # too far: half as far, now alike for all expiries
+        share /= 2
+        x = best - share * step
         continue
-      least = cost
+      least, best = cost, x
       if n > 1:
         h, step = _term_step(x, H, g, term)
       else:
@@ -307,8 +308,9 @@ def fit_lscw(
       damp = np.maximum(
         1, np.maximum(abs(step[:, 0]) / 0.20, abs(step[:, 1:]).max(1) / 1.0)
       )
-      move = step / damp[:, None]
-      x -= move
+      # Tied expiries damped each on its own need not go downhill together.
+      share = 1 / damp.max()
+      x = x - step / damp[:, None]
       if abs(step).max() < 1e-4:
         break
     fitted = _decode(x)
