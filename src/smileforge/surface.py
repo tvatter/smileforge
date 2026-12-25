@@ -15,8 +15,7 @@ from .exact import certify
 from .family import Family, Natural, family_of
 
 # The steps of _average: those before it keeps a bracket (three are typical
-# on market data, one call in thirty takes more than four), and all of them
-# (at most 30 on 20,000 random pairs of wiggly slices).
+# on market data), and all of them.
 _FREE, _STEPS = 4, 200
 
 
@@ -161,8 +160,9 @@ class Surface:
     the same shape. They can cycle where a ray is almost tangent to a smile:
     after a few steps, one that leaves the bracket of the root, or is not
     half as long as the one before, gives way to a bisection. The steps stop
-    below 1e-7, and the last one enters the result to first order: the error
-    left is of the order of its square."""
+    below 1e-7, or 1e-13 x for a large x, whose rounding can exceed 1e-7, and
+    the last one enters the result to first order: the error left is of the
+    order of its square."""
     knots, a, _, table = self._pieces
     both = np.array([[i - 1], [i]])
     first, k = both * (len(knots) + 1), k / a[both]
@@ -187,7 +187,7 @@ class Surface:
       gap, slope = y0 - y1, d0 + d1
       step = gap / slope
       size = abs(step)
-      done = size < 1e-7
+      done = size < np.maximum(1e-7, 1e-13 * x)
       if done.all():
         return 1 / (y0 - d0 * step)
       if n < _FREE:
@@ -211,7 +211,7 @@ class Surface:
       s = t / self.times[0]
       return s * self._at(0, k / sqrt(s))
     u, x = self._money(t, i)
-    if u >= 1:  # within rounding of the expiry
+    if u >= 1:  # within rounding of the expiry: a step could divide by 0
       return self._at(i, k)
     return self._average(i, u, x, np.ravel(k)).reshape(np.shape(k))
 
