@@ -181,7 +181,8 @@ weeks, the error of averages along rays is 55\% and 64\% below that of averages 
 $V^2$ at equal strike with the same volatility at the money. On the sparse chains
 of bitcoin and ether from 2022 to 2024 the level brings most of the gain over the
 usual rule, and the rays a further 4\% to 18\%. \pending{On the Nasdaq-100 and the
-Russell~2000 the results are like those on the S\&P~500.} Where the expiries of the index are
+Russell~2000 the results are like those on the S\&P~500. On single stocks, whose first
+expiries are far apart by themselves, the rays lower the error by $n$ to $n$.} Where the expiries of the index are
 dense, all averages but that of call prices are close to the quotes. Within two
 weeks the rays bring no gain on the sparse chains of the index.
 
@@ -1123,8 +1124,8 @@ Which average is the most accurate? We hide some expiries of an option chain,
 fit a smile to each of the others, and price the quotes of a hidden expiry
 from the smiles of its two neighbors.
 
-\paragraph{Data.} \Cref{tab:data} lists the quotes, all of European options.
-Those on the S\&P~500 index (SPX), the Nasdaq-100 and the Russell~2000 are the
+\paragraph{Data.} \Cref{tab:data} lists the quotes, all of European options but
+those on single stocks, which \cref{sec:stocks} describes. Those on the S\&P~500 index (SPX), the Nasdaq-100 and the Russell~2000 are the
 last quotes of each day, from ThetaData. Those on bitcoin and ether were taken at
 noon UTC on the exchange Deribit. Each strike gives one quote, that of the option
 out of the money, if its bid is positive and below its ask. We keep the expiries
@@ -1155,6 +1156,8 @@ Nasdaq-100 & June 2023--Dec.\ 2026
   & \rows{data-ndx}{\pending{days} & \pending{n}} & 4 & nothing\\
 Russell 2000 & June 2023--Dec.\ 2026
   & \rows{data-rut}{\pending{days} & \pending{n}} & 4 & nothing\\
+19 stocks & June 2023--Dec.\ 2025
+  & \rows{data-stocks}{\pending{days} & \pending{n}} & 5 & nothing\\
 \addlinespace
 \multicolumn{6}{@{}l}{\emph{Data used before}}\\
 SPX & Jan.--June 2025 & \rows{data-spx-dev}{} & & choice of rule, clock and
@@ -1233,7 +1236,7 @@ $1.738$ within two weeks, and the usual rule had $0.782$ and $1.365$.
 \Cref{sec:weeks} is about these two weeks.
 
 % protocol.md, results of the rounds and "How the level was chosen".
-\paragraph{Protocol.} There were four rounds of tests. Each time we published the
+\paragraph{Protocol.} There were five rounds of tests. Each time we published the
 rule, the designs, the claims and their pass marks before we requested or exported
 the new quotes.\footnote{File \texttt{docs/paper/protocol.md} in the repository of
 the title page. It also lists the days that are left out. All results come from the
@@ -1246,7 +1249,8 @@ hidden so far, or nearly so. In the second round every claim held. In the third,
 the coins, two claims failed. On the full chains the slower weekends did not lower
 the errors within two weeks, and the gain over averages at equal strike with the
 same level was 7\% and 8\%, where we had asked for 10\%. \pending{In the fourth
-round every claim held.} The rule and its level have not changed since the second
+round, on two other indexes, and in the fifth, on single stocks, every claim held.}
+The rule and its level have not changed since the second
 round. The supplement lists all claims and their results. What we added after the
 third round carries no claim on the quotes of the first three: four rules of
 \cref{tab:rules}, its counts of negative densities, the errors in points of
@@ -1517,6 +1521,76 @@ the following on each index.
 \label{tab:indexes}
 \end{table}
 
+\subsection{And on single stocks?}\label{sec:stocks}
+
+So far we made the chains sparse ourselves. Those of single stocks are sparse by
+themselves at short maturities. Their expiries are a week apart, so each of the
+first ones is two to three times as far away as the one before it. And every
+quarter the company announces its results. This is an event at a known date, and
+the smiles of all later expiries contain its variance \citep{dubinsky2019option}.
+
+% protocol.md, "Fifth round". 202 announcements of 20 names, of which 21 of the
+% trial are left out, with them all of AMZN.
+The fifth round is about the 20 most traded members of the S\&P~500 and the
+Nasdaq-100 that paid no dividend from June 2023 to December 2025. Their options are
+American. A call on a stock without a dividend is worth as much as a European one
+\citep{merton1973theory}, but a put can be worth more. So we use calls at all
+strikes. Their forward comes from put--call parity after the value of early
+exercise, from a binomial tree, is taken off the puts. The quotes are the last ones
+of a day from ThetaData: those of the four days before each announcement and of
+three ordinary days, from the fifteenth day after it. An earlier trial had used
+some of these announcements. Without them, 181 announcements of 19 companies are
+left.
+
+Among the expiries of at most 70 days that come after the announcement we hide the
+second one, or all those between the first and the last. No clock knows the size of an event.
+So every rule gets the volatility at the money of the hidden expiry, cut to the
+range of its two neighbors, and \cref{tab:stocks} compares the coordinates only.
+We claimed that along rays the error is at least 10\% lower than at equal strike, in
+both designs, before announcements and on ordinary days. \pending{All four claims
+hold.}
+
+% stocks.tex of rules_tex.py.
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llccccccc@{}}
+\toprule
+ & & & \multicolumn{3}{c}{calls} & \multicolumn{3}{c}{options out of the money}\\
+\cmidrule(lr){4-6}\cmidrule(l){7-9}
+days & expiries & closes & strike & rays & change (\%) & strike & rays
+ & change (\%)\\
+\midrule
+\rows{stocks}{\multicolumn{9}{@{}l}{\pending{five rows}}\\}
+\bottomrule
+\end{tabular}
+\caption{Single stocks, June 2023 to December 2025: mean distance to the bid--ask
+spread at the hidden expiries, in half-spreads, for averages of $V^2$ at equal
+strike and of $V$ along rays, both with the volatility at the money of the hidden
+expiry, and the change along rays with a 95\% interval that resamples the weeks of
+the announcements. Left: calls at all strikes, the quotes of our claims. Right:
+puts below and calls above the price of the stock, the puts without their value of
+early exercise. In the last row the announcement lies between the two fitted
+expiries, and there we made no claim.}
+\label{tab:stocks}
+\end{table}
+
+A call at a low strike is in the money and has a wide spread, so with calls alone an
+error there hardly counts. The right half of the table therefore takes the options
+out of the money, as we do for the indexes. \pending{One sentence on the errors and
+the changes there.}
+
+\paragraph{The event in between.} In the last row one fitted expiry comes before the
+announcement, and the other one and all hidden ones after it. \pending{Which
+coordinate is closer near the money, and which one far from it.} There is a reason
+for equal strike in the far wings: the event moves the price by the same factor
+whatever the expiry. But to take the variance of the event out of the later smile
+first, to average the rest at equal strike and to add it back gives \pending{larger
+errors than either}.
+
+\paragraph{The condition.} \pending{Largest $V^2-kVV'$ with each fit, the pairs above
+$24$ if any, and negative densities along rays.}
+
 \subsection{What is the choice worth?}\label{sec:worth}
 
 At every hidden expiry of the SPX chains we also price four products with each rule:
@@ -1634,9 +1708,9 @@ sparse chains of SPX. A clock that knows the weekends and jumps at the dates of
 scheduled events is the natural next step there, and averages along rays stay free
 of arbitrage with any such clock.
 
-Our sparse chains come from hiding expiries of dense ones, and the three indexes
-move together. Two tests are still to be done: on single stocks, whose chains are
-sparse by themselves, and on a longer history of the index.
+The sparse chains of the indexes and of the coins come from hiding expiries of
+dense ones, and the three indexes move together. A longer history of the index is
+still to be tested.
 
 \FloatBarrier
 
