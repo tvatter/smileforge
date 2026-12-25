@@ -25,10 +25,10 @@ from smileforge import (
 )
 from smileforge.build import _central
 
-# Best guesses until the rule is run.
+# Chosen on development data, by report.settings.
 PENALTY = 1  # P-splines: the weight of the squares of f'' at the knots
 SMOOTHING = 0.005  # CVI-optimized: the weight of the total variation of f''
-TERM_SD = 0.35  # CVI-optimized: the scale of the coupling, as in fit_lscw
+TERM_SD = 0.5  # CVI-optimized: the scale of the coupling, as in fit_lscw
 
 
 def _train(prep):
@@ -125,7 +125,7 @@ def default():
 
 def tuning():
   """The candidates of the settings' rule, named FIT/SETTING. The first one of
-  each fit is its setting before the rule, the reference of the others."""
+  each fit is the reference of the others."""
   out = [
     Model(f"P-splines/{x}", partial(p_splines, penalty=x))
     for x in (1, 0.1, 0.3, 3, 10)

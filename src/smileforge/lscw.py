@@ -207,7 +207,7 @@ def fit_lscw(
   both sides.
 
   prior_sd broadcasts to (terms, knots) in [log(level), skew, curv, ...]
-  coordinates; by default 0.15 on log(level) and 3 on the shape
+  coordinates; by default 0.15 on log(level) and 30 on the shape
   parameters. roughness_sd adds a prior on the roughness of each shape,
   the integral of f''(z)^2 over the knots divided by 2 roughness_sd^2;
   +inf turns it off. term_sd penalizes changes in shape between adjacent
@@ -271,7 +271,7 @@ def fit_lscw(
     x = _matched(previous, grid, times)
     prior = x.copy()
   sd = np.broadcast_to(
-    [0.15] + [3.0] * (m - 1) if prior_sd is None else prior_sd, x.shape
+    [0.15] + [30.0] * (m - 1) if prior_sd is None else prior_sd, x.shape
   )
   if not np.isfinite(sd).all() or (sd <= 0).any():
     raise ValueError("Expected positive, finite prior scales")

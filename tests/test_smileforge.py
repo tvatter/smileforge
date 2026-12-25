@@ -242,7 +242,7 @@ def test_fits_and_warm_start():
 def test_fit_matches_independent_least_squares():
   # One expiry: no term smoothing, and the quotes stay within the Huber
   # threshold, so the default fit minimizes plain least squares in total
-  # variance plus the default priors (sd 0.15 on log level and 3 on the
+  # variance plus the default priors (sd 0.15 on log level and 30 on the
   # shape around the start, roughness scale 3). scipy solves it directly.
   T = 0.25
   k = 0.5 * np.sqrt(T) * np.linspace(-3.0, 2.5, 30)
@@ -252,7 +252,7 @@ def test_fit_matches_independent_least_squares():
   g = r.surface.grid
   w, err = T * iv**2, 2 * T * iv * 0.002
   start = np.r_[0.5 * np.log(np.interp(0.0, k, w)), np.zeros(len(g) - 1)]
-  sd = np.r_[0.15, np.full(len(g) - 1, 3.0)]
+  sd = np.r_[0.15, np.full(len(g) - 1, 30.0)]
   e, V = np.linalg.eigh(roughness(g))
   root = (V * np.sqrt(e.clip(0))).T / 3.0  # root.T @ root = R / 3^2
 

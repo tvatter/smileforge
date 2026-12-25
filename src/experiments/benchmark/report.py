@@ -248,16 +248,9 @@ def settings(results):
   refused, counts with the largest error of the others on it, so that a
   refusal never helps.
 
-  For LSCW the rule applies to the candidates that pass two checks, made by
-  hand (`chosen` is the winner without them): at hidden expiries, the mean
-  daily difference to the prior of 3 is at most one standard error, on SPX and
-  on the coins; and a certified SPX surface takes no longer, on the mean over
-  the development days, than with the prior of 3 at 5df3f3b, before the
-  certificate had its floating-point filter. The prior of 3 passes.
-
-  Next to it, for SPX and for BTC and ETH (crypto): the error at hidden
-  expiries, its mean daily difference to the first candidate, the setting of
-  the fit before the rule, and the standard error of this mean; the share of
+  Next to it, to see that nothing else is lost, for SPX and for BTC and ETH
+  (crypto): the error at hidden expiries, its mean daily difference to the
+  first candidate and the standard error of this mean; the share of
   the fits that certify before and after the steps; the median time of the
   steps in the run (ms); and the most repair steps of a fit."""
   runs = {m: load(results, f"{m}-dev", "tuning") for m in ("spx", "crypto")}
