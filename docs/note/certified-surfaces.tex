@@ -633,7 +633,8 @@ slices, or its Gauss--Newton form: the repair moves least where the quotes say
 most. Without one, it is the squared change of $f$, weighted toward the money.
 In the coordinates of the metric, the solution is the shortest vector that meets
 linear inequalities, which one nonnegative least-squares problem gives
-\citep[Chapter~23]{lawson1974solving}. The vector $\bgamma$ stacks, computed in
+\citep[Chapter~23]{lawson1974solving}. If the inequalities contradict each
+other, a penalized compromise replaces them. The vector $\bgamma$ stacks, computed in
 floating point:
 \begin{itemize}
   \item the Bernstein coefficients of $f$ and of $Q$ on each cell;
@@ -648,10 +649,10 @@ floating point:
 \end{itemize}
 
 An iteration that would change $\log a$ by more than $0.2$, or the slope of $f$
-between two neighboring knots by more than $0.7$, is shortened. These limits,
+between two neighboring knots by more than $2$, is shortened. These limits,
 like the constraints, are on the curve: nothing in the repair depends on the
-parametrization. It stops when no row is violated or nearly so, or after ten
-iterations. It carries no convergence or optimality claim, as its output goes to
+parametrization. It stops when no row is violated or nearly so, or after 30
+iterations; no fit of \cref{sec:evidence} takes more than ??. It carries no convergence or optimality claim, as its output goes to
 the certificate. The bound \cref{cond:near} is not among the rows, as no fit
 comes near it.
 

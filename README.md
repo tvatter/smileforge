@@ -103,7 +103,7 @@ r = build_surface(times, rows, family, metric, fixed_level=True)
 
 As fitted, these smiles fall to zero beyond the last call. The repair levels them off and hardly moves them at the quotes.
 
-**Not every slice can be saved.** The repair changes the slope of $f$ between two knots by 7 at most, and a wing that runs off further stays rejected. Keep the knots near the quotes, as `coverage_grid` does, penalize what the quotes do not determine, and leave expiries with few quotes to the interpolation. On 100 synthetic markets, the fit above is always saved; with two more knots at ±8 and a hundredth of the penalty, it is often rejected.
+**Not every slice can be saved.** The repair takes 30 steps at most, and a wing that runs off too far stays rejected. A repaired slice also says little where there are no quotes. Keep the knots near them, as `coverage_grid` does, penalize what they do not determine, and leave expiries with few quotes to the interpolation. On 100 synthetic markets, the fit above is always saved, and all but once with two more knots at ±8 and a hundredth of the penalty.
 
 ## The two fits
 
