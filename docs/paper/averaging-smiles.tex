@@ -1240,6 +1240,63 @@ prices between neighbors.}
 \label{tab:rules}
 \end{table}
 
+\paragraph{What the choice is worth.} At every hidden expiry of the SPX chains
+we also price four products with each rule: a digital call, or rather the call
+spread between two neighboring strikes per unit of their distance; a variance
+swap; a call that starts at the money at the hidden expiry and ends at the next
+one that is kept, under the local volatility of the surface; and this local
+volatility itself. \Cref{tab:money} shows how far the other rules are from
+averages along rays in 2026. In 2023 and 2024 the numbers are similar.
+
+A product that pays at one date hardly depends on the rule. Even on the sparse
+chain, the usual rule and averages along rays differ on average by at most $0.3$
+percentage points for a digital call and by $0.09$ points of volatility for a
+variance swap, a quarter of half its spread. The digital calls of averages
+along rays are closer to those of the market, on 73\% to 91\% of the days. The
+variance swaps of the two rules are about equally close.
+
+The rule matters for a product that depends on two dates. On the sparse chain
+the volatility of the call that starts at the hidden expiry changes by $0.19$
+points on average, about half the spread of an option at the money, mostly
+because of the level. The local volatility changes by $0.26$ points at the
+money, also because of the level, and by $0.6$ and $1.1$ points two standard
+deviations away, where the coordinate alone changes it as much. On the full
+chain all these changes are four to seven times smaller. The market quotes
+neither of these two products, so the numbers say how much the choice matters
+and not which rule is right.
+
+% experiments.benchmark.rules_money, rules-money-spx-2026.csv: columns half,
+% size and shape; the last column is the mean size of rays - blend.
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{full chain} & \multicolumn{4}{c}{factor $2.2$}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-7}
+ & half & usual & half & usual & $V^2$ at & call\\
+ & spread & rule & spread & rule & equal strike & prices\\
+\midrule
+Digital call, $-1$ s.d. & 19.96 & 0.01 & 20.23 & 0.14 & 0.06 & 0.30\\
+\quad at the money & 53.03 & 0.02 & 52.92 & 0.30 & 0.30 & 0.10\\
+\quad $+1$ s.d. & 7.62 & 0.02 & 7.35 & 0.25 & 0.11 & 0.27\\
+Variance swap & 0.35 & 0.00 & 0.35 & 0.09 & 0.14 & 0.47\\
+\addlinespace
+Call that starts at the hidden expiry & 0.17 & 0.05 & 0.18 & 0.19 & 0.07 & 0.59\\
+Local volatility, $-2$ s.d. & 0.17 & 0.13 & 0.18 & 0.62 & 0.81 & 2.41\\
+\quad at the money & 0.17 & 0.04 & 0.18 & 0.26 & 0.05 & 0.34\\
+\quad $+2$ s.d. & 0.17 & 0.29 & 0.18 & 1.12 & 0.98 & 4.13\\
+\bottomrule
+\end{tabular}
+\caption{SPX, 2026, at hidden expiries more than two weeks away: mean size of
+the difference between averages of $V$ along rays and three other rules, next
+to half the bid--ask spread, in percentage points (of probability for a digital
+call, of volatility for the rest). The two averages on the right have the level
+\eqref{eq:level-rule}. Strikes are in standard deviations from the money. The
+last two products have no quotes; their half spread is that of the option
+closest to the money at the hidden expiry.}
+\label{tab:money}
+\end{table}
+
 \paragraph{The clock.} On the full SPX chain the clock matters more than the
 rule. In calendar time, for the fits and between the expiries, the error of
 averages along rays over all maturities is $0.341$ in 2026. In trading time it
@@ -1275,7 +1332,9 @@ SPX decays nearly like the inverse of the square root of the maturity, and then
 averages along rays give nearly the right skew between two expiries, while the
 usual rule makes it too flat. This matters when the expiries are far apart. On
 the full SPX chain they are not, and all rules but the average of call prices
-come close to the quotes.
+come close to the quotes. It also matters more for products that depend on the
+surface between two dates, such as forward-starting options, than for those that
+pay at one date.
 
 The theorem allows any increasing volatility at the money, and says nothing
 about which one to take. Our first round shows that this choice matters as much
