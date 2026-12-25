@@ -117,9 +117,11 @@ The round on single stocks has an evaluation of its own, `benchmark/stocks.py`: 
 ```sh
 uv run python -m experiments.benchmark.stocks run --workers 34   # results/stocks
 uv run python -m experiments.benchmark.stocks report --tex docs/paper/tables
+# the tables of the protocol's section "Additions after a review", from both reports
+uv run python -m experiments.benchmark.additions
 ```
 
-`rules` refuses snapshots that differ from `data/manifest.csv` and never overwrites a run. An SPX day takes about 100 s on one core, most of it for the dense arbitrage checks of every gap. With `--rules` it scores and checks some of the rules only, which takes less than half as long. The section "Additions after a review" of the protocol comes from such a run, `bench rules $d --rules rays strike shape white`, in a data directory of its own.
+`rules` refuses snapshots that differ from `data/manifest.csv` and never overwrites a run. An SPX day takes about 100 s on one core, most of it for the dense arbitrage checks of every gap. With `--rules` it scores and checks some of the rules only, which takes less than half as long.
 
 Implementation notes:
 

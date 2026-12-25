@@ -618,6 +618,68 @@ def test_rows_have_the_numbers_of_the_report(reported, tmp_path):
   assert [r[1:] for r in few] == [every[i][1:] for i in (1, 3, 4, 5)]
 
 
+def test_tables_of_the_additions(reported, tmp_path):
+  """The Markdown of the protocol's last section has the numbers of the
+  reports."""
+  from experiments.benchmark import additions
+
+  folder, tabs, *_ = reported
+  (tmp_path / "rules-report").symlink_to(folder)
+  # The report on single stocks, made up.
+  (tmp_path / "stocks").mkdir()
+  at = pd.MultiIndex.from_product(
+    [["linear", "power", "own", "usual"], ["lscw"], ["before"], ["next"]],
+    names=["level", "fit", "window", "design"],
+  )
+  cols = ["base", "rays", "change", "change_lo95", "change_hi95"]
+  one = pd.DataFrame(np.arange(20.0).reshape(4, 5) / 100, at, cols)
+  one.to_csv(tmp_path / "stocks" / "levels.csv")
+  one.to_csv(tmp_path / "stocks" / "levels_mid.csv")
+  pairs = tabs["distinct"].rename_axis(["fit", "rule", "what", "where"])
+  pairs.to_csv(tmp_path / "stocks" / "distinct.csv")
+
+  parts = additions.tables(tmp_path).split("**")
+  assert len(parts) == 1 + 2 * 7
+  rows = {}
+  for title, text in zip(parts[1::2], parts[2::2], strict=True):
+    lines = [x for x in text.splitlines() if x]
+    cells = [[c.strip() for c in x.strip("|").split("|")] for x in lines]
+    assert len({len(row) for row in cells}) == 1  # with the head
+    rows[title.partition(":")[0].partition(",")[0]] = cells[2:]
+  assert rows["Single stocks"] == [
+    [
+      "before results, *next*",
+      *("0.000", "0.010", "+2% [+3%, +4%]"),
+      *("0.050", "0.060", "+7% [+8%, +9%]"),
+      *("0.100", "0.110", "+12% [+13%, +14%]", "+17% [+18%, +19%]"),
+    ]
+  ]
+  here = ("ndx", "thin-0.4", "beyond 14d")
+  tabs = {name: tab.sort_index() for name, tab in tabs.items()}
+  row = next(r for r in rows["White's rule"] if r[:2] == ["`ndx`", here[1]])
+  for i, name in ((2, "against"), (8, "against_linear"), (11, "against_own")):
+    r = tabs[name].loc[(*here, "white")]
+    assert row[i : i + 3] == additions.pair(tabs[name], (*here, "white"))
+    assert row[i : i + 2] == [f"{r.base:.3f}", f"{r.rays:.3f}"]
+  row = next(
+    r for r in rows["Distance to the mid beyond two weeks"] if r[1] == here[1]
+  )
+  r = tabs["against_mid"].loc[here]
+  assert row[2:7] == [
+    *(f"{r.base[x]:.3f}" for x in ("usual", "strike", "shape", "white")),
+    f"{r.rays['strike']:.3f}",
+  ]
+  assert row[7].startswith(additions.percent(r.change["usual"]))
+  out = tabs["against"].loc[here]
+  assert row[8::2] == [
+    additions.percent(out.change[x]) for x in ("usual", "strike")
+  ]
+  row = next(r for r in rows["Violations of each rule"] if r[0] == "`d2`")
+  r = tabs["distinct_all"].loc[("d2", "density", "everywhere")]
+  assert row[1] == "density"
+  assert row[2:4] == [f"{r[x]:,.0f}" for x in ("rows", "below 1e-09")]
+
+
 def test_every_table_that_the_paper_reads(reported, tmp_path):
   """The files that the article and its supplement read, from the data sets of
   the command in src/experiments/README.md."""

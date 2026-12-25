@@ -223,14 +223,14 @@ def levels(x, unit=""):
   return pd.DataFrame(rows.values(), at)
 
 
-def against(x, unit=""):
+def against(x, unit="", level="power"):
   """RULE against the usual rule (`usual`, BASE with the level linear in the
   clock) and against every other rule, by design, beyond and within SHORT. All
-  but the usual rule have the level that is a power of the clock. unit as in
-  `levels`, or "mid_" for the distance to the mid in half-spreads."""
+  but the usual rule have the same `level` of LEVELS. unit as in `levels`, or
+  "mid_" for the distance to the mid in half-spreads."""
   rows = {}
   for (design, far), g in x.groupby(["design", "beyond"], observed=True):
-    errors = daily(g, f"{unit}power")
+    errors = daily(g, unit + LEVELS[level])
     others = {"usual": daily(g, f"{unit}err")[BASE]}
     others |= {r: errors[r] for r in errors if r != RULE}
     for name, e in others.items():
@@ -830,6 +830,9 @@ def main(results, datasets, dest=None, tex=None):
     put("The same, share of the quotes inside the spread", tab, "levels_inside")
   tab = each(lambda ds, x, g, f, s: against(main_rows(x)))
   put(f"{RULE} against every rule, the level a power of time", tab, "against")
+  for name in ("linear", "own"):
+    tab = each(lambda ds, x, g, f, s, at=name: against(main_rows(x), level=at))
+    put(f"The same, the level {name}", tab, f"against_{name}")
   mids = [ds for ds, (x, *_) in data.items() if "mid_err" in x]
   if mids:
     tab = each(lambda ds, x, g, f, s: against(main_rows(x), "mid_"), among=mids)

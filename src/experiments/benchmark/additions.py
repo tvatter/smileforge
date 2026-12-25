@@ -1,0 +1,177 @@
+"""The tables of the section "Additions after a review" of the protocol
+(docs/paper/protocol.md), in Markdown.
+
+    python -m experiments.benchmark.additions [RESULTS]
+
+It reads what `bench rules-report` and `stocks report` have written into
+RESULTS/rules-report and RESULTS/stocks, by default those of the data
+directory, and computes no error itself. A change is that of the error from
+the other rule to rays, with its 95% interval."""
+
+import sys
+from pathlib import Path
+
+import pandas as pd
+
+from .. import DATA
+from .rules_report import BASE, LEVELS, RULE, SIZES
+
+MINUS, DASH = "\u2212", "\u2013"
+FAR, NEAR = "beyond 14d", "within 14d"
+WINDOWS = {"before": "before results", "ordinary": "ordinary days"}
+PARTS = {
+  ("density", "everywhere"): "density",
+  ("density", "inner"): "density, inside the quotes",
+  ("growth", "everywhere"): "calendar",
+  ("growth", "inner"): "calendar, inside the quotes",
+}
+
+
+def percent(x):
+  if pd.isna(x):
+    return DASH
+  text = f"{100 * x:+.0f}%"
+  return "0%" if text[1:] == "0%" else text.replace("-", MINUS)
+
+
+def change(r):
+  """The change in a row of a comparison, and its interval."""
+  ends = (percent(r[f"change_{end}"]) for end in ("lo95", "hi95"))
+  return f"{percent(r.change)} [{', '.join(ends)}]"
+
+
+def pair(tab, at):
+  """The error of the other rule, that of rays and the change in the row `at`
+  of a comparison, or dashes if there is no such row."""
+  if at not in tab.index:
+    return [DASH] * 3
+  r = tab.loc[at]
+  return [f"{r.base:.3f}", f"{r[RULE]:.3f}", change(r)]
+
+
+def markdown(title, head, rows):
+  """rows: lists of cells."""
+  lines = (" | ".join(x) for x in (head, ["---"] * len(head), *rows))
+  return "\n".join([f"**{title}**", "", *(f"| {x} |" for x in lines), ""])
+
+
+def chains(tab):
+  """The data sets and chains of a comparison, with the first two cells."""
+  for data, chain in tab.index.droplevel(["span", "against"]).unique():
+    yield (data, chain), [f"`{data}`", chain]
+
+
+def white(power, linear, own):
+  """Rays against `white`: with the power of time beyond and within two weeks,
+  and beyond them with the other levels."""
+  parts = (power, FAR), (power, NEAR), (linear, FAR), (own, FAR)
+  parts = [(tab.sort_index(), span) for tab, span in parts]
+  for at, start in chains(power):
+    found = (pair(tab, (*at, span, "white")) for tab, span in parts)
+    yield start + [cell for part in found for cell in part]
+
+
+def mid(tab, spread):
+  """The errors of five rules by the distance to the mid beyond two weeks, and
+  the change along rays by it and by the distance outside the spread."""
+  sets = [x.sort_index() for x in (tab, spread)]
+  for at, start in chains(tab):
+    far, out = (x.loc[(*at, FAR)] for x in sets)
+    errors = [*far.base[["usual", BASE, "shape", "white"]], far[RULE].iloc[0]]
+    changes = (
+      cell
+      for other in ("usual", BASE)
+      for cell in (change(far.loc[other]), percent(out.change[other]))
+    )
+    yield [*start, *(f"{x:.3f}" for x in errors), *changes]
+
+
+def violations(tab):
+  """The rows of rules_report.distinct with a violation: pairs of smiles,
+  distinct pairs of expiries by the size of the violation, and the least
+  value."""
+  sizes = [f"below {size:g}" for size in SIZES]
+  for at, r in tab.iterrows():
+    *start, rule, what, where = at
+    if (what, where) in PARTS and r["rows"]:
+      counts = (f"{int(r[c]):,}" for c in ("rows", *sizes, "of"))
+      least = f"{r.least:.2g}".replace("-", MINUS)
+      start = [f"`{x}`" for x in (*start, rule)]
+      yield [*start, PARTS[what, where], *counts, least]
+
+
+def stocks(tab):
+  """tab: stocks.levels, with the smiles fitted to calls by LSCW."""
+  own = tab.xs(("own", "lscw"), level=("level", "fit")).index
+  tab = tab.sort_index()
+  for window, design in own:
+    row = [f"{WINDOWS[window]}, *{design}*"]
+    for level in LEVELS:
+      row += pair(tab, (level, "lscw", window, design))
+    yield [*row, change(tab.loc[("usual", "lscw", window, design)])]
+
+
+def tables(results):
+  """The text of all tables."""
+  rules, names = Path(results) / "rules-report", Path(results) / "stocks"
+
+  def read(folder, name, *index):
+    return pd.read_csv(folder / f"{name}.csv").set_index(list(index))
+
+  at = "data", "design", "span", "against"
+  power = read(rules, "against", *at)
+  linear, own = (read(rules, f"against_{x}", *at) for x in ("linear", "own"))
+  distances = read(rules, "against_mid", *at)
+  what = "rule", "what", "where"
+  levels = read(names, "levels", "level", "fit", "window", "design")
+  middle = read(names, "levels_mid", "level", "fit", "window", "design")
+  three = [f"`{BASE}`", f"`{RULE}`", "change"]
+  other = ["`white`", f"`{RULE}`", "change"]
+  sizes = [f"below {MINUS}{size:g}" for size in SIZES[1:]]
+  counts = ["", "pairs of smiles", "distinct", *sizes, "of", "least"]
+  errors = ["usual", f"`{BASE}`", "`shape`", "`white`", f"`{RULE}`"]
+  gains = ["from usual", "outside the spread", f"from `{BASE}`"]
+  chain = ["Data", "Chain"]
+  days = ["Closes"] + 3 * three + ["from usual"]
+  parts = (
+    (
+      "White's rule, the level a power of time: beyond two weeks, within two "
+      "weeks; beyond them the linear level and the hidden expiry's",
+      chain + 4 * other,
+      white(power, linear, own),
+    ),
+    (
+      "Violations of each rule",
+      ["Rule", *counts],
+      violations(read(rules, "distinct_all", *what)),
+    ),
+    (
+      "Violations of White's rule by data",
+      ["Data", "Rule", *counts],
+      violations(
+        read(rules, "distinct", "data", *what).query("rule == 'white'")
+      ),
+    ),
+    (
+      "Violations on the single stocks",
+      ["Fit", "Rule", *counts],
+      violations(read(names, "distinct", "fit", *what)),
+    ),
+    (
+      "Single stocks: the linear level, the power of time, the hidden "
+      "expiry's level",
+      days,
+      stocks(levels),
+    ),
+    ("The same by the distance to the mid", days, stocks(middle)),
+    (
+      "Distance to the mid beyond two weeks, in half-spreads",
+      chain + errors + gains + ["outside the spread"],
+      mid(distances, power),
+    ),
+  )
+  return "\n".join(markdown(*part) for part in parts)
+
+
+if __name__ == "__main__":
+  print(tables(*sys.argv[1:2] or [DATA / "results"]))
