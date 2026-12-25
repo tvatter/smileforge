@@ -504,8 +504,8 @@ class Bass:
       m *= np.interp(g, z0, np.exp(k0)) @ mass / (m @ mass)
       new = np.interp(np.log(m), k0, z0)
       seen = np.abs(g) < 5
-      miss = np.abs(new - g)[seen].max()
-      if miss < 3e-4:
+      miss = np.abs(new - g)[seen].max(initial=0)
+      if not miss > 3e-4:  # nan ends the rounds too, for the check below
         break
       rounds = [*rounds[-5:], (new, new - g)]
       if len(rounds) > 1:
@@ -519,6 +519,14 @@ class Bass:
     else:
       raise ArithmeticError("The law of X_0 did not converge")
     self.g, self.F = g, F(g)
+    # Only the right g gives both smiles back. Laws with a negative density
+    # have none.
+    k = lo.atm * np.linspace(-3, 3, 13)
+    for t, smile in enumerate(self.pair):
+      v = smile(k)[0]
+      off = self.prices(t, k) - black.otm(k, v * v)
+      if not (np.abs(off) < 5e-3 * v * black.vega(k, v * v, 1.0)).all():
+        raise ArithmeticError("The martingale misses one of the two smiles")
 
   def blur(self, y, variance):
     """The mean of y(x + Z), Z normal, for y on the grid and flat beyond."""

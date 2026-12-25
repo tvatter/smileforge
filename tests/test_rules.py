@@ -249,39 +249,111 @@ def test_normal_volatility_averaged_along_its_rays(gaps):
     np.testing.assert_allclose(got, o, rtol=1e-6)
 
 
-class Displaced:
-  """The smile of c + (1 - c) L, with L lognormal of total volatility s."""
+class Mixture:
+  """The smile of S = c + (1 - c) e^X / E e^X, where X is normal with the
+  variance s^2 around -m or m, both as likely."""
 
-  def __init__(self, c, s):
-    self.c, self.s = c, s
+  def __init__(self, c, s, m):
+    self.c, self.s, self.end = c, s, 12 * s + m
+    self.forwards = np.exp([[-m], [m]]) / np.cosh(m)
     self.atm = self(np.zeros(1))[0][0]
 
   def __call__(self, k):
-    end = 12 * self.s  # constant beyond, where there is no probability left
-    k, inside = np.clip(k, -end, end), np.abs(k) < end
-    x = np.log((np.exp(k) - self.c) / (1 - self.c))
-    v = np.sqrt(black.implied_w(k, (1 - self.c) * black.otm(x, self.s**2)))
-    # The probability of a price above the strike, in both ways.
+    # Constant beyond the end, where there is no probability left.
+    k, inside = np.clip(k, -self.end, self.end), np.abs(k) < self.end
+    x = np.log((np.exp(k) - self.c) / (1 - self.c) / self.forwards)
+    w, side = self.s**2, np.where(k < 0, -1, 1)
+    o = np.where(k < 0, black.put(x, w), black.call(x, w))
+    o = (1 - self.c) * (self.forwards * o).mean(axis=0)
+    v = np.sqrt(black.implied_w(k, o))
+    # The probability beyond the strike, from Black's formula and exactly.
     a, b = -k / v - v / 2, -x / self.s - self.s / 2
-    side = np.where(k < 0, -1, 1)
-    slope = side * (ndtr(side * a) - ndtr(side * b)) * np.exp(a * a / 2)
-    return v, np.where(inside, slope * black.SQRT2PI, 0)
+    slope = side * (ndtr(side * a) - ndtr(side * b).mean(axis=0))
+    slope = slope * np.exp(a * a / 2) * black.SQRT2PI
+    return v, np.where(inside, slope, 0)
 
 
-@pytest.mark.parametrize("c", [0.0, -0.3, 0.2])
-def test_dynamic_rules_between_displaced_lognormal_laws(c):
-  """dS = v (S - c) dW, whose v is constant, is a local volatility that does
-  not depend on time, and a martingale of Bass."""
+@pytest.mark.parametrize(
+  ("c", "m"), [(0.0, 0.0), (0.0, 0.15), (-0.3, 0.1), (0.2, 0.1)]
+)
+def test_dynamic_rules_between_two_dates_of_one_process(c, m):
+  """dS = v (S - c) dW with v constant and S_0 a mixture. Its local volatility
+  depends on the strike only, and it is a martingale of Bass."""
   from experiments.benchmark.rules import RULES
 
-  lo, hi = Displaced(c, 0.1), Displaced(c, 0.12)
+  lo, hi = Mixture(c, 0.1, m), Mixture(c, 0.12, m)
   for u in (0.2, 0.7):
-    q = Displaced(c, np.sqrt((1 - u) * 0.1**2 + u * 0.12**2))
-    k = np.linspace(-4, 4, 17) * q.atm
-    for name, error in (("diffusion", 1e-4), ("bass", 2e-6)):
+    q = Mixture(c, np.sqrt((1 - u) * 0.1**2 + u * 0.12**2), m)
+    k = np.linspace(-4, 4, 33) * q.atm
+    k = k[black.otm(k, q(k)[0] ** 2) > 1e-6]
+    for name, error in (("diffusion", 1e-4), ("bass", 5e-5)):
       o = RULES[name](lo, hi, 0.5, q.atm**2, k)
       v = np.sqrt(black.implied_w(k, o))
       np.testing.assert_allclose(v, q(k)[0], rtol=error, err_msg=name)
+
+
+class Touching:
+  """The smile q times 1 + 0.1 x^2 / (1 + x^2) with x = k / V(0) - at. The two
+  are equal at one strike, or also beyond it, on the `wing`."""
+
+  def __init__(self, q, at, wing):
+    self.q, self.at, self.wing = q, at, wing
+    self.atm = self(np.zeros(1))[0][0]
+
+  def __call__(self, k):
+    v, p = self.q(k)
+    x = k / self.q.atm - self.at
+    if self.wing:
+      x = np.where(x * self.at > 0, 0, x)
+    r, slope = 1 + 0.1 * x * x / (1 + x * x), 0.2 * x / (1 + x * x) ** 2
+    return v * r, p * r + v * slope / self.q.atm
+
+
+@pytest.mark.parametrize("wing", [False, True])
+@pytest.mark.parametrize("at", [-1.0, 1.0])
+def test_dynamic_rules_between_smiles_that_touch(at, wing):
+  """No price leaves the range of the two smiles, which is a point where they
+  touch. Bass takes a second smile that is up to 0.1% higher."""
+  from experiments.benchmark.rules import RULES
+
+  lo = natural([0.2, -0.3, 0.2, 0.3, 0.3])[0]
+  hi = Touching(lo, at, wing)
+  k = np.linspace(-3, 2.5, 56) * lo.atm
+  a, b = (q(k)[0] for q in (lo, hi))
+  assert (b / a - 1).min() < 1e-12
+  for u in (0.1, 0.5, 0.9):
+    level = (1 - u) * lo.atm**2 + u * hi.atm**2
+    for name in ("implicit", "diffusion", "bass"):
+      above = 1e-3 if name == "bass" else 1e-7
+      v = np.sqrt(black.implied_w(k, RULES[name](lo, hi, u, level, k)))
+      assert (v > a * (1 - 1e-4)).all(), name
+      assert (v < b * (1 + above)).all(), name
+
+
+def test_a_rule_that_fails_says_so(gaps):
+  from experiments.benchmark.rules import RULES
+
+  class Jump:
+    """A smile whose calls rise with the strike at k = 0.3, so that a ray
+    meets it more than once."""
+
+    atm = 0.1
+
+    def __call__(self, k):
+      return np.where(k > 0.3, 0.4, 0.1), np.zeros(np.shape(k))
+
+  k = np.linspace(-0.2, 0.2, 5)
+  with pytest.raises(ArithmeticError):
+    RULES["normal"](*natural([0.05, 0, 0, 0, 0]), Jump(), 0.5, 0.005, k)
+  # No martingale leads from the later smile to the earlier one.
+  lo, hi = gaps[1][0]
+  for name in ("implicit", "diffusion", "bass"):
+    with pytest.raises(ArithmeticError):
+      RULES[name](hi, lo, 0.5, (lo.atm**2 + hi.atm**2) / 2, k)
+  # And none has a law with a negative density.
+  shape = -0.2, 1.5, 1.8, 1.8
+  with pytest.raises(ArithmeticError):
+    RULES["bass"](*natural([1.0, *shape], [1.3, *shape]), 0.5, 1.3, k)
 
 
 def test_the_implicit_step_solves_its_equation(gaps):
@@ -308,7 +380,10 @@ def test_the_implicit_step_solves_its_equation(gaps):
 def test_the_rules_with_a_price_process_are_free_of_arbitrage(gaps):
   from experiments.benchmark.rules import RULES
 
-  for lo, hi in gaps[1][::3]:
+  # The last pair has the total volatilities of a coin over some years.
+  shape = -0.35, 0.82, 0.6, 0.66
+  high = natural([0.86, *shape], [1.32, *shape])
+  for lo, hi in (*gaps[1][::3], high):
     k = np.linspace(-3, 2, 101) * hi.atm
     levels = lo.atm**2 + np.linspace(0, 1, 5) * (hi.atm**2 - lo.atm**2)
     for name in ("normal", "implicit", "diffusion", "bass"):
