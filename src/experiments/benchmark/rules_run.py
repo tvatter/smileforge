@@ -65,17 +65,20 @@ from .rules import (
 )
 from .splits import between
 
-# The scales of LSCW's prior on the log of the level and on the shape. The
-# protocol fixed the fit before the new data was requested, with the library's
-# defaults of that time. The library's default on the shape is 30 now.
+# The scales of LSCW's prior on the log of the level and on the shape, and the
+# most steps of the fit. The protocol fixed the fit before the new data was
+# requested, with the library's defaults of that time. The library's default on
+# the shape is 30 now.
 PRIOR_SD = 0.15, 3.0
+MAX_STEPS = 6
 
 
 def lscw(quotes):
   """fit_lscw as in the protocol: every use of it here is this one."""
   level, shape = PRIOR_SD
   grid = coverage_grid(quotes)
-  return fit_lscw(quotes, grid, prior_sd=[level] + [shape] * (len(grid) - 1))
+  prior = [level] + [shape] * (len(grid) - 1)
+  return fit_lscw(quotes, grid, prior_sd=prior, max_steps=MAX_STEPS)
 
 
 INDEXES = ("SPX", "NDX", "RUT")
