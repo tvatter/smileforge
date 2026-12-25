@@ -12,6 +12,7 @@ from smileforge import (
   Surface,
   build_surface,
   certify,
+  coverage_grid,
   fit_lscw,
   repair,
 )
@@ -66,10 +67,37 @@ def test_penalized_splines_become_a_certified_surface():
   assert (np.array(free.parameters)[:, 0] != rows[:, 0]).any()
 
 
+def test_wings_that_run_off_are_brought_back():
+  # P-splines: each expiry on its own, weighted by the errors of its quotes,
+  # with a light penalty and its Hessian as metric. Two expiries in three are
+  # quoted near the money only, and a wing runs off to f = -3 at the end knot,
+  # where the truth is 3.5. The repair would need more than its ten steps if
+  # they were limited to a change of 0.7 in each weight.
+  quotes = synthetic("sparse")[1]
+  family = Clamped(coverage_grid(quotes))
+  D = np.sqrt(0.1) * np.diff(np.eye(family.size), 2, axis=0)
+  times, rows, metric = np.unique(quotes[:, 0]), [], []
+  for T in times:
+    k, iv, err = quotes[quotes[:, 0] == T, 1:].T
+    a = np.sqrt(np.interp(0, k, T * iv**2))
+    sd = 2 * T * iv * err / a**2
+    A = np.r_[family.at(k / a)[0] / sd[:, None], D]
+    y = np.r_[T * iv**2 / a**2 / sd, np.zeros(len(D))]
+    rows.append([a, *np.linalg.lstsq(A, y, rcond=None)[0]])
+    M = np.trace(A.T @ A) * np.diag([1, *np.full(family.size, 1e-9)])
+    M[1:, 1:] += A.T @ A
+    metric.append(M)
+  assert np.min(rows) < -3
+  s = build_surface(times, rows, family, metric, fixed_level=True).surface
+  t, k, iv, err = quotes.T
+  model = np.array([s.iv(T, x) for T, x in zip(t, k)])
+  assert np.mean(abs(model - iv) <= 2 * err) > 0.95
+
+
 def test_slices_that_run_off_are_rejected():
-  # The same quotes on knots far beyond them, with little penalty: the wings
-  # go where no repair brings them back, and nothing is published.
-  times, rows, family, _ = penalized((-8, *NEAR, 8), 0.001)
+  # The event's quotes on knots far beyond them, with next to no penalty: the
+  # wings go where no repair brings them back, and nothing is published.
+  times, rows, family, _ = penalized((-8, *NEAR, 8), 1e-6)
   trace = {}
   with pytest.raises(Rejected) as e:
     build_surface(times, rows, family, fixed_level=True, trace=trace)

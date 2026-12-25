@@ -549,18 +549,23 @@ def test_expiry_with_one_quote(monkeypatch):
     k = 0.16 * np.sqrt(T) * z
     rows.append(np.c_[np.full(len(z), T), k, iv, iv - half, iv + half])
   q = np.concatenate(rows)
-  r = fit_cvi(q)
-  assert r.repairs > 0
-  assert certify(r.surface.family, r.surface.parameters)
-  # With a ridge of 1e-12 instead, the repair does not settle.
-  size = r.surface.family.size
+
+  def moved():
+    """The largest change of f at a knot in the repair of the last slice."""
+    trace = {}
+    r = fit_cvi(q, trace=trace)
+    assert r.repairs > 0
+    assert certify(r.surface.family, r.surface.parameters)
+    B = r.surface.family.at(np.array(r.surface.family.knots))[0]
+    return abs(B @ (trace["repaired"] - trace["fitted"])[-1, 1:]).max()
+
+  assert moved() < 0.5
+  # With a ridge of 1e-12 instead, the repair swings this slice away.
   monkeypatch.setattr(
-    "smileforge.cvi.center_metric", lambda family: np.eye(1 + size)
+    "smileforge.cvi.center_metric", lambda family: np.eye(1 + family.size)
   )
-  monkeypatch.setattr("smileforge.cvi.CENTER", 1e-12 * size)
-  with pytest.raises(Rejected) as e:
-    fit_cvi(q)
-  assert e.value.check == "calendar"
+  monkeypatch.setattr("smileforge.cvi.CENTER", 1e-12 * 17)  # 17 weights
+  assert moved() > 5
 
 
 def test_anchor():
