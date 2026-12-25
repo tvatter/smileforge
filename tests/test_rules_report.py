@@ -89,8 +89,10 @@ TIMES = np.geomspace(3, 700, 24) / 365  # the expiries of `write_run`
 def write_run(results, name, underlying, days):
   """A run in the layout of rules_run.py with random errors: three hidden
   expiries a day and design, the first one within two weeks, and three pairs
-  of neighbors, of which `rays` fails in none and the others in some."""
+  of neighbors, of which `rays` fails in none and the others in some. One
+  average at equal d2 is no function of the strike."""
   from experiments.benchmark import rules_report as report
+  from experiments.benchmark.rules import AVERAGES
   from experiments.benchmark.rules_run import REGIONS
 
   rng = np.random.default_rng([*name.encode()])
@@ -127,18 +129,11 @@ def write_run(results, name, underlying, days):
   g = g[g.fit != "none"].reset_index(drop=True)
   g = g.assign(ok=True, near=rng.random(len(g)), start=9, far=9, g=1, order=1)
   g = g.assign(reach=2 * g.near, reach_quoted=g.near / 2)
-  for rule in (
-    "rays",
-    "rays-variance",
-    "rays-log",
-    "strike",
-    "shape",
-    "d1",
-    "d2",
-  ):
+  for rule in AVERAGES:
     g[f"g_{rule}"] = 0.0 if rule == "rays" else rng.random(len(g)) - 0.1
     g[f"z_{rule}"] = 9 * rng.random(len(g)) - 5
     g[f"quoted_{rule}"] = rng.random(len(g)) < 0.5
+  g.loc[g.g_d2.idxmax(), "g_d2"] = -np.inf
 
   f = g.drop_duplicates(["day", "clock", "design", "fit"])
   f = f.assign(kept=9, held=3, ok=True, error="", ms=1.0, repairs=0)
@@ -235,6 +230,9 @@ def test_levels_and_robustness(run):
   assert blocks["as scored"] == 4 * blocks["blocks of 4 weeks"] == 16
 
 
+RAYS_D2 = "rays", "d2"
+
+
 def test_negative_densities(run):
   from experiments.benchmark import rules_report as report
 
@@ -254,16 +252,52 @@ def test_negative_densities(run):
     assert r.nearest == min(abs(q[f"z_{rule}"]) for q in bad)
     y = far[far.design == "thin-0.8"]
     assert r["thin-0.8"] == pytest.approx(mean(y, rule, "power"), rel=1e-12)
-  # A rule that prices nothing on some day is averaged over the other days.
-  gone = main.day.isin(DAYS[:2]) & (main.e == 18) & (main.design == "thin-0.8")
-  y = main.assign(power=main.power.mask(gone & (main.rule == "d2")))
-  got, y = report.every_rule(y, g), far[far.design == "thin-0.8"]
-  assert got.unpriced.to_dict() == dict.fromkeys(tab.index, 0) | {"d2": 2}
-  want = mean(y[~y.day.isin(DAYS[:2])], "d2", "power")
-  assert got["thin-0.8"]["d2"] == pytest.approx(want, rel=1e-12)
+  assert tab.least["d2"] == -np.inf
   # The usual rule averages the same V^2 with other weights.
   assert tab.negative["usual"] == tab.negative["strike"]
+  y = far[far.design == "thin-0.8"]
   assert tab["thin-0.8"]["usual"] == pytest.approx(mean(y, "strike", "err"))
+
+
+def test_a_quote_without_a_price_is_no_error_of_zero(run):
+  """A rule that does not converge for some quotes of a day has nan there
+  (rules_run.py): its means are those of the other days, and it is counted."""
+  from experiments.benchmark import rules_report as report
+
+  x, g, *_ = run
+  main = x[(x.clock == "trading") & (x.fit == "lscw")]
+  assert not len(report.unpriced(main))
+  lost, thin = DAYS[3:5], main.design == "thin-0.8"
+  gone = main.day.isin(lost) & (main.rule == "d2") & thin
+  # In one region of one expiry on each of the two days, at two levels.
+  gone &= (main.e == 18) & (main.region == "wing")
+  assert gone.sum() == 2
+  y = main.assign(**{c: main[c].mask(gone) for c in ("power", "in_power")})
+  rest = main[~main.day.isin(lost)]
+  for value in ("err", "power", "in_power"):
+    for by in (("design",), ("design", "maturity"), ("design", "region")):
+      got, full, part = (report.table(q, value, by) for q in (y, main, rest))
+      where = got.index.get_level_values("design") == "thin-0.8"
+      if len(by) > 1:
+        where &= got.index.get_level_values(1).isin(["wing", ">180d"])
+      where &= value != "err"
+      want = np.where(where, part.d2, full.d2)
+      np.testing.assert_allclose(got.d2, want, rtol=1e-12)
+      others = (tab.drop(columns="d2") for tab in (got, full))
+      np.testing.assert_allclose(*others, rtol=1e-12)
+  # Compared with another rule, both are averaged over the days of both.
+  pair = report.paired(y, ["d2"], "power", report.overall)
+  pair = pair[(pair.design == "thin-0.8") & (pair.level == "all")].iloc[0]
+  one = rest[rest.design == "thin-0.8"]
+  assert pair.days == len(DAYS) - 2
+  got, want = (pair.rays, pair.base), (mean(one, r, "power") for r in RAYS_D2)
+  assert got == pytest.approx(tuple(want), rel=1e-12)
+  # The tables say how many expiries have no price.
+  tab = report.unpriced(y)
+  assert list(tab.index) == [("trading", "lscw", "thin-0.8", "d2")]
+  assert tab.iloc[0].to_dict() == dict(err=0, power=2, own=0)
+  tab = report.every_rule(y, g).unpriced
+  assert tab.to_dict() == dict.fromkeys(["usual", *report.ORDER], 0) | {"d2": 2}
 
 
 def test_straight_line_of_the_skew(run):
@@ -476,7 +510,9 @@ def test_rules_run_and_report(tmp_path):
   assert len(s) == f.kept[f.design == "all"].sum()
   assert not s.duplicated(["snapshot", "fit", "e"]).any()
   assert set(f.design) == {"all", "one-out", "thin-0.4", "thin-0.8"}
-  assert len(g) == (f.kept - 1).sum()
+  # The straight lines between quotes are no smiles to check.
+  assert set(f.fit) - set(g.fit) == {"none"}
+  assert len(g) == (f.kept[f.fit != "none"] - 1).sum()
   assert set(x.rule) == set(rules_report.ORDER)
   # The same quotes for every rule.
   n = x.groupby(["snapshot", "fit", "design", "e", "region", "rule"]).n.sum()
@@ -675,13 +711,16 @@ def test_local_volatility_of_thinned_chains(gaps, monkeypatch):
   np.testing.assert_allclose(got, 100 * np.sqrt(want), rtol=1e-5)
 
 
-def test_products_at_a_hidden_expiry():
+def test_products_at_a_hidden_expiry(monkeypatch):
   """One market: every rule prices what the market does, next to its price."""
   from experiments.benchmark import rules_money as money
   from experiments.benchmark.__main__ import load
 
+  # A rule that joins the evaluation later is not priced here.
+  monkeypatch.setitem(money.RULES, "later", None)
   key = "syn/skew/base/0"
   x = pd.DataFrame(money.money(load(key), key))
+  assert set(x.rule) == {"market", *money.RULES_MONEY}
   assert np.isfinite(x.value.astype(float)).all()
   for product in ("digital", "variance"):
     y = x[(x["product"] == product) & (x.design == "one-out")]

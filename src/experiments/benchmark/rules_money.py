@@ -1,6 +1,6 @@
 """What the choice of the rule between two expiries is worth in money.
 
-At every expiry hidden from a fit, as in rules_run.py, the rules price four
+At every expiry hidden from a fit, as in rules_run.py, RULES_MONEY price four
 products from the two fitted neighbors, in percentage points:
 
 - digital: a call spread between the two quoted strikes around k = z V(0),
@@ -38,6 +38,17 @@ from .rules import RULES, Smile
 from .rules_run import MIN_QUOTES, clocks, level_between
 from .splits import between
 
+RULES_MONEY = (
+  "rays",
+  "rays-variance",
+  "rays-log",
+  "strike",
+  "shape",
+  "d1",
+  "d2",
+  "quantiles",
+  "blend",
+)
 RULES_FORWARD = ("rays", "strike", "blend")
 DESIGNS = ("one-out", "thin-0.4")
 LEVELS = ("linear", "power")
@@ -185,7 +196,7 @@ def price_expiry(prep, e, lo, hi, times, tau):
   near = q.iloc[int(np.abs(k).argmin())]
   add("market", "", "volatility", 0, near.mid_iv, near.err)
 
-  for rule in RULES:
+  for rule in RULES_MONEY:
     for level in LEVELS:
       price = surface(rule, lo, hi, times, level)
       o = price(tau, k)

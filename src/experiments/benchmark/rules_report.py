@@ -22,7 +22,7 @@ import pandas as pd
 
 from .report import fmt, iso_week
 from .rules import RULES
-from .rules_run import TABLES
+from .rules_run import INDEXES, TABLES
 
 RULE, BASE = "rays", "strike"
 ORDER = [*RULES, "library"]
@@ -79,7 +79,7 @@ def main_clock(x):
 
 
 def is_index(x):
-  return x.underlying.isin(("SPX", *NEW)).all()
+  return x.underlying.isin(INDEXES).all()
 
 
 def daily(x, value="err", by=()):
@@ -320,17 +320,25 @@ def reach(g):
   return g[["near", "reach", "reach_quoted"]].max().assign(pairs=g.size())
 
 
+def unpriced(x):
+  """The hidden expiries with a quote that a rule could not price, for each of
+  LEVELS. The means of the rule leave out their days (`daily`)."""
+  cols, by = [*LEVELS.values()], ["clock", "fit", "design", "rule"]
+  x = x[x[cols].isna().any(axis=1)]
+  each = x[cols].isna().groupby([x[c] for c in (*by, "snapshot", "e")])
+  return each.any().groupby(by).sum()
+
+
 def every_rule(x, g):
   """One row a rule: its errors beyond SHORT by design, with the level a power
   of the clock, after `usual`, BASE with the linear one; the hidden expiries
-  that it could not price (`unpriced`), whose days its means leave out; and
-  its `densities` over the pairs g. The usual rule's are those of BASE."""
+  behind them that are `unpriced`; and its `densities` over the pairs g. The
+  usual rule's are those of BASE."""
   far = far_errors(x)
   out = far[["usual", *(r for r in ORDER if r in far)]].T
   out = out[[d for d in DESIGNS if d in out]].rename_axis("rule")
-  lost = x[x.beyond & x.power.isna()]
-  lost = lost.drop_duplicates(["snapshot", "design", "e", "rule"])
-  out["unpriced"] = lost.groupby("rule").size().reindex(out.index, fill_value=0)
+  lost = unpriced(x[x.beyond]).power.groupby("rule").sum()
+  out["unpriced"] = lost.reindex(out.index, fill_value=0)
   bad = densities(g)
   if len(bad):
     out = out.join(pd.concat([bad.loc[[BASE]].rename({BASE: "usual"}), bad]))
@@ -731,6 +739,9 @@ def main(results, datasets, dest=None, tex=None):
     "failed",
     False,
   )
+  tab = each(lambda ds, x, g, f, s: unpriced(x))
+  if len(tab):
+    put("Hidden expiries without a price, by level", tab, "unpriced")
   tab = each(
     lambda ds, x, g, f, s: pd.concat(
       {fit: levels(main_rows(x, fit)) for fit in x.fit.unique()},

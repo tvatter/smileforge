@@ -23,7 +23,8 @@ if the report has no such table:
 - maturity-DATA: exponent of the skew, errors of the skew and of the prices, a
   column per class of maturity;
 - rules: errors of every rule on COLUMNS, then the pairs of neighboring smiles
-  of all data in which it gives a negative density, and those inside quotes;
+  of all data in which it gives a negative density, and those inside quotes. A
+  comment ends the row of a rule that could not price some hidden expiries;
 - money-DATA: the products of rules_money.py.
 """
 
@@ -70,28 +71,31 @@ REGIONS = {
   "shoulder": "1 to 2.5 standard deviations",
   "wing": "Beyond 2.5 standard deviations",
 }
-# The table of all rules: its data, and what each rule averages, at equal what
-# and whether it is always safe. An empty label starts a new block.
+# The table of all rules: its data, and by block what each rule averages, at
+# equal what, and whether it is always safe.
 COLUMNS = ("spx-2026", "btc-test:calendar")
-RULES = {
-  "usual": "$V^2$, linear in time & $k$ & no",
-  "": "",
-  "strike": "$V^2$ & $k$ & no",
-  "rays": "$V$ & $k/V$ & yes",
-  "rays-variance": "$V^2$ & $k/V$ & yes",
-  "rays-log": r"$\log V$ & $k/V$ & no",
-  "shape": "$V^2/V(0)^2$ & $k/V(0)$ & no",
-  "d1": "$V$ & $d_1$ & no",
-  "d2": "$V$ & $d_2$ & no",
-  "quantiles": "strikes & probability & yes",
-  "normal": "normal volatility & $(K-F)/B$ & yes",
-  "blend": "call prices & $k$ & yes",
-  "library": "call prices, smiles inserted & $k$ & yes",
-  "implicit": r"\multicolumn{2}{@{}l}{one implicit step} & yes",
-  "diffusion": r"\multicolumn{2}{@{}l}{local volatility constant in time}"
-  " & yes",
-  "bass": r"\multicolumn{2}{@{}l}{Bass construction} & yes",
-}
+RULES = (
+  {"usual": "$V^2$, linear in time & $k$ & no"},
+  {
+    "strike": "$V^2$ & $k$ & no",
+    "rays": "$V$ & $k/V$ & yes",
+    "rays-variance": "$V^2$ & $k/V$ & yes",
+    "rays-log": r"$\log V$ & $k/V$ & no",
+    "shape": "$V^2/V(0)^2$ & $k/V(0)$ & no",
+    "d1": "$V$ & $d_1$ & no",
+    "d2": "$V$ & $d_2$ & no",
+    "quantiles": "strikes & probability & yes",
+    "normal": "normal volatility & $(K-F)/B$ & yes",
+    "blend": "call prices & $k$ & yes",
+    "library": "call prices, smiles inserted & $k$ & yes",
+  },
+  {
+    "implicit": r"\multicolumn{2}{@{}l}{one implicit step} & yes",
+    "diffusion": r"\multicolumn{2}{@{}l}{local volatility constant in time}"
+    " & yes",
+    "bass": r"\multicolumn{2}{@{}l}{Bass construction} & yes",
+  },
+)
 PRODUCTS = {
   ("digital", -1): "Digital call, $-1$ s.d.",
   ("digital", 0): r"\quad at the money",
@@ -207,19 +211,26 @@ def maturity(exponents, skew, usual, power):
 def rules(tab, columns, pairs):
   """tab: rules_report.every_rule by data set; columns: (data set, design);
   pairs: rules_report.densities over all data, or None."""
-  for rule, label in RULES.items():
-    if not rule:
+  data = {ds for ds, _ in columns}
+
+  def row(rule, label):
+    xs = fixed(tab.loc[(ds, rule), design] for ds, design in columns)
+    if pairs is not None:
+      at = BASE if rule == "usual" else rule
+      xs += (
+        [f"{pairs[c][at]:,.0f}" for c in ("negative", "quoted")]
+        if at in pairs.index
+        else ["--", "--"]
+      )
+    lost = sum(tab.loc[(ds, rule), "unpriced"] for ds in data)
+    note = f" % {lost:.0f} hidden expiries without a price" if lost else ""
+    return cells(label, *xs) + note
+
+  for i, block in enumerate(RULES):
+    here = [r for r in block if all((ds, r) in tab.index for ds in data)]
+    if i and here:
       yield SPACE
-    elif all((ds, rule) in tab.index for ds, _ in columns):
-      row = fixed(tab.loc[(ds, rule), design] for ds, design in columns)
-      if pairs is not None:
-        at = BASE if rule == "usual" else rule
-        row += (
-          [f"{pairs[c][at]:,.0f}" for c in ("negative", "quoted")]
-          if at in pairs.index
-          else ["--", "--"]
-        )
-      yield cells(label, *row)
+    yield from (row(r, block[r]) for r in here)
 
 
 def money(tab):
