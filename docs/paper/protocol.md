@@ -706,14 +706,14 @@ Before this text was published, the code ran on 272 closes around the 21 announc
 
 ## Results of the fifth round
 
-Run on 25 December 2026, from 20:02 to 20:09, at commit ffb694f. The quotes arrived between 14:20 and 14:49, after this round was pushed (af97a6c, 13:51:56). Every close of the plan has a file, 1,790 before announcements and 540 on ordinary days. Two closes before announcements are missing from the results because of an error in the program (deviation 8), so *next* and *ends* have 716 of their 718. *across* has 1,013 closes. In all, 2,204 closes of 19 names around 181 announcements are scored, with 7 expiries each on average. No LSCW fit failed.
+Run on 25 December 2026, from 20:27 to 20:34, at commit e11a1db. The quotes arrived between 14:20 and 14:49, after this round was pushed (af97a6c, 13:51:56). Every close of the plan has a file, 1,790 before announcements and 540 on ordinary days. A run at 20:02 had lost two closes before announcements by an error in the program (deviation 8). *next* and *ends* have 718 closes before announcements, *across* has 1,013. In all, 2,206 closes of 19 names around 181 announcements are scored, with 7 expiries each on average. No LSCW fit failed.
 
 **All four claims pass. Before announcements the gain comes mostly from one name, TSLA.**
 
 | On | rays | fixed strike | Change | 95% interval of the difference | Closes | Announcements better | Passes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| before results, *next* | 0.0638 | 0.0729 | −12% | −0.0168 to −0.0033 | 716 | 115 of 181 | yes |
-| before results, *ends* | 0.0923 | 0.1193 | −23% | −0.0493 to −0.0094 | 716 | 131 of 181 | yes |
+| before results, *next* | 0.0637 | 0.0728 | −12% | −0.0168 to −0.0033 | 718 | 116 of 181 | yes |
+| before results, *ends* | 0.0922 | 0.1192 | −23% | −0.0492 to −0.0094 | 718 | 132 of 181 | yes |
 | ordinary days, *next* | 0.0435 | 0.0562 | −23% | −0.0192 to −0.0069 | 540 | 91 of 181 | yes |
 | ordinary days, *ends* | 0.0865 | 0.1414 | −39% | −0.0752 to −0.0352 | 540 | 125 of 181 | yes |
 
@@ -723,8 +723,8 @@ An announcement counts as better if rays have the smaller error on the mean of i
 
 | On | CVI: rays | strike | change | Passes | Out of the money: rays | strike | change | Passes |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| before results, *next* | 0.0583 | 0.0662 | −12% [−18%, −5%] | yes | 0.1249 | 0.1482 | −16% [−24%, −7%] | yes |
-| before results, *ends* | 0.0866 | 0.1130 | −23% [−32%, −11%] | yes | 0.1710 | 0.2312 | −26% [−34%, −16%] | yes |
+| before results, *next* | 0.0582 | 0.0661 | −12% [−18%, −5%] | yes | 0.1248 | 0.1480 | −16% [−24%, −7%] | yes |
+| before results, *ends* | 0.0866 | 0.1129 | −23% [−32%, −11%] | yes | 0.1709 | 0.2312 | −26% [−34%, −16%] | yes |
 | ordinary days, *next* | 0.0439 | 0.0575 | −24% [−31%, −17%] | yes | 0.1003 | 0.1244 | −19% [−27%, −10%] | yes |
 | ordinary days, *ends* | 0.0899 | 0.1408 | −36% [−45%, −27%] | yes | 0.1708 | 0.2714 | −37% [−44%, −28%] | yes |
 
@@ -746,7 +746,7 @@ Secondary results, with LSCW on calls unless stated:
 | FSLR | +11% | −18% | −3% | −22% | −35% |
 | ON | −1% | −2% | −14% | −27% | −4% |
 | PDD | −2% | −5% | +18% | −6% | −14% |
-| ANET | −1% | −3% | −32% | −34% | −16% |
+| ANET | −1% | −4% | −32% | −34% | −16% |
 | MELI | −8% | +11% | +14% | −29% | +3% |
 | ULTA | −2% | −3% | +2% | −12% | +45% |
 | CMG | 0% | −4% | −3% | −26% | −17% |
@@ -761,17 +761,17 @@ Secondary results, with LSCW on calls unless stated:
 | | up to 1 sd | 1 to 2.5 sd | beyond 2.5 sd |
 | --- | --- | --- | --- |
 | before results, *next* | −3% [−6%, 0%] | −17% [−26%, −7%] | −17% [−24%, −8%] |
-| before results, *ends* | −13% [−21%, −5%] | −25% [−36%, −10%] | −30% [−38%, −15%] |
+| before results, *ends* | −13% [−21%, −5%] | −25% [−35%, −10%] | −30% [−38%, −15%] |
 | ordinary days, *next* | −7% [−14%, −2%] | −35% [−46%, −23%] | −11% [−31%, +9%] |
 | ordinary days, *ends* | −21% [−29%, −12%] | −46% [−55%, −35%] | −28% [−43%, −10%] |
 | before results, *across* | −4% [−17%, +10%] | −33% [−46%, −19%] | +17% [−15%, +55%] |
-| before results, *next*, out of the money | −4% [−7%, −1%] | −19% [−30%, −8%] | −18% [−27%, −6%] |
-| before results, *ends*, out of the money | −15% [−21%, −9%] | −28% [−37%, −17%] | −26% [−36%, −12%] |
+| before results, *next*, out of the money | −4% [−7%, −1%] | −19% [−29%, −8%] | −18% [−27%, −6%] |
+| before results, *ends*, out of the money | −15% [−22%, −9%] | −28% [−37%, −17%] | −26% [−36%, −13%] |
 | ordinary days, *next*, out of the money | −6% [−12%, −2%] | −28% [−38%, −17%] | −6% [−19%, +10%] |
 | ordinary days, *ends*, out of the money | −16% [−23%, −10%] | −44% [−51%, −36%] | −18% [−35%, +3%] |
 | before results, *across*, out of the money | −2% [−11%, +8%] | −20% [−27%, −13%] | +39% [+21%, +59%] |
 
-- **All rules**, on the closes that each rule can price, and the number of pairs of neighbors on which it has a negative density at some weight, out of 8,603 with LSCW, 8,589 with CVI and 8,598 with the options out of the money. Before announcements, four rules have a smaller error than `rays` both in *next* and in *ends*, by 2% to 12%: `rays-variance`, `d1`, `quantiles` and normal volatility along rays. The last two are 54% worse than `rays` for *ends* on ordinary days. We do not switch.
+- **All rules**, on the closes that each rule can price, and the number of pairs of neighbors on which it has a negative density at some weight, out of 8,617 with LSCW, 8,603 with CVI and 8,612 with the options out of the money. Before announcements, four rules have a smaller error than `rays` both in *next* and in *ends*, by 2% to 12%: `rays-variance`, `d1`, `quantiles` and normal volatility along rays. The last two are 54% worse than `rays` for *ends* on ordinary days. We do not switch.
 
 | Rule | before, *next* | before, *ends* | ordinary, *next* | ordinary, *ends* | before, *across* | negative: LSCW | CVI | out of the money |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -785,10 +785,10 @@ Secondary results, with LSCW on calls unless stated:
 | `d2` | 0.065 | 0.098 | 0.044 | 0.091 | 0.128 | 425 | 14 | 360 |
 | `quantiles` | 0.060 | 0.081 | 0.046 | 0.132 | 0.224 | – | – | – |
 | normal volatility along rays | 0.059 | 0.082 | 0.046 | 0.133 | 0.223 | – | – | – |
-| `blend` | 0.124 | 0.519 | 0.521 | 1.999 | 2.072 | – | – | – |
+| `blend` | 0.123 | 0.518 | 0.521 | 1.999 | 2.072 | – | – | – |
 | one implicit step | 0.118 | 0.216 | 0.177 | 0.246 | 0.180 | – | – | – |
 | local volatility constant in time | 0.082 | 0.180 | 0.145 | 0.325 | 0.280 | – | – | – |
-| Bass model | 0.070 | 0.142 | 0.112 | 0.255 | 0.214 | – | – | – |
+| Bass model | 0.069 | 0.142 | 0.112 | 0.255 | 0.214 | – | – | – |
 
 - **In volatility points**, and the share of the hidden quotes whose spread contains the model price:
 
@@ -800,7 +800,7 @@ Secondary results, with LSCW on calls unless stated:
 | ordinary days, *ends* | 0.178 | 0.104 | 89.2% | 92.0% |
 | before results, *across* | 0.196 | 0.167 | 87.9% | 89.5% |
 
-- **The condition of the theorem** holds on every pair with LSCW, on calls and on the options out of the money: the largest V² − kVV′ is 2.5. With CVI it fails on 8 of 8,589 pairs, of TSLA, NFLX, ADBE and PANW, where it reaches 27 to 119, far beyond the quotes: on the quoted rays it is at most 0.7. No average along rays has a negative density or a calendar violation on any pair, these eight included.
+- **The condition of the theorem** holds on every pair with LSCW, on calls and on the options out of the money: the largest V² − kVV′ is 2.5. With CVI it fails on 11 of 8,603 pairs, of TSLA, NFLX, ADBE, PANW and ANET, where it reaches 25 to 986, far beyond the quotes: on the quoted rays it is at most 0.7. No average along rays has a negative density or a calendar violation on any pair, these eleven included.
 
 ## What the choice of rule is worth in money
 
@@ -913,7 +913,7 @@ Deviation 5 announces it. It ran on 25 December 2026, from 14:08 to 15:20, for a
    The old and the new numbers will come from one run of everything at one commit. The claims must come out as reported here.
 6. **The check of the theorem's condition.** The proof of the theorem became stronger after the review. It now asks that on every ray both smiles satisfy V² − kVV′ ≤ 24, or both are on straight wings, and the program checks just this. Before, it asked for one condition more. On all 1,996 pairs of neighbors of 16 days of the earlier rounds, both checks give the same answer.
 7. **A day without a forward.** On 25 April 2024 the source has so few quotes on the Nasdaq-100 that no expiry gives a forward. This day is left out. We found it on 25 December 2026 after the download, from counts only, before any error of a rule on the new markets was computed.
-8. **Two closes of single stocks.** The fifth round scored neither NFLX on 17 July 2024 nor ANET on 12 February 2024. One of the rules that carry no claim, the local volatility that is constant in time, met a number there that is not finite, and the program then dropped the whole close instead of this one rule. We found it after the run, in its log. We did not change the program or the results. With the two closes scored apart, without that rule, all four claims pass as before, and no change moves by more than 0.03 percentage points.
+8. **Two closes of single stocks, and a second run.** The first run of the fifth round scored neither NFLX on 17 July 2024 nor ANET on 12 February 2024. One of the rules that carry no claim, the local volatility that is constant in time, met a number there that is not defined, and the program then dropped the whole close instead of this one rule. We found it after the run, in its log, corrected it (e11a1db), and ran the round again. Every row of the first run came out the same, bit for bit, and the two closes were added. All claims have the outcome that they had before, and no change moved by more than 0.03 percentage points. On three pairs of the two closes the condition of the theorem fails with CVI, so 11 pairs do instead of 8. The other data sets were not run again, because this error did not occur there.
 9. **The claims of the fifth round without TSLA.** Computed on 25 December 2026 after the results, because the table by name showed how much of the gain comes from this name. It changes no claim.
 
 ## Reproducibility
