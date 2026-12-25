@@ -84,6 +84,13 @@ counts $0.4$ of a weekday.
 \paragraph{Round 4.} The claims (a) to (e) are (i) to (v) of Section~\ref{A-sec:indexes}.
 Each has to hold on all days and on those from July 2025 on.
 
+\paragraph{Round 5.} It is about single stocks, with the volatility at the money of the
+hidden expiry. On the calls, the rule is better than averages of $V^2$ at equal strike:
+before announcements and on ordinary days, at the second expiry after the announcement
+and at all expiries between the first and the last. These are the first four rows of
+Table~\ref{A-tab:stocks}, on the left. \pending{All four hold, and with the second fit
+too.}
+
 % claims.csv, second.csv, third.csv and fourth.csv of rules-report.
 \begin{table}[tbp]
 \centering\footnotesize
@@ -114,14 +121,13 @@ errors are along rays.}
 
 \begin{table}[tbp]
 \centering\footnotesize
-\setlength{\tabcolsep}{3pt}
+\setlength{\tabcolsep}{2pt}
 \begin{tabular}{@{}llllcccllcl@{}}
 \toprule
  & & & & \multicolumn{5}{c}{all days} & \multicolumn{2}{c}{from July 2025}\\
 \cmidrule(lr){5-9}\cmidrule(l){10-11}
- & & & & $V$ along & other & change & days on which & & change &\\
- & options on & chain & against & rays & error & (\%) & rays are closer & holds & (\%)
- & holds\\
+ & & & & $V$ along & other & change & rays closer & & change &\\
+ & options on & chain & against & rays & error & (\%) & on & holds & (\%) & holds\\
 \midrule
 \rows{claims-4}{\multicolumn{11}{@{}l}{\pending{Twenty rows after the fourth
   round}}\\}
@@ -424,6 +430,50 @@ chain & rule & 2--14 days & 14--60 days & 60--180 days & over 180 days\\
 \end{tabular}
 \caption{The errors for the two coins by maturity of the hidden expiry.}
 \label{tab:prices}
+\end{table}
+
+\section{Single stocks}\label{sec:stock-rules}
+
+\paragraph{Names.} We took the members of the S\&P~500 or the Nasdaq-100 on June 1,
+2023, that had no ex-dividend day from then to the end of 2025 and an option expiry in
+every week of that time. Of these we kept the 20 with the largest traded value in May
+2023: TSLA, AMD, AMZN, NFLX, ADBE, PANW, BRK.B, ABNB, BA, NOW, FSLR, ON, PDD, ANET, MELI,
+ULTA, CMG, ENPH, CRWD and LULU. They announced quarterly results 202 times, before the
+open or after the close. An earlier trial had used 21 of these announcements, among them
+all ten of AMZN, and we left them out.
+
+\paragraph{Expiries.} We keep those of 2 to 70 days with at least six quotes and a
+forward, and none on or after the day of the next announcement. Two of the comparisons
+take the last four closes before an announcement. The one with the event between the two
+fitted expiries takes ten, because an expiry seldom falls between the last four closes
+and the announcement.
+
+\Cref{tab:stock-rules} has the errors of all rules. In the first two columns the
+announcement comes before all expiries used, in the next two it is long past, and in the
+fifth it lies between the two fitted expiries.
+
+% stocks-rules.tex of rules_tex.py.
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{1.6pt}
+\begin{tabular}{@{}lllcccccccccc@{}}
+\toprule
+ & & & \multicolumn{5}{c}{first fit} & \multicolumn{5}{c}{second fit}\\
+\cmidrule(lr){4-8}\cmidrule(l){9-13}
+ & & & \multicolumn{2}{c}{before results} & \multicolumn{2}{c}{ordinary} & event
+ & \multicolumn{2}{c}{before results} & \multicolumn{2}{c}{ordinary} & event\\
+average of & at equal & safe & second & all & second & all & between & second & all
+ & second & all & between\\
+\midrule
+\rows{stocks-rules}{\multicolumn{13}{@{}l}{\pending{Fourteen rows to come}}\\}
+\bottomrule
+\end{tabular}
+\caption{Single stocks: errors of all rules on calls, with the volatility at the money of
+the hidden expiry, when the second expiry after the announcement is hidden, or all
+between the first and the last. The second rule takes the variance of the event out of
+the later smile, averages the rest at equal strike, and adds the variance back. Without
+an event between the two fitted expiries it is the first rule.}
+\label{tab:stock-rules}
 \end{table}
 
 \section{The coins within two weeks}\label{sec:weekends}
