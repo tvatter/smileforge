@@ -210,8 +210,17 @@ def test_certificate_refuses_invalid_families():
   kink = [r.copy() for r in exact]
   kink[5][0] += 1  # slope of phi_0 at the start of cell 1
   short = [r[:-1] for r in exact]
+  # phi_0 jumps at a knot and keeps its slopes: cell c starts at row 4 c.
+  jumps = {j: [r.copy() for r in exact] for j in (1, len(exact) // 4 - 1)}
+  for j, jump in jumps.items():
+    for row in jump[4 * j :: 4]:
+      row[0] += 1
   for bad, match in [
     (Edited(base, tuple(map(tuple, kink))), "not C1 at knot 1"),
+    *(
+      (Edited(base, tuple(map(tuple, jump))), f"not C1 at knot {j}")
+      for j, jump in jumps.items()
+    ),
     (Edited(base, tuple(map(tuple, short))), "Invalid spline family"),
     (Edited(base, constant=0.5), "Invalid spline family"),
     (Edited(base, constant=2), "Invalid spline family"),
