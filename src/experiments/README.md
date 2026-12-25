@@ -22,8 +22,9 @@ The dependencies live in two groups of `pyproject.toml`: `collect` (pandas, pyar
 
 Everything is read from and written to `$SMILEFORGE_DATA`, which defaults to the repository's `data/`:
 
-- `snapshots/{spx,ndx,rut,btc,eth}/*.parquet`: frozen snapshots, one file each, never overwritten;
+- `snapshots/{spx,ndx,rut,btc,eth}/*.parquet`, and a folder for each single stock: frozen snapshots, one file each, never overwritten;
 - `manifest.csv`: each snapshot with its SHA-256 (tracked in git);
+- `announcements.csv`: the quarterly results of the round on single stocks, with the source of each date and how it was checked (tracked in git);
 - `results/<run>/`: raw per-snapshot outputs of the benchmark, `results/timing.json`, and `results/report/` for the tables.
 
 `snapshots/` and `results/` are not tracked. The harness reads snapshots and never fetches data itself.
@@ -36,6 +37,8 @@ uv run python -m experiments.collect.yf_spx                    # ^SPX chain from
 uv run python -m experiments.collect.theta_spx --start 2025-01-01 --end 2025-12-31
 # the same for the options on the Nasdaq-100 (NDX, NDXP) and Russell 2000 (RUT, RUTW)
 uv run python -m experiments.collect.theta_spx --index NDX --start 2023-06-02 --end 2026-12-18
+# and for single stocks, on the days around the results in announcements.csv
+uv run python -m experiments.collect.theta_stock
 uv run python -m experiments.collect.deribit_public --currency BTC
 # daily 2025 Deribit snapshots from the OME quote caches. This collector runs
 # outside the uv environment, with OME's interpreter, which has the `ome` package:
@@ -71,10 +74,20 @@ done
 for d in spx-2023-24 spx-2026; do
   bench rules-money $d --workers 34   # what the choice of rule is worth
 done
-bench rules-report $sets              # results/rules-report
+# results/rules-report, and the rows of the paper's tables. The coins are also
+# reported in calendar time.
+calendar="btc-test:calendar eth-test:calendar btc-2022-24:calendar eth-2022-24:calendar"
+bench rules-report $sets $calendar --tex docs/paper/tables
 ```
 
-`claims.csv`, `second.csv`, `third.csv` and `fourth.csv` hold the claims of the four rounds. With `--tex DIR`, `rules-report` also writes the rows of the paper's tables.
+`claims.csv`, `second.csv`, `third.csv` and `fourth.csv` hold the claims of the four rounds.
+
+The round on single stocks has an evaluation of its own, `benchmark/stocks.py`: its options are American, and its designs depend on the announcements. The last command writes its tables next to the run, with the claims in `claims.csv`, and the rows of the paper's two tables on single stocks:
+
+```sh
+uv run python -m experiments.benchmark.stocks run --workers 34   # results/stocks
+uv run python -m experiments.benchmark.stocks report --tex docs/paper/tables
+```
 
 `rules` refuses snapshots that differ from `data/manifest.csv` and never overwrites a run. An SPX day takes about 45 s on one core, most of it for the dense arbitrage check of every gap.
 

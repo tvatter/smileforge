@@ -1,13 +1,14 @@
 # Protocol: which rule between two expiries?
 
-There are four rounds. The first two were fixed on 24 December 2026, the others on 25 December.
+There are five rounds. The first two were fixed on 24 December 2026, the others on 25 December.
 
 1. **The first round** goes down to "Results of the first round". Its main claim failed on new SPX data. Its text, apart from those results, is the one pushed before that data was requested (commits 6069247 and 468daf1).
 2. **The second round** starts at "Second round". It changes one thing, the at-the-money level between two expiries, and tests it on other new data. Every claim passed: see "Results of the second round".
 3. **The third round** starts at "Third round". It is about the two coins only, and gives them a clock that slows down at weekends. That clock did not help, but the rule passed again: see "Results of the third round".
 4. **The fourth round** starts at "Fourth round". It tests the second round's rule on two other indexes, the Nasdaq-100 and the Russell 2000.
+5. **The fifth round** starts at "Fifth round". It is about single stocks, before announcements of results and on ordinary days.
 
-Each time, this file and the code that makes every table were pushed before the new quotes were requested or exported. GitHub's log of pushes gives the times, here in UTC, all on 24 December 2026: 20:51:58 and 20:57:33 for the first round, 22:32:16 for the second and 23:30:39 for the third. The commits named below stay available under the tags `paper-evidence-*`. Whatever departs from the protocol goes into the section "Deviations", with the reason.
+Each time, this file and the code that makes every table were pushed before the new quotes were requested or exported. GitHub's log of pushes gives the times, here in UTC. On 24 December 2026: 20:51:58 and 20:57:33 for the first round, 22:32:16 for the second and 23:30:39 for the third. On 25 December: 11:40:14 for the fourth. The commits named below stay available under the tags `paper-evidence-*`. Whatever departs from the protocol goes into the section "Deviations", with the reason.
 
 ## Question
 
@@ -495,6 +496,82 @@ These carry no pass rule:
 - the errors in volatility points, and the share of the hidden quotes whose spread contains the model price;
 - the prediction of the second round on the skew.
 
+## Fifth round: single stocks
+
+Fixed on 25 December 2026, before any option quote of its days was requested. It replaces the plan for single stocks that stood under "Later parts, not run yet". The names are fewer and chosen by their traded value, and the days of the announcements come from a public calendar and from press releases instead of the companies' filings. The code is in `collect/theta_stock.py` and `benchmark/stocks.py`.
+
+**Question.** Does the gain show between the expiries that single stocks really have, before an announcement of results and on ordinary days? Their first expiries are a week apart, so each is two to three times as far away as the one before it.
+
+### Names and announcements
+
+**Names.** The members of the S&P 500 or the Nasdaq-100 on 1 June 2023 that
+
+- had no ex-dividend day from 1 June 2023 to 31 December 2025, so that their calls are worth European ones,
+- had an option expiry in every week of that time,
+- and, among these, had the largest traded value in May 2023 (mean over the days of close times volume): the first 20.
+
+They are, in this order, TSLA, AMD, AMZN, NFLX, ADBE, PANW, BRK.B, ABNB, BA, NOW, FSLR, ON, PDD, ANET, MELI, ULTA, CMG, ENPH, CRWD and LULU. All other members with a traded value as large as that of LULU had an ex-dividend day. Yahoo no longer has the prices of 33 members. By ThetaData's daily prices of June 2023, only ATVI among them comes close to LULU, with 551 million dollars a day against 553 million in May, and it has no expiry in 103 of the 136 weeks, because it was bought in October 2023. The last expiry that we use is 6 March 2026, and up to today none of the names has paid a dividend.
+
+**Announcements.** The 20 names published quarterly results 202 times from June 2023 to December 2025. The day, and whether they came before the open or after the close, are from Yahoo's calendar. In 193 cases the first session after them has the largest volume of the five sessions around it. The companies' own releases settled the other nine.
+
+**The pilot.** An earlier trial has already used 43 announcements of 13 names (AMZN, NVDA, META, GOOGL, TSLA, NFLX, AMD, PLTR, COIN, SNAP, ROKU, SMCI and CRWD) and 32 windows of ordinary days. Twenty-one of these announcements are among the 202. They are left out with both their windows, and with them all ten of AMZN. That leaves 181 announcements of 19 names, in 76 different weeks (`data/announcements.csv`): 40 before the open and 141 after the close.
+
+### Data
+
+**Windows.** Two for each announcement:
+
+- *before*: the last ten closes before it, 1,790 in all;
+- *ordinary*: three closes from the 15th calendar day after it, 540 in all.
+
+Days with an early close are left out, and so are expiries on or after the day of the next announcement.
+
+**Quotes.** Calls only, at all strikes, from ThetaData's end-of-day report, and the closing price of the stock from Yahoo. The forward comes from put-call parity at the strikes within 3% of that price, or within 6% or 12% if fewer than four there have two-sided quotes of both options. Before that, the value of early exercise is taken off the puts, from a binomial tree. In the rehearsal below it was a median of 0.31 half-spreads at these strikes; the 0.01 to 0.07 of the earlier plan were for puts out of the money only. The discount comes from the effective federal funds rate. We keep the expiries of 2 to 70 days that have a forward and at least 6 usable quotes.
+
+**Fit and clock.** `fit_lscw` in the trading time of the first round. Two checks repeat everything:
+
+- `fit_cvi` on the same calls;
+- `fit_lscw` on the options out of the money (`lscw-otm`): puts below the closing price and calls above it, the puts without their value of early exercise. A call at a low strike is in the money and has a wide spread, so with calls alone an error there counts little.
+
+### Designs, rules and errors
+
+**Designs.** With the expiries after the announcement, on ordinary days all of them:
+
+- *next*: hide the second one;
+- *ends*: fit only the first and the last one, and hide those between;
+- *across*, before announcements only: fit the last expiry before the announcement and the last one after it, and hide the others after it.
+
+*next* and *ends* take the last four closes before an announcement. *across* takes all ten, because an expiry seldom falls between the last four closes and the announcement: it would be left with 42 announcements of nine names. By the lists of expirations there are 718 closes before announcements and 540 ordinary ones for *next* and for *ends*, and 1,021 closes before 180 announcements for *across*.
+
+**Rules.** Those of `rules.py`. In *across* there is one more, fixed strike after the event is taken out. The variance of the event is the jump in the at-the-money term structure that is left when the rest grows linearly in trading time. It is removed before the interpolation and added back for dates after the announcement. In the other two designs this rule would be fixed strike itself.
+
+**Error.** As in the other rounds, with the hidden expiry's own level only, since no clock knows the size of an event: the mean over the hidden quotes of a close, then over closes.
+
+### Claims
+
+For *next* and *ends*, before announcements and on ordinary days, one test each, with LSCW: the mean error of rays is at least 10% below that of fixed strike, and the 95% interval of the difference is below zero. The intervals resample whole weeks of announcements, since many companies report in the same week. (The earlier plan resampled single announcements.)
+
+For *across* there is no claim. In the pilot, which used the options out of the money, the two rules tied there, rays being better near the money and worse beyond two standard deviations.
+
+As before, every line stands alone, we report every line, passed or not, and the rule does not change afterwards.
+
+**Secondary results**, without a pass rule: *across*; all rules; the errors by region of strikes and by name, and in volatility points; the share of quotes whose spread contains the model price; the condition of the theorem and negative densities on every pair of neighbors; the four claims with the two checks.
+
+### A rehearsal
+
+Before this text was published, the code ran on 272 closes around the 21 announcements that are left out. The first two designs, the 10% and the four claims stood in the earlier plan and did not change after the rehearsal. Errors in half-spreads, with the hidden expiry's own level:
+
+| Window | Design | Calls: rays | strike | change | Out of the money: rays | strike | change |
+|---|---|---|---|---|---|---|---|
+| before | *next* | 0.200 | 0.231 | −13% [−23%, −6%] | 0.384 | 0.464 | −17% [−25%, −9%] |
+| before | *ends* | 0.305 | 0.361 | −16% [−28%, −1%] | 0.623 | 0.833 | −25% [−31%, −20%] |
+| ordinary | *next* | 0.075 | 0.107 | −30% [−49%, −4%] | 0.230 | 0.335 | −31% [−50%, −5%] |
+| ordinary | *ends* | 0.214 | 0.341 | −37% [−56%, −10%] | 0.445 | 0.878 | −49% [−61%, −35%] |
+| before | *across* | 0.330 | 0.571 | −42% [−57%, −22%] | 1.301 | 1.389 | −6% [−16%, +4%] |
+
+- **One thing was added after it**, the check with the options out of the money. The first run had calls only. In *across* they put rays far ahead, while the pilot had seen a tie. With the options out of the money the tie is back, and rays are again worse in the far wing.
+- **With CVI** the two claims on ordinary days would fail there: the averages are 22% and 27% lower, but the intervals contain zero.
+- **The condition of the theorem** failed on 3 of the 3,021 pairs of neighbors, all with CVI: smiles of NFLX with two or three days to the first expiry, far beyond the quotes. No average along rays had a negative density on any pair.
+
 ## What the choice of rule is worth in money
 
 For every day of `spx-2023-24`, on the full chain and on `thin-0.4`, at every hidden date and for each rule, with both levels of the second round:
@@ -563,31 +640,6 @@ On `thin-0.4`:
 | Digital at +1 sd | 0.621 / 0.628 | 0.511 / 0.580 | 331 of 393 / 177 of 242 | −0.128 to −0.094 / −0.065 to −0.031 |
 | Variance swap | 0.180 / 0.143 | 0.178 / 0.134 | 177 of 393 / 109 of 242 | −0.009 to 0.003 / −0.020 to 0.003 |
 
-## Later parts, not run yet
-
-### Single stocks
-
-**Question.** Does the gain show on chains that are sparse by themselves?
-
-**Names.** The members of the S&P 500 or the Nasdaq-100 on 1 June 2023 that paid no dividend from then to December 2025 and had weekly options throughout. The list is made from index membership, dividend records and listed expiries, and committed before any quote is read.
-
-**Development data.** A pilot has already used 43 announcements of 13 names (AMZN, NVDA, META, GOOGL, TSLA, NFLX, AMD, PLTR, COIN, SNAP, ROKU, SMCI and CRWD) and 32 windows of ordinary days. These announcements and windows are left out of the test.
-
-**Dates.** Announcements from June 2023 to December 2025, with their time taken from the company's Form 8-K. Two windows for each:
-
-- *before*: the last four closes before the release;
-- *ordinary*: three closes from the 15th calendar day after it, so that no expiry used spans another announcement.
-
-**Quotes.** Calls only, at all strikes: without a dividend before expiry, an American call is worth its European one, while a put is not. The forward comes from put-call parity near the money, once the early-exercise value of the puts, from a binomial tree, is taken off (it was a median of 0.01 to 0.07 half-spreads there in the pilot). The discount comes from the overnight rate. Expiries of 2 to 70 days, with at least 6 usable quotes.
-
-**Designs.** With the expiries after the release: hide the second one, or fit only the first and the last and hide those between. A third design has the release between the two fitted expiries.
-
-**Rules.** Those above, and one more competitor: fixed strike after the event is taken out. The release's variance is the jump in the at-the-money term structure that is left when the rest grows linearly in trading time. It is removed before the interpolation, and added back for dates after the release.
-
-**Error.** As above, with the hidden expiry's own level only, since no clock knows the size of the event.
-
-**Pass rule.** For the first two designs, before announcements and on ordinary days: rays at least 10% below fixed strike, with a 95% interval below zero, resampling whole announcements. For the third design there is no claim: in the pilot the two rules tied, rays being better near the money and worse beyond two standard deviations.
-
 ## Deviations
 
 1. **Index closes of 2023.** Decided on 24 December 2026, before the option quotes were requested (the access test above apart). ThetaData's free plan has option chains from June 2023 but the index from January 2024 only. The closes of June to December 2023 come from FRED's series SP500 instead, with 3 July and 24 November 2023 as early closes. The two sources agree to the cent on all 502 trading days of 2024 and 2025. The close decides only which side of a strike is read, put or call, and which strikes near the money give the forward. As a check, the claims are also reported for 2023 and 2024 apart.
@@ -605,6 +657,8 @@ On `thin-0.4`:
    - SPX from July to December 2025 (`spx-test`). It was left out so far because it had served before: the library's own benchmark had scored its fits there and, on the full chain in calendar time, averages along rays with both levels. It had no part in the choice of the rule or of the level.
 
    The old and the new numbers will come from one run of everything at one commit. The claims must come out as reported here.
+6. **The check of the theorem's condition.** The proof of the theorem became stronger after the review. It now asks that on every ray both smiles satisfy V² − kVV′ ≤ 24, or both are on straight wings, and the program checks just this. Before, it asked for one condition more. On all 1,996 pairs of neighbors of 16 days of the earlier rounds, both checks give the same answer.
+7. **A day without a forward.** On 25 April 2024 the source has so few quotes on the Nasdaq-100 that no expiry gives a forward. This day is left out. We found it on 25 December 2026 after the download, from counts only, before any error of a rule on the new markets was computed.
 
 ## Reproducibility
 

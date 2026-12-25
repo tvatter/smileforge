@@ -4,9 +4,10 @@ Reads the runs results/rules-DATASET (rules_run.py) and writes one CSV per
 table and RULES.md, never into the repository. docs/paper/protocol.md states
 the claims, their pass rules and what each table is for; `claims`, `second`,
 `third` and `fourth` evaluate those of its rounds. DATASET:calendar takes the
-rows in calendar time only. The tables on local volatilities need the run
-results/rules-local-DATASET.parquet (rules_money.local), and a table for which
-a run has no columns is left out.
+rows in calendar time only. The tables on local volatilities and on products
+need the runs results/rules-local-DATASET.parquet and
+results/rules-money-DATASET.parquet (rules_money.py), and a table for which a
+run has no columns is left out.
 
 The error of a rule on one day is its mean over the held-out quotes of that
 day, the coins of one date together, and a table averages it over days. A
@@ -22,6 +23,7 @@ import pandas as pd
 
 from .report import fmt, iso_week
 from .rules import RULES
+from .rules_money import summary
 from .rules_run import INDEXES, TABLES
 
 RULE, BASE = "rays", "strike"
@@ -146,9 +148,13 @@ def blocks(days, size=1):
 def versus(a, b, block=1):
   """The paired comparison of two rules by their errors a and b by day, on the
   days with both. `weeks` counts the blocks that the intervals resample, of
-  `block` weeks each."""
+  `block` weeks each. Without such a day all is nan, and no claim passes."""
   rule, base = a.name, b.name
   d = pd.DataFrame(dict(a=a, b=b)).dropna()
+  if not len(d):
+    ends = ("lo95", "hi95", "change_lo95", "change_hi95")
+    nothing = dict.fromkeys((rule, base, "diff", "change", *ends), np.nan)
+    return nothing | dict(days=0, better=0, weeks=0)
   a, b, weeks = d.a.to_numpy(), d.b.to_numpy(), blocks(d.index, block)
   return dict(
     {rule: a.mean(), base: b.mean()},
@@ -164,7 +170,8 @@ def compare(x, rule=RULE, base=BASE, value="err", against=None, block=1):
   second one with the level `against`."""
   d = daily(x, value)
   e = daily(x, against) if against else d
-  return versus(d[rule], e[base], block)
+  a, b = (q.reindex(columns=[r])[r] for q, r in ((d, rule), (e, base)))
+  return versus(a, b, block)
 
 
 def overall(x):
@@ -278,8 +285,6 @@ def checks(g):
         negative_density=int((x.g < -1e-9).sum()),
         calendar_violation=int((x.order < -1e-9).sum()),
         near_max=x.near.max(),
-        start_min=x.start.min(),
-        far_min=x.far.min(),
         g_min=x.g.min(),
         order_min=x.order.min(),
       )
@@ -729,6 +734,15 @@ def main(results, datasets, dest=None, tex=None):
   put("Conditions of the theorem and arbitrage", tab, "gaps")
   tab = each(lambda ds, x, g, f, s: coverage(x, f))
   put("Days, fits and held-out expiries", tab, "coverage")
+  sample = {
+    ds: dict(
+      days=main_rows(x).day.nunique(),
+      expiries=main_rows(s).groupby("snapshot").size().mean(),
+    )
+    for ds, (x, _, _, s) in data.items()
+  }
+  tab = pd.DataFrame(sample).T.rename_axis("data")
+  put("Days, and expiries of a day before any is hidden", tab, "sample")
   bad = each(
     lambda ds, x, g, f, s: f[~f.ok & (f.error != "two expiries at one time")]
   )
@@ -808,10 +822,19 @@ def main(results, datasets, dest=None, tex=None):
       among=local,
     )
     put("The same with its sign, by strike", tab, "local_signed")
+  money = {ds: results / f"rules-money-{ds}.parquet" for ds in data}
+  money = {
+    ds: summary(pd.read_parquet(path))
+    for ds, path in money.items()
+    if path.exists()
+  }
+  if money:
+    tab = pd.concat(money, names=["data"])
+    put("What the choice of the rule is worth, in points", tab, "money")
   (dest / "RULES.md").write_text("\n".join(md))
   print(f"wrote {dest}")
   if tex:
     from .rules_tex import write  # it needs the names above
 
-    write(tabs, results, tex)
+    write(tabs, tex)
     print(f"wrote {tex}")
