@@ -87,8 +87,10 @@ def test_exchange_holidays_match_the_published_list():
 def test_designs_between_expiries():
   # Maturities whose log sqrt(T) are 0, 0.1, ..., 1.2.
   T = np.exp(2 * np.arange(13) / 10 + 1e-9 * np.arange(13))
-  monthly = np.isin(np.arange(13), [1, 5, 12])
-  d = splits.between(T, monthly)
+  month = np.where(
+    np.isin(np.arange(13), [1, 5, 12]), 24300 + np.arange(13), -1
+  )
+  d = splits.between(T, month)
   want = {
     "one-out": ([0, 1, 3, 4, 6, 7, 9, 10, 12], [2, 5, 8, 11]),
     "monthlies": ([1, 5, 12], [2, 4, 7, 9, 11]),
@@ -100,6 +102,69 @@ def test_designs_between_expiries():
     np.testing.assert_array_equal(d[name][0], kept)
     np.testing.assert_array_equal(d[name][1], held)
   assert "monthlies" not in splits.between(T)
+
+
+# The months listed in each of the three cycles by the first of them, from
+# https://www.cboe.com/us/options/trading/codes/ (25 December 2026).
+CBOE = """
+  Jan Feb Apr Jul | Jan Feb May Aug | Jan Feb Mar Jun
+  Feb Mar Apr Jul | Feb Mar May Aug | Feb Mar Jun Sep
+  Mar Apr Jul Oct | Mar Apr May Aug | Mar Apr Jun Sep
+  Apr May Jul Oct | Apr May Aug Nov | Apr May Jun Sep
+  May Jun Jul Oct | May Jun Aug Nov | May Jun Sep Dec
+  Jun Jul Oct Jan | Jun Jul Aug Nov | Jun Jul Sep Dec
+  Jul Aug Oct Jan | Jul Aug Nov Feb | Jul Aug Sep Dec
+  Aug Sep Oct Jan | Aug Sep Nov Feb | Aug Sep Dec Mar
+  Sep Oct Jan Apr | Sep Oct Nov Feb | Sep Oct Dec Mar
+  Oct Nov Jan Apr | Oct Nov Feb May | Oct Nov Dec Mar
+  Nov Dec Jan Apr | Nov Dec Feb May | Nov Dec Mar Jun
+  Dec Jan Apr Jul | Dec Jan Feb May | Dec Jan Mar Jun
+"""
+
+
+def test_the_standard_cycles_of_cboe():
+  """On an index with weekly expiries and twelve monthly ones, the four that
+  are kept for a cycle are those in Cboe's table."""
+  lines = CBOE.strip().splitlines()
+  names = [line.split()[0] for line in lines]
+  for start, line in enumerate(lines):
+    first = 12 * 2025 + 1 + start
+    T = np.arange(1, 53) / 52
+    month = np.full(52, -1)
+    month[3::4] = first + np.arange(13)  # every fourth one is monthly
+    d = splits.between(T, month)
+    for c, listed in enumerate(line.split("|"), 1):
+      kept, held = d[f"cycle-{c}"]
+      assert [names[(m - 1) % 12] for m in month[kept]] == listed.split()
+      others = [i for i in range(kept[0], kept[-1]) if i not in kept]
+      assert held.tolist() == others[::2]
+    # The count starts with the next one if the first is less than two days
+    # away, and without one of the four there is no such chain.
+    near = np.r_[1.9 / 365, T]
+    assert (
+      splits.cycle(near, np.r_[first - 1, month], 1).tolist()
+      == (1 + d["cycle-1"][0]).tolist()
+    )
+    near[0] = 2 / 365
+    assert splits.cycle(near, np.r_[first - 1, month], 1)[0] == 0
+    month[d["cycle-2"][0][3]] = -1
+    assert "cycle-2" not in splits.between(T, month)
+  assert splits.cycle(T, np.full(52, -1), 1) is None
+
+
+def test_the_monthly_expiries_of_an_index():
+  """Those that settle at the open, with their month in New York."""
+  from types import SimpleNamespace
+
+  from experiments.benchmark.rules_run import monthlies
+
+  days = ["2025-01-17 09:30", "2025-01-17 16:00", "2025-06-20 09:30"]
+  days = pd.Series(pd.to_datetime(days)).dt.tz_localize("America/New_York")
+  x = pd.DataFrame(dict(expiry_utc=days.dt.tz_convert("UTC")))
+  market = SimpleNamespace(underlying="RUT", expiries=x)
+  assert monthlies(market).tolist() == [12 * 2025 + 1, -1, 12 * 2025 + 6]
+  market.underlying = "BTC"
+  assert monthlies(market) is None
 
 
 def natural(*rows, knots=(-2.0, -1.0, 0.0, 1.0, 2.0)):

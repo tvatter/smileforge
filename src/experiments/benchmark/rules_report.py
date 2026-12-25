@@ -28,7 +28,9 @@ from .rules_run import INDEXES, TABLES
 
 RULE, BASE = "rays", "strike"
 ORDER = [*RULES, "library"]
-DESIGNS = ["one-out", "monthlies", "thin-0.4", "thin-0.8"]
+DESIGNS = ["one-out", "monthlies", "cycle", "thin-0.4", "thin-0.8"]
+# The other rules that never give arbitrage between free smiles.
+FREE = ("rays-variance", "normal", "quantiles", "greater")
 BOOT, SEED = 10_000, 0
 # Pass rules of the claims.
 GAIN = 0.10  # (a) thinned chains, beyond SHORT: this share below BASE
@@ -53,10 +55,19 @@ WIDTH = (
 )
 
 
+def cycles(x):
+  """The rows x with the designs cycle-1 to cycle-3 under one name, `cycle`, and
+  the design of each row in the column `part`: the error of a day is the mean of
+  those of its parts (`daily`)."""
+  name = x.design.str.replace(r"^cycle-\d$", "cycle", regex=True)
+  return x.assign(part=x.design, design=name)
+
+
 def load(results, dataset):
   """The tables errors, gaps, fits and smiles of a data set's run."""
   d = Path(results) / f"rules-{dataset}"
   x, g, f, s = (pd.read_parquet(d / f"{name}.parquet") for name in TABLES)
+  x = cycles(x)
   for t in (x, s):
     t["maturity"] = pd.cut(t["T"] * 365, *MATURITY[:1], labels=MATURITY[1])
   x["beyond"] = x["T"] * 365 > SHORT
@@ -69,7 +80,7 @@ def load(results, dataset):
 def load_local(results, dataset):
   """The rows of rules_money.local, which are the rules' errors with sign."""
   v = pd.read_parquet(Path(results) / f"rules-local-{dataset}.parquet")
-  return v.assign(beyond=True)
+  return cycles(v).assign(beyond=True)
 
 
 def sizes(v):
@@ -87,11 +98,16 @@ def is_index(x):
 
 def daily(x, value="err", by=()):
   """Mean error over quotes: rows are days (within the levels of `by`),
-  columns are the rules of x. A day with an error that is missing has none."""
+  columns are the rules of x. A day with an error that is missing has none.
+  With a column `part` (`cycles`), the mean is first taken by part."""
   n = "n_vol" if value.startswith("vol_") else "n"
-  g = x.groupby([*by, "day", "rule"], observed=True)[[value, n]]
+  at, part = [*by, "day"], [c for c in ("part",) if c in x]
+  g = x.groupby([*at, *part, "rule"], observed=True)[[value, n]]
   g = g.sum(skipna=False)
   d = (g[value] / g[n]).unstack("rule")
+  if part:
+    g = d.groupby(level=at, observed=True)
+    d = g.mean().where(d.notna().groupby(level=at, observed=True).all())
   return d[[r for r in ORDER if r in d]]
 
 
@@ -255,7 +271,7 @@ def gains(x, block=1):
 
 def one_each(x):
   """The rows x with every held-out expiry, not every quote, counting once."""
-  at = ["snapshot", "clock", "fit", "design", "e", "rule"]
+  at = ["snapshot", "clock", "fit", "part", "e", "rule"]
   n = x.groupby(at).n.transform("sum")
   return x.assign(**{c: x[c] / n for c in ("n", *LEVELS.values())})
 
@@ -372,6 +388,61 @@ def distinct(g):
         of=len(low),
       )
   names = pd.MultiIndex.from_tuples(rows, names=["rule", "what", "where"])
+  return pd.DataFrame(rows.values(), names)
+
+
+def surfaces(g, by=("clock", "fit", "design")):
+  """The share of the days on which a rule has a violation, for each fit and
+  design in g, the pairs of neighboring smiles: a whole surface fails if one of
+  its pairs does. The columns are named as the parts and the SIZES of
+  `distinct`, `inner` being nan for a run without it."""
+  day = [c for c in ("snapshot", "symbol", "day") if c in g]
+  names = {
+    ("density", "everywhere"): "g",
+    ("density", "inner"): "inner",
+    ("growth", "everywhere"): "growth",
+    ("growth", "inner"): "growth_inner",
+  }
+  parts = {}
+  for r in ORDER:
+    found = {k: f"{c}_{r}" for k, c in names.items() if f"{c}_{r}" in g}
+    if found:
+      least = g.groupby([*by, *day], observed=True)[[*found.values()]].min()
+      parts[r] = pd.DataFrame(
+        {
+          " ".join((*what, f"below {size:g}")): (least[c] < -size)
+          .groupby([*by])
+          .mean()
+          for what, c in found.items()
+          for size in SIZES[:2]
+        }
+      )
+      parts[r].insert(0, "days", least.groupby([*by]).size())
+  tab = pd.concat(parts, names=["rule"])
+  return tab.reorder_levels([*by, "rule"]).sort_index(level=[*by])
+
+
+def repaired(x):
+  """The surface that the library published before it averaged along rays, under
+  the name `repair`: calls averaged between two dates, with four more slices in
+  each gap that are tested and repaired. It is the rule `library` of the runs x
+  that the paper's tag holds. In later runs `library` repeats rays. So the table
+  compares it with the rules of those same runs, with their forwards, at the
+  level that is a power of time: by fit, design and span, the errors and the
+  change from `repair` to rays."""
+  x = x[x.rule.isin([RULE, BASE, "library"])]
+  rows = {}
+  for (fit, design, far), g in x.groupby(["fit", "design", "beyond"]):
+    errors = daily(g, "power")
+    if "library" in errors:
+      at = fit, design, "beyond 14d" if far else "within 14d"
+      c = versus(errors[RULE], errors["library"].rename("repair"))
+      rows[at] = {
+        "usual": daily(g)[BASE].mean(),
+        BASE: errors[BASE].mean(),
+        **c,
+      }
+  names = pd.MultiIndex.from_tuples(rows, names=["fit", "design", "span"])
   return pd.DataFrame(rows.values(), names)
 
 
@@ -533,7 +604,7 @@ def level_errors(x):
   """Error of the at-the-money volatility of the held-out expiries, in
   percent, under the two levels: mean, mean size and share above the
   market's, over expiries."""
-  one = x[x.rule == RULE].drop_duplicates(["snapshot", "design", "e"])
+  one = x[x.rule == RULE].drop_duplicates(["snapshot", "part", "e"])
   parts = {}
   for name, col in (("linear", "level"), ("power", "power_level")):
     e = 50 * np.log(one[col] / one.own_level)
@@ -591,7 +662,7 @@ def skews(x, s, fit="lscw"):
     if len(t) > 6:
       a = np.log(t.atm)
       curve[key] = np.polyfit(a, a + np.log(-t.slope), 2)
-  one = x[x.rule == RULE].drop_duplicates(["snapshot", "design", "e"])
+  one = x[x.rule == RULE].drop_duplicates(["snapshot", "part", "e"])
   one = one[one.snapshot.isin(curve.keys())]
   at = s.set_index(["snapshot", "T"])[["atm", "slope"]]
   ends = [
@@ -650,6 +721,7 @@ def coverage(x, f):
     snapshots=("snapshot", "nunique"), tied=("tied", "sum"), ok=("ok", "sum")
   )
   out["failed"] = g.size() - out.tied - out.ok
+  x = x.assign(design=x.part)
   scored = x.groupby(["clock", "fit", "design"], observed=True)
   out["days"] = scored.day.nunique()
   one = x[x.rule == RULE].drop_duplicates(
@@ -660,9 +732,10 @@ def coverage(x, f):
   return out
 
 
-def main(results, datasets, dest=None, tex=None):
+def main(results, datasets, dest=None, tex=None, published=None):
   """Write the report on the runs `datasets` into the directory dest, and the
-  rows of the paper's tables (rules_tex.py) into the directory tex."""
+  rows of the paper's tables (rules_tex.py) into the directory tex. published:
+  the results of the runs of the paper's tag, for the table `repaired`."""
   results = Path(results)
   dest = Path(dest) if dest else results / "rules-report"
   dest.mkdir(parents=True, exist_ok=True)
@@ -861,6 +934,11 @@ def main(results, datasets, dest=None, tex=None):
     tab = {fit: distinct(g) for fit, g in pairs["all"].groupby("fit")}
     tab = pd.concat(tab, names=["fit"])
     put("Distinct pairs by fit, all data together", tab, "distinct_fit")
+    tab = pd.concat(
+      {ds: surfaces(g) for ds, g in pairs.items() if ds != "all"},
+      names=["data"],
+    )
+    put("Share of the days with a violation", tab, "surfaces")
     tab = pd.concat({ds: reach(g) for ds, g in pairs.items()}, names=["data"])
     put("Largest V^2 - k V V'", tab, "reach")
   tab = each(lambda ds, x, g, f, s: lines(s))
@@ -907,6 +985,18 @@ def main(results, datasets, dest=None, tex=None):
   if money:
     tab = pd.concat(money, names=["data"])
     put("What the choice of the rule is worth, in points", tab, "money")
+  if published:
+    tab = {}
+    for ds in data:
+      name, _, clock = ds.partition(":")
+      x = load(published, name)[0]
+      tab[ds] = repaired(x[x.clock == (clock or main_clock(x))])
+    put(
+      "The tested and repaired surface of the old library, with the old "
+      "forwards (runs of the tag)",
+      pd.concat(tab, names=["data"]),
+      "repair",
+    )
   (dest / "RULES.md").write_text("\n".join(md))
   print(f"wrote {dest}")
   if tex:

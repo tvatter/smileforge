@@ -50,16 +50,35 @@ def interior_expiries(groups, expiries, folds=5, block=1):
 
 
 SPACINGS = (0.4, 0.8)
+SOON = 2 / 365  # a monthly expiry closer than this is not in a `cycle`
 
 
-def between(T, monthly=None):
+def cycle(T, month, c):
+  """The positions of the four monthly expiries that Cboe lists at a time for a
+  stock of the quarterly cycle c (1 to 3, for January to March), or None if one
+  of them is missing: the next two months, and the next two months of the cycle
+  after them. The first month is that of the first monthly expiry at least SOON
+  away. T: the increasing maturities. month: 12 x year + month (1 to 12) of
+  each standard monthly expiry, and a negative number for the others."""
+  at = {m: i for i, m in enumerate(month) if m >= 0 and T[i] >= SOON}
+  if not at:
+    return None
+  first = min(at)
+  later = (m for m in range(first + 2, first + 8) if m % 3 == c % 3)
+  months = [first, first + 1, *later]
+  return np.array([at[m] for m in months]) if at.keys() >= {*months} else None
+
+
+def between(T, month=None):
   """Designs that score the rules between expiries: {name: (kept, held out)},
   as positions in the increasing maturities T.
 
   - one-out: every third expiry is held out, from the third on, never the
     last;
-  - monthlies: the expiries flagged in `monthly` are kept, and every second
-    one of the others between them is held out;
+  - monthlies: the standard monthly expiries, those with a `month` as in
+    `cycle`, are kept, and every second one of the others between them is held
+    out;
+  - cycle-C, C from 1 to 3: the same with the four expiries of `cycle`;
   - thin-S, S in SPACINGS: from the first expiry on, the next one at least S
     further in log sqrt(T) is kept, and every second one of the others before
     the last kept is held out.
@@ -69,8 +88,11 @@ def between(T, monthly=None):
   T = np.asarray(T, float)
   at = np.arange(len(T))
   kept = {"one-out": np.setdiff1d(at, at[2:-1:3])}
-  if monthly is not None:
-    kept["monthlies"] = at[np.asarray(monthly, bool)]
+  if month is not None:
+    month = np.asarray(month)
+    kept["monthlies"] = at[month >= 0]
+    found = {f"cycle-{c}": cycle(T, month, c) for c in (1, 2, 3)}
+    kept |= {name: keep for name, keep in found.items() if keep is not None}
   for s in SPACINGS:
     keep = [0]
     for i in at[1:]:

@@ -72,7 +72,7 @@ def test_skew_between_two_expiries():
   s = pd.DataFrame(dict(day, T=T, atm=v, slope=-0.3 * v ** (g - 1)))
   x = pd.DataFrame(
     dict(day, design="thin", e=[3, 5], T=T[[3, 5]], T0=T[[2, 4]], T1=T[[4, 6]])
-  ).assign(rule="rays", maturity=MATURITY[1][2])
+  ).assign(rule="rays", maturity=MATURITY[1][2], part="thin")
   out = skews(x, s).iloc[0]
   l = np.log(T[4] / T[2]) / 2
   for r, q in (("rays", 1), ("strike", 2)):
@@ -98,10 +98,11 @@ def write_run(results, name, underlying, days):
   from experiments.benchmark.rules_run import REGIONS
 
   rng, coin = np.random.default_rng([*name.encode()]), underlying == "BTC"
+  index = "monthlies", "cycle-1", "cycle-2", "cycle-3"
   levels = dict(
     day=days,
     clock=["trading", "calendar"],
-    design=[d for d in report.DESIGNS if not (coin and d == "monthlies")],
+    design=["one-out", "thin-0.4", "thin-0.8"] + [*index] * (not coin),
     fit=["lscw", "cvi", "none"],
     e=[6, 12, 18],
   )
@@ -128,6 +129,8 @@ def write_run(results, name, underlying, days):
   x = x.assign(n=n, n_vol=n_vol, level=1, power_level=1, own_level=1, cut=False)
   x = x[(x.fit != "none") | x.rule.isin(["rays", "strike"])]
 
+  # The design `all` hides nothing, so it has no errors.
+  levels = levels | dict(design=[*levels["design"], "all"])
   g = rows()
   g = g[g.fit != "none"].reset_index(drop=True)
   g = g.assign(ok=True, near=rng.random(len(g)), g=1, order=1)
@@ -170,9 +173,14 @@ def run(tmp_path_factory):
 
 
 def mean(x, rule, col, n="n"):
-  """The mean over days of the mean error per quote."""
+  """The mean over days of the mean error per quote, first taken for each of
+  the three designs of the chain `cycle`."""
+  part = "part" if "part" in x else "design"
   days = x[x.rule == rule].groupby("day")
-  return np.mean([day[col].sum() / day[n].sum() for _, day in days])
+  each = [
+    [p[col].sum() / p[n].sum() for _, p in day.groupby(part)] for _, day in days
+  ]
+  return np.mean([np.mean(parts) for parts in each])
 
 
 def test_levels_and_robustness(run):
@@ -213,7 +221,7 @@ def test_levels_and_robustness(run):
   # Against every rule, beyond two weeks and within them.
   for unit in ("", "mid_"):
     tab = report.against(main, unit)
-    assert len(tab) == 4 * 2 * len(report.ORDER)
+    assert len(tab) == 5 * 2 * len(report.ORDER)
     for span, y in (("beyond 14d", far), ("within 14d", main[main.e == 6])):
       y = y[y.design == "thin-0.4"]
       for name, rule, level in (
@@ -385,7 +393,7 @@ def write_local(results, name, days):
 
   rng = np.random.default_rng(5)
   at = pd.MultiIndex.from_product(
-    [days, ["thin-0.4", "thin-0.8"], [5, 8], money.Z, money.RULES_LOCAL],
+    [days, money.SPARSE, [5, 8], money.Z, money.RULES_LOCAL],
     names=["day", "design", "e", "z", "rule"],
   )
   v = at.to_frame(index=False).assign(n=1, full=20.0)
@@ -450,6 +458,53 @@ def test_a_claim_without_data_does_not_pass(run):
   pd.testing.assert_frame_equal(tab[2::2], want[2::2])
 
 
+def test_days_with_a_violation(run):
+  """A surface fails if one of its pairs does, which a loop counts here."""
+  from experiments.benchmark import rules_report as report
+
+  g = run[1]
+  tab = report.surfaces(g)
+  names = {"g": "density everywhere", "inner": "density inner"}
+  names |= {"growth": "growth everywhere", "growth_inner": "growth inner"}
+  for rule in ("d1", "white"):
+    for (clock, fit, design), part in g.groupby(["clock", "fit", "design"]):
+      r = tab.loc[(clock, fit, design, rule)]
+      assert r.days == len(DAYS)
+      for col, name in names.items():
+        for size, text in ((1e-9, "1e-09"), (1e-3, "0.001")):
+          if rule == "d1" and "growth" in col:
+            assert np.isnan(r[f"{name} below {text}"])
+            continue
+          bad = {
+            row.day
+            for row in part.itertuples()
+            if getattr(row, f"{col}_{rule}") < -size
+          }
+          share = len(bad) / len(DAYS)
+          assert r[f"{name} below {text}"] == pytest.approx(share)
+  assert (
+    tab.xs("rays", level="rule")["density everywhere below 1e-09"] == 0
+  ).all()
+
+
+def test_the_repaired_surface_of_the_old_library(run):
+  """The rule `library` of an old run under another name, next to the rules of
+  this run."""
+  from experiments.benchmark import rules_report as report
+
+  x = run[0]
+  x = x[x.clock == "trading"]
+  tab = report.repaired(x)
+  r = tab.loc[("cvi", "cycle", "beyond 14d")]
+  y = x[(x.fit == "cvi") & (x.design == "cycle") & x.beyond]
+  assert r.repair == pytest.approx(mean(y, "library", "power"))
+  assert r.rays == pytest.approx(mean(y, "rays", "power"))
+  assert r.usual == pytest.approx(mean(y, "strike", "err"))
+  assert r.change == pytest.approx(r.rays / r.repair - 1)
+  # Without this rule there is no table.
+  assert report.repaired(x[x.rule != "library"]).empty
+
+
 def write_money(results, name, days):
   """Prices of products, as those of rules_money.money, at random."""
   from experiments.benchmark import rules_money as money
@@ -487,7 +542,7 @@ def reported(tmp_path_factory):
   data = ["ndx", "btc-test:calendar", "btc-test"]
   with pytest.MonkeyPatch.context() as patch:
     patch.setattr(rules_tex, "write", lambda t, tex: tabs.update(t))
-    rules_report.main(out, data, out / "report", out / "tables")
+    rules_report.main(out, data, out / "report", out / "tables", out)
   return out / "report", tabs, ndx, btc, local
 
 
@@ -523,6 +578,11 @@ def test_report_on_runs_with_all_columns(reported):
   got = got.loc[("ndx", "thin-0.8", -1)]
   assert got.usual == pytest.approx(mean(one, "strike", "err"))
   assert got.rays == pytest.approx(mean(one, "rays", "power"))
+  t = tab["local_rules"].set_index(["data", "design"]).loc[("ndx", "cycle")]
+  one = v[v.design.str.startswith("cycle")]
+  one = one.assign(power=one.power.abs(), err=one.err.abs())
+  assert t.rays == pytest.approx(mean(one, "rays", "power"))
+  assert t.usual == pytest.approx(mean(one, "strike", "err"))
   assert set(tab["money"].data) == {"ndx"}
 
 
@@ -564,7 +624,7 @@ def test_rows_have_the_numbers_of_the_report(reported, tmp_path):
   rows = cells(tmp_path, "prices-ndx")
   first = [c for d in report.DESIGNS for c in (tex.CHAINS[d], "", "")]
   assert [r[0] for r in rows] == first
-  for row, at in zip(rows[9:], THREE):
+  for row, at in zip(rows[12:], THREE):
     want = [f"{mean(thin[thin.e == e], *at):.3f}" for e in (6, 12, 18)]
     assert row[2:] == [*want[:2], "--", want[2]]
 
@@ -579,17 +639,27 @@ def test_rows_have_the_numbers_of_the_report(reported, tmp_path):
   thin = thin[thin.beyond]
   row = [f"{mean(thin, r, f'vol_{c}', 'n_vol'):.2f}" for r, c in THREE]
   row += [f"{100 * mean(thin, r, f'in_{c}'):.0f}" for r, c in THREE]
-  assert cells(tmp_path, "points-ndx")[3][2:] == row
+  assert cells(tmp_path, "points-ndx")[-1][2:] == row
   # White's rule beyond two weeks and within them, and distances to the mid.
   near = main[(main.design == "thin-0.8") & ~main.beyond]
-  row, want = cells(tmp_path, "white-ndx")[3], []
+  row, want = cells(tmp_path, "white-ndx")[-1], []
   for part in (thin, near):
     a, b = (mean(part, r, "power") for r in ("white", "rays"))
     want += [f"{a:.3f}", f"{b:.3f}", f"${100 * (b / a - 1):.0f}$ [$"]
   assert row[:2] == ["", "factor $5$"]
   assert len(row) == 8
   assert all(x.startswith(y) for x, y in zip(row[2:], want))
-  row = cells(tmp_path, "mid-ndx")[3]
+  # The other rules that exclude arbitrage, on the chain `cycle`.
+  row = cells(tmp_path, "free-ndx")[2]
+  part = far[far.design == "cycle"]
+  assert part.part.nunique() == 3
+  rays = mean(part, "rays", "power")
+  assert row[:3] == ["", "Cboe cycle", f"{rays:.3f}"]
+  assert len(row) == 7
+  for cell, rule in zip(row[3:], report.FREE):
+    change = 100 * (rays / mean(part, rule, "power") - 1)
+    assert cell.startswith(f"${change:.0f}$ [$")
+  row = cells(tmp_path, "mid-ndx")[-1]
   at = [
     ("strike", "err"),
     *((r, "power") for r in ("strike", "shape", "white")),
@@ -611,6 +681,11 @@ def test_rows_have_the_numbers_of_the_report(reported, tmp_path):
   cases = [r[0] for r in cells(tmp_path, "robust-ndx")]
   assert cases == list(tex.CASES.values())
   assert len(cells(tmp_path, "regions-ndx")) == 3
+  row = next(r for r in cells(tmp_path, "repair") if r[1] == "factor $5$")
+  assert row[2:5] == [
+    f"{mean(thin, *at):.3f}"
+    for at in (("strike", "err"), ("library", "power"), ("rays", "power"))
+  ]
   assert len(cells(tmp_path, "maturity-ndx")) == 14
   assert cells(tmp_path, "local-ndx")[1][-1].endswith(f" of {len(DAYS[14:24])}")
   every, few = (cells(tmp_path, f"money{x}-ndx") for x in ("", "-short"))
@@ -639,6 +714,18 @@ def test_tables_of_the_additions(reported, tmp_path):
   at = pd.MultiIndex.from_tuples(
     at, names=["fit", "window", "design", "against"]
   )
+  # The local volatility: the change from the usual rule, and every rule.
+  one.rename(index={"next": "monthly"}).to_csv(
+    tmp_path / "stocks" / "local.csv"
+  )
+  rules = [r for r in additions.LOCAL if r not in ("usual", "rays")]
+  local = pd.MultiIndex.from_product(
+    [["lscw"], ["before"], ["monthly"], rules],
+    names=["fit", "window", "design", "against"],
+  )
+  pd.DataFrame(dict(base=[1.0, 2.0, 3.0, 4.0]), local).to_csv(
+    tmp_path / "stocks" / "local_rules.csv"
+  )
   for i, name in enumerate(("rules_linear", "rules_power", "rules")):
     x = np.arange(4.0).reshape(2, 2) / 100 + i / 10
     pd.DataFrame(x, at, ["base", "rays"]).to_csv(
@@ -649,11 +736,15 @@ def test_tables_of_the_additions(reported, tmp_path):
     [("calls", "ordinary")], names=["options", "window"]
   )
   pd.DataFrame(closes, at).to_csv(tmp_path / "stocks" / "monthly.csv")
+  tabs["surfaces"].droplevel("data").to_csv(
+    tmp_path / "stocks" / "surfaces.csv",
+    index_label=["fit", "window", "design", "rule"],
+  )
   pairs = tabs["distinct"].rename_axis(["fit", "rule", "what", "where"])
   pairs.to_csv(tmp_path / "stocks" / "distinct.csv")
 
   parts = additions.tables(tmp_path).split("**")
-  assert len(parts) == 1 + 2 * 11
+  assert len(parts) == 1 + 2 * 16
   rows = {}
   for title, text in zip(parts[1::2], parts[2::2], strict=True):
     lines = [x for x in text.splitlines() if x]
@@ -674,6 +765,10 @@ def test_tables_of_the_additions(reported, tmp_path):
       *("0.050", "0.060", "+7% [+8%, +9%]"),
       *("0.100", "0.110", "+12% [+13%, +14%]", "+17% [+18%, +19%]"),
     ]
+  ]
+  assert rows["Error of the local volatility beyond two weeks"][-1] == [
+    *("stocks", "monthly, before results", "0.15"),
+    *("1.00", "2.00", "3.00", "4.00", "0.16", "+17% [+18%, +19%]"),
   ]
   here = ("ndx", "thin-0.4", "beyond 14d")
   tabs = {name: tab.sort_index() for name, tab in tabs.items()}
@@ -696,6 +791,22 @@ def test_tables_of_the_additions(reported, tmp_path):
   assert row[8::2] == [
     additions.percent(out.change[x]) for x in ("usual", "strike")
   ]
+  found = rows["Rays against the other rules that exclude arbitrage"]
+  row = next(r for r in found if r[:2] == ["`ndx`", here[1]])
+  assert row[2] == f"{out.rays['strike']:.3f}"
+  for i, rule in enumerate(("rays-variance", "normal", "quantiles", "greater")):
+    r = out.loc[rule]
+    assert row[3 + 2 * i] == f"{r.base:.3f}"
+    assert row[4 + 2 * i] == additions.change(r)
+  title = "Share of the days on which a surface has a violation"
+  row = next(r for r in rows[title] if "`white`" in r)
+  data, clock, fit, chain = (x.strip("`") for x in row[:4])
+  r = tabs["surfaces"].loc[(data, clock, fit, chain, "white")]
+  assert row[5:7] == ["10", f"{100 * r.iloc[1]:.1f}"]
+  assert row[-1] == f"{100 * r.iloc[-1]:.1f}"
+  row = rows["The tested and repaired surface of the old library"][0]
+  r = tabs["repair"].loc[(row[0].strip("`"), row[1].strip("`"), *row[2:4])]
+  assert row[-3:] == [f"{r.repair:.3f}", f"{r.rays:.3f}", additions.change(r)]
   row = next(r for r in rows["Violations of each rule"] if r[0] == "`d2`")
   r = tabs["distinct_all"].loc[("d2", "density", "everywhere")]
   assert row[1] == "density"
@@ -771,12 +882,16 @@ def test_every_table_that_the_paper_reads(reported, tmp_path):
     want = [
       f"{mean(q[q.design == design], rule, col):.3f}"
       for q in far
-      for design in tex.CHAINS
+      for design in ("one-out", "monthlies", "thin-0.4", "thin-0.8")
       if (q.design == design).any()
     ]
     want += [f"{len(bad)}", f"{bad[f'quoted_{rule}'].sum()}"]
     assert got[labels[name]] == want
   assert got[labels["blend"]][-2:] == ["--", "--"]
+  # The chain `cycle` has a table of its own, with the indexes only.
+  got = {" & ".join(r[:3]): r[3:] for r in cells(tmp_path, "rules-cycle")}
+  error = mean(far[0][far[0].design == "cycle"], "d1", "power")
+  assert got[labels["d1"]] == 6 * [f"{error:.3f}"]
 
 
 def test_rows_of_the_claims():
@@ -1036,12 +1151,17 @@ def test_local_volatility_of_thinned_chains(gaps, monkeypatch):
 
   fam = Natural((-2.0, -1.0, 0.0, 1.0, 2.0))
   tau, w = np.array([1, 1.5, 1.9, 2, 2.1, 2.6, 4]), np.arange(4, 11) / 100
-  flat = [Smile(fam, [a, *np.zeros(fam.size)]) for a in np.sqrt(w)]
+  flat = [
+    Smile(fam, [a, *np.zeros(fam.size)], time=t)
+    for a, t in zip(np.sqrt(w), tau)
+  ]
   ends = np.array([0, 6])
   x = errors(flat, tau, 3, ends, [flat[0], flat[6]])
   # The closest dates that are far enough from 2 are 1.5 and 2.6.
   full = 100 * np.sqrt((w[5] - w[1]) / 1.1)
   np.testing.assert_allclose(x.full, full)
+  # The average of the normal volatilities of two flat smiles is not flat.
+  x = x[x.index.get_level_values("rule") != "normal"]
   linear = 100 * np.sqrt((w[6] - w[0]) / 3)
   np.testing.assert_allclose(x.full + x.err, linear, rtol=1e-6)
   p = np.log(w[6] / w[0]) / np.log(4)
@@ -1050,6 +1170,7 @@ def test_local_volatility_of_thinned_chains(gaps, monkeypatch):
   np.testing.assert_allclose(x.own, 0, atol=1e-5)
   # The own level stays between those of the kept smiles.
   x = errors(flat, tau, 3, ends, [flat[0], flat[4]])
+  x = x[x.index.get_level_values("rule") != "normal"]
   cut = 100 * np.sqrt((w[4] - w[1]) / 1.1)
   np.testing.assert_allclose(x.full + x.own, cut, rtol=1e-6)
   # Without a date that is far enough on either side there is none.
@@ -1134,7 +1255,9 @@ def test_local_volatility_at_hidden_expiries(tmp_path):
   x = pd.read_parquet(out)
   assert (x.groupby(["design", "e", "z", "rule"]).size() == 1).all()
   assert np.isfinite(x[["full", "err", "power", "own"]]).all(axis=None)
-  # The usual rule has the largest errors on this market.
+  # The usual rule and normal volatility have the largest errors on this
+  # market.
+  x = x[x.rule != "normal"]
   size = x[["err", "power", "own"]].abs().groupby([x.design, x.rule]).mean()
   assert (size.power.unstack().idxmax(axis=1) == "strike").all()
   y = pd.DataFrame(score(load(key), key)[0])

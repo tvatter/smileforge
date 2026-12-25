@@ -14,11 +14,13 @@ from pathlib import Path
 import pandas as pd
 
 from .. import DATA
-from .rules_report import BASE, LEVELS, RULE, SIZES
+from .rules_report import BASE, FREE, LEVELS, RULE, SIZES
 
 MINUS, DASH = "\u2212", "\u2013"
 FAR, NEAR = "beyond 14d", "within 14d"
 WINDOWS = {"before": "before results", "ordinary": "ordinary days"}
+# The rules whose local volatility is compared.
+LOCAL = ("usual", BASE, "shape", "white", "normal", RULE)
 PARTS = {
   ("density", "everywhere"): "density",
   ("density", "inner"): "density, inside the quotes",
@@ -100,6 +102,51 @@ def violations(tab):
       yield [*start, PARTS[what, where], *counts, least]
 
 
+def free(tab):
+  """The error of rays beyond two weeks, then that of each rule of FREE and
+  the change from it to rays."""
+  tab = tab.sort_index()
+  for at, start in chains(tab):
+    found = [pair(tab, (*at, FAR, rule)) for rule in FREE]
+    rays = f"{tab.loc[(*at, FAR)][RULE].iloc[0]:.3f}"
+    yield [*start, rays, *(x for error, _, c in found for x in (error, c))]
+
+
+def local(tab, names):
+  """The errors of the local volatility by rule, with the level a power of
+  time, and the change from the usual rule to rays: on the indexes and coins
+  (rules_report.far_errors), then on the single stocks (stocks.others and
+  stocks.levels)."""
+  for (data, chain), r in tab.iterrows():
+    errors = (f"{r[rule]:.2f}" for rule in LOCAL)
+    yield [f"`{data}`", chain, *errors, change(r)]
+  at = "lscw", "monthly"
+  rules, levels = (x.xs(at, level=("fit", "design")) for x in names)
+  for window, name in WINDOWS.items():
+    if ("usual", window) in levels.index:
+      usual = levels.loc[("usual", window)]
+      r = {**rules.loc[window].base, "usual": usual.base, RULE: usual[RULE]}
+      errors = (f"{r[rule]:.2f}" for rule in LOCAL)
+      yield ["stocks", f"monthly, {name}", *errors, change(usual)]
+
+
+def surfaces(tab):
+  """The rows of rules_report.surfaces in which a rule has a violation, in
+  percent of the days."""
+  cols = [c for c in tab if "below" in c]
+  for (*start, rule), r in tab.iterrows():
+    if (r[cols] > 0).any():
+      shares = (DASH if pd.isna(r[c]) else f"{100 * r[c]:.1f}" for c in cols)
+      yield [*(f"`{x}`" for x in start), f"`{rule}`", f"{r.days:.0f}", *shares]
+
+
+def repair(tab):
+  """tab: rules_report.repaired by data set."""
+  for (data, fit, *chain), r in tab.iterrows():
+    errors = (f"{r[c]:.3f}" for c in ("usual", BASE, "repair", RULE))
+    yield [f"`{data}`", f"`{fit}`", *chain, *errors, change(r)]
+
+
 def stocks(tab):
   """tab: stocks.levels, with the smiles fitted to calls by LSCW."""
   own = tab.xs(("own", "lscw"), level=("level", "fit")).index
@@ -134,11 +181,12 @@ def tables(results):
   linear, own = (read(rules, f"against_{x}", *at) for x in ("linear", "own"))
   distances = read(rules, "against_mid", *at)
   what = "rule", "what", "where"
-  levels = read(names, "levels", "level", "fit", "window", "design")
-  middle = read(names, "levels_mid", "level", "fit", "window", "design")
+  where = "fit", "window", "design"
+  levels = read(names, "levels", "level", *where)
+  middle = read(names, "levels_mid", "level", *where)
   each = {"linear": "rules_linear", "power": "rules_power", "own": "rules"}
   every = {
-    level: read(names, name, "fit", "window", "design", "against").sort_index()
+    level: read(names, name, *where, "against").sort_index()
     for level, name in each.items()
   }
   closes = read(names, "monthly", "options", "window").reset_index()
@@ -148,6 +196,12 @@ def tables(results):
   errors = ["usual", f"`{BASE}`", "`shape`", "`white`", f"`{RULE}`"]
   gains = ["from usual", "outside the spread", f"from `{BASE}`"]
   chain = ["Data", "Chain"]
+  shares = [
+    f"{what}{where}, below {size}"
+    for what in ("density", "calendar")
+    for where in ("", " inside the quotes")
+    for size in ("0", f"{MINUS}0.001")
+  ]
   days = ["Closes"] + 3 * three + ["from usual"]
   parts = [
     (
@@ -159,6 +213,24 @@ def tables(results):
     for rule in ("white", "greater")
   ]
   parts += (
+    (
+      "Rays against the other rules that exclude arbitrage, beyond two weeks, "
+      "the level a power of time",
+      [*chain, f"`{RULE}`", *(x for r in FREE for x in (f"`{r}`", "change"))],
+      free(power),
+    ),
+    (
+      "Error of the local volatility beyond two weeks, in points, the level a "
+      "power of time",
+      [*chain, *(f"`{r}`" for r in LOCAL), "from usual"],
+      local(
+        read(rules, "local_rules", "data", "design"),
+        (
+          read(names, "local_rules", *where, "against"),
+          read(names, "local", "level", *where),
+        ),
+      ),
+    ),
     (
       "Violations of each rule",
       ["Rule", *counts],
@@ -175,6 +247,18 @@ def tables(results):
       violations(
         read(rules, "distinct", "data", *what).query("rule == 'white'")
       ),
+    ),
+    (
+      "Share of the days on which a surface has a violation, in percent",
+      ["Data", "Clock", "Fit", "Chain", "Rule", "Days", *shares],
+      surfaces(
+        read(rules, "surfaces", "data", "clock", "fit", "design", "rule")
+      ),
+    ),
+    (
+      "The same on the single stocks, by close",
+      ["Fit", "Window", "Chain", "Rule", "Closes", *shares],
+      surfaces(read(names, "surfaces", *where, "rule")),
     ),
     (
       "Violations on the single stocks",
@@ -205,6 +289,15 @@ def tables(results):
       mid(distances, power),
     ),
   )
+  if (rules / "repair.csv").exists():
+    parts.append(
+      (
+        "The tested and repaired surface of the old library, with the old "
+        "forwards: runs of the tag",
+        ["Data", "Fit", "Chain", "Span", *errors[:2], "`repair`", *three[1:]],
+        repair(read(rules, "repair", "data", "fit", "design", "span")),
+      )
+    )
   return "\n".join(markdown(*part) for part in parts)
 
 

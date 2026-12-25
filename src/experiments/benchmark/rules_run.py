@@ -18,8 +18,8 @@ A held-out expiry keeps its own forward and discount, as if they were quoted:
 the rules interpolate volatility, not forwards. `library` is the surface that
 smileforge publishes, read at the date at which it has the level asked for. It
 averages volatility along rays, so it repeats `rays` up to rounding, with the
-library's own code. In the runs that docs/paper/protocol.md reports, it was
-still a blend of calls with four slices inserted in each gap.
+library's own code. In the runs of the tag that docs/paper/protocol.md names,
+it was still a blend of calls with four slices inserted in each gap.
 
 The fit `none` has no model: straight lines join the mids of each kept expiry
 (rules.Lines), and only `rays` and `strike` are scored, at the quotes that
@@ -229,6 +229,17 @@ def reason(error):
   return f"{type(error).__name__}: {error}"[:200]
 
 
+def monthlies(market):
+  """For splits.between: 12 x year + month (1 to 12) of every expiry of an
+  index that settles at the open, the standard monthly ones, and -1 for the
+  others. None for another underlying."""
+  if market.underlying not in INDEXES:
+    return None
+  opening = market.expiries.expiry_utc.dt.tz_convert("America/New_York").dt
+  month = 12 * opening.year + opening.month
+  return month.where(opening.hour < 12, -1).to_numpy()
+
+
 def score(market, key, rules=None):
   """The rows of errors, gaps, fits and smiles of one snapshot, for some rules
   or all."""
@@ -237,12 +248,10 @@ def score(market, key, rules=None):
   count = t.groupby("e").size()
   e = count.index[count >= MIN_QUOTES].to_numpy()
   T = prep.T[e]
-  index, monthly = market.underlying in INDEXES, None
-  if index:
-    opening = market.expiries.expiry_utc.dt.tz_convert("America/New_York")
-    monthly = (opening.dt.hour < 12).to_numpy()[e]
+  month = monthlies(market)
+  index = month is not None
   designs = {"all": (np.arange(len(e)), np.zeros(0, int))}
-  designs.update(between(T, monthly))
+  designs.update(between(T, month[e] if index else None))
   head = dict(
     snapshot=key,
     day=f"{market.snapshot:%Y%m%d}",

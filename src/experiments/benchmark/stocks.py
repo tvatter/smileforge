@@ -22,10 +22,12 @@ power of it, were added after the round, and so was the design `monthly`, which
 stands for a stock without weekly expiries. The rule EVENT is `strike` after
 the event is taken out (`without_event`). The errors are those of rules_run.py.
 
-`run` writes four tables into a new directory: errors (a row per hidden
+`run` writes five tables into a new directory: errors (a row per hidden
 expiry, region of strikes and rule, with sums over quotes), gaps (a row per
 pair of neighbors and fit, with the checks of rules.py), fits (a row per fit,
-refused ones included) and chains (a row per expiry, with its forward).
+refused ones included), chains (a row per expiry, with its forward) and local
+(a row per hidden expiry of `monthly`, strike and rule, with the local
+volatility as in rules_money.local).
 `report` makes tables and the claims from them, and with --tex the rows of the
 paper's tables (rules_tex.py).
 
@@ -57,6 +59,7 @@ from .models import _train
 from .prep import build_market, prepare, trading_time
 from .report import fmt
 from .rules import RULES, conditions, densities, violations, weight
+from .rules_money import BEYOND, local_expiry
 from .rules_report import BASE, GAIN, RULE
 from .rules_run import level_between, reason, smiles_of, totals
 
@@ -84,7 +87,7 @@ RATES = pd.Series(
     "2025-12-11": 3.64,
   }
 )
-TABLES = ("errors", "gaps", "fits", "chains")
+TABLES = ("errors", "gaps", "fits", "chains", "local")
 
 
 def puts(S, K, T, r, sigma, n=300):
@@ -258,9 +261,32 @@ def score_expiry(prep, e, lo, hi, tau, event):
   return [row | at for row in totals(prep, e, idx, rules, o)]
 
 
+def local(prep, e, tau, kept, hidden, smiles):
+  """The rows of rules_money.local_expiry at the `hidden` ones beyond two weeks
+  of the expiries e, all after the announcement, between the `smiles` fitted to
+  the `kept` ones. The full chain is LSCW on all e. tau: their trading
+  times."""
+  t = _train(prep)
+  q = t[t.e.isin(e)]
+  try:
+    full, *_ = smiles_of("lscw", q, pd.Series(tau, e).loc[q.e].to_numpy())
+  except (ValueError, ArithmeticError) as error:
+    print(f"No local volatility: {reason(error)}", flush=True)
+    return []
+  rows = []
+  for h in hidden:
+    if prep.T[e[h]] > BEYOND:
+      i = int(np.searchsorted(kept, h))
+      ends = kept[i - 1 : i + 1]
+      new = local_expiry(full, tau, h, ends, smiles[i - 1 : i + 1])
+      T = dict(zip(("T0", "T", "T1"), prep.T[e[[ends[0], h, ends[1]]]]))
+      rows += [T | row for row in new]
+  return rows
+
+
 def score(df, a, window):
-  """The rows of errors, gaps, fits and chains of the snapshot df, in a window
-  of the announcement a."""
+  """The rows of the TABLES of the snapshot df, in a window of the
+  announcement a."""
   parts = [score_options(df, a, window, options) for options in FITS]
   return [[*chain(*tables)] for tables in zip(*parts)]
 
@@ -296,7 +322,7 @@ def score_options(df, a, window, options):
   x = x.drop(columns="expiry_utc")
   chains = [dict(head, **row) for row in x.to_dict("records")]
   e = np.flatnonzero(use)
-  errors, gaps, fits = [], [], []
+  errors, gaps, fits, volatilities = [], [], [], []
   found = chosen(x)
   if not last:
     found = {name: x for name, x in found.items() if name == "across"}
@@ -330,7 +356,11 @@ def score_options(df, a, window, options):
     row["ok"] = True
     errors += new
     gaps += pairs
-  return errors, gaps, fits, chains
+    if (design, at["fit"]) == ("monthly", "lscw"):
+      n = int(before[use].sum())
+      new = local(prep, e[n:], tau[e[n:]], kept - n, hidden - n, s)
+      volatilities += [dict(at, **row) for row in new]
+  return errors, gaps, fits, chains, volatilities
 
 
 def _worker(job):
@@ -339,7 +369,7 @@ def _worker(job):
     return score(pd.read_parquet(DATA / key), a, window)
   except ValueError as error:  # no usable chain
     print(f"{key}: {error}", flush=True)
-    return [], [], [], []
+    return [[] for _ in TABLES]
 
 
 def run(out, workers=6, limit=None):
@@ -357,7 +387,7 @@ def run(out, workers=6, limit=None):
   check_manifest([key for key, *_ in found])
   out = Path(out)
   out.mkdir(parents=True)
-  tables = [], [], [], []
+  tables = [[] for _ in TABLES]
   with ProcessPoolExecutor(workers) as pool:
     for i, parts in enumerate(pool.map(_worker, found), 1):
       for table, rows in zip(tables, parts):
@@ -490,7 +520,7 @@ def report(out, tex=None):
   """The tables of a run, as CSV files and in STOCKS.md, next to its own, and
   the rows of the paper's tables in the directory tex."""
   out = Path(out)
-  x, g, f, c = (pd.read_parquet(out / f"{name}.parquet") for name in TABLES)
+  x, g, f, c = (pd.read_parquet(out / f"{name}.parquet") for name in TABLES[:4])
   main, at = x[x.fit == "lscw"], ["window", "design"]
   negative = {
     fit: rules_report.densities(pairs) for fit, pairs in g.groupby("fit")
@@ -525,6 +555,10 @@ def report(out, tex=None):
       "Distinct pairs of expiries with a violation",
       pd.concat(distinct, names=["fit"]),
     ),
+    "surfaces": (
+      "Share of the closes with a violation",
+      rules_report.surfaces(g, ("fit", "window", "design")),
+    ),
     "forwards": (
       "Forwards: early exercise of the puts near the money in half-spreads, "
       "and the discounted forward against the closing price, in percent",
@@ -551,6 +585,15 @@ def report(out, tex=None):
       "rules_mid": (
         "The same, distance to the mid in half-spreads",
         others(main, "mid_power"),
+      ),
+    }
+  if (out / "local.parquet").exists():
+    v = rules_report.sizes(pd.read_parquet(out / "local.parquet"))
+    tables |= {
+      "local": ("Error of the local volatility, in points", levels(v)),
+      "local_rules": (
+        f"The same, {RULE} against every other rule, the level a power of time",
+        others(v, "power"),
       ),
     }
   md = [

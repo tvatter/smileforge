@@ -14,6 +14,7 @@ pytest.importorskip("pyarrow", reason="benchmark group not installed")
 pytest.importorskip("clarabel", reason="benchmark group not installed")
 
 from experiments.benchmark import black, rules_tex, stocks  # noqa: E402
+from experiments.benchmark.rules_money import RULES_LOCAL  # noqa: E402
 from experiments.collect import theta_stock  # noqa: E402
 
 R = 5.33 / 100 * 365 / 360  # the rate of January 2024
@@ -258,7 +259,7 @@ def test_options_out_of_the_money():
 def test_the_rules_on_a_made_up_chain():
   after = ["2024-02-02", "2024-02-09", "2024-02-16", "2024-02-23", "2024-03-15"]
   df = chain("2024-01-24", ["2024-01-26", *after, "2024-03-28"], after[3:4])
-  errors, gaps, fits, chains = map(
+  errors, gaps, fits, chains, volatilities = map(
     pd.DataFrame, stocks.score(df, CASE, "before")
   )
   # The first expiry comes before the announcement, the one with five quotes
@@ -321,6 +322,8 @@ def test_the_rules_on_a_made_up_chain():
   }
   assert not errors.cut.any()
   assert gaps.ok.all()
+  # No weekly expiry lies between the monthly ones.
+  assert volatilities.empty
   assert (gaps[["g", "g_rays"]] > 0).all(axis=None)
   # The fifth close before the announcement, and those before it, are for the
   # design that has the announcement between the two smiles.
@@ -483,6 +486,26 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   for i, r in enumerate(want[:3]):
     assert row[2 + 3 * i : 4 + 3 * i] == [f"{r.base:.3f}", f"{r.rays:.3f}"]
   assert row[-1] == rules_tex.change(want[3])
+  # The complete rules, before results and on ordinary days.
+  rows = cells("stocks-usual")
+  assert [r[1] for r in rows[:4]] == [r[1] for r in cells("stocks-levels")[:4]]
+  r = want[3]
+  assert rows[3][2:] == [
+    "2",
+    f"{r.base:.3f}",
+    f"{r.rays:.3f}",
+    rules_tex.change(r),
+  ]
+  # The local volatility at the hidden expiries of `monthly`.
+  v = pd.read_parquet(out / "local.parquet")
+  assert set(v.design) == {"monthly"}
+  assert set(v.rule) == {*RULES_LOCAL}
+  assert np.isfinite(v[["full", "err", "power", "own"]]).all(axis=None)
+  r = pd.read_csv(out / "local.csv")
+  r = r[(r.level == "power") & (r.window == "before")].iloc[0]
+  y = v[(v.window == "before") & (v.rule == "rays")]
+  each = y.power.abs().groupby(y.announcement).mean()
+  assert r.rays == pytest.approx(each.mean())
   got = {" & ".join(r[:-10]): r[-10:] for r in cells("stocks-rules")}
   labels = {r: x for block in rules_tex.RULES for r, x in block.items()}
   assert set(got) == {labels[r] for r in (*stocks.RULES, stocks.EVENT)}

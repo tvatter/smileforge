@@ -32,6 +32,13 @@ no such table. For each data set:
   usual rule and, at the level that is a power of time, at equal strike, for
   the shape, for White's rule and along rays; change along rays from the usual
   rule and from equal strike;
+- surfaces-DATA: with LSCW on every expiry (the design `all`), the share of days
+  in percent on which a rule has a negative density for some pair of neighbors,
+  everywhere and between the quoted strikes, each below 0 and below -0.001;
+  then the same four for a total variance that falls in time;
+- free-DATA: beyond two weeks, the error along rays, then the change along rays
+  from each of the other rules that exclude arbitrage (rules_report.FREE), at
+  the level that is a power of time;
 - money-DATA, money-short-DATA: products of rules_money.py.
 
 For several data sets, if the report has them all:
@@ -43,6 +50,11 @@ For several data sets, if the report has them all:
 - rules: errors of every rule on COLUMNS, then the pairs of neighboring smiles
   of all data in which it gives a negative density, and those inside quotes. A
   comment ends the row of a rule that could not price some hidden expiries;
+- repair: beyond two weeks, by data and chain, the usual rule, the tested and
+  repaired surface of the old library, rays, and the change from the second to
+  the third. All are from the runs of the paper's tag, with the old forwards;
+- rules-cycle: the errors of every rule on the chain `cycle`, a column per
+  index, if the report has any;
 - violations: for every average, the pairs of neighboring smiles of all data
   with a negative density, the distinct pairs of expiries behind them, and
   those with a g below -0.001 and below -0.01; then the same four where the
@@ -56,7 +68,10 @@ For several data sets, if the report has them all:
 - stocks-rules: errors of every rule with the calls, fitted by LSCW and by CVI;
 - stocks-levels: with the calls and the level linear in time, a power of time
   and the hidden expiry's own: equal strike, rays and the change; then the
-  change along rays from the usual rule. It has rows for MONTHLY too.
+  change along rays from the usual rule. It has rows for MONTHLY too;
+- stocks-usual: the complete rules, with levels that a clock gives, before
+  results next to the ordinary days: closes, the usual rule, rays with the
+  power of time, and the change. It has rows for MONTHLY too.
 """
 
 from pathlib import Path
@@ -64,7 +79,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .rules_report import BASE, LEVELS, MATURITY, RULE, SINCE
+from .rules_report import BASE, FREE, LEVELS, MATURITY, RULE, SINCE
 
 # The data sets, with the coins in the order of `weekends`.
 NAMES = {
@@ -109,6 +124,7 @@ SPANS = {
 CHAINS = {
   "one-out": "full",
   "monthlies": "monthly",
+  "cycle": "Cboe cycle",
   "thin-0.4": "factor $2.2$",
   "thin-0.8": "factor $5$",
 }
@@ -285,6 +301,15 @@ def local(tab, label):
     yield cells(*start, *fixed(r[[*THREE]]), change(r), better(r))
 
 
+def free(tab, label):
+  """tab: rules_report.against."""
+  tab = tab.sort_index()
+  for design, start in chains(tab, label):
+    r = tab.loc[(design, "beyond 14d")]
+    error = fixed([r[RULE].iloc[0]])
+    yield cells(*start, *error, *(change(r.loc[rule]) for rule in FREE))
+
+
 def lines(tab, label):
   t = tab.reindex(["0-14d", "beyond 14d"])
   parts = zip(t[RULE], t[BASE], 100 * t.closer)
@@ -354,6 +379,27 @@ def mid(tab, label):
     yield from (change(c.loc[other]) for other in ("usual", BASE))
 
   return spans(tab, label, row)
+
+
+def surfaces(tab):
+  """tab: rules_report.surfaces for one fit and design."""
+  cols = [c for c in tab if "below" in c]
+
+  def row(rule, label):
+    shares = (100 * tab.loc[rule, c] for c in cols)
+    return cells(label, *("--" if np.isnan(x) else f"{x:.1f}" for x in shares))
+
+  return by_block(tab.index, row)
+
+
+def repair(tab):
+  """tab: rules_report.repaired by data set."""
+  tab = tab.xs(("lscw", "beyond 14d"), level=("fit", "span"))
+  for ds in tab.index.unique("data"):
+    label = NAMES.get(ds.partition(":")[0], ds)
+    for design, start in chains(tab.loc[ds], label):
+      r = tab.loc[(ds, design)]
+      yield cells(*start, *fixed(r[["usual", "repair", RULE]]), change(r))
 
 
 def violations(tab):
@@ -471,6 +517,16 @@ def stock_levels(tab):
     yield cells(label, *row, change(r["usual"]))
 
 
+def stock_usual(tab):
+  """tab: stocks.levels."""
+  found = tab.index.droplevel(["level", "fit"])
+  for at, label in (STOCKS | MONTHLY).items():
+    if at in found:
+      r = tab.loc[("usual", "lscw", *at)]
+      closes = f"{r.snapshots:,.0f}"
+      yield cells(label, closes, *fixed(r[["base", RULE]]), change(r))
+
+
 def stock_rules(tab):
   """tab: stocks.others. The error of a rule is its mean over the closes on
   which both the rule and RULE have a price."""
@@ -540,20 +596,36 @@ def write(tabs, out):
       put(f"white-{ds}", white(part["against"], label))
       if "against_mid" in part:
         put(f"mid-{ds}", mid(part["against_mid"], label))
+    if "surfaces" in part:
+      clock = "trading" if ":" not in ds else "calendar"
+      t = part["surfaces"]
+      clock = clock if clock in t.index.unique("clock") else "calendar"
+      put(f"surfaces-{ds}", surfaces(t.loc[(clock, "lscw", "all")]))
+    if {*FREE} <= {*part["against"].index.unique("against")}:
+      put(f"free-{ds}", free(part["against"], label))
     if "money" in part:
       put(f"money-{ds}", money(part["money"], PRODUCTS))
       put(f"money-short-{ds}", money(part["money"], SHORT))
   for i, (name, sets) in enumerate(ROUNDS.items(), 1):
     if {*sets} <= {*data}:
       put(f"claims-{i}", claims(tabs[name], sets))
+  if "repair" in tabs:
+    put("repair", repair(tabs["repair"]))
   if "distinct_all" in tabs:
     put("violations", violations(tabs["distinct_all"]))
   coins = [ds for ds in NAMES if {ds, f"{ds}:calendar"} <= {*data}]
   put("weekends", weekends(errors, coins))
+  tab = tabs["rules"]
+  if "cycle" in tab and (
+    found := [ds for ds in data if tab.loc[ds]["cycle"].notna().any()]
+  ):
+    put("rules-cycle", rules(tab, [(ds, "cycle") for ds in found], None))
   if {*COLUMNS} <= {*data}:
-    tab = tabs["rules"]
     at = [
-      (ds, d) for ds in COLUMNS for d in CHAINS if tab.loc[ds][d].notna().any()
+      (ds, d)
+      for ds in COLUMNS
+      for d in CHAINS
+      if d != "cycle" and tab.loc[ds][d].notna().any()
     ]
     put("rules", rules(tab, at, tabs.get("densities_all")))
 
@@ -568,3 +640,4 @@ def write_stocks(tab, expiries, out, levels=None):
   save(out, "stocks-rules", stock_rules(tab))
   if levels is not None:
     save(out, "stocks-levels", stock_levels(levels))
+    save(out, "stocks-usual", stock_usual(levels))

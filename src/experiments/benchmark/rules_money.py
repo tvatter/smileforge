@@ -17,7 +17,7 @@ market's own digitals and strips come from its quotes, with half their spread
 (`half`). The other two products have no quotes: `half` is then that of the
 hidden expiry's option closest to the money, in volatility.
 
-`local` is a run of its own, on thinned chains only. There the smiles of all
+`local` is a run of its own, on the sparse chains only. There the smiles of all
 expiries give a local volatility at a hidden date, and it says how far that of
 each rule is from it.
 """
@@ -35,7 +35,7 @@ from . import black
 from .models import _train
 from .prep import premium, prepare
 from .rules import RULES, Smile
-from .rules_run import MIN_QUOTES, clocks, level_between, lscw
+from .rules_run import MIN_QUOTES, clocks, level_between, lscw, monthlies
 from .splits import between
 
 RULES_MONEY = (
@@ -57,7 +57,8 @@ BEYOND = 14 / 365  # hidden expiries that the results count
 # `local`: the rules and the columns of their levels, as in rules_run.score;
 # the strikes and their step in units of V(0); and the least distance of the
 # other two dates, as ratios of times.
-RULES_LOCAL = ("rays", "strike", "shape", "d2")
+RULES_LOCAL = ("rays", "strike", "shape", "white", "d2", "normal")
+SPARSE = ("monthlies", "cycle-1", "cycle-2", "cycle-3", "thin-0.4", "thin-0.8")
 COLUMNS = ("err", "power", "own")
 Z, STEP = np.arange(-2, 3), 0.05
 EARLIER, LATER = 0.87, 1.15
@@ -232,7 +233,9 @@ def fitted(market, key, designs):
   if (np.diff(tau) <= 0).any():
     print(f"{key}: two expiries at one time", flush=True)
     return prep, e, tau, fits
-  parts = between(prep.T[e]) | {"all": (np.arange(len(e)), [])}
+  month = monthlies(market)
+  parts = between(prep.T[e], month if month is None else month[e])
+  parts["all"] = np.arange(len(e)), []
   for design in designs:
     if design not in parts:
       continue
@@ -245,7 +248,8 @@ def fitted(market, key, designs):
     except Rejected as error:
       print(f"{key} {design}: {error}", flush=True)
       continue
-    smiles = [Smile(r.surface.family, p) for p in r.surface.parameters]
+    s = r.surface
+    smiles = [Smile(s.family, p, time=u) for p, u in zip(s.parameters, s.times)]
     fits[design] = kept, held, smiles
   return prep, e, tau, fits
 
@@ -331,7 +335,7 @@ def local(market, key):
   """The rows of one snapshot (`local_expiry`): a hidden expiry beyond two
   weeks, a rule and a strike each, with the local volatility `full` and the
   rule's minus that one, for each level at the money."""
-  prep, e, tau, fits = fitted(market, key, ("all", "thin-0.4", "thin-0.8"))
+  prep, e, tau, fits = fitted(market, key, ("all", *SPARSE))
   if "all" not in fits:
     return []
   full, rows = fits["all"][2], []

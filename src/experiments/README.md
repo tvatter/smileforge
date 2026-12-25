@@ -117,7 +117,8 @@ The round on single stocks has an evaluation of its own, `benchmark/stocks.py`: 
 ```sh
 uv run python -m experiments.benchmark.stocks run --workers 34   # results/stocks
 uv run python -m experiments.benchmark.stocks report --tex docs/paper/tables
-# the tables of the protocol's section "Additions after a review", from both reports
+# the tables of the protocol's section "Additions after a review", from both reports;
+# `--published RESULTS` of rules-report adds the library's old surface from the runs of the tag
 uv run python -m experiments.benchmark.additions
 ```
 
