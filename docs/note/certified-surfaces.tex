@@ -176,14 +176,13 @@ The contributions are:
 
 \paragraph{Related work} In price space, the conditions are linear in the
 prices. \citet{kahale2004arbitrage} interpolates call prices that are already
-free of arbitrage; \citet{fengler2009arbitrage} smooths call prices with a
-natural cubic spline under linear constraints, which order maturities at its
-knots only; \citet{fengler2015semi} and \citet{kundu2016call} constrain the
-B-spline or Bernstein coefficients of calls; \citet{andreasen2011volatility}
-obtain prices from one implicit finite-difference step of a local volatility
-model per expiry; \citet*{monteiro2008recovering} recover a cubic-spline density
-that is nonnegative everywhere; \citet{buehler2026sanos} fit mixtures of
-Black--Scholes calls that are free of arbitrage at every strike and time.
+free of arbitrage. \citet{fengler2009arbitrage}, \citet{fengler2015semi} and
+\citet{kundu2016call} smooth them under linear constraints, with natural
+splines, B-splines and Bernstein polynomials; \citet{andreasen2011volatility}
+take one implicit finite-difference step of a local volatility model per expiry;
+\citet*{monteiro2008recovering} recover a cubic-spline density that is
+nonnegative everywhere; \citet{buehler2026sanos} fit mixtures of Black--Scholes
+calls, free of arbitrage at every strike and time.
 
 In implied variance, the conditions are nonlinear. They are analytic for SSVI
 \citep{gatheral2014arbitrage}, for its extension with a correlation per expiry
