@@ -14,7 +14,7 @@ Before every timed fit, exact.clear_cache empties the caches of proofs
 certificate is proved again. The caches that depend on the knots alone
 stay warm from the warm-up fit: the family's exact coefficients
 (exact._checked, natural's, bspline's), the repair's matrices
-(repair._system) and the basis (natural.basis), about 2 ms on a new set of
+(_repair._system) and the basis (natural.basis), about 2 ms on a new set of
 knots, the same for every arm.
 
 The arms (ARMS): smileforge (LSCW), CVI and CVI+ops. Each fit also

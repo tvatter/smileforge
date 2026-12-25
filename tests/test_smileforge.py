@@ -1,4 +1,3 @@
-import importlib
 from fractions import Fraction as F
 from itertools import pairwise
 
@@ -8,7 +7,6 @@ from scipy.interpolate import CubicSpline
 from scipy.optimize import least_squares
 from scipy.special import ndtr
 
-import smileforge
 from experiments.demo import synthetic
 from experiments.replay import DATA, FIXTURE_GRID, bars, to_iv
 from smileforge import (
@@ -20,11 +18,11 @@ from smileforge import (
   project,
   repair,
 )
+from smileforge._repair import STEPS, _repair
 from smileforge.build import _central
 from smileforge.exact import _density, _segment, _tail
-from smileforge.fit import _term_step, roughness
+from smileforge.lscw import _term_step, roughness
 from smileforge.natural import basis, parameter_names
-from smileforge.repair import STEPS, _repair
 
 
 def replay(panel="b"):
@@ -391,13 +389,6 @@ def test_repair_holds_fixed_slices():
   assert 0 < steps < STEPS
   y[:, 0] = np.exp(y[:, 0])
   assert certify(g, y)
-
-
-@pytest.mark.parametrize("name", ["fit", "repair"])
-def test_function_and_its_module(name):
-  # The package exports the function under the module's name.
-  module = importlib.import_module(f"smileforge.{name}")
-  assert getattr(smileforge, name) is getattr(module, name)
 
 
 # Default grid and prior

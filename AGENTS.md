@@ -13,13 +13,9 @@ note [docs/note/certified-surfaces.tex](docs/note/certified-surfaces.tex).
   spline families are `natural.py` (`Natural`, LSCW's natural splines) and
   `bspline.py` (`Clamped`, CVI's cubic B-splines); `family.py` has their
   interface, `Family`, and `family_of`, which reads a bare knot grid as
-  `Natural`. `exact.py`, `surface.py`, `repair.py` and `build.py` (the
-  operations in sequence) take a family; only `fit.py` is specific to LSCW
+  `Natural`. `exact.py`, `surface.py`, `_repair.py` and `build.py` (the
+  operations in sequence) take a family; only `lscw.py` is specific to LSCW
   and only `cvi.py` to CVI.
-- `fit` and `repair` are functions that hide the modules of the same name:
-  write `from smileforge.repair import ...`, and
-  `importlib.import_module("smileforge.repair")` for the module itself (to
-  patch it in a test), never `import smileforge.repair as ...`.
 - `src/experiments/`: research support: snapshot collectors (`collect/`), the
   comparison harness (`benchmark/`), the demo and the replay benchmark.
 - `tests/`: pytest suite. `test_bench.py` needs the `bench` dependency group

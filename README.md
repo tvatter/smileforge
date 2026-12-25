@@ -173,14 +173,15 @@ The criterion follows Gatheral and Jacquier, [Arbitrage-free SVI volatility surf
 
 ## Code map
 
+- `src/smileforge/__init__.py`: the public names, and `fit`, which calls a model by name.
 - `src/smileforge/family.py`: the interface of the spline families, and `family_of`, which reads a knot grid as `Natural`.
 - `src/smileforge/natural.py`: `Natural`, the natural cubic spline family of LSCW, with exact coefficients by a linear system over the rationals.
 - `src/smileforge/bspline.py`: `Clamped`, the clamped cubic B-spline family, with exact coefficients by the Cox–de Boor recursion.
 - `src/smileforge/surface.py`: smile evaluation, normalized calls and the averages along rays between expiries.
-- `src/smileforge/fit.py`: `fit_lscw`, a robust Gauss–Newton fit with priors and banded term smoothing (on by default); `project`; and `fit`, which calls a model by name.
+- `src/smileforge/lscw.py`: `fit_lscw`, a robust Gauss–Newton fit with priors and banded term smoothing (on by default), and `project`.
 - `src/smileforge/cvi.py`: `fit_cvi`, the quadratic program of convex volatility interpolation in Clarabel's form.
 - `src/smileforge/build.py`: `build_surface`, the operations in sequence for any family, and the `Result` of a fit.
-- `src/smileforge/repair.py`: numerical proposals. It linearizes the active constraints and solves for corrections with a dual NNLS step.
+- `src/smileforge/_repair.py`: numerical proposals. It linearizes the active constraints and solves for corrections with a dual NNLS step.
 - `src/smileforge/exact.py`: the independent all-strike certificate, in Python integers and fractions, with proofs cached per slice and per adjacent pair.
 
 Everything else supports the research and is never imported by `smileforge`:

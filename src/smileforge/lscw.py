@@ -1,16 +1,15 @@
 """LSCW: a robust direct fit in normalized smile parameters, with exact final
-checks; and `fit`, the entry point to either model."""
+checks."""
 
 import time
 
 import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 
+from ._repair import _checked
 from .build import _build, _central, _lap, _result, build_surface
-from .cvi import fit_cvi
 from .family import family_of
 from .natural import Natural, basis, validate_grid
-from .repair import _checked
 from .surface import Surface
 
 
@@ -62,9 +61,9 @@ def coverage_grid(quotes, h=0.5):
   each side: the most extreme quoted z = k/a over all expiries, rounded up
   to the next of RUNGS. The outer knot is capped at the last rung, 32:
   quotes beyond z = +-32 lie on the affine wing past it. a is each
-  expiry's ATM total standard deviation, estimated as fit's start does,
+  expiry's ATM total standard deviation, estimated as fit_lscw's start does,
   so that an expiry quoted on one side of the forward takes its level from
-  the others. Rows are [T, k, IV, ...], as for fit: finite, with T and IV
+  the others. Rows are [T, k, IV, ...], as for fit_lscw: finite, with T and IV
   positive.
   """
   rows = np.asarray(quotes, float)
@@ -306,15 +305,3 @@ def fit_lscw(
   # It couples the expiries (term smoothing), as a banded factor.
   built = _build(times, fitted, x, Natural(grid), h, False, trace)
   return _result(built, iteration, idx, t, k, iv, e)
-
-
-MODELS = {"lscw": fit_lscw, "cvi": fit_cvi}
-
-
-def fit(quotes, model="lscw", **options):
-  """Fit quotes with a model, "lscw" or "cvi", and return the Result of its
-  function, fit_lscw or fit_cvi, which documents the options. Both take rows
-  [T, k, IV, IV error], and "cvi" also [T, k, mid IV, bid IV, ask IV]."""
-  if model not in MODELS:
-    raise ValueError(f"Expected a model among {sorted(MODELS)}, not {model!r}")
-  return MODELS[model](quotes, **options)

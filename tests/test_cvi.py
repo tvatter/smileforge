@@ -20,6 +20,7 @@ from smileforge import (
   fit_lscw,
   repair,
 )
+from smileforge._repair import center_metric
 from smileforge.cvi import (
   CENTER,
   LEE,
@@ -29,7 +30,6 @@ from smileforge.cvi import (
   _knots,
   _Program,
 )
-from smileforge.repair import center_metric
 
 pytest.importorskip("clarabel", reason="extra cvi not installed")
 

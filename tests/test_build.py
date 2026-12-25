@@ -15,7 +15,7 @@ from smileforge import (
   fit_lscw,
   repair,
 )
-from smileforge.repair import center_metric
+from smileforge._repair import center_metric
 
 
 def penalized(knots, penalty):

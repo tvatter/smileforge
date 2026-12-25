@@ -11,9 +11,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from ._repair import _checked, _logged, _measured, _proposal
 from .exact import Rejected
 from .family import family_of
-from .repair import _checked, _logged, _measured, _proposal
 from .surface import Surface
 
 

@@ -49,10 +49,10 @@ from typing import Any
 import numpy as np
 import scipy.sparse as sp
 
+from ._repair import center_metric
 from .bspline import Clamped
 from .build import _central, _lap, _result, build_surface
 from .exact import Rejected
-from .repair import center_metric
 
 LEE = 2 * 0.999
 # The default knots are multiples of 1 / GRID: the certificate's integers

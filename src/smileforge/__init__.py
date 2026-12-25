@@ -1,10 +1,6 @@
-"""Certified normalized-variance splines for European options.
+"""Certified normalized-variance splines for European options."""
 
-fit and repair are functions that hide the modules of the same name.
-`from smileforge.fit import ...` still reads the module; the module object is
-importlib.import_module("smileforge.fit").
-"""
-
+from ._repair import repair
 from .build import Built, Result, build_surface
 from .cvi import fit_cvi
 from .exact import (
@@ -14,8 +10,7 @@ from .exact import (
   certify,
 )
 from .family import Clamped, Family, Natural, family_of
-from .fit import coverage_grid, fit, fit_lscw, project
-from .repair import repair
+from .lscw import coverage_grid, fit_lscw, project
 from .surface import Surface
 
 __all__ = [
@@ -38,3 +33,14 @@ __all__ = [
   "project",
   "repair",
 ]
+
+MODELS = {"lscw": fit_lscw, "cvi": fit_cvi}
+
+
+def fit(quotes, model="lscw", **options):
+  """Fit quotes with a model, "lscw" or "cvi", and return the Result of its
+  function, fit_lscw or fit_cvi, which documents the options. Both take rows
+  [T, k, IV, IV error], and "cvi" also [T, k, mid IV, bid IV, ask IV]."""
+  if model not in MODELS:
+    raise ValueError(f"Expected a model among {sorted(MODELS)}, not {model!r}")
+  return MODELS[model](quotes, **options)

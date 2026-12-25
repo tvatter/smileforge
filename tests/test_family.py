@@ -19,10 +19,10 @@ from smileforge import (
   fit_lscw,
   project,
 )
+from smileforge._repair import _repair
 from smileforge.exact import clear_cache
 from smileforge.family import family_of
 from smileforge.natural import Basis, basis_coefficients, parameter_names
-from smileforge.repair import _repair
 
 
 def replay(panel):
@@ -442,7 +442,7 @@ def test_repair_reads_the_end_cell_at_the_end_knot():
   # they reproduce Q / 16 inside each cell.
   from math import comb
 
-  from smileforge.repair import _system
+  from smileforge._repair import _system
 
   knots = np.array([-2.0, -1.0, 0.0, 0.1, 0.3])
   assert knots[-2] + 3 * ((knots[-1] - knots[-2]) / 3) > knots[-1]
@@ -502,7 +502,7 @@ class Columns:
 
 
 def test_cuts_list_edge_rows_only_at_curved_ends():
-  from smileforge.repair import _system
+  from smileforge._repair import _system
 
   base = Clamped((-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0))
   # B-splines 0-2 curve at the left end knot, size-3 to size-1 at the
@@ -580,7 +580,7 @@ class Scaled:
 
 
 def test_nothing_is_shared_by_families_that_only_compare_equal():
-  from smileforge.repair import _system, center_metric
+  from smileforge._repair import _system, center_metric
 
   base = Natural((-2, -1, 0, 1, 2))
   one, forty = Scaled(base, 1), Scaled(base, 40)
