@@ -77,7 +77,7 @@ Knots that are multiples of 1/64 make the exact tests much faster. Two options o
 - `fixed_level=True`: $a$ is data, not a parameter, and the repair holds it.
 - `metric`: what a move of each slice costs. Best is the Hessian of the fit in $\log a$ and the rest of the row: the repair then moves least where the quotes say most.
 
-P-splines, for example, fit each expiry on its own, with a penalty on second differences of the weights:
+P-splines, for example, fit each expiry on its own, with a penalty on the second derivative of $f$ at the knots:
 
 ```python
 import numpy as np
@@ -86,7 +86,7 @@ from smileforge import Clamped, build_surface, coverage_grid
 
 quotes = np.array(quotes)  # those of the quick start
 family = Clamped(coverage_grid(quotes))
-penalty = np.diff(np.eye(family.size), 2, axis=0)
+penalty = family.at(np.array(family.knots), second=True)[2]
 times, rows, metric = np.unique(quotes[:, 0]), [], []
 for T in times:
   k, iv, error = quotes[quotes[:, 0] == T, 1:].T
