@@ -20,6 +20,7 @@ from smileforge import (
   fit_lscw,
   insert,
   project,
+  repair,
 )
 from smileforge.build import _central
 from smileforge.exact import _density, _segment, _tail, parameter_names
@@ -117,6 +118,18 @@ def test_modes():
       np.testing.assert_allclose(s.parameters, p, rtol=1e-15, atol=0)
 
 
+def test_project_keeps_parameters_that_certify():
+  # The same shape at two levels a billionth apart certifies, but its
+  # calendar gap is below the margin of the repair, which would move it.
+  row = replay()[0]
+  p = np.array([row, row])
+  p[1, 0] *= 1 + 1e-9
+  assert repair(FIXTURE_GRID, p)[1] > 0
+  s, steps = project([1, 2], p, FIXTURE_GRID)
+  assert steps == 0
+  np.testing.assert_array_equal(s.parameters, p)
+
+
 # Engine
 def test_basis_vs_independent_scipy():
   rng = np.random.default_rng(31)
@@ -191,6 +204,19 @@ def test_time_interpolation():
     )
   with pytest.raises(ValueError, match="last expiry"):
     s.iv(12.0, 0.0)
+
+
+def test_evaluators_take_one_maturity_and_finite_strikes():
+  s = Surface(range(1, 12), replay(), FIXTURE_GRID)
+  for f in (s.iv, s.call, s.otm):
+    for t in ([2.0, 3.0], np.array([2.0, 3.0]), np.array([2.0])):
+      with pytest.raises(ValueError, match="single maturity"):
+        f(t, 0.0)
+    for t in (0, 2.5):
+      with pytest.raises(ValueError, match="finite log-forward strikes"):
+        f(t, [0.0, np.nan])
+  assert s.iv(np.float64(2.5), 0.1) == s.iv(2.5, [0.1])[0]
+  np.testing.assert_array_equal(s.otm(0, [-0.1, 0.1]), 0)
 
 
 def test_immutable_snapshot():

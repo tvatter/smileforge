@@ -60,6 +60,16 @@ def _invert(k, tv, lo, hi):
   return w
 
 
+def _strikes(t, k):
+  """k as an array, once t is checked to be one maturity and k finite."""
+  if np.ndim(t):
+    raise ValueError("Expected a single maturity: call once per maturity")
+  k = np.asarray(k, dtype=float)
+  if not np.isfinite(k).all():
+    raise ValueError("Expected finite log-forward strikes")
+  return k
+
+
 @dataclass(frozen=True, slots=True, init=False)
 class Surface:
   """Only certified parameter tuples can construct an instance.
@@ -183,9 +193,7 @@ class Surface:
 
   def call(self, t, k):
     """C / (discount * forward), with k = log(K/F(T))."""
-    k = np.asarray(k, dtype=float)
-    if not np.isfinite(k).all():
-      raise ValueError("Expected finite log-forward strikes")
+    k = _strikes(t, k)
     intrinsic = -np.expm1(np.minimum(k, 0))
     if t == 0:
       return intrinsic
@@ -196,7 +204,7 @@ class Surface:
     """Out-of-the-money normalized price: P / (discount * forward) for k < 0,
     C / (discount * forward) for k >= 0. Computed in log space, so it keeps
     its relative precision in the wings, where call minus intrinsic cancels."""
-    k = np.asarray(k, dtype=float)
+    k = _strikes(t, k)
     if t == 0:
       return np.zeros_like(k)
     w, _, tv = self._slice(t, k)
@@ -204,7 +212,7 @@ class Surface:
 
   def iv(self, t, k):
     """Black IV, in decimals. Between maturities invert the normalized call."""
-    k = np.asarray(k, dtype=float)
+    k = _strikes(t, k)
     lo, hi, tv = self._slice(t, k)
     if hi is not None:
       lo = _invert(k, tv, np.minimum(lo, hi), np.maximum(lo, hi))

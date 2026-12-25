@@ -6,12 +6,12 @@ import time
 import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 
-from .build import _build, _central, _result
+from .build import _build, _central, _result, build_surface
 from .cvi import fit_cvi
 from .exact import validate_grid
 from .family import Natural, basis, family_of
 from .insert import _count, _lap
-from .repair import _checked, repair
+from .repair import _checked
 from .surface import Surface
 
 
@@ -34,10 +34,12 @@ def _grid(grid):
 
 
 def project(times, parameters, grid, scale=None):
-  """Repair existing parameters, measured in log-level and shape scales.
+  """Certified surface from existing parameters, repaired if need be.
 
-  grid is a knot grid or a Natural family.
-  Returns (verified Surface, number of correction steps). No optimality claim.
+  grid is a knot grid or a Natural family. Parameters that certify are kept
+  as they are; others are repaired, with moves measured in the scales `scale`
+  of the log level and of the shape, and certified again (build_surface).
+  Returns (Surface, number of repair steps). No optimality claim.
   """
   grid = _grid(grid)
   rows = _checked(Natural(grid), parameters)
@@ -47,8 +49,8 @@ def project(times, parameters, grid, scale=None):
   if np.any(sd <= 0) or not np.isfinite(sd).all():
     raise ValueError("Invalid projection scale")
   metric = np.eye(rows.shape[1])[None, :, :] / sd[:, :, None] ** 2
-  out, it = repair(grid, rows, metric)
-  return Surface(times, out, grid), it
+  r = build_surface(times, rows, grid, metric, slices=0)
+  return r.surface, r.repairs
 
 
 RUNGS = (2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0)
