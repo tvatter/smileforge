@@ -370,7 +370,7 @@ def summary(x):
   calls (`blend`); and the distance of each rule to the market, where it has a
   price."""
   x = x[x["T"] > BEYOND]
-  key = ["design", "product", "z", "day", "e"]
+  key = ["design", "product", "z", "day", "snapshot", "e"]
   market = x[x.rule == "market"].set_index(key)
   near = market.half.xs("volatility", level="product").droplevel("z")
   x = x[x.rule != "market"]
