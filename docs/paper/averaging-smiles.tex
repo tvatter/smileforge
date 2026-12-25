@@ -1173,26 +1173,26 @@ decides whether the put or the call is read at a strike.
 options on & period & days & a day & round & these quotes before\\
 \midrule
 \multicolumn{6}{@{}l}{\emph{New data}}\\
-SPX & June 2023--Dec.\ 2024 & \rows{data-spx-2023-24}{} & 1 & nothing\\
-SPX & Jan.--Dec.\ 2026 & \rows{data-spx-2026}{} & 2 & nothing\\
-bitcoin & 2022--2024 & \rows{data-btc-2022-24}{} & 3 & search for negative
+SPX & June 2023--Dec.\ 2024 & \rows{data-spx-2023-24} & 1 & nothing\\
+SPX & Jan.--Dec.\ 2026 & \rows{data-spx-2026} & 2 & nothing\\
+bitcoin & 2022--2024 & \rows{data-btc-2022-24} & 3 & search for negative
   densities\\
-ether & 2022--2024 & \rows{data-eth-2022-24}{} & 3 & search for negative
+ether & 2022--2024 & \rows{data-eth-2022-24} & 3 & search for negative
   densities\\
 Nasdaq-100 & June 2023--Dec.\ 2026
-  & \rows{data-ndx}{} & 4 & nothing\\
+  & \rows{data-ndx} & 4 & nothing\\
 Russell 2000 & June 2023--Dec.\ 2026
-  & \rows{data-rut}{} & 4 & nothing\\
+  & \rows{data-rut} & 4 & nothing\\
 19 stocks & June 2023--Dec.\ 2025
-  & \rows{data-stocks}{} & 5 & nothing\\
+  & \rows{data-stocks} & 5 & nothing\\
 \addlinespace
 \multicolumn{6}{@{}l}{\emph{Data used before}}\\
-SPX & Jan.--June 2025 & \rows{data-spx-dev}{} & & choice of rule, clock and
+SPX & Jan.--June 2025 & \rows{data-spx-dev} & & choice of rule, clock and
   level\\
-SPX & July--Dec.\ 2025 & \rows{data-spx-test}{} & & fits and rays scored on the full chain\\
-bitcoin & July--Dec.\ 2025 & \rows{data-btc-test}{} & 2 & fits and rays
+SPX & July--Dec.\ 2025 & \rows{data-spx-test} & & fits and rays scored on the full chain\\
+bitcoin & July--Dec.\ 2025 & \rows{data-btc-test} & 2 & fits and rays
   scored\\
-ether & July--Dec.\ 2025 & \rows{data-eth-test}{} & 1 & fits scored\\
+ether & July--Dec.\ 2025 & \rows{data-eth-test} & 1 & fits scored\\
 \bottomrule
 \end{tabular}
 \caption{The quotes, and the round of tests in which they served. A day counts once for
@@ -1309,13 +1309,13 @@ error in the shape.
 \levelshead
 \midrule
 \multicolumn{10}{@{}l}{\emph{New data}}\\
-\rows{levels-spx-2026}{}
-\rows{levels-btc-2022-24}{}
-\rows{levels-eth-2022-24}{}
+\rows{levels-spx-2026}
+\rows{levels-btc-2022-24}
+\rows{levels-eth-2022-24}
 \midrule
 \multicolumn{10}{@{}l}{\emph{Data of the first round, on which we then chose the
   power of time}}\\
-\rows{levels-spx-2023-24}{}
+\rows{levels-spx-2023-24}
 \bottomrule
 \end{tabular}
 \caption{Mean distance to the bid--ask spread, in half-spreads, at hidden
@@ -1426,7 +1426,7 @@ the smiles of the two rules.}
 \toprule
  & 2--14 days & 14--60 days & 60--180 days & over 180 days\\
 \midrule
-\rows{maturity-spx-2026}{}
+\rows{maturity-spx-2026}
 \bottomrule
 \end{tabular}
 \caption{SPX, January to December 2026, by maturity of the hidden expiry: the
@@ -1464,7 +1464,7 @@ chains of SPX.
 average of & at equal & safe & full & monthly & $2.2$ & $5$ & full & $2.2$ & $5$
  & all & quoted\\
 \midrule
-\rows{rules}{}
+\rows{rules}
 \bottomrule
 \end{tabular}
 \caption{Errors of all rules, as in \cref{tab:levels}; $2.2$ and $5$ are the sparse
@@ -1472,10 +1472,10 @@ chains with these factors. The rules marked as safe are those that we can prove 
 safe for smiles with straight wings: $V$ and $V^2$ at equal $k/V$ under the condition of
 \cref{thm:black} or \cref{thm:variance}, the others without a condition. For $\log V$
 our condition excludes such wings unless they are flat (\cref{cor:log}). The last two
-columns count the pairs of neighboring smiles between which a rule has a negative
-density at some weight, and those in which this happens inside the quotes of both
-smiles. They cover all chains of the indexes and the coins, with both fits and, for the
-coins, both clocks; a dash means that we did not count. The last three rows are not
+columns count the pairs of neighboring smiles with a negative density at some weight,
+anywhere and inside the quotes of both smiles (a dash: not counted). They cover all
+chains of the indexes and the coins, both fits and, for the coins, both clocks, so the
+same two expiries can count more than once. The last three rows are not
 averages but models of the price. The Bass model gave no price at 20 hidden expiries,
 which its errors leave out.}
 \label{tab:rules}
@@ -1548,8 +1548,8 @@ chains of the Russell~2000.
 \toprule
 \levelshead
 \midrule
-\rows{levels-ndx}{}
-\rows{levels-rut}{}
+\rows{levels-ndx}
+\rows{levels-rut}
 \bottomrule
 \end{tabular}
 \caption{The two other indexes, June 2023 to December 2026. The columns are those of
@@ -1599,7 +1599,7 @@ We computed this after we had seen the errors by name.
 days & expiries & closes & strike & rays & change (\%) & strike & rays
  & change (\%)\\
 \midrule
-\rows{stocks}{}
+\rows{stocks}
 \bottomrule
 \end{tabular}
 \caption{Single stocks, June 2023 to December 2025, with the number of closes, that is,
@@ -1673,7 +1673,7 @@ products are four to seven times smaller. In 2023 and 2024 the numbers are simil
  & half & usual & half & usual & $V^2$ at & call\\
  & spread & rule & spread & rule & equal strike & prices\\
 \midrule
-\rows{money-short-spx-2026}{}
+\rows{money-short-spx-2026}
 \bottomrule
 \end{tabular}
 \caption{SPX, 2026: mean size of the difference between averages of $V$ along rays

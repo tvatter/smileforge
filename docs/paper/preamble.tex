@@ -30,21 +30,12 @@
 \newcommand{\E}{\mathbb{E}}
 \newcommand{\Prob}{\mathbb{P}}
 
-% What waits for a run that is not finished. None is left in the final text.
-\newcommand{\pending}[1]{\textcolor{red}{\textbf{#1}}}
-
-% \rows{NAME}{ELSE} puts tables/NAME.tex into a table, or ELSE if there is no
-% such file yet. The program that computes the errors writes these files, so
-% that no number of a table is typed. It is expandable, because a row can start
-% with \multicolumn or \addlinespace.
+% \rows{NAME} puts the rows of tables/NAME.tex into a table. The program that
+% computes the errors writes these files, so that no number of a table is typed.
+% It uses the primitive \@@input, because a row can start with \multicolumn or
+% \addlinespace. A missing file stops the typesetting.
 \makeatletter
-\newcommand{\rows}[2]{%
-  \expandafter\ifx\expandafter\relax\pdffilesize{tables/#1.tex}\relax
-    \expandafter\@secondoftwo
-  \else
-    \expandafter\@firstoftwo
-  \fi
-  {\@@input tables/#1.tex }{#2}}
+\newcommand{\rows}[1]{\@@input tables/#1.tex }
 \makeatother
 
 % The head of the tables with three volatilities at the money.
