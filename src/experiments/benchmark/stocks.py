@@ -1,0 +1,441 @@
+"""The rules between expiries (rules.py) on single stocks, around their
+quarterly results: the fifth round of docs/paper/protocol.md.
+
+The snapshots are those of collect/theta_stock.py, taken before an
+announcement (window `before`) and at least 15 days after it (`ordinary`).
+
+The options are American. A stock without a dividend has calls that are worth
+European ones, so only the calls are used, at all strikes. Their forward comes
+from put-call parity near the money, after the value of early exercise is taken
+off the puts (`forward`), and their discount from the overnight rate.
+
+`designs` says which expiries are hidden from a fit. The others are fitted in
+trading time, and every rule prices the quotes of a hidden expiry from its two
+neighbors with the hidden expiry's own at-the-money variance, cut to the range
+of theirs, since no clock knows the size of an event. The rule EVENT is `strike`
+after the event is taken out (`without_event`). The error of a quote is as in
+rules_run.py: its distance outside the spread in half-spreads, the half-spread
+at least half a tick.
+
+`run` writes four tables into a new directory: errors (a row per hidden
+expiry, region of strikes and rule, with sums over quotes), gaps (a row per
+pair of neighbors and fit: rules.conditions, rules.violations), fits (a row per
+fit, refused ones included) and chains (a row per expiry, with its forward).
+`report` makes tables and the claims from them.
+
+    python -m experiments.benchmark.stocks run [--out DIR] [--workers N]
+    python -m experiments.benchmark.stocks report [--out DIR]
+"""
+
+import argparse
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
+from itertools import pairwise, product
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from smileforge import fit_cvi, fit_lscw
+
+from .. import DATA
+from ..collect.theta_stock import NY, announcements, eve, target, windows
+from . import black
+from .models import _train
+from .prep import build_market, premium, prepare, trading_time
+from .report import fmt
+from .rules import RULES, Smile, conditions, violations, weight
+from .rules_report import BASE, GAIN, RULE, bootstrap, checks
+from .rules_run import REGIONS
+
+FITS = {
+  "lscw": (fit_lscw, ["mid_iv", "err"]),
+  "cvi": (fit_cvi, ["mid_iv", "iv_bid", "iv_ask"]),
+}
+EVENT = "strike-event"
+MIN_DAYS, MAX_DAYS = 2, 70.1  # 70 days, and an hour if the clocks change
+MIN_QUOTES = 6
+# Put-call parity uses the narrowest band of |log(K / spot)| with this many
+# strikes at which both sides are quoted.
+BANDS, PAIRS = (0.03, 0.06, 0.12), 4
+# The effective federal funds rate in percent, from the days on which it
+# changed (FRED, series DFF). It stays within 0.03 of these values.
+RATES = pd.Series(
+  {
+    "2023-05-04": 5.08,
+    "2023-07-27": 5.33,
+    "2024-09-19": 4.83,
+    "2024-11-08": 4.58,
+    "2024-12-19": 4.33,
+    "2025-09-18": 4.10,
+    "2025-10-30": 3.88,
+    "2025-12-11": 3.64,
+  }
+)
+TABLES = ("errors", "gaps", "fits", "chains")
+
+
+def puts(S, K, T, r, sigma, n=300):
+  """European puts with the strikes K and volatilities sigma, and what early
+  exercise adds to them, on one binomial tree of n steps (Cox, Ross and
+  Rubinstein)."""
+  K, sigma = (np.asarray(x, float)[:, None] for x in (K, sigma))
+  up, D = np.exp(sigma * np.sqrt(T / n)), np.exp(-r * T / n)
+  q = (1 / D - 1 / up) / (up - 1 / up)
+  X = S * up ** np.arange(-n, n + 1, 2)
+  european = american = np.maximum(K - X, 0)
+  for _ in range(n):
+    X = X[:, :-1] * up
+    european, american = (
+      D * (q * p[:, 1:] + (1 - q) * p[:, :-1]) for p in (european, american)
+    )
+    american = np.maximum(american, K - X)
+  return european[:, 0], (american - european)[:, 0]
+
+
+def forward(g, spot, T, r):
+  """The forward F of an expiry from the parity C - P = D (F - K), with the
+  value of early exercise taken off the puts, and the median of that value in
+  half-spreads of the puts. Both are nan with fewer than PAIRS strikes.
+
+  F is a median over the strikes, weighted by 1 / half-spread^2. The tree
+  takes the implied volatility of the option out of the money."""
+  g = g[(g.cbid > 0) & (g.cask > g.cbid) & (g.pbid > 0) & (g.pask > g.pbid)]
+  off = np.abs(np.log(g.strike / spot))
+  near = [g[off <= band] for band in BANDS if (off <= band).sum() >= PAIRS]
+  if not near:
+    return np.nan, np.nan
+  K, cbid, cask, pbid, pask = (
+    near[0][c].to_numpy() for c in ("strike", "cbid", "cask", "pbid", "pask")
+  )
+  c, p, D = (cbid + cask) / 2, (pbid + pask) / 2, np.exp(-r * T)
+
+  def median(y):
+    o = np.argsort(y)
+    w = np.cumsum(1 / ((cask - cbid) ** 2 + (pask - pbid) ** 2)[o])
+    return y[o][np.searchsorted(w, w[-1] / 2)]
+
+  F = median(K + (c - p) / D)
+  k = np.log(K / F)
+  w = black.implied_w(k, np.where(k < 0, p, c) / (D * F))
+  early = puts(D * F, K, T, r, np.sqrt(w / T))[1]
+  F = median(K + (c - p + early) / D)
+  return F, np.median(early / ((pask - pbid) / 2))
+
+
+def prepared(df):
+  """The calls of a snapshot, prepared with prices in units of the discounted
+  forward, and a row per expiry with its forward."""
+  day = df.snapshot_utc.iloc[0].tz_convert(NY).date()
+  r = RATES.loc[: str(day)].iloc[-1] / 100 * 365 / 360  # continuous
+  # Without a spot, prep takes the call at every strike.
+  mk = build_market(df.assign(spot=np.nan), MIN_DAYS, MAX_DAYS / 365)
+  spot, g, x = df.spot.iloc[0], mk.groups, mk.expiries
+  found = [forward(g[g.e == e], spot, T, r) for e, T in x["T"].items()]
+  F, early = np.array(found).reshape(-1, 2).T
+  unit = F * np.exp(-r * x["T"].to_numpy())
+  x = x.assign(spot=spot, future=F, carry=np.log(unit / spot), early=early)
+  scale = unit[g.e]
+  g = g.assign(**{c: g[c] / scale for c in ("bid", "ask", "tick")})
+  g = g[np.isfinite(scale)]
+  if g.empty:
+    raise ValueError("No expiry with a forward")
+  mk = replace(mk, forward_units=True, expiries=x, groups=g)
+  return prepare(mk, np.ones(len(g), bool)), x
+
+
+def designs(n, first=0):
+  """The designs on n expiries of which the first `first` come before the
+  announcement: {name: (kept, hidden)}, as positions.
+
+  - next: of the expiries after it, the second one is hidden;
+  - ends: of those, only the first and the last one are kept;
+  - across: the last one before it and the last one of all are kept, and those
+    after it are hidden."""
+  after, out = np.arange(first, n), {}
+  if len(after) > 2:
+    out["next"] = np.delete(after, 1), after[1:2]
+    out["ends"] = after[[0, -1]], after[1:-1]
+  if first and len(after) > 1:
+    out["across"] = np.array([first - 1, n - 1]), after[:-1]
+  return out
+
+
+def without_event(lo, hi, growth, level, k):
+  """Fixed strike between a smile lo before an event and a smile hi after it,
+  at a date after it with the at-the-money variance `level`.
+
+  Without the event, the at-the-money variance would grow linearly in trading
+  time, by the factor `growth` from lo to hi. What hi has beyond that is the
+  event's. It is taken out of hi, and added back to the average. It is at least
+  0 and at most what the level has beyond lo. Between two dates after the
+  event, this rule would be `strike`."""
+  w0, w1 = lo.atm**2, hi.atm**2
+  jump = np.clip(w1 - growth * w0, 0, level - w0)
+  s = weight(w0, w1 - jump, level - jump, 0.0)
+  w = (1 - s) * lo(k)[0] ** 2 + s * (hi(k)[0] ** 2 - jump)
+  return black.otm(k, w + jump)
+
+
+def score_expiry(prep, e, lo, hi, tau, event):
+  """Error sums of every rule and region at the hidden expiry e, between the
+  smiles lo and hi. tau has the trading times of lo, e and hi, and `event` says
+  whether the announcement lies between lo and e."""
+  t = prep.t
+  idx = np.flatnonzero((t.e == e) & np.isfinite(t.mid_iv))
+  k, bid, ask, tick = t.iloc[idx][["k", "bid", "ask", "tick"]].to_numpy().T
+  w0, w1 = lo.atm**2, hi.atm**2
+  own = prep.sigma_star[e] ** 2 * prep.T[e]
+  level = min(max(own, w0), w1)
+  u = (tau[1] - tau[0]) / (tau[2] - tau[0])
+  prices = {}
+  for name, rule in RULES.items():
+    try:
+      prices[name] = rule(lo, hi, u, level, k)
+    except ArithmeticError:  # it does not converge
+      prices[name] = np.full(k.shape, np.nan)
+  if event:
+    prices[EVENT] = without_event(lo, hi, tau[2] / tau[0], level, k)
+  region = np.digitize(np.abs(k) / np.sqrt(own), [1, 2.5], right=True)
+  n = np.bincount(region, minlength=len(REGIONS))
+  rows = []
+  for name, o in prices.items():
+    p = premium(prep, idx, o)
+    d = np.maximum.reduce([bid - p, np.zeros(len(p)), p - ask])
+    d = np.bincount(region, 2 * d / np.maximum(ask - bid, tick), len(REGIONS))
+    rows += [
+      dict(region=REGIONS[j], rule=name, n=int(n[j]), own=d[j])
+      | dict(own_level=own, cut=not w0 <= own <= w1)
+      for j in np.flatnonzero(n)
+    ]
+  return rows
+
+
+def score(df, a, window):
+  """The rows of errors, gaps, fits and chains of the snapshot df, in a window
+  of the announcement a."""
+  prep, x = prepared(df)
+  t, tau = _train(prep), trading_time(prep.market)
+  day = x.expiry_utc.dt.tz_convert(NY).dt.date.to_numpy("datetime64[D]")
+  quotes = t.groupby("e").size().reindex(x.index, fill_value=0)
+  # An expiry on the day of the next announcement may come after it.
+  use = (quotes >= MIN_QUOTES) & (day < np.datetime64(a["next"]))
+  before = (day <= eve(a["day"], a["session"])) & (window == "before")
+  head = dict(
+    symbol=a["symbol"],
+    announcement=f"{a['symbol']} {a['day']}",
+    window=window,
+    day=f"{df.snapshot_utc.iloc[0]:%Y%m%d}",
+    clock="trading",
+  )
+  x = x.assign(expiry=day.astype(str), quotes=quotes, use=use, before=before)
+  x = x.drop(columns="expiry_utc")
+  chains = [dict(head, **row) for row in x.to_dict("records")]
+  e = np.flatnonzero(use)
+  errors, gaps, fits = [], [], []
+  for (design, (kept, hidden)), (fit, (solve, cols)) in product(
+    designs(len(e), int(before[e].sum())).items(), FITS.items()
+  ):
+    at = dict(head, design=design, fit=fit)
+    q = t[t.e.isin(e[kept])]
+    times = tau[q.e]
+    scale = np.sqrt(q["T"].to_numpy() / times)[:, None]
+    try:  # a refused fit is a ValueError
+      r = solve(np.c_[times, q.k, q[cols].to_numpy() * scale])
+    except (ValueError, ArithmeticError) as error:
+      error = f"{type(error).__name__}: {error}"[:200]
+      fits.append(dict(at, ok=False, error=error))
+      continue
+    fits.append(dict(at, ok=True, error=""))
+    s = [Smile(r.fitted.family, p) for p in r.fitted.parameters]
+    for j in hidden:
+      i = int(np.searchsorted(kept, j))
+      l, h = kept[i - 1 : i + 1]
+      T = dict(zip(("T0", "T", "T1"), prep.T[e[[l, j, h]]]))
+      errors += [
+        dict(at, **T, **row)
+        for row in score_expiry(
+          prep, e[j], s[i - 1], s[i], tau[e[[l, j, h]]], design == "across"
+        )
+      ]
+    for (lo, l), (hi, h) in pairwise(zip(s, kept)):
+      seen = conditions(lo, hi) | violations(lo, hi)
+      gaps.append(dict(at, T0=prep.T[e[l]], T1=prep.T[e[h]], **seen))
+  return errors, gaps, fits, chains
+
+
+def _worker(job):
+  key, a, window = job
+  try:
+    return score(pd.read_parquet(DATA / key), a, window)
+  except ValueError as error:  # no usable chain
+    raise ValueError(f"{key}: {error}") from error
+
+
+def run(out, workers=6, limit=None):
+  """Score the snapshots of all announcements into the new directory `out`."""
+  from .__main__ import check_manifest
+
+  jobs = [
+    (str(target(DATA, a["symbol"], day).relative_to(DATA)), a, window)
+    for a in announcements().to_dict("records")
+    for window, days in windows(a["day"], a["session"]).items()
+    for day in days
+  ]
+  found = [job for job in jobs if (DATA / job[0]).exists()][:limit]
+  print(f"{len(found)} of {len(jobs)} snapshots -> {out}", flush=True)
+  check_manifest([key for key, *_ in found])
+  out = Path(out)
+  out.mkdir(parents=True)
+  tables = [], [], [], []
+  with ProcessPoolExecutor(workers) as pool:
+    for i, parts in enumerate(pool.map(_worker, found), 1):
+      for table, rows in zip(tables, parts):
+        table += rows
+      if i % 50 == 0:
+        print(f"{i}/{len(found)}", flush=True)
+  for name, table in zip(TABLES, tables):
+    pd.DataFrame(table).to_parquet(out / f"{name}.parquet", index=False)
+  failed = Counter(f"{x['fit']}: {x['error']}" for x in tables[2] if x["error"])
+  print(f"{failed.total()} of {len(tables[2])} fits failed")
+  for why, n in failed.most_common():
+    print(f"  {n} {why}")
+
+
+def daily(x):
+  """Mean error over the hidden quotes of a snapshot: rows are the snapshots,
+  by announcement, columns the rules."""
+  g = x.groupby(["announcement", "day", "rule"])[["own", "n"]]
+  g = g.sum(skipna=False)
+  return (g.own / g.n).unstack("rule")
+
+
+def compare(x, base=BASE):
+  """RULE against the rule `base` on the rows x: means over snapshots, and
+  intervals that resample whole announcements. `better` counts the
+  announcements on which RULE has the smaller error."""
+  d = daily(x)[[RULE, base]].dropna()
+  a, b = d.to_numpy().T
+  block = d.index.get_level_values("announcement")
+  each = d.groupby(block).mean()
+  return dict(
+    {RULE: a.mean(), "base": b.mean()},
+    **bootstrap(a, b, block),
+    snapshots=len(d),
+    announcements=len(each),
+    better=int((each[RULE] < each[base]).sum()),
+  )
+
+
+def by(x, columns, base=BASE):
+  """`compare` for each level of the columns."""
+  g = x.groupby(columns, sort=False)
+  return pd.DataFrame({key: compare(y, base) for key, y in g}).T.rename_axis(
+    columns
+  )
+
+
+def claims(x):
+  """The four claims, by fit: before announcements and on ordinary days, with
+  `next` and `ends`, RULE is GAIN better than BASE."""
+  c = by(x[x.design != "across"], ["fit", "window", "design"])
+  return c.assign(passed=(c.change <= -GAIN) & (c.hi95 < 0))
+
+
+def coverage(x, fits):
+  """What is behind each design: names, announcements, snapshots, hidden
+  expiries and quotes, the share of these expiries whose own variance is cut,
+  and the fits that failed."""
+  at = ["fit", "window", "design"]
+  one = x[x.rule == RULE]
+  snapshots = one.drop_duplicates([*at, "announcement", "day"]).groupby(at)
+  expiries = one.drop_duplicates([*at, "announcement", "day", "T"]).groupby(at)
+  return pd.DataFrame(
+    dict(
+      names=snapshots.symbol.nunique(),
+      announcements=snapshots.announcement.nunique(),
+      snapshots=snapshots.size(),
+      expiries=expiries.size(),
+      quotes=one.groupby(at).n.sum(),
+      cut=expiries.cut.mean(),
+      failed=(~fits.ok).groupby([fits[c] for c in at]).sum(),
+    )
+  )
+
+
+def report(out):
+  """The tables of a run, as CSV files and in STOCKS.md, next to its own."""
+  out = Path(out)
+  x, g, f, c = (pd.read_parquet(out / f"{name}.parquet") for name in TABLES)
+  main, at = x[x.fit == "lscw"], ["window", "design"]
+  near = c[c.use]
+  tables = {
+    "claims": ("The claims", claims(x)),
+    "accuracy": (
+      "Error of every rule",
+      pd.DataFrame(
+        {key: daily(y).mean() for key, y in x.groupby(["fit", *at])}
+      ).T.rename_axis(["fit", *at]),
+    ),
+    "others": (
+      f"{RULE} against every other rule",
+      pd.concat(
+        {
+          rule: by(main[main.rule.isin((RULE, rule))], at, rule)
+          for rule in [*RULES, EVENT]
+          if rule not in (RULE, EVENT)
+        },
+        names=["rule"],
+      ),
+    ),
+    "event": (
+      f"{RULE} against {EVENT}, across the announcement",
+      by(x[x.design == "across"], ["fit"], EVENT),
+    ),
+    "regions": ("By region of strikes", by(main, [*at, "region"])),
+    "names": ("By name", by(main, [*at, "symbol"])),
+    "coverage": ("Behind each design", coverage(x, f)),
+    "gaps": ("Conditions of the theorem and arbitrage", checks(g)),
+    "forwards": (
+      "Forwards: early exercise of the puts near the money in half-spreads, "
+      "and the discounted forward against the closing price, in percent",
+      near.assign(gap=100 * near.carry.abs())[["early", "gap"]].describe(
+        percentiles=[0.05, 0.5, 0.95]
+      ),
+    ),
+  }
+  md = [
+    "# Rules between expiries on single stocks\n",
+    "Errors: distance outside the spread in half-spreads, mean over the "
+    "hidden quotes of a snapshot, then over snapshots, with the hidden "
+    f"expiry's own at-the-money variance. diff and change: {RULE} against the "
+    "rule in the column base, with 95% intervals over resamples of whole "
+    "announcements.\n",
+  ]
+  for name, (title, table) in tables.items():
+    table.to_csv(out / f"{name}.csv")
+    md += [f"## {title}\n", fmt(table), "\n"]
+  (out / "STOCKS.md").write_text("\n".join(md))
+  print(fmt(tables["claims"][1]))
+  print(f"wrote {out}")
+
+
+def main(argv=None):
+  ap = argparse.ArgumentParser(
+    prog="python -m experiments.benchmark.stocks",
+    description="Rules between expiries on single stocks.",
+  )
+  ap.add_argument("cmd", choices=("run", "report"))
+  ap.add_argument("--out", default=DATA / "results" / "stocks")
+  ap.add_argument("--workers", type=int, default=6)
+  ap.add_argument("--limit", type=int)
+  a = ap.parse_args(argv)
+  if a.cmd == "run":
+    run(a.out, a.workers, a.limit)
+  else:
+    report(a.out)
+
+
+if __name__ == "__main__":
+  main()
