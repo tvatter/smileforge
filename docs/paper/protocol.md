@@ -8,7 +8,7 @@ There are five rounds. The first two were fixed on 24 December 2026, the others 
 4. **The fourth round** starts at "Fourth round". It tests the second round's rule on two other indexes, the Nasdaq-100 and the Russell 2000. One claim fails, that nothing is lost on the full chain, by a small margin on the Russell 2000. The others hold: see "Results of the fourth round".
 5. **The fifth round** starts at "Fifth round". It is about single stocks, before announcements of results and on ordinary days. Every claim passed, but before announcements most of the gain comes from one name: see "Results of the fifth round".
 
-Each time, this file and the code that makes every table were pushed before the new quotes were requested or exported. GitHub's log of pushes gives the times, here in UTC. On 24 December 2026: 20:51:58 and 20:57:33 for the first round, 22:32:16 for the second and 23:30:39 for the third. On 25 December: 11:40:14 for the fourth and 12:51:56 for the fifth. The commits named below stay available under the tags `paper-evidence-*`. Whatever departs from the protocol goes into the section "Deviations", with the reason.
+Each time, this file and the code that makes every table were pushed before the new quotes were requested or exported. GitHub's log of pushes gives the times, here in UTC; all other times of day in this file are local, one hour ahead of UTC, unless they say otherwise. On 24 December 2026: 20:51:58 and 20:57:33 for the first round, 22:32:16 for the second and 23:30:39 for the third. On 25 December: 11:40:14 for the fourth and 12:51:56 for the fifth. The commits named below stay available under the tags `paper-evidence-*`. Whatever departs from the protocol goes into the section "Deviations", with the reason.
 
 ## Question
 
