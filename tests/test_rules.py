@@ -2,6 +2,7 @@
 rules_run.py), and of their clocks and designs. Skipped without the benchmark
 dependencies."""
 
+from itertools import combinations, pairwise, product
 from types import SimpleNamespace
 
 import numpy as np
@@ -681,3 +682,168 @@ def test_rules_are_scored_on_both_clocks_for_spx(monkeypatch):
     np.testing.assert_allclose(level["level"], want, rtol=1e-12)
     want = np.interp(np.log(time[held]), np.log(s.times), np.log(atm))
     np.testing.assert_allclose(np.log(level.power_level), want, atol=1e-12)
+
+
+def test_the_longest_increasing_part_of_a_sequence():
+  from experiments.benchmark.rules import _increasing
+
+  def increases(x):
+    return all(a < b for a, b in pairwise(x))
+
+  rng = np.random.default_rng(0)
+  for n in (1, 4, 8):
+    for _ in range(30):
+      y = rng.integers(0, 9, n)
+      kept = _increasing(y)
+      assert increases(kept)
+      assert increases(y[kept])
+      parts = (x for r in range(n) for x in combinations(y, r + 1))
+      assert len(kept) == max(len(x) for x in parts if increases(x))
+
+
+def test_lines_between_quotes():
+  from experiments.benchmark.rules import Lines
+
+  k = np.linspace(-1.2, 1, 12)
+  v = 0.2 + 0.1 * k * k
+  q = Lines(k[::-1], v[::-1])  # in any order
+  middle = (k[1:] + k[:-1]) / 2
+  got, slope = q(np.r_[-2, middle, 3])
+  want = np.r_[v[0], (v[1:] + v[:-1]) / 2, v[-1]]
+  np.testing.assert_allclose(got, want, rtol=1e-14)
+  want = np.r_[0, np.diff(v) / np.diff(k), 0]
+  np.testing.assert_allclose(slope, want, rtol=1e-12)
+  assert q.atm == pytest.approx(0.2, rel=1e-14)
+  # Between the quotes, by the strike and by the ray.
+  x, y = np.array([-1.3, -1.1, -1.1, 0.5]), np.array([0.5, 0.33, 0.3, 0.2])
+  assert list(q.covers(x, y)) == [False, True, False, True]
+  # One quote so high that its ray lies below the one before it goes.
+  high = np.where(np.arange(12) == 9, 2, v)
+  np.testing.assert_allclose(Lines(k, high).k, np.delete(k, 9))
+  # Many quotes are smoothed by the median of five.
+  k = np.linspace(-1, 1, 25)
+  noisy = 0.3 + 0.01 * (np.arange(25) % 7 == 4)
+  np.testing.assert_allclose(Lines(k, noisy).v, 0.3)
+
+
+def test_errors_are_sums_over_the_quotes_of_a_region():
+  from experiments.benchmark.rules import Lines
+  from experiments.benchmark.rules_run import LEVELS, REGIONS, score_expiry
+
+  mk = build_market(market("smooth", n=4, strikes=200)[0])
+  prep = prepare(mk, np.ones(len(mk.groups), bool))
+  T, t = prep.T, prep.t[(prep.t.e == 2) & prep.t.mid_iv.notna()]
+  # A bid without a volatility: this quote has no error in volatility.
+  prep.t.loc[t.index[4], "iv_bid"] = np.nan
+  t = prep.t.loc[t.index]
+  # Two flat smiles, whose averages are flat under both rules.
+  ivs = 0.3, 0.7
+  lo, hi = (Lines([-9, 9], [s * a**0.5] * 2) for s, a in zip(ivs, T[[1, 3]]))
+  rows = score_expiry(prep, 2, lo, hi, T[[1, 3]], T[2], None)
+  got = pd.DataFrame(rows).set_index(["rule", "region"])
+  w, own = np.square(ivs) * T[[1, 3]], prep.sigma_star[2] ** 2 * T[2]
+  power = np.interp(np.log(T[2]), np.log(T[[1, 3]]), np.log(w))
+  levels = np.interp(T[2], T[[1, 3]], w), np.exp(power), own
+  assert w[0] < own < w[1]
+  region = np.digitize(np.abs(t.k) / np.sqrt(own), [1, 2.5], right=True)
+  region = np.take(REGIONS, region)
+  half = np.maximum(t.ask - t.bid, t.tick) / 2
+  for name, level in zip(LEVELS, levels):
+    p = np.where(t.side == "C", black.call(t.k, level), black.put(t.k, level))
+    iv = np.sqrt(level / T[2])
+    out = np.maximum(np.maximum(t.bid - p, p - t.ask), 0)
+    vol = np.maximum(np.maximum(t.iv_bid - iv, iv - t.iv_ask), 0)
+    want = pd.DataFrame(
+      {
+        "n": 1,
+        "n_vol": t.iv_bid.notna(),
+        name: out / half,
+        f"vol_{name}": 100 * vol.where(t.iv_bid.notna()),
+        f"in_{name}": out == 0,
+      }
+    )
+    want = want.groupby(region).sum()
+    assert want["n_vol"].sum() == len(t) - 1
+    assert 0 < want[f"in_{name}"].sum() < len(t)
+    for rule in ("rays", "strike"):
+      x = got.loc[rule].loc[want.index, want.columns]
+      np.testing.assert_allclose(x, want.astype(float), rtol=1e-8, atol=1e-12)
+
+
+@pytest.fixture
+def few(monkeypatch):
+  """rules_run with LSCW and `none` only, under rays, strike and what else a
+  test adds to the dictionary RULES."""
+  from experiments.benchmark import rules_run
+
+  rules = {name: rules_run.RULES[name] for name in ("rays", "strike")}
+  monkeypatch.setattr(rules_run, "RULES", rules)
+  monkeypatch.delitem(rules_run.FITS, "cvi")
+  return rules_run
+
+
+def test_coins_run_on_both_clocks_with_every_design_and_fit(few):
+  df = market("smooth", n=7, strikes=16)[0].assign(underlying="BTC")
+  e, g, f, s = map(pd.DataFrame, few.score(build_market(df), "BTC_test"))
+  assert f.ok.all()
+  designs = {"one-out", "thin-0.4", "thin-0.8"}
+  runs = {("all", "lscw"), *product(designs, ("lscw", "none"))}
+  for clock in ("trading", "calendar"):
+    x = f[f.clock == clock]
+    assert sorted(zip(x.design, x.fit)) == sorted(runs)
+    assert set(e.design[e.clock == clock]) == designs
+  assert set(s.clock) == {"trading", "calendar"}
+  # Without a model there are two rules, at the quotes that both can read,
+  # and no gaps to check.
+  assert set(g.fit) == {"lscw"}
+  n = e.groupby(["fit", "rule"]).n.sum()
+  assert list(n["none"].index) == ["rays", "strike"]
+  assert 0 < n["none", "rays"] == n["none", "strike"] < n["lscw", "rays"]
+
+
+def test_other_indexes_have_a_trading_clock_and_monthlies(few):
+  # In hours; three of the expiries are at ten in the morning in New York.
+  hours = 24 * np.array([4, 18, 25, 53, 67, 109, 200]) - [0, 7, 0, 7, 0, 7, 0]
+  times = hours / (24 * 365)
+  df = market("skew", when="2025-03-03T21:00Z", times=times, strikes=16)[0]
+  df["strike"] = 5 * np.round(4000 * df.strike)
+  df[["spot", "future"]] *= 20_000
+  for name in ("NDX", "RUT"):
+    mk = build_market(df.assign(underlying=name))
+    assert list(few.clocks(mk)) == ["trading", "calendar"]
+  _, _, f, _ = map(pd.DataFrame, few.score(mk, "RUT_test"))
+  row = f[(f.design == "monthlies") & (f.fit == "lscw")]
+  assert list(row.clock) == ["trading"]
+  assert (row.kept.item(), row.held.item()) == (3, 1)
+  x = f[f.clock == "calendar"]
+  assert list(zip(x.design, x.fit)) == [("one-out", "lscw")]
+
+
+def test_a_run_counts_failed_rules_and_stops_at_a_bug(
+  few, monkeypatch, tmp_path, capsys
+):
+  from concurrent.futures import ThreadPoolExecutor
+
+  def fail(*_):
+    raise ArithmeticError("no date")
+
+  def bug(*_):
+    raise ValueError("a bug")
+
+  def load(_):
+    return build_market(market("smooth", n=4, strikes=16)[0])
+
+  monkeypatch.setattr(few, "ProcessPoolExecutor", ThreadPoolExecutor)
+  few.RULES["bass"] = fail
+  few.run(load, ["a", "b"], tmp_path / "run", 1)
+  e = pd.read_parquet(tmp_path / "run" / "errors.parquet")
+  sums = [p + x for p in ("", "vol_", "in_") for x in ("err", "power", "own")]
+  bad = e.rule == "bass"
+  assert bad.any()
+  assert e.loc[bad, sums].isna().all(axis=None)
+  assert e.loc[~bad, sums].notna().all(axis=None)
+  assert set(e.snapshot) == {"a", "b"}
+  assert f"  {bad.sum()} bass" in capsys.readouterr().out.splitlines()
+  few.RULES["bass"] = bug
+  with pytest.raises(ValueError, match="a bug"):
+    few.run(load, ["a"], tmp_path / "bug", 1)
