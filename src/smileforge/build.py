@@ -47,7 +47,7 @@ def build_surface(
   metric and fixed_level are those of `repair`: what a move of the slices
   costs, best the Hessian of the fit's objective, by default a
   center-weighted norm of the shape; and whether the levels are data, which
-  the repair then holds.
+  the repair then holds. Both are checked even if no repair is needed.
 
   Returns Built(surface, repairs): the surface and the repair steps that
   its slices took. Raises ValueError for a wrong argument, and Rejected if a

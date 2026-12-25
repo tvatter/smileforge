@@ -118,8 +118,8 @@ def test_the_repair_of_a_spline_of_total_variance():
 
 def test_a_repair_does_not_depend_on_the_level():
   # The same slices written with levels 64 times as large: f is 4096 times as
-  # small, on knots 64 times as close. All the conditions are broken: density,
-  # calendar order, and slopes in the wings.
+  # small, on knots 64 times as close. The margins of the density, of the
+  # calendar order and of the slopes in the wings must follow.
   knots = np.array([-4.0, -2, -1, 0, 1, 2, 4])
   small, large = Clamped(knots), Clamped(knots / 64)
   z = np.linspace(-4, 4, 200)
@@ -304,6 +304,8 @@ def test_repair_takes_and_returns_levels():
   with pytest.raises(ValueError, match="not positive definite") as e:
     repair(family, rows, metric=metric)
   assert not isinstance(e.value, Rejected)
+  # A level that is held may cost nothing.
+  repair(family, rows, metric=metric, fixed_level=True)
   metric[0, 0, :] = 1
   with pytest.raises(ValueError, match="symmetric"):
     repair(family, rows, metric=metric)

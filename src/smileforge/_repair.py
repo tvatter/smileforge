@@ -312,7 +312,8 @@ def _measured(family, shape, metric, fixed_level):
     if gap > 1e-8 * np.abs(metric).max():
       raise ValueError("Expected a symmetric metric per slice")
     try:
-      np.linalg.cholesky(metric)
+      # What a held level costs is never used.
+      np.linalg.cholesky(metric[:, 1:, 1:] if fixed_level else metric)
     except np.linalg.LinAlgError:
       raise ValueError(
         "The metric of a slice is not positive definite, as where no quote "
@@ -421,8 +422,8 @@ def _repair(family, raw, metric, fixed_level=False):
     # alone stays on the shape: its inverse block is then the inverse of
     # the shape block, the metric restricted to the shape.
     metric = np.array(metric)
-    metric[:, 0, 1:] = 0
-    metric[:, 1:, 0] = 0
+    metric[:, 0] = metric[:, :, 0] = 0
+    metric[:, 0, 0] = 1
   if metric.ndim == 3:
     # With metric = L L', a step s is the point y = L' s of _least's space.
     transform = np.linalg.inv(np.linalg.cholesky(metric)).transpose(0, 2, 1)
