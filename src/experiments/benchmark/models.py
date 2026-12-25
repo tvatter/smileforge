@@ -144,7 +144,24 @@ def squared():
   return [Model("LSCW-squared", partial(lscw, huber=1e9))]
 
 
-SPECS = {"default": default, "tuning": tuning, "squared": squared}
+def _alone(run, t, trace):
+  """A fit whose slices are repaired without its metric."""
+  run(t, trace)
+  known = trace["times"], trace["fitted"], trace["family"]
+  return build_surface(*known, None, run is not lscw, trace)
+
+
+def slices():
+  """The four fits, repaired as if only their slices were known."""
+  return [Model(f"{m.name}/slices", partial(_alone, m.run)) for m in default()]
+
+
+SPECS = {
+  "default": default,
+  "tuning": tuning,
+  "squared": squared,
+  "slices": slices,
+}
 
 
 def build_models(spec="default"):

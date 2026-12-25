@@ -6,8 +6,9 @@ log-strikes, out to six ATM standard deviations of the longest expiry (at most
 |k| = 2.5). This is evidence on a grid: a violation is one of the evaluated
 function, but passing proves nothing between the points. The record has:
 
-- the number of points, at the expiries and halfway between them, that
-  violate by more than TOL a condition on the normalized calls c = C / (D F)
+- the number of points, at the expiries and, for a certified surface, halfway
+  between them, that violate by more than TOL a condition on the normalized
+  calls c = C / (D F)
   in x = K / F: bounds, (1 - x)^+ <= c <= 1; slope, in [-1, 0]; convexity;
   calendar, no smaller at the next date. And, at the expiries, those without
   a positive total variance (variance). A surface with any is flagged;
@@ -50,7 +51,8 @@ def audit(s, prep):
   k = np.linspace(-end, end, 801)
   x = np.exp(k)
   w, w1, w2 = variance(s, k)
-  T = np.sort(np.r_[p, (p[1:] + p[:-1]) / 2])
+  certified = isinstance(s, Surface)
+  T = np.sort(np.r_[p, (p[1:] + p[:-1]) / 2]) if certified else p
   # The intrinsic value where there is no volatility.
   C = np.array([black.call(k, t * s.iv(t, k) ** 2) for t in T])
   slope = np.diff(C) / np.diff(x)
@@ -70,7 +72,7 @@ def audit(s, prep):
   none = quoted & ((w <= 0) | (density(k, w, w1, w2) < -ZERO))
   r["local"] = int(none.sum() + (both & (w[1:] < w[:-1] - ZERO)).sum())
   r["strikes"], r["gaps"] = int(quoted.sum() + both.sum()), int(both.sum())
-  if isinstance(s, Surface):
+  if certified:
     r["above4"] = int(sum(above(s, i, k[q]).sum() for i, q in enumerate(both)))
     spline = _exact(s.family)
     clear = [proven(spline, *_form(spline, row)) for row in s.parameters]
@@ -80,11 +82,13 @@ def audit(s, prep):
     )
 
   unit = prep.scale[e][:, None]
-  y = np.where(w > 0, unit * C[::2], np.nan)
+  own = np.searchsorted(T, p)  # the expiries among the dates
+  c = C[own]
+  y = np.where(w > 0, unit * c, np.nan)
   n = unit[:-1] / unit[1:]
   ratio = (y[:-1] - n * y[1:]) / (half[:-1] + n * half[1:])
-  ratio[C[:-2:2] - C[2::2] <= TOL] = 0
-  bent = np.flatnonzero((convexity[::2] > TOL).any(axis=1))
+  ratio[c[:-1] - c[1:] <= TOL] = 0
+  bent = np.flatnonzero((convexity[own] > TOL).any(axis=1))
   for name, one, two in (("", True, True), ("_quoted", quoted, both)):
     at = one & (w > 0)
     r["butterfly" + name] = max(

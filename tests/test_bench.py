@@ -38,7 +38,7 @@ def everything(market):
   return prepare(market, np.ones(len(market.groups), bool))
 
 
-def usd_market(D=0.98, F=102.0, S=100.0, seed=0, n=6):
+def usd_market(D=0.99, F=102.0, S=100.0, seed=0, n=6):
   """Calls and puts in currency with known discount and forward."""
   rng = np.random.default_rng(seed)
   t0 = pd.Timestamp("2025-03-03T15:00Z")
@@ -98,8 +98,42 @@ def test_parity_recovers_forward_and_discount():
   mk = build_market(usd_market())
   p = prepare(mk, np.ones(len(mk.groups), bool))
   Fj = 102.0 * np.exp(0.01 * p.T)
-  np.testing.assert_allclose(p.D, 0.98, atol=2e-3)
+  np.testing.assert_allclose(p.D, 0.99, atol=2e-3)
   np.testing.assert_allclose(p.F, Fj, rtol=1e-3)
+
+
+def test_an_ask_that_no_option_is_worth_is_no_quote():
+  df = usd_market(D=1.0, S=102.0).assign(premium_unit="BTC")
+  df[["bid", "ask"]] /= 102.0
+  good = everything(build_market(df))
+  assert set(good.forward_source) == {"parity"}
+  # At the fourth expiry, nobody quotes the calls below 105, nor the puts
+  # above it: a bid of a tick, and an ask of one coin, or of 15.
+  e = df.expiry_utc == good.market.expiries.expiry_utc[3]
+  low, call = df.strike < 105, df.option_type == "C"
+  df.loc[e & low & call, ["bid", "ask"]] = 1e-4, 1.0
+  df.loc[e & ~low & ~call, ["bid", "ask"]] = 1e-4, 15.0
+  bad = everything(build_market(df))
+  assert bad.forward_source[3] == "interpolated"
+  np.testing.assert_allclose(bad.F, good.F, rtol=2e-3)
+  # The targets left out are the calls between the spot and 105.
+  K, L = (x.t.K[x.t.e == 3] for x in (good, bad))
+  assert set(K) - set(L) == set(K[(K >= 102) & (K < 105)]) != set()
+
+
+def test_an_implausible_discount_is_replaced():
+  df = usd_market(S=102.0)
+  want = everything(build_market(df))
+  for j in (1, 5):  # between two expiries, and the last one
+    # Calls too dear by 15% of the strike: a discount factor of 0.84.
+    e = df.expiry_utc == want.market.expiries.expiry_utc[j]
+    bad = df.copy()
+    for side in ("bid", "ask"):
+      bad.loc[e & (df.option_type == "C"), side] += 0.15 * df.strike
+    p = everything(build_market(bad))
+    assert p.forward_source[j] == "interpolated"
+    np.testing.assert_allclose(p.F, want.F, rtol=5e-3)
+    np.testing.assert_allclose(p.D, want.D, rtol=1e-2)
 
 
 def test_no_holdout_leakage():
@@ -187,29 +221,22 @@ def test_drafts_change_where_a_step_changed_something():
   p, k = prep.T, np.linspace(-0.4, 0.4, 41)
   w = {s: np.array([T * d[s].iv(T, k) ** 2 for T in p]) for s in STAGES}
   assert (w["fit"] != w["repair"]).any(axis=1).all()  # it moves every slice
-  for stage in ("repair", "linear"):
-    np.testing.assert_allclose(w[stage], w["final"], rtol=1e-14)
+  np.testing.assert_allclose(w["repair"], w["final"], rtol=1e-14)
   t = 0.75 * p[3] + 0.25 * p[4]
-  mid = {s: t * d[s].iv(t, k) ** 2 for s in STAGES}
-  line = 0.75 * w["final"][3] + 0.25 * w["final"][4]
-  np.testing.assert_allclose(mid["linear"], line, rtol=1e-12)
-  # The blend of calls, whose weight makes the variance linear at the money.
-  assert mid["repair"][20] == pytest.approx(line[20], rel=1e-9)
-  c = [black.call(k, x) for x in (*w["final"][3:5], mid["repair"])]
-  u = (c[2] - c[0]) / (c[1] - c[0])
-  np.testing.assert_allclose(u, u[20], rtol=1e-6)
+  line = 0.75 * w["repair"][3] + 0.25 * w["repair"][4]
+  np.testing.assert_allclose(t * d["repair"].iv(t, k) ** 2, line, rtol=1e-12)
 
 
-def test_rays_reduce_the_bias_of_the_blend():
+def test_rays_reduce_the_bias_of_linear_variance():
   df, truth = market("smooth", seed=2)
   prep = everything(build_market(df))
   d, k = drafts(FITS["LSCW"].fit(prep)), np.linspace(-0.4, 0.4, 41)
   t = prep.T[3:5].mean()
-  rays, blend = (
+  rays, linear = (
     np.square(d[s].iv(t, k) - truth.iv(t, k)).mean()
     for s in ("final", "repair")
   )
-  assert rays < 0.25 * blend
+  assert rays < 0.6 * linear, (rays, linear)
 
 
 def calls(s, T, k):

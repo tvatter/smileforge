@@ -20,7 +20,10 @@ the rows of the note's tables, note_tables.tex. For each data set:
 - audit: the audit (audit.py) of the fits to all quotes before the steps; but
   local_above4_pct, bound, cells and exact_cells are of the certified
   surfaces. There is no report if one of these has a violation or a strike
-  without a local volatility, or if a fit to all quotes is refused;
+  without a local volatility, and no note_tables.tex if a fit to all quotes
+  is refused;
+- slices: stage_accuracy of the fits repaired from their slices alone
+  (models.slices), if they were run;
 - steps: the median time of each step in the run, under its parallel load;
 - refused: the refused fits, with the check that refused them.
 
@@ -416,6 +419,9 @@ def report(results, datasets=()):
     put(f"{ds}_refused", refused[["snapshot", "split", "fold", "refused"]])
     if synthetic(x):
       put(f"{ds}_strata", strata(x))
+    if (results / f"{ds}-slices").is_dir():
+      r = load(results, ds, "slices")
+      put(f"{ds}_slices", stage_accuracy(shared(r.errors), r.fits))
     for name, table in (("timing", steps), ("stability", moves)):
       path = results / name / f"{ds}.parquet"
       if path.exists():
