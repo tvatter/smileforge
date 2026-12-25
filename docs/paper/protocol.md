@@ -544,5 +544,5 @@ On `thin-0.4`:
 Checked on 25 December 2026, on 34 days spread over `spx-2023-24`, `spx-2026` and the coins' data of 2022 to 2025:
 
 - **Another machine.** With LSCW, the fit of the main results, the errors computed on a second machine agree with the stored ones to nine digits. With CVI the fits depend slightly on the machine: the error of a day changes by at most 0.004 half-spreads.
-- **The final library of #13.** It gives the same tables as the version used here, bit for bit.
+- **The library of #13 at f326d8c.** It gives the same tables as the older version used here (34d061d), bit for bit.
 - **Another program.** A prototype written before this one, with its own code for the rules, gave the errors of seven rules on the development days of SPX, for the full chain, the monthly one and `thin-0.4`. They agree to within 0.003.
