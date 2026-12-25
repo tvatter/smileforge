@@ -355,8 +355,9 @@ def summary(x):
   over hidden expiries: `half` the spread; the prices of the usual rule and of
   averages along rays with the power level, the mean of their difference
   (`change`) and of its size; the size of the difference between rays and
-  equal strike at that same level (`shape`); and the distance of each rule to
-  the market, where it has a price."""
+  equal strike at that same level (`shape`), and between rays and averages of
+  calls (`blend`); and the distance of each rule to the market, where it has a
+  price."""
   x = x[x["T"] > BEYOND]
   key = ["design", "product", "z", "day", "e"]
   market = x[x.rule == "market"].set_index(key)
@@ -375,6 +376,7 @@ def summary(x):
     "change": rays - usual,
     "size": (rays - usual).abs(),
     "shape": (rays - y["strike power"]).abs(),
+    "blend": (rays - y["blend power"]).abs(),
   }
   quoted = market.value.reindex(y.index)
   parts |= {f"error {c}": (y[c] - quoted).abs() for c in y}
