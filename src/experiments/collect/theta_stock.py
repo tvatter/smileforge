@@ -23,19 +23,25 @@ from __future__ import annotations
 
 import argparse
 from datetime import date
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from .. import REPO
-from ..benchmark.__main__ import EARLY_CLOSE
 from ..benchmark.prep import CLOSED, Holidays
 from .common import DATA_ROOT, frame, save
-from .theta_spx import NY, SOURCE, Client, expiry_utc, ny_time, positive
+from .theta_spx import (
+  EARLY,
+  NY,
+  SOURCE,
+  Client,
+  expiry_utc,
+  ny_time,
+  positive,
+  target,
+)
 
 FROM = date(2023, 6, 1)  # ThetaData's free option history starts here
-EARLY = {pd.Timestamp(day).date() for day in EARLY_CLOSE}
 HOLIDAYS = np.append(
   Holidays().holidays("2023", "2027").to_numpy(), CLOSED.to_datetime64()
 ).astype("datetime64[D]")
@@ -68,10 +74,8 @@ def windows(day, session):
   }
 
 
-def target(root, symbol, day):
-  stamp = ny_time(day, 16).tz_convert("UTC")
-  name = f"{symbol}_{SOURCE}_{stamp:%Y%m%dT%H%M%SZ}.parquet"
-  return Path(root) / "snapshots" / symbol.lower() / name
+def path(root, symbol, day):
+  return target(root, symbol, ny_time(day, 16))
 
 
 def closes(symbol):
@@ -134,7 +138,7 @@ def collect(out=DATA_ROOT, pause=3.0):
       spots = {}
       for a in group.itertuples():
         for days in windows(a.day, a.session).values():
-          days = [d for d in days if not target(out, symbol, d).exists()]
+          days = [d for d in days if not path(out, symbol, d).exists()]
           if not days:
             continue
           spots = spots or closes(symbol)
@@ -153,10 +157,10 @@ def collect(out=DATA_ROOT, pause=3.0):
               print(f"{symbol} {d}: no option rows, skipped", flush=True)
               continue
             df = snapshot(rows, symbol, d, spots[d])
-            path = save(df, SOURCE, symbol, df.snapshot_utc[0], out)
+            file = save(df, SOURCE, symbol, df.snapshot_utc[0], out)
             two = df.bid.notna() & df.ask.notna()
             print(
-              f"{path.name}: {len(df)} rows, {two.sum()} two-sided, "
+              f"{file.name}: {len(df)} rows, {two.sum()} two-sided, "
               f"{df.expiry_utc.nunique()} expiries, spot {spots[d]:.2f}",
               flush=True,
             )

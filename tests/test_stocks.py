@@ -237,10 +237,11 @@ def test_the_rules_on_a_made_up_chain():
   n = one.groupby(["design", "T"]).n.sum().reset_index("T")
   assert (n.n.to_numpy() == chains.set_index("T").quotes[n["T"]]).all()
   # The average along rays is exact, the others are not.
+  assert (one.in_own == one.n).all()
+  assert (one.vol_own == 0).all()
   e = errors.groupby(["design", "fit", "rule"])[["own", "n"]].sum()
   e = (e.own / e.n).unstack("rule")
   assert (e.rays[["next", "ends"]] < 0.01).all()
-  assert (e.rays.xs("cvi", level="fit") == 0).all()
   assert (e.strike["ends"] > 0.4).all()
   assert (e.strike["across"] > 4).all()
   # Only `across` has an event between the two smiles.
@@ -251,7 +252,7 @@ def test_the_rules_on_a_made_up_chain():
   }
   assert not errors.cut.any()
   assert gaps.ok.all()
-  assert (gaps.g > 0).all()
+  assert (gaps[["g", "g_rays"]] > 0).all(axis=None)
 
 
 def test_means_over_snapshots_and_blocks_of_announcements():
@@ -282,7 +283,7 @@ def test_means_over_snapshots_and_blocks_of_announcements():
   assert c["hi95"] == pytest.approx(0.25)
 
 
-def test_run_and_report(monkeypatch, tmp_path):
+def test_run_and_report(monkeypatch, tmp_path, capfd):
   from experiments.benchmark import __main__ as cli
   from experiments.collect.common import save
 
@@ -292,17 +293,22 @@ def test_run_and_report(monkeypatch, tmp_path):
     for day, before in (("2024-01-24", ["2024-01-26"]), ("2024-02-13", [])):
       df = chain(day, before + after).assign(underlying=case["symbol"])
       save(df, "thetadata", case["symbol"], df.snapshot_utc[0], tmp_path)
+  # A day without a bid.
+  df = chain("2024-02-14", after).assign(bid=np.nan)
+  save(df, "thetadata", "ON", df.snapshot_utc[0], tmp_path)
   checked = []
   monkeypatch.setattr(cli, "check_manifest", checked.extend)
   monkeypatch.setattr(stocks, "DATA", tmp_path)
   monkeypatch.setattr(stocks, "announcements", lambda: pd.DataFrame(cases))
   out = tmp_path / "results"
   stocks.run(out, workers=1)
+  days = "20240124", "20240213", "20240214"
   assert checked == [
     f"snapshots/{name.lower()}/{name}_thetadata_{day}T210000Z.parquet"
-    for name in ("BRK.B", "ON")
-    for day in ("20240124", "20240213")
+    for name, days in (("BRK.B", days[:2]), ("ON", days))
+    for day in days
   ]
+  assert f"{checked[-1]}: No expiry with a forward" in capfd.readouterr().out
   with pytest.raises(FileExistsError):  # results are never overwritten
     stocks.run(out, workers=1)
   stocks.report(out)
@@ -322,7 +328,9 @@ def test_run_and_report(monkeypatch, tmp_path):
   assert n.expiries["cvi", "before"].to_dict() == hidden
   assert (n.failed == 0).all()
   files = {p.stem for p in out.glob("*.csv")}
-  assert files >= {"accuracy", "regions", "names", "coverage", "gaps", "event"}
+  assert files >= {"rules", "points", "inside", "regions", "names", "gaps"}
+  c = pd.read_csv(out / "rules.csv", index_col=["against", "design"])
+  assert set(c.loc["strike-event"].index) == {"across"}
   assert "strike-event" in (out / "STOCKS.md").read_text()
 
 
@@ -357,7 +365,7 @@ def test_the_collector_resumes(monkeypatch, tmp_path):
     ("option_history_eod", request | dict(start_date=a, end_date=b))
     for a, b in (days[:4:3], days[4::2])
   ]
-  paths = [theta_stock.target(tmp_path, "BRK.B", day) for day in days]
+  paths = [theta_stock.path(tmp_path, "BRK.B", day) for day in days]
   assert sorted((tmp_path / "snapshots" / "brk.b").iterdir()) == paths
   df = pd.read_parquet(paths[0])
   assert (df.spot == 199).all()
