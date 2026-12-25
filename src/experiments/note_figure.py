@@ -131,6 +131,7 @@ def surface(path, days=None, per_slice=40, xlim=None):
     )
   ins = inside(s, prep)
   return dict(
+    surface=s,
     slices=slices,
     inside=float(ins.mean()),
     outside=int((~ins).sum()),
@@ -235,6 +236,18 @@ def draw(panels, out, variance=True):
   fig.savefig(out, bbox_inches="tight", pad_inches=0.02)
 
 
+def parameters(s, days=30):
+  """The slice of the surface s nearest to `days`, in words."""
+  i = int(np.argmin(np.abs(365 * np.array(s.times) - days)))
+  T, (a, *shape) = s.times[i], s.parameters[i]
+  f = T * s.iv(T, -a / 2) ** 2 / a**2
+  names = zip(s.family.names()[1:], shape)
+  return (
+    f"slice at {365 * T:.0f} days: ATM volatility {100 * a / np.sqrt(T):.1f}%,"
+    f" f(-1/2) {f:.2f}, " + ", ".join(f"{n} {v:.2f}" for n, v in names)
+  )
+
+
 def main(argv=None):
   argv = sys.argv[1:] if argv is None else argv
   variance = "--iv" not in argv
@@ -252,6 +265,7 @@ def main(argv=None):
       f" {100 * p['inside']:.0f}% inside the spread ({p['outside']} outside);"
       f" grid z from {p['z'][0]:g} to {p['z'][1]:g}"
     )
+  print(f"{spx['title']}, {parameters(spx['surface'])}")
   draw(panels, out, variance)
   print(out)
 
