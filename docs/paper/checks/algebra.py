@@ -127,6 +127,7 @@ def var(names: str) -> list[R]:
 
 def prove(name: str, left: R, right: R | int) -> None:
   """Stop unless the two rational functions are identical."""
-  if (left - right).num:
+  difference = left - right
+  if difference.num or not difference.den:
     raise SystemExit(f"FAILED: {name}")
   print(f"proved: {name}")

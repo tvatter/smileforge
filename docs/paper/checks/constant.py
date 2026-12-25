@@ -2,207 +2,144 @@
 # requires-python = ">=3.11"
 # dependencies = ["mpmath==1.3.0"]
 # ///
-"""24 is the best constant for averages of the volatility and the variance.
+"""The bounds for averages of the volatility and the variance are the best ones.
 
-Run with `uv run docs/paper/checks/constant.py`. For averages of the
-volatility the density factor at the money (y = 0) is
-Psi = v - p^2 / R(v) + q with R(v) = 4 v / (v^2 + 8), and R has its
-inflection point at v^2 = 24. For averages of the variance w = v^2, twice
-v Psi is w'' + E(w, w'), and on the ray y = 1 with w' = -s the function E is
-convex in w for s > 24. The script proves these identities and then builds,
-for bounds ever closer to 24, two jets of zero density whose average has a
-negative one. For the volatility it does the same on other rays, just outside
-(near), in the direction given by the sum of squares. Last, it builds two
-pairs of complete smiles as in the proof of the theorem, one with
-V^2 - k V V' <= 25 and one with -k (V^2)' <= 25 at every strike, and prices a
-butterfly of negative value on their averages. All of it is exact except the
-last part, which has 60 digits.
+Run with `uv run docs/paper/checks/constant.py`. Averages of V along rays are
+safe where a = V^2 - k V V' <= 24, and those of w = V^2 where
+-k w' <= A(w) = 48 - 4 w + 4 (w^2 - 12 w + 144)^(1/2). The script proves how a
+changes along a line of call prices. Then it builds the smiles of the theorem
+at several levels of the volatility: on a ray far from the money it takes the
+point where the bound is exceeded by eps / 2, and next to it two points of
+zero density whose average has a negative one; each smile follows the tangents
+of its call prices at these points and is flat elsewhere. It checks the level
+and the bound along both lines, and prices a butterfly of negative value on
+the average. The last part has 90 digits.
 """
 
-import random
-from fractions import Fraction as Q
-
 from algebra import prove, var
-from mpmath import exp, mp, mpf, ncdf, npdf, nstr, sqrt
+from mpmath import diff, exp, linspace, mp, mpf, ncdf, npdf, nstr, sqrt
 
-v, p, q, y = var("v p q y")
-
-
-def psi(y, v, p, q):
-  return (v + y * p) * (1 - p * p / 4) - 2 * p * p / v + q
-
-
-def R(v):
-  return 4 * v / (v * v + 8)
-
-
-def E(w, s):
-  """The function E of the proof on the ray y = 1, for the slope w' = -s."""
-  return 2 * w - s - s * s / 8 + s * s * (s - 24) / (16 * w)
-
-
-prove("at the money", psi(0, v, p, q), v - p**2 / R(v) + q)
+v, p, z = var("v p z")
+J = v + z * p  # dk/dz on the ray k = z V, where v' = p
+bend = 2 * p**2 / v - J * (1 - p**2 / 4)  # v'' if the density vanishes
+prove("V^2 - k V V' is v^3 / J", v**2 - z * v * v * (p / J), v**3 / J)
 prove(
-  "inflection point at v^2 = 24",
-  R(v).diff("v").diff("v"),
-  8 * v * (v**2 - 24) / (v**2 + 8) ** 3,
-)
-s, t, d = var("s t d")
-m = (s + t) / 2
-r = (R(s) + R(t)) / 2
-prove(
-  "average of the jets (v, d R(v), d^2 R(v) - v)",
-  psi(0, m, d * r, d**2 * r - m),
-  d**2 * r * (1 - r / R(m)),
-)
-w2 = var("w2")[0]
-prove(
-  "variance on the ray y = 1",
-  2 * v * psi(1, v, -s / (2 * v), w2 / (2 * v) - s**2 / (4 * v**3)),
-  w2 + E(v**2, s),
+  "its rate along a line of prices",
+  (v**3 / J).along(z=1, v=p, p=bend),
+  v**2 / J * (p + z * v * (1 - p**2 / 4)),
 )
 
-print("two jets of zero density at the money, slopes R(v) / 10")
-for low, high in ((490, 540), (490, 500), (4899, 4900), (489898, 489899)):
-  n = 10 ** (len(str(low)) - 1)
-  jets = [(Q(i, n), R(Q(i, n)) / 10) for i in (low, high)]
-  jets = [(v, p, -psi(0, v, p, 0)) for v, p in jets]
-  value = psi(0, *(sum(z) / 2 for z in zip(*jets)))
-  if low * low < 24 * n * n or value >= 0:
-    raise SystemExit("FAILED: no violation above 24")
-  bounds = " and ".join(f"{float(v * v):.6f}" for v, _, _ in jets)
-  print(f"  V^2 = {bounds}: density factor {float(value):.2e}")
-
-print("two jets of zero density on the ray y = 1, same slope of the variance")
-for n in (1, 10, 1000, 10**6):
-  slope = 24 + Q(1, 2 * n)
-  pair = [Q(2000 * n), Q(4000 * n)]
-  largest = max(2 * w * slope / (2 * w - slope) for w in pair)
-  value = E(sum(pair) / 2, slope) - sum(E(w, slope) for w in pair) / 2
-  if largest > 24 + Q(1, n) or value >= 0:
-    raise SystemExit("FAILED: no violation above 24")
-  print(f"  -k (V^2)' <= {float(largest):.7f}: factor {float(value):.2e}")
-
-# Other rays: a jet with v^3 = 24.5 (v + y p) and the direction in which the
-# first square vanishes.
-rng = random.Random(24)
-done = 0
-while done < 20_000:
-  a, b = Q(rng.randint(50, 900), 100), Q(rng.randint(-190, 190), 100)
-  if b == 0 or a * a == 8:
-    continue
-  ray = (2 * a**3 / 49 - a) / b
-  if a + ray * b <= 0:
-    continue
-  step = Q(1, 10**4)
-  move = (a - a**3 / 8) / b * step
-  jets = [(a + i * move, b + i * step) for i in (-1, 1)]
-  if min(z for z, _ in jets) <= 0:
-    continue
-  jets = [(v, p, -psi(ray, v, p, 0)) for v, p in jets]
-  if psi(ray, *(sum(z) / 2 for z in zip(*jets))) >= 0:
-    raise SystemExit(f"FAILED: no violation at y = {ray}, v = {a}, p = {b}")
-  done += 1
-print(f"other rays, v^3 = 24.5 (v + y p): {done} jets, all give a violation")
-
-mp.dps = 60
+mp.dps = 90
 
 
-def cover(k, V):
-  """One minus the call price, which keeps its digits at any volatility."""
-  return ncdf(k / V - V / 2) + exp(k) * ncdf(-k / V - V / 2)
+def price(k, V):
+  """The call price, out of the money, at the total volatility V."""
+  return ncdf(-k / V + V / 2) - exp(k) * ncdf(-k / V - V / 2)
 
 
 def solve(f, low, high):
-  """Root of an increasing function by bisection."""
-  for _ in range(200):
+  """Root by bisection of a function that is negative at low."""
+  for _ in range(300):
     mid = (low + high) / 2
     low, high = (mid, high) if f(mid) < 0 else (low, mid)
   return (low + high) / 2
 
 
-class Smile:
-  """The larger of the call prices on a line and of those of a flat smile.
+class Line:
+  """The tangent of the call prices at the log strike k of a smile that has
+  the total volatility V and the slope V1 there, above those of a flat one."""
 
-  The line passes through the price for the volatility v at the log strike k,
-  with the slope of a smile that has the derivative V1 there.
-  """
+  def __init__(self, k, V, V1, flat):
+    d1, d2 = -k / V + V / 2, -k / V - V / 2
+    self.top = ncdf(d1) - npdf(d1) * V1
+    self.slope = ncdf(d2) - npdf(d2) * V1
+    assert 0 < self.slope < self.top < 1
 
-  def __init__(self, k, v, V1, drop):
-    self.k, self.v, self.flat = k, v, sqrt(v * v - mpf(drop))
-    d2 = -k / v - v / 2
-    self.price, self.slope = cover(k, v), ncdf(d2) - npdf(d2) * V1
+    def gap(k):
+      return self.at(k) / price(k, flat) - 1
 
-  def line(self, k):
-    return self.price + self.slope * (exp(k) - exp(self.k))
-
-  def end(self, side):
-    """Where the line meets the prices of the flat smile, left or right."""
-
-    def gap(t):
-      k = self.k + side * t
-      return self.line(k) / cover(k, self.flat) - 1
-
-    return self.k + side * solve(gap, 0, 1)
+    left = k / 2
+    while gap(left) > 0:
+      left /= 2
+    self.ends = solve(gap, left, k), solve(lambda t: -gap(t), k, 2 * k)
 
   def at(self, k):
-    """The total volatility and its slope at a strike on the line."""
-    V = solve(lambda V: 1 - cover(k, V) / self.line(k), self.v / 2, 2 * self.v)
-    d2 = -k / V - V / 2
-    return V, (ncdf(d2) - self.slope) / npdf(d2)
+    return self.top - self.slope * exp(k)
 
-  def inside(self, n):
-    """Strikes, volatilities and slopes on the line, with both its ends."""
-    left, right = self.end(-1), self.end(1)
-    strikes = [left + (right - left) * i / n for i in range(n + 1)]
-    return [(k, *self.at(k)) for k in strikes]
+  def smile(self, k, V):
+    """Total volatility and slope at the log strike k, near the value V."""
+    U = solve(lambda U: price(k, U) - self.at(k), V / 2, 2 * V)
+    d2 = -k / U - U / 2
+    return U, (ncdf(d2) - self.slope) / npdf(d2)
 
-  def on(self, ray):
-    """The total volatility on a ray that the line meets."""
-    return solve(
-      lambda V: 1 - cover(ray * V, V) / self.line(ray * V),
-      self.flat,
-      2 * self.v,
-    )
+  def on(self, ray, V):
+    """The total volatility on a ray, near the value V."""
+
+    def f(U):
+      return price(ray * U, U) - self.at(ray * U)
+
+    return solve(f, V * (1 - mpf(10) ** -3), V * (1 + mpf(10) ** -3))
 
 
-def check(name, pair, bound, power, ray, step):
-  """The bound at every strike, the order, and a butterfly of the average."""
-  data = [z.inside(60) for z in pair]
-  largest = max(bound(*z) for z in data[0] + data[1])
-  if largest > 25:
-    raise SystemExit("FAILED: the bound does not hold")
-  if max(V for _, V, _ in data[0]) >= pair[1].flat:
-    raise SystemExit("FAILED: the two smiles are not ordered")
+def check(rho, level, eps, y, size):
+  """The theorem for averages of V^rho at the total volatility `level`."""
+  level, eps, y, size = mpf(level), mpf(eps), mpf(y), mpf(size)
+  w = level**2
+  best = 24 if rho == 1 else 48 - 4 * w + 4 * sqrt(w**2 - 12 * w + 144)
+
+  def bound(k, V, V1):
+    return V * (V - k * V1) if rho == 1 else -2 * k * V * V1
+
+  def E(X, X1):
+    V = X ** (mpf(1) / rho)
+    t = X1 / (rho * X)
+    return rho * X * ((1 + y * t) * (1 - (V * t) ** 2 / 4) - (1 + rho) * t**2)
+
+  a = best + eps / 2 if rho == 1 else w + (best + eps / 2) / 2
+  # The point, then the direction in which E bends most.
+  X, X1 = level**rho, rho * level**rho * (w / a - 1) / y
+  mixed, down = (diff(E, (X, X1), n) for n in ((1, 1), (0, 2)))
+  jets = []
+  for i in (-1, 1):
+    x, x1 = X * (1 + i * size), X1 - i * size * X * mixed / down
+    V = x ** (mpf(1) / rho)
+    jets.append((V, x1 * V / (rho * x)))
+  flat = jets[0][0] * (1 - size)
+  lines = [Line(y * V, V, V1 / (V + y * V1), flat) for V, V1 in jets]
+  data = []
+  for line in lines:
+    points = [(k, *line.smile(k, level)) for k in linspace(*line.ends, 12)]
+    rates = [V * (V - k * V1) for k, V, V1 in points]
+    assert rates == sorted(rates), "V^2 - k V V' decreases along a line"
+    data += points
+  far = max(abs(V - level) for _, V, _ in data)
+  largest = max(bound(*x) for x in data)
+  if far > eps or largest > best + eps:
+    raise SystemExit("FAILED: the smiles leave the bounds")
   points = []
-  for z in (ray - step, ray, ray + step):
-    V = (sum(x.on(z) ** power for x in pair) / 2) ** (mpf(1) / power)
-    points.append((exp(z * V), cover(z * V, V)))
-  (K0, U0), (K1, U1), (K2, U2) = points
-  weight = (K1 - K0) / (K2 - K0)
-  value = (U1 - (1 - weight) * U0 - weight * U2) / U1
+  step = size**2 / 100
+  for ray in (y - step, y, y + step):
+    X = sum(x.on(ray, V) ** rho for x, (V, _) in zip(lines, jets)) / 2
+    U = X ** (mpf(1) / rho)
+    points.append((exp(ray * U), price(ray * U, U)))
+  (K0, C0), (K1, C1), (K2, C2) = points
+  share = (K1 - K0) / (K2 - K0)
+  value = (1 - share) * C0 + share * C2 - C1
   if value >= 0:
-    raise SystemExit("FAILED: no violation for the complete smiles")
-  print(f"complete smiles: {name} is at most {nstr(largest, 6)}", end=", ")
-  print(f"butterfly of the average {nstr(value, 3)} of the covered call")
+    raise SystemExit("FAILED: no violation for the average")
+  print(
+    f"V^{rho} at V = {nstr(level, 4)}: bound {nstr(best, 6)}, the smiles have",
+    f"{nstr(largest, 6)} and stay within {nstr(far, 2)} of the level;",
+    f"butterfly {nstr(value / C1, 2)} of the call",
+  )
 
 
-levels = [mpf("4.9"), mpf("4.99")]
-check(
-  "V^2 - k V V'",
-  [Smile(mpf(0), z, R(z) / z / 100, "1e-3") for z in levels],
-  lambda k, V, V1: V * (V - k * V1),
-  1,
-  mpf(0),
-  mpf("1e-4"),
-)
-slope = mpf("24.5")
-levels = [mpf(30), mpf(60)]
-check(
-  "-k (V^2)'",
-  [Smile(z, z, -slope / (2 * z * z - slope), "1e-3") for z in levels],
-  lambda k, V, V1: -2 * k * V * V1,
-  2,
-  mpf(1),
-  mpf("1e-6"),
-)
+for rho, level, eps, y in (
+  (1, "0.2", "0.1", 12),
+  (1, "2", "0.1", 12),
+  (1, sqrt(24), "0.2", 24),
+  (2, "0.2", "0.1", 12),
+  (2, "2", "0.1", 12),
+  (2, "15", "0.5", 50),
+):
+  check(rho, level, eps, y, "1e-9")

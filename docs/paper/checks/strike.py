@@ -128,6 +128,45 @@ for case, wanted in (
     raise SystemExit("FAILED: the two conditions do not compare as claimed")
 print("criterion: neither Le Floc'h's Corollary 2 nor ours contains the other")
 
+# Both halves of the criterion, exactly, on random data next to its border:
+# a and b are the roots of g0 and g1 / r, and share is s_*.
+rng, done = random.Random(4), [0, 0]
+while min(done) < 1000:
+  at = dict(
+    k=Q(rng.randint(-300, 300), 100),
+    w0=Q(rng.randint(1, 400), 100),
+    r=1 + Q(rng.randint(1, 300), 100),
+  )
+  tilt = [Q(rng.randint(1, 400), 100) for _ in range(2)]
+  if not at["k"] or tilt[0] == tilt[1]:
+    continue
+  at["p0"] = 2 * at["w0"] * (1 - tilt[0]) / at["k"]
+  at["p1"] = 2 * at["w0"] * at["r"] * (1 - tilt[1]) / at["k"]
+  most = beta.at(u=0, **at)
+  most = most.num.get((), Q(0)) / most.den[()]  # beta(1)
+  if most <= 0:
+    continue
+  share = rng.choice([Q(0), Q(rng.randint(1, 99), 100)])
+  root = Q(float(most) ** 0.5 * rng.uniform(0.8, 1.1)).limit_denominator(1000)
+  a, b = share * root, (1 - share) * root
+  slack = (1 - 1 / at["r"]) * (
+    (tilt[0] - tilt[1]) ** 2 + (at["p1"] - at["p0"]) ** 2 / 16
+  )
+  over = most - root**2
+  safe = over <= 0
+  if not safe and over <= share * slack:
+    continue  # between the two halves
+  if safe:
+    z = Q(rng.randint(1, 99), 100)
+  else:  # where the proof finds a negative density
+    z = share or min(Q(1, 2), over / (slack + 2 * root**2)) / 2
+  weight = z / (at["r"] * (1 - (1 - 1 / at["r"]) * z))
+  value = g.at(u=weight, g0=a**2, g1=at["r"] * b**2, **at)
+  if (value.num.get((), Q(0)) / value.den[()] >= 0) != safe:
+    raise SystemExit("FAILED: the criterion")
+  done[safe] += 1
+print(f"criterion: {done[1]} pairs inside are safe, {done[0]} outside fail")
+
 mp.dps = 60
 
 

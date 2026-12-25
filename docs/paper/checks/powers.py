@@ -64,6 +64,12 @@ def dXp(f: R) -> R:
   return f.diff("t") / (c * X)
 
 
+prove(
+  "power: E is the density factor without X''",
+  c * X * ((v + y * v * t) * (1 - (v * t) ** 2 / 4) / v - 2 * t**2)
+  + c * X * (1 - c) * t**2,
+  E,
+)
 j = 1 + y * t  # 1 / h, with h = 1 - k V'/V
 bound = 4 * (1 + c) * (2 + c) * j - v**2 * (
   1 + 2 * (c - 1) * j - 3 * (c - 1) * j**2
@@ -107,7 +113,17 @@ prove(
 
 # The logarithm: X = log v, X' = t, and dv/dX = v.
 E = (1 + y * t) * (1 - v**2 * t**2 / 4) - t**2
+prove(
+  "logarithm: E is the density factor without X''",
+  (v + y * v * t) * (1 - (v * t) ** 2 / 4) / v - 2 * t**2 + t**2,
+  E,
+)
 Ex, Et = E.along(v=v), E.diff("t")
+prove(
+  "logarithm: second derivative in X'",
+  Et.diff("t"),
+  -(4 + v**2 * (3 * j - 2)) / 2,
+)
 prove(
   "logarithm: determinant",
   Ex.along(v=v) * Et.diff("t") - Ex.diff("t") ** 2,
