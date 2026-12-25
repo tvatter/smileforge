@@ -69,7 +69,7 @@ class Clamped:
 
   def exact(self):
     """Exact cubic coefficients of every basis function on every cell, as
-    exact.basis_coefficients gives them: (g, ticks, div, rows), knots
+    natural.basis_coefficients gives them: (g, ticks, div, rows), knots
     ticks/g, and rows[4*j+p][r]/div the coefficient of t^p,
     t = (z - z_j)/(z_{j+1} - z_j), on cell j of basis function r."""
     return _coefficients(self.knots)

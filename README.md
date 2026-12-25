@@ -173,7 +173,8 @@ The criterion follows Gatheral and Jacquier, [Arbitrage-free SVI volatility surf
 
 ## Code map
 
-- `src/smileforge/family.py`: spline families: the interface, `Natural` (the LSCW basis and its evaluation) and `family_of`.
+- `src/smileforge/family.py`: the interface of the spline families, and `family_of`, which reads a knot grid as `Natural`.
+- `src/smileforge/natural.py`: `Natural`, the natural cubic spline family of LSCW, with exact coefficients by a linear system over the rationals.
 - `src/smileforge/bspline.py`: `Clamped`, the clamped cubic B-spline family, with exact coefficients by the Cox–de Boor recursion.
 - `src/smileforge/surface.py`: smile evaluation, normalized calls and the averages along rays between expiries.
 - `src/smileforge/fit.py`: `fit_lscw`, a robust Gauss–Newton fit with priors and banded term smoothing (on by default); `project`; and `fit`, which calls a model by name.

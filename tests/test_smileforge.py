@@ -21,9 +21,9 @@ from smileforge import (
   repair,
 )
 from smileforge.build import _central
-from smileforge.exact import _density, _segment, _tail, parameter_names
-from smileforge.family import basis
+from smileforge.exact import _density, _segment, _tail
 from smileforge.fit import _term_step, roughness
+from smileforge.natural import basis, parameter_names
 from smileforge.repair import STEPS, _repair
 
 

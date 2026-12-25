@@ -28,11 +28,9 @@ from smileforge.exact import (
   _scan,
   _slice,
   _tail,
-  basis_coefficients,
   clear_cache,
-  parameter_names,
 )
-from smileforge.family import basis
+from smileforge.natural import basis, basis_coefficients, parameter_names
 
 
 def replay(panel="b"):

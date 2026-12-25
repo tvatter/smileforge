@@ -353,7 +353,7 @@ def _repair(family, raw, metric, fixed=None, fixed_level=False):
   selected rows. Regularize redundant rows and re-evaluate after each step.
 
   Rows are [log level, beta] of slices of the spline family (a knot grid
-  means the natural spline, family.Natural).
+  means the natural spline, natural.Natural).
 
   `fixed` optionally marks slices that must not move. Their rows come back
   unchanged; constraints that involve them and a free slice still apply,

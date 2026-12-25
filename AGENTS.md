@@ -9,12 +9,13 @@ note [docs/note/certified-surfaces.tex](docs/note/certified-surfaces.tex).
 
 - `src/smileforge/`: the method only. It depends on NumPy and SciPy and never
   imports `experiments`; `fit_cvi` alone also needs Clarabel, the extra
-  `cvi`, imported when it runs. It is the only package in the wheel. Spline
-  families live in `family.py` (the `Family` interface, `Natural` for LSCW,
-  and `family_of`, which reads a bare knot grid as `Natural`) and
-  `bspline.py` (`Clamped`, CVI's cubic B-splines). `exact.py`, `surface.py`,
-  `repair.py` and `build.py` (the operations in sequence) take a family; only
-  `fit.py` is specific to LSCW and only `cvi.py` to CVI.
+  `cvi`, imported when it runs. It is the only package in the wheel. The
+  spline families are `natural.py` (`Natural`, LSCW's natural splines) and
+  `bspline.py` (`Clamped`, CVI's cubic B-splines); `family.py` has their
+  interface, `Family`, and `family_of`, which reads a bare knot grid as
+  `Natural`. `exact.py`, `surface.py`, `repair.py` and `build.py` (the
+  operations in sequence) take a family; only `fit.py` is specific to LSCW
+  and only `cvi.py` to CVI.
 - `fit` and `repair` are functions that hide the modules of the same name:
   write `from smileforge.repair import ...`, and
   `importlib.import_module("smileforge.repair")` for the module itself (to
@@ -54,7 +55,8 @@ Add or change a dependency with `uv add` (with `--group` for a group) so that
   check passed. On `Rejected`, never publish a fallback surface; do not add a
   code path that returns an uncertified one.
 - **`src/smileforge/exact.py` stays exact.** It works in Python integers and
-  fractions; no floating point enters a decision there.
+  fractions, on coefficients that a family computes in the same way; no
+  floating point enters a decision there.
 - **Numerical changes are deliberate.** Formatting, lint and type fixes must
   not move any number: the non-timing output of `make replay` must stay
   identical. A change that does move numbers says why, regenerates

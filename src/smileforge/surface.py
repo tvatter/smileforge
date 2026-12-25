@@ -73,7 +73,7 @@ class Surface:
   """Only certified parameter tuples can construct an instance.
 
   Each row is a slice w(k) = a^2 f(k/a) of the spline family (family.py);
-  a knot grid means LSCW's natural spline, family.Natural(grid).
+  a knot grid means LSCW's natural spline, natural.Natural(grid).
   Normalized prices are in units of discounted forward. Supported terms
   start at zero and end at the final expiry. No extrapolation after that.
 

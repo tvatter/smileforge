@@ -8,8 +8,8 @@ from scipy.linalg import cho_solve_banded, cholesky_banded
 
 from .build import _build, _central, _lap, _result, build_surface
 from .cvi import fit_cvi
-from .exact import validate_grid
-from .family import Natural, basis, family_of
+from .family import family_of
+from .natural import Natural, basis, validate_grid
 from .repair import _checked
 from .surface import Surface
 

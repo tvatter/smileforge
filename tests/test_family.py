@@ -19,12 +19,9 @@ from smileforge import (
   fit_lscw,
   project,
 )
-from smileforge.exact import (
-  basis_coefficients,
-  clear_cache,
-  parameter_names,
-)
-from smileforge.family import Basis, family_of
+from smileforge.exact import clear_cache
+from smileforge.family import family_of
+from smileforge.natural import Basis, basis_coefficients, parameter_names
 from smileforge.repair import _repair
 
 

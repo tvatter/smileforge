@@ -3,10 +3,9 @@
 The spline is a slice w(k) = a^2 f(k/a) of a spline family (family.py): f
 a C^1 piecewise cubic on the family's knots with tangent wings, read from
 the family's exact cell coefficients. A bare knot grid means LSCW's
-natural spline, family.Natural.
+natural spline, natural.Natural.
 
-Integers in the inner loops are Python arbitrary-precision integers. The
-small linear system for a new knot grid is solved once over the rationals.
+Integers in the inner loops are Python arbitrary-precision integers.
 Every obligation ends in one of three outcomes. A proof accepts it. An exact
 witness, a point where the polynomial in question is negative, raises
 Violation. Exhausting the subdivision budget without either raises
@@ -26,6 +25,8 @@ from functools import lru_cache
 from itertools import chain, pairwise
 from math import comb, inf, isfinite, lcm
 from operator import mul
+
+from .family import family_of
 
 
 class Rejected(ValueError):
@@ -53,86 +54,6 @@ class Inconclusive(Rejected):
   out of subdivisions, or the slices are beyond the bound under which the
   smiles between them are known to be free of arbitrage (the check
   "interpolation")."""
-
-
-def validate_grid(grid):
-  z = tuple(map(float, grid))
-  if (
-    not all(map(isfinite, z))
-    or 0 not in z
-    or any(a >= b for a, b in pairwise(z))
-  ):
-    raise ValueError("Grid must increase strictly and contain zero")
-  i = z.index(0)
-  if i < 2 or len(z) - i < 3 or z[i + 1] != -z[i - 1]:
-    raise ValueError("Need two knots per wing and symmetric nearest knots")
-  return z
-
-
-def parameter_names(grid):
-  """Column names of a parameter row: level, then the shape parameters."""
-  i = grid.index(0)
-  return (
-    "level",
-    "skew",
-    "curv",
-    *(
-      side + str(j)
-      for j in range(1, len(grid))
-      for side, count in (("put", i), ("call", len(grid) - 1 - i))
-      if j < count
-    ),
-  )
-
-
-def _pieces(z, col):
-  # Coefficients in t=(z-z_i)/h_i of the basis function of one shape
-  # parameter (that parameter 1, the others 0).
-  n = len(z)
-  i = z.index(0)
-  h = [r - l for l, r in pairwise(z)]
-  slope = [F(0)] * (n - 1)
-  if col == "skew":
-    slope[i - 1] = slope[i] = F(1)
-  elif col == "curv":
-    slope[i - 1], slope[i] = -h[i] / 2, h[i] / 2
-  elif col.startswith("put"):
-    slope[i - 1 - int(col[3:])] = F(-1)
-  else:
-    slope[i + int(col[4:])] = F(1)
-  y = [F(0)]
-  for width, s in zip(h, slope):
-    y.append(y[-1] + width * s)
-  y = [v - y[i] for v in y]
-  # Thomas algorithm for natural second derivatives, with zero endpoints.
-  r, u = [F(0)] * n, [F(0)] * n
-  for j in range(1, n - 1):
-    d = 2 * (h[j - 1] + h[j]) - h[j - 1] * u[j - 1]
-    u[j] = h[j] / d
-    r[j] = (6 * (slope[j] - slope[j - 1]) - h[j - 1] * r[j - 1]) / d
-  for j in range(n - 2, 0, -1):
-    r[j] -= u[j] * r[j + 1]
-  out = []
-  for j, width in enumerate(h):
-    c = width**2 * r[j] / 2
-    d = width**2 * (r[j + 1] - r[j]) / 6
-    out.extend([y[j], y[j + 1] - y[j] - c - d, c, d])
-  return out
-
-
-@lru_cache(maxsize=32)
-def basis_coefficients(grid):
-  """Exact cubic coefficients of every basis function on every cell.
-
-  Returns (g, ticks, div, rows): knots are ticks/g, and rows[4*j+p][r]/div is
-  the coefficient of t^p on cell j of the basis function of shape
-  parameter r."""
-  z = tuple(F(x) for x in validate_grid(grid))
-  cols = [_pieces(z, c) for c in parameter_names(z)[1:]]
-  div = lcm(*(x.denominator for col in cols for x in col))
-  g = max(x.denominator for x in z)
-  rows = tuple(tuple(int(x * div) for x in row) for row in zip(*cols))
-  return g, tuple(int(x * g) for x in z), div, rows
 
 
 def _common(values):
@@ -557,7 +478,7 @@ def certify(family, parameters):
   """Validate the exact spline slices for the specified binary64 numbers.
 
   family is a spline family (family.py) or a knot grid, which means LSCW's
-  natural spline (family.Natural): rows [level, skew, curv, put1, call1,
+  natural spline (natural.Natural): rows [level, skew, curv, put1, call1,
   ...], with left and right wings of possibly different lengths. Each row
   is [level, beta_1, ..., beta_size], the level positive. The same family
   applies to all maturities. Raises Violation on an exact counterexample,
@@ -565,9 +486,6 @@ def certify(family, parameters):
   more, when the bound for the smiles between them fails, and Rejected on
   invalid input. All three are Rejected. Caller supplies expiry order.
   """
-  # family.py builds on this module, so it is imported on first use.
-  from .family import family_of
-
   family = family_of(family)
   spline = _exact(family)
   rows = tuple(tuple(map(float, r)) for r in parameters)
