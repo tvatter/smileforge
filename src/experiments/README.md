@@ -74,18 +74,19 @@ done
 for d in spx-2023-24 spx-2026; do
   bench rules-money $d --workers 34   # what the choice of rule is worth
 done
-# results/rules-report, and the rows of the paper's tables. The coins of 2025
-# were scored in calendar time first.
-bench rules-report $sets btc-test:calendar eth-test:calendar --tex docs/paper/tables
+# results/rules-report, and the rows of the paper's tables. The coins are also
+# reported in calendar time.
+calendar="btc-test:calendar eth-test:calendar btc-2022-24:calendar eth-2022-24:calendar"
+bench rules-report $sets $calendar --tex docs/paper/tables
 ```
 
 `claims.csv`, `second.csv`, `third.csv` and `fourth.csv` hold the claims of the four rounds.
 
-The round on single stocks has an evaluation of its own, `benchmark/stocks.py`: its options are American, and its designs depend on the announcements. The last command writes its tables next to the run, with the claims in `claims.csv`:
+The round on single stocks has an evaluation of its own, `benchmark/stocks.py`: its options are American, and its designs depend on the announcements. The last command writes its tables next to the run, with the claims in `claims.csv`, and the rows of the paper's two tables on single stocks:
 
 ```sh
 uv run python -m experiments.benchmark.stocks run --workers 34   # results/stocks
-uv run python -m experiments.benchmark.stocks report
+uv run python -m experiments.benchmark.stocks report --tex docs/paper/tables
 ```
 
 `rules` refuses snapshots that differ from `data/manifest.csv` and never overwrites a run. An SPX day takes about 45 s on one core, most of it for the dense arbitrage check of every gap.

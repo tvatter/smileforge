@@ -24,10 +24,11 @@ rules_run.py.
 expiry, region of strikes and rule, with sums over quotes), gaps (a row per
 pair of neighbors and fit, with the checks of rules.py), fits (a row per fit,
 refused ones included) and chains (a row per expiry, with its forward).
-`report` makes tables and the claims from them.
+`report` makes tables and the claims from them, and with --tex the rows of the
+paper's tables (rules_tex.py).
 
     python -m experiments.benchmark.stocks run [--out DIR] [--workers N]
-    python -m experiments.benchmark.stocks report [--out DIR]
+    python -m experiments.benchmark.stocks report [--out DIR] [--tex DIR]
 """
 
 import argparse
@@ -48,7 +49,7 @@ from ..collect.theta_stock import (
   path,
   windows,
 )
-from . import black, rules_report
+from . import black, rules_report, rules_tex
 from .models import _train
 from .prep import build_market, prepare, trading_time
 from .report import fmt
@@ -418,8 +419,9 @@ def coverage(x, fits):
   )
 
 
-def report(out):
-  """The tables of a run, as CSV files and in STOCKS.md, next to its own."""
+def report(out, tex=None):
+  """The tables of a run, as CSV files and in STOCKS.md, next to its own, and
+  the rows of the paper's tables in the directory tex."""
   out = Path(out)
   x, g, f, c = (pd.read_parquet(out / f"{name}.parquet") for name in TABLES)
   main, at = x[x.fit == "lscw"], ["window", "design"]
@@ -470,6 +472,9 @@ def report(out):
   (out / "STOCKS.md").write_text("\n".join(md))
   print(fmt(tables["claims"][1]))
   print(f"wrote {out}")
+  if tex:
+    rules_tex.write_stocks(tables["rules"][1], tex)
+    print(f"wrote {tex}")
 
 
 def main(argv=None):
@@ -479,13 +484,14 @@ def main(argv=None):
   )
   ap.add_argument("cmd", choices=("run", "report"))
   ap.add_argument("--out", default=DATA / "results" / "stocks")
+  ap.add_argument("--tex", help="directory for the rows of the paper's tables")
   ap.add_argument("--workers", type=int, default=6)
   ap.add_argument("--limit", type=int)
   a = ap.parse_args(argv)
   if a.cmd == "run":
     run(a.out, a.workers, a.limit)
   else:
-    report(a.out)
+    report(a.out, a.tex)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,8 @@
 """Tests of the tables on the rules between expiries (rules_report.py) and of
 the products (rules_money.py). Skipped without the benchmark dependencies."""
 
+import re
+
 import numpy as np
 import pytest
 
@@ -90,16 +92,16 @@ def write_run(results, name, underlying, days):
   """A run in the layout of rules_run.py with random errors: three hidden
   expiries a day and design, the first one within two weeks, and three pairs
   of neighbors, of which `rays` fails in none and the others in some. One
-  average at equal d2 is no function of the strike."""
+  average at equal d2 is no function of the strike. A coin has no monthlies."""
   from experiments.benchmark import rules_report as report
   from experiments.benchmark.rules import AVERAGES
   from experiments.benchmark.rules_run import REGIONS
 
-  rng = np.random.default_rng([*name.encode()])
+  rng, coin = np.random.default_rng([*name.encode()]), underlying == "BTC"
   levels = dict(
     day=days,
     clock=["trading", "calendar"],
-    design=report.DESIGNS,
+    design=[d for d in report.DESIGNS if not (coin and d == "monthlies")],
     fit=["lscw", "cvi", "none"],
     e=[6, 12, 18],
   )
@@ -391,40 +393,67 @@ def test_a_claim_without_data_does_not_pass(run):
   pd.testing.assert_frame_equal(tab[2::2], want[2::2])
 
 
-def test_report_and_rows_of_a_run_with_all_columns(tmp_path, monkeypatch):
-  from experiments.benchmark import rules_report as report
-  from experiments.benchmark import rules_tex
+def write_money(results, name, days):
+  """Prices of products, as those of rules_money.money, at random."""
+  from experiments.benchmark import rules_money as money
 
+  quoted = [("digital", z) for z in (-1, 0, 1)] + [("variance", 0)]
+  priced = [*quoted, *(("local", z) for z in money.Z)]
+  what = [("market", "", *p) for p in [*quoted, ("volatility", 0)]]
+  for rule in money.RULES_MONEY:
+    more = priced + [("forward", 0)] * (rule in money.RULES_FORWARD)
+    what += [(rule, level, *p) for level in money.LEVELS for p in more]
+  what = pd.DataFrame(what, columns=["rule", "level", "product", "z"])
+  at = pd.MultiIndex.from_product(
+    [days, money.DESIGNS, [5, 8]], names=["day", "design", "e"]
+  )
+  m = at.to_frame(index=False).merge(what, how="cross")
+  m["value"], m["half"] = np.random.default_rng(7).random((2, len(m)))
+  m = m.assign(snapshot=f"{name}/" + m.day, T=0.5)
+  m.to_parquet(results / f"rules-money-{name}.parquet")
+
+
+@pytest.fixture(scope="module")
+def reported(tmp_path_factory):
+  """The report on two runs with all columns: its folder, the tables that
+  rules_tex.write gets, both runs, and the local volatilities of the first."""
+  from experiments.benchmark import rules_report, rules_tex
+
+  out = tmp_path_factory.mktemp("reported")
   days = DAYS[14:24]  # from 18 June to 15 July
-  x, g, *_ = write_run(tmp_path, "ndx", "NDX", days)
-  y, h, *_ = write_run(tmp_path, "btc-test", "BTC", days)
-  v = write_local(tmp_path, "ndx", days)
-  monkeypatch.setattr(rules_tex, "COLUMNS", ("ndx", "btc-test:calendar"))
+  ndx = write_run(out, "ndx", "NDX", days)
+  btc = write_run(out, "btc-test", "BTC", days)
+  local = write_local(out, "ndx", days)
+  write_local(out, "btc-test", days)
+  write_money(out, "ndx", days)
+  tabs = {}
   data = ["ndx", "btc-test:calendar", "btc-test"]
-  report.main(tmp_path, data, tmp_path / "report", tmp_path / "tables")
-  tab = {
-    f.stem: pd.read_csv(f, dtype={"since": str})
-    for f in (tmp_path / "report").glob("*.csv")
-  }
-  x, y = (q[(q["T"] > 14 / 365) & (q.fit == "lscw")] for q in (x, y))
-  x, y = x[x.clock == "trading"], y[y.clock == "calendar"]
+  with pytest.MonkeyPatch.context() as patch:
+    patch.setattr(rules_tex, "write", lambda t, tex: tabs.update(t))
+    rules_report.main(out, data, out / "report", out / "tables")
+  return out / "report", tabs, ndx, btc, local
 
+
+def test_report_on_runs_with_all_columns(reported):
+  folder, _, (x, g, *_), (_, h, *_), v = reported
+  tab = {
+    f.stem: pd.read_csv(f, dtype={"since": str}) for f in folder.glob("*.csv")
+  }
   # The fourth round is on the new market only, on all days and on late ones.
   t = tab["fourth"]
   assert set(t.data) == {"ndx"}
   late = t[t.since == "20250701"]
   assert len(late) == 10
   assert len(t) == 20
-  thin = x[(x.design == "thin-0.4") & (x.day >= "20250701")]
+  thin = main_rows(x, "thin-0.4")
+  thin = thin[(thin.clock == "trading") & (thin.day >= "20250701")]
   assert late.rays.iloc[0] == pytest.approx(mean(thin, "rays", "power"))
   assert late.days.iloc[0] == thin.day.nunique() == 5
 
   # One data set is a part of another one: the pairs count once.
   t = tab["densities_all"].set_index("Unnamed: 0")
   assert (t.pairs == len(g) + len(h)).all()
-  bad = pd.concat([g, h])
-  bad = bad[bad.g_strike < 0]
-  assert t.negative["strike"] == len(bad)
+  assert t.negative["strike"] == (g.g_strike < 0).sum() + (h.g_strike < 0).sum()
   t = tab["reach"].set_index(["data", "fit"])
   part = h[(h.clock == "calendar") & (h.fit == "cvi")]
   cols = ["near", "reach", "reach_quoted"]
@@ -433,43 +462,194 @@ def test_report_and_rows_of_a_run_with_all_columns(tmp_path, monkeypatch):
   assert got.pairs == len(part)
 
   one = v[(v.design == "thin-0.8") & (v.z == -1)]
-  got = tab["local_signed"].set_index(["design", "z"]).loc[("thin-0.8", -1)]
+  got = tab["local_signed"].set_index(["data", "design", "z"])
+  got = got.loc[("ndx", "thin-0.8", -1)]
   assert got.usual == pytest.approx(mean(one, "strike", "err"))
   assert got.rays == pytest.approx(mean(one, "rays", "power"))
+  assert set(tab["money"].data) == {"ndx"}
 
-  def rows(name):
-    text = (tmp_path / "tables" / f"{name}.tex").read_text()
-    lines = [r for r in text.splitlines() if not r.startswith("\\")]
-    assert all(r.endswith("\\\\") for r in lines)
-    cells = [[c.strip() for c in r[:-2].split("&")] for r in lines]
-    assert len({len(c) for c in cells}) == 1
-    return cells
 
-  # The numbers of the files are those of the tables, rounded.
-  thin = x[x.design == "thin-0.8"]
-  rules = ("strike", "err"), ("strike", "power"), ("rays", "power")
-  usual, strike, rays = (mean(thin, *at) for at in rules)
-  row = rows("errors-ndx")[3]
-  means = [f"{e:.3f}" for e in (usual, strike, rays)]
-  assert row[:5] == ["", "factor $5$", *means]
-  assert row[5].startswith(f"${100 * (rays / usual - 1):.0f}$ [$-")
-  assert row[6].endswith(f" of {len(days)}")
-  row = [f"{mean(thin, r, f'vol_{c}', 'n_vol'):.2f}" for r, c in rules]
-  row += [f"{100 * mean(thin, r, f'in_{c}'):.0f}" for r, c in rules]
-  assert rows("points-ndx")[3][2:] == row
-  cases = [r[0] for r in rows("robust-ndx")]
-  assert cases == list(rules_tex.CASES.values())
-  assert len(rows("regions-ndx")) == 3
-  assert len(rows("local-ndx")) == 2
-  assert len(rows("maturity-ndx")[0]) == 5
-  row = rows("rules")[0]
-  assert row[:3] == ["$V^2$, linear in time", "$k$", "no"]
-  assert row[3:-2] == [
-    f"{mean(q[q.design == design], 'strike', 'err'):.3f}"
-    for q in (x, y)
-    for design in report.DESIGNS
+def cells(folder, name):
+  """The rows of a file as lists of cells. All fill the same columns."""
+  lines = (folder / f"{name}.tex").read_text().splitlines()
+  rows = [r.partition(r"\\")[0] for r in lines if r != r"\addlinespace"]
+  width = {
+    r.count("&") + sum(int(n) - 1 for n in re.findall(r"multicolumn{(\d)}", r))
+    for r in rows
+  }
+  assert len(width) == 1
+  return [[c.strip() for c in r.split("&")] for r in rows]
+
+
+# Usual rule, equal strike and rays: their names and levels in a run.
+THREE = ("strike", "err"), ("strike", "power"), ("rays", "power")
+
+
+def test_rows_have_the_numbers_of_the_report(reported, tmp_path):
+  from experiments.benchmark import rules_report as report
+  from experiments.benchmark import rules_tex as tex
+
+  _, tabs, (x, *_), (y, *_), _ = reported
+  tex.write(tabs, tmp_path)
+  main = x[(x.clock == "trading") & (x.fit == "lscw")]
+  far, thin = main[main.beyond], main[main.design == "thin-0.8"]
+  file = tmp_path / "data-ndx.tex"
+  assert file.read_text() == f"{main.day.nunique()} & {len(TIMES)}\n"
+
+  part = far[(far.design == "monthlies") & (far.region == "wing")]
+  usual, strike, rays = (mean(part, *at) for at in THREE)
+  row = cells(tmp_path, "monthly-ndx")[2]
+  assert row[1:4] == [f"{e:.3f}" for e in (usual, strike, rays)]
+  assert row[4].startswith(f"${100 * (rays / usual - 1):.0f}$ [$-")
+  assert row[5].startswith(f"${100 * (rays / strike - 1):.0f}$ [$-")
+
+  # The hidden expiries are in three of the four classes of maturity.
+  rows = cells(tmp_path, "prices-ndx")
+  first = [c for d in report.DESIGNS for c in (tex.CHAINS[d], "", "")]
+  assert [r[0] for r in rows] == first
+  for row, at in zip(rows[9:], THREE):
+    want = [f"{mean(thin[thin.e == e], *at):.3f}" for e in (6, 12, 18)]
+    assert row[2:] == [*want[:2], "--", want[2]]
+
+  y = y[(y.fit == "lscw") & (y.design == "thin-0.8") & ~y.beyond]
+  row = cells(tmp_path, "weekends")[2]
+  assert row == ["", "factor $5$"] + [
+    f"{mean(y[y.clock == clock], *at):.3f}"
+    for clock in ("calendar", "trading")
+    for at in THREE
   ]
-  assert row[-2:] == [f"{len(bad)}", f"{bad.quoted_strike.sum()}"]
+
+  thin = thin[thin.beyond]
+  row = [f"{mean(thin, r, f'vol_{c}', 'n_vol'):.2f}" for r, c in THREE]
+  row += [f"{100 * mean(thin, r, f'in_{c}'):.0f}" for r, c in THREE]
+  assert cells(tmp_path, "points-ndx")[3][2:] == row
+  cases = [r[0] for r in cells(tmp_path, "robust-ndx")]
+  assert cases == list(tex.CASES.values())
+  assert len(cells(tmp_path, "regions-ndx")) == 3
+  assert len(cells(tmp_path, "maturity-ndx")) == 14
+  assert cells(tmp_path, "local-ndx")[1][-1].endswith(f" of {len(DAYS[14:24])}")
+  every, few = (cells(tmp_path, f"money{x}-ndx") for x in ("", "-short"))
+  assert len(every) == 8
+  assert [r[1:] for r in few] == [every[i][1:] for i in (1, 3, 4, 5)]
+
+
+def test_every_table_that_the_paper_reads(reported, tmp_path):
+  """The files that the article and its supplement read, from the data sets of
+  the command in src/experiments/README.md."""
+  from experiments.benchmark import rules_tex as tex
+  from experiments.benchmark.rules import RULES
+
+  _, tabs, (x, g, *_), (y, h, *_), _ = reported
+  spx = ["spx-dev", "spx-2023-24", "spx-2026", "spx-test"]
+  coins = ["btc-test", "eth-test", "btc-2022-24", "eth-2022-24"]
+  every = [*spx, "ndx", "rut", *coins]
+  # Each has the tables of one of the two runs.
+  like = {ds: "btc-test" if ds in coins else "ndx" for ds in every}
+  like |= {f"{ds}:calendar": "btc-test:calendar" for ds in coins}
+
+  def copied(tab):
+    if "data" in tab:
+      parts = [tab[tab.data == one].assign(data=ds) for ds, one in like.items()]
+    elif "data" in tab.index.names:
+      parts = [
+        tab.loc[[one]].rename(index={one: ds}, level="data")
+        for ds, one in like.items()
+        if one in tab.index
+      ]
+    else:
+      return tab
+    return pd.concat(parts)
+
+  tex.write({name: copied(tab) for name, tab in tabs.items()}, tmp_path)
+  main = ["spx-2023-24", "spx-2026", "ndx", "rut", "btc-2022-24", "eth-2022-24"]
+  names = dict(
+    data=every,
+    levels=like,
+    same=every,
+    points=main,
+    robust=main,
+    regions=main,
+    monthly=spx,
+    local=main,
+    lines=every,
+    maturity=["spx-dev", "spx-2023-24", "spx-2026"],
+    prices=["btc-2022-24", "eth-2022-24"],
+    money=["spx-2023-24", "spx-2026"],
+  )
+  want = {f"{kind}-{ds}" for kind, sets in names.items() for ds in sets}
+  want |= {"claims-1", "claims-2", "claims-3", "claims-4"}
+  want |= {"money-short-spx-2026", "weekends", "rules"}
+  assert len(want) == 86
+  want = {name.replace(":", "-") for name in want}
+  assert want <= {f.stem for f in tmp_path.glob("*.tex")}
+
+  # The lines of the rounds: 5 + 3, 6 + 4, 6 + 6 and 10 + 10.
+  lines = [len(cells(tmp_path, f"claims-{i}")) for i in (1, 2, 3, 4)]
+  assert lines == [8, 10, 12, 20]
+  assert len(cells(tmp_path, "weekends")) == 4 * 3
+  # Every rule has a row of twelve columns: three with its name, its errors on
+  # the chains of two data sets, and the pairs with a negative density, for the
+  # averages that have one at each weight.
+  got = {" & ".join(r[:-9]): r[-9:] for r in cells(tmp_path, "rules")}
+  labels = {r: label for block in tex.RULES for r, label in block.items()}
+  assert set(got) == {labels[r] for r in ("usual", *RULES)}
+  far = [
+    q[q.beyond & (q.fit == "lscw") & (q.clock == "trading")] for q in (x, y)
+  ]
+  pairs = pd.concat([g, h])
+  for name, rule, col in (("usual", "strike", "err"), ("d1", "d1", "power")):
+    bad = pairs[pairs[f"g_{rule}"] < 0]
+    want = [
+      f"{mean(q[q.design == design], rule, col):.3f}"
+      for q in far
+      for design in tex.CHAINS
+      if (q.design == design).any()
+    ]
+    want += [f"{len(bad)}", f"{bad[f'quoted_{rule}'].sum()}"]
+    assert got[labels[name]] == want
+  assert got[labels["blend"]][-2:] == ["--", "--"]
+
+
+def test_rows_of_the_claims():
+  from experiments.benchmark import rules_tex as tex
+
+  line = dict(rays=0.3071, strike=0.604, change=-0.4916, better=988, days=1096)
+  near = "full chain, within 14 days, trading against calendar time"
+  tab = pd.DataFrame(
+    [
+      dict(line, claim="2a", on="thin-0.4, beyond 14 days", passed=True),
+      dict(line, claim="3a", on=near, change=0.004, passed=False),
+      dict(line, claim="3c", on="full chain", passed=True),
+      dict(claim="3d", on="58246 gaps, 0 failures", passed=True),
+      dict(claim="3d", on="3772 gaps, 1 failures", passed=False),
+    ]
+  ).assign(data="btc-2022-24")
+  assert list(tex.claims(tab, ["btc-2022-24"])) == [
+    r"(a) & bitcoin & factor $2.2$ & beyond 2 weeks & usual rule & 0.307"
+    r" & 0.604 & $-49$ & 988 of 1,096 & yes\\",
+    r"(a) & bitcoin & full & within 2 weeks & calendar time & 0.307"
+    r" & 0.604 & $0$ & 988 of 1,096 & \textbf{no}\\",
+    r"(c) & bitcoin & full & all & equal strike & 0.307"
+    r" & 0.604 & $-49$ & 988 of 1,096 & yes\\",
+    r"(d) & bitcoin & \multicolumn{7}{l}{58,246 pairs of smiles, no failures}"
+    r" & yes\\",
+    r"(d) & bitcoin & \multicolumn{7}{l}{3,772 pairs of smiles, 1 failure}"
+    r" & \textbf{no}\\",
+  ]
+  # The fourth round has a second outcome, on the days since July 2025.
+  tab = pd.DataFrame(
+    [
+      dict(line, claim="4b", on="thin-0.8, beyond 14 days, own level"),
+      dict(claim="4d", on="640 gaps, 0 failures"),
+    ]
+  ).assign(data="ndx", since="", passed=True)
+  late = tab.assign(since="20250701", passed=False, change=tab.change + 0.4)
+  assert list(tex.claims(pd.concat([tab, late]), ["ndx"])) == [
+    r"(b) & Nasdaq-100 & factor $5$ & equal strike, hidden level & 0.307"
+    r" & 0.604 & $-49$ & 988 of 1,096 & yes & $-9$ & \textbf{no}\\",
+    r"(d) & Nasdaq-100 & \multicolumn{6}{l}{640 pairs of smiles, no failures}"
+    r" & yes &  & \textbf{no}\\",
+  ]
 
 
 def test_formats_of_the_rows():
@@ -498,7 +678,7 @@ def test_formats_of_the_rows():
     },
     at,
   )
-  rows = list(tex.money(tab))
+  rows = list(tex.money(tab, tex.PRODUCTS))
   assert rows[3] == (
     "Variance swap & 7.00 & 7.25 & 27.00 & 27.25 & 27.50 & 27.75\\\\"
   )
