@@ -126,7 +126,8 @@ the signs of finitely many polynomials, of degree ten at most, between the knots
 and along the wings.
 
 Three steps then lead from the slices of a fit, whatever its method, to a
-surface free of static arbitrage. They are what is new here:
+surface free of static arbitrage. New here are the repair, the certificate and,
+for the interpolation, the tests that make it safe for spline slices:
 \begin{itemize}
   \item \emph{Repair} restores the signs that the fit breaks. Small quadratic
     programs move the slices of all expiries together, as little as possible in
@@ -734,8 +735,9 @@ static arbitrage at every date up to $T_N$, for any weight $u$ that increases
 from $0$ to $1$ between two expiries: the weight is a choice of clock. Ours
 makes the ATM total variance $v_t(0)^2$ a power of $t$ between two expiries, and
 proportional to $t$ before the first, where $v_t=\sqrt{t/T_1}\,v_1$. So an ATM
-volatility that is the same at two expiries stays the same in between. At a
-strike $k$,
+volatility that is the same at two expiries stays the same in between, and
+\citet{vatter2026averaging} finds held-out expiries closer to this level than to
+one linear in time. At a strike $k$,
 \begin{equation}\label{eq:evaluate}
   \begin{gathered}
     V_t(k)=(1-u)\,V_i(k_0)+u\,V_{i+1}(k_1),\\
@@ -1160,7 +1162,7 @@ times further from the quotes than the best of the four.
 At held-out BTC expiries, averages along rays bring all four fits to ?? to ??
 half-spreads, from ?? to ?? with the blend of calls. Total variance linear in
 time, between the same certified slices, leaves an error ?? to ??\% larger
-there, though not within a week of expiry, and the same one on SPX;
+there, though not within a week of expiry, and about the same one on SPX;
 \citet{vatter2026averaging} compares the two rules on more data.
 
 % timing.csv. 0.1 ms: Surface.iv at 100 strikes and one date, on the hub.
