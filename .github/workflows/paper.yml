@@ -46,5 +46,5 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             latexmk texlive-latex-extra cm-super
-      - name: Typeset the paper
+      - name: Typeset the paper and its supplement
         run: make paper

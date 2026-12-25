@@ -40,8 +40,10 @@ build: ## Build the sdist and wheel into dist/
 note: ## Typeset the method note (latexmk, pdfLaTeX) into docs/note/
 	latexmk -pdf -cd -interaction=nonstopmode docs/note/certified-surfaces.tex
 
-paper: ## Typeset the paper into docs/paper/; fails on an undefined reference
+# The supplement reads the labels of the paper, so it comes second.
+paper: ## Typeset the paper and its supplement; fails on an undefined reference
 	latexmk -pdf -cd -interaction=nonstopmode -Werror docs/paper/averaging-smiles.tex
+	latexmk -pdf -cd -interaction=nonstopmode -Werror docs/paper/supplement.tex
 
 PAPER_CHECKS := $(filter-out %/tools.py,$(wildcard docs/paper/checks/*.py))
 .PHONY: $(PAPER_CHECKS)
@@ -56,4 +58,4 @@ clean: ## Remove build artifacts and caches
 	rm -rf build/ dist/ htmlcov/ .coverage coverage.xml .pytest_cache/ .ruff_cache/
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
 	cd docs/note && latexmk -C -bibtex certified-surfaces.tex
-	cd docs/paper && latexmk -C -bibtex averaging-smiles.tex
+	cd docs/paper && latexmk -C -bibtex averaging-smiles.tex supplement.tex

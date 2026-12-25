@@ -1,0 +1,536 @@
+% Supplement to averaging-smiles.tex: what a reader of the article does not
+% need. Build with `make paper`, after the article, whose labels it reads.
+% The rows of the tables come from tables/, as in the article.
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{xr-hyper} % before hyperref, which preamble.tex loads
+\input{preamble}
+\externaldocument[A-]{averaging-smiles}
+
+\renewcommand{\thesection}{SM\arabic{section}}
+\renewcommand{\thetable}{SM\arabic{table}}
+\renewcommand{\thepage}{SM\arabic{page}}
+% Many tables, little text: let them share pages.
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.9}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.75}
+\setcounter{topnumber}{3}
+\setcounter{totalnumber}{4}
+
+\title{Supplement to ``Averaging Volatility Smiles without Arbitrage''}
+\author{Thibault Vatter}
+\date{December 25, 2026}
+
+\begin{document}
+\maketitle
+
+\noindent
+Numbers with the letters SM belong to this supplement, all others to the article.
+Unless a table says otherwise, errors are mean distances to the bid--ask spread in
+half-spreads, at hidden expiries more than two weeks away, and all averages but the
+usual rule have the level \eqref{A-eq:level-rule}. The full chain, the monthly chain
+and the two sparse chains, whose expiries are spaced by a factor of at least $2.2$ or
+$5$, are those of Section~\ref{A-sec:data}. Brackets hold 95\% intervals from a bootstrap
+that resamples whole weeks.
+
+\section{All claims and their results}\label{sec:claims}
+
+Every round fixed its claims before its new quotes were requested or exported, except
+for the short access tests of Table~\ref{A-tab:data}. Where two errors are compared,
+the claim is that the one along rays is at least 10\% lower, with a 95\% interval of
+the difference below zero, unless we say otherwise. Every row of
+\cref{tab:claims,tab:claims-indexes} is a test of its own. With the second fit all
+outcomes of the first three rounds are the same; the two comparisons of clocks were
+made with the first fit only.
+
+\paragraph{Round 1.} The rule under test is the average of $V$ along rays with the
+linear level.
+\begin{enumerate}[label=(\alph*)]
+\item On sparse chains, beyond two weeks, it is better than the usual rule.
+\item On the full chain, at all maturities, nothing is lost. For SPX the two errors
+  are within $0.005$ half-spreads of each other, and for ether the one along rays is at
+  most $0.005$ higher.
+\item Every pair of neighboring smiles satisfies the condition of
+  Theorem~\ref{A-thm:black}, and no average along rays has a negative density or a calendar
+  arbitrage.
+\item On the full chain of SPX, at all maturities, the error along rays in trading
+  time is at most half of that in calendar time.
+\end{enumerate}
+
+\paragraph{Round 2.} The rule under test now has the level \eqref{A-eq:level-rule},
+and does not change any more.
+\begin{enumerate}[label=(\alph*)]
+\item On sparse chains, beyond two weeks, it is better than the usual rule.
+\item It is also better there than averages of $V^2$ at equal strike with the same
+  level.
+\item On the full chain its error is at most $0.005$ half-spreads above that of the
+  usual rule, at all maturities for SPX and beyond two weeks for bitcoin.
+\item This is claim (c) of round 1.
+\end{enumerate}
+
+\paragraph{Round 3.} It is about the coins, at all maturities. A day of a weekend now
+counts $0.4$ of a weekday.
+\begin{enumerate}[label=(\alph*)]
+\item On the full chain, within two weeks, this clock gives a lower error along rays
+  than calendar time.
+\item On the full chain and on the one spaced by a factor $5$, the rule is better than
+  the usual one.
+\item It is also better there than averages of $V^2$ at equal strike with the same
+  level.
+\item This is claim (c) of round 1.
+\end{enumerate}
+
+\paragraph{Round 4.} The claims (a) to (e) are (i) to (v) of Section~\ref{A-sec:indexes}.
+Each has to hold on all days and on those from July 2025 on.
+
+% claims.csv, second.csv, third.csv and fourth.csv of rules-report.
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lllllcccll@{}}
+\toprule
+ & & & & & $V$ along & other & change & days on which &\\
+ & options on & chain & maturities & against & rays & error & (\%) & rays are closer
+ & holds\\
+\midrule
+\multicolumn{10}{@{}l}{\emph{Round 1: SPX, June 2023--Dec.\ 2024, and ether,
+  July--Dec.\ 2025}}\\
+\rows{claims-1}{}
+\addlinespace
+\multicolumn{10}{@{}l}{\emph{Round 2: SPX, Jan.--Dec.\ 2026, and bitcoin,
+  July--Dec.\ 2025}}\\
+\rows{claims-2}{}
+\addlinespace
+\multicolumn{10}{@{}l}{\emph{Round 3: bitcoin and ether, 2022--2024}}\\
+\rows{claims-3}{}
+\bottomrule
+\end{tabular}
+\caption{The claims of the first three rounds. Averages at equal strike are those of
+$V^2$ with the same level as along rays. In a comparison with calendar time, both
+errors are along rays.}
+\label{tab:claims}
+\end{table}
+
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llllcccllcl@{}}
+\toprule
+ & & & & \multicolumn{5}{c}{all days} & \multicolumn{2}{c}{from July 2025}\\
+\cmidrule(lr){5-9}\cmidrule(l){10-11}
+ & & & & $V$ along & other & change & days on which & & change &\\
+ & options on & chain & against & rays & error & (\%) & rays are closer & holds & (\%)
+ & holds\\
+\midrule
+\rows{claims-4}{\multicolumn{11}{@{}l}{\pending{Twenty rows after the fourth
+  round}}\\}
+\bottomrule
+\end{tabular}
+\caption{The claims of the fourth round, on options on the Nasdaq-100 and the
+Russell~2000 from June 2023 to December 2026. All are about hidden expiries more than
+two weeks away but (c), which is about all maturities. The errors in (e) are those of
+the local volatility, in points.}
+\label{tab:claims-indexes}
+\end{table}
+
+\section{The level and the coordinate on all data}\label{sec:all-data}
+
+\Cref{tab:levels-used} is Table~\ref{A-tab:levels} for the data that had been used
+before, and for the coins in calendar time. With each of the three volatilities at the
+money, averages along rays have the smaller error on every chain of these data
+\pending{(to be checked for SPX from July to December 2025 and for the coins from 2022
+to 2024 in calendar time)}. For the hidden expiries more than two weeks away, the clock
+of the coins matters little: it changes the errors of 2025 with the power of time by at
+most 7\%. \Cref{tab:same} gives the change from equal strike to rays at each of the
+three levels, with its interval.
+
+% levels-DATA of rules_tex.py.
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{1.9pt}
+\begin{tabular}{@{}llcccccccc@{}}
+\toprule
+\levelshead
+\midrule
+\rows{levels-spx-test}{SPX, July--Dec.\ 2025 & \pending{4 rows}\\}
+\rows{levels-spx-dev}{}
+\rows{levels-btc-test}{}
+\rows{levels-eth-test}{}
+\midrule
+\multicolumn{10}{@{}l}{\emph{The coins in calendar time}}\\
+\rows{levels-btc-2022-24-calendar}{Bitcoin, 2022--2024 & \pending{3 rows}\\}
+\rows{levels-eth-2022-24-calendar}{Ether, 2022--2024 & \pending{3 rows}\\}
+\rows{levels-btc-test-calendar}{}
+\rows{levels-eth-test-calendar}{}
+\bottomrule
+\end{tabular}
+\caption{Errors as in Table~\ref{A-tab:levels}, on the data used before and for the coins
+in calendar time. In the rows above the line, a day of a weekend counts $0.4$ of a
+weekday for the coins. SPX from January to June 2025 served to choose the rule, its
+clock and its level, and the coins of 2025 to choose the weight of weekends.}
+\label{tab:levels-used}
+\end{table}
+
+% same-DATA of rules_tex.py.
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+ & & \multicolumn{3}{c}{change from equal strike to rays (\%), by the volatility at
+  the money}\\
+\cmidrule(l){3-5}
+data & chain & linear & power of time & hidden\\
+\midrule
+\rows{same-spx-2026}{}
+\rows{same-spx-2023-24}{}
+\rows{same-spx-test}{SPX, July--Dec.\ 2025 & \pending{4 rows}\\}
+\rows{same-spx-dev}{}
+\rows{same-ndx}{Nasdaq-100 & \pending{4 rows}\\}
+\rows{same-rut}{Russell 2000 & \pending{4 rows}\\}
+\rows{same-btc-2022-24}{}
+\rows{same-btc-test}{}
+\rows{same-eth-2022-24}{}
+\rows{same-eth-test}{}
+\bottomrule
+\end{tabular}
+\caption{The change of the error from averages of $V^2$ at equal strike to averages of
+$V$ along rays, both with the same volatility at the money.}
+\label{tab:same}
+\end{table}
+
+\section{Other ways to compare}\label{sec:robust}
+
+\Cref{tab:robust} repeats the two main comparisons on the sparse chains with other
+choices, and for each year alone. One weight for each hidden expiry takes the place of
+one weight for each quote, the weeks are resampled in longer blocks, the smiles come
+from the second fit, \pending{or there is no fit at all, only straight lines through
+the middle of the quoted spreads}. No choice and no year turns a gain into a loss.
+
+\Cref{tab:regions} splits the quotes by the distance of their strike from the money.
+The gain over the usual rule is greatest within one standard deviation, where it comes
+from the level. The gain over averages at equal strike with the same level grows with
+the distance from the money, where the coordinate matters. \Cref{tab:monthly} does the
+same on the monthly chain of SPX. In 2026 the usual rule is the better one there beyond
+$2.5$ standard deviations.
+
+% robust-DATA of rules_tex.py.
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{factor $2.2$, change (\%) from} &
+ \multicolumn{2}{c}{factor $5$, change (\%) from}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+ & usual rule & equal strike & usual rule & equal strike\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{SPX, 2026}}\\
+\rows{robust-spx-2026}{}
+\addlinespace
+\multicolumn{5}{@{}l}{\emph{SPX, June 2023--Dec.\ 2024}}\\
+\rows{robust-spx-2023-24}{}
+\addlinespace
+\multicolumn{5}{@{}l}{\emph{Nasdaq-100, 2023--2026}}\\
+\rows{robust-ndx}{\pending{rows to come}\\}
+\addlinespace
+\multicolumn{5}{@{}l}{\emph{Russell 2000, 2023--2026}}\\
+\rows{robust-rut}{\pending{rows to come}\\}
+\addlinespace
+\multicolumn{5}{@{}l}{\emph{Bitcoin, 2022--2024}}\\
+\rows{robust-btc-2022-24}{}
+\addlinespace
+\multicolumn{5}{@{}l}{\emph{Ether, 2022--2024}}\\
+\rows{robust-eth-2022-24}{}
+\bottomrule
+\end{tabular}
+\caption{The change of the error along rays with other choices, from the usual rule
+and from averages of $V^2$ at equal strike with the same level.}
+\label{tab:robust}
+\end{table}
+
+% regions-DATA of rules_tex.py.
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{factor $2.2$, change (\%) from} &
+ \multicolumn{2}{c}{factor $5$, change (\%) from}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+ & usual rule & equal strike & usual rule & equal strike\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{SPX, 2026}}\\
+\rows{regions-spx-2026}{}
+\addlinespace
+\multicolumn{5}{@{}l}{\emph{SPX, June 2023--Dec.\ 2024}}\\
+\rows{regions-spx-2023-24}{}
+\addlinespace
+\multicolumn{5}{@{}l}{\emph{Nasdaq-100, 2023--2026}}\\
+\rows{regions-ndx}{\pending{rows to come}\\}
+\addlinespace
+\multicolumn{5}{@{}l}{\emph{Russell 2000, 2023--2026}}\\
+\rows{regions-rut}{\pending{rows to come}\\}
+\addlinespace
+\multicolumn{5}{@{}l}{\emph{Bitcoin, 2022--2024}}\\
+\rows{regions-btc-2022-24}{}
+\addlinespace
+\multicolumn{5}{@{}l}{\emph{Ether, 2022--2024}}\\
+\rows{regions-eth-2022-24}{}
+\bottomrule
+\end{tabular}
+\caption{The changes of \cref{tab:robust} by the distance of the strike from the
+money.}
+\label{tab:regions}
+\end{table}
+
+% region_far.csv of rules-report.
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{error} & \multicolumn{2}{c}{change along rays (\%), from}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-6}
+ & usual & $V^2$ at & $V$ along & usual & equal strike,\\
+ & rule & equal strike & rays & rule & same level\\
+\midrule
+\multicolumn{6}{@{}l}{\emph{SPX, 2026}}\\
+\rows{monthly-spx-2026}{}
+\addlinespace
+\multicolumn{6}{@{}l}{\emph{SPX, June 2023--Dec.\ 2024}}\\
+\rows{monthly-spx-2023-24}{}
+\addlinespace
+\multicolumn{6}{@{}l}{\emph{SPX, July--Dec.\ 2025}}\\
+\rows{monthly-spx-test}{\pending{rows to come}\\}
+\addlinespace
+\multicolumn{6}{@{}l}{\emph{SPX, Jan.--June 2025}}\\
+\rows{monthly-spx-dev}{}
+\bottomrule
+\end{tabular}
+\caption{The monthly chain by the distance of the strike from the money.}
+\label{tab:monthly}
+\end{table}
+
+\section{Errors in points of volatility}\label{sec:points}
+
+\Cref{tab:points} measures the distance to the spread in points of implied volatility,
+and gives the share of the hidden quotes whose spread contains the price of the rule.
+
+% points-DATA of rules_tex.py.
+\begin{table}[tbp]
+\centering\footnotesize
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+ & & \multicolumn{3}{c}{error (points)} & \multicolumn{3}{c}{inside the spread
+ (\%)}\\
+\cmidrule(lr){3-5}\cmidrule(l){6-8}
+data & chain & usual & strike & rays & usual & strike & rays\\
+\midrule
+\rows{points-spx-2026}{SPX, 2026 & \pending{4 rows}\\}
+\rows{points-spx-2023-24}{SPX, June 2023--Dec.\ 2024 & \pending{4 rows}\\}
+\rows{points-ndx}{Nasdaq-100 & \pending{4 rows}\\}
+\rows{points-rut}{Russell 2000 & \pending{4 rows}\\}
+\rows{points-btc-2022-24}{Bitcoin, 2022--2024 & \pending{3 rows}\\}
+\rows{points-eth-2022-24}{Ether, 2022--2024 & \pending{3 rows}\\}
+\bottomrule
+\end{tabular}
+\caption{Mean distance to the bid--ask spread in points of volatility, and the share
+of the hidden quotes with the price inside the spread, for the usual rule, averages of
+$V^2$ at equal strike and averages of $V$ along rays.}
+\label{tab:points}
+\end{table}
+
+\section{The skew and the maturities}\label{sec:skew-data}
+
+\Cref{tab:lines} has the test with two straight lines of Section~\ref{A-sec:maturity}
+for all data. Beyond two weeks the points of SPX are close to a line in $V(0)$ and far
+from one in $V(0)^2$. Within two weeks the second line is the closer one on most days in
+\pending{two of its three periods}. For the coins both lines miss by about the same, and
+for ether in 2025 the second one is closer on most days.
+
+% lines-DATA of rules_tex.py.
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{within two weeks} & \multicolumn{3}{c}{beyond two weeks}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+ & \multicolumn{2}{c}{distance (\%) from a line in} & first & \multicolumn{2}{c}
+ {distance (\%) from a line in} & first\\
+data & $V(0)$ & $V(0)^2$ & closer (\%) & $V(0)$ & $V(0)^2$ & closer (\%)\\
+\midrule
+\rows{lines-spx-2026}{}
+\rows{lines-spx-2023-24}{}
+\rows{lines-spx-test}{SPX, July--Dec.\ 2025 & \pending{row}\\}
+\rows{lines-spx-dev}{}
+\rows{lines-ndx}{Nasdaq-100 & \pending{row}\\}
+\rows{lines-rut}{Russell 2000 & \pending{row}\\}
+\rows{lines-btc-2022-24}{}
+\rows{lines-btc-test}{}
+\rows{lines-eth-2022-24}{}
+\rows{lines-eth-test}{}
+\bottomrule
+\end{tabular}
+\caption{How far $V(0)V'(0)$ is from a straight line in $V(0)$, where averages of $V$
+along rays find the skew exactly, and from one in $V(0)^2$, where the usual rule does:
+medians over the days with at least four expiries, and the share of the days on which
+the first line is closer.}
+\label{tab:lines}
+\end{table}
+
+\Cref{tab:maturity-other} is Table~\ref{A-tab:maturity} for the other data of SPX
+\pending{and for the two other indexes}. The coins have about two expiries in each class
+of maturity, too few for an exponent, and their skew changes its sign, so that its
+relative error says little. For them \cref{tab:prices} has the errors of the prices
+only.
+
+% maturity-DATA of rules_tex.py.
+\begin{table}[tbp]
+\centering\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & 2--14 days & 14--60 days & 60--180 days & over 180 days\\
+\midrule
+\multicolumn{5}{@{}l}{SPX, June 2023--Dec.\ 2024}\\
+\addlinespace
+\rows{maturity-spx-2023-24}{}
+\midrule
+\multicolumn{5}{@{}l}{SPX, Jan.--June 2025}\\
+\addlinespace
+\rows{maturity-spx-dev}{}
+\bottomrule
+\end{tabular}
+\caption{SPX in the two earlier periods, by maturity of the hidden expiry, as in
+Table~\ref{A-tab:maturity}.}
+\label{tab:maturity-other}
+\end{table}
+
+% power_maturity.csv and maturity.csv of rules-report.
+\begin{table}[tbp]
+\centering\footnotesize
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+chain & rule & 2--14 days & 14--60 days & 60--180 days & over 180 days\\
+\midrule
+\multicolumn{6}{@{}l}{\emph{Bitcoin, 2022--2024}}\\
+\rows{prices-btc-2022-24}{}
+\addlinespace
+\multicolumn{6}{@{}l}{\emph{Ether, 2022--2024}}\\
+\rows{prices-eth-2022-24}{}
+\bottomrule
+\end{tabular}
+\caption{The errors for the two coins by maturity of the hidden expiry.}
+\label{tab:prices}
+\end{table}
+
+\section{The coins within two weeks}\label{sec:weekends}
+
+\Cref{tab:weekends} compares calendar time with the clock on which a day of a weekend
+counts $0.4$ of a weekday. In 2025, where we chose this weight, the slower weekends
+lower the errors of all three rules on every chain. From 2022 to 2024 they change the
+errors along rays on the full chains by 2\% only, down for bitcoin and up for ether,
+because every hidden expiry there is a whole number of weeks away from both its
+neighbors. \pending{On the sparse chains of the same years they lower them by 21\% to
+36\%.} For SPX there is no such table, because its weekends count zero.
+
+% power_maturity.csv and maturity.csv of rules-report, for both clocks.
+\begin{table}[tbp]
+\centering\footnotesize
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+ & & \multicolumn{3}{c}{calendar time} & \multicolumn{3}{c}{slower weekends}\\
+\cmidrule(lr){3-5}\cmidrule(l){6-8}
+data & chain & usual & strike & rays & usual & strike & rays\\
+\midrule
+\multicolumn{8}{@{}l}{\pending{Six rows to come: bitcoin and ether, 2022--2024}}\\
+\rows{weekends}{}
+\bottomrule
+\end{tabular}
+\caption{The coins at hidden expiries between two days and two weeks away: errors of the
+usual rule, of averages of $V^2$ at equal strike and of averages of $V$ along rays, on
+two clocks.}
+\label{tab:weekends}
+\end{table}
+
+\section{Products}\label{sec:products}
+
+\Cref{tab:money-full} has all strikes of Table~\ref{A-tab:money}, for both periods.
+\Cref{tab:local} compares the local volatility of the sparse chains with that of the
+full chain, as in Section~\ref{A-sec:worth}: at the hidden expiries, on average over the
+strikes at $0$, $\pm1$ and $\pm2$ standard deviations.
+
+% money-DATA of rules_tex.py.
+\begin{table}[tbp]
+\centering\footnotesize
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{full chain} & \multicolumn{4}{c}{factor $2.2$}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-7}
+ & half & usual & half & usual & $V^2$ at & call\\
+ & spread & rule & spread & rule & equal strike & prices\\
+\midrule
+\multicolumn{7}{@{}l}{\emph{SPX, 2026}}\\
+\rows{money-spx-2026}{}
+\midrule
+\multicolumn{7}{@{}l}{\emph{SPX, June 2023--Dec.\ 2024}}\\
+\rows{money-spx-2023-24}{}
+\bottomrule
+\end{tabular}
+\caption{Mean size of the difference between averages of $V$ along rays and three other
+rules, next to half the bid--ask spread, in percentage points, as in
+Table~\ref{A-tab:money}.}
+\label{tab:money-full}
+\end{table}
+
+% local-DATA of rules_tex.py.
+\begin{table}[tbp]
+\centering\footnotesize
+\begin{tabular}{@{}llccccl@{}}
+\toprule
+ & & \multicolumn{3}{c}{error (points)} & change along rays (\%) & days on which\\
+\cmidrule(lr){3-5}
+data & chain & usual & strike & rays & from the usual rule & rays are closer\\
+\midrule
+\rows{local-spx-2026}{SPX, 2026 & \pending{2 rows}\\}
+\rows{local-spx-2023-24}{SPX, June 2023--Dec.\ 2024 & \pending{2 rows}\\}
+\rows{local-ndx}{Nasdaq-100 & \pending{2 rows}\\}
+\rows{local-rut}{Russell 2000 & \pending{2 rows}\\}
+\rows{local-btc-2022-24}{Bitcoin, 2022--2024 & \pending{2 rows}\\}
+\rows{local-eth-2022-24}{Ether, 2022--2024 & \pending{2 rows}\\}
+\bottomrule
+\end{tabular}
+\caption{Mean distance between the local volatility of a sparse chain and that of the
+full chain, in points of volatility.}
+\label{tab:local}
+\end{table}
+
+\FloatBarrier
+
+\section{A finite test for spline smiles}\label{sec:spline}
+
+The conditions of Theorem~\ref{A-thm:black} and Theorem~\ref{A-thm:variance} are inequalities at every strike.
+For a smile whose total variance is a cubic spline with straight wings, they can be
+decided exactly. Let $V(k)^2=a^2f(k/a)$, where $a>0$ is a scale and $f$ is a cubic
+spline, linear beyond its first and last knots, with the money in between. With $z=k/a$,
+\[
+  k(V^2)'=a^2z\,f'(z),\qquad
+  V^2-kVV'=a^2\bigl(f(z)-\tfrac12z\,f'(z)\bigr).
+\]
+Between two knots, \eqref{A-eq:variance} and \eqref{A-eq:near} are thus cubic
+inequalities in $z$, which can be decided in rational arithmetic. On the wings
+$V^2=\alpha+\beta|k|$ with $\beta\ge0$, since $V^2>0$, and \eqref{A-eq:variance} holds.
+For averages of the variance the test of a smile is therefore one cubic inequality for
+each interval between knots.
+
+For averages of the volatility nothing has to be tested on the rays that meet both
+smiles on their wings. Before the second wing starts, both smiles must satisfy
+\eqref{A-eq:near}. If a smile satisfies it at its last knot, it does so on the whole wing
+if $\beta=0$, and otherwise up to $|k|=(48-2\alpha)/\beta$. There the wing meets the ray
+with $y^2=(48-2\alpha)^2/(\beta^2(48-\alpha))$. So in addition to the cubic inequalities,
+this number has to be at least the value of $y^2=k^2/V^2$ at the last knot of the other
+smile. Both numbers are rational if the data are.
+
+\end{document}
