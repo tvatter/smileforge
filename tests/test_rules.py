@@ -932,6 +932,8 @@ def test_root_ends_the_cycles_of_newton():
 
 
 def test_rules_are_scored_on_both_clocks_for_spx(monkeypatch):
+  from dataclasses import replace
+
   from experiments.benchmark import rules_run
   from experiments.benchmark.prep import trading_time
 
@@ -940,7 +942,8 @@ def test_rules_are_scored_on_both_clocks_for_spx(monkeypatch):
 
   # A market at New York's close.
   df = market("skew", "outliers", n=8, when="2025-03-03T21:00Z")[0]
-  mk = build_market(df.assign(underlying="SPX"))
+  # Its strikes are no contracts of the index, which would leave them out.
+  mk = replace(build_market(df), underlying="SPX")
   cvi = (refuse, rules_run.FITS["cvi"][1])
   monkeypatch.setitem(rules_run.FITS, "cvi", cvi)
   e, _, f, _ = map(pd.DataFrame, rules_run.score(mk, "SPX_test"))

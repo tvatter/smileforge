@@ -219,21 +219,39 @@ def test_a_stopped_write_leaves_no_snapshot(monkeypatch, tmp_path):
   assert [len(pd.read_parquet(p)) for p in files] == [3 * 2 * 21] * 3
 
 
-def test_records_of_no_contract_are_left_out():
+@pytest.mark.parametrize("name", ["SPX", "NDX", "RUT"])
+def test_records_of_no_contract_are_left_out(name):
+  """Records at strikes that no contract has change nothing in what the fits
+  get, neither within an expiry nor as one of their own."""
   prep = pytest.importorskip("experiments.benchmark.prep")
+  models = pytest.importorskip("experiments.benchmark.models")
+  weekly = {"NDX": "NDXP"}.get(name, f"{name}W")
   day, K = "2023-06-29", 1900.0 + 5 * np.arange(-10, 11)
-  raw = pd.concat(
-    [
-      rows("RUT", day, {"2023-07-21": 1888.0}, K),
-      rows("RUTW", day, {"2023-07-07": 1885.0}, [*K, 1866.3, 1882.5]),
-    ]
-  )
   close = theta_spx.ny_time(date(2023, 6, 29), 16)
-  market = prep.build_market(
-    theta_spx.snapshot(raw, "RUT", close, 1885.0, set())
-  )
-  assert market.excluded["no_contract"] == 4
-  assert set(market.groups.strike) <= set(K)
+
+  def market(strikes, more=None):
+    expiries = {"2023-07-07": 1885.0} | (more or {})
+    parts = [
+      rows(name, day, {"2023-07-21": 1888.0}, K),
+      rows(weekly, day, expiries, strikes),
+    ]
+    raw = pd.concat(parts)
+    if more:  # the expiry has no other strikes
+      off = raw.expiration.astype(str).str.startswith("2023-07-14")
+      raw = raw[~off | (raw.strike % 5 != 0)]
+    raw = theta_spx.snapshot(raw, name, close, 1885.0, set())
+    return prep.build_market(raw)
+
+  def quotes(mk):
+    return models._train(prep.prepare(mk, np.ones(len(mk.groups), bool)))
+
+  want = market(K)
+  assert want.excluded["no_contract"] == 0
+  for more, n in ((None, 4), ({"2023-07-14": 1886.0}, 8)):
+    got = market([*K, 1866.3, 1882.5], more)
+    assert got.excluded["no_contract"] == n
+    pd.testing.assert_frame_equal(got.expiries, want.expiries)
+    pd.testing.assert_frame_equal(quotes(got), quotes(want))
 
 
 def test_the_days_of_ndx_and_rut(monkeypatch, tmp_path):

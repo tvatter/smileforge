@@ -74,6 +74,7 @@ NIGHT = 0.6
 TRADING_DAYS = 252
 # The coins trade around the clock but move less at weekends: a Saturday or a
 # Sunday, UTC, counts for this much of a weekday.
+INDEXES = ("SPX", "NDX", "RUT")
 COINS = ("BTC", "ETH")
 WEEKEND = 0.4
 
@@ -107,9 +108,10 @@ def build_market(df, min_days=2.0, max_years=3.0, truth=None):
   keep = (df["T"] >= min_days / 365) & (df["T"] <= max_years)
   excluded["maturity_range"] = int((~keep).sum())
   df = df[keep]
-  if df.underlying.iloc[0] in ("NDX", "RUT"):
+  if df.underlying.iloc[0] in INDEXES:
     # Their strikes are multiples of 5 points. On rare days the source has
-    # records on other strikes, which belong to no contract.
+    # records on other strikes, which belong to no contract: for SPX on
+    # 2023-08-16 and 2024-07-09.
     listed = df.strike % 5 == 0
     excluded["no_contract"] = int((~listed).sum())
     df = df[listed]

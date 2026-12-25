@@ -57,7 +57,7 @@ from smileforge import coverage_grid, fit_cvi, fit_lscw
 
 from . import black
 from .models import _train
-from .prep import COINS, premium, prepare, trading_time, weekend_time
+from .prep import COINS, INDEXES, premium, prepare, trading_time, weekend_time
 from .rules import (
   RULES,
   Lines,
@@ -85,7 +85,6 @@ def lscw(quotes):
   return fit_lscw(quotes, grid, prior_sd=prior, max_steps=MAX_STEPS)
 
 
-INDEXES = ("SPX", "NDX", "RUT")
 FITS = {
   "lscw": (lscw, ["mid_iv", "err"]),
   "cvi": (fit_cvi, ["mid_iv", "iv_bid", "iv_ask"]),
