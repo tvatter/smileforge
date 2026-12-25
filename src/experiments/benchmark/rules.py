@@ -14,7 +14,19 @@ them agree at the money and only the shape of the smile tells them apart:
   log V(0);
 - d1 and d2: V averaged at equal d1 or d2, two kinds of fixed delta;
 - quantiles: strikes averaged at equal risk-neutral probability;
-- blend: calls averaged at equal strike.
+- blend: calls averaged at equal strike;
+- normal: the volatility B of a price with normal instead of lognormal moves
+  averaged at equal (K - F) / B, along the rays of the (K, B) plane;
+- implicit: one implicit time step of a local volatility model, from the
+  first smile toward the second and stopped on the way (Andreasen and Huge
+  2011);
+- diffusion: a local volatility that depends on the strike and is constant in
+  time between the two expiries;
+- bass: the martingale between the two that is closest to a Brownian motion.
+
+The last three have a time of their own: they are taken at the date at which
+they have the variance asked for. A rule that does not converge raises an
+ArithmeticError or returns nan.
 
 `conditions` checks what the theorem on the rule `rays` asks of two smiles,
 and `violations` looks for a negative density or a calendar violation of its
@@ -27,11 +39,14 @@ this module reads the fitted parameters and evaluates the spline basis.
 """
 
 from bisect import bisect_left
-from functools import cached_property, partial
+from functools import cached_property, lru_cache, partial
 
 import numpy as np
+from scipy.interpolate import CubicSpline
+from scipy.linalg import solve_banded
 from scipy.ndimage import median_filter
-from scipy.special import ndtr
+from scipy.optimize import brentq
+from scipy.special import erfcx, ndtr, ndtri_exp
 
 from . import black
 
@@ -261,6 +276,303 @@ def quantiles(lo, hi, u, level, k):
   return np.where(k < 0, put, call)
 
 
+def _spline(x, y, **options):
+  """A CubicSpline. An x that does not increase or a y that is not finite
+  means that the rule fails here."""
+  try:
+    return CubicSpline(x, y, **options)
+  except ValueError as error:
+    raise ArithmeticError(f"No spline: {error}") from error
+
+
+def normal(lo, hi, u, level, k):
+  """|K - F| and the price averaged at equal |K - F| / price. There the
+  normal volatilities of the two smiles are proportional to both."""
+  c0, c1, c = (black.call(0.0, w) for w in (lo.atm**2, hi.atm**2, level))
+  s = weight(c0, c1, c, u)
+  if not 0 < s < 1:
+    return black.otm(k, (lo if s <= 0 else hi)(k)[0] ** 2)
+
+  def mean(a, b):
+    """The log of the average, from the logs."""
+    return np.logaddexp(np.log1p(-s) + a, np.log(s) + b)
+
+  # On strikes out to e^14 F; nan beyond.
+  out, x = np.full(k.shape, float(c)), np.geomspace(1e-12, 14, 2001)
+  for side in (-1, 1):
+    a, b = (black.log_otm(side * x, q(side * x)[0] ** 2) for q in (lo, hi))
+    far = np.log(np.abs(np.expm1(side * x)))
+    met = far - a <= (far - b)[-1]
+    # The strike and the price of the second smile on the rays of the first.
+    x1, b = _spline(far - b, np.c_[side * x, b])((far - a)[met]).T
+    strikes, prices = mean(side * x[met], x1), mean(a[met], b)
+    table = _spline(side * strikes, prices, extrapolate=False)
+    here = side * k > 2e-12
+    out[here] = np.exp(table(side * k[here]))
+  return out
+
+
+def _first(far):
+  """The first place where `far` holds, or the last place."""
+  return far.argmax() if far.any() else len(far) - 1
+
+
+def _date(price, lo, hi, u, level):
+  """The t in [0, 1] at which price(t), of the call at the money, has the
+  total variance `level`, or u if the two smiles agree there."""
+  if abs(hi.atm**2 - lo.atm**2) <= 1e-9 * hi.atm**2:
+    return u
+  want = black.call(0.0, level)
+  try:
+    return brentq(lambda t: price(t) - want, 0, 1, xtol=1e-15)
+  except (ValueError, RuntimeError) as error:
+    raise ArithmeticError("No date between has this level") from error
+
+
+def _contour(n=20):
+  """Points z and factors c with f(t) = Re sum c F(z / t) / t for a function
+  f with the Laplace transform F (Trefethen, Weideman and Schmelzer 2006)."""
+  x = (2 * np.arange(n // 2) + 1) * np.pi / n
+  a = 0.6407 * x
+  z = n * (0.5017 * x / np.tan(a) - 0.6122 + 0.2645j * x)
+  dz = 0.5017 / np.tan(a) - 0.5017 * a / np.sin(a) ** 2 + 0.2645j
+  return z, 2 * np.exp(z) * dz / 1j
+
+
+POINTS, FACTORS = _contour()
+
+
+class Diffusion:
+  """Prices C(t, K) from one smile at t = 0 to the next at t = 1 that solve
+  dC/dt = a(K) C'': the local volatility depends on the strike alone. With
+  `step` they solve (C - C(0)) / t = a(K) C'', one implicit step in time.
+
+  C is out of the money, on strikes out to where the second price is below
+  1e-12, and is split into the line between the two smiles and a rest that
+  is 0 at the last strikes. The equations are linear in the rest: for each t
+  one tridiagonal system with `step`, else ten, which invert the Laplace
+  transform in t. The unknown is b = 1 / a."""
+
+  def __init__(self, lo, hi, step):
+    def price(q):
+      return black.otm(self.k, q(self.k)[0] ** 2)
+
+    self.step, unit, sizes = step, 2.5 * lo.atm, []
+    for side in (-1, 1):
+      x = np.geomspace(4 * hi.atm, 25, 99)
+      x = x[_first(black.otm(side * x, hi(side * x)[0] ** 2) < 1e-12)]
+      sizes.append(int(100 * np.arcsinh(x / unit)) + 1)
+    self.k = unit * np.sinh(0.01 * np.arange(-sizes[0], sizes[1] + 1))
+    self.zero = sizes[0]  # where k = 0
+    K = np.exp(self.k)
+    h, wide = np.diff(K), K[2:] - K[:-2]
+    self.down, self.up = 2 / (h[:-1] * wide), 2 / (h[1:] * wide)
+    self.first, last = price(lo), price(hi)
+    self.gain = np.maximum(last - self.first, 1e-200)
+    # The kink of out-of-the-money prices at K = F is not part of C''.
+    kink = np.zeros(len(wide))
+    kink[self.zero - 1] = 2 / wide[self.zero - 1]
+    self.bend0, self.bend1 = (
+      np.maximum(self.bend(c) + kink, 1e-300) for c in (self.first, last)
+    )
+    gain = self.gain[1:-1]
+    if step:
+      self.b = self.bend1 / gain
+      return
+    # Change b until the rest is 0 at t = 1, up to 1e-7 of the volatility
+    # where the price is above 1e-6.
+    k, seen = self.k[1:-1], last[1:-1] > 1e-6
+    v = hi(k)[0]
+    vega = v * black.vega(k, v * v, 1.0)
+    self.b = (self.bend0 + self.bend1) / 2 / gain
+    for _ in range(60):
+      rest = self.rest(1.0)
+      if np.abs(rest[1:-1] / vega)[seen].max() < 1e-7:
+        return
+      bend = np.maximum(self.bend1 + self.bend(rest), 1e-300)
+      self.b *= np.clip(1 + rest[1:-1] / gain, 0.2, 5)
+      self.b *= np.sqrt(np.clip(self.bend1 / bend, 0.04, 25))
+    raise ArithmeticError("The local volatility did not converge")
+
+  def bend(self, y):
+    """y'' in K, inside the grid."""
+    return self.down * (y[:-2] - y[1:-1]) + self.up * (y[2:] - y[1:-1])
+
+  def solve(self, b, y):
+    """The x with b x - x'' = y inside and x = 0 at the last strikes."""
+    main = b + self.down + self.up
+    bands = np.ones((3, len(main)), main.dtype)
+    bands[0, 1:] = -self.up[:-1] / main[:-1]
+    bands[2, :-1] = -self.down[1:] / main[1:]
+    return np.pad(solve_banded((1, 1), bands, y / main), 1)
+
+  def rest(self, t):
+    change = self.bend1 - self.bend0
+    if self.step:
+      return self.solve(self.b / t, (t - 1) * change)
+    line = self.b * self.gain[1:-1]
+    return sum(
+      (
+        c / t * self.solve(z * self.b, (self.bend0 + change / z - line) / z)
+      ).real
+      for z, c in zip(POINTS / t, FACTORS)
+    )
+
+  def prices(self, t):
+    return self.first + (t * self.gain + self.rest(t) if t > 0 else 0)
+
+
+def diffusion(lo, hi, u, level, k, step=False):
+  s = weight(lo.atm**2, hi.atm**2, level, u)
+  if not 0 < s < 1:
+    return black.otm(k, (lo if s <= 0 else hi)(k)[0] ** 2)
+  m = _diffusion(lo, hi, step)
+  o = m.prices(_date(lambda t: m.prices(t)[m.zero], lo, hi, u, level))
+
+  def near(k):
+    """The log of the rule `strike`, which has the same kink at K = F."""
+    return black.log_otm(k, (1 - s) * lo(k)[0] ** 2 + s * hi(k)[0] ** 2)
+
+  seen = o > 1e-12
+  x = m.k[seen]
+  ratio = _spline(x, np.log(o[seen]) - near(x))
+  return np.exp(near(k) + ratio(np.clip(k, x[0], x[-1])))
+
+
+def _scores(smile, unit):
+  """Log-strikes k out to ten standard deviations of the law of the price S,
+  and N^-1(P(S <= e^k)) there, precise in both tails."""
+
+  def score(k):
+    v, p = smile(k)
+    d = -k / v - v / 2
+    # P(S <= e^k) = N(-d) + n(d) V'; here it or 1 - it, over n(d).
+    mills = np.sqrt(np.pi / 2) * erfcx(np.abs(d) / np.sqrt(2))
+    tail = np.maximum(mills + np.where(d > 0, p, -p), 1e-300)
+    tail = np.log(tail / black.SQRT2PI) - d * d / 2
+    x = ndtri_exp(np.minimum(tail, -1e-300))
+    return np.where(d > 0, x, -x)
+
+  x, ends = np.geomspace(4 * unit, 80, 99), []
+  for side in (-1, 1):
+    far = x[_first(side * score(side * x) > 10)]
+    ends.append(side * np.arcsinh(far / (2 * unit)))
+  k = 2 * unit * np.sinh(np.linspace(*ends, 6001))
+  return k, np.maximum.accumulate(score(k))
+
+
+class Bass:
+  """The martingale M_t = E[F(X_1) | X_t] from the law of one smile at t = 0
+  to that of the next at t = 1, where F increases and X is a Brownian motion
+  that starts from a random X_0 (Bass 1983; Backhoff-Veraguas and others
+  2020).
+
+  The unknown is g(x) = N^-1(P(X_0 <= x)) on a uniform grid. As Conze and
+  Henry-Labordere (2021), we find F from g and the second law, then a new g
+  from E[F(x + Z)] and the first law, and so on, here with Anderson's method.
+
+  Where the two smiles touch, the martingale falls apart and the parts of X_0
+  drift away from each other. So the second smile is raised to 1.001 times
+  the first where it is lower than that."""
+
+  def __init__(self, lo, hi):
+    def raised(k):
+      (v, p), (w, q) = lo(k), hi(k)
+      v, p = 1.001 * v, 1.001 * p
+      return np.maximum(v, w), np.where(v > w, p, q)
+
+    self.pair = lo, hi
+    r = min(lo.atm / hi.atm, 1 / 1.001) ** 2
+    sd = np.sqrt(r / (1 - r))  # of X_0 between lognormal laws
+    self.h = min(0.1, sd / 6)
+    n = int((8 * np.sqrt(1 + sd * sd) + 16) / self.h)
+    self.x = self.h * np.arange(-n, n + 1)
+    k0, z0 = _scores(lo, lo.atm)
+    k1, z1 = _scores(raised, lo.atm)
+
+    def F(g):
+      """F on the grid, from the law of X_1."""
+      p, q = self.blur(ndtr(g), 1), self.blur(ndtr(-g), 1)
+      z = ndtri_exp(np.log(np.clip(np.minimum(p, q), 1e-300, 0.5)))
+      return np.exp(np.interp(np.where(p < q, z, -z), z1, k1))
+
+    g, rounds = self.x / sd, []
+    for _ in range(200):
+      m = self.blur(F(g), 1)
+      # The grid moves the means a little apart, and then g drifts.
+      mass = np.exp(-g * g / 2) * np.gradient(g)
+      m *= np.interp(g, z0, np.exp(k0)) @ mass / (m @ mass)
+      new = np.interp(np.log(m), k0, z0)
+      seen = np.abs(g) < 5
+      miss = np.abs(new - g)[seen].max(initial=0)
+      if not miss > 3e-4:  # nan ends the rounds too, for the check below
+        break
+      rounds = [*rounds[-5:], (new, new - g)]
+      if len(rounds) > 1:
+        w = np.exp(-np.minimum(g * g, 64) / 4)
+        to, off = (np.diff(y, axis=0).T for y in zip(*rounds))
+        c = np.linalg.lstsq(off * w[:, None], (new - g) * w, rcond=1e-10)[0]
+        fast = np.maximum.accumulate(new - to @ c)
+        if np.abs(fast - g)[seen].max() < min(1, 100 * miss):
+          new = fast
+      g = new
+    else:
+      raise ArithmeticError("The law of X_0 did not converge")
+    self.g, self.F = g, F(g)
+    # Only the right g gives both smiles back. Laws with a negative density
+    # have none.
+    k = lo.atm * np.linspace(-3, 3, 13)
+    for t, smile in enumerate(self.pair):
+      v = smile(k)[0]
+      off = self.prices(t, k) - black.otm(k, v * v)
+      if not (np.abs(off) < 5e-3 * v * black.vega(k, v * v, 1.0)).all():
+        raise ArithmeticError("The martingale misses one of the two smiles")
+
+  def blur(self, y, variance):
+    """The mean of y(x + Z), Z normal, for y on the grid and flat beyond."""
+    s = variance / self.h**2
+    if s < 1:
+      w = np.array([s / 2, 1 - s, s / 2])
+    else:
+      n = int(9 * np.sqrt(s)) + 1
+      w = np.exp(-(np.arange(-n, n + 1) ** 2) / (2 * s))
+      w /= w.sum()
+    return np.convolve(np.pad(y, len(w) // 2, mode="edge"), w, mode="valid")
+
+  def prices(self, t, k):
+    """Out of the money: the integral of P(M_t > m) over m > K, or that of
+    P(M_t < m) over m < K, up to the end of the grid. Beyond it, where the
+    two smiles almost touch or have no price, a straight line in t."""
+    x = self.x
+    log_m = _spline(x, np.log(self.blur(self.F, 1 - t)))
+    y = log_m(x)
+    slope = log_m(x, 1) * np.exp(y)
+    above, below = (self.blur(ndtr(side * self.g), t) for side in (-1, 1))
+    call = _spline(-x[::-1], (above * slope)[::-1]).antiderivative()
+    put = _spline(x, below * slope).antiderivative()
+    at = np.interp(k, np.maximum.accumulate(y), x)
+    for _ in range(3):
+      step = (log_m(at) - k) / np.maximum(log_m(at, 1), 1e-12)
+      at = np.clip(at - step, x[0], x[-1])
+    far = np.where(k < 0, np.minimum(k, y[0]), np.maximum(k, y[-1]))
+    a, b = (black.otm(far, q(far)[0] ** 2) for q in self.pair)
+    return (1 - t) * a + t * b + np.where(k < 0, put(at), call(-at))
+
+
+def bass(lo, hi, u, level, k):
+  s = weight(lo.atm**2, hi.atm**2, level, u)
+  if not 0 < s < 1:
+    return black.otm(k, (lo if s <= 0 else hi)(k)[0] ** 2)
+  m = _bass(lo, hi)
+  zero = np.zeros(1)
+  t = _date(lambda t: m.prices(t, zero)[0], lo, hi, u, level)
+  return m.prices(t, k)
+
+
+# A gap has several expiries and levels.
+_diffusion, _bass = lru_cache(maxsize=4)(Diffusion), lru_cache(maxsize=4)(Bass)
+
+
 RULES = {
   "rays": average,
   "rays-variance": partial(average, power=2),
@@ -271,23 +583,11 @@ RULES = {
   "d2": partial(average, lam=0.5),
   "quantiles": quantiles,
   "blend": blend,
+  "normal": normal,
+  "implicit": partial(diffusion, step=True),
+  "diffusion": diffusion,
+  "bass": bass,
 }
-
-
-def _wing(smile, side):
-  """Of the straight wing w = al + be |k| beyond the end knot: al, be, the
-  ray |y| where it starts and the one up to which V^2 - k V V' <= BOUND."""
-  knot = smile.family.knots[-1 if side > 0 else 0]
-  k = np.array([knot * smile.a])
-  v, p = (float(x[0]) for x in smile(k))
-  be = max(2 * v * p * side, 0.0)
-  al = v * v - be * abs(k[0])
-  start = abs(k[0]) / v
-  # On the wing, V^2 - k V V' = al + be |k| / 2.
-  if be <= 1e-12:
-    return al, be, start, np.inf if al <= BOUND else start
-  stop = max(2 * (BOUND - al) / be, abs(k[0]))
-  return al, be, start, stop / np.sqrt(al + be * stop)
 
 
 def _largest(smile, k):
@@ -296,15 +596,25 @@ def _largest(smile, k):
   return float((v * v - k * v * p).max())
 
 
-def reaches(lo, hi, near):
-  """The largest V^2 - k V V' of both smiles, over two sets of rays: up to
-  the last one on which a smile is not straight yet (`reach`), and between the
-  quotes of both (`reach_quoted`, nan without such a ray). `near` is that
-  between the end knots: beyond them V^2 - k V V' only grows."""
+def conditions(lo, hi):
+  """What the theorem asks of two smiles, each free of butterfly arbitrage
+  and ordered, for every average along rays to be so: on every ray both have
+  V^2 - k V V' <= BOUND, or both are on straight wings w = al + be |k|.
+
+  Returns the largest V^2 - k V V' of both: `near`, between the end knots;
+  `reach`, up to the last ray on either side on which a smile is not straight
+  yet; `reach_quoted`, on the rays between the quotes of both, or nan without
+  such a ray; and whether the condition holds, which is `reach` <= BOUND."""
 
   def rays(ends):
     return np.array([k / q(k)[0] for q, k in zip((lo, hi), ends)]).T
 
+  near = 0.0
+  for q in (lo, hi):
+    z = np.asarray(q.family.knots)
+    k = q.a * np.union1d(np.linspace(z[0], z[-1], 801), z)
+    near = max(near, _largest(q, k))
+  # Beyond the end knots V^2 - k V V' only grows.
   first, last = rays(
     [q.a * np.asarray(q.family.knots)[[0, -1]] for q in (lo, hi)]
   )
@@ -312,51 +622,17 @@ def reaches(lo, hi, near):
   reach = max(
     near, *(_largest(q, strike_at(q, y, y * q.atm)) for q in (lo, hi))
   )
+  out = dict(near=near, reach=reach, reach_quoted=np.nan, ok=reach <= BOUND)
   first, last = rays([q.quoted for q in (lo, hi)])
   y = np.array([first.max(), last.min()])
   if y[0] > y[1]:
-    return dict(reach=reach, reach_quoted=np.nan)
+    return out
   inside = []
   for q in (lo, hi):
     k, z = strike_at(q, y, y * q.atm), q.a * np.asarray(q.family.knots)
     k = np.r_[np.linspace(*k, 801), z[(z > k[0]) & (z < k[1])]]
     inside.append(_largest(q, k))
-  return dict(reach=reach, reach_quoted=max(inside))
-
-
-def conditions(lo, hi):
-  """What the theorem asks of two smiles, each free of butterfly arbitrage
-  and ordered, for every average along rays to be so.
-
-  At each ray either both have V^2 - k V V' <= BOUND, or both are on a
-  straight wing w = al + be |k| there and, with |y| the ray where the first
-  one passes the bound, (y^2 + 4 min al / be^2)(1 - m^2/4) >= 1, m a bound on
-  the slopes of V in y from there on. Returns `near`, the largest
-  V^2 - k V V' between the end knots; `start`, the least of |y| over the ray
-  where both wings are straight; `far`, the least left side of the last
-  inequality; whether all hold (`ok`); and what `reaches` adds to `near`."""
-  near = 0.0
-  for q in (lo, hi):
-    z = np.asarray(q.family.knots)
-    k = q.a * np.union1d(np.linspace(z[0], z[-1], 801), z)
-    near = max(near, _largest(q, k))
-  start = far = np.inf
-  for side in (-1, 1):
-    al, be, edge, stop = np.array([_wing(q, side) for q in (lo, hi)]).T
-    y = stop.min()
-    if not np.isfinite(y):
-      continue
-    start = min(start, y / edge.max())
-    s = be > 1e-12
-    if not s.any():
-      continue
-    ratio = 4 * al[s] / be[s] ** 2
-    r = np.sqrt(np.maximum(1 + ratio / y**2, 1e-300))
-    m = np.maximum(be[s] * (1 + r) / (2 * r), be[s]).max()
-    far = min(far, (y**2 + ratio.min()) * (1 - m * m / 4))
-  ok = near <= BOUND and start >= 1 and far >= 1
-  out = dict(near=near, start=start, far=far, ok=bool(ok))
-  return out | reaches(lo, hi, near)
+  return out | dict(reach_quoted=max(inside))
 
 
 def on_rays(smile, y):
