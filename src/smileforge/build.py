@@ -52,7 +52,9 @@ def build_surface(
   Returns Built(surface, repairs): the surface and the repair steps that
   its slices took. Raises Rejected if the repaired slices fail the
   certificate, which can happen: a slice that runs off where there are no
-  quotes may be beyond repair.
+  quotes may be beyond repair. The repair does not aim at the bound of 24
+  that two slices or more must meet (docs/certificate.md): slices beyond it
+  are refused.
 
   trace, a dict, records for benchmarks the wall time (ms) of the
   certificate of the slices as given (certify_fitted_ms) and, if it rejects

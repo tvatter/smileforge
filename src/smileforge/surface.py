@@ -15,8 +15,7 @@ from .exact import certify
 from .family import Family, Natural, family_of
 
 # The steps of _average: those before it keeps a bracket (three are typical
-# on market data, one call in thirty takes more than four), and all of them
-# (at most 30 on 20,000 random pairs of wiggly slices).
+# on market data), and all of them.
 _FREE, _STEPS = 4, 200
 
 
