@@ -51,7 +51,7 @@ So $f_i$ is of class $C^1$, cubic on each cell and affine on each wing, and its 
 
 A CVI slice fits the implied variance $\sigma^2$ as such a B-spline in $z=k/(\sigma^\ast\sqrt{T})$: it is the row with level $a=\sigma^\ast\sqrt{T}$ and shape $f=\sigma^2/\sigma^{\ast2}$, that is, CVI's weights divided by $\sigma^{\ast2}$.
 
-Every binary64 parameter is read as an exact dyadic rational. A family gives the certificate the exact cubic coefficients of each basis function on each cell (`family.exact()`), computed once over the rationals: by solving the spline system for `Natural`, by the Cox–de Boor recursion for `Clamped`. All later tests use Python integers. The certificate therefore concerns the mathematical spline that the stored floats define exactly.
+Every binary64 parameter is read as an exact dyadic rational. A family gives the certificate the exact cubic coefficients of each basis function on each cell (`family.exact()`), computed once over the rationals: by solving the spline system for `Natural`, by the Cox–de Boor recursion for `Clamped`. All later tests use Python integers; for obligation 2, a [floating-point filter](#the-floating-point-filter) comes first. The certificate therefore concerns the mathematical spline that the stored floats define exactly.
 
 **The family check.** The certificate first checks what the family gives it: integers with positive scales, strictly increasing knots, one coefficient per cell, power and parameter, $\varphi_0\in\{0,1\}$, and the value and the slope of every basis function continuous at every interior knot, in exact arithmetic. A family that fails raises plain `Rejected`. The $C^1$ check is part of the proof: at a kink of $f$ the density has an atom, negative if the slope drops, and no test on a cell or a wing would see it. Continuity of $f''$ is not required.
 
@@ -62,7 +62,7 @@ Obligations 1 to 4 are the conditions above on the slices. Obligation 5 is for t
 | # | Obligation | Condition | Method | Outcome when it fails |
 |---|---|---|---|---|
 | 1 | Positive variance on each knot cell | $f_i>0$, hence $w_i>0$ | Strict Bernstein positivity of the cubic, de Casteljau subdivision to depth 9 | `Violation` if an end ordinate is $\le0$ (the polynomial's value at a point); otherwise `Inconclusive` |
-| 2 | Density on each cell | $Q=16f^2g\ge0$ with $z=k/a$; $Q=4(2f-zf')^2-(4f+a^2f^2)f'^2+8f^2f''$ is a polynomial of degree 10 in the cell coordinate, with the cell's own $f''$ at its two knots | Nonnegative Bernstein form, depth 9 | `Violation` with witness $k$, or `Inconclusive` |
+| 2 | Density on each cell | $Q=16f^2g\ge0$ with $z=k/a$; $Q=4(2f-zf')^2-(4f+a^2f^2)f'^2+8f^2f''$ is a polynomial of degree 10 in the cell coordinate, with the cell's own $f''$ at its two knots | Nonnegative Bernstein form, depth 9, on the cells that the [filter](#the-floating-point-filter) leaves | `Violation` with witness $k$, or `Inconclusive` |
 | 3 | Both affine wings | Outward slope $m\ge0$ (otherwise $w$ reaches 0); Lee bound $a\,m<2$, i.e. $\lvert dw/dk\rvert<2$; along the wing $f=v+y$ with $y\ge0$, and $Q$ is exactly the quadratic $Q_2y^2+Q_1y+Q_0$ | Exact sign test of the quadratic ($Q_2>0$ and $Q_0\ge0$, then $Q_1\ge0$ or $Q_1^2\le4Q_2Q_0$). No bisection | Always `Violation` |
 | 4 | Calendar at fixed $k$ between adjacent expiries | $w_{i+1}(k)-w_i(k)\ge0$ for all $k$ | The difference is a cubic on each cell of the merged partition $\{a_iz_j\}\cup\{a_{i+1}z_j\}$, affine continuations included. Nonnegative Bernstein form, depth 9. Beyond the merged partition, both slices are affine. Gap $\ge0$ at the last breakpoint and ordered outward slopes then give gap $\ge0$ to infinity | `Violation` (negative end ordinate or reversed tail slopes, witness $k=\pm\infty$) or `Inconclusive` |
 | 5 | Averages along rays between adjacent expiries, on each side of the money | Some ray $k/\sqrt w=\pm Y$ splits the side in two. Before it, both slices have $w-\tfrac12kw'\le24$. From it on, both are on their wings | On each cell, $24-a^2(f-\tfrac12zf')$ is a cubic: nonnegative Bernstein form, depth 9. On the wings, a comparison of rationals | Always `Inconclusive`: the slices are free of arbitrage, the smiles between them are not proven to be |
@@ -113,6 +113,39 @@ In the second bracket, $p_i^3/v_i^2\le p_i-p_i^3/4$, and $p-p^3/4$ is concave fo
 **What is checked.** On each cell of each slice, the bound $w-\tfrac12kw'\le24$. A wing that rises meets the bound up to $\lvert k\rvert=(48-2\alpha)/\beta$, and a flat wing meets it everywhere if its end knot does. On each side of the money, for two adjacent slices, $Y$ is the smaller $\lvert y\rvert$ of the points where the bound stops, and both end knots of the side must lie on rays $\lvert y\rvert\le Y$. The certificate compares the squares of these numbers, which are rational.
 
 **Is it needed?** Obligations 1 to 4 alone do not suffice. `tests/test_surface.py` has two slices that pass them, with ATM total standard deviations 4.95 and 8, whose average has a negative density at the money, in rational arithmetic (`test_the_bound_is_needed`). Nor would a number larger than 24 do: two smiles with zero density at the money, just beyond 24 there, can have an average with a negative density (`test_no_larger_bound_would_do`). The bound matters only at such total variances: a flat smile meets it up to $\sqrt w=\sqrt{24}\approx4.9$, an implied volatility of 490% over one year.
+
+## The floating-point filter
+
+In integers, obligation 2 takes about 60% of the time of a certificate, although on nearly every cell $Q$ is far from zero. So `filter.py` first computes its Bernstein coefficients in binary64. Where all of them exceed a proven bound on their rounding errors, $Q>0$ on the cell, and the exact test, which would succeed at its first step, is skipped. The filter never rejects: every other cell and every other obligation is decided in exact arithmetic. It changes the time of a certificate, not its outcome.
+
+**What is computed.** On a cell with left knot $l$ and width $h$, let $z=l+ht$ and $f=\sum_{e\le3}p_et^e$ for $0\le t\le1$, and let $D$ and $S$ be the first two derivatives of $f$ in $t$. Then
+
+$$h^2Q=4U^2-(4+a^2f)\,f\,D^2+8f^2S,\qquad U=2hf-zD.$$
+
+The exact numbers $p_e$, $l$, $h$ and $a$, all quotients of integers, are rounded to binary64 once each. $h^2Q$ is then evaluated at eleven nodes $t$, multiples of $1/32$, where the powers of $t$ and their derivatives are exact in binary64. A matrix, computed over the rationals and rounded once, turns these values into the Bernstein coefficients $b_0,\dots,b_{10}$ of $h^2Q$. Beside each number $x$, the program computes its *magnitude* $X$: the same expression with $\lvert p_e\rvert$, $\lvert l\rvert$ and the absolute values of the matrix, and with a plus for every minus. $B_i$ is the magnitude of $b_i$, and hats denote what is computed.
+
+**Theorem.** Let each of the numbers $p_e$, $l$, $h$ and $a$ be zero or, once rounded, between $2^{-80}$ and $2^{80}$ in absolute value. If $\hat b_i>2^{-45}\hat B_i$ for all $i$, then $b_i>0$ for all $i$, and $Q>0$ on the cell.
+
+**Proof.** Two things are assumed of the machine. An operation returns the exact result rounded to nearest (IEEE 754), so with a relative error of at most $\varepsilon=2^{-53}$, unless it overflows or underflows. An entry of a matrix product is the sum of its products, taken in any order, as in BLAS libraries. Say that $\hat x$ has *order* $n$ if $\lvert x\rvert\le X$, $\lvert\hat x-x\rvert\le((1+\varepsilon)^n-1)X$ and $\hat X\ge(1-\varepsilon)^nX$: order 0 if it is exact, 1 if it is rounded once.
+
+- If $\hat x$ and $\hat y$ have orders $m$ and $n$, their computed product has order $m+n+1$, since $\lvert\hat x\hat y-xy\rvert\le\lvert\hat x-x\rvert\lvert\hat y\rvert+\lvert x\rvert\lvert\hat y-y\rvert\le((1+\varepsilon)^{m+n}-1)XY$ and one rounding follows. Their computed sum or difference has order $\max(m,n)+1$, likewise. Zeros and factors $\pm2^j$ cost nothing.
+- So a sum of $N$ products of order $n$ has order $n+N-1$, whatever the order of summation, and no more if additions are fused with multiplications.
+
+This gives:
+
+| Computed number | Order |
+|---|---|
+| $f$, $D$ and $S$: four, three and two products of some $p_e$ with an exact number | $(1+0+1)+3=5$, then $4$ and $3$ |
+| $z=l+h\cdot t$, then $U=2h\cdot f-z\cdot D$ | $3$, then $(3+4+1)+1=9$ |
+| $4U\cdot U$ and $8f\cdot f\cdot S$ | $19$ and $15$ |
+| $4+a\cdot a\cdot f$, then its product with $f$, $D$ and $D$ | $10$, then $10+5+4+4+3=26$ |
+| $h^2Q$ at a node, then $b_i$: eleven products with rounded entries | $28$, then $(28+1+1)+10=40$ |
+
+Nothing underflows or overflows. The rounded numbers are multiples of $2^{-132}$, the exact ones of $2^{-15}$ and the matrix of $2^{-56}$. The exponents add up in products, a sum keeps the larger, and rounding a multiple of $2^{-s}$, $s\le1022$, gives a multiple of $2^{-s}$. So every computed number, $2^{-45}\hat B_i$ included, is a multiple of $2^{-953}$, and none exceeds $2^{600}$.
+
+Hence $\lvert\hat b_i-b_i\rvert\le((1+\varepsilon)^{40}-1)(1-\varepsilon)^{-40}\hat B_i<41\,\varepsilon\hat B_i$, while $\hat b_i>2^{-45}\hat B_i=256\,\varepsilon\hat B_i$. $\square$
+
+In the other rounding modes of IEEE 754, $\varepsilon$ is $2^{-52}$ and the margin still suffices. A slice with a number out of range gets the exact test on all its cells. The count does not depend on the family or its number of knots, as the filter starts from the exact $p_e$, which obligation 4 needs anyway. `tests/test_filter.py` counts the roundings again on the code itself and compares its results with rational arithmetic. A search for large errors found none above $15\,\varepsilon\hat B_i$.
 
 ## Before the first expiry (no extra obligation)
 

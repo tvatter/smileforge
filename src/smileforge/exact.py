@@ -5,7 +5,10 @@ a C^1 piecewise cubic on the family's knots with tangent wings, read from
 the family's exact cell coefficients. A bare knot grid means LSCW's
 natural spline, natural.Natural.
 
-Integers in the inner loops are Python arbitrary-precision integers.
+Integers in the inner loops are Python arbitrary-precision integers. Only the
+density test has a floating-point filter in front of it (filter.py), which
+accepts most cells under a proven bound on its rounding errors and never
+rejects one.
 Every obligation ends in one of three outcomes. A proof accepts it. An exact
 witness, a point where the polynomial in question is negative, raises
 Violation. Exhausting the subdivision budget without either raises
@@ -27,6 +30,7 @@ from math import comb, inf, isfinite, lcm
 from operator import mul
 
 from .family import family_of
+from .filter import proven
 
 
 class Rejected(ValueError):
@@ -294,6 +298,17 @@ def _checked(g, ticks, div, rows, size, c, knots, kinds):
   return _Spline(g, ticks, div, rows, c)
 
 
+def _form(spline, row):
+  """The exact form of a row: level numerator and denominator, the shape
+  denominator and the cell polynomials, scaled by that denominator."""
+  a, ad = row[0].as_integer_ratio()
+  bd, b = _common(row[1:])
+  den = bd * spline.div
+  values = [sum(map(mul, t, b)) for t in spline.rows]
+  values[::4] = [v + spline.constant * den for v in values[::4]]
+  return a, ad, den, tuple(zip(*(values[e::4] for e in range(4))))
+
+
 def _ends(ticks, pieces):
   """Per side, at its end knot: f=v/den, its outward slope dp/(h*den) in
   ticks, the width h of its cell and its outward coordinate, in ticks."""
@@ -316,22 +331,13 @@ def _ends(ticks, pieces):
 
 @lru_cache(maxsize=4096)
 def _slice(spline, row):
-  """Obligations 1-3 for one row. Returns its exact form for the pairs:
-  level numerator and denominator, the shape denominator, the cell
-  polynomials and the outward edge slopes (both scaled by that
-  denominator)."""
-  g, ticks, div = spline.g, spline.ticks, spline.div
-  a, ad = row[0].as_integer_ratio()
-  bd, b = _common(row[1:])
-  den = bd * div
-  n = len(ticks) - 1
-  values = [sum(map(mul, t, b)) for t in spline.rows]
+  """Obligations 1-3 for one row. Returns what the pairs need: its exact
+  form, and the outward edge slopes on the scale of its cell polynomials."""
+  g, ticks = spline.g, spline.ticks
+  a, ad, den, pieces = _form(spline, row)
   level = F(a, ad)
-  pieces = []
-  for j in range(n):
-    p = values[4 * j : 4 * j + 4]
-    p[0] += spline.constant * den
-    pieces.append(tuple(p))
+  clear = proven(spline, a, ad, den, pieces)
+  for j, p in enumerate(pieces):
 
     def at(t, j=j):
       return _strike(level * (ticks[j] + (ticks[j + 1] - ticks[j]) * t) / g)
@@ -342,6 +348,8 @@ def _slice(spline, row):
       f"Positive variance on interval {j}:",
       at,
     )
+    if clear[j]:
+      continue  # Q > 0, proven in floating point: the test below would pass
     q = _density(p, ticks[j], ticks[j + 1] - ticks[j], g, den, a, ad)
     bern = [sum(map(mul, q, t)) for t in _weights(10)]
     _require(
@@ -359,7 +367,7 @@ def _slice(spline, row):
         edge,
       )
     slopes.append(dp)
-  return a, ad, den, tuple(pieces), tuple(slopes)
+  return a, ad, den, pieces, tuple(slopes)
 
 
 @lru_cache(maxsize=4096)
