@@ -1,6 +1,6 @@
 """What the choice of the rule between two expiries is worth in money.
 
-At every expiry hidden from a fit, as in rules_run.py, the rules price four
+At every expiry hidden from a fit, as in rules_run.py, RULES_MONEY price four
 products from the two fitted neighbors, in percentage points:
 
 - digital: a call spread between the two quoted strikes around k = z V(0),
@@ -16,10 +16,13 @@ V(0) is the total volatility at the money of the hidden expiry itself. The
 market's own digitals and strips come from its quotes, with half their spread
 (`half`). The other two products have no quotes: `half` is then that of the
 hidden expiry's option closest to the money, in volatility.
+
+`local` is a run of its own, on thinned chains only. There the smiles of all
+expiries give a local volatility at a hidden date, and it says how far that of
+each rule is from it.
 """
 
 from concurrent.futures import ProcessPoolExecutor
-from itertools import pairwise
 
 import numpy as np
 import pandas as pd
@@ -35,10 +38,29 @@ from .rules import RULES, Smile
 from .rules_run import MIN_QUOTES, clocks, level_between
 from .splits import between
 
+RULES_MONEY = (
+  "rays",
+  "rays-variance",
+  "rays-log",
+  "strike",
+  "shape",
+  "d1",
+  "d2",
+  "quantiles",
+  "blend",
+)
 RULES_FORWARD = ("rays", "strike", "blend")
 DESIGNS = ("one-out", "thin-0.4")
 LEVELS = ("linear", "power")
 NODES, STEPS = 421, 32  # of the Markov chain in `transition`
+BEYOND = 14 / 365  # hidden expiries that the results count
+# `local`: the rules and the columns of their levels, as in rules_run.score;
+# the strikes and their step in units of V(0); and the least distance of the
+# other two dates, as ratios of times.
+RULES_LOCAL = ("rays", "strike", "shape", "d2")
+COLUMNS = ("err", "power", "own")
+Z, STEP = np.arange(-2, 3), 0.05
+EARLIER, LATER = 0.87, 1.15
 
 
 def surface(rule, lo, hi, times, level):
@@ -174,7 +196,7 @@ def price_expiry(prep, e, lo, hi, times, tau):
   near = q.iloc[int(np.abs(k).argmin())]
   add("market", "", "volatility", 0, near.mid_iv, near.err)
 
-  for rule in RULES:
+  for rule in RULES_MONEY:
     for level in LEVELS:
       price = surface(rule, lo, hi, times, level)
       o = price(tau, k)
@@ -195,24 +217,26 @@ def price_expiry(prep, e, lo, hi, times, tau):
   return rows
 
 
-def money(market, key):
-  """The rows of one snapshot: a hidden expiry, rule, level and product each.
-  Leaves out what rules_run.score does: fits that the library rejects, and
-  days on which two expiries fall at one time of the clock."""
+def fitted(market, key, designs):
+  """A prepared snapshot, its expiries e with their times on the main clock
+  and, per design (`all` hides nothing), the kept expiries, the hidden ones
+  and the smiles fitted to the kept. Leaves out what rules_run.score does:
+  fits that the library rejects, and days on which two expiries fall at one
+  time of the clock."""
   prep = prepare(market, np.ones(len(market.groups), bool))
   t = _train(prep)
   count = t.groupby("e").size()
   e = count.index[count >= MIN_QUOTES].to_numpy()
-  T, tau = prep.T[e], next(iter(clocks(market).values()))[e]
+  tau = next(iter(clocks(market).values()))[e]
+  fits = {}
   if (np.diff(tau) <= 0).any():
     print(f"{key}: two expiries at one time", flush=True)
-    return []
-  designs = between(T)
-  rows = []
-  for design in DESIGNS:
-    if design not in designs:
+    return prep, e, tau, fits
+  parts = between(prep.T[e]) | {"all": (np.arange(len(e)), [])}
+  for design in designs:
+    if design not in parts:
       continue
-    kept, held = designs[design]
+    kept, held = parts[design]
     q = t[t.e.isin(e[kept])]
     times = pd.Series(tau, e).loc[q.e].to_numpy()
     scale = np.sqrt(q["T"].to_numpy() / times)[:, None]
@@ -222,31 +246,118 @@ def money(market, key):
       print(f"{key} {design}: {error}", flush=True)
       continue
     smiles = [Smile(r.fitted.family, p) for p in r.fitted.parameters]
-    for (i, lo), (j, hi) in pairwise(zip(kept, smiles)):
-      for h in held[(held > i) & (held < j)]:
-        at = dict(snapshot=key, day=f"{market.snapshot:%Y%m%d}", design=design)
-        at.update(e=int(e[h]), T=T[h], T0=T[i], T1=T[j])
-        new = price_expiry(prep, e[h], lo, hi, tau[[i, j]], tau[h])
-        rows += [at | x for x in new]
+    fits[design] = kept, held, smiles
+  return prep, e, tau, fits
+
+
+def hidden(prep, key, e, fits):
+  """Each hidden expiry h of the fits: what its rows have in common, h, its
+  two kept neighbors and their smiles."""
+  T = prep.T[e]
+  for design, (kept, held, smiles) in fits.items():
+    for h in held:
+      m = int(np.searchsorted(kept, h))
+      i, j = ends = kept[m - 1 : m + 1]
+      day = f"{prep.market.snapshot:%Y%m%d}"
+      at = dict(snapshot=key, day=day, design=design)
+      at.update(e=int(e[h]), T=T[h], T0=T[i], T1=T[j])
+      yield at, h, ends, smiles[m - 1 : m + 1]
+
+
+def money(market, key):
+  """The rows of one snapshot: a hidden expiry, rule, level and product each."""
+  prep, e, tau, fits = fitted(market, key, DESIGNS)
+  rows = []
+  for at, h, ends, smiles in hidden(prep, key, e, fits):
+    new = price_expiry(prep, e[h], *smiles, tau[ends], tau[h])
+    rows += [at | x for x in new]
+  return rows
+
+
+def dupire(w, times, k, h):
+  """Local volatilities in points at the strikes k, by differences, from the
+  total variances w at three times (first axis) and at k - h, k and k + h
+  (second axis): dw/dt over Durrleman's g. One below zero counts as zero."""
+  low, mid, high = w[1]
+  p, q = (high - low) / (2 * h), (high - 2 * mid + low) / h**2
+  g = (1 - k * p / (2 * mid)) ** 2 - p * p / 4 * (1 / mid + 1 / 4) + q / 2
+  slope = (w[2][1] - w[0][1]) / (times[2] - times[0])
+  return 100 * np.sqrt(np.maximum(slope / g, 0))
+
+
+def local_expiry(full, tau, h, ends, smiles):
+  """Local volatilities in points at the hidden expiry h and the strikes
+  z V(0), z in Z: those of `full`, the smiles fitted to all expiries, at the
+  times tau, and those of each rule between the `smiles` of the two kept
+  expiries `ends`. V(0) is that of full[h]. A rule has the three levels of
+  rules_run.score, `own` being that of `full`, cut to the range of `smiles`.
+
+  All take the same differences (`dupire`), with the step STEP V(0) in the
+  strike, and in time between the closest expiries that are EARLIER and LATER
+  enough, the kept ones at most. Without them there is no result."""
+  near = np.arange(ends[0], ends[1] + 1)
+  early = near[tau[near] <= EARLIER * tau[h]]
+  late = near[tau[near] >= LATER * tau[h]]
+  if not (len(early) and len(late)):
+    return []
+  dates = [early[-1], h, late[0]]
+  a, times = full[h].atm, tau[ends]
+  k = np.ravel(a * (Z + STEP * np.c_[[-1, 0, 1]]))
+  w0, w1 = (q.atm**2 for q in smiles)
+
+  def variance(rule, level, n):
+    """Of a rule at the expiry n: a kept one has its own smile."""
+    if n in ends:
+      return smiles[int(n == ends[1])](k)[0] ** 2
+    own = min(max(full[n].atm ** 2, w0), w1)
+    levels = dict(zip(COLUMNS, (*level_between(w0, w1, times, tau[n]), own)))
+    u = (tau[n] - times[0]) / (times[1] - times[0])
+    return black.implied_w(k, RULES[rule](*smiles, u, levels[level], k))
+
+  def volatility(w):
+    return dupire(np.reshape(w, (3, 3, len(Z))), tau[dates], a * Z, STEP * a)
+
+  truth = volatility([full[n](k)[0] ** 2 for n in dates])
+  rows = []
+  for rule in RULES_LOCAL:
+    x = pd.DataFrame(dict(z=Z, rule=rule, n=1, full=truth))
+    for c in COLUMNS:
+      x[c] = volatility([variance(rule, c, n) for n in dates]) - truth
+    rows += x.to_dict("records")
+  return rows
+
+
+def local(market, key):
+  """The rows of one snapshot (`local_expiry`): a hidden expiry beyond two
+  weeks, a rule and a strike each, with the local volatility `full` and the
+  rule's minus that one, for each level at the money."""
+  prep, e, tau, fits = fitted(market, key, ("all", "thin-0.4", "thin-0.8"))
+  if "all" not in fits:
+    return []
+  full, rows = fits["all"][2], []
+  for at, h, ends, smiles in hidden(prep, key, e, fits):
+    if at["T"] > BEYOND:
+      rows += [at | x for x in local_expiry(full, tau, h, ends, smiles)]
   return rows
 
 
 def _worker(args):
-  load, key = args
-  return money(load(key), key)
+  make, load, key = args
+  return make(load(key), key)
 
 
-def run(load, keys, out, workers=6):
-  """Price the products on the snapshots `keys` into the new file `out`."""
+def run(load, keys, out, workers=6, make=money):
+  """Write the rows of `make`, money or local, on the snapshots `keys` into
+  the new file `out`."""
   if out.exists():
     raise FileExistsError(out)
   tables = []
   with ProcessPoolExecutor(workers) as pool:
-    jobs = pool.map(_worker, [(load, key) for key in keys])
+    jobs = pool.map(_worker, [(make, load, key) for key in keys])
     for key, rows in zip(keys, jobs):
       if rows:
         tables.append(pd.DataFrame(rows))
-      print(f"{key}: {len(rows)} prices", flush=True)
+      print(f"{key}: {len(rows)} rows", flush=True)
   pd.concat(tables, ignore_index=True).to_parquet(out, index=False)
 
 
@@ -255,9 +366,10 @@ def summary(x):
   over hidden expiries: `half` the spread; the prices of the usual rule and of
   averages along rays with the power level, the mean of their difference
   (`change`) and of its size; the size of the difference between rays and
-  equal strike at that same level (`shape`); and the distance of each rule to
-  the market, where it has a price."""
-  x = x[x["T"] > 14 / 365]
+  equal strike at that same level (`shape`), and between rays and averages of
+  calls (`blend`); and the distance of each rule to the market, where it has a
+  price."""
+  x = x[x["T"] > BEYOND]
   key = ["design", "product", "z", "day", "e"]
   market = x[x.rule == "market"].set_index(key)
   near = market.half.xs("volatility", level="product").droplevel("z")
@@ -275,6 +387,7 @@ def summary(x):
     "change": rays - usual,
     "size": (rays - usual).abs(),
     "shape": (rays - y["strike power"]).abs(),
+    "blend": (rays - y["blend power"]).abs(),
   }
   quoted = market.value.reindex(y.index)
   parts |= {f"error {c}": (y[c] - quoted).abs() for c in y}

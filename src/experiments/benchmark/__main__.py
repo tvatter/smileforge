@@ -9,11 +9,13 @@
         [--model NAME] [--out DIR]
     python -m experiments.benchmark rules DATASET [--workers N] [--name NAME]
     python -m experiments.benchmark rules-report DATASET ... [--out DIR]
+        [--tex DIR]
     python -m experiments.benchmark rules-money DATASET [--workers N]
+    python -m experiments.benchmark rules-local DATASET [--workers N]
 
 DATASET: synthetic, btc-dev, btc-test, eth-dev, eth-test, crypto-dev,
 crypto-test, btc-2022-24, eth-2022-24, spx-dev, spx-test, spx-2023-24,
-spx-2026. Snapshots are read from $SMILEFORGE_DATA (default: the
+spx-2026, ndx, rut. Snapshots are read from $SMILEFORGE_DATA (default: the
 repository's data/), results go to $SMILEFORGE_DATA/results/NAME (default
 DATASET-SPEC), the diagnosis of a model as fitted (CVI, CVI-fine or LSCW-fit)
 to results/cvi-diagnosis and the report to $SMILEFORGE_DATA/results/report.
@@ -21,10 +23,13 @@ to results/cvi-diagnosis and the report to $SMILEFORGE_DATA/results/report.
 `rules` scores the rules between expiries (rules_run.py), on snapshots that
 match data/manifest.csv, into the new directory results/rules-NAME (default
 DATASET). `rules-report` writes the tables and claims of such runs
-(rules_report.py) into results/rules-report. `rules-money` prices digitals,
-variance swaps, forward starts and local volatilities under these rules
-(rules_money.py) into results/rules-money-DATASET.parquet and their summary
-into the .csv next to it.
+(rules_report.py) into results/rules-report, and the rows of the paper's
+tables (rules_tex.py) into the directory --tex; DATASET:calendar takes the rows
+in calendar time only. `rules-money` prices digitals, variance swaps, forward
+starts and local volatilities under these rules (rules_money.py) into
+results/rules-money-DATASET.parquet and their summary into the .csv next to
+it. `rules-local` compares the local volatility of sparse chains with that of
+the full chain, into results/rules-local-DATASET.parquet.
 
 Thread pools are capped at one thread.
 """
@@ -110,6 +115,14 @@ def keys(dataset):
     return rel(
       p for p in spx(snap, 2026) if p.stem.split("_")[-1][:8] <= "20261218"
     )
+  # From 2 June 2023, after the day that tested the access to the source.
+  if dataset in ("ndx", "rut"):
+    return rel(
+      p
+      for p in (snap / dataset).glob("*thetadata_*")
+      if "20230602" <= (d := p.stem.split("_")[-1][:8]) <= "20261218"
+      and d not in EARLY_CLOSE
+    )
   coin, _, part = dataset.partition("-")
   coins = {"btc": ["btc"], "eth": ["eth"], "crypto": ["btc", "eth"]}
   if coin in ("btc", "eth") and part == "2022-24":  # every day
@@ -142,6 +155,8 @@ DATASETS = (
   "spx-test",
   "spx-2023-24",
   "spx-2026",
+  "ndx",
+  "rut",
 )
 
 
@@ -189,10 +204,12 @@ def main(argv=None):
   c = sub.add_parser("rules-report")
   c.add_argument("datasets", nargs="+")
   c.add_argument("--out", help="default: $SMILEFORGE_DATA/results/rules-report")
-  m = sub.add_parser("rules-money")
-  m.add_argument("dataset")
-  m.add_argument("--workers", type=int, default=6)
-  m.add_argument("--limit", type=int)
+  c.add_argument("--tex", help="directory for the rows of the paper's tables")
+  for name in ("rules-money", "rules-local"):
+    m = sub.add_parser(name)
+    m.add_argument("dataset")
+    m.add_argument("--workers", type=int, default=6)
+    m.add_argument("--limit", type=int)
   a = ap.parse_args(argv)
   out = ROOT / "results"
   out.mkdir(parents=True, exist_ok=True)
@@ -227,18 +244,21 @@ def main(argv=None):
   elif a.cmd == "rules-report":
     from .rules_report import main as rules_report
 
-    rules_report(out, a.datasets, a.out)
-  elif a.cmd == "rules-money":
+    rules_report(out, a.datasets, a.out, a.tex)
+  elif a.cmd in ("rules-money", "rules-local"):
     from . import rules_money
 
     ks = keys(a.dataset)[: a.limit]
     if a.dataset != "synthetic":
       check_manifest(ks)
-    dest = out / f"rules-money-{a.dataset}.parquet"
-    rules_money.run(load, ks, dest, a.workers)
-    tab = rules_money.summary(pd.read_parquet(dest))
-    tab.to_csv(dest.with_suffix(".csv"))
-    print(tab.round(3).to_string())
+    dest = out / f"{a.cmd}-{a.dataset}.parquet"
+    if a.cmd == "rules-local":
+      rules_money.run(load, ks, dest, a.workers, rules_money.local)
+    else:
+      rules_money.run(load, ks, dest, a.workers)
+      tab = rules_money.summary(pd.read_parquet(dest))
+      tab.to_csv(dest.with_suffix(".csv"))
+      print(tab.round(3).to_string())
   elif a.cmd == "diagnose":
     from .report import DATASETS, fmt
 
