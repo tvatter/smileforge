@@ -71,7 +71,8 @@ def coverage_grid(quotes, h=0.5):
   expiry's ATM total standard deviation, estimated as fit_lscw's start does,
   so that an expiry quoted on one side of the forward takes its level from
   the others. Rows are [T, k, IV, ...], as for fit_lscw: finite, with T and IV
-  positive.
+  positive. The default h suits tight, long-dated SPX quotes, whose curvature
+  lies within |z| < 1.
   """
   rows = np.asarray(quotes, float)
   if (
@@ -214,6 +215,9 @@ def fit_lscw(
   term_sd * sqrt(T_(i+1) - T_i), so 0.35 per square-root year is about 0.1
   over a month. It broadcasts to (terms-1, knots-1); +inf turns it off,
   and an entry of +inf allows an event discontinuity in that gap.
+
+  A residual beyond huber errors counts linearly instead of quadratically.
+  max_steps bounds the Gauss-Newton steps.
 
   The returned surface is always certified. A poor fit to quotes is possible.
 
