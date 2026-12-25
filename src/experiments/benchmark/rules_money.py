@@ -26,7 +26,7 @@ import pandas as pd
 from scipy.linalg import solve_banded
 from scipy.special import ndtr, ndtri
 
-from smileforge import fit_lscw
+from smileforge import Rejected, fit_lscw
 
 from . import black
 from .models import _train
@@ -187,18 +187,26 @@ def price_expiry(prep, e, lo, hi, times, tau):
       if rule in RULES_FORWARD:
         w = level_between(lo.atm**2, hi.atm**2, times, tau)
         atm = np.sqrt(w[LEVELS.index(level)]), hi.atm
-        v = forward_start(price, (tau, times[1]), atm)
+        try:
+          v = forward_start(price, (tau, times[1]), atm)
+        except FloatingPointError:  # a negative density: no such chain
+          v = np.nan
         add(rule, level, "forward", 0, v / np.sqrt(times[1] - tau))
   return rows
 
 
 def money(market, key):
-  """The rows of one snapshot: a hidden expiry, rule, level and product each."""
+  """The rows of one snapshot: a hidden expiry, rule, level and product each.
+  Leaves out what rules_run.score does: fits that the library rejects, and
+  days on which two expiries fall at one time of the clock."""
   prep = prepare(market, np.ones(len(market.groups), bool))
   t = _train(prep)
   count = t.groupby("e").size()
   e = count.index[count >= MIN_QUOTES].to_numpy()
   T, tau = prep.T[e], next(iter(clocks(market).values()))[e]
+  if (np.diff(tau) <= 0).any():
+    print(f"{key}: two expiries at one time", flush=True)
+    return []
   designs = between(T)
   rows = []
   for design in DESIGNS:
@@ -208,7 +216,11 @@ def money(market, key):
     q = t[t.e.isin(e[kept])]
     times = pd.Series(tau, e).loc[q.e].to_numpy()
     scale = np.sqrt(q["T"].to_numpy() / times)[:, None]
-    r = fit_lscw(np.c_[times, q.k, q[["mid_iv", "err"]].to_numpy() * scale])
+    try:
+      r = fit_lscw(np.c_[times, q.k, q[["mid_iv", "err"]].to_numpy() * scale])
+    except Rejected as error:
+      print(f"{key} {design}: {error}", flush=True)
+      continue
     smiles = [Smile(r.fitted.family, p) for p in r.fitted.parameters]
     for (i, lo), (j, hi) in pairwise(zip(kept, smiles)):
       for h in held[(held > i) & (held < j)]:
@@ -232,7 +244,8 @@ def run(load, keys, out, workers=6):
   with ProcessPoolExecutor(workers) as pool:
     jobs = pool.map(_worker, [(load, key) for key in keys])
     for key, rows in zip(keys, jobs):
-      tables.append(pd.DataFrame(rows))
+      if rows:
+        tables.append(pd.DataFrame(rows))
       print(f"{key}: {len(rows)} prices", flush=True)
   pd.concat(tables, ignore_index=True).to_parquet(out, index=False)
 

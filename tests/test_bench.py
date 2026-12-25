@@ -1313,3 +1313,31 @@ def test_products_at_a_hidden_expiry():
   got = tab.loc[("one-out", "variance", 0), "error rays power"]
   want = (far["rays"]["power"] - far["market"]).abs().mean()
   assert got == pytest.approx(want)
+
+
+def test_products_leave_out_what_the_evaluation_does(monkeypatch):
+  """A day with two expiries at one time and a fit that the library rejects
+  give no price, and a negative density gives none to its own rule."""
+  from experiments.benchmark import rules_money as money
+  from experiments.benchmark.__main__ import load
+
+  key = "syn/skew/base/0"
+  market = load(key)
+
+  def fails(error):
+    def f(*_):
+      raise error
+
+    return f
+
+  with monkeypatch.context() as m:
+    m.setattr(money, "forward_start", fails(FloatingPointError()))
+    x = pd.DataFrame(money.money(market, key))
+    assert (x.value.isna() == (x["product"] == "forward")).all()
+  with monkeypatch.context() as m:
+    m.setattr(money, "fit_lscw", fails(Rejected("refused")))
+    assert money.money(market, key) == []
+  time = next(iter(money.clocks(market).values())).copy()
+  time[1] = time[0]
+  monkeypatch.setattr(money, "clocks", lambda _: {"trading": time})
+  assert money.money(market, key) == []
