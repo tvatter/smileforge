@@ -10,7 +10,7 @@ The `smileforge` package itself depends on NumPy and SciPy, and on Clarabel for 
 
 ## Environment
 
-The pinned runs used Python 3.12.11 on Linux x86-64, as recorded in `data/fixtures/replay_measured.json` and the timing runs. `uv.lock` reproduces that environment on any Python 3.12:
+The runs used Python 3.12 on Linux x86-64; `data/fixtures/replay_measured.json` and the tables of times record the exact versions. `uv.lock` reproduces the packages on any Python 3.12:
 
 ```sh
 uv sync --locked --python 3.12

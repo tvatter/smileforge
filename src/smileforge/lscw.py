@@ -220,8 +220,9 @@ def fit_lscw(
 
   A residual beyond huber errors counts linearly instead of quadratically.
   The Gauss-Newton steps end with one that changes no parameter by 1e-4 or
-  more. max_steps bounds their number: a result with that many `steps` may
-  not have converged.
+  more. One that raises the objective is halved, until it does not.
+  max_steps bounds the number of steps, each halving included: a result with
+  that many `steps` may not have converged.
 
   The returned surface is always certified. A poor fit to quotes is possible.
 

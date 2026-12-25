@@ -13,7 +13,8 @@ to every snapshot of the data set, and resumes where it stopped (run.py).
 `settings` applies the rule that chooses their settings (report.settings) to
 the runs of `tuning` on spx-dev and crypto-dev. `timing` times the fits on one
 core (timing.py) and `stability` measures how far they move when the quotes
-do (stability.py). `report` makes the tables of the note (report.py).
+do (stability.py), by default without the P-splines. `report` makes the
+tables of the note (report.py).
 
 Snapshots are read from $SMILEFORGE_DATA (default: the repository's data/) and
 must be those of data/manifest.csv; results go to $SMILEFORGE_DATA/results.

@@ -60,9 +60,9 @@ T is in years, F the forward of the expiry, and volatilities are decimals. The e
 
 **The certificate** proves that every slice has a positive variance, a nonnegative density and valid wings, that none falls below the one before, and that the averages between them are free of arbitrage. These are the signs of finitely many polynomials. Floating point accepts a density that is clearly positive, under a proven bound on its errors; exact integer arithmetic decides everything else, and only it can reject. [docs/certificate.md](docs/certificate.md) has the conditions and the proofs.
 
-**A rejection** is the exception `Rejected`, raised if the slices fail even after their repair. Keep the last surface then; never publish the slices. `check`, `slice` and `k` say what failed and where, and the class says why: `Violation` if there is arbitrage, `Inconclusive` if there is no proof either way, and `Rejected` itself if the input is invalid or a quadratic program has no solution.
+**A rejection** is the exception `Rejected`, raised if the slices fail even after their repair. Keep the last surface then; never publish the slices. `check`, `slice` and `k` say what failed and where, and the class says why: `Violation` if there is arbitrage, `Inconclusive` if there is no proof either way, and `Rejected` itself if a step of the repair or the solver of CVI fails. A wrong argument, such as a missing number or expiries out of order, is a plain `ValueError`.
 
-`certify(family, rows)` checks slices without moving them, and raises the same exceptions.
+`certify(family, rows)` checks slices without moving them, and raises the same exceptions; `Rejected` itself then says that the rows or the family are invalid.
 
 ## Your own fit
 
@@ -103,7 +103,7 @@ r = build_surface(times, rows, family, metric, fixed_level=True)
 
 As fitted, these smiles fall to zero beyond the last call. The repair levels them off and hardly moves them at the quotes.
 
-**Not every slice can be saved.** The repair takes 30 steps at most, which can last minutes on a surface of 50 expiries, and a wing that runs off too far stays rejected. A repaired slice also says little where there are no quotes. And if one expiry is far off, because of a wrong forward for example, the repair moves its neighbors to meet it: compare the errors at the quotes before and after. Keep the knots near them, as `coverage_grid` does, penalize what they do not determine, and leave expiries with few quotes to the interpolation. On 100 synthetic markets, the fit above is always saved, and all but once with two more knots at ±8 and a hundredth of the penalty.
+**Not every slice can be saved.** The repair takes 30 steps at most, which can last minutes on a surface of 50 expiries, and a wing that runs off too far stays rejected. A repaired slice also says little where there are no quotes. And if one expiry is far off, because of a wrong forward for example, the repair moves its neighbors to meet it: compare the errors at the quotes before and after. Keep the knots near them, as `coverage_grid` does, penalize what they do not determine, and leave expiries with few quotes to the interpolation. On 108 synthetic markets of the benchmark (seeds 0 to 8), the fit above is always saved, and all but twice with two more knots at ±8 and a hundredth of the penalty.
 
 ## The two fits
 
@@ -113,13 +113,13 @@ As fitted, these smiles fall to zero beyond the last call. The repair levels the
 
 The parameters `[level, skew, curv, put1, call1, ...]` are read off the smile: the at-the-money volatility times $\sqrt T$, the slope and the curvature of $f$ around the money, and its outward slopes from knot to knot in the wings. The fit, a robust least squares without constraints, is fast. `project` repairs parameters changed by hand.
 
-- `grid=coverage_grid(quotes)`: the knots, at 0, ±0.5, ±1, then doubling, out to the last quotes.
+- `grid=coverage_grid(quotes)`: the knots, at 0, ±0.5, ±1, then doubling, out to the last quotes, at least to ±2 and at most to ±32.
 - `previous=None`: a surface for the same expiries, to start from and center the prior on.
 - `prior_sd`: standard deviations of the prior, 0.15 on $\log a$ and 30 on the other parameters.
 - `term_sd=0.35`: ties consecutive expiries, with this standard deviation of a parameter's change per square root of a year; `inf` across an event.
 - `roughness_sd=3`: scale of a penalty on $\int f''^2$, which continues the trend of the quotes into the wings.
 - `huber=3`: beyond this many quote errors, a residual counts linearly.
-- `max_steps=30`: at most so many Gauss–Newton steps. The fit usually ends after 4 to 7.
+- `max_steps=30`: at most so many Gauss–Newton steps, halvings included. The fit usually ends after 3 to 7, later where quotes are far off the smile.
 
 ### CVI
 
@@ -155,7 +155,7 @@ To store a surface, keep `s.times`, `s.parameters` and the knots, unrounded: `Su
 
 - It covers static arbitrage in European options, under deterministic discounting, proportional carry and positive forwards.
 - It is about the spline that the stored numbers define. Evaluating it adds rounding errors, which are tested, not proved.
-- The certificate can reject a surface without arbitrage. With several expiries, slices beyond the bound $w-\tfrac12kw'\le24$ (an at-the-money $\sigma\sqrt T$ of about 4.9, less for some shapes) get no surface, and the repair does not aim at it.
+- The certificate can reject a surface without arbitrage. With several expiries, slices that pass the bound $w-\tfrac12kw'\le24$ before both neighbors are on their straight wings (an at-the-money $\sigma\sqrt T$ of about 4.9, less for some shapes) get no surface, and the repair does not aim at it.
 - It promises no good fit: a certified surface can be far from the quotes, above all where they are few.
 
 ## Code map
@@ -180,4 +180,4 @@ In `data/fixtures/`:
 
 - `replay_bars.csv`: total variances of SPY with error bars, measured from a published figure, as `rank, k, w, error`. Ranks stand in for expiries.
 - `replay_parameters_{a,b,c,d}.csv`: four published families of smiles. Only `b` passes the certificate: `a` fails on purpose on the order of the tail slopes, `c` and `d` on the butterfly condition.
-- `replay_measured.json`: what `make replay` must print, times excepted.
+- `replay_measured.json`: what `make replay` must print, times and versions excepted.
