@@ -238,6 +238,137 @@ def test_conditions_and_violations(gaps):
   assert violations(dip, dip)["g"] < -0.1
 
 
+def natural(*rows, knots=(-2.0, -1.0, 0.0, 1.0, 2.0)):
+  """Smiles of rows of parameters: level, skew, curvature, wing slopes."""
+  from experiments.benchmark.rules import Smile
+  from smileforge.family import Natural
+
+  return [Smile(Natural(knots), row) for row in rows]
+
+
+def test_jets_of_a_smile(gaps):
+  for smile in gaps[1][0]:
+    knots = smile.a * np.asarray(smile.family.knots)
+    k = np.r_[np.linspace(-30, 20, 1001) * smile.a, knots]
+    for x, y in zip(smile.jet(k), smile(k, True)):
+      np.testing.assert_allclose(x, y, rtol=1e-11, atol=1e-13)
+
+
+def test_reach_is_a_largest_value_over_rays(gaps):
+  from experiments.benchmark.rules import conditions
+
+  for lo, hi in gaps[1]:
+    lo.quoted = lo.a * np.array([-0.8, 0.3])
+    hi.quoted = hi.a * np.array([-0.5, 0.6])
+    # Both smiles on a fine grid: the rays, and w - k w' / 2.
+    rays, size, ends, quotes = [], [], [], []
+    for q in (lo, hi):
+      knots = q.a * np.asarray(q.family.knots)
+      k = q.a * np.linspace(-60, 40, 200_001)
+      v, p = q(k)
+      rays.append(k / v)
+      size.append(v * v - k * v * p)
+      ends.append(np.interp(knots[[0, -1]], k, k / v))
+      quotes.append(np.interp(q.quoted, k, k / v))
+    (a, b), (c, d) = np.transpose(ends), np.transpose(quotes)
+    got = conditions(lo, hi)
+    for name, first, last in (
+      ("reach", min(a), max(b)),
+      ("reach_quoted", max(c), min(d)),
+    ):
+      want = max(
+        x[(y >= first) & (y <= last)].max() for x, y in zip(size, rays)
+      )
+      assert got[name] == pytest.approx(want, rel=1e-3)
+    assert got["reach"] >= got["near"] >= got["reach_quoted"]
+  # No ray lies between the quotes of both.
+  lo.quoted, hi.quoted = np.array([-1, -0.5]), np.array([0.5, 1])
+  assert np.isnan(conditions(lo, hi)["reach_quoted"])
+
+
+@pytest.mark.parametrize(
+  "rows",
+  [
+    ([0.14, 0.8, 2.3, 1.5, 2.7], [0.84, -0.1, 1.6, 1.2, 0.4]),
+    ([0.2, 0.5, 0.1, 0.7, 0.2], [0.4, 0.5, -0.3, 0.2, 1.0]),
+  ],
+)
+def test_least_densities_against_butterflies_of_prices(rows):
+  """The least g over the levels and strikes, from the prices of the rules."""
+  from scipy.optimize import brentq, minimize
+
+  from experiments.benchmark.rules import AVERAGES, RULES, densities
+
+  lo, hi = natural(*rows)
+  w0, w1 = lo.atm**2, hi.atm**2
+  got = densities(lo, hi)
+
+  def g(rule, u, z, h=3e-5):
+    level = (1 - u) * w0 + u * w1
+    k = np.atleast_1d(z) * np.sqrt(level) + h * np.array([[-1], [0], [1]])
+    o = RULES[rule](lo, hi, u, level, k.ravel()).reshape(k.shape)
+    # Three puts or three calls, whichever are out of the money.
+    side, K = np.where(k[1] < 0, 1, -1), np.exp(k)
+    c = np.where(side * k > 0, o + side * np.expm1(k), o)
+    left, right = (c[1] - c[0]) / (K[1] - K[0]), (c[2] - c[1]) / (K[2] - K[1])
+    v = np.sqrt(black.implied_w(k[1], o[1]))
+    d2 = -k[1] / v - v / 2
+    bend = 2 * (right - left) / (K[2] - K[0]) * K[1]
+    return bend * v * black.SQRT2PI * np.exp(d2**2 / 2)
+
+  z, us = np.linspace(-4.5, 3.5, 81), np.linspace(0, 1, 9)
+  for rule, (lam, _) in AVERAGES.items():
+    table = np.array([g(rule, u, z) for u in us])
+    i, j = np.unravel_index(table.argmin(), table.shape)
+    r = minimize(
+      lambda x, rule=rule: float(g(rule, *x)[0]),
+      (us[i], z[j]),
+      bounds=((0, 1), (-4.5, 3.5)),
+      method="Nelder-Mead",
+      options=dict(xatol=1e-4, fatol=1e-6),
+    )
+    assert got[f"g_{rule}"] == pytest.approx(r.fun, abs=2e-3), rule
+    assert got[f"z_{rule}"] == pytest.approx(r.x[1], abs=0.01), rule
+    # The two strikes that are averaged there, and quotes on both sides or on
+    # one side of them.
+    a = np.sqrt((1 - r.x[0]) * w0 + r.x[0] * w1)
+    k = r.x[1] * a
+    o = RULES[rule](lo, hi, r.x[0], a * a, np.array([k]))
+    v = np.sqrt(black.implied_w(k, o[0]))
+    for q in (lo, hi):
+      if lam is None:
+        at = k if rule == "strike" else k / a * q.atm
+      else:
+        at = brentq(
+          lambda k, q=q, x=k / v + lam * v, lam=lam: (
+            k / q([k])[0][0] + lam * q([k])[0][0] - x
+          ),
+          -50,
+          50,
+        )
+      lo.quoted = hi.quoted = np.array([-99, 99])
+      for ends, inside in (((-0.02, 9), True), ((0.02, 9), False)):
+        q.quoted = at + np.array(ends)
+        assert densities(lo, hi)[f"quoted_{rule}"] == inside, rule
+
+
+def test_an_average_at_equal_d2_can_turn_back():
+  from experiments.benchmark.rules import Smile, densities
+  from smileforge.family import Natural
+
+  # Total volatility falls steeply on the call side of the second smile.
+  z = np.array([-1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0])
+  f = np.array([2.7, 1.8, 1.0, 2.0, 1.9, 1.2, 1.2])
+  for side, rule in ((1, "d2"), (-1, "d1")):
+    family = Natural(np.sort(side * z))
+    b = np.linalg.solve(np.delete(family.at(z * side)[0], 2, 0), f[z != 0] - 1)
+    flat, steep = (Smile(family, [a, *x]) for a, x in ((0.1, 0 * b), (1.1, b)))
+    got = densities(flat, steep)
+    assert got[f"g_{rule}"] == -np.inf
+    # Along the rays it can't.
+    assert np.isfinite(got["g_rays"])
+
+
 def test_levels_between_expiries():
   from experiments.benchmark.rules_run import level_between
 
@@ -309,9 +440,9 @@ def test_rules_are_scored_on_both_clocks_for_spx(monkeypatch):
   cvi = (refuse, rules_run.FITS["cvi"][1])
   monkeypatch.setitem(rules_run.FITS, "cvi", cvi)
   e, _, f, _ = map(pd.DataFrame, rules_run.score(mk, "SPX_test"))
-  assert set(e.fit) == {"lscw"}
+  assert set(e.fit) == {"lscw", "none"}
   # A fit that the library refuses is a row with its reason.
-  assert f[f.fit == "lscw"].ok.all()
+  assert f[f.fit != "cvi"].ok.all()
   assert list(f.error[~f.ok]) == ["Rejected: refused"] * (f.fit == "cvi").sum()
   assert (f.fit == "cvi").sum() > 0
   second = f[f.clock == "calendar"]
