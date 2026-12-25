@@ -73,7 +73,7 @@ REGIONS = {
 }
 # The table of all rules: its data, and by block what each rule averages, at
 # equal what, and whether it is always safe.
-COLUMNS = ("spx-2026", "btc-test:calendar")
+COLUMNS = ("spx-2026", "btc-2022-24")
 RULES = (
   {"usual": "$V^2$, linear in time & $k$ & no"},
   {
@@ -87,7 +87,6 @@ RULES = (
     "quantiles": "strikes & probability & yes",
     "normal": "normal volatility & $(K-F)/B$ & yes",
     "blend": "call prices & $k$ & yes",
-    "library": "call prices, smiles inserted & $k$ & yes",
   },
   {
     "implicit": r"\multicolumn{2}{@{}l}{one implicit step} & yes",

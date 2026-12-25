@@ -146,9 +146,13 @@ def blocks(days, size=1):
 def versus(a, b, block=1):
   """The paired comparison of two rules by their errors a and b by day, on the
   days with both. `weeks` counts the blocks that the intervals resample, of
-  `block` weeks each."""
+  `block` weeks each. Without such a day all is nan, and no claim passes."""
   rule, base = a.name, b.name
   d = pd.DataFrame(dict(a=a, b=b)).dropna()
+  if not len(d):
+    ends = ("lo95", "hi95", "change_lo95", "change_hi95")
+    nothing = dict.fromkeys((rule, base, "diff", "change", *ends), np.nan)
+    return nothing | dict(days=0, better=0, weeks=0)
   a, b, weeks = d.a.to_numpy(), d.b.to_numpy(), blocks(d.index, block)
   return dict(
     {rule: a.mean(), base: b.mean()},
@@ -164,7 +168,8 @@ def compare(x, rule=RULE, base=BASE, value="err", against=None, block=1):
   second one with the level `against`."""
   d = daily(x, value)
   e = daily(x, against) if against else d
-  return versus(d[rule], e[base], block)
+  a, b = (q.reindex(columns=[r])[r] for q, r in ((d, rule), (e, base)))
+  return versus(a, b, block)
 
 
 def overall(x):

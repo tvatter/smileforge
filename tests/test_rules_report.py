@@ -375,6 +375,22 @@ def test_claims_of_the_fourth_round(run, tmp_path):
   assert "4e" not in set(report.fourth(x, g, local, "cvi").claim)
 
 
+def test_a_claim_without_data_does_not_pass(run):
+  """Development data of the coins have no hidden expiry within two weeks on
+  the full chain, on which the claim (3a) is."""
+  from experiments.benchmark import rules_report as report
+
+  x, g, *_ = run
+  want = report.third(x, g)
+  tab = report.third(x[x.beyond | (x.design != "one-out")], g)
+  assert list(tab.claim) == ["3a", "3b", "3b", "3c", "3c", "3d"]
+  assert want.days[0] == len(DAYS)
+  assert (tab.days[0], tab.passed[0]) == (0, False)
+  assert tab.loc[0, ["rays", "strike", "change", "hi95"]].isna().all()
+  assert tab.passed[1:].all()
+  pd.testing.assert_frame_equal(tab[2::2], want[2::2])
+
+
 def test_report_and_rows_of_a_run_with_all_columns(tmp_path, monkeypatch):
   from experiments.benchmark import rules_report as report
   from experiments.benchmark import rules_tex
@@ -486,8 +502,16 @@ def test_formats_of_the_rows():
   assert rows[3] == (
     "Variance swap & 7.00 & 7.25 & 27.00 & 27.25 & 27.50 & 27.75\\\\"
   )
-  assert rows[4] == "\\addlinespace"
+  assert rows[4] == tex.SPACE
   assert len(rows) == 9
+  # Blocks of rules are apart, and a row says where its rule has no price.
+  at = pd.MultiIndex.from_product([["a"], ["bass", "rays", "usual"]])
+  tab = pd.DataFrame({"one-out": [0.5, 1, 2], "unpriced": [3, 0, 0]}, at)
+  rows = list(tex.rules(tab, [("a", "one-out")], None))
+  assert rows[1] == rows[3] == tex.SPACE
+  assert rows[2] == "$V$ & $k/V$ & yes & 1.000\\\\"
+  assert rows[4].endswith("0.500\\\\ % 3 hidden expiries without a price")
+  assert len(rows) == 5
 
 
 def main_rows(x, design):
@@ -741,6 +765,11 @@ def test_products_at_a_hidden_expiry(monkeypatch):
   got = tab.loc[("one-out", "variance", 0), "error rays power"]
   want = (far["rays"]["power"] - far["market"]).abs().mean()
   assert got == pytest.approx(want)
+  # Two markets of one date share its mean, as in the evaluation.
+  both = pd.concat([x, x.assign(snapshot="B", value=x.value + 1)])
+  double = money.summary(both)
+  np.testing.assert_allclose(double.rays, tab.rays + 0.5)
+  np.testing.assert_allclose(double["size"], tab["size"])
 
 
 def test_local_volatility_at_hidden_expiries(tmp_path):
