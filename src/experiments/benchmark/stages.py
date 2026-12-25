@@ -1,84 +1,82 @@
-"""The stages of the certified arms' pipeline, timed and scored apart.
+"""The surfaces that the benchmark scores for every fit, one per stage:
 
-smileforge (LSCW) and CVI+ops run the same pipeline after their own fit,
-each stage timed with the stopwatch of smileforge.build_surface into a trace
-(a dict; they fill it with trace=):
+- fit: the slices as fitted, joined by a blend of normalized calls;
+- repair: the slices after the repair, joined in the same way;
+- linear: these slices, joined by total variance linear in time;
+- final: the published surface, averages along rays of these slices.
 
-1. fit: the model's own fit;
-2. certify_fitted: the certificate of the slices as fitted; if it rejects
-   them,
-3. repair: their repair, all together, and
-4. certify_repaired: the certificate of the repaired slices.
-
-The trace also keeps the parameter rows after the fit and after the repair
-(as fitted if they certify), and the check that rejects the slices as
-fitted. Scoring comes after the fit, outside every timer: the slices as
-fitted are not certified, so they are evaluated by models.smiles, and are
-never published. CVI, as fitted, records its fit only.
-
-One more surface is scored next to the stages, as a baseline for the averages
-along rays (linear): the slices at the expiries, repaired if need be, joined
-by total variance linear in time at fixed K/F, which the certificate does not
-cover.
+Averages along rays need slices that certify. The blend takes any, and its
+violations are fractions of theirs. Only the last surface is certified, and
+only the last is ever published.
 """
+
+from collections.abc import Callable
+from dataclasses import dataclass
 
 import numpy as np
 
-from .models import Fitted, smiles
+from smileforge import Family
 
-STAGES = ("fit", "certify_fitted", "repair", "certify_repaired")
-# Surfaces scored: the slices as fitted and as repaired, both joined by the
-# benchmark's interpolation (Fitted.iv), as CVI's; the repaired ones joined
-# by linear total variance; and the published surface, which joins them along
-# rays.
-SCORED = ("fit", "repair", "linear", "final")
+from . import black
+
+STAGES = ("fit", "repair", "linear", "final")
 
 
-def record(status, trace):
-  """Status entries of a trace: the time of every stage (stages, ms, 0 for
-  a stage not reached), the time of CVI's solver in its fit (solve_ms), the
-  check that rejects the slices as fitted, "" if they certify
-  (fitted_check), the coarse split of the report (f_ms: fit; r_ms: repair;
-  c_ms: every certificate) and the trace itself (dropped from the stored
-  status by models.plain)."""
-  ms = {s: float(trace.get(f"{s}_ms", 0.0)) for s in STAGES}
-  status["stages"] = ms
-  kept = ("solve_ms", "fitted_check")
-  status.update({c: trace[c] for c in kept if c in trace})
-  status["f_ms"], status["r_ms"] = ms["fit"], ms["repair"]
-  status["c_ms"] = sum(v for s, v in ms.items() if "certify" in s)
-  status["trace"] = trace
+def variance(s, k, rows=slice(None)):
+  """The total variance of the slices of a surface at the log-strikes k and
+  its first two derivatives in k: three arrays (slices, strikes)."""
+  p = np.asarray(s.parameters)[rows]
+  a, b = p[:, :1], p[:, 1:]
+  basis = s.family.at(np.asarray(k) / a, second=True)
+  f, d1, d2 = (np.einsum("ijr,ir->ij", x, b) for x in basis)
+  return a * a * (s.family.constant + f), a * d1, d2
 
 
-def linear(p, smile):
-  """iv(T, k) with total variance linear in time at fixed K/F between the
-  smiles iv(j, k) of the expiries p. Free of calendar arbitrage if they are
-  in order, but not of butterfly arbitrage in general."""
-
-  def iv(T, k):
-    if not p[0] < T < p[-1]:
-      return np.full(np.shape(k), np.nan)
-    i = int(np.searchsorted(p, T))
-    u = (T - p[i - 1]) / (p[i] - p[i - 1])
-    lo, hi = (p[j] * smile(j, k) ** 2 for j in (i - 1, i))
-    return np.sqrt(((1 - u) * lo + u * hi) / T)
-
-  return iv
+def linear(u, k, w):
+  return (1 - u) * w[0] + u * w[1]
 
 
-def drafts(fitted):
-  """{stage: (Fitted, certifies)} for the SCORED stages of a successful
-  fit of a certified arm, from its trace; {} for any other fit. Nothing
-  certifies the surface linear between its slices: None there."""
-  tr = fitted.status.get("trace")
-  if not fitted.ok or tr is None or "repaired" not in tr:
+def blend(u, k, w):
+  """Normalized calls blended at fixed K/F, with the weight that makes the
+  total variance at the money, k[0] = 0, linear in time."""
+  c0, c1, c = black.call(0.0, np.r_[w[:, 0], linear(u, k, w)[0]])
+  a = (c - c0) / (c1 - c0) if c1 > c0 else u
+  return black.implied_w(k, linear(a, k, black.otm(k, w)))
+
+
+@dataclass(frozen=True)
+class Slices:
+  """Slices with the attributes of a smileforge.Surface but no certificate,
+  and the rule that joins them between their expiries."""
+
+  times: np.ndarray
+  parameters: np.ndarray
+  family: Family
+  join: Callable
+
+  def iv(self, T, k):
+    """Implied volatility, NaN where a slice that it takes has a total
+    variance that is not positive."""
+    i, k = int(np.searchsorted(self.times, T)), np.r_[0.0, k]
+    if self.times[i] == T:
+      w = joined = variance(self, k, [i])[0]
+    else:
+      t0, t1 = self.times[i - 1 : i + 1]
+      w = variance(self, k, [i - 1, i])[0]
+      with np.errstate(invalid="ignore"):
+        joined = self.join((T - t0) / (t1 - t0), k, w)
+    w = np.where((w > 0).all(axis=0), joined, np.nan)
+    return np.sqrt(w / T).ravel()[1:]
+
+
+def drafts(f):
+  """{stage: surface} of a fit (models.Model.fit): only the slices as fitted
+  if it was refused after its repair, nothing if it has no slices."""
+  if "fitted" not in f:
     return {}
-  p, smile = fitted.pillars, fitted.iv_pillar
-  raw = smiles(p, tr["fitted"], tr["family"])
-  line = Fitted(fitted.model, True, p, smile, linear(p, smile))
-  return dict(
-    fit=(Fitted(fitted.model, True, p, raw), tr["fitted_check"] == ""),
-    repair=(Fitted(fitted.model, True, p, smile), True),
-    linear=(line, None),
-    final=(fitted, True),
-  )
+  out = {"fit": Slices(f["times"], f["fitted"], f["family"], blend)}
+  if not f["refused"]:
+    done = f["times"], f["repaired"], f["family"]
+    out.update(repair=Slices(*done, blend), linear=Slices(*done, linear))
+    out["final"] = f["surface"]
+  return out

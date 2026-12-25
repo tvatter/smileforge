@@ -1,234 +1,152 @@
-"""Thin adapters with one interface: fit(prepared) -> Fitted.
+"""The four fits of the note, each a function from the training quotes to the
+library's result. A fit makes its slices in its own way; then all four take
+the same steps (smileforge.build_surface): certify, repair what the
+certificate rejects, and average along rays between the expiries.
 
-Every adapter gives smileforge's own fits (fit_lscw, fit_cvi) the training
-targets of a Prepared snapshot, and nothing else. A Fitted evaluates IV at any
-training expiry (native) and between them: natively for a certified surface,
-else by the benchmark interpolation of normalized calls at fixed K/F with a
-strike-independent weight (labeled `time_interp="bench"`). Failures raise or
-return Fitted(ok=False); the runner never substitutes another surface.
+The rule that chooses the settings below, on development data, is
+report.settings; its candidates are those of `tuning`.
 """
-
-from __future__ import annotations
 
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from functools import partial
+from typing import Any
 
 import numpy as np
 
-from smileforge import Rejected, fit_cvi, fit_lscw
+from smileforge import (
+  Clamped,
+  Rejected,
+  build_surface,
+  coverage_grid,
+  fit_cvi,
+  fit_lscw,
+)
+from smileforge.build import _central
 
-from . import black
-
-
-@dataclass
-class Fitted:
-  model: str
-  ok: bool
-  pillars: np.ndarray  # expiry times with a native smile
-  # (j, k) -> IV on pillar j
-  iv_pillar: Callable[[int, np.ndarray], np.ndarray] | None = None
-  # (T, k) -> IV, native time interpolation, or None
-  iv_native: Callable[[float, np.ndarray], np.ndarray] | None = None
-  status: dict = field(default_factory=dict)
-
-  def _pillar(self, j, k):
-    if self.iv_pillar is None:
-      raise TypeError(f"{self.model} has no pillar smiles")
-    return self.iv_pillar(j, k)
-
-  def iv(self, T, k):
-    k = np.asarray(k, float)
-    p = self.pillars
-    j = np.flatnonzero(np.isclose(p, T, rtol=0, atol=1e-12))
-    if len(j):
-      return self._pillar(int(j[0]), k)
-    if self.iv_native is not None:
-      return self.iv_native(T, k)
-    if not p[0] < T < p[-1]:
-      return np.full(k.shape, np.nan)
-    # Benchmark interpolation in normalized calls at fixed K/F, with the
-    # strike-independent weight that makes ATM total variance exactly linear
-    # in T (after Gatheral-Jacquier Lemma 5.1). smileforge averages total
-    # volatilities along rays instead, which needs slices that certify; the
-    # blend takes any, and its violations are fractions of theirs.
-    i = int(np.searchsorted(p, T))
-    u = (T - p[i - 1]) / (p[i] - p[i - 1])
-    th = [
-      p[j] * float(self._pillar(j, np.zeros(1))[0]) ** 2 for j in (i - 1, i)
-    ]
-
-    def atm(th):
-      return black.call(0.0, th)
-
-    a = (
-      u
-      if not th[1] > th[0]
-      else (atm(th[0] + u * (th[1] - th[0])) - atm(th[0]))
-      / (atm(th[1]) - atm(th[0]))
-    )
-    lo = black.otm(k, p[i - 1] * self._pillar(i - 1, k) ** 2)
-    hi = black.otm(k, p[i] * self._pillar(i, k) ** 2)
-    return np.sqrt(black.implied_w(k, (1 - a) * lo + a * hi) / T)
-
-
-def plain(status):
-  """A status without the surfaces and the stage trace (stages.record) that
-  the certified arms keep in it."""
-  return {k: v for k, v in status.items() if k not in ("surface", "trace")}
+# Best guesses until the rule is run.
+PENALTY = 0.3  # P-splines: the weight of the squared second differences
+SMOOTHING = 0.005  # CVI-optimized: the weight of the total variation of f''
+TERM_SD = 0.35  # CVI-optimized: the scale of the coupling, as in fit_lscw
 
 
 def _train(prep):
-  """The training quotes, the same for every model."""
+  """The training quotes, the same for every fit."""
   return prep.t[prep.train & np.isfinite(prep.t.mid_iv.to_numpy())]
 
 
-def smiles(times, rows, family):
-  """iv(j, k) of the slices [level, shape] at their expiries, computed as
-  smileforge.Surface does but without a certificate: NaN where the total
-  variance is not positive. Never a Surface, never published."""
-
-  def iv(j, k):
-    a, *b = rows[j]
-    f = family.constant + family.at(np.asarray(k) / a)[0] @ b
-    return np.sqrt(a * a * np.where(f > 0, f, np.nan) / times[j])
-
-  return iv
-
-
-def published(name, r, status):
-  """The Fitted of the surface of a fit's Result r. The status gets the
-  surface and the counts of the fit."""
-  s = r.surface
-  p = np.array(s.times)
-  status.update(
-    steps=r.steps, repairs=r.repairs, knots=len(s.family.knots), surface=s
-  )
-  return Fitted(
-    name,
-    True,
-    p,
-    lambda j, k: s.iv(p[j], k),
-    lambda T, k: (
-      s.iv(T, k) if p[0] < T < p[-1] else np.full(np.shape(k), np.nan)
-    ),
-    status,
-  )
+def p_splines(t, trace, penalty=PENALTY):
+  """P-splines (Eilers and Marx, 1996) of total variance on LSCW's knots, each
+  expiry on its own: least squares in units of the quotes' errors, with a
+  penalty on the second differences of the B-spline coefficients. Expiries
+  with fewer than five quotes are left to the interpolation: a slice that
+  its quotes do not hold can be beyond repair."""
+  t0 = time.perf_counter()
+  t = t.sort_values(["T", "k"])
+  T, k, iv, err = t[["T", "k", "mid_iv", "err"]].to_numpy().T
+  times, count = np.unique(T, return_counts=True)
+  level = np.sqrt(_central(T, k, T * iv**2))
+  times, level = times[count >= 5], level[count >= 5]
+  family = Clamped(coverage_grid(np.c_[T, k, iv]))
+  rough = np.sqrt(penalty) * np.diff(np.eye(family.size), 2, axis=0)
+  rows, metric = [], []
+  for u, a in zip(times, level):
+    q = u == T
+    f, sd = u * iv[q] ** 2 / a**2, 2 * u * iv[q] * err[q] / a**2
+    A = np.r_[family.at(k[q] / a)[0] / sd[:, None], rough]
+    y = np.r_[f / sd, np.zeros(len(rough))]
+    rows.append([a, *np.linalg.lstsq(A, y)[0]])
+    H = np.pad(A.T @ A, (1, 0))  # the levels are data: the repair holds them
+    metric.append(H + 1e-9 * np.trace(H) * np.eye(len(H)))
+  trace["fit_ms"] = 1e3 * (time.perf_counter() - t0)
+  return build_surface(times, rows, family, np.array(metric), True, trace)
 
 
-class Smileforge:
-  """smileforge.fit_lscw on the training quotes, with its defaults (the coverage
-  grid of the training quotes, the roughness prior, term smoothing). Every
-  stage is timed and its parameters kept (stages.record)."""
+def cvi(t, trace, **options):
+  """CVI as in its paper: the defaults of fit_cvi."""
+  quotes = t[["T", "k", "mid_iv", "iv_bid", "iv_ask"]]
+  return fit_cvi(quotes, **options, trace=trace)
 
-  family, guarantee, time_interp = (
-    "smileforge",
-    "continuous certificate",
-    "native",
-  )
 
-  def __init__(self, name="smileforge"):
-    self.name = name
+def cvi_optimized(t, trace, smoothing=SMOOTHING, term_sd=TERM_SD):
+  """CVI on LSCW's knots, with less smoothing and consecutive expiries tied."""
+  t0 = time.perf_counter()
+  knots = coverage_grid(t[["T", "k", "mid_iv"]])
+  ms = 1e3 * (time.perf_counter() - t0)
+  r = cvi(t, trace, knots=knots, smoothing=smoothing, term_sd=term_sd)
+  trace["fit_ms"] += ms
+  return r
+
+
+def lscw(t, trace, prior=None, **options):
+  """LSCW with the defaults of fit_lscw, or with another standard deviation
+  of its prior on the shape."""
+  rows = t[["T", "k", "mid_iv", "err"]].to_numpy()
+  if prior is not None:
+    grid = coverage_grid(rows)
+    options.update(grid=grid, prior_sd=[0.15] + [prior] * (len(grid) - 1))
+  return fit_lscw(rows, **options, trace=trace)
+
+
+@dataclass(frozen=True)
+class Model:
+  name: str
+  run: Callable[..., Any]  # (training quotes, trace) -> the library's result
 
   def fit(self, prep):
-    from .stages import record
-
-    trace = {}
+    """The trace of the fit (smileforge.build_surface) with the time of the
+    whole call (ms), the certified `surface`, and `refused`: "", or the check
+    that refuses the fit, after its repair if it came to that. A refused fit
+    has no surface, and is not scored at any stage."""
     t = _train(prep)
-    rows = np.c_[t["T"], t.k, t.mid_iv, t.err]
-    r = fit_lscw(rows, trace=trace)
-    status = {}
-    record(status, trace)
-    return published(self.name, r, status)
-
-
-class CVI:
-  """CVI as fitted: the slices of smileforge.fit_cvi on the training quotes
-  before any repair, not certified. The program, its defaults and the choices
-  that the paper leaves open are documented there. Between expiries, the
-  slices are blended as Fitted.iv does.
-
-  fit_cvi certifies and repairs after its program. The arm keeps only what
-  the trace has of the program, and diagnostic_ms, for timing to take out,
-  is the time of the rest."""
-
-  family, guarantee, time_interp = "CVI", "finite grid", "bench"
-
-  def __init__(self, name="CVI", strikes=20, passes=2):
-    self.name, self.options = name, dict(strikes=strikes, passes=passes)
-
-  def run(self, prep):
-    """fit_cvi's Result, or None and the check that rejected the fit, with
-    its trace."""
-    quotes = _train(prep)[["T", "k", "mid_iv", "iv_bid", "iv_ask"]]
-    trace = {}
-    try:
-      return fit_cvi(quotes, **self.options, trace=trace), None, trace
-    except Rejected as e:
-      return None, e.check, trace
-
-  def fit(self, prep):
-    from .stages import record
-
+    trace: dict[str, Any] = {"refused": ""}
     t0 = time.perf_counter()
-    _, check, trace = self.run(prep)
-    ms = 1e3 * (time.perf_counter() - t0)
-    if "fitted" not in trace:  # the program itself failed
-      return Fitted(self.name, False, np.array([]), status=dict(check=check))
-    own = ("times", "fitted", "family", "fit_ms", "solve_ms", "objective")
-    status = {}
-    record(status, {c: trace[c] for c in own})
-    status["diagnostic_ms"] = ms - trace["fit_ms"]
-    p = trace["times"]
-    iv = smiles(p, trace["fitted"], trace["family"])
-    return Fitted(self.name, True, p, iv, None, status)
+    try:
+      trace["surface"] = self.run(t, trace).surface
+    except (ValueError, FloatingPointError) as e:
+      name = f"{type(e).__name__}: {e}"
+      trace["refused"] = e.check if isinstance(e, Rejected) else name
+    trace["ms"] = 1e3 * (time.perf_counter() - t0)
+    return trace
 
 
-class CVIOps(CVI):
-  """CVI with the operations: the surface of smileforge.fit_cvi. If the
-  slices are rejected even after their repair, the fit is a failed one
-  (check)."""
-
-  family, guarantee, time_interp = "CVI", "continuous certificate", "native"
-
-  def __init__(self, name="CVI+ops"):
-    super().__init__(name)
-
-  def fit(self, prep):
-    from .stages import record
-
-    r, check, trace = self.run(prep)
-    status = {}
-    record(status, trace)
-    if r is None:
-      status["check"] = check
-      return Fitted(self.name, False, np.array([]), status=status)
-    return published(self.name, r, status)
+def default():
+  return [
+    Model("P-splines", p_splines),
+    Model("CVI", cvi),
+    Model("CVI-optimized", cvi_optimized),
+    Model("LSCW", lscw),
+  ]
 
 
-def cvi_fine():
-  """CVI with 50 strikes per discretized constraint and five passes: whether
-  a finer discretization and more passes remove CVI's violations."""
-  return [CVI("CVI-fine", strikes=50, passes=5)]
+def tuning():
+  """The candidates of the settings' rule, named FIT/SETTING. The first one of
+  each fit is its setting before the rule, the reference of the others."""
+  out = [
+    Model(f"P-splines/{x}", partial(p_splines, penalty=x))
+    for x in (0.3, 0.1, 1, 3, 10)
+  ]
+  for x in (0.005, 0.05, 0.0005):
+    for s in (0.35, 0.125, 0.25, 0.5, 1):
+      run = partial(cvi_optimized, smoothing=x, term_sd=s)
+      out.append(Model(f"CVI-optimized/{x}/{s}", run))
+  return out + [
+    Model(f"LSCW/{x}", partial(lscw, prior=x)) for x in (3, 5, 7, 10, 30)
+  ]
 
 
-def default_models():
-  """The 2x2 of the note: two fits of spline slices, LSCW and CVI, each as
-  fitted and followed by the operations (repair and certify, then averages
-  along rays between the expiries). smileforge is LSCW with them, and its
-  per-stage scores give LSCW as fitted (stages.py); CVI is CVI as fitted and
-  CVI+ops CVI with them."""
-  return [Smileforge(), CVI(), CVIOps()]
+def squared():
+  """LSCW with a squared loss, to see what its robust loss brings."""
+  return [Model("LSCW-squared", partial(lscw, huber=1e9))]
+
+
+SPECS = {"default": default, "tuning": tuning, "squared": squared}
 
 
 def build_models(spec="default"):
-  """default, cvi-ops, cvi-fine, or a comma list of names from those."""
-  specs = {
-    "default": default_models,
-    "cvi-ops": lambda: [CVIOps()],
-    "cvi-fine": cvi_fine,
-  }
-  if spec in specs:
-    return specs[spec]()
-  pool = {m.name: m for make in specs.values() for m in make()}
-  return [pool[n] for n in spec.split(",")]
+  """The models of a spec, or of a comma list of names from all of them."""
+  if spec in SPECS:
+    return SPECS[spec]()
+  pool = {m.name: m for make in SPECS.values() for m in make()}
+  return [pool[name] for name in spec.split(",")]

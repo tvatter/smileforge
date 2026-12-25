@@ -1,165 +1,58 @@
-"""Single-core time from the quotes to a usable surface, models interleaved.
+"""Single-core time of each fit to all quotes of a snapshot, and of its steps.
 
-Measured from common prepared observations (forwards, IVs), so what each
-fit derives from them (z, vegas, the program), its repairs and its mandatory
-validation are inside the timer; for the certified arms, that is the fit,
-the repair and the exact certificate of the published surface. What an
-adapter runs beyond its method, and reports as status["diagnostic_ms"]
-(CVI: everything after the fit), is taken out of the time. The common
-preparation is timed apart, and so is certifying smileforge's published
-surface alone, from an empty proof cache.
+Every snapshot of a data set is prepared once, outside the timer. The models
+then take turns in random order, `reps` fits each after one that is not timed.
+Before each fit, exact.clear_cache empties the caches of proofs, so that every
+certificate is proved again; what depends on the knots alone stays (the
+families' exact coefficients and matrices, about 2 ms on new knots).
 
-Before every timed fit, exact.clear_cache empties the caches of proofs
-(the certificates of each slice and of each pair of slices), so that every
-certificate is proved again. The caches that depend on the knots alone
-stay warm from the warm-up fit: the family's exact coefficients
-(exact._checked, natural's, bspline's), the repair's matrices
-(_repair._system) and the basis (natural.basis), about 2 ms on a new set of
-knots, the same for every arm.
-
-The arms (ARMS): smileforge (LSCW), CVI and CVI+ops. Each fit also
-records the time of every stage of the pipeline (stages.STAGES, as
-`{stage}_ms`, from smileforge's trace; for CVI the fit only) and other_ms,
-the rest (the adapter's selection of training rows, the fit's own
-residuals); the CVI arms also the time that Clarabel reports for its
-solves, a part of the fit (solve_ms). No surface is scored here.
-
-Inputs: three synthetic markets and two BTC test days, `reps` fits of each
-model; the SPX test days spx-test[::18] (seven days of 52 to 56 expiries),
-`spx_reps` fits. One warm-up fit per model and input comes first. Run the
-whole command pinned to one core, e.g. taskset -c 2, alone on the machine.
+Run it alone on the machine and pinned to one core, as in taskset -c 2.
 """
 
-import json
 import os
 import platform
 import random
-import time
+from importlib.metadata import version
 from pathlib import Path
-from typing import Any
 
 import numpy as np
+import pandas as pd
 
-from smileforge.exact import certify, clear_cache
+from smileforge.exact import clear_cache
 
-from .. import DATA
-from .models import build_models
 from .prep import prepare
-
-SMALL = [
-  "syn/smooth/base/0",
-  "syn/event/base/0",
-  "syn/skew/sparse/0",
-  "snapshots/btc/BTC_ome-cache_20250701T120000Z.parquet",
-  "snapshots/btc/BTC_ome-cache_20251103T120000Z.parquet",
-]
+from .report import fmt, steps
+from .run import KEPT
 
 
-def inputs():
-  """(key, repetitions) of every input whose snapshot is present."""
-  from .__main__ import keys
-
-  spx = keys("spx-test")[::18]
-  out = [(k, "reps") for k in SMALL] + [(k, "spx_reps") for k in spx]
-  return [(k, r) for k, r in out if k.startswith("syn/") or (DATA / k).exists()]
-
-
-def cpu_info():
-  info: dict[str, Any] = dict(
-    python=platform.python_version(), machine=platform.machine()
-  )
-  try:
-    with open("/proc/cpuinfo") as cpuinfo:
-      info["cpu"] = next(
-        l.split(":", 1)[1].strip()
-        for l in cpuinfo
-        if l.startswith("model name")
-      )
-    info["governor"] = (
-      Path("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor")
-      .read_text()
-      .strip()
-    )
-  except Exception:
-    pass
-  info["affinity"] = sorted(os.sched_getaffinity(0))
-  import numpy
-  import scipy
-
-  info["numpy"], info["scipy"] = numpy.__version__, scipy.__version__
-  return info
+def machine():
+  cpu = platform.processor()
+  info = Path("/proc/cpuinfo")
+  if info.exists():
+    lines = (x for x in info.read_text().splitlines() if "model name" in x)
+    cpu = next(lines, cpu).split(":")[-1].strip()
+  packages = {x: version(x) for x in ("numpy", "scipy", "clarabel")}
+  core = str(sorted(os.sched_getaffinity(0)))
+  return dict(cpu=cpu, core=core, python=platform.python_version()) | packages
 
 
-ARMS = "smileforge,CVI,CVI+ops"  # a build_models spec
-
-
-def main(out, reps=15, spx_reps=3, keys=None, tag="timing", models=None):
-  """Time the ARMS (or models) on every input (or on keys, as
-  (key, "reps" | "spx_reps") pairs) and write OUT/TAG.json."""
-  from .__main__ import load
-
-  n = dict(reps=reps, spx_reps=spx_reps)
-  models = build_models(ARMS) if models is None else models
-  fits, certs = [], []
-  rng = random.Random(0)
-  for key, r in inputs() if keys is None else keys:
+def timing(load, keys, models, path, reps=3):
+  """Write the times of the models on the snapshots `keys` to the table
+  `path`, a row per fit."""
+  rows, rng = [], random.Random(0)
+  for key in keys:
     market = load(key)
-    t0 = time.perf_counter()
     prep = prepare(market, np.ones(len(market.groups), bool))
-    prep_ms = 1e3 * (time.perf_counter() - t0)
-    warm = {}
-    for m in models:  # warm-up: libraries and caches
-      try:
-        warm[m.name] = m.fit(prep)
-      except Exception as exc:
-        warm[m.name] = exc
-    for rep in range(n[r]):
-      order = models[:]
-      rng.shuffle(order)
-      for m in order:
-        clear_cache()  # prove every certificate again (module docstring)
-        t1 = time.perf_counter()
-        try:
-          fitted = m.fit(prep)
-          ok = bool(fitted.ok)
-        except Exception:
-          fitted, ok = None, False
-        ms = 1e3 * (time.perf_counter() - t1)
-        st = {} if fitted is None else fitted.status
-        ms -= st.get("diagnostic_ms", 0.0)
-        row = dict(
-          input=key,
-          model=m.name,
-          rep=rep,
-          ok=ok,
-          prep_ms=prep_ms,
-          ms=ms,
-          expiries=int(np.isfinite(prep.sigma_star).sum()),
-        )
-        if "stages" in st:
-          row.update({f"{k}_ms": v for k, v in st["stages"].items()})
-          row["other_ms"] = ms - sum(st["stages"].values())
-        if "solve_ms" in st:
-          row["solve_ms"] = st["solve_ms"]
-        fits.append(row)
-    f = warm.get("smileforge")
-    if f is not None and not isinstance(f, Exception):
-      q = f.status["surface"]
-      ts = []
-      for _ in range(n[r]):
+    for m in models:
+      m.fit(prep)
+    for rep in range(reps):
+      for m in rng.sample(models, len(models)):
         clear_cache()
-        t1 = time.perf_counter()
-        certify(q.family, q.parameters)
-        ts.append(1e3 * (time.perf_counter() - t1))
-      certs.append(
-        dict(
-          input=key,
-          model="smileforge",
-          certify_ms=float(np.median(ts)),
-          expiries=len(q.times),
-        )
-      )
+        f = m.fit(prep)
+        row = dict(snapshot=key, model=m.name, rep=rep)
+        rows.append(row | {c: f.get(c) for c in KEPT})
     print(f"timed {key}", flush=True)
-  res = dict(cpu=cpu_info(), fits=fits, certify=certs)
-  (Path(out) / f"{tag}.json").write_text(json.dumps(res, default=float))
-  return res
+  t = pd.DataFrame(rows).assign(**machine())
+  path.parent.mkdir(parents=True, exist_ok=True)
+  t.to_parquet(path, index=False)
+  print(fmt(steps(t).reset_index()))

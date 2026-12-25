@@ -3,7 +3,7 @@
 This package supports the research around `smileforge` and is never imported by it.
 
 - `collect/`: collectors that freeze option snapshots in one schema (`collect/common.py`). They never fit, filter or fill quotes.
-- `benchmark/`: the comparison of the note `docs/note/certified-surfaces.tex`, a 2x2: two fits of spline slices, LSCW (`smileforge.fit_lscw`) and CVI, each as fitted and followed by the two operations (repair, certify). The models are `smileforge` (LSCW with the operations; its per-stage scores give LSCW as fitted, and the baseline of total variance linear in time between the repaired slices), `CVI` (the slices of `smileforge.fit_cvi` before its repair) and `CVI+ops` (its published surface). A published surface averages total volatility along rays between its expiries. That needs slices that certify, so slices as fitted are interpolated by a blend of their normalized calls instead. `CVI-fine` (`--models cvi-fine`, not in the default set) is CVI with 50 constrained strikes and five passes, to check whether a finer discretization and more passes remove its violations. All models get the same frozen observations. CVI is written from its paper; the docstring of `fit_cvi` lists the choices that the paper leaves open.
+- `benchmark/`: the evidence of the note `docs/note/certified-surfaces.tex`: what the steps repair, certify and interpolate do for four fits of spline slices. The fits (`benchmark/models.py`) are `P-splines`, `CVI` with the settings of its paper, `CVI-optimized` and `LSCW`. All get the same frozen observations and take the same steps after their own fit.
 - `demo.py`: small synthetic markets. `replay.py`: the regression benchmark on `data/fixtures` (its non-timing outputs must match `replay_measured.json`). `note_figure.py`, `note_basis.py`: the note's figures.
 
 The `smileforge` package itself depends on NumPy and SciPy, and on Clarabel for `fit_cvi`. All commands below run from the repository root in the project environment (`uv run`, or with it activated).
@@ -24,7 +24,7 @@ Everything is read from and written to `$SMILEFORGE_DATA`, which defaults to the
 
 - `snapshots/{spx,btc,eth}/*.parquet`: frozen snapshots, one file each, never overwritten;
 - `manifest.csv`: each snapshot with its SHA-256 (tracked in git);
-- `results/<run>/`: raw per-snapshot outputs of the benchmark, `results/timing.json`, and `results/report/` for the tables.
+- `results/DATASET-SPEC/`: the tables of a run, three files per snapshot; `results/timing/`, `results/stability/`: one table per data set; `results/report/`: the tables of the note.
 
 `snapshots/` and `results/` are not tracked. The harness reads snapshots and never fetches data itself.
 
@@ -43,22 +43,31 @@ PYTHONPATH=src $OME/.venv/bin/python -m experiments.collect.ome_export --asset B
 
 ## Commands
 
-Thread pools are capped at one thread. The note's evidence comes from these runs; `report` pools the runs of a data set (directories `results/DATASET` and `results/DATASET-*`).
+Thread pools are capped at one thread. A run resumes where it stopped, and refuses snapshots that are not those of `data/manifest.csv`. Add `--limit 3` to try a command on three snapshots.
 
 ```sh
 bench() { uv run python -m experiments.benchmark "$@"; }
-bench run synthetic                   # smileforge, CVI and CVI+ops -> results/synthetic-default
-bench run btc-test                    # BTC, July to December 2025 (crypto-test adds ETH)
+# 1. The settings of the fits, on January to June 2025 -> results/report/settings.csv
+bench run spx-dev --models tuning
+bench run crypto-dev --models tuning
+bench settings
+# 2. The four fits
+bench run synthetic
+bench run btc-test                    # BTC, July to December 2025
 bench run spx-test                    # SPX, ISO weeks 27 to 53 of 2025
-taskset -c 2 uv run python -m experiments.benchmark timing   # single-core times, results/timing.json
-bench report                          # tables in results/report: synthetic, btc-test, spx-test
+bench run btc-2022-24                 # new days, at held-out strikes and wings only
+bench run spx-2026
+# 3. Single-core times, on an idle machine, and the moves of the surfaces when the quotes move
+taskset -c 2 uv run python -m experiments.benchmark timing btc-test spx-test
+taskset -c 2 uv run python -m experiments.benchmark timing synthetic --limit 3
+bench stability synthetic btc-test spx-test
+bench report                          # results/report: note_tables.tex, RESULTS.md, CSV files
 ```
 
-The settings of both fits (smileforge's grid spacing and prior, CVI's knot placement) were chosen on development data, January to June 2025, which the test sets do not use.
+How it scores:
 
-Implementation notes:
-
-- `benchmark/prep.py` estimates forwards, discounts, IV error scales and anchors from training rows only.
-- `benchmark/splits.py` holds out contiguous strike blocks, whole wings and interior expiries (round robin over five folds). Calls and puts at the same strike stay grouped.
-- `benchmark/audit.py` is the common finite-grid check in normalized calls.
-- `benchmark/models.py` contains the thin adapters.
+- `benchmark/prep.py` estimates forwards, discounts and IV errors from training rows only. `benchmark/splits.py` holds out blocks of strikes, wings and interior expiries; a call and a put at the same strike stay together.
+- `benchmark/stages.py`: each fit is scored as fitted, after the repair, and as published. Averages along rays need slices that certify, so slices as fitted are joined by a blend of their normalized calls; total variance linear in time between the repaired slices is a baseline.
+- A fit that the certificate still rejects after the repair counts as refused and is not scored, at any stage, so that all stages have the same quotes.
+- `benchmark/audit.py` looks at a surface from outside: arbitrage on a grid, its value over its trading cost, and strikes without a local volatility. `report` stops if it finds anything in a certified surface.
+- The settings follow a rule fixed before the runs, `report.settings`: among the candidates `models.tuning`, the one whose errors after the steps are never far from the best on SPX wings and on BTC and ETH wings and strikes.
