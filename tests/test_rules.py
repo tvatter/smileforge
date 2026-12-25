@@ -2,6 +2,8 @@
 rules_run.py), and of their clocks and designs. Skipped without the benchmark
 dependencies."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 from scipy.special import ndtr
@@ -99,6 +101,22 @@ def test_designs_between_expiries():
   assert "monthlies" not in splits.between(T)
 
 
+def natural(*rows, knots=(-2.0, -1.0, 0.0, 1.0, 2.0)):
+  """Smiles of rows of parameters: level, skew, curvature, wing slopes."""
+  from experiments.benchmark.rules import Smile
+  from smileforge.family import Natural
+
+  return [Smile(Natural(knots), row) for row in rows]
+
+
+def one_level():
+  """Two smiles with one V(0): it says nothing about the weight, which is
+  then the u that the rules get."""
+  lo, hi = natural([0.2, 0.5, 0.1, 0.7, 0.2], [0.2, -0.3, 0.6, 0.3, 0.9])
+  assert lo.atm == pytest.approx(hi.atm, rel=1e-14)
+  return lo, hi
+
+
 def test_rules_at_the_money_and_at_the_expiries(gaps):
   from experiments.benchmark.rules import RULES
 
@@ -151,7 +169,7 @@ def test_averages_at_a_coordinate_against_a_table(gaps, name, lam, power):
   g = np.log if power == 0 else (lambda v: v**power)
   inv = np.exp if power == 0 else (lambda x: x ** (1 / power))
   x = np.linspace(-3, 2, 21)
-  for lo, hi in gaps[1][::2]:
+  for lo, hi in (*gaps[1][::2], one_level()):
     level = 0.6 * lo.atm**2 + 0.4 * hi.atm**2
     a = np.sqrt(level)
     k = a * np.sinh(np.linspace(-5, 5, 100_001))
@@ -162,8 +180,9 @@ def test_averages_at_a_coordinate_against_a_table(gaps, name, lam, power):
       assert (np.diff(h) > 0).all()
       return g(np.interp(x, h, v))
 
-    money = [at(q, lam * a) for q in (lo, hi)]
-    s = (g(a) - money[0]) / (money[1] - money[0])
+    s, money = 0.4, [at(q, lam * a) for q in (lo, hi)]
+    if hi.atm - lo.atm > 1e-9:
+      s = (g(a) - money[0]) / (money[1] - money[0])
     v = inv((1 - s) * at(lo, x) + s * at(hi, x))
     strikes = v * (x - lam * v)
     o = RULES[name](lo, hi, 0.4, level, strikes)
@@ -173,32 +192,32 @@ def test_averages_at_a_coordinate_against_a_table(gaps, name, lam, power):
 def test_quantiles_against_the_least_average_of_calls(gaps):
   from experiments.benchmark.rules import RULES
 
-  lo, hi = gaps[1][1]
-  level = 0.6 * lo.atm**2 + 0.4 * hi.atm**2
-
   def call(smile, K):
     k = np.log(np.maximum(K, 1e-12))
     return black.call(k, smile(k)[0] ** 2)
 
-  def least(s, K):
-    K0 = np.linspace(1e-9, 1 - 1e-9, 5001) * K / (1 - s)
-    for _ in range(3):  # a finer grid around the least point
-      c = (1 - s) * call(lo, K0) + s * call(hi, (K - (1 - s) * K0) / s)
-      i = int(np.argmin(c))
-      ends = max(i - 1, 0), min(i + 1, len(K0) - 1)
-      K0 = np.linspace(K0[ends[0]], K0[ends[1]], 2001)
-    return c.min()
+  for lo, hi in (gaps[1][1], one_level()):
 
-  a, b = 0.0, 1.0
-  for _ in range(40):  # the weight that gives the at-the-money price
-    s = (a + b) / 2
-    a, b = (s, b) if least(s, 1.0) < black.call(0.0, level) else (a, s)
-  k = np.linspace(-2, 2, 5) * np.sqrt(level)
-  want = np.array([least(s, K) for K in np.exp(k)]) - np.maximum(
-    -np.expm1(k), 0
-  )
-  o = RULES["quantiles"](lo, hi, 0.4, level, k)
-  np.testing.assert_allclose(o, want, rtol=1e-7, atol=1e-11)
+    def least(s, K, lo=lo, hi=hi):
+      K0 = np.linspace(1e-9, 1 - 1e-9, 5001) * K / (1 - s)
+      for _ in range(3):  # a finer grid around the least point
+        c = (1 - s) * call(lo, K0) + s * call(hi, (K - (1 - s) * K0) / s)
+        i = int(np.argmin(c))
+        ends = max(i - 1, 0), min(i + 1, len(K0) - 1)
+        K0 = np.linspace(K0[ends[0]], K0[ends[1]], 2001)
+      return c.min()
+
+    level = 0.6 * lo.atm**2 + 0.4 * hi.atm**2
+    s, a, b = 0.4, 0.0, 1.0
+    if hi.atm - lo.atm > 1e-9:
+      for _ in range(40):  # the weight that gives the at-the-money price
+        s = (a + b) / 2
+        a, b = (s, b) if least(s, 1.0) < black.call(0.0, level) else (a, s)
+    k = np.linspace(-2, 2, 5) * np.sqrt(level)
+    want = np.array([least(s, K) for K in np.exp(k)])
+    o = RULES["quantiles"](lo, hi, 0.4, level, k)
+    want = want - np.maximum(-np.expm1(k), 0)
+    np.testing.assert_allclose(o, want, rtol=1e-7, atol=1e-11)
 
 
 def test_normal_volatility_averaged_along_its_rays(gaps):
@@ -221,12 +240,12 @@ def test_normal_volatility_averaged_along_its_rays(gaps):
     return brentq(miss, 1e-4, 0.9, xtol=1e-15, rtol=1e-14)
 
   y = np.array([-1.0, -0.3, 0.0, 0.4, 1.7])
-  for lo, hi in gaps[1][::4]:
+  for lo, hi in (*gaps[1][::4], one_level()):
     b = np.array([[on_ray(q, x) for x in y] for q in (lo, hi)])
     b = 0.7 * b[0] + 0.3 * b[1]
     o = np.array([price(*x) for x in zip(y * b, b)])
     level = black.implied_w(0.0, o[2])
-    got = RULES["normal"](lo, hi, 0.5, level, np.log1p(y * b))
+    got = RULES["normal"](lo, hi, 0.3, level, np.log1p(y * b))
     np.testing.assert_allclose(got, o, rtol=1e-6)
 
 
@@ -341,14 +360,6 @@ def test_conditions_and_violations(gaps):
   assert violations(dip, dip)["g"] < -0.1
 
 
-def natural(*rows, knots=(-2.0, -1.0, 0.0, 1.0, 2.0)):
-  """Smiles of rows of parameters: level, skew, curvature, wing slopes."""
-  from experiments.benchmark.rules import Smile
-  from smileforge.family import Natural
-
-  return [Smile(Natural(knots), row) for row in rows]
-
-
 def test_jets_of_a_smile(gaps):
   for smile in gaps[1][0]:
     knots = smile.a * np.asarray(smile.family.knots)
@@ -387,6 +398,65 @@ def test_reach_is_a_largest_value_over_rays(gaps):
   # No ray lies between the quotes of both.
   lo.quoted, hi.quoted = np.array([-1, -0.5]), np.array([0.5, 1])
   assert np.isnan(conditions(lo, hi)["reach_quoted"])
+
+
+class Bowl:
+  """w = V^2 with the slope +-be beyond +-c and a parabola between them; the
+  slopes on both sides are given."""
+
+  def __init__(self, al, slopes, c):
+    self.al, self.slopes, self.c = al, slopes, c
+    self.a, self.atm, self.quoted = 1.0, np.sqrt(al), np.array([-c, c])
+    self.family = SimpleNamespace(knots=(-c, 0.0, c))
+
+  def __call__(self, k):
+    x, be = np.abs(k), np.where(k < 0, *self.slopes)
+    out = x > self.c
+    w = self.al + be * np.where(out, x - self.c / 2, x * x / (2 * self.c))
+    v = np.sqrt(w)
+    return v, be * np.sign(k) * np.where(out, 1, x / self.c) / (2 * v)
+
+
+def test_the_bound_holds_until_both_smiles_are_straight():
+  from experiments.benchmark.rules import BOUND, conditions
+
+  for slopes in ((1.9, 0.02), (0.02, 1.9)):  # one steep wing
+    steep = Bowl(0.04, slopes, 0.01)
+    # On its wing w = al + be |k|, V^2 - k V V' is al + be |k| / 2, which
+    # passes 24 near the ray 3.6. The other is straight from the ray y on.
+    al, be = 0.04 - 1.9 * 0.01 / 2, 1.9
+    for c, y, ok in (
+      (1.0, 1 / np.sqrt(0.05), False),
+      (0.5, 0.5 / 0.045**0.5, True),
+    ):
+      flat = Bowl(0.04, (0.02, 0.02), c)
+      k = (be * y * y + np.sqrt((be * y * y) ** 2 + 4 * al * y * y)) / 2
+      for pair in ((steep, flat), (flat, steep)):
+        got = conditions(*pair)
+        assert got["near"] < 0.1
+        assert got["reach"] == pytest.approx(al + be * k / 2, rel=1e-12)
+        assert got["ok"] == ok
+        assert ok == (al + be * k / 2 < BOUND)
+
+
+def test_averages_of_two_smiles_with_one_level():
+  from experiments.benchmark.rules import RULES
+
+  lo, hi = one_level()
+  k, level = np.linspace(-0.8, 0.8, 9), lo.atm**2
+  w = [q(k)[0] ** 2 for q in (lo, hi)]
+  want = black.otm(k, 0.7 * w[0] + 0.3 * w[1])
+  for name in ("strike", "shape"):
+    o = RULES[name](lo, hi, 0.3, level, k)
+    np.testing.assert_allclose(o, want, rtol=1e-12, err_msg=name)
+  o = RULES["blend"](lo, hi, 0.3, level, k)
+  want = 0.7 * black.otm(k, w[0]) + 0.3 * black.otm(k, w[1])
+  np.testing.assert_allclose(o, want, rtol=1e-12)
+  # The other averages have this pair in tests of their own.
+  for name, rule in RULES.items():
+    for u in (0, 1):
+      o = rule(lo, hi, u, level, k)
+      np.testing.assert_allclose(o, black.otm(k, w[u]), rtol=1e-9, err_msg=name)
 
 
 @pytest.mark.parametrize(

@@ -320,7 +320,7 @@ def _first(far):
 def _date(price, lo, hi, u, level):
   """The t in [0, 1] at which price(t), of the call at the money, has the
   total variance `level`, or u if the two smiles agree there."""
-  if hi.atm**2 - lo.atm**2 <= 1e-9 * hi.atm**2:
+  if abs(hi.atm**2 - lo.atm**2) <= 1e-9 * hi.atm**2:
     return u
   want = black.call(0.0, level)
   try:
@@ -582,37 +582,31 @@ RULES = {
 }
 
 
-def _wing(smile, side):
-  """Of the straight wing w = al + be |k| beyond the end knot: al, be, the
-  ray |y| where it starts and the one up to which V^2 - k V V' <= BOUND."""
-  knot = smile.family.knots[-1 if side > 0 else 0]
-  k = np.array([knot * smile.a])
-  v, p = (float(x[0]) for x in smile(k))
-  be = max(2 * v * p * side, 0.0)
-  al = v * v - be * abs(k[0])
-  start = abs(k[0]) / v
-  # On the wing, V^2 - k V V' = al + be |k| / 2.
-  if be <= 1e-12:
-    return al, be, start, np.inf if al <= BOUND else start
-  stop = max(2 * (BOUND - al) / be, abs(k[0]))
-  return al, be, start, stop / np.sqrt(al + be * stop)
-
-
 def _largest(smile, k):
   """The largest V^2 - k V V' over the strikes k."""
   v, p = smile(k)
   return float((v * v - k * v * p).max())
 
 
-def reaches(lo, hi, near):
-  """The largest V^2 - k V V' of both smiles, over two sets of rays: up to
-  the last one on which a smile is not straight yet (`reach`), and between the
-  quotes of both (`reach_quoted`, nan without such a ray). `near` is that
-  between the end knots: beyond them V^2 - k V V' only grows."""
+def conditions(lo, hi):
+  """What the theorem asks of two smiles, each free of butterfly arbitrage
+  and ordered, for every average along rays to be so: on every ray both have
+  V^2 - k V V' <= BOUND, or both are on straight wings w = al + be |k|.
+
+  Returns the largest V^2 - k V V' of both: `near`, between the end knots;
+  `reach`, up to the last ray on either side on which a smile is not straight
+  yet; `reach_quoted`, on the rays between the quotes of both, or nan without
+  such a ray; and whether the condition holds, which is `reach` <= BOUND."""
 
   def rays(ends):
     return np.array([k / q(k)[0] for q, k in zip((lo, hi), ends)]).T
 
+  near = 0.0
+  for q in (lo, hi):
+    z = np.asarray(q.family.knots)
+    k = q.a * np.union1d(np.linspace(z[0], z[-1], 801), z)
+    near = max(near, _largest(q, k))
+  # Beyond the end knots V^2 - k V V' only grows.
   first, last = rays(
     [q.a * np.asarray(q.family.knots)[[0, -1]] for q in (lo, hi)]
   )
@@ -620,51 +614,17 @@ def reaches(lo, hi, near):
   reach = max(
     near, *(_largest(q, strike_at(q, y, y * q.atm)) for q in (lo, hi))
   )
+  out = dict(near=near, reach=reach, reach_quoted=np.nan, ok=reach <= BOUND)
   first, last = rays([q.quoted for q in (lo, hi)])
   y = np.array([first.max(), last.min()])
   if y[0] > y[1]:
-    return dict(reach=reach, reach_quoted=np.nan)
+    return out
   inside = []
   for q in (lo, hi):
     k, z = strike_at(q, y, y * q.atm), q.a * np.asarray(q.family.knots)
     k = np.r_[np.linspace(*k, 801), z[(z > k[0]) & (z < k[1])]]
     inside.append(_largest(q, k))
-  return dict(reach=reach, reach_quoted=max(inside))
-
-
-def conditions(lo, hi):
-  """What the theorem asks of two smiles, each free of butterfly arbitrage
-  and ordered, for every average along rays to be so.
-
-  At each ray either both have V^2 - k V V' <= BOUND, or both are on a
-  straight wing w = al + be |k| there and, with |y| the ray where the first
-  one passes the bound, (y^2 + 4 min al / be^2)(1 - m^2/4) >= 1, m a bound on
-  the slopes of V in y from there on. Returns `near`, the largest
-  V^2 - k V V' between the end knots; `start`, the least of |y| over the ray
-  where both wings are straight; `far`, the least left side of the last
-  inequality; whether all hold (`ok`); and what `reaches` adds to `near`."""
-  near = 0.0
-  for q in (lo, hi):
-    z = np.asarray(q.family.knots)
-    k = q.a * np.union1d(np.linspace(z[0], z[-1], 801), z)
-    near = max(near, _largest(q, k))
-  start = far = np.inf
-  for side in (-1, 1):
-    al, be, edge, stop = np.array([_wing(q, side) for q in (lo, hi)]).T
-    y = stop.min()
-    if not np.isfinite(y):
-      continue
-    start = min(start, y / edge.max())
-    s = be > 1e-12
-    if not s.any():
-      continue
-    ratio = 4 * al[s] / be[s] ** 2
-    r = np.sqrt(np.maximum(1 + ratio / y**2, 1e-300))
-    m = np.maximum(be[s] * (1 + r) / (2 * r), be[s]).max()
-    far = min(far, (y**2 + ratio.min()) * (1 - m * m / 4))
-  ok = near <= BOUND and start >= 1 and far >= 1
-  out = dict(near=near, start=start, far=far, ok=bool(ok))
-  return out | reaches(lo, hi, near)
+  return out | dict(reach_quoted=max(inside))
 
 
 def on_rays(smile, y):
