@@ -18,7 +18,9 @@ function, but passing proves nothing between the points. The record has:
   both;
 - for a certified surface, the strikes where the local volatility is above
   four times the implied one, halfway between two expiries and between the
-  outermost quotes of both (above4, out of gaps);
+  outermost quotes of both (above4, out of gaps); and the cells between two
+  knots whose density the certificate could not settle in floating point and
+  proved in integers (exact_cells, out of cells);
 - the largest value of a butterfly and of a calendar inversion over its
   trading cost, a half-spread per option, that of the nearest quote of its
   expiry: over all strikes (butterfly, inversion), and between the outermost
@@ -32,6 +34,8 @@ function, but passing proves nothing between the points. The record has:
 import numpy as np
 
 from smileforge import Surface
+from smileforge.exact import _exact, _form
+from smileforge.filter import proven
 
 from . import black
 from .stages import variance
@@ -68,6 +72,12 @@ def audit(s, prep):
   r["strikes"], r["gaps"] = int(quoted.sum() + both.sum()), int(both.sum())
   if isinstance(s, Surface):
     r["above4"] = int(sum(above(s, i, k[q]).sum() for i, q in enumerate(both)))
+    spline = _exact(s.family)
+    clear = [proven(spline, *_form(spline, row)) for row in s.parameters]
+    r["cells"], r["exact_cells"] = (
+      np.size(clear),
+      np.size(clear) - np.sum(clear),
+    )
 
   unit = prep.scale[e][:, None]
   y = np.where(w > 0, unit * C[::2], np.nan)

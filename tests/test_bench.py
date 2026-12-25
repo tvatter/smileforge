@@ -27,7 +27,7 @@ from experiments.benchmark.run import (  # noqa: E402
 )
 from experiments.benchmark.stages import STAGES, drafts  # noqa: E402
 from experiments.benchmark.synthetic import market, ssvi_w  # noqa: E402
-from smileforge import Rejected  # noqa: E402
+from smileforge import Rejected, Surface, exact  # noqa: E402
 
 FITS = {m.name: m for m in models.default()}
 
@@ -240,6 +240,21 @@ def test_audit_finds_known_arbitrage():
     assert r["local"] == concave.sum() + fall.sum() > 0
 
 
+def test_exact_cells_are_those_that_reach_the_exact_test(monkeypatch):
+  prep = everything(build_market(market("smooth", seed=0)[0]))
+  s, seen = FITS["LSCW"].fit(prep)["surface"], []
+  density = exact._density
+  monkeypatch.setattr(
+    exact, "_density", lambda *a: seen.append(a) or density(*a)
+  )
+  monkeypatch.setattr("smileforge.filter.BOUND", 4e-4)  # leaves half the cells
+  exact.clear_cache()
+  Surface(s.times, s.parameters, s.family)
+  r = audit.audit(s, prep)
+  assert r["cells"] == len(s.times) * (len(s.family.knots) - 1)
+  assert 0 < r["exact_cells"] == len(seen) < r["cells"]
+
+
 def test_local_volatility_agrees_with_dupire():
   prep = everything(build_market(market("skew", seed=0)[0]))
   s = FITS["LSCW"].fit(prep)["surface"]
@@ -405,6 +420,7 @@ def test_note_tables_against_a_calculation_by_hand():
   )
   time = [fitted("x", m, [ok], t) for m, x in zip(error, ms) for t in x]
   shape = dict(strikes=200, gaps=100, above4=1, bound=2.0)
+  shape |= dict(cells=9, exact_cells=1)
   shape |= dict.fromkeys(("butterfly_quoted", "inversion_quoted"), 0.0)
   a = pd.DataFrame(
     [

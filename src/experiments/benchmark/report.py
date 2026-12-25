@@ -17,8 +17,9 @@ the rows of the note's tables, note_tables.tex. For each data set:
   per snapshot, with a 95% percentile interval from BOOT resamples of whole
   ISO weeks (of markets, on synthetic data);
 - audit: the audit (audit.py) of the fits to all quotes before the steps; but
-  local_above4_pct and bound are of the certified surfaces. There is no report
-  if one of these has a violation, or a strike without a local volatility;
+  local_above4_pct, bound, cells and exact_cells are of the certified
+  surfaces. There is no report if one of these has a violation, or a strike
+  without a local volatility;
 - steps: the median time of each step in the run, under its parallel load;
 - refused: the refused fits, with the check that refused them.
 
@@ -212,6 +213,7 @@ def audits(a, f):
       out[f"{name}_over_cost{s}_max"] = ratio.max()
       out[f"{name}_over_cost{s}_surfaces"] = ratio.agg(lambda v: (v > 1).sum())
   out["bound"] = done.bound.max()
+  out["cells"], out["exact_cells"] = done.cells.sum(), done.exact_cells.sum()
   return pd.DataFrame(out).reindex(ordered(a.model))
 
 
