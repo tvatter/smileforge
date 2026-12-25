@@ -460,7 +460,7 @@ def test_note_tables_against_a_calculation_by_hand():
     r"& \textbf{0.200} & 14.000 & 7.000 & 75.0 & \textbf{100.0} \\",
     r"P-splines & 17 & 5.0 & 2100 & 8.0 & 2131 \\",
     r"CVI & 101 & 3.0 & 40 & \textbf{3.0} & 106 \\",
-    r"LSCW & \textbf{9.4} & \textbf{2.2} & -- & -- & \textbf{12} \\",
+    r"LSCW & \textbf{9.4} & 2.2 & -- & -- & \textbf{12} \\",
     r"\multicolumn{5}{@{}l}{\emph{BTC, 2 surfaces}} \\",
     r"P-splines & 2 & 4 & 2 & 130 \\",
     r"CVI & 1 & 2 & 1 & 0.13 \\",

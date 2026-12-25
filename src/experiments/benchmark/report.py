@@ -329,7 +329,11 @@ def note_tables(tables):
     head = rf"\multicolumn{{6}}{{@{{}}l}}{{\emph{{{name}}}}} \\"
     columns = [*(s.removesuffix("_ms") for s in STEPS), "total"]
     time = time.reindex(index=FITS, columns=columns)
-    columns = [cells(time[c], milliseconds, min) for c in columns]
+    # A certificate that rejects is quick: no best one before the repair.
+    columns = [
+      cells(time[c], milliseconds, None if c == "certify_fitted" else min)
+      for c in columns
+    ]
     times.append(f"{head}\n{rows(FITS.values(), *columns)}")
     aud = aud.reindex(FITS)
     text = f"{name}, {aud.surfaces.max():.0f} surfaces"
