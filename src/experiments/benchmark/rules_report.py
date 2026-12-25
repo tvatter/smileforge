@@ -4,9 +4,10 @@ Reads the runs results/rules-DATASET (rules_run.py) and writes one CSV per
 table and RULES.md, never into the repository. docs/paper/protocol.md states
 the claims, their pass rules and what each table is for; `claims`, `second`,
 `third` and `fourth` evaluate those of its rounds. DATASET:calendar takes the
-rows in calendar time only. The tables on local volatilities need the run
-results/rules-local-DATASET.parquet (rules_money.local), and a table for which
-a run has no columns is left out.
+rows in calendar time only. The tables on local volatilities and on products
+need the runs results/rules-local-DATASET.parquet and
+results/rules-money-DATASET.parquet (rules_money.py), and a table for which a
+run has no columns is left out.
 
 The error of a rule on one day is its mean over the held-out quotes of that
 day, the coins of one date together, and a table averages it over days. A
@@ -22,6 +23,7 @@ import pandas as pd
 
 from .report import fmt, iso_week
 from .rules import RULES
+from .rules_money import summary
 from .rules_run import INDEXES, TABLES
 
 RULE, BASE = "rays", "strike"
@@ -734,6 +736,15 @@ def main(results, datasets, dest=None, tex=None):
   put("Conditions of the theorem and arbitrage", tab, "gaps")
   tab = each(lambda ds, x, g, f, s: coverage(x, f))
   put("Days, fits and held-out expiries", tab, "coverage")
+  sample = {
+    ds: dict(
+      days=main_rows(x).day.nunique(),
+      expiries=main_rows(s).groupby("snapshot").size().mean(),
+    )
+    for ds, (x, _, _, s) in data.items()
+  }
+  tab = pd.DataFrame(sample).T.rename_axis("data")
+  put("Days, and expiries of a day before any is hidden", tab, "sample")
   bad = each(
     lambda ds, x, g, f, s: f[~f.ok & (f.error != "two expiries at one time")]
   )
@@ -813,10 +824,19 @@ def main(results, datasets, dest=None, tex=None):
       among=local,
     )
     put("The same with its sign, by strike", tab, "local_signed")
+  money = {ds: results / f"rules-money-{ds}.parquet" for ds in data}
+  money = {
+    ds: summary(pd.read_parquet(path))
+    for ds, path in money.items()
+    if path.exists()
+  }
+  if money:
+    tab = pd.concat(money, names=["data"])
+    put("What the choice of the rule is worth, in points", tab, "money")
   (dest / "RULES.md").write_text("\n".join(md))
   print(f"wrote {dest}")
   if tex:
     from .rules_tex import write  # it needs the names above
 
-    write(tabs, results, tex)
+    write(tabs, tex)
     print(f"wrote {tex}")

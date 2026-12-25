@@ -1,13 +1,11 @@
 """Rows of the paper's tables on the rules between expiries.
 
 `write` turns the tables of rules_report.py into .tex files, so that nobody
-types a number of docs/paper/averaging-smiles.tex by hand. A file has the rows
-of one table for one data set, without a rule above or below, and is left out
-if the report has no such table:
+types a number of the article or its supplement by hand. A file has the rows
+of one table, without a rule above or below, and is left out if the report has
+no such table. For each data set:
 
-- errors-DATA, local-DATA: usual rule, equal strike, rays; change of the last
-  one from the usual rule; days on which it is better. `local` is the error of
-  the local volatility of the sparse chains;
+- data-DATA: days, and expiries of a day before any is hidden, as two cells;
 - levels-DATA: equal strike and rays with the level linear in time, a power
   of time and the hidden expiry's own; change along rays at the second level,
   and from the usual rule;
@@ -17,15 +15,28 @@ if the report has no such table:
 - robust-DATA, regions-DATA: on each of the two sparse chains, the change
   along rays from the usual rule and at the same level. The rows are the other
   choices of rules_report.robust and the regions of strikes;
+- monthly-DATA: by region of strikes on the monthly chain, the usual rule,
+  equal strike and rays, then the same two changes;
+- local-DATA: error of the local volatility of the sparse chains with the
+  usual rule, equal strike and rays; change of the last one from the usual
+  rule; days on which it is better;
 - lines-DATA: distance of V(0)V'(0) from a line in V(0) and in V(0)^2, in
   percent, and the share of days on which the first is closer: within two
   weeks, then beyond;
 - maturity-DATA: exponent of the skew, errors of the skew and of the prices, a
   column per class of maturity;
+- prices-DATA: errors of the prices only, for every chain;
+- money-DATA, money-short-DATA: products of rules_money.py.
+
+For several data sets, if the report has them all:
+
+- claims-1 to claims-4: every line of a round of docs/paper/protocol.md. The
+  fourth ends with the change and the outcome from July 2025 on;
+- weekends: errors within two weeks for the coins, in calendar time and with
+  slower weekends;
 - rules: errors of every rule on COLUMNS, then the pairs of neighboring smiles
   of all data in which it gives a negative density, and those inside quotes. A
-  comment ends the row of a rule that could not price some hidden expiries;
-- money-DATA: the products of rules_money.py.
+  comment ends the row of a rule that could not price some hidden expiries.
 """
 
 from pathlib import Path
@@ -33,21 +44,47 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .rules_money import summary
-from .rules_report import BASE, LEVELS, MATURITY, RULE
+from .rules_report import BASE, LEVELS, MATURITY, RULE, SINCE
 
-# Data sets by the start of their name.
+# The data sets, with the coins in the order of `weekends`.
 NAMES = {
   "spx-2026": "SPX, 2026",
   "spx-test": r"SPX, July--Dec.\ 2025",
   "spx-dev": "SPX, Jan.--June 2025",
-  "spx-2023-24": r"SPX, June 2023--Dec.\ 2024",
+  "spx-2023-24": "SPX, 2023--2024",
   "ndx": "Nasdaq-100, 2023--2026",
   "rut": "Russell 2000, 2023--2026",
-  "btc-test": r"Bitcoin, July--Dec.\ 2025",
   "btc-2022-24": "Bitcoin, 2022--2024",
-  "eth-test": r"Ether, July--Dec.\ 2025",
   "eth-2022-24": "Ether, 2022--2024",
+  "btc-test": r"Bitcoin, July--Dec.\ 2025",
+  "eth-test": r"Ether, July--Dec.\ 2025",
+}
+# The rounds: the table of their claims and the data.
+ROUNDS = {
+  "claims": ("spx-2023-24", "eth-test:calendar"),
+  "second": ("spx-2026", "btc-test:calendar"),
+  "third": ("btc-2022-24", "eth-2022-24"),
+  "fourth": ("ndx", "rut"),
+}
+MARKETS = {
+  "spx": "SPX",
+  "btc": "bitcoin",
+  "eth": "ether",
+  "ndx": "Nasdaq-100",
+  "rut": "Russell 2000",
+}
+# What rays are compared with in a claim, if not with the usual rule, and its
+# maturities, if not all of them.
+AGAINST = {
+  "d": "calendar time",
+  "2b": "equal strike",
+  "3a": "calendar time",
+  "3c": "equal strike",
+  "4b": "equal strike",
+}
+SPANS = {
+  "beyond 14 days": "beyond 2 weeks",
+  "within 14 days": "within 2 weeks",
 }
 CHAINS = {
   "one-out": "full",
@@ -56,6 +93,12 @@ CHAINS = {
   "thin-0.8": "factor $5$",
 }
 SPARSE = ("thin-0.4", "thin-0.8")
+# The rules of most tables: BASE and RULE have the same level.
+THREE = {
+  "usual": "usual rule",
+  BASE: "$V^2$ at equal strike",
+  RULE: "$V$ along rays",
+}
 CASES = {
   "as scored": "As in the other tables",
   "one weight per expiry": "One weight for each hidden expiry",
@@ -95,6 +138,7 @@ RULES = (
     "bass": r"\multicolumn{2}{@{}l}{Bass construction} & yes",
   },
 )
+# The products of money-DATA, and those of money-short-DATA.
 PRODUCTS = {
   ("digital", -1): "Digital call, $-1$ s.d.",
   ("digital", 0): r"\quad at the money",
@@ -105,6 +149,12 @@ PRODUCTS = {
   ("local", -2): "Local volatility, $-2$ s.d.",
   ("local", 0): r"\quad at the money",
   ("local", 2): r"\quad $+2$ s.d.",
+}
+SHORT = {
+  ("digital", 0): "Digital call, at the money",
+  ("variance", 0): "Variance swap",
+  ("forward", 0): "Call that starts at the hidden expiry",
+  ("local", -2): "Local volatility, $-2$ s.d.",
 }
 SPACE = r"\addlinespace"
 
@@ -118,6 +168,8 @@ def fixed(xs, digits=3):
 
 
 def pct(x):
+  if pd.isna(x):
+    return "--"
   n = round(100 * x)
   return f"${'-' if n < 0 else '+' if n else ''}{abs(n)}$"
 
@@ -131,6 +183,18 @@ def change(r, name="change"):
   return f"{x} [{lo}, {hi}]"
 
 
+def better(r, among="days"):
+  return f"{r.better:,.0f} of {r[among]:,.0f}"
+
+
+def outcome(passed):
+  return "yes" if passed else r"\textbf{no}"
+
+
+def without_price(n, what):
+  return f" % {n:.0f} {what} without a price" if n else ""
+
+
 def chains(tab, label):
   """The designs of a table in the order of CHAINS and the cells that start
   their rows, with the label on the first one only."""
@@ -138,13 +202,6 @@ def chains(tab, label):
     if design in tab.index:
       yield design, (label, chain)
       label = ""
-
-
-def errors(far, label):
-  for design, start in chains(far, label):
-    r = far.loc[design]
-    better = f"{r.better:.0f} of {r.days:.0f}"
-    yield cells(*start, *fixed(r[["usual", BASE, RULE]]), change(r), better)
 
 
 def levels(tab, label):
@@ -179,6 +236,19 @@ def gains(tab, labels):
       )
 
 
+def monthly(tab):
+  for region, label in REGIONS.items():
+    if region in tab.index:
+      r = tab.loc[region]
+      yield cells(label, *fixed(r[[*THREE]]), change(r), change(r, "same"))
+
+
+def local(tab, label):
+  for design, start in chains(tab, label):
+    r = tab.loc[design]
+    yield cells(*start, *fixed(r[[*THREE]]), change(r), better(r))
+
+
 def lines(tab, label):
   t = tab.reindex(["0-14d", "beyond 14d"])
   parts = zip(t[RULE], t[BASE], 100 * t.closer)
@@ -186,7 +256,7 @@ def lines(tab, label):
   yield cells(label, *row)
 
 
-def maturity(exponents, skew, usual, power):
+def maturity(exponents, skew, errors):
   classes = MATURITY[1]
   own = exponents.reindex(classes)
   yield cells(r"Exponent $\gamma$", *fixed(own.g, 2))
@@ -197,14 +267,87 @@ def maturity(exponents, skew, usual, power):
     factor = CHAINS[design].removeprefix("factor ")
     head = rf"\emph{{Expiries spaced by a factor {factor}}}"
     yield rf"\multicolumn{{{len(classes) + 1}}}{{l}}{{{head}}}\\"
-    for label, tab, col, digits in (
-      (r"Skew, $V^2$ at equal strike (\%)", skew, f"{BASE}_size", 1),
-      (r"Skew, $V$ along rays (\%)", skew, f"{RULE}_size", 1),
-      ("Prices, usual rule", usual, BASE, 3),
-      ("Prices, $V^2$ at equal strike", power, BASE, 3),
-      ("Prices, $V$ along rays", power, RULE, 3),
-    ):
-      yield cells(label, *fixed(tab.loc[design][col].reindex(classes), digits))
+    size, error = (t.loc[design].reindex(classes) for t in (skew, errors))
+    for rule in (BASE, RULE):
+      yield cells(rf"Skew, {THREE[rule]} (\%)", *fixed(size[f"{rule}_size"], 1))
+    for rule, name in THREE.items():
+      yield cells(f"Prices, {name}", *fixed(error[rule]))
+
+
+def prices(errors):
+  for design, (_, chain) in chains(errors, ""):
+    error = errors.loc[design].reindex(MATURITY[1])
+    for rule, name in THREE.items():
+      yield cells(chain, name, *fixed(error[rule]))
+      chain = ""
+
+
+def weekends(errors, coins):
+  for ds in coins:
+    clocks = (errors.loc[name] for name in (f"{ds}:calendar", ds))
+    first = [e.xs(MATURITY[1][0], level="maturity") for e in clocks]
+    both = pd.concat(first, axis=1)
+    for design, start in chains(both, NAMES[ds]):
+      yield cells(*start, *fixed(both.loc[design]))
+
+
+def money(tab, products):
+  """tab: rules_money.summary."""
+  for key, label in products.items():
+    if not key:
+      yield SPACE
+      continue
+    full, thin = (tab.loc[(design, *key)] for design in ("one-out", "thin-0.4"))
+    means = *full[["half", "size"]], *thin[["half", "size", "shape", "blend"]]
+    yield cells(label, *fixed(means, 2))
+
+
+def claim(r, spans):
+  """The cells between the market and the outcome of a claim: chain, class of
+  maturities if `spans`, what rays are compared with, both errors, the change
+  and the days on which rays are better. Or one wide cell, on all pairs."""
+  chain, *more = r.on.split(", ")
+  if chain.endswith(" gaps"):
+    pairs, bad = (int(part.split()[0]) for part in (chain, *more))
+    failures = "1 failure" if bad == 1 else f"{bad or 'no'} failures"
+    text = f"{pairs:,} pairs of smiles, {failures}"
+    return [rf"\multicolumn{{{6 + spans}}}{{l}}{{{text}}}"]
+  span = [SPANS[x] for x in more if x in SPANS] or ["all"]
+  own = ", hidden level" if "own level" in more else ""
+  return [
+    CHAINS.get(chain, "full"),
+    *(span if spans else []),
+    AGAINST.get(r.claim, "usual rule") + own,
+    *fixed((r[RULE], r[BASE])),
+    pct(r.change),
+    better(r),
+  ]
+
+
+def claims(tab, data):
+  """tab: a round's table in rules_report.main. If it has the days from SINCE
+  on as well, there is no class of maturities, and the change and the outcome
+  on these days come last."""
+  late = "since" in tab
+  if late:
+    tab, then = (tab[tab.since == day] for day in ("", SINCE))
+    tab = tab.assign(then=then.change.to_numpy(), held=then.passed.to_numpy())
+  for ds in data:
+    for _, r in tab[tab.data == ds].iterrows():
+      row = [*claim(r, not late), outcome(r.passed)]
+      if late:
+        row += ["" if "gaps" in r.on else pct(r.then), outcome(r.held)]
+      yield cells(f"({r.claim[-1]})", MARKETS[ds[:3]], *row)
+
+
+def by_block(found, row):
+  """The row of every rule in `found`, in the order of RULES, with a space
+  between their blocks."""
+  parts = [[row(r, block[r]) for r in block if r in found] for block in RULES]
+  for i, part in enumerate(filter(None, parts)):
+    if i:
+      yield SPACE
+    yield from part
 
 
 def rules(tab, columns, pairs):
@@ -222,47 +365,40 @@ def rules(tab, columns, pairs):
         else ["--", "--"]
       )
     lost = sum(tab.loc[(ds, rule), "unpriced"] for ds in data)
-    note = f" % {lost:.0f} hidden expiries without a price" if lost else ""
-    return cells(label, *xs) + note
+    return cells(label, *xs) + without_price(lost, "hidden expiries")
 
-  for i, block in enumerate(RULES):
-    here = [r for r in block if all((ds, r) in tab.index for ds in data)]
-    if i and here:
-      yield SPACE
-    yield from (row(r, block[r]) for r in here)
+  found = set.intersection(*(set(tab.loc[ds].index) for ds in data))
+  return by_block(found, row)
 
 
-def money(tab):
-  """tab: rules_money.summary."""
-  for key, label in PRODUCTS.items():
-    if not key:
-      yield SPACE
-      continue
-    full, thin = (tab.loc[(design, *key)] for design in ("one-out", "thin-0.4"))
-    means = *full[["half", "size"]], *thin[["half", "size", "shape", "blend"]]
-    yield cells(label, *fixed(means, 2))
+def save(out, name, rows):
+  """Write the file of a table, if it has any row."""
+  if text := "\n".join(rows):
+    path = Path(out) / f"{name.replace(':', '-')}.tex"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text + "\n")
 
 
-def write(tabs, results, out):
+def write(tabs, out):
   """The files above, from the tables of rules_report.main by their name."""
-  out = Path(out)
-  out.mkdir(parents=True, exist_ok=True)
 
   def put(name, rows):
-    path = out / f"{name.replace(':', '-')}.tex"
-    path.write_text("\n".join(rows) + "\n")
+    save(out, name, rows)
 
-  far = tabs["power_far"]
-  data = list(far.index.unique("data"))
+  usual = tabs["maturity"][BASE].rename("usual")
+  errors = tabs["power_maturity"][[BASE, RULE]].join(usual)[[*THREE]]
+  tabs = tabs | {"errors": errors}
+  data = [*tabs["sample"].index]
   for ds in data:
-    label = next((v for k, v in NAMES.items() if ds.startswith(k)), ds)
+    label = NAMES.get(ds.partition(":")[0], ds)
     part = {
       name: t.loc[ds]
       for name, t in tabs.items()
       if "data" in t.index.names and ds in t.index
     }
+    days, expiries = part["sample"]
+    put(f"data-{ds}", [f"{days:,.0f} & {expiries:.0f}"])
     level = part["levels"].loc["lscw"]
-    put(f"errors-{ds}", errors(part["power_far"], label))
     put(f"levels-{ds}", levels(level, label))
     put(f"same-{ds}", same(level, label))
     if "levels_points" in part:
@@ -271,22 +407,29 @@ def write(tabs, results, out):
     years = part["robust"].index.unique("case").difference([*CASES])
     cases = CASES | {year: year for year in years}
     put(f"robust-{ds}", gains(part["robust"], cases))
-    put(f"regions-{ds}", gains(part["region_far"], REGIONS))
+    regions = part["region_far"]
+    put(f"regions-{ds}", gains(regions, REGIONS))
+    if "monthlies" in regions.index:
+      put(f"monthly-{ds}", monthly(regions.loc["monthlies"]))
     if "local_rules" in part:
-      put(f"local-{ds}", errors(part["local_rules"], label))
+      put(f"local-{ds}", local(part["local_rules"], label))
     if len(part["lines"].index.unique("underlying")) == 1:
       put(f"lines-{ds}", lines(part["lines"].droplevel(0), label))
       if "exponents" in part and "skew" in part:
         own = part["exponents"].droplevel(0)
-        errs = (part[t] for t in ("skew", "maturity", "power_maturity"))
-        put(f"maturity-{ds}", maturity(own, *errs))
-    path = Path(results) / f"rules-money-{ds}.parquet"
-    if path.exists():
-      put(f"money-{ds}", money(summary(pd.read_parquet(path))))
-  found = [ds for ds in COLUMNS if ds in data]
-  if len(found) == len(COLUMNS):
+        put(f"maturity-{ds}", maturity(own, part["skew"], part["errors"]))
+    put(f"prices-{ds}", prices(part["errors"]))
+    if "money" in part:
+      put(f"money-{ds}", money(part["money"], PRODUCTS))
+      put(f"money-short-{ds}", money(part["money"], SHORT))
+  for i, (name, sets) in enumerate(ROUNDS.items(), 1):
+    if {*sets} <= {*data}:
+      put(f"claims-{i}", claims(tabs[name], sets))
+  coins = [ds for ds in NAMES if {ds, f"{ds}:calendar"} <= {*data}]
+  put("weekends", weekends(errors, coins))
+  if {*COLUMNS} <= {*data}:
     tab = tabs["rules"]
     at = [
-      (ds, d) for ds in found for d in CHAINS if tab.loc[ds][d].notna().any()
+      (ds, d) for ds in COLUMNS for d in CHAINS if tab.loc[ds][d].notna().any()
     ]
     put("rules", rules(tab, at, tabs.get("densities_all")))

@@ -74,9 +74,10 @@ done
 for d in spx-2023-24 spx-2026; do
   bench rules-money $d --workers 34   # what the choice of rule is worth
 done
-# results/rules-report, and the rows of the paper's tables. The coins of 2025
-# were scored in calendar time first.
-bench rules-report $sets btc-test:calendar eth-test:calendar --tex docs/paper/tables
+# results/rules-report, and the rows of the paper's tables. The coins are also
+# reported in calendar time.
+calendar="btc-test:calendar eth-test:calendar btc-2022-24:calendar eth-2022-24:calendar"
+bench rules-report $sets $calendar --tex docs/paper/tables
 ```
 
 `claims.csv`, `second.csv`, `third.csv` and `fourth.csv` hold the claims of the four rounds.
