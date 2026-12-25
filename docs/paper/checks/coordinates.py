@@ -1,135 +1,239 @@
-"""Averages at equal k/V + la V, and at equal probability of exercise.
+"""Averages at equal strike and at equal delta next to flat smiles (thm:deltas).
 
-Run with `uv run docs/paper/checks/coordinates.py`. The coordinate is
--d1, k/V and -d2 for la = -1/2, 0 and 1/2. The script proves the density in
-this coordinate and the second derivatives that make the averages of every
-power of V unsafe for la != 0: on flat smiles the curvature in the level is
-zero and the mixed derivative is not, so the density factor is not concave.
-It does the same for the shift between normal quantiles at a fixed
-probability of exercise. At random values of the coordinate it finds two jets
-of zero density whose average has a negative one. Last, it checks the pair of
-smiles whose average at equal d1 is not a function of the strike. All
-arithmetic is exact.
+The coordinate y = k/V + theta V is -d1, the ray and -d2 for theta = -1/2, 0
+and 1/2. The script proves the density in this coordinate. For a smooth
+function f with f' > 0 it then takes X = f(V), and writes the condition on the
+density as X'' + E(X, X') >= 0, at equal strike and at equal y. The second
+derivatives of E at X' = 0 decide what averages of f(V) do next to flat smiles.
+
+Two effects follow, opposite slopes and a small difference in level together
+with a smaller one in slope. They break averages at equal strike and at equal
+delta, but not along rays. The script finds violations at random points, in
+exact arithmetic. At four levels it builds two whole smiles next to a flat one,
+and finds the negative density of their averages from option prices with 60
+digits. Last, it checks the smiles whose average at equal d1 turns back.
 """
 
 import random
 from fractions import Fraction as Q
+from functools import partial
 from math import factorial
 
-from algebra import R, prove, var
+import numpy as np
+import sympy as sp
+from mpmath import mp, mpf, nstr
+from tools import (
+  along,
+  call,
+  density,
+  exp,
+  meet,
+  polygon,
+  prove,
+  psi,
+  slopes,
+  tangent,
+  var,
+)
 
-x, v, p, q, la = var("x v p q la")
+y, k, v, p, q, theta, s, e, c = var("y k v p q theta s e c")
 half = Q(1, 2)
 
 
-def psi(x, v, p, q, la):
-  J = v + p * (x - 2 * la * v)
-  return J * ((1 - la * p) ** 2 - p * p / 4) - 2 * p * p / v * (1 - la * p) + q
+def d(f):
+  """Derivative along the smile in the coordinate y."""
+  return along(f, y=1, v=p, p=q)
 
 
-def d(f: R) -> R:
-  """Derivative along the smile in the coordinate x."""
-  return f.along(x=1, v=p, p=q)
-
-
-k = x * v - la * v**2
-J = d(k)
+strike = y * v - theta * v**2
+J = d(strike)
 V1 = p / J
 V2 = d(V1) / J
-prove("J = dk/dx", J, v + p * (x - 2 * la * v))
-g = (1 - k * V1 / v) ** 2 - v**2 * V1**2 / 4 + v * V2
-prove("g = v^2 Psi / J^3", g, v**2 * psi(x, v, p, q, la) / J**3)
-d1, d2 = -k / v + v / 2, -k / v - v / 2
+prove("J = dk/dy", J, v + p * (y - 2 * theta * v))
+g = density(strike, v, V1, V2)
+prove("g = v^2 Psi / J^3", g, v**2 * psi(y, v, p, q, theta) / J**3)
+d1, d2 = -strike / v + v / 2, -strike / v - v / 2
 prove(
   "1 - V' dk/dV is an average of 1 + d1 V' and 1 + d2 V'",
-  1 - V1 * (x - 2 * la * v),
-  (half + la) * (1 + d1 * V1) + (half - la) * (1 + d2 * V1),
+  1 - V1 * (y - 2 * theta * v),
+  (half + theta) * (1 + d1 * V1) + (half - theta) * (1 + d2 * V1),
 )
-F = psi(x, v, p, 0, la)
+
+# Any f. Up to a positive factor g is q + Phi(v, p) in each coordinate, so
+# that E = f' Phi - f'' p^2 with p = X' / f'.
+f, X1 = sp.Function("f")(v), sp.Symbol("X1")
+f1, f2 = f.diff(v), f.diff(v, 2)
+for name, Phi, mixed, curve, cases in (
+  (
+    "equal strike",
+    density(k, v, p, 0) / v,
+    4 * k / v**3,
+    (k**2 / v**2 - v**2 / 4) / v,
+    {v**2: 2},
+  ),
+  (
+    "equal y",
+    psi(y, v, p, 0, theta),
+    -4 * theta,
+    (5 * theta**2 - Q(1, 4)) * v - 2 * theta * y - 2 / v,
+    {v**c: c * v**c, sp.log(v): 1},
+  ),
+):
+  E = f1 * Phi.subs(p, X1 / f1) - f2 * (X1 / f1) ** 2
+  prove(
+    f"f(V) at {name}: mixed derivative of E, times f'",
+    E.diff(X1, v).subs(X1, 0),
+    mixed,
+  )
+  prove(
+    f"f(V) at {name}: half the curvature of E in the slope, times f'",
+    E.diff(X1, 2).subs(X1, 0) * f1 / 2,
+    curve - f2 / f1,
+  )
+  # Two smiles with density zero, the same level and the slopes s and -s: their
+  # average has the slope zero and the second derivative below.
+  second = f2 / f1 * s**2 - (Phi.subs(p, s) + Phi.subs(p, -s)) / 2
+  prove(
+    f"f(V) at {name}: the density that opposite slopes leave",
+    Phi.subs(p, 0) + second,
+    -(s**2) * (curve - f2 / f1),
+  )
+  # On a flat smile E is affine in f(V) in these cases, so that it has no
+  # curvature in the level.
+  for F, affine in cases.items():
+    value = E.subs(X1, 0).subs(f, F).doit()
+    prove(f"{F} at {name}: E on a flat smile is {affine}", value, affine)
+
+
+# The second effect. Two smiles have the levels x - e and x + e and the slopes
+# -s and s of what is averaged, V^2 at equal strike and V at equal y.
+def at_strike(w, w1, k=k):
+  """The function g without (V^2)''/2."""
+  return (1 - k * w1 / (2 * w)) ** 2 - w1**2 / (4 * w) - w1**2 / 16
+
+
+def at_y(v, p, y=y, theta=theta):
+  return psi(y, v, p, 0, theta)
+
+
+def change(rest, x, e, s, *at):
+  """The density of the average minus the average of the two densities."""
+  mean = (rest(x - e, -s, *at) + rest(x + e, s, *at)) / 2
+  return rest(x, 0 * s, *at) - mean
+
+
 prove(
-  "V: curvature in the slope on a flat smile",
-  F.diff("p").diff("p").at(p=0) / 2,
-  v * (5 * la**2 - half / 2) - 2 * la * x - 2 / v,
-)
-
-# Averages of X = v^c. With p = v t and v'' = v (X'' / (c X) + (1 - c) t^2),
-# Psi / (dv/dX) is X'' + E, and dv/dX = v / (c X).
-X, t, c = var("X t c")
-E = c * X * (psi(x, v, v * t, 0, la) / v + (1 - c) * t**2)
-E_slope = E.diff("t") / (c * X)
-move = dict(X=1, v=v / (c * X), t=-t / X)
-prove(
-  "V^c: no curvature in the level", E.along(**move).along(**move).at(t=0), 0
+  "V^2 at equal strike: g without (V^2)''/2",
+  at_strike(v**2, 2 * v * p),
+  density(k, v, p, -(p**2) / v),
 )
 prove(
-  "V^c: mixed derivative -4 la dv/dX",
-  E_slope.along(**move).at(t=0),
-  -4 * la * v / (c * X),
+  "V at equal y: Psi to the first order in the slope",
+  at_y(v, 0 * p) + p * at_y(v, p).diff(p).subs(p, 0),
+  v + (y - 4 * theta * v) * p,
 )
+for name, rest, x, rate in (
+  ("V^2 at equal strike", at_strike, v**2, -k * e / (v**4 - e**2)),
+  ("V at equal y", at_y, v, 4 * theta * e),
+):
+  both = change(rest, x, e, s)
+  prove(f"{name}: a difference in level changes nothing", both.subs(s, 0))
+  prove(f"{name}: with one in slope it does", both.diff(s).subs(s, 0), rate)
 
-# At the probability of exercise N(z), the shift D(z) is the normal quantile
-# of the asset-or-nothing price minus z, and the strike is
-# exp(-z D - D^2 / 2)(1 + D'). It must not increase with z: D'' <= bound.
-z, D, D1, D2 = var("z D D1 D2")
-
-
-def bound(D, D1):
-  return (1 + D1) * (D + (z + D) * D1)
-
-
-prove(
-  "probability: slope of the log strike",
-  (-z * D - D**2 / 2).along(z=1, D=D1) + D2 / (1 + D1),
-  (D2 - bound(D, D1)) / (1 + D1),
-)
-E = c * X * (bound(D, D * t) / D - (1 - c) * t**2)
-E_slope = E.diff("t") / (c * X)
-move = dict(X=1, D=D / (c * X), t=-t / X)
-prove(
-  "D^c: no curvature in the level", E.along(**move).along(**move).at(t=0), 0
-)
-prove(
-  "D^c: mixed derivative 2 dD/dX",
-  E_slope.along(**move).at(t=0),
-  2 * D / (c * X),
-)
-
-
-def violation(at: Q, low: Q, lam: Q) -> bool:
-  """Two jets with levels 5% apart and small slopes of opposite sign."""
-  for n in range(4, 40):
-    s = Q(1 if lam > 0 else -1, 2**n)
-    jets = [(low, s), (low * Q(21, 20), -s)]
-    jets = [(a, b, -psi(at, a, b, 0, lam)) for a, b in jets]
-    if psi(at, *(sum(m) / 2 for m in zip(*jets)), lam) < 0:
-      return True
-  return False
-
-
+# Random points in exact arithmetic, with levels 5% apart and slopes that are
+# much smaller.
 rng = random.Random(5)
-for name, lam in (("d1", -half), ("d2", half), ("k/V + V/10", Q(1, 10))):
-  points = [
-    (Q(rng.randint(-4000, 4000), 1000), Q(rng.randint(50, 1500), 1000))
-    for _ in range(3000)
-  ]
-  found = sum(violation(at, low, lam) for at, low in points)
-  print(f"V at fixed {name}: a violation at {found} of {len(points)} points")
-  if found < len(points):
-    raise SystemExit("FAILED: no violation at some point")
+for name, rest, power, at, wanted in (
+  ("V^2 at equal strike", at_strike, 2, (), 3000),
+  ("V at equal d1", at_y, 1, (-half,), 3000),
+  ("V at equal d2", at_y, 1, (half,), 3000),
+  ("V at equal k/V + V/10", at_y, 1, (Q(1, 10),), 3000),
+  ("V along rays", at_y, 1, (Q(0),), 0),
+):
+  found = 0
+  for _ in range(3000):
+    place = Q(rng.choice((-1, 1)) * rng.randint(1, 4000), 1000)
+    x = Q(rng.randint(50, 1500), 1000) ** power
+    found += any(
+      change(rest, x, x / 40, slope, place, *at) < 0
+      for slope in (Q(1, 2**30), -Q(1, 2**30))
+    )
+  print(f"{name}: a violation at {found} of 3000 points")
+  if found != wanted:
+    raise SystemExit("FAILED: random points")
+
+
+def smiles(jets, low, real):
+  """Two smiles with the constant volatility `low`, but where the line of
+  prices through a jet is higher: that of the first jet for the first smile,
+  both lines for the second one."""
+  lines = [[real(x) for x in tangent(*jet)] for jet in jets]
+  return polygon(real(low), lines[0]), polygon(real(low), *lines)
+
+
+# Two whole smiles next to a flat one. At one point, y = 1 for equal strike and
+# y = 0 for equal delta, they have the levels (1 -+ e) flat and slopes of the
+# size of e, with the signs of the second effect.
+mp.dps, e = 60, mpf("1e-6")
+size, far = np.array([-e, e]), np.zeros(4)
+for name, power, y, strike in (
+  ("V^2 at equal strike", 2, 1, lambda flat, y, V: y * flat),
+  ("V at equal d1", 1, 0, lambda flat, y, V: y * V + V * V / 2),
+  ("V at equal d2", 1, 0, lambda flat, y, V: y * V - V * V / 2),
+):
+  most = -mp.inf
+  for flat in map(mpf, ("0.02", "0.2", "2", "4.8")):
+    V = flat * (1 + size)
+    k = strike(flat, y, V) * np.ones(2)
+    jets, low = [*zip(k, V, size * k / flat / 2)], flat * (1 - 2 * e)
+    # The density of the average, from the volatilities at three strikes.
+    x = y + mpf("1e-12") * np.arange(-1, 2)
+    v0, v1 = (
+      meet(smile, partial(strike, flat, x), 0.9 * flat, 1.1 * flat)
+      for smile in smiles(jets, low, mpf)
+    )
+    for u in map(mpf, ("0.02", "0.5", "0.98")):
+      v = ((1 - u) * v0**power + u * v1**power) ** (1 / mpf(power))
+      k = strike(flat, x, v)
+      most = max(most, density(k[1], v[1], *(d[0] for d in slopes(k, v))))
+    # How far the two smiles are from the flat one, and from the bound of 24.
+    # At both ends of the grid they are equal to `low` again. So they are at
+    # the money, and equal k/V(0) is equal strike for the first pair.
+    flat, x = float(flat), y + 0.01 * np.linspace(-1, 1, 4001)
+    for smile in smiles(jets, low, float):
+      V = meet(smile, partial(strike, flat, x), 0.9 * flat, 1.1 * flat)
+      k = strike(flat, x, V)
+      V1, _ = slopes(k, V)
+      ends = abs(V[[0, -1]] / float(low) - 1).max()
+      k, V = k[1:-1], V[1:-1]
+      new = abs(V / flat - 1), (1 + abs(k)) * abs(V1), V * V - k * V * V1
+      far = np.maximum(far, [*np.max(new, axis=1), ends])
+  print(f"{name}, 12 averages of two smiles: g <= {nstr(most, 3)}")
+  if most >= 0:
+    raise SystemExit(f"FAILED: {name} next to flat smiles")
+print("  |V/flat - 1| <= {:.1g}, (1 + |k|) |V'| <= {:.2g},".format(*far))
+print(f"  V^2 - k V V' <= {far[2]:.3g}, and {far[3]:.0e} at the ends")
+if far[0] > 3e-6 or far[1] > 0.04 or far[2] > 24 or far[3] > 1e-10:
+  raise SystemExit("FAILED: the smiles are not close to flat ones")
 
 # The average of V at d1 = 3 that turns back. Since N(d) > 1/2 for d > 0 and
 # sqrt(2 pi) > 5/2, the numbers N(d) - phi(d) V' are between 0 and 1 if
 # 2/5 V' < exp(d^2 / 2) / 2, and a partial sum bounds the exponential.
-at = Q(3)
-jets = []
-for level, slope in ((Q(1, 10), 80), (Q(3, 10), 45)):
-  for e in (at, at - level):
-    low = sum((e * e / 2) ** n / factorial(n) for n in range(30))
-    if Q(2, 5) * slope >= low / 2:
+y, jets = Q(-3), ((Q(1, 10), 80), (Q(3, 10), 45))
+for V, V1 in jets:
+  for d in (-y, -y - V):
+    if Q(4, 5) * V1 >= sum((d * d / 2) ** n / factorial(n) for n in range(30)):
       raise SystemExit("FAILED: a smile is not admissible")
-  jets.append((level, level * slope / (1 + (at - level) * slope)))
-a, b = (sum(m) / 2 for m in zip(*jets))
-turn = a + b * (-at + a)
+v = sum(V for V, _ in jets) / 2
+p = sum(V * V1 / (1 - (y + V) * V1) for V, V1 in jets) / 2
+turn = v + p * (y + v)
+print(f"V at d1 = 3: dk/dy of the average is {float(turn):.5f}")
 if turn >= 0:
   raise SystemExit("FAILED: the average at equal d1 does not turn back")
-print(f"V at fixed d1 = 3: dk/dx of the average is {float(turn):.5f}")
+k = [float(y * V + V * V / 2) for V, _ in jets]
+a, b = tangent(k[0], 0.1, 80)
+line, price = a - b * exp(k[1]), call(k[1], 0.3)
+print(f"  at the second strike the first tangent has {line:.3f},", end=" ")
+print(f"the second smile {price:.3f}")
+if line >= price:
+  raise SystemExit("FAILED: the two smiles are not ordered")
