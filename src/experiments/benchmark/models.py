@@ -26,7 +26,7 @@ from smileforge import (
 from smileforge.build import _central
 
 # Best guesses until the rule is run.
-PENALTY = 0.3  # P-splines: the weight of the squared second differences
+PENALTY = 1  # P-splines: the weight of the squares of f'' at the knots
 SMOOTHING = 0.005  # CVI-optimized: the weight of the total variation of f''
 TERM_SD = 0.35  # CVI-optimized: the scale of the coupling, as in fit_lscw
 
@@ -39,9 +39,11 @@ def _train(prep):
 def p_splines(t, trace, penalty=PENALTY):
   """P-splines (Eilers and Marx, 1996) of total variance on LSCW's knots, each
   expiry on its own: least squares in units of the quotes' errors, with a
-  penalty on the second differences of the B-spline coefficients. Expiries
-  with fewer than five quotes are left to the interpolation: a slice that
-  its quotes do not hold can be beyond repair."""
+  penalty on the squares of f'' at the knots, which are the differences of
+  the B-spline coefficients that Li and Cao (2022, arXiv:2201.06808) take on
+  uneven knots, where plain ones would charge a straight line. Expiries with
+  fewer than five quotes are left to the interpolation: a slice that its
+  quotes do not hold can be beyond repair."""
   t0 = time.perf_counter()
   t = t.sort_values(["T", "k"])
   T, k, iv, err = t[["T", "k", "mid_iv", "err"]].to_numpy().T
@@ -49,7 +51,8 @@ def p_splines(t, trace, penalty=PENALTY):
   level = np.sqrt(_central(T, k, T * iv**2))
   times, level = times[count >= 5], level[count >= 5]
   family = Clamped(coverage_grid(np.c_[T, k, iv]))
-  rough = np.sqrt(penalty) * np.diff(np.eye(family.size), 2, axis=0)
+  bend = family.at(np.array(family.knots), second=True)[2]
+  rough = np.sqrt(penalty) * bend
   rows, metric = [], []
   for u, a in zip(times, level):
     q = u == T
@@ -125,7 +128,7 @@ def tuning():
   each fit is its setting before the rule, the reference of the others."""
   out = [
     Model(f"P-splines/{x}", partial(p_splines, penalty=x))
-    for x in (0.3, 0.1, 1, 3, 10)
+    for x in (1, 0.1, 0.3, 3, 10)
   ]
   for x in (0.005, 0.05, 0.0005):
     for s in (0.35, 0.125, 0.25, 0.5, 1):

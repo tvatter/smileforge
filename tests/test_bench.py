@@ -10,6 +10,8 @@ import pytest
 pd = pytest.importorskip("pandas", reason="benchmark group not installed")
 pytest.importorskip("clarabel", reason="benchmark group not installed")
 
+from scipy.interpolate import BSpline  # noqa: E402
+
 from experiments.benchmark import __main__ as cli  # noqa: E402
 from experiments.benchmark import (  # noqa: E402
   audit,
@@ -147,23 +149,35 @@ def test_p_splines_minimize_their_penalized_errors():
   prep = everything(build_market(market("skew", "outliers", seed=1)[0]))
   t = prep.t.sample(frac=1, random_state=0)  # in any order
   t, trace = t.drop(t.index[t.e == 3][4:]), {}  # four quotes are left there
-  s = models.p_splines(t, trace, penalty=2.0).surface
+  s = models.p_splines(t, trace, penalty=0.2).surface
   assert set(prep.T) - set(s.times) == {prep.T[3]}
   assert s.iv(prep.T[3], 0.0) > 0  # from the expiries around it
   q = t[t.e == 5]
   T, k, iv, err = q[["T", "k", "mid_iv", "err"]].to_numpy().T
-  i = s.times.index(T[0])
+  i, z = s.times.index(T[0]), np.array(s.family.knots)
+  clamped = np.r_[[z[0]] * 3, z, [z[-1]] * 3]
 
   def objective(b):
     rows = trace["fitted"].copy()
     rows[i, 1:] = b
     fit = replace(drafts(trace | dict(refused="x"))["fit"], parameters=rows)
     misfit = (T * fit.iv(T[0], k) ** 2 - T * iv**2) / (2 * T * iv * err)
-    return (misfit**2).sum() + 2.0 * (np.diff(b, 2) ** 2).sum()
+    bend = BSpline(clamped, b, 3).derivative(2)(z)
+    return (misfit**2).sum() + 0.2 * (bend**2).sum()
 
   b = trace["fitted"][i, 1:]
   steps = 1e-3 * np.r_[np.eye(len(b)), -np.eye(len(b))]
   assert min(objective(b + d) for d in steps) > objective(b)
+
+
+def test_the_penalty_of_the_p_splines_leaves_straight_lines_alone():
+  k, T = np.linspace(-0.9, 0.5, 40), 0.5
+  iv = np.sqrt((0.04 - 0.05 * k) / T)  # total variance linear in k
+  t, trace = pd.DataFrame(dict(T=T, k=k, mid_iv=iv, err=0.01)), {}
+  models.p_splines(t, trace, penalty=1e6)
+  # Before the repair, which bends the line: a wing falls below zero.
+  fit = drafts(trace | dict(refused="x"))["fit"]
+  np.testing.assert_allclose(fit.iv(T, k), iv, rtol=1e-9)
 
 
 def test_drafts_change_where_a_step_changed_something():
@@ -411,6 +425,7 @@ def test_note_tables_against_a_calculation_by_hand():
   ok, moved, bad = ("", ""), ("wing", ""), ("slope", "slope")
   checks = ([moved] * 4, [ok, bad, ok, bad], [ok] * 4, [ok, ok, ok, moved])
   f = pd.concat(fitted("x", *x) for x in zip(error, checks))
+  f.loc[f.refused != "", "split"] = "wing"
   no = np.nan
   ms = (
     [(16, 5, 2000, 7), (18, 6, 2200, 8), (17, 5, 2100, 9)],
@@ -463,12 +478,16 @@ def test_note_tables_against_a_calculation_by_hand():
     r"LSCW & \textbf{9.4} & 2.2 & -- & -- & \textbf{12} \\",
     r"\multicolumn{5}{@{}l}{\emph{BTC, 2 surfaces}} \\",
     r"P-splines & 2 & 4 & 2 & 130 \\",
-    r"CVI & 1 & 2 & 1 & 0.13 \\",
+    r"CVI & 1 & 0 & 1 & 0.13 \\",
     r"LSCW & 1 & 1 & 1 & $<$0.01 \\",
   ):
     assert row in text.splitlines()
 
-  # A certified surface with a violation: no report.
+  # No report of a refused fit to all quotes, or if a certified surface has a
+  # violation.
+  one = f.assign(snapshot="btc_1", refused=["wing"] + [""] * (len(f) - 1))
+  with pytest.raises(SystemExit, match=r"(?s)Refused.*btc_1.*P-splines"):
+    report.audits(a, one)
   a.iloc[-1, a.columns.get_loc("local")] = 1
   with pytest.raises(SystemExit, match="Violations"):
     report.audits(a, f)
@@ -506,6 +525,14 @@ def test_fits_are_compared_on_the_same_quotes():
   assert list(error.fit) == [6, 1.5]
   assert list(error.final) == [5.5, 1]
   assert report.paired(x).loc[("CVI", "wing"), "diff"] == 5.5 - 1
+  fits = [("CVI", "wing", ""), ("CVI", "expiry", "slope")]
+  fits += [("LSCW", "wing", ""), ("LSCW", "expiry", "")]
+  f = pd.DataFrame(fits, columns=["model", "split", "refused"])
+  t = report.left_out(f.assign(snapshot=x.snapshot[0], fold=0, quotes=30), x)
+  assert list(t.index) == ["wing", "expiry", "all"]
+  assert list(t.refused) == [0, 30, 30]
+  assert list(t.left_out) == [10, 30, 40]
+  assert t.left_out_pct["all"] == pytest.approx(200 / 3)
 
 
 def test_intervals_resample_whole_weeks():

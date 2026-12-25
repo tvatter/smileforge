@@ -53,6 +53,7 @@ bench run crypto-dev --models tuning
 bench settings
 # 2. The four fits
 bench run synthetic
+bench run synthetic --models squared  # LSCW with a squared loss
 bench run btc-test                    # BTC, July to December 2025
 bench run spx-test                    # SPX, ISO weeks 27 to 53 of 2025
 bench run btc-2022-24                 # new days, at held-out strikes and wings only
@@ -61,12 +62,26 @@ bench run spx-2026
 taskset -c 2 uv run python -m experiments.benchmark timing synthetic btc-test spx-test
 bench stability synthetic btc-test spx-test
 bench report                          # results/report: note_tables.tex, RESULTS.md, CSV files
+# 4. The certified surfaces of January to June 2025, all quotes used: the largest
+# w - k w'/2 between the end knots (bound), and the cells left to the exact test
+uv run python - <<'EOF'
+from experiments.benchmark.__main__ import ROOT, load, snapshots
+from experiments.benchmark.run import run_many
+import pandas as pd
+
+out = ROOT / "results" / "dev-full"
+days = snapshots("spx-dev") + snapshots("crypto-dev")
+print("failed:", [x for x in run_many(load, days, out, designs=("full",)) if x[1]])
+a = pd.concat(map(pd.read_parquet, out.glob("*.audits.parquet")))
+a = a[a.stage == "final"].groupby("model")
+print(a.agg({"bound": "max", "cells": "sum", "exact_cells": "sum"}))
+EOF
 ```
 
 How it scores:
 
 - `benchmark/prep.py` estimates forwards, discounts and IV errors from training rows only. `benchmark/splits.py` holds out blocks of strikes, wings and interior expiries; a call and a put at the same strike stay together.
 - `benchmark/stages.py`: each fit is scored as fitted, after the repair, and as published. Averages along rays need slices that certify, so slices as fitted are joined by a blend of their normalized calls; total variance linear in time between the repaired slices is a baseline.
-- All fits and stages are scored at the same held-out expiries, those that every fit prices. A fit that the certificate still rejects after the repair counts as refused and prices none; P-splines leave expiries with fewer than five quotes to the interpolation, so they have no price before the second expiry if the first one is that short.
-- `benchmark/audit.py` looks at a surface from outside: arbitrage on a grid, its value over its trading cost, and strikes without a local volatility. `report` stops if it finds anything in a certified surface.
+- All fits and stages are scored at the same held-out expiries, those that every fit prices. A fit that the certificate still rejects after the repair counts as refused and prices none; P-splines leave expiries with fewer than five quotes to the interpolation, so they have no price before the second expiry if the first one is that short. `DATASET_left_out.csv` has the share of the quotes that this leaves out, by design.
+- `benchmark/audit.py` looks at a surface from outside: arbitrage on a grid, its value over its trading cost, and strikes without a local volatility. `report` stops if it finds anything in a certified surface, or if a fit to all quotes is refused.
 - The settings follow a rule fixed before the runs, `report.settings`: among the candidates `models.tuning`, the one whose errors after the steps are never far from the best on SPX wings and on BTC and ETH wings and strikes.

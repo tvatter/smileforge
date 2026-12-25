@@ -13,13 +13,14 @@ the rows of the note's tables, note_tables.tex. For each data set:
   refused fit does not. Within these, a stage leaves out the quotes where a
   slice has no positive variance (unpriced). Then the number of fits, and of
   those whose slices the certificate accepts (certified);
+- left_out: the held-out quotes of each design at which no fit is scored;
 - paired: each fit less LSCW after the steps, by design: the mean difference
   per snapshot, with a 95% percentile interval from BOOT resamples of whole
   ISO weeks (of markets, on synthetic data);
 - audit: the audit (audit.py) of the fits to all quotes before the steps; but
   local_above4_pct, bound, cells and exact_cells are of the certified
-  surfaces. There is no report if one of these has a violation, or a strike
-  without a local volatility;
+  surfaces. There is no report if one of these has a violation or a strike
+  without a local volatility, or if a fit to all quotes is refused;
 - steps: the median time of each step in the run, under its parallel load;
 - refused: the refused fits, with the check that refused them.
 
@@ -143,6 +144,22 @@ def shared(x):
   return x[pd.MultiIndex.from_frame(x[HELD]).isin(every)]
 
 
+def left_out(f, x):
+  """The held-out quotes of each design, and those at which no fit is scored
+  (left_out): where a fit was refused (refused), and where one has no price.
+  The shares are in percent. x holds the shared errors."""
+  fold = ["snapshot", "split", "fold"]
+  g = f[f.split != "full"].groupby(fold)
+  t = pd.DataFrame({"quotes": g.quotes.first()})
+  t["refused"] = t.quotes * g.refused.agg(lambda check: check.ne("").any())
+  kept = x[x.stage == "final"].drop_duplicates(HELD).groupby(fold).quotes.sum()
+  t["left_out"] = t.quotes.sub(kept, fill_value=0)
+  t = t.groupby("split").sum().reindex(DESIGNS[1:]).dropna()
+  t.loc["all"] = t.sum()
+  share = 100 * t[["refused", "left_out"]].div(t.quotes, axis=0)
+  return t.join(share.add_suffix("_pct"))
+
+
 def after(x):
   """The errors after the steps, a column per model, NaN where it does not
   price, and the quotes: a row per held-out expiry."""
@@ -194,11 +211,15 @@ def moves(t):
 
 
 def audits(a, f):
+  full = f[f.split == "full"]
+  bad = full.loc[full.refused != "", ["snapshot", "model", "refused"]]
+  if len(bad):
+    raise SystemExit(f"Refused fits to all quotes:\n{bad.to_string()}")
   bad = a[(a.stage == "final") & (a.flagged | (a.local > 0))]
   if len(bad):
     raise SystemExit(f"Violations of certified surfaces:\n{bad.to_string()}")
   raw, done = (a[a.stage == s].groupby("model") for s in ("fit", "final"))
-  check = f[f.split == "full"].groupby("model").fitted_check
+  check = full.groupby("model").fitted_check
   out = dict(
     surfaces=raw.size(),
     flagged=raw.flagged.sum(),
@@ -380,21 +401,21 @@ def report(results, datasets=()):
       continue
     r = load(results, ds, "default", "squared")
     f, x = r.fits, shared(r.errors)
-    held, kept = (
-      y.groupby("model").quotes.sum().max() for y in (f, x[x.stage == "final"])
-    )
+    lost = left_out(f, x)
     refused = f[f.refused != ""].set_index("model")
     most = f.groupby("model").repairs.max().reindex(ordered(f.model))
     text = (
       f"{ds}: {f.snapshot.nunique()} of {SIZES[ds]} snapshots, "
-      f"{len(refused)} of {len(f)} fits refused, {held - kept} of {held} "
-      "held-out quotes left out; most repair steps: "
+      f"{len(refused)} of {len(f)} fits refused, "
+      f"{lost.left_out_pct['all']:.2f}% of the held-out quotes left out, "
+      f"{lost.refused_pct['all']:.2f}% by a refused fit; most repair steps: "
       + ", ".join(f"{m} {n:.0f}" for m, n in most.items())
     )
     print(text)
     md.append(text + "\n")
     acc, aud = stage_accuracy(x, f), audits(r.audits, f)
     put(f"{ds}_stage_accuracy", acc)
+    put(f"{ds}_left_out", lost)
     put(f"{ds}_paired", paired(x))
     put(f"{ds}_audit", aud)
     put(f"{ds}_steps", steps(f))

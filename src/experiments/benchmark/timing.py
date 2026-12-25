@@ -4,7 +4,8 @@ Every snapshot of a data set is prepared once, outside the timer. The models
 then take turns in random order, `reps` fits each after one that is not timed.
 Before each fit, exact.clear_cache empties the caches of proofs, so that every
 certificate is proved again; what depends on the knots alone stays (the
-families' exact coefficients and matrices, about 2 ms on new knots).
+families' exact coefficients and matrices). On new knots a fit takes about
+2 ms more, CVI, which has more knots, 3 to 4 ms.
 
 Run it alone on the machine and pinned to one core, as in taskset -c 2.
 """
