@@ -8,6 +8,8 @@ There are five rounds. The first two were fixed on 24 December 2026, the others 
 4. **The fourth round** starts at "Fourth round". It tests the second round's rule on two other indexes, the Nasdaq-100 and the Russell 2000. One claim fails, that nothing is lost on the full chain, by a small margin on the Russell 2000. The others hold: see "Results of the fourth round".
 5. **The fifth round** starts at "Fifth round". It is about single stocks, before announcements of results and on ordinary days. Every claim passed, but before announcements most of the gain comes from one name: see "Results of the fifth round".
 
+A review of the paper later asked for a few more numbers. They carry no claim and are in "Additions after a review".
+
 Each time, this file and the code that makes every table were pushed before the new quotes were requested or exported. GitHub's log of pushes gives the times, here in UTC. The times of commits, downloads and runs further down are local, one hour ahead of UTC. On 24 December 2026: 20:51:58 and 20:57:33 for the first round, 22:32:16 for the second and 23:30:39 for the third. On 25 December: 11:40:14 for the fourth and 12:51:56 for the fifth. The commits named below stay available under the tags `paper-evidence-*`. Whatever departs from the protocol goes into the section "Deviations", with the reason.
 
 ## Question
@@ -893,6 +895,17 @@ Deviation 5 announces it. It ran on 25 December 2026, from 14:08 to 15:20, for a
 | `ndx` | 193,427 | 30 | 0 | 924 | 226 | 440 | 4.6 | 5.4 |
 | `rut` | 131,176 | 1 | 0 | 284 | 70 | 58 | 2.6 | 2.0 |
 | all | 747,639 | 108 | 6 | 3,552 | 1,156 | 3,938 | 4.8 | 6.2 |
+
+## Additions after a review
+
+Decided on 25 December 2026, when every result above was known, after a critical reading of the paper had found four gaps in the evidence. **These are additions made after the results.** The reader had also computed most of the numbers asked for here on a part of the days, so even their direction was known before this text and its code were written. Nothing here is a claim, and nothing has a pass rule. The rule under test, its level, the fit, the clocks, the chains and the errors are those of the rounds, and nothing is chosen after a result. The published numbers stay those of the tag `paper-evidence-2026-12-25-final`.
+
+1. **One more rule, `white`.** White (2012, *Local Volatility*, Section 3.1) interpolates log V² at equal k/√t in log t, with a natural cubic spline through four expiries. We score the linear version between the two neighbors. With s = log(t/T₀)/log(T₁/T₀), it is log V_t(k)² = (1 − s) log V₀(k√(T₀/t))² + s log V₁(k√(T₁/t))², where all times are those of the clock that the data set uses. At the money this is the level of the second round, a power of time, so it differs from rays in the coordinate and in the function that is averaged only. For the other two levels, s is the weight that gives them, and the times stay those of the clock. White notes that the method can admit calendar arbitrage. So between all neighbors, and over all weights, we look for a negative density and for a total variance that falls in time at a fixed strike. Of the other rules only `shape` can have the latter at a level that increases, and it is checked as well.
+2. **The levels of a clock on single stocks.** The fifth round gave every rule the volatility at the money of the hidden expiry, which nobody has in practice. The same rules, designs and windows are scored with the level that is linear in trading time and with the power of it too.
+3. **The distance to the mid.** The error of a quote is zero inside its spread. Next to it we give the distance of the model price to the mid price, in the same half-spreads, for the usual rule, `strike`, `rays`, `shape` and `white`.
+4. **Distinct pairs, and the size of a violation.** The counts of negative densities above count two expiries of one day again for each fit, clock and chain in which they are neighbors. We also count each pair of expiries of a snapshot once, and those whose least g is below −0.001 and below −0.01. A flat smile has g near 1.
+
+The run scores the rules `rays`, `strike`, `shape` and `white` on every data set, chain and clock, with LSCW and with CVI, and all rules on the single stocks. `rays`, `strike` and `shape` are the control: their errors have to agree with the published ones.
 
 ## Deviations
 
