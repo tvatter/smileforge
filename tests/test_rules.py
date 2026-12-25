@@ -440,9 +440,9 @@ def test_rules_are_scored_on_both_clocks_for_spx(monkeypatch):
   cvi = (refuse, rules_run.FITS["cvi"][1])
   monkeypatch.setitem(rules_run.FITS, "cvi", cvi)
   e, _, f, _ = map(pd.DataFrame, rules_run.score(mk, "SPX_test"))
-  assert set(e.fit) == {"lscw"}
+  assert set(e.fit) == {"lscw", "none"}
   # A fit that the library refuses is a row with its reason.
-  assert f[f.fit == "lscw"].ok.all()
+  assert f[f.fit != "cvi"].ok.all()
   assert list(f.error[~f.ok]) == ["Rejected: refused"] * (f.fit == "cvi").sum()
   assert (f.fit == "cvi").sum() > 0
   second = f[f.clock == "calendar"]
