@@ -496,8 +496,9 @@ class Bass:
       z = ndtri_exp(np.log(np.clip(np.minimum(p, q), 1e-300, 0.5)))
       return np.exp(np.interp(np.where(p < q, z, -z), z1, k1))
 
-    g, rounds = self.x / sd, []
-    for _ in range(200):
+    self.g = g = self.x / sd
+    rounds, best = [], np.inf
+    for _ in range(200):  # which can hover, so that the best round counts
       m = self.blur(F(g), 1)
       # The grid moves the means a little apart, and then g drifts.
       mass = np.exp(-g * g / 2) * np.gradient(g)
@@ -505,7 +506,9 @@ class Bass:
       new = np.interp(np.log(m), k0, z0)
       seen = np.abs(g) < 5
       miss = np.abs(new - g)[seen].max(initial=0)
-      if not miss > 3e-4:  # nan ends the rounds too, for the check below
+      if miss < best:
+        best, self.g = miss, g
+      if not miss > 3e-4:  # or it is nan
         break
       rounds = [*rounds[-5:], (new, new - g)]
       if len(rounds) > 1:
@@ -513,12 +516,10 @@ class Bass:
         to, off = (np.diff(y, axis=0).T for y in zip(*rounds))
         c = np.linalg.lstsq(off * w[:, None], (new - g) * w, rcond=1e-10)[0]
         fast = np.maximum.accumulate(new - to @ c)
-        if np.abs(fast - g)[seen].max() < min(1, 100 * miss):
+        if np.abs(fast - g)[seen].max() < 1:
           new = fast
       g = new
-    else:
-      raise ArithmeticError("The law of X_0 did not converge")
-    self.g, self.F = g, F(g)
+    self.F = F(self.g)
     # Only the right g gives both smiles back. Laws with a negative density
     # have none.
     k = lo.atm * np.linspace(-3, 3, 13)

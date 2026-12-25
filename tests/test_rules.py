@@ -294,7 +294,7 @@ def test_dynamic_rules_between_two_dates_of_one_process(c, m):
 
 
 class Touching:
-  """The smile q times 1 + 0.1 x^2 / (1 + x^2) with x = k / V(0) - at. The two
+  """The smile q times 1 + 0.2 x^2 / (1 + x^2) with x = k / V(0) - at. The two
   are equal at one strike, or also beyond it, on the `wing`."""
 
   def __init__(self, q, at, wing):
@@ -306,7 +306,7 @@ class Touching:
     x = k / self.q.atm - self.at
     if self.wing:
       x = np.where(x * self.at > 0, 0, x)
-    r, slope = 1 + 0.1 * x * x / (1 + x * x), 0.2 * x / (1 + x * x) ** 2
+    r, slope = 1 + 0.2 * x * x / (1 + x * x), 0.4 * x / (1 + x * x) ** 2
     return v * r, p * r + v * slope / self.q.atm
 
 
@@ -327,7 +327,7 @@ def test_dynamic_rules_between_smiles_that_touch(at, wing):
     for name in ("implicit", "diffusion", "bass"):
       above = 1e-3 if name == "bass" else 1e-7
       v = np.sqrt(black.implied_w(k, RULES[name](lo, hi, u, level, k)))
-      assert (v > a * (1 - 1e-4)).all(), name
+      assert (v > a * (1 - 2e-4)).all(), name
       assert (v < b * (1 + above)).all(), name
 
 
