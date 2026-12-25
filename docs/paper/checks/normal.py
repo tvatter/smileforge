@@ -1,8 +1,8 @@
 """Normal volatility on random laws, in exact arithmetic (thm:normal).
 
 On the ray d a normal smile b has the strike x = d b (from the forward) and
-the call price C = b c(d). So the ray is fixed by X = x / C, and a power mean
-of b at equal d is the same power mean of C at equal X. For laws with finitely
+the call price C = b c(d). So the ray is fixed by W = x / C, and a power mean
+of b at equal d is the same power mean of C at equal W. For laws with finitely
 many rational atoms, C is piecewise linear and the point on each ray is found
 exactly. The averages of order -1, 1 and infinity (the maximum) must be convex,
 with slopes in [-1, 0]. The minimum, of order minus infinity, is not covered by
@@ -26,15 +26,15 @@ def law() -> tuple[list[Q], list[Q]]:
   return [a - mean for a in x], p
 
 
-def on_ray(x: list[Q], p: list[Q], X: Q) -> Q:
-  """The call price at the strike t with t = X C(t)."""
+def on_ray(x: list[Q], p: list[Q], W: Q) -> Q:
+  """The call price at the strike t with t = W C(t)."""
 
   def call(t: Q) -> Q:
     return sum((b * max(a - t, 0) for a, b in zip(x, p)), Q(0))
 
   atoms = sorted(set(x))
   for s, t in pairwise(atoms):
-    f, g = s - X * call(s), t - X * call(t)
+    f, g = s - W * call(s), t - W * call(t)
     if f <= 0 <= g:
       return call(s - (t - s) * f / (g - f))
   raise ValueError("no strike on this ray")
@@ -55,10 +55,10 @@ while pairs < 1500:
   pairs += 1
   u = Q(rng.randint(1, 99), 100)
   rays = sorted({Q(rng.randint(-990, 6000), 1000) for _ in range(25)})
-  prices = [(X, on_ray(*first, X), on_ray(*second, X)) for X in rays]
+  prices = [(W, on_ray(*first, W), on_ray(*second, W)) for W in rays]
   for name, mean in MEANS.items():
     C = [mean(a, b, u) for _, a, b in prices]
-    points = [(X * z, z) for (X, _, _), z in zip(prices, C)]
+    points = [(W * z, z) for (W, _, _), z in zip(prices, C)]
     steps = [(t - s, w - z) for (s, z), (t, w) in pairwise(points)]
     rise = all(dx > 0 for dx, _ in steps)
     slope = [dz / dx for dx, dz in steps] if rise else []

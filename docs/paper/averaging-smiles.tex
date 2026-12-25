@@ -427,11 +427,11 @@ $u$ at every strike.
 
 So with normal volatility there is nothing to check: any two ordered smiles
 without arbitrage can be averaged. The proof (\cref{app:averages}) maps a strike
-and its price to $X=x/C(x)$ and $Z=1/C(x)$. This
-turns a convex price function into a concave function $Z$ of $X$. On the ray
-$d$ we have $C=b(d)\,c(d)$, so $X=d/c(d)$ does not depend on the smile, and
+and its price to $W=x/C(x)$ and $Z=1/C(x)$. This
+turns a convex price function into a concave function $Z$ of $W$. On the ray
+$d$ we have $C=b(d)\,c(d)$, so $W=d/c(d)$ does not depend on the smile, and
 $Z$ is proportional to $1/b$. An average of $b$ along rays is thus a power
-mean of two concave functions at equal $X$, which is again concave. For
+mean of two concave functions at equal $W$, which is again concave. For
 $\rho=1$ it is their harmonic mean, the case of Lemma~1 of
 \citet{carr2015game}, who use it in another coordinate. The bound $\rho\ge-1$
 is exact: if two underlyings take two values each, both functions $Z$ are
@@ -444,7 +444,7 @@ the point $(F,0)$ of the plane of strikes and prices. For $\rho=1$ it
 averages the volatility, for $\rho=2$ the variance. Where $b$ is smooth and
 $Y=1/b$,
 \[
-  \frac{d^2Z}{dX^2}=\frac{c(d)^3}{\varphi(d)^2}\bigl(Y''+d\,Y'-Y\bigr),
+  \frac{d^2Z}{dW^2}=\frac{c(d)^3}{\varphi(d)^2}\bigl(Y''+d\,Y'-Y\bigr),
 \]
 so the concavity of $Z$ is the linear criterion $Y''+dY'-Y\le0$ of
 \citet[Theorem~3.3]{sun2026gaussian}. A positive underlying stays positive:
@@ -1811,37 +1811,37 @@ The slope is nondecreasing if and only if all three parts are nonnegative.
 \emph{A projective map.} For a call price function $C$ as in \cref{sec:normal}
 and $x\in I$, put
 \begin{equation}\label{eq:projective}
-  X=\frac{x}{C(x)},\qquad Z=\frac1{C(x)} .
+  W=\frac{x}{C(x)},\qquad Z=\frac1{C(x)} .
 \end{equation}
 Let $\ell(x)=\ell(0)+sx$ be a supporting line of $C$ at a point $x_0\in I$. By
 the limits of $C$ we have $-1\le s\le0$, so
-$\ell(0)=C(x_0)-sx_0\ge\min\bigl(C(x_0),\,C(x_0)+x_0\bigr)>0$. Hence $X$ is
+$\ell(0)=C(x_0)-sx_0\ge\min\bigl(C(x_0),\,C(x_0)+x_0\bigr)>0$. Hence $W$ is
 increasing in $x$: its derivative
 is $\ell(0)/C^2$. Dividing $C(x)\ge\ell(0)+sx$ by $\ell(0)\,C(x)$ gives
-$Z\le(1-sX)/\ell(0)$, with
-equality at $x_0$. So $Z$ is a concave function of $X$, and its supporting
-lines are positive at $X=0$. As $x$ runs through $I$, $X$ runs through
+$Z\le(1-sW)/\ell(0)$, with
+equality at $x_0$. So $Z$ is a concave function of $W$, and its supporting
+lines are positive at $W=0$. As $x$ runs through $I$, $W$ runs through
 $(-1,\infty)$, by the limits of $C$.
 
-On the ray $d$ we have $x=d\,b(d)$ and $C=b(d)\,c(d)$, so $X=d/c(d)$ and
+On the ray $d$ we have $x=d\,b(d)$ and $C=b(d)\,c(d)$, so $W=d/c(d)$ and
 $Z=1/(b(d)c(d))$. The function $d/c(d)$ has the derivative
 $\varphi(d)/c(d)^2$ and maps $\R$ onto $(-1,\infty)$. So every ray meets the
-smile exactly once, and to fix the ray is to fix $X$.
+smile exactly once, and to fix the ray is to fix $W$.
 
 \emph{The average.} Let $G(z_0,z_1)$ be the power mean of order $-\rho$ with
 weights $1-u$ and $u$. Then $1/b_u=G(1/b_0,1/b_1)$, and since $G$ is
 homogeneous of degree one,
 \[
-  Z_u(X)=\frac1{b_u(d)\,c(d)}=G\bigl(Z_0(X),Z_1(X)\bigr).
+  Z_u(W)=\frac1{b_u(d)\,c(d)}=G\bigl(Z_0(W),Z_1(W)\bigr).
 \]
 As $-\rho\le1$, $G$ is concave on $(0,\infty)^2$, and it is increasing in
 both arguments. Therefore $Z_u$ is concave. Its supporting lines are again
-positive at $X=0$, since they lie above $Z_u$ and $Z_u(0)>0$.
+positive at $W=0$, since they lie above $Z_u$ and $Z_u(0)>0$.
 
 \emph{Back to prices.} The map \eqref{eq:projective} is its own inverse. Put
-$x=X/Z_u(X)$ and $C_u=1/Z_u(X)$, that is, $x=d\,b_u(d)$ and
-$C_u=b_u(d)\,c(d)$. If $\ell(0)+sX$ is a supporting line of $Z_u$, then $x$ has
-the derivative $\ell(0)/Z_u^2>0$ in $X$, and dividing $Z_u\le\ell(0)+sX$ by
+$x=W/Z_u(W)$ and $C_u=1/Z_u(W)$, that is, $x=d\,b_u(d)$ and
+$C_u=b_u(d)\,c(d)$. If $\ell(0)+sW$ is a supporting line of $Z_u$, then $x$ has
+the derivative $\ell(0)/Z_u^2>0$ in $W$, and dividing $Z_u\le\ell(0)+sW$ by
 $\ell(0)\,Z_u$ gives
 $C_u\ge(1-sx)/\ell(0)$, with equality at the point of contact. So $C_u$ is convex
 on the interval of the values of $x$. Moreover $b_u\le\max(b_0,b_1)$. As
