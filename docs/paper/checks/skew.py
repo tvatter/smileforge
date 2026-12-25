@@ -1,21 +1,28 @@
-"""The slope at the money of an average of two smiles, and its error.
+"""The slope at the money of an average of two smiles (prop:chord, eq:skew).
 
-Run with `uv run docs/paper/checks/skew.py`. With a = V(0) and b = V(0) V'(0),
-the script proves that the average of V along rays averages (a, b), that of
-V^2 at equal strike (a^2, b) and that of V^2 along rays (a^2, a b), always
-with the weight of the average. It then proves the constants of the error
-when b is a function B(a): along a chord in a variable s, the error divided by
-B is (1/2) (s - s0) (s1 - s) B''/B, and s - s0 is close to l x s' when a moves
-by the share l of the step x of log a, with s' = ds / d log a.
+With a = V(0) and b = V(0) V'(0), the script proves that the average of V along
+rays averages (a, b), that of V^2 at equal strike (a^2, b) and that of V^2
+along rays (a^2, a b), always with the weight of the average. It then proves
+the constants of the error when b is a function B(a), for these rules and for
+the others in the text (eq:factor). The last two rest on expansions of nearly
+flat smiles, where a is small and b of the order of a^2: of their normal
+volatility, their strikes at a given probability, and their moments. Last, the
+script solves the forward equation for a local variance that does not change in
+time, and finds a^2 b on its chord in a^4, with an error of the order of a^2.
 """
 
-from algebra import prove, var
+import numpy as np
+import sympy as sp
+from scipy.sparse import diags
+from scipy.sparse.linalg import expm_multiply
+from scipy.special import ndtr, ndtri
+from tools import along, call, prove, var
 
 # A smile near the money is V = a + m k with b = a m. On the ray y it is the
 # solution of v = a + m y v, so v(0) = a and v'(0) = a m.
 a, m, y, v = var("a m y v")
 p = (m * v) / (1 - m * y)  # v' from v' = m (v + y v')
-prove("v'(0) = V(0) V'(0)", p.at(y=0).diff("v") * a, a * m)
+prove("v'(0) = V(0) V'(0)", p.subs(y, 0).diff(v) * a, a * m)
 
 # The averages, with weights 1 - u and u: value and slope at the money.
 a0, a1, b0, b1, u = var("a0 a1 b0 b1 u")
@@ -33,29 +40,117 @@ prove(
   half * (a1**2 - a0**2),
   b0 * (a1**2 - square) + b1 * (square - a0**2),
 )
-along = (1 - u) * a0 * b0 + u * a1 * b1  # half of d(v^2)/dy
+both = (1 - u) * a0 * b0 + u * a1 * b1  # half of d(v^2)/dy, V^2 along rays
 prove(
   "V^2 along rays: a b is linear in a^2",
-  along * (a1**2 - a0**2),
+  both * (a1**2 - a0**2),
   a0 * b0 * (a1**2 - square) + a1 * b1 * (square - a0**2),
 )
 
-# The error. B1 = a B'/B = g and g1 = a g', so that a^2 B''/B follows.
-g, g1, B = var("g g1 B")
+# The error of a rule with f linear in s, along a chord in s: divided by f it is
+# (1/2) (s - s0) (s1 - s) f''/f, and s - s0 is close to l x s' when a moves by
+# the share l of the step x of log a, with s' = ds / d log a. The curve is
+# b = B(a), with g = a B'/B and g1 = a g'.
+g, g1, B, p, q = var("g g1 B p q")
 
 
 def rate(f):
   """a times the derivative of f(a, g, B) along the curve b = B(a)."""
-  return f.along(a=a, g=g1, B=g * B)
+  return along(f, a=a, g=g1, B=g * B)
 
 
 def constant(s, f):
-  """The error of f on a chord in s, divided by f and by l (1 - l) x^2 / 2."""
+  """The error of b on a chord in s, divided by b and by l (1 - l) x^2 / 2."""
   ds = rate(s)
-  first = rate(f) / ds
-  return ds**2 * (rate(first) / ds) / f
+  return ds**2 * rate(rate(f) / ds) / ds / (B * f.diff(B))
 
 
-prove("V along rays", constant(a, B), g * (g - 1) + g1)
-prove("V^2 at equal strike", constant(a**2, B), g * (g - 2) + g1)
-prove("V^2 along rays", constant(a**2, a * B), (g + 1) * (g - 1) + g1)
+for name, s, f, factor in (
+  ("V along rays", a, B, g * (g - 1)),
+  ("V^2 at equal strike", a**2, B, g * (g - 2)),
+  ("V^2 along rays", a**2, a * B, g**2 - 1),
+  ("a^p b linear in a^q", a**q, a**p * B, (g + p) * (g + p - q)),
+  ("log V along rays", sp.log(a), B / a, (g - 1) ** 2),
+  ("normal volatility", a, B + a**2 / 2, g * (g - 1) + a**2 / B),
+  ("local volatility", a**4, a**2 * B, g**2 - 4),
+):
+  prove(f"error, {name}", constant(s, f), factor + g1)
+
+# Nearly flat smiles: V = a + r a k, so that b = r a^2.
+r, z = var("r z")
+half = sp.Rational(1, 2)
+
+
+def N(x):
+  return (1 + sp.erf(x / sp.sqrt(2))) / 2
+
+
+def phi(x):
+  return sp.exp(-(x**2) / 2) / sp.sqrt(2 * sp.pi)
+
+
+def start(f, n=2):
+  """The Taylor polynomial of f in a, below the order n."""
+  return sp.series(f, a, 0, n).removeO()
+
+
+def mean(f):
+  """The mean of a polynomial in a standard normal variable z."""
+  terms = sp.Poly(f, z).terms()
+  return sum(c * sp.factorial2(n - 1) for (n,), c in terms if n % 2 == 0)
+
+
+# The normal volatility n gives the price n / sqrt(2 pi) at the money, and its
+# slope n1 the slope -1/2 + n1 / sqrt(2 pi) of the price in the strike.
+n = sp.sqrt(2 * sp.pi) * (2 * N(a / 2) - 1)
+n1 = sp.sqrt(2 * sp.pi) * (half - N(-a / 2) + phi(a / 2) * r * a)
+# The strike 1 + x, and the variable d2 of the smile there.
+x = a * z + (r + half) * a**2 * (z**2 - 1)
+k = start(sp.log(1 + x), 3)
+d2 = -sp.cancel(k / a) / (1 + r * k) - a * (1 + r * k) / 2
+for name, f, value in (
+  ("n is a", n / a, 1),
+  ("n n1 is b + a^2/2", n * n1 / a**2, r + half),
+  ("P(S > 1 + x) is N(-z)", N(d2) - phi(d2) * r * a, N(-z)),
+  ("the mean of x^2 is a^2", mean(x**2) / a**2, 1),
+  ("the mean of x^3 is 6 a^2 b + 3 a^4", mean(x**3) / a**4, 6 * r + 3),
+):
+  prove(f"nearly flat: {name}, up to a factor 1 + O(a^2)", start(f), value)
+
+
+def dates(a, c, n=200):
+  """a and b at seven dates after a flat smile, up to four times its variance.
+
+  The forward equation is C_t = (1 + c x) C''/2 with x = K - 1."""
+  h = 8 * a / n
+  x = h * np.arange(-n, n + 1)
+  half = np.maximum(1 + c * x, 0) / (2 * h * h)
+  half[[0, -1]] = 0
+  A = diags([half[1:], -2 * half, half[:-1]], [-1, 0, 1])
+  C = expm_multiply(A, call(np.log(1 + x), a), 0, 3 * a * a, 7).T
+  first, second = (C[n + i] - C[n - i] for i in (1, 2))
+  slope = (8 * first - second) / (12 * h)
+  # At the money C = 2 N(a/2) - 1, with the slope phi(a/2) V'(0) - N(-a/2).
+  a = 2 * ndtri((1 + C[n]) / 2)
+  V1 = (slope + ndtr(-a / 2)) * np.sqrt(2 * np.pi) * np.exp(a * a / 8)
+  return a, a * V1
+
+
+def error(a, b, p, q):
+  """The largest relative error of b from the chord of (a^q, a^p b)."""
+  s, f = a**q, a**p * b
+  chord = f[0] + (s - s[0]) / (s[-1] - s[0]) * (f[-1] - f[0])
+  return max(abs(chord / f - 1)[1:-1])
+
+
+wide, close = dates(0.05, -4), dates(0.025, -4)
+large, small = error(*wide, 2, 4), error(*close, 2, 4)
+usual, rays = error(*close, 0, 2), error(*close, 0, 1)
+print(f"local volatility constant in time, V(0) from 5% to {wide[0][-1]:.1%}:")
+print(f"  a^2 b is within {large:.2%} of its chord in a^4,", end=" ")
+print(f"and within {small:.2%} if V(0) is halved,")
+print(
+  f"  where the usual rule is off by {usual:.0%}, V along rays by {rays:.1%}"
+)
+if large > 0.01 or not 3.5 < large / small < 4.5 or min(usual, rays) < 0.03:
+  raise SystemExit("FAILED: local volatility constant in time")

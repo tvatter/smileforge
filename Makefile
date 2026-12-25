@@ -1,5 +1,5 @@
 # Thin wrappers around uv. Run `make` for the list.
-.PHONY: help sync lint typecheck check format test test-lowest replay build note paper clean
+.PHONY: help sync lint typecheck check format test test-lowest replay build note paper paper-checks clean
 .DEFAULT_GOAL := help
 
 UV := uv
@@ -40,8 +40,17 @@ build: ## Build the sdist and wheel into dist/
 note: ## Typeset the method note (latexmk, pdfLaTeX) into docs/note/
 	latexmk -pdf -cd -interaction=nonstopmode docs/note/certified-surfaces.tex
 
-paper: ## Typeset the paper on averaging smiles into docs/paper/
-	latexmk -pdf -cd -interaction=nonstopmode docs/paper/averaging-smiles.tex
+paper: ## Typeset the paper into docs/paper/; fails on an undefined reference
+	latexmk -pdf -cd -interaction=nonstopmode -Werror docs/paper/averaging-smiles.tex
+
+PAPER_CHECKS := $(filter-out %/tools.py,$(wildcard docs/paper/checks/*.py))
+.PHONY: $(PAPER_CHECKS)
+
+paper-checks: ## Check the theorems of the paper, three scripts at a time
+	$(UV) run --isolated --only-group paper $(MAKE) --no-print-directory -k -j3 -O $(PAPER_CHECKS)
+
+$(PAPER_CHECKS):
+	python $@
 
 clean: ## Remove build artifacts and caches
 	rm -rf build/ dist/ htmlcov/ .coverage coverage.xml .pytest_cache/ .ruff_cache/

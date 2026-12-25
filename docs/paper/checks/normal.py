@@ -1,13 +1,12 @@
-"""The theorem for normal volatility on random laws, in exact arithmetic.
+"""Normal volatility on random laws, in exact arithmetic (thm:normal).
 
-Run with `uv run docs/paper/checks/normal.py`. On the ray d a normal smile b
-has the strike x = d b (from the forward) and the call price C = b c(d). So
-the ray is fixed by X = x / C, and a power mean of b at equal d is the same
-power mean of C at equal X. For laws with finitely many rational atoms, C is
-piecewise linear and the point on each ray is found exactly. The averages of
-order -1, 1 and infinity (the maximum) must be convex, with slopes in
-[-1, 0]. The minimum, of order minus infinity, is not covered by the theorem
-and serves as a control: the test must catch it.
+On the ray d a normal smile b has the strike x = d b (from the forward) and
+the call price C = b c(d). So the ray is fixed by X = x / C, and a power mean
+of b at equal d is the same power mean of C at equal X. For laws with finitely
+many rational atoms, C is piecewise linear and the point on each ray is found
+exactly. The averages of order -1, 1 and infinity (the maximum) must be convex,
+with slopes in [-1, 0]. The minimum, of order minus infinity, is not covered by
+the theorem and serves as a control: the test must catch it.
 """
 
 import random
