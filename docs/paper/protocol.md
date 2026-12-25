@@ -5,10 +5,10 @@ There are five rounds. The first two were fixed on 24 December 2026, the others 
 1. **The first round** goes down to "Results of the first round". Its main claim failed on new SPX data. Its text, apart from those results, is the one pushed before that data was requested (commits 6069247 and 468daf1).
 2. **The second round** starts at "Second round". It changes one thing, the at-the-money level between two expiries, and tests it on other new data. Every claim passed: see "Results of the second round".
 3. **The third round** starts at "Third round". It is about the two coins only, and gives them a clock that slows down at weekends. That clock did not help, but the rule passed again: see "Results of the third round".
-4. **The fourth round** starts at "Fourth round". It tests the second round's rule on two other indexes, the Nasdaq-100 and the Russell 2000.
-5. **The fifth round** starts at "Fifth round". It is about single stocks, before announcements of results and on ordinary days.
+4. **The fourth round** starts at "Fourth round". It tests the second round's rule on two other indexes, the Nasdaq-100 and the Russell 2000. One claim fails, that nothing is lost on the full chain, by a small margin on the Russell 2000. The others hold: see "Results of the fourth round".
+5. **The fifth round** starts at "Fifth round". It is about single stocks, before announcements of results and on ordinary days. Every claim passed, but before announcements most of the gain comes from one name: see "Results of the fifth round".
 
-Each time, this file and the code that makes every table were pushed before the new quotes were requested or exported. GitHub's log of pushes gives the times, here in UTC. On 24 December 2026: 20:51:58 and 20:57:33 for the first round, 22:32:16 for the second and 23:30:39 for the third. On 25 December: 11:40:14 for the fourth. The commits named below stay available under the tags `paper-evidence-*`. Whatever departs from the protocol goes into the section "Deviations", with the reason.
+Each time, this file and the code that makes every table were pushed before the new quotes were requested or exported. GitHub's log of pushes gives the times, here in UTC. On 24 December 2026: 20:51:58 and 20:57:33 for the first round, 22:32:16 for the second and 23:30:39 for the third. On 25 December: 11:40:14 for the fourth and 12:51:56 for the fifth. The commits named below stay available under the tags `paper-evidence-*`. Whatever departs from the protocol goes into the section "Deviations", with the reason.
 
 ## Question
 
@@ -496,6 +496,138 @@ These carry no pass rule:
 - the errors in volatility points, and the share of the hidden quotes whose spread contains the model price;
 - the prediction of the second round on the skew.
 
+## Results of the fourth round
+
+Run on 25 December 2026, from 14:22 to 15:20, at commit 9bda73f, and the report from 20:01 to 20:10. The quotes arrived between 12:41 and 14:20, after this round was pushed (a4327bc, 12:40:14). Of the 891 chains of each index, nine early closes are left out, one day of NDX without a forward (deviation 7) and the five days with two expiries at one trading time (31 December 2024 and 2, 3, 6 and 7 January 2025). That leaves 876 days of NDX and 877 of RUT. No LSCW fit failed. On NDX, 566 records are off the grid of strikes and left out, on RUT none.
+
+**Claim (4c) fails on the Russell 2000. The other claims hold on both indexes, on all days and from 1 July 2025 on.** On the full chain of RUT the error is 0.0995 against 0.0943 with the usual rule. The difference, 0.0052 half-spreads, is just above the 0.005 that we allowed, and its interval, 0.0022 to 0.0088, does not contain zero. From July 2025 on it is 0.0010, and the claim passes there, but every claim had to hold twice.
+
+On all days:
+
+| Claim | On | rays, new level | against | Change | 95% interval of the difference | Days better | Passes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 4a | NDX, `thin-0.4`, beyond two weeks | 0.338 | 0.478 | −29% | −0.161 to −0.120 | 752 of 876 | yes |
+| 4a | NDX, `thin-0.8`, beyond two weeks | 0.860 | 1.611 | −47% | −0.832 to −0.672 | 816 of 876 | yes |
+| 4b | NDX, `thin-0.4`, beyond two weeks, new level | 0.338 | 0.464 | −27% | −0.148 to −0.104 | 789 of 876 | yes |
+| 4b | NDX, `thin-0.8`, beyond two weeks, new level | 0.860 | 1.528 | −44% | −0.759 to −0.581 | 839 of 876 | yes |
+| 4b | NDX, `thin-0.4`, beyond two weeks, own level | 0.123 | 0.277 | −56% | −0.183 to −0.127 | 841 of 876 | yes |
+| 4b | NDX, `thin-0.8`, beyond two weeks, own level | 0.287 | 1.182 | −76% | −1.011 to −0.783 | 871 of 876 | yes |
+| 4c | NDX, full chain | 0.1539 | 0.1600 | −4% | −0.0114 to −0.0007 | 509 of 876 | yes |
+| 4d | NDX, 109,861 gaps | | | | no failure | | yes |
+| 4e | NDX, `thin-0.4`, beyond two weeks | 0.792 | 0.906 | −13% | −0.130 to −0.095 | 749 of 876 | yes |
+| 4e | NDX, `thin-0.8`, beyond two weeks | 0.979 | 1.421 | −31% | −0.469 to −0.416 | 838 of 876 | yes |
+| 4a | RUT, `thin-0.4`, beyond two weeks | 0.182 | 0.215 | −15% | −0.044 to −0.023 | 619 of 877 | yes |
+| 4a | RUT, `thin-0.8`, beyond two weeks | 0.442 | 0.658 | −33% | −0.267 to −0.166 | 648 of 877 | yes |
+| 4b | RUT, `thin-0.4`, beyond two weeks, new level | 0.182 | 0.204 | −11% | −0.027 to −0.018 | 658 of 877 | yes |
+| 4b | RUT, `thin-0.8`, beyond two weeks, new level | 0.442 | 0.623 | −29% | −0.210 to −0.152 | 692 of 877 | yes |
+| 4b | RUT, `thin-0.4`, beyond two weeks, own level | 0.033 | 0.054 | −38% | −0.025 to −0.017 | 703 of 877 | yes |
+| 4b | RUT, `thin-0.8`, beyond two weeks, own level | 0.112 | 0.326 | −66% | −0.243 to −0.186 | 781 of 877 | yes |
+| 4c | RUT, full chain | 0.0995 | 0.0943 | +5% | 0.0022 to 0.0088 | 380 of 877 | **no** |
+| 4d | RUT, 74,164 gaps | | | | no failure | | yes |
+| 4e | RUT, `thin-0.4`, beyond two weeks | 0.686 | 0.779 | −12% | −0.109 to −0.073 | 696 of 877 | yes |
+| 4e | RUT, `thin-0.8`, beyond two weeks | 0.963 | 1.200 | −20% | −0.276 to −0.195 | 729 of 877 | yes |
+
+From 1 July 2025 on:
+
+| Claim | On | rays, new level | against | Change | 95% interval of the difference | Days better | Passes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 4a | NDX, `thin-0.4`, beyond two weeks | 0.305 | 0.437 | −30% | −0.168 to −0.097 | 310 of 367 | yes |
+| 4a | NDX, `thin-0.8`, beyond two weeks | 0.811 | 1.501 | −46% | −0.832 to −0.556 | 340 of 367 | yes |
+| 4b | NDX, `thin-0.4`, beyond two weeks, new level | 0.305 | 0.453 | −33% | −0.192 to −0.107 | 338 of 367 | yes |
+| 4b | NDX, `thin-0.8`, beyond two weeks, new level | 0.811 | 1.594 | −49% | −0.966 to −0.616 | 359 of 367 | yes |
+| 4b | NDX, `thin-0.4`, beyond two weeks, own level | 0.101 | 0.291 | −65% | −0.249 to −0.134 | 346 of 367 | yes |
+| 4b | NDX, `thin-0.8`, beyond two weeks, own level | 0.254 | 1.277 | −80% | −1.264 to −0.796 | 366 of 367 | yes |
+| 4c | NDX, full chain | 0.1186 | 0.1256 | −6% | −0.0136 to −0.0011 | 212 of 367 | yes |
+| 4d | NDX, 47,707 gaps | | | | no failure | | yes |
+| 4e | NDX, `thin-0.4`, beyond two weeks | 0.838 | 0.975 | −14% | −0.157 to −0.117 | 318 of 367 | yes |
+| 4e | NDX, `thin-0.8`, beyond two weeks | 1.019 | 1.535 | −34% | −0.553 to −0.481 | 361 of 367 | yes |
+| 4a | RUT, `thin-0.4`, beyond two weeks | 0.148 | 0.191 | −22% | −0.057 to −0.030 | 261 of 367 | yes |
+| 4a | RUT, `thin-0.8`, beyond two weeks | 0.371 | 0.696 | −47% | −0.415 to −0.243 | 296 of 367 | yes |
+| 4b | RUT, `thin-0.4`, beyond two weeks, new level | 0.148 | 0.183 | −19% | −0.044 to −0.026 | 303 of 367 | yes |
+| 4b | RUT, `thin-0.8`, beyond two weeks, new level | 0.371 | 0.660 | −44% | −0.339 to −0.244 | 340 of 367 | yes |
+| 4b | RUT, `thin-0.4`, beyond two weeks, own level | 0.051 | 0.078 | −35% | −0.037 to −0.020 | 301 of 367 | yes |
+| 4b | RUT, `thin-0.8`, beyond two weeks, own level | 0.145 | 0.429 | −66% | −0.341 to −0.233 | 340 of 367 | yes |
+| 4c | RUT, full chain | 0.0887 | 0.0877 | +1% | −0.0015 to 0.0036 | 170 of 367 | yes |
+| 4d | RUT, 32,320 gaps | | | | no failure | | yes |
+| 4e | RUT, `thin-0.4`, beyond two weeks | 0.622 | 0.753 | −17% | −0.151 to −0.114 | 312 of 367 | yes |
+| 4e | RUT, `thin-0.8`, beyond two weeks | 0.875 | 1.221 | −28% | −0.394 to −0.292 | 347 of 367 | yes |
+
+In (4a) and (4c) the other rule is the usual one, in (4b) fixed strike with the same level. The errors of (4e) are in volatility points.
+
+**With CVI** as the fit, two lines on all days fail, both on RUT: (4c), 0.1093 against 0.1042, and (4b) on `thin-0.4` with the new level, where the error is 9.9% lower instead of 10%. All other lines pass, also from July 2025 on. CVI refused 16 of its fits on NDX and none on RUT.
+
+Secondary results:
+
+- **Why (4c) fails.** The level is the reason and not the coordinate. With the linear level, rays and the usual rule tie on the full chain of RUT (0.0943 both), and with the new level fixed strike is as far from the quotes as rays (0.0995 both). With the hidden expiry's own level, rays are 3% better beyond two weeks. The loss comes from 2024: beyond two weeks rays with the new level are 11% worse than the usual rule in that year, 2% worse in 2023, and 1% and 4% better in 2025 and 2026.
+- **By maturity.** Each cell gives rays with the new level / fixed strike with the new level / the usual rule:
+
+| | 2–14 days | 14–60 days | 60–180 days | over 180 days |
+| --- | --- | --- | --- | --- |
+| NDX, full chain | 0.342 / 0.342 / 0.349 | 0.072 / 0.072 / 0.074 | 0.126 / 0.134 / 0.161 | 0.035 / 0.038 / 0.036 |
+| NDX, `monthlies` | 0.637 / 0.733 / 0.960 | 0.299 / 0.382 / 0.353 | 0.042 / 0.045 / 0.041 | 0.001 / 0.001 / 0.001 |
+| NDX, `thin-0.4` | 0.642 / 0.651 / 0.733 | 0.387 / 0.455 / 0.499 | 0.228 / 0.487 / 0.497 | 0.247 / 0.456 / 0.352 |
+| NDX, `thin-0.8` | 1.051 / 1.043 / 1.376 | 0.774 / 1.143 / 1.359 | 0.924 / 2.135 / 2.150 | 1.030 / 2.189 / 1.742 |
+| RUT, full chain | 0.172 / 0.171 / 0.159 | 0.104 / 0.104 / 0.098 | 0.053 / 0.053 / 0.053 | 0.043 / 0.045 / 0.045 |
+| RUT, `monthlies` | 0.356 / 0.378 / 0.499 | 0.220 / 0.235 / 0.261 | 0.014 / 0.016 / 0.025 | 0.019 / 0.020 / 0.020 |
+| RUT, `thin-0.4` | 0.371 / 0.378 / 0.392 | 0.292 / 0.311 / 0.312 | 0.071 / 0.107 / 0.127 | 0.060 / 0.072 / 0.095 |
+| RUT, `thin-0.8` | 0.572 / 0.592 / 0.669 | 0.633 / 0.752 / 0.747 | 0.241 / 0.532 / 0.640 | 0.187 / 0.387 / 0.422 |
+
+- **Year by year**, beyond two weeks: the change from the usual rule to rays with the new level, then from fixed strike to rays at that level. In 2024 there is hardly a gain on the sparse chains of RUT.
+
+| | 2023 | 2024 | 2025 | 2026 |
+| --- | --- | --- | --- | --- |
+| NDX, full chain | −22%, +3% | −10%, +1% | −7%, −7% | −3%, −1% |
+| NDX, `monthlies` | +11%, −5% | −29%, −11% | −17%, −33% | −8%, −30% |
+| NDX, `thin-0.4` | −48%, −28% | −19%, −13% | −34%, −37% | −29%, −26% |
+| NDX, `thin-0.8` | −63%, −50% | −39%, −28% | −46%, −49% | −54%, −53% |
+| RUT, full chain | +2%, +1% | +11%, 0% | −1%, −1% | −4%, −2% |
+| RUT, `monthlies` | +60%, +4% | −6%, +2% | −18%, −11% | −45%, −26% |
+| RUT, `thin-0.4` | −41%, −20% | −4%, −2% | −15%, −14% | −30%, −23% |
+| RUT, `thin-0.8` | −55%, −38% | −2%, −6% | −28%, −33% | −56%, −49% |
+
+- **`monthlies`.** Beyond two weeks rays are 16% better than the usual rule on NDX (interval of the change −24% to −7%) and 17% better on RUT (−26% to −6%), and 22% and 7% better than fixed strike at the same level.
+- **All rules**, beyond two weeks, with the new level except for the usual rule, and the number of gaps in which a rule has a negative density at some weight, out of 193,427 on NDX and 131,176 on RUT, both fits together. No count is made for the rules marked with a dash. The Bass model gave no price at 70 hidden expiries of NDX and 8 of RUT, and their days are left out of its means.
+
+| Rule | NDX: full | `monthlies` | `thin-0.4` | `thin-0.8` | negative | RUT: full | `monthlies` | `thin-0.4` | `thin-0.8` | negative |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| the usual rule | 0.082 | 0.293 | 0.478 | 1.611 | 30 | 0.072 | 0.158 | 0.215 | 0.658 | 1 |
+| `strike` | 0.077 | 0.316 | 0.464 | 1.528 | 30 | 0.075 | 0.140 | 0.204 | 0.623 | 1 |
+| `rays` | 0.074 | 0.246 | 0.338 | 0.860 | 0 | 0.074 | 0.130 | 0.182 | 0.442 | 0 |
+| `rays-variance` | 0.075 | 0.256 | 0.349 | 0.974 | 0 | 0.075 | 0.140 | 0.191 | 0.529 | 0 |
+| `rays-log` | 0.074 | 0.253 | 0.339 | 0.829 | 0 | 0.074 | 0.126 | 0.179 | 0.407 | 0 |
+| `shape` | 0.074 | 0.253 | 0.338 | 0.824 | 924 | 0.074 | 0.126 | 0.179 | 0.407 | 284 |
+| `d1` | 0.074 | 0.246 | 0.344 | 0.888 | 226 | 0.074 | 0.129 | 0.182 | 0.436 | 70 |
+| `d2` | 0.075 | 0.247 | 0.332 | 0.835 | 440 | 0.074 | 0.132 | 0.183 | 0.463 | 58 |
+| `quantiles` | 0.076 | 0.253 | 0.420 | 1.280 | – | 0.075 | 0.128 | 0.189 | 0.531 | – |
+| normal volatility along rays | 0.075 | 0.252 | 0.411 | 1.242 | – | 0.075 | 0.129 | 0.188 | 0.520 | – |
+| `blend` | 0.141 | 1.276 | 1.361 | 6.354 | – | 0.100 | 0.610 | 0.800 | 3.796 | – |
+| one implicit step | 0.143 | 0.694 | 1.172 | 2.837 | – | 0.104 | 0.252 | 0.544 | 1.393 | – |
+| local volatility constant in time | 0.094 | 0.585 | 0.862 | 2.850 | – | 0.082 | 0.204 | 0.371 | 1.357 | – |
+| Bass model | 0.119 | 0.685 | 1.158 | 3.580 | – | 0.085 | 0.223 | 0.428 | 1.521 | – |
+| `library` | 0.075 | 0.301 | 0.360 | 1.054 | – | 0.074 | 0.133 | 0.188 | 0.520 | – |
+
+- **In volatility points**, and the share of the hidden quotes whose spread contains the model price:
+
+| Beyond two weeks | Usual rule, points | Rays, points | Usual rule, inside | Rays, inside |
+| --- | --- | --- | --- | --- |
+| NDX, full chain | 0.014 | 0.013 | 91% | 92% |
+| NDX, `monthlies` | 0.054 | 0.040 | 79% | 82% |
+| NDX, `thin-0.4` | 0.077 | 0.057 | 68% | 74% |
+| NDX, `thin-0.8` | 0.259 | 0.131 | 43% | 57% |
+| RUT, full chain | 0.015 | 0.016 | 93% | 93% |
+| RUT, `monthlies` | 0.039 | 0.031 | 89% | 90% |
+| RUT, `thin-0.4` | 0.050 | 0.041 | 81% | 86% |
+| RUT, `thin-0.8` | 0.168 | 0.099 | 58% | 69% |
+
+- **The prediction of the second round** holds beyond 60 days, where g is below 3/2 and rays are much better. It is wrong on RUT from 14 to 60 days: g is above 3/2, and rays are better all the same. Within two weeks the two rules are within 3% of each other on both indexes. The change is from fixed strike to rays, both with the new level:
+
+| | 2–14 days | 14–60 days | 60–180 days | over 180 days |
+| --- | --- | --- | --- | --- |
+| g on NDX, with its 95% interval | 1.50 (1.46 to 1.55) | 1.39 (1.36 to 1.43) | 1.17 (1.14 to 1.20) | 0.98 (0.95 to 1.01) |
+| change on `thin-0.4`, `thin-0.8` | −1%, +1% | −15%, −32% | −53%, −57% | −46%, −53% |
+| g on RUT, with its 95% interval | 1.66 (1.58 to 1.75) | 1.59 (1.50 to 1.69) | 1.31 (1.24 to 1.39) | 1.23 (1.19 to 1.27) |
+| change on `thin-0.4`, `thin-0.8` | −2%, −3% | −6%, −16% | −33%, −55% | −16%, −52% |
+
 ## Fifth round: single stocks
 
 Fixed on 25 December 2026, before any option quote of its days was requested. It replaces the plan for single stocks that stood under "Later parts, not run yet". The names are fewer and chosen by their traded value, and the days of the announcements come from a public calendar and from press releases instead of the companies' filings. The code is in `collect/theta_stock.py` and `benchmark/stocks.py`.
@@ -572,6 +704,104 @@ Before this text was published, the code ran on 272 closes around the 21 announc
 - **With CVI** the two claims on ordinary days would fail there: the averages are 22% and 27% lower, but the intervals contain zero.
 - **The condition of the theorem** failed on 3 of the 3,021 pairs of neighbors, all with CVI: smiles of NFLX with two or three days to the first expiry, far beyond the quotes. No average along rays had a negative density on any pair.
 
+## Results of the fifth round
+
+Run on 25 December 2026, from 20:02 to 20:09, at commit ffb694f. The quotes arrived between 14:20 and 14:49, after this round was pushed (af97a6c, 13:51:56). Every close of the plan has a file, 1,790 before announcements and 540 on ordinary days. Two closes before announcements are missing from the results because of an error in the program (deviation 8), so *next* and *ends* have 716 of their 718. *across* has 1,013 closes. In all, 2,204 closes of 19 names around 181 announcements are scored, with 7 expiries each on average. No LSCW fit failed.
+
+**All four claims pass. Before announcements the gain comes mostly from one name, TSLA.**
+
+| On | rays | fixed strike | Change | 95% interval of the difference | Closes | Announcements better | Passes |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| before results, *next* | 0.0638 | 0.0729 | −12% | −0.0168 to −0.0033 | 716 | 115 of 181 | yes |
+| before results, *ends* | 0.0923 | 0.1193 | −23% | −0.0493 to −0.0094 | 716 | 131 of 181 | yes |
+| ordinary days, *next* | 0.0435 | 0.0562 | −23% | −0.0192 to −0.0069 | 540 | 91 of 181 | yes |
+| ordinary days, *ends* | 0.0865 | 0.1414 | −39% | −0.0752 to −0.0352 | 540 | 125 of 181 | yes |
+
+An announcement counts as better if rays have the smaller error on the mean of its closes. In *next* the two errors are equal at 17 announcements before results and at 24 on ordinary days, nearly always because both are zero.
+
+**With the two checks** all four pass as well. The brackets are 95% intervals of the change. CVI refused 5 fits, on 3 closes.
+
+| On | CVI: rays | strike | change | Passes | Out of the money: rays | strike | change | Passes |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| before results, *next* | 0.0583 | 0.0662 | −12% [−18%, −5%] | yes | 0.1249 | 0.1482 | −16% [−24%, −7%] | yes |
+| before results, *ends* | 0.0866 | 0.1130 | −23% [−32%, −11%] | yes | 0.1710 | 0.2312 | −26% [−34%, −16%] | yes |
+| ordinary days, *next* | 0.0439 | 0.0575 | −24% [−31%, −17%] | yes | 0.1003 | 0.1244 | −19% [−27%, −10%] | yes |
+| ordinary days, *ends* | 0.0899 | 0.1408 | −36% [−45%, −27%] | yes | 0.1708 | 0.2714 | −37% [−44%, −28%] | yes |
+
+Secondary results, with LSCW on calls unless stated:
+
+- **By name.** Each cell is the change from fixed strike to rays. Rays are better for 17 and 18 of the 19 names before announcements, and for 16 and 17 on ordinary days. But the gains differ much in size:
+
+| | before, *next* | before, *ends* | ordinary, *next* | ordinary, *ends* | before, *across* |
+| --- | --- | --- | --- | --- | --- |
+| TSLA | −36% | −52% | −46% | −49% | −13% |
+| AMD | −2% | −6% | −53% | −75% | −64% |
+| NFLX | −14% | −21% | −10% | +7% | +40% |
+| ADBE | −12% | −7% | −12% | −16% | +27% |
+| PANW | −9% | −7% | −8% | −12% | −16% |
+| BRK.B | −2% | −33% | −29% | −59% | −57% |
+| ABNB | −1% | −2% | 0% | −8% | −16% |
+| BA | +6% | −6% | −11% | −30% | −26% |
+| NOW | −4% | −5% | −39% | −41% | −37% |
+| FSLR | +11% | −18% | −3% | −22% | −35% |
+| ON | −1% | −2% | −14% | −27% | −4% |
+| PDD | −2% | −5% | +18% | −6% | −14% |
+| ANET | −1% | −3% | −32% | −34% | −16% |
+| MELI | −8% | +11% | +14% | −29% | +3% |
+| ULTA | −2% | −3% | +2% | −12% | +45% |
+| CMG | 0% | −4% | −3% | −26% | −17% |
+| ENPH | −10% | −6% | −53% | −47% | −24% |
+| CRWD | −4% | −6% | −8% | −34% | −39% |
+| LULU | −8% | −12% | −3% | +9% | +33% |
+
+- **Without TSLA.** This was not announced; we computed it after we had seen the table by name. Before announcements the gain is then 5% for *next* and 7% for *ends*, with intervals below zero, and neither would reach the 10% of the claims. The same holds for *next* with either check, and for *ends* with CVI (8%), but not with the options out of the money (13%). On ordinary days the gains are 17% and 36%, and both claims would pass.
+- ***across*** has no claim. Rays are 20% better on calls (0.130 against 0.163) and 10% better with the options out of the money (0.326 against 0.365), both with intervals below zero. The pilot had seen a tie. Beyond 2.5 standard deviations rays are 39% worse there with the options out of the money. Fixed strike after the event is taken out is much worse than fixed strike itself.
+- **By region of strikes**, the change with its 95% interval:
+
+| | up to 1 sd | 1 to 2.5 sd | beyond 2.5 sd |
+| --- | --- | --- | --- |
+| before results, *next* | −3% [−6%, 0%] | −17% [−26%, −7%] | −17% [−24%, −8%] |
+| before results, *ends* | −13% [−21%, −5%] | −25% [−36%, −10%] | −30% [−38%, −15%] |
+| ordinary days, *next* | −7% [−14%, −2%] | −35% [−46%, −23%] | −11% [−31%, +9%] |
+| ordinary days, *ends* | −21% [−29%, −12%] | −46% [−55%, −35%] | −28% [−43%, −10%] |
+| before results, *across* | −4% [−17%, +10%] | −33% [−46%, −19%] | +17% [−15%, +55%] |
+| before results, *next*, out of the money | −4% [−7%, −1%] | −19% [−30%, −8%] | −18% [−27%, −6%] |
+| before results, *ends*, out of the money | −15% [−21%, −9%] | −28% [−37%, −17%] | −26% [−36%, −12%] |
+| ordinary days, *next*, out of the money | −6% [−12%, −2%] | −28% [−38%, −17%] | −6% [−19%, +10%] |
+| ordinary days, *ends*, out of the money | −16% [−23%, −10%] | −44% [−51%, −36%] | −18% [−35%, +3%] |
+| before results, *across*, out of the money | −2% [−11%, +8%] | −20% [−27%, −13%] | +39% [+21%, +59%] |
+
+- **All rules**, on the closes that each rule can price, and the number of pairs of neighbors on which it has a negative density at some weight, out of 8,603 with LSCW, 8,589 with CVI and 8,598 with the options out of the money. Before announcements, four rules have a smaller error than `rays` both in *next* and in *ends*, by 2% to 12%: `rays-variance`, `d1`, `quantiles` and normal volatility along rays. The last two are 54% worse than `rays` for *ends* on ordinary days. We do not switch.
+
+| Rule | before, *next* | before, *ends* | ordinary, *next* | ordinary, *ends* | before, *across* | negative: LSCW | CVI | out of the money |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `rays` | 0.064 | 0.092 | 0.043 | 0.087 | 0.130 | 0 | 0 | 0 |
+| `strike` | 0.073 | 0.119 | 0.056 | 0.141 | 0.163 | 13 | 0 | 0 |
+| `strike` without the event | – | – | – | – | 0.318 | – | – | – |
+| `rays-variance` | 0.061 | 0.083 | 0.043 | 0.093 | 0.139 | 0 | 0 | 0 |
+| `rays-log` | 0.069 | 0.107 | 0.045 | 0.086 | 0.125 | 0 | 0 | 0 |
+| `shape` | 0.070 | 0.108 | 0.045 | 0.086 | 0.126 | 1 | 1 | 1 |
+| `d1` | 0.063 | 0.087 | 0.043 | 0.084 | 0.136 | 307 | 44 | 307 |
+| `d2` | 0.065 | 0.098 | 0.044 | 0.091 | 0.128 | 425 | 14 | 360 |
+| `quantiles` | 0.060 | 0.081 | 0.046 | 0.132 | 0.224 | – | – | – |
+| normal volatility along rays | 0.059 | 0.082 | 0.046 | 0.133 | 0.223 | – | – | – |
+| `blend` | 0.124 | 0.519 | 0.521 | 1.999 | 2.072 | – | – | – |
+| one implicit step | 0.118 | 0.216 | 0.177 | 0.246 | 0.180 | – | – | – |
+| local volatility constant in time | 0.082 | 0.180 | 0.145 | 0.325 | 0.280 | – | – | – |
+| Bass model | 0.070 | 0.142 | 0.112 | 0.255 | 0.214 | – | – | – |
+
+- **In volatility points**, and the share of the hidden quotes whose spread contains the model price:
+
+| | Fixed strike, points | Rays, points | Fixed strike, inside | Rays, inside |
+| --- | --- | --- | --- | --- |
+| before results, *next* | 0.099 | 0.092 | 92.6% | 92.9% |
+| before results, *ends* | 0.157 | 0.135 | 90.6% | 91.4% |
+| ordinary days, *next* | 0.082 | 0.066 | 93.8% | 95.0% |
+| ordinary days, *ends* | 0.178 | 0.104 | 89.2% | 92.0% |
+| before results, *across* | 0.196 | 0.167 | 87.9% | 89.5% |
+
+- **The condition of the theorem** holds on every pair with LSCW, on calls and on the options out of the money: the largest V² − kVV′ is 2.5. With CVI it fails on 8 of 8,589 pairs, of TSLA, NFLX, ADBE and PANW, where it reaches 27 to 119, far beyond the quotes: on the quoted rays it is at most 0.7. No average along rays has a negative density or a calendar violation on any pair, these eight included.
+
 ## What the choice of rule is worth in money
 
 For every day of `spx-2023-24`, on the full chain and on `thin-0.4`, at every hidden date and for each rule, with both levels of the second round:
@@ -640,6 +870,30 @@ On `thin-0.4`:
 | Digital at +1 sd | 0.621 / 0.628 | 0.511 / 0.580 | 331 of 393 / 177 of 242 | −0.128 to −0.094 / −0.065 to −0.031 |
 | Variance swap | 0.180 / 0.143 | 0.178 / 0.134 | 177 of 393 / 109 of 242 | −0.009 to 0.003 / −0.020 to 0.003 |
 
+## The run of everything at one commit
+
+Deviation 5 announces it. It ran on 25 December 2026, from 14:08 to 15:20, for all data sets of rounds one to four, and from 20:02 to 20:09 for the single stocks. The commits are e8fb3e2, 9bda73f and ffb694f, which differ only in rows of `data/manifest.csv`.
+
+- **The claims of rounds one to three come out as reported above.** Every outcome is the same. With LSCW every error, change and interval agrees with the stored one to 1e-7, and so does every single row of errors. One thing differs: claims (c), (2d) and (3d) now cover more pairs of smiles on the coins, because all chains are fitted under both clocks. For claim (3d) these are 40,624 pairs instead of 26,299 on BTC and 39,462 instead of 25,570 on ETH, again without a failure.
+- **With CVI** every outcome is the same too, and two counts of days change by one. The program is not the reason for the differences, see "Reproducibility".
+- **SPX from July to December 2025** (`spx-test`), beyond two weeks: rays with the new level are 43% better than the usual rule on `thin-0.4` (0.297 against 0.521) and 53% better on `thin-0.8` (1.205 against 2.553), and 53% and 60% better than fixed strike at the same level. On the full chain the errors are 0.0565 and 0.0588. All claims of the second round would pass there. Claim (a) of the first round would fail, as it did in 2023–24: with the linear level the gains are 2% and 6%.
+- **Negative densities.** For each rule, the number of pairs of neighboring smiles on which its average has a negative density at some weight, for both fits and all chains, on the coins under both clocks. `rays` and `rays-variance` have none anywhere. The condition of the theorem holds on every pair, with room to spare: it asks for V² − kVV′ ≤ 24, up to the last ray on which one of the two smiles is not straight. The single stocks are in the results of the fifth round.
+
+| Data | Pairs | `strike` | `rays-log` | `shape` | `d1` | `d2` | Largest V² − kVV′: LSCW | CVI |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `spx-dev` | 30,914 | 7 | 0 | 211 | 17 | 30 | 2.1 | 2.8 |
+| `spx-2023-24` | 102,463 | 25 | 0 | 681 | 60 | 222 | 2.2 | 3.8 |
+| `spx-2026` | 64,586 | 39 | 0 | 1,242 | 56 | 144 | 2.6 | 5.8 |
+| `spx-test` | 33,645 | 2 | 0 | 192 | 33 | 115 | 2.2 | 1.8 |
+| `btc-2022-24` | 81,146 | 2 | 0 | 4 | 233 | 1,380 | 3.6 | 4.1 |
+| `eth-2022-24` | 78,358 | 0 | 6 | 2 | 386 | 1,341 | 4.8 | 6.2 |
+| `btc-test` | 14,932 | 2 | 0 | 12 | 37 | 124 | 1.4 | 1.6 |
+| `eth-test` | 15,088 | 0 | 0 | 0 | 30 | 62 | 1.1 | 1.5 |
+| `crypto-dev` | 1,904 | 0 | 0 | 0 | 8 | 22 | 2.4 | 1.4 |
+| `ndx` | 193,427 | 30 | 0 | 924 | 226 | 440 | 4.6 | 5.4 |
+| `rut` | 131,176 | 1 | 0 | 284 | 70 | 58 | 2.6 | 2.0 |
+| all | 747,639 | 108 | 6 | 3,552 | 1,156 | 3,938 | 4.8 | 6.2 |
+
 ## Deviations
 
 1. **Index closes of 2023.** Decided on 24 December 2026, before the option quotes were requested (the access test above apart). ThetaData's free plan has option chains from June 2023 but the index from January 2024 only. The closes of June to December 2023 come from FRED's series SP500 instead, with 3 July and 24 November 2023 as early closes. The two sources agree to the cent on all 502 trading days of 2024 and 2025. The close decides only which side of a strike is read, put or call, and which strikes near the money give the forward. As a check, the claims are also reported for 2023 and 2024 apart.
@@ -659,11 +913,13 @@ On `thin-0.4`:
    The old and the new numbers will come from one run of everything at one commit. The claims must come out as reported here.
 6. **The check of the theorem's condition.** The proof of the theorem became stronger after the review. It now asks that on every ray both smiles satisfy V² − kVV′ ≤ 24, or both are on straight wings, and the program checks just this. Before, it asked for one condition more. On all 1,996 pairs of neighbors of 16 days of the earlier rounds, both checks give the same answer.
 7. **A day without a forward.** On 25 April 2024 the source has so few quotes on the Nasdaq-100 that no expiry gives a forward. This day is left out. We found it on 25 December 2026 after the download, from counts only, before any error of a rule on the new markets was computed.
+8. **Two closes of single stocks.** The fifth round scored neither NFLX on 17 July 2024 nor ANET on 12 February 2024. One of the rules that carry no claim, the local volatility that is constant in time, met a number there that is not finite, and the program then dropped the whole close instead of this one rule. We found it after the run, in its log. We did not change the program or the results. With the two closes scored apart, without that rule, all four claims pass as before, and no change moves by more than 0.03 percentage points.
+9. **The claims of the fifth round without TSLA.** Computed on 25 December 2026 after the results, because the table by name showed how much of the gain comes from this name. It changes no claim.
 
 ## Reproducibility
 
 Checked on 25 December 2026, on 34 days spread over `spx-2023-24`, `spx-2026` and the coins' data of 2022 to 2025:
 
-- **Another machine.** With LSCW, the fit of the main results, the errors computed on a second machine agree with the stored ones to nine digits. With CVI the fits depend slightly on the machine: the error of a day changes by at most 0.004 half-spreads.
+- **Another machine.** With LSCW, the fit of the main results, the errors computed on a second machine agree with the stored ones to nine digits. With CVI the fits depend slightly on the machine: the error of a day changes by at most 0.004 half-spreads. The run of everything at one commit compared all days: with CVI the error of a day changes by more than 0.004 for about 0.2% of the days, chains and rules, by at most 0.05, and by up to 0.21 for `library`. The mean over the days of a data set changes by less than 0.001. We ran four of the days with the largest changes again on another computer, with the program of today and with the one of the third round. Both give the numbers of the new run, digit for digit. So the program is not the reason, and the machine of the earlier run is the likely one.
 - **The library of #13 at f326d8c.** It gives the same tables as the older version used here (34d061d), bit for bit.
 - **Another program.** A prototype written before this one, with its own code for the rules, gave the errors of seven rules on the development days of SPX, for the full chain, the monthly one and `thin-0.4`. They agree to within 0.003.
