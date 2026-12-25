@@ -1,11 +1,14 @@
-% Supplement to averaging-smiles.tex: what a reader of the article does not
-% need. Build with `make paper`, after the article, whose labels it reads.
-% The rows of the tables come from tables/, as in the article.
+% Supplement to averaging-smiles.tex, whose labels it reads: `make paper` builds
+% both. The rows of the tables come from tables/ (\rows of preamble.tex), so a
+% new run changes them. Numbers that are typed in the text stand under a comment
+% "typed:" with their source; numbers/check_typed.py compares them with it.
 \documentclass[11pt,a4paper]{article}
 
 \usepackage{xr-hyper} % before hyperref, which preamble.tex loads
 \input{preamble}
 \externaldocument[A-]{averaging-smiles}
+\newcommand{\pending}[1]{\textcolor{gray}{#1}}
+\input{numbers}
 
 \renewcommand{\thesection}{SM\arabic{section}}
 \renewcommand{\thetable}{SM\arabic{table}}
@@ -18,7 +21,11 @@
 \setcounter{topnumber}{3}
 \setcounter{totalnumber}{4}
 
-\title{Supplement to ``Averaging Volatility Smiles without Arbitrage''}
+% The question of a section, and the place in the article that points to it.
+\newcommand{\question}[2]{\noindent\emph{#1} (Article: #2.)\par\medskip\noindent}
+
+\title{Supplement to ``Interpolating Volatility Smiles between Expiries without
+Arbitrage''}
 \author{Thibault Vatter}
 \date{December 25, 2026}
 
@@ -26,77 +33,131 @@
 \maketitle
 
 \noindent
-Numbers with the letters SM belong to this supplement, all others to the article.
-Unless a table says otherwise, errors are mean distances to the bid--ask spread in
-half-spreads, at hidden expiries more than two weeks away, and all averages but the
-usual rule have the level \eqref{A-eq:level-rule}. The full chain, the monthly chain
-and the two sparse chains, whose expiries are spaced by a factor of at least $2.2$ or
-$5$, are those of Section~\ref{A-sec:data}. Brackets hold 95\% intervals from a bootstrap
+Numbers with the letters SM belong to this supplement, all others to the article. Each
+section opens with the question that it answers and with the place in the article that
+points to it.
+
+\paragraph{Names.} The \emph{level} of a rule is its volatility at the money between two
+expiries. The \emph{usual rule} averages $V^2$ at equal strike with the \emph{linear}
+level, a total variance at the money that is linear in time. All other averages have the
+level \eqref{A-eq:level-rule}, a \emph{power of time}, unless a table says otherwise. The
+\emph{hidden} level is the volatility at the money of the hidden expiry, cut to the range
+of its two neighbors. \emph{Equal strike} stands for averages of $V^2$ at equal strike and
+\emph{rays} for averages of $V$ along rays.
+
+\paragraph{Chains and errors.} In the \emph{full} chain every third expiry is hidden. In
+the \emph{monthly} chain, for the indexes only, the standard monthly contracts are kept
+and every second one of the expiries between them is hidden. In the two \emph{sparse}
+chains the kept and the hidden expiries are spaced by a factor of at least $2.2$ or $5$.
+SPX is the S\&P~500. Unless a table says otherwise, an error is the mean distance to the
+bid--ask spread in half-spreads, at hidden expiries more than two weeks away. A negative
+change means a smaller error along rays. Brackets hold 95\% intervals from a bootstrap
 that resamples whole weeks.
 
-\section{All claims and their results}\label{sec:claims}
+\section{Claims and results}\label{sec:claims}
 
-Every round fixed its claims before its new quotes were requested or exported, except
-for the short access tests of Table~\ref{A-tab:data}. Where two errors are compared,
-the claim is that the one along rays is at least 10\% lower, with a 95\% interval of
-the difference below zero, unless we say otherwise. Every row of
-\cref{tab:claims,tab:claims-indexes} is a test of its own. With the second fit (CVI) all
-outcomes of the first three rounds are the same; the two comparisons of clocks were
-made with the first fit only. In the fourth round one more claim fails with it: at the
-factor $2.2$ on the Russell~2000, averages along rays are 9.9\% better than those at
-equal strike, and not 10\%. For the coins, a claim on sparse chains is about the
-factor $5$ only. The factor $2.2$ hides just one or two of their expiries a day, and on
-the data used before the rays showed no clear gain there.
+\question{What did we claim before we saw the quotes, and which claims failed?}{Section~\ref{A-sec:design}}%
+We made five sets of claims. The rule, the chains, the claims and their pass marks were
+published before the quotes of the set were requested or exported, except for short tests
+of the access to the data, in which we saw no error of a rule. The file
+\texttt{docs/paper/protocol.md} in the repository of the article has the full text and the
+times. \Cref{tab:used} lists the quotes.
 
-\paragraph{Round 1.} The rule under test is the average of $V$ along rays with the
-linear level.
-\begin{enumerate}[label=(\alph*)]
-\item On sparse chains, beyond two weeks, it is better than the usual rule.
-\item On the full chain, at all maturities, nothing is lost. For SPX the two errors
-  are within $0.005$ half-spreads of each other, and for ether the one along rays is at
-  most $0.005$ higher.
-\item Every pair of neighboring smiles satisfies the condition of
-  Theorem~\ref{A-thm:black}, and no average along rays has a negative density or a calendar
-  arbitrage.
-\item On the full chain of SPX, at all maturities, the error along rays in trading
-  time is at most half of that in calendar time.
-\end{enumerate}
+% typed: protocol.md, "Data" of each round and deviation 5.
+\begin{table}[tbp]
+\centering\footnotesize
+\begin{tabular}{@{}lllp{6.6cm}@{}}
+\toprule
+options on & period & claims & what we had done with these quotes before\\
+\midrule
+SPX & June 2023--Dec.\ 2024 & set 1 & nothing\\
+SPX & Jan.--Dec.\ 2026 & set 2 & nothing\\
+bitcoin, ether & 2022--2024 & set 3 & search for negative densities\\
+Nasdaq-100 & June 2023--Dec.\ 2026 & set 4 & nothing\\
+Russell 2000 & June 2023--Dec.\ 2026 & set 4 & nothing\\
+19 stocks & June 2023--Dec.\ 2025 & set 5 & nothing\\
+\addlinespace
+ether & July--Dec.\ 2025 & set 1 & smiles fitted and compared with the quotes\\
+bitcoin & July--Dec.\ 2025 & set 2 & smiles and averages along rays compared with the
+  quotes\\
+SPX & July--Dec.\ 2025 & none & smiles and averages along rays compared with the quotes
+  of the full chain\\
+SPX & Jan.--June 2025 & none & choice of the rule and of the clock\\
+bitcoin, ether & Jan.--June 2025, a few days & none & choice of the rule\\
+\bottomrule
+\end{tabular}
+\caption{The quotes and their use. After set 1, its quotes of SPX and those of SPX from
+January to June 2025 served to choose the level. The quotes of bitcoin and ether from
+July to December 2025 then served to choose the weight of weekends. Those of SPX from
+July to December 2025 had no part in any choice.}
+\label{tab:used}
+\end{table}
 
-\paragraph{Round 2.} The rule under test now has the level \eqref{A-eq:level-rule},
-and does not change any more.
-\begin{enumerate}[label=(\alph*)]
-\item On sparse chains, beyond two weeks, it is better than the usual rule.
-\item It is also better there than averages of $V^2$ at equal strike with the same
-  level.
-\item On the full chain its error is at most $0.005$ half-spreads above that of the
-  usual rule, at all maturities for SPX and beyond two weeks for bitcoin. Within two
-  weeks the new level had been worse on ether in 2025, with an error of $0.940$ against
-  $0.611$ for the usual rule.
-\item This is claim (c) of round 1.
-\end{enumerate}
+\paragraph{The claims.} We call the rays \emph{better} than another rule if their error is
+at least 10\% lower and the 95\% interval of the difference is below zero. \emph{The
+theorem applies} if every pair of neighboring smiles satisfies the assumptions of
+Theorem~\ref{A-thm:black} and no average along rays has a negative density or a calendar
+arbitrage. Every row of \cref{tab:claims,tab:claims-indexes} is a test of its own.
+\begin{description}[font=\normalfont\itshape,leftmargin=1.2em]
+\item[Set 1, rays with the linear level.] (a)~On sparse chains, beyond two weeks, they are
+  better than the usual rule. (b)~On the full chain, at all maturities, nothing is lost:
+  for SPX the two errors are within $0.005$ of each other, and for ether the one along
+  rays is at most $0.005$ higher. (c)~The theorem applies. (d)~On the full chain of SPX,
+  at all maturities, the error along rays in trading time is at most half of that in
+  calendar time.
+\item[Set 2, the rule of the article, as in all later sets.] (a)~On sparse chains, beyond
+  two weeks, it is better than the usual rule. (b)~It is better there than equal strike.
+  (c)~On the full chain its error is at most $0.005$ above that of the usual rule, at all
+  maturities for SPX and beyond two weeks for bitcoin. (d)~The theorem applies.
+\item[Set 3, bitcoin and ether at all maturities, with slower weekends
+  (\cref{sec:clock}).] (a)~On the full chain, within two weeks, this clock gives a lower
+  error along rays than calendar time, by at least 10\%. (b)~On the full chain and at the
+  factor $5$ the rule is better than the usual one. (c)~It is better there than equal
+  strike. (d)~The theorem applies.
+\item[Set 4, the Nasdaq-100 and the Russell~2000.] (a)~On both sparse chains the rule is
+  better than the usual one. (b)~It is better there than equal strike, also if both have
+  the hidden level. (c)~On the full chain, at all maturities, its error is at most $0.005$
+  above that of the usual rule. (d)~The theorem applies. (e)~The local volatility of a
+  sparse chain is closer to that of the full chain than with the usual rule, by at least
+  10\% (\cref{sec:products}). These two indexes move with SPX. So each claim had to hold
+  twice, on all days and on those from July 2025 on, after the last day on which we chose
+  anything for an index.
+\item[Set 5, single stocks with the hidden level.] On calls, the rule is better than equal
+  strike, before announcements of results and on ordinary days, if the second expiry is
+  hidden and if all between the first and the last are (\cref{sec:stocks}).
+\end{description}
+For bitcoin and ether, a claim on sparse chains is about the factor $5$ only. The factor
+$2.2$ hides one or two of their expiries a day, and on the quotes used before the rays had
+no clear gain there.
 
-\paragraph{Round 3.} It is about the coins, at all maturities. A day of a weekend now
-counts $0.4$ of a weekday.
-\begin{enumerate}[label=(\alph*)]
-\item On the full chain, within two weeks, this clock gives a lower error along rays
-  than calendar time.
-\item On the full chain and on the one spaced by a factor $5$, the rule is better than
-  the usual one.
-\item It is also better there than averages of $V^2$ at equal strike with the same
-  level.
-\item This is claim (c) of round 1.
-\end{enumerate}
+% typed: tables claims-1, claims-3, claims-4; protocol.md, results of each round.
+\paragraph{The claims that failed.} There are four, in 7 of 54 tests. The main claim of set 1 failed for
+SPX, because the linear level is too high (\cref{sec:level}). We then changed the level,
+and nothing in the rule after that. Two claims of set 3 failed for both cryptocurrencies.
+The slower weekends hardly changed the errors within two weeks, by $-2\%$ for bitcoin and $+2\%$ for
+ether (\cref{sec:clock}), and on
+the full chains the gain over equal strike was 7\% and 8\%, where we had asked for 10\%. In
+set 4 the error on the full chain of the Russell~2000 was $0.0052$ above that of the usual
+rule, where we had allowed $0.005$. From July 2025 on the difference was $0.0010$. It comes
+from the level and not from the rays, which tie with the usual rule if both have the linear
+level.
 
-\paragraph{Round 4.} The claims (a) to (e) are (i) to (v) of Section~\ref{A-sec:indexes}.
-Each has to hold on all days and on those from July 2025 on. All do but (c) on the
-Russell~2000.
+% typed: second.csv of rules-report and protocol.md, fourth round.
+\paragraph{What carries no claim.} The claims compare our rule with the usual rule and with equal strike.
+The protocol of set 1 also fixed other rules that would be scored: averages of $V^2$ and of $\log V$ along
+rays, of the shape, of $V$ at equal $d_1$ and at equal $d_2$, of strikes at equal probability and of call
+prices. It lists the surface of an earlier version of our software too, which tests and repairs four smiles
+in each gap. This is not a rule in the sense of the article. The protocol has its errors on the two
+indexes of set 4. Averages of
+normal volatility, the constant local volatility, the implicit step and the Bass model were added after
+the results on SPX, bitcoin and ether. White's rule was added after all results, and so was the chain that
+copies Cboe's cycle, before any error on it was computed.
 
-\paragraph{Round 5.} It is about single stocks, with the volatility at the money of the
-hidden expiry. On the calls, the rule is better than averages of $V^2$ at equal strike:
-before announcements and on ordinary days, at the second expiry after the announcement
-and at all expiries between the first and the last. These are the first four rows of
-Table~\ref{A-tab:stocks}, on the left. All four hold, and also with the second fit or
-with the options out of the money.
+\paragraph{The second fit.} With smiles from the convex volatility interpolation (CVI) of
+\citet{deschatres2026convex} the claims of sets 1, 2, 3 and 5 have the same outcomes; the
+two claims on clocks were tested with the first fit only. In set 4 one more claim fails. At
+the factor $2.2$ on the Russell~2000 the rule is 9.9\% better than equal strike, and not
+10\%.
 
 % claims.csv, second.csv, third.csv and fourth.csv of rules-report.
 \begin{table}[tbp]
@@ -108,21 +169,20 @@ with the options out of the money.
  & options on & chain & maturities & against & rays & error & (\%) & rays are closer
  & holds\\
 \midrule
-\multicolumn{10}{@{}l}{\emph{Round 1: SPX, June 2023--Dec.\ 2024, and ether,
+\multicolumn{10}{@{}l}{\emph{Set 1: SPX, June 2023--Dec.\ 2024, and ether,
   July--Dec.\ 2025}}\\
 \rows{claims-1}
 \addlinespace
-\multicolumn{10}{@{}l}{\emph{Round 2: SPX, Jan.--Dec.\ 2026, and bitcoin,
+\multicolumn{10}{@{}l}{\emph{Set 2: SPX, Jan.--Dec.\ 2026, and bitcoin,
   July--Dec.\ 2025}}\\
 \rows{claims-2}
 \addlinespace
-\multicolumn{10}{@{}l}{\emph{Round 3: bitcoin and ether, 2022--2024}}\\
+\multicolumn{10}{@{}l}{\emph{Set 3: bitcoin and ether, 2022--2024}}\\
 \rows{claims-3}
 \bottomrule
 \end{tabular}
-\caption{The claims of the first three rounds. Averages at equal strike are those of
-$V^2$ with the same level as along rays. In a comparison with calendar time, both
-errors are along rays.}
+\caption{The claims of sets 1 to 3. In a comparison with calendar time, both errors are
+along rays. In sets 1 and 2 bitcoin and ether have calendar time.}
 \label{tab:claims}
 \end{table}
 
@@ -139,22 +199,23 @@ errors are along rays.}
 \rows{claims-4}
 \bottomrule
 \end{tabular}
-\caption{The claims of the fourth round, on options on the Nasdaq-100 and the
-Russell~2000 from June 2023 to December 2026. All are about hidden expiries more than
-two weeks away but (c), which is about all maturities. The errors in (e) are those of
-the local volatility, in points.}
+\caption{The claims of set 4. All are about hidden expiries more than two weeks away but
+(c), which is about all maturities. The errors in (e) are those of the local volatility, in
+points. The claims of set 5 are the first four rows of \cref{tab:stocks}, on the left, and
+all four hold.}
 \label{tab:claims-indexes}
 \end{table}
 
-\section{The level and the coordinate on all data}\label{sec:all-data}
+\section{The volatility at the money}\label{sec:level}
 
-\Cref{tab:level-choice} shows how we chose the level, on the data of SPX used so far,
-after the first round had failed. The power of time is the best of the five levels that
-use the two neighbors only, or within $0.01$ percentage points of the best. Six smooth
-curves through all kept expiries are mostly a little better on the sparse chains and
-worse on the full one.
+\question{How did we choose the level, and why does a linear one fail?}{Sections~\ref{A-sec:skew}
+and~\ref{A-sec:design}}%
+\Cref{tab:level-choice} compares levels on the quotes of SPX that we had used when set 1
+failed. The power of time is the best of the five levels that use the two neighbors only, or
+within $0.01$ percentage points of the best. Six smooth curves through all kept expiries
+are mostly a little better on the sparse chains and worse on the full one.
 
-% protocol.md, "How the level was chosen".
+% typed: protocol.md, "How the level was chosen".
 \begin{table}[tbp]
 \centering\footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -165,8 +226,8 @@ worse on the full one.
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
 level between two expiries & 23--24 & 25 & 23--24 & 25 & 23--24 & 25 & 23--24 & 25\\
 \midrule
-$V(0)^2$ linear in $t$ (round 1) & 0.43 & 0.26 & 1.10 & 0.74 & 1.34 & 0.66 & 3.41 & 1.68\\
-$V(0)^2$ a power of $t$ (from round 2 on) & 0.42 & 0.25 & 1.03 & 0.58 & 0.98 & 0.54 & 1.74 & 1.09\\
+$V(0)^2$ linear in $t$ (usual rule) & 0.43 & 0.26 & 1.10 & 0.74 & 1.34 & 0.66 & 3.41 & 1.68\\
+$V(0)^2$ a power of $t$ (article) & 0.42 & 0.25 & 1.03 & 0.58 & 0.98 & 0.54 & 1.74 & 1.09\\
 $V(0)$ linear in $\sqrt t$ & 0.42 & 0.25 & 1.04 & 0.64 & 1.12 & 0.57 & 2.48 & 1.24\\
 volatility linear in $\log t$ & 0.42 & 0.25 & 1.04 & 0.57 & 1.00 & 0.55 & 1.83 & 1.17\\
 volatility linear in $\sqrt t$ & 0.42 & 0.25 & 1.08 & 0.64 & 1.00 & 0.63 & 1.76 & 1.53\\
@@ -182,14 +243,124 @@ in several coordinates.}
 \label{tab:level-choice}
 \end{table}
 
-\Cref{tab:levels-used} is Table~\ref{A-tab:levels} for the data that had been used
-before, and for the coins in calendar time. With the power of time and with the
-volatility at the money of the hidden expiry, averages along rays have the smaller error
-on every chain of these data. With the linear level they do too, except on the full and
-the monthly chain of SPX from July to December 2025, where they lose 4\% and 21\%. For
-the hidden expiries more than two weeks away, the clock of the coins matters little: it
-changes the errors of 2025 with the power of time by at most 7\%. \Cref{tab:same} gives
-the change from equal strike to rays at each of the three levels, with its interval.
+% typed: protocol.md, results of the first round.
+With the linear level, averages along rays lose to the usual rule on the sparse chains of
+2023 and 2024 (\cref{tab:same}). This level was too high at 79\% and 89\% of the hidden
+expiries, by $0.8\%$ and $2.9\%$ of the volatility on average. The usual rule hides a part
+of this error behind another one. It makes the skew too flat, which lowers the prices of
+the puts, and most of the quotes are puts. Along rays the error of the skew is smaller, and
+that of the level shows. So a rule gains little or loses if it corrects only one of the
+two.
+
+\section{The clock}\label{sec:clock}
+
+\question{How much does the measure of time matter, above all within two
+weeks?}{Sections~\ref{A-sec:design} and~\ref{A-sec:maturity}}%
+For the indexes, time counts trading days. On the full chain of SPX this matters far more
+than the choice between the rays and the usual rule (claims (b) and (d) of set 1 in
+\cref{tab:claims}).
+
+Bitcoin and ether trade around the clock. In our clock a day of a weekend counts $0.4$ of a
+weekday. \Cref{tab:weekends} compares it with calendar time within two weeks, where it
+matters most. In 2025, the data on which we chose the weight, the slower weekends lower the
+errors of all three rules on every chain. From 2022 to 2024 they hardly change the errors
+along rays on the full chains, because every hidden expiry there is a whole number of weeks
+away from both its neighbors. So these data could not test the clock. On the sparse chains
+of the same years, a comparison for which we had made no claim, the slower weekends lower
+the errors along rays by 23\% to 36\%. % typed: from the rows weekends
+Beyond two weeks this clock matters little if the level is a power of time
+(\cref{tab:levels,tab:levels-used}).
+
+% power_maturity.csv and maturity.csv of rules-report, for both clocks.
+\begin{table}[tbp]
+\centering\footnotesize
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+ & & \multicolumn{3}{c}{calendar time} & \multicolumn{3}{c}{slower weekends}\\
+\cmidrule(lr){3-5}\cmidrule(l){6-8}
+data & chain & usual & strike & rays & usual & strike & rays\\
+\midrule
+\rows{weekends}
+\bottomrule
+\end{tabular}
+\caption{Bitcoin and ether at hidden expiries between two days and two weeks away: errors of
+the usual rule, of equal strike and of rays on two clocks.}
+\label{tab:weekends}
+\end{table}
+
+\section{All rules on the full chains}\label{sec:rules}
+
+\question{Does the choice of the rule matter if few expiries are
+hidden?}{Sections~\ref{A-sec:guarantee} and~\ref{A-sec:cost}}%
+The tables of the article have the sparse and the monthly chains. \Cref{tab:rules} has the
+full ones, for the same rules. On the indexes all averages of
+volatilities, and those of strikes at equal probability, have about the same error. The
+three models of the price and averages of call prices have larger ones. On bitcoin and
+ether the order of the rules is about that of the sparse chains.
+
+\Cref{tab:intervals} compares averages of $V$ along rays with the three closest rules that exclude
+arbitrage by construction. On the sparse chains all intervals are below zero. On the monthly chains of
+SPX two of the rules are closer than ours, and their intervals are above zero.
+
+% rules-full.tex of make_numbers.py (power_far.csv of rules-report). The rule of
+% White (2012) comes with the next run.
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+ & & \multicolumn{2}{c}{SPX} & Nasdaq & Russell & bitcoin & ether\\
+\cmidrule(lr){3-4}
+average of & at equal & 2023--24 & 2026 & 2023--26 & 2023--26 & 2022--24 & 2022--24\\
+\midrule
+\multicolumn{8}{@{}l}{\emph{Rules that exclude arbitrage}}\\
+\rows{rules-full}
+\bottomrule
+\end{tabular}
+\caption{Errors of all rules on the full chains. All rules but the usual one, the row
+``linear in time'', have the power of time. The first two rows exclude arbitrage under the
+condition \eqref{A-eq:condition} or \eqref{A-eq:variance} on each smile, the others of the
+upper part without a condition. The rules of the lower part have no guarantee. The Bass model
+gave no price at some hidden expiries, which its errors leave out.}
+\label{tab:rules}
+\end{table}
+
+% intervals.tex of make_numbers.py. The two other indexes and the cycle wait for
+% the next run.
+\begin{table}[tbp]
+\centering\footnotesize
+\begin{tabular}{@{}llccc@{}}
+\toprule
+ & & \multicolumn{3}{c}{change (\%) of the error to averages of $V$ along rays, from}\\
+\cmidrule(l){3-5}
+options on & chain & $V^2$ along rays & normal volatility along rays & equal probability\\
+\midrule
+\rows{intervals}
+\bottomrule
+\end{tabular}
+\caption{Averages of $V$ along rays against the three closest rules that exclude arbitrage by
+construction. A negative change means a smaller error along rays. Numbers in gray are provisional.}
+\label{tab:intervals}
+\end{table}
+
+\section{The level and the coordinate}\label{sec:all-data}
+
+\question{How much of the gain over the usual rule comes from the level, and how much from the
+rays?}{Section~\ref{A-sec:maturity}}%
+\Cref{tab:levels} has the errors on all chains for three levels, and
+\cref{tab:levels-used} the quotes that we had used before. \Cref{tab:same} gives the change
+from equal strike to rays at each level.
+\begin{itemize}
+\item On the full chains of the indexes all these errors are small, and the choice of the
+  rule hardly matters.
+\item On the monthly chains the rays are closer to the quotes than equal strike and the usual
+  rule. The exception is SPX in 2023 and 2024, where both intervals contain zero.
+\item For bitcoin and ether the level brings most of the gain over the usual rule, and the
+  rays add a smaller part.
+\item With the hidden level only the error in the shape of the smile is left. This is the
+  cleanest comparison of the two coordinates, and there the rays have the smaller error on
+  every chain of every data set.
+\end{itemize}
 
 % levels-DATA of rules_tex.py.
 \begin{table}[tbp]
@@ -199,22 +370,42 @@ the change from equal strike to rays at each of the three levels, with its inter
 \toprule
 \levelshead
 \midrule
-\rows{levels-spx-test}
+\rows{levels-spx-2023-24}
+\rows{levels-spx-2026}
+\rows{levels-ndx}
+\rows{levels-rut}
+\rows{levels-btc-2022-24}
+\rows{levels-eth-2022-24}
+\bottomrule
+\end{tabular}
+\caption{Errors of averages of $V^2$ at equal strike and of $V$ along rays for three levels.
+The first column of errors is the usual rule. The last two columns are for rays with the
+power of time: the change of their error from that of equal strike with the same level, and
+from that of the usual rule. SPX in 2023 and 2024 served to choose the level.}
+\label{tab:levels}
+\end{table}
+
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{1.9pt}
+\begin{tabular}{@{}llcccccccc@{}}
+\toprule
+\levelshead
+\midrule
 \rows{levels-spx-dev}
+\rows{levels-spx-test}
 \rows{levels-btc-test}
 \rows{levels-eth-test}
 \midrule
-\multicolumn{10}{@{}l}{\emph{The coins in calendar time}}\\
+\multicolumn{10}{@{}l}{\emph{Bitcoin and ether in calendar time}}\\
 \rows{levels-btc-2022-24-calendar}
 \rows{levels-eth-2022-24-calendar}
 \rows{levels-btc-test-calendar}
 \rows{levels-eth-test-calendar}
 \bottomrule
 \end{tabular}
-\caption{Errors as in Table~\ref{A-tab:levels}, on the data used before and for the coins
-in calendar time. In the rows above the line, a day of a weekend counts $0.4$ of a
-weekday for the coins. SPX from January to June 2025 served to choose the rule, its
-clock and its level, and the coins of 2025 to choose the weight of weekends.}
+\caption{The errors of \cref{tab:levels} on the quotes used before, and for bitcoin and ether
+in calendar time.}
 \label{tab:levels-used}
 \end{table}
 
@@ -224,52 +415,59 @@ clock and its level, and the coins of 2025 to choose the weight of weekends.}
 \setlength{\tabcolsep}{5pt}
 \begin{tabular}{@{}llccc@{}}
 \toprule
- & & \multicolumn{3}{c}{change from equal strike to rays (\%), by the volatility at
-  the money}\\
+ & & \multicolumn{3}{c}{change from equal strike to rays (\%), by the level}\\
 \cmidrule(l){3-5}
 data & chain & linear & power of time & hidden\\
 \midrule
-\rows{same-spx-2026}
 \rows{same-spx-2023-24}
-\rows{same-spx-test}
-\rows{same-spx-dev}
+\rows{same-spx-2026}
 \rows{same-ndx}
 \rows{same-rut}
 \rows{same-btc-2022-24}
-\rows{same-btc-test}
 \rows{same-eth-2022-24}
+\addlinespace
+\rows{same-spx-dev}
+\rows{same-spx-test}
+\rows{same-btc-test}
 \rows{same-eth-test}
 \bottomrule
 \end{tabular}
-\caption{The change of the error from averages of $V^2$ at equal strike to averages of
-$V$ along rays, both with the same volatility at the money.}
+\caption{The change of the error from averages of $V^2$ at equal strike to averages of $V$
+along rays, both with the same level.}
 \label{tab:same}
 \end{table}
 
 \section{Other ways to compare}\label{sec:robust}
 
-\Cref{tab:robust,tab:robust-coins} repeat the two main comparisons on the sparse chains
-with other choices, and for each year alone. One weight for each hidden expiry takes the
-place of one weight for each quote, the weeks are resampled in longer blocks, the smiles
-come from the second fit, or there is no fit at all, only straight lines through the
-middle of the quoted spreads. No choice and no year turns a gain into a loss, but in
-some years the gain is so small that its interval contains zero: over the usual rule on
-the Russell~2000 in 2024, and over equal strike for the coins in 2023 at the factor
-$2.2$.
+\question{Do the results depend on the fit, on the weights, on the year, on the strikes or on
+the unit of the error?}{Sections~\ref{A-sec:design}
+and~\ref{A-sec:maturity}}%
+\Cref{tab:robust,tab:robust-coins} repeat the two main comparisons on the sparse chains with
+other choices, and for each year alone. One weight for each hidden expiry takes the place of
+one weight for each quote, the weeks are resampled in longer blocks, the smiles come from
+the second fit, or there is no fit at all, only straight lines through the middle of the
+quoted spreads. On these chains no choice and no year turns a gain into a loss. But in some years the gain
+is so small that its interval contains zero: over the usual rule on the Russell~2000 in
+2024, and over equal strike for bitcoin and ether in 2023 at the factor $2.2$.
+% typed: robust.csv of rules-report, cases 2023 and 2024.
+On the other chains of the indexes there are losses against the usual rule in single years. On the monthly
+chain the change is $+60\%$ [$+6$, $+149$] on the Russell~2000 in 2023, $+11\%$ [$-11$, $+33$] on the
+Nasdaq-100 in 2023 and $+6\%$ [$-12$, $+25$] on SPX in 2023. On the full chain of the Russell~2000 it is $+2\%$ [$-2$, $+7$] in 2023
+and $+11\%$ [$+4$, $+16$] in 2024.
 
-The method of the first fit has changed since we fixed the tests: its default prior on
-the shape of a smile is now ten times weaker. We keep the earlier one. On a sample of 73
-days of SPX and the coins, the new one changes no mean error along rays or at equal
-strike by more than $0.014$ half-spreads.
+% typed: protocol.md, "Reproducibility".
+The default prior of the first fit on the shape of a smile is now ten times weaker than in
+our tests, for which we keep the earlier one. On a sample of 74 days of SPX, bitcoin and
+ether and on all closes of the single stocks, the weaker prior changes no mean error along rays or at
+equal strike by more than $0.014$.
 
 \Cref{tab:regions} splits the quotes by $|k|/V(0)$, the distance of their strike from the
-money in standard deviations, with the $V(0)$ of the hidden expiry.
-On all these data but the Russell~2000, the gain over the usual rule is greatest within
-one standard deviation, where it comes mostly from the level. The gain over averages at
-equal strike with the same level grows with
-the distance from the money, where the coordinate matters. \Cref{tab:monthly} does the
-same on the monthly chain of SPX. In 2026 the usual rule is the better one there beyond
-$2.5$ standard deviations.
+money in standard deviations, with the $V(0)$ of the hidden expiry. On all these data but
+the Russell~2000, the gain over the usual rule is greatest within one standard deviation,
+where it comes mostly, or to about half, from the level. The gain over equal strike grows with the distance
+from the money, where the coordinate matters. \Cref{tab:monthly} does the same on the
+monthly chain of SPX. In 2026 the usual rule is the closer one there beyond $2.5$ standard
+deviations. \Cref{tab:points} has the errors in points of implied volatility.
 
 % robust-DATA of rules_tex.py.
 \begin{table}[tbp]
@@ -282,11 +480,11 @@ $2.5$ standard deviations.
 \cmidrule(lr){2-3}\cmidrule(l){4-5}
  & usual rule & equal strike & usual rule & equal strike\\
 \midrule
-\multicolumn{5}{@{}l}{\emph{SPX, 2026}}\\
-\rows{robust-spx-2026}
-\addlinespace
 \multicolumn{5}{@{}l}{\emph{SPX, June 2023--Dec.\ 2024}}\\
 \rows{robust-spx-2023-24}
+\addlinespace
+\multicolumn{5}{@{}l}{\emph{SPX, 2026}}\\
+\rows{robust-spx-2026}
 \addlinespace
 \multicolumn{5}{@{}l}{\emph{Nasdaq-100, 2023--2026}}\\
 \rows{robust-ndx}
@@ -296,11 +494,10 @@ $2.5$ standard deviations.
 \bottomrule
 \end{tabular}
 \caption{The indexes: the change of the error along rays with other choices, from the
-usual rule and from averages of $V^2$ at equal strike with the same level.}
+usual rule and from equal strike.}
 \label{tab:robust}
 \end{table}
 
-% robust-DATA of rules_tex.py.
 \begin{table}[tbp]
 \centering\footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -318,7 +515,8 @@ usual rule and from averages of $V^2$ at equal strike with the same level.}
 \rows{robust-eth-2022-24}
 \bottomrule
 \end{tabular}
-\caption{The coins: the changes of \cref{tab:robust}. The other clock is calendar time.}
+\caption{Bitcoin and ether: the changes of \cref{tab:robust}. The other clock is calendar
+time.}
 \label{tab:robust-coins}
 \end{table}
 
@@ -333,11 +531,11 @@ usual rule and from averages of $V^2$ at equal strike with the same level.}
 \cmidrule(lr){2-3}\cmidrule(l){4-5}
  & usual rule & equal strike & usual rule & equal strike\\
 \midrule
-\multicolumn{5}{@{}l}{\emph{SPX, 2026}}\\
-\rows{regions-spx-2026}
-\addlinespace
 \multicolumn{5}{@{}l}{\emph{SPX, June 2023--Dec.\ 2024}}\\
 \rows{regions-spx-2023-24}
+\addlinespace
+\multicolumn{5}{@{}l}{\emph{SPX, 2026}}\\
+\rows{regions-spx-2026}
 \addlinespace
 \multicolumn{5}{@{}l}{\emph{Nasdaq-100, 2023--2026}}\\
 \rows{regions-ndx}
@@ -365,30 +563,25 @@ from the money.}
 \toprule
  & \multicolumn{3}{c}{error} & \multicolumn{2}{c}{change along rays (\%), from}\\
 \cmidrule(lr){2-4}\cmidrule(l){5-6}
- & usual & $V^2$ at & $V$ along & usual & equal strike,\\
- & rule & equal strike & rays & rule & same level\\
+ & usual & $V^2$ at & $V$ along & usual & equal\\
+ & rule & equal strike & rays & rule & strike\\
 \midrule
-\multicolumn{6}{@{}l}{\emph{SPX, 2026}}\\
-\rows{monthly-spx-2026}
-\addlinespace
 \multicolumn{6}{@{}l}{\emph{SPX, June 2023--Dec.\ 2024}}\\
 \rows{monthly-spx-2023-24}
 \addlinespace
-\multicolumn{6}{@{}l}{\emph{SPX, July--Dec.\ 2025}}\\
-\rows{monthly-spx-test}
+\multicolumn{6}{@{}l}{\emph{SPX, 2026}}\\
+\rows{monthly-spx-2026}
 \addlinespace
 \multicolumn{6}{@{}l}{\emph{SPX, Jan.--June 2025}}\\
 \rows{monthly-spx-dev}
+\addlinespace
+\multicolumn{6}{@{}l}{\emph{SPX, July--Dec.\ 2025}}\\
+\rows{monthly-spx-test}
 \bottomrule
 \end{tabular}
-\caption{The monthly chain by the distance of the strike from the money.}
+\caption{The monthly chain of SPX by the distance of the strike from the money.}
 \label{tab:monthly}
 \end{table}
-
-\section{Errors in points of volatility}\label{sec:points}
-
-\Cref{tab:points} measures the distance to the spread in points of implied volatility,
-and gives the share of the hidden quotes whose spread contains the price of the rule.
 
 % points-DATA of rules_tex.py.
 \begin{table}[tbp]
@@ -400,27 +593,175 @@ and gives the share of the hidden quotes whose spread contains the price of the 
 \cmidrule(lr){3-5}\cmidrule(l){6-8}
 data & chain & usual & strike & rays & usual & strike & rays\\
 \midrule
-\rows{points-spx-2026}
 \rows{points-spx-2023-24}
+\rows{points-spx-2026}
 \rows{points-ndx}
 \rows{points-rut}
 \rows{points-btc-2022-24}
 \rows{points-eth-2022-24}
 \bottomrule
 \end{tabular}
-\caption{Mean distance to the bid--ask spread in points of volatility, and the share
-of the hidden quotes with the price inside the spread, for the usual rule, averages of
-$V^2$ at equal strike and averages of $V$ along rays.}
+\caption{Mean distance to the bid--ask spread in points of implied volatility, and the share
+of the hidden quotes whose spread contains the price of the rule, for the usual rule, equal
+strike and rays.}
 \label{tab:points}
 \end{table}
 
-\section{The skew and the maturities}\label{sec:skew-data}
+\section{Single stocks}\label{sec:stocks}
 
-\Cref{tab:lines} has the test with two straight lines of Section~\ref{A-sec:maturity}
-for all data. Beyond two weeks the points of the three indexes are close to a line in
-$V(0)$ and far from one in $V(0)^2$. Within two weeks the second line is the closer one
-on most days, except for SPX in 2026. For the coins both lines miss by about the same,
-and for ether in 2025 the second one is closer on most days.
+\question{Do the results hold between the expiries that single stocks really
+have?}{Section~\ref{A-sec:stocks}}%
+The chains of single stocks are sparse by themselves at short maturities. Their expiries are
+a week apart, so the second one is usually at least twice as far away as the first. Every
+quarter the company announces its results, and the smiles of all later expiries contain the
+variance of this event \citep{dubinsky2019option}. No clock knows its size. So here every
+rule has the hidden level, which nobody knows in practice, and the errors compare the
+coordinates only. \Cref{tab:stock-levels} has the errors with the levels that can be computed.
+
+% typed in the next two paragraphs: protocol.md, fifth round.
+\paragraph{Names.} We took the members of the S\&P~500 or the Nasdaq-100 on June 1, 2023,
+that had no ex-dividend day from then to the end of 2025 and an option expiry in every week
+of that time. Of these we kept the 20 with the largest traded value in May 2023: TSLA, AMD,
+AMZN, NFLX, ADBE, PANW, BRK.B, ABNB, BA, NOW, FSLR, ON, PDD, ANET, MELI, ULTA, CMG, ENPH,
+CRWD and LULU. They announced quarterly results 202 times, before the open or after the
+close. An earlier trial had used 21 of these announcements, among them all ten of AMZN, and
+we left them out. This leaves 181 announcements of 19 companies.
+
+\paragraph{Quotes and expiries.} The options are American. A call on a stock without a
+dividend is worth as much as a European one \citep{merton1973theory}, but a put can be worth
+more. So the claims are about calls, at all strikes. Their forward comes from put--call
+parity after the value of early exercise, from a binomial tree, is taken off the puts. The
+quotes are the last ones of a day, on the four days before each announcement and on three
+ordinary days, from the fifteenth day after it. We keep the expiries of 2 to 70 days with at
+least six quotes and a forward, and none on or after the day of the next announcement. Of
+the expiries after the announcement we hide the second one, or all those between the first
+and the last. In a third design one fitted expiry comes before the announcement, and the
+other one and all hidden ones after it. It takes the last ten days before an announcement,
+because an expiry seldom falls between the last four days and the announcement.
+
+% typed: protocol.md, fifth round, "Without TSLA".
+\paragraph{Results.} In \cref{tab:stocks} the rays are closer to the quotes than equal strike
+in every row. Before announcements most of the gain is Tesla's. Without it the error is only 5\% and
+7\% lower, less than the 10\% of our claims, and on ordinary days 17\% and 36\%. We computed
+this after we had seen the errors by company. A call at a low strike is in the money and has
+a wide spread, so with calls alone an error there hardly counts. The right half of the table
+therefore takes the options out of the money, as for the indexes. The errors there are about
+twice as large, and the changes are similar.
+
+% stocks.tex of rules_tex.py.
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llccccccc@{}}
+\toprule
+ & & & \multicolumn{3}{c}{calls} & \multicolumn{3}{c}{options out of the money}\\
+\cmidrule(lr){4-6}\cmidrule(l){7-9}
+days & expiries & closes & strike & rays & change (\%) & strike & rays
+ & change (\%)\\
+\midrule
+\rows{stocks}
+\bottomrule
+\end{tabular}
+\caption{Single stocks, June 2023 to December 2025, with the number of closes, that is, of
+days of one company: errors of equal strike and of rays at the hidden expiries, both with
+the hidden level. The intervals resample the weeks of the announcements. Left: calls at all
+strikes, the quotes of our claims. Right: puts below and calls above the price of the stock,
+the puts without their value of early exercise. We made no claim on the last row.}
+\label{tab:stocks}
+\end{table}
+
+% typed: protocol.md, fifth round, regions of strikes and all rules.
+\paragraph{The event between the two fitted expiries.} In the last row of \cref{tab:stocks}
+the two coordinates are equally close within one standard deviation from the money, and the
+rays are closer from there to $2.5$. Beyond, with the options out of the money, their error
+is 39\% larger than at equal strike. There is a reason for equal strike in the far wings: the
+event moves the price by the same factor whatever the expiry. But a rule that takes the
+variance of the event out of the later smile, averages the rest at equal strike and adds the
+variance back has $1.5$ to $2$ times the error of equal strike.
+
+% stocks-levels.tex of make_numbers.py (levels.csv of the report on stocks).
+\begin{table}[tbp]
+\centering\scriptsize
+\setlength{\tabcolsep}{1.9pt}
+\begin{tabular}{@{}llcccccccc@{}}
+\toprule
+ & & \multicolumn{6}{c}{error, by the volatility at the money} & \multicolumn{2}{c}{change along rays (\%), from the usual rule}\\
+\cmidrule(lr){3-8}\cmidrule(l){9-10}
+ & & \multicolumn{2}{c}{linear} & \multicolumn{2}{c}{power of time} & \multicolumn{2}{c}{hidden} & linear & power\\
+days & expiries & strike & rays & strike & rays & strike & rays & level & of time\\
+\midrule
+\rows{stocks-levels}
+\bottomrule
+\end{tabular}
+\caption{Single stocks, calls, with the first fit: errors of equal strike and of rays with three levels. The
+first column of errors is the usual rule. The last column compares it with the rule of the article. These
+errors were computed after those of the claims.}
+\label{tab:stock-levels}
+\end{table}
+
+\paragraph{The level.} With the linear level and with the power of time the two coordinates are closer to each
+other than with the hidden one, and the level decides (\cref{tab:stock-levels}). Before announcements the
+power of time fails between the first and the last expiry, with either coordinate. At these expiries the
+variance of the event is a constant part of the total variance. A variance that is linear in time can follow
+this, and a power of time cannot. On ordinary days it is better than the linear
+level if only these two are kept.
+
+% typed: rules.csv of the report on stocks, calls, first fit, and options out of the money.
+\paragraph{Other rules.} \Cref{tab:stock-rules} has the errors of all rules on calls. Before
+announcements, averages of $V^2$ along rays, of strikes at equal probability and of normal
+volatility have errors 5\% to 12\% below those of $V$ along rays. With the options out of the
+money only the first of the three is still better. On ordinary days the errors of the other
+two are about 50\% above those along rays if only the first and the last expiry are kept.
+% typed: reach.csv and densities.csv of the report on stocks.
+With the first fit $V^2-kVV'$ is at most $2.5$ on the stocks. With the second it exceeds the
+bound of 24 in 11 of 8,603 pairs, far beyond the quotes, where it reaches $986$.
+Theorem~\ref{A-thm:black} says nothing about these pairs. Their averages along rays have no
+negative density.
+
+% stocks-rules.tex of rules_tex.py.
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{1.3pt}
+\begin{tabular}{@{}lllcccccccccc@{}}
+\toprule
+ & & & \multicolumn{5}{c}{first fit} & \multicolumn{5}{c}{second fit}\\
+\cmidrule(lr){4-8}\cmidrule(l){9-13}
+ & & & \multicolumn{2}{c}{before results} & \multicolumn{2}{c}{ordinary} & event
+ & \multicolumn{2}{c}{before results} & \multicolumn{2}{c}{ordinary} & event\\
+average of & at equal & proof & second & all & second & all & between & second & all
+ & second & all & between\\
+\midrule
+\rows{stocks-rules}
+\bottomrule
+\end{tabular}
+\caption{Single stocks: errors of all rules on calls with the hidden level, when the second
+expiry after the announcement is hidden, or all between the first and the last. The column
+``proof'' says whether the rule excludes arbitrage for smiles with straight wings, under a
+condition on each smile ($V$ and $V^2$ at equal $k/V$) or without one. The second rule takes the variance of the event out of
+the later smile, averages the rest at equal strike, and adds the variance back. Without an
+event between the two fitted expiries it is the first rule. Over all ten columns, normal
+volatility gave no price at 44 closes, the Bass model at 43 and three other rules at one or
+two. Their errors leave these out.}
+\label{tab:stock-rules}
+\end{table}
+
+\section{Maturities}\label{sec:maturities}
+
+\question{At which maturities do the rays help, and does the skew at the money explain
+it?}{Section~\ref{A-sec:maturity}}%
+By Proposition~\ref{A-prop:chord}, averages of $V$ along rays find the skew exactly if
+$V(0)V'(0)$ is an affine function of $V(0)$ over the expiries, and averages of $V^2$ at equal
+strike if it is one of $V(0)^2$. \Cref{tab:lines} tests both for all data. Beyond two weeks
+the points of the three indexes are close to a line in $V(0)$ and far from one in $V(0)^2$.
+For them the second line is the closer one within two weeks on most days, except for SPX in
+2026. For bitcoin and ether, beyond two weeks, both lines miss by about the same, and for ether in 2025 the second one is
+closer on most days. So the skew at the money agrees with the gain on the indexes and does not
+explain the one on bitcoin and ether.
+
+% typed: exponents.csv, power_maturity.csv of rules-report.
+The prediction from the exponent fails twice. For SPX from July to December 2025 it is $1.32$ [$1.25$, $1.39$]
+within two weeks, but the error along rays is above that at equal strike on both sparse chains
+($0.917$ against $0.894$ at the factor $2.2$ and $1.660$ against $1.528$ at the factor $5$). For the Russell~2000 it is $1.59$ between 14 and 60 days, and there the rays have the smaller error.
 
 % lines-DATA of rules_tex.py.
 \begin{table}[tbp]
@@ -434,10 +775,10 @@ and for ether in 2025 the second one is closer on most days.
  {distance (\%) from a line in} & first\\
 data & $V(0)$ & $V(0)^2$ & closer (\%) & $V(0)$ & $V(0)^2$ & closer (\%)\\
 \midrule
-\rows{lines-spx-2026}
 \rows{lines-spx-2023-24}
-\rows{lines-spx-test}
+\rows{lines-spx-2026}
 \rows{lines-spx-dev}
+\rows{lines-spx-test}
 \rows{lines-ndx}
 \rows{lines-rut}
 \rows{lines-btc-2022-24}
@@ -446,19 +787,18 @@ data & $V(0)$ & $V(0)^2$ & closer (\%) & $V(0)$ & $V(0)^2$ & closer (\%)\\
 \rows{lines-eth-test}
 \bottomrule
 \end{tabular}
-\caption{How far $V(0)V'(0)$ is from a straight line in $V(0)$, where averages of $V$
-along rays find the skew exactly, and from one in $V(0)^2$, where those of $V^2$ at equal
-strike do:
-medians over the days with at least four expiries, and the share of the days on which
-the first line is closer.}
+\caption{How far $V(0)V'(0)$ is from a straight line in $V(0)$ and from one in $V(0)^2$. The
+distance is the root mean square of the residuals, divided by that of $V(0)V'(0)$. The table
+has medians over the days with at least four expiries, and the share of the days on which the
+first line is closer.}
 \label{tab:lines}
 \end{table}
 
-\Cref{tab:maturity-other} is Table~\ref{A-tab:maturity} for the other data of SPX, and
-\cref{tab:maturity-indexes} for the two other indexes. The coins have about two expiries
-in each class of maturity, too few for an exponent, and their skew changes its sign, so
-that its relative error says little. For them \cref{tab:prices} has the errors of the
-prices only.
+\Cref{tab:maturity-other,tab:maturity-indexes} split the errors by maturity. The exponent
+$\gamma$ is that of \eqref{A-eq:skew}: averages along rays should find the skew better than
+equal strike where it is below $3/2$. Bitcoin and ether have about two expiries in each class
+of maturity, too few for an exponent, and their skew changes its sign, so that its relative
+error says little. For them \cref{tab:prices} has the errors of the prices only.
 
 % maturity-DATA of rules_tex.py.
 \begin{table}[tbp]
@@ -480,8 +820,9 @@ prices only.
 \rows{maturity-spx-test}
 \bottomrule
 \end{tabular}
-\caption{SPX in the three earlier periods, by maturity of the hidden expiry, as in
-Table~\ref{A-tab:maturity}.}
+\caption{SPX before 2026, by maturity of the hidden expiry: the exponent $\gamma$ of the skew,
+the mean size of the relative error of the skew with the hidden level, and the errors of the
+prices. The article has the same table for 2026.}
 \label{tab:maturity-other}
 \end{table}
 
@@ -501,7 +842,7 @@ Table~\ref{A-tab:maturity}.}
 \bottomrule
 \end{tabular}
 \caption{The two other indexes by maturity of the hidden expiry, as in
-Table~\ref{A-tab:maturity}.}
+\cref{tab:maturity-other}.}
 \label{tab:maturity-indexes}
 \end{table}
 
@@ -519,95 +860,29 @@ chain & rule & 2--14 days & 14--60 days & 60--180 days & over 180 days\\
 \rows{prices-eth-2022-24}
 \bottomrule
 \end{tabular}
-\caption{The errors for the two coins by maturity of the hidden expiry.}
+\caption{The errors for bitcoin and ether by maturity of the hidden expiry.}
 \label{tab:prices}
-\end{table}
-
-\section{Single stocks}\label{sec:stock-rules}
-
-\paragraph{Names.} We took the members of the S\&P~500 or the Nasdaq-100 on June 1,
-2023, that had no ex-dividend day from then to the end of 2025 and an option expiry in
-every week of that time. Of these we kept the 20 with the largest traded value in May
-2023: TSLA, AMD, AMZN, NFLX, ADBE, PANW, BRK.B, ABNB, BA, NOW, FSLR, ON, PDD, ANET, MELI,
-ULTA, CMG, ENPH, CRWD and LULU. They announced quarterly results 202 times, before the
-open or after the close. An earlier trial had used 21 of these announcements, among them
-all ten of AMZN, and we left them out.
-
-\paragraph{Expiries.} We keep those of 2 to 70 days with at least six quotes and a
-forward, and none on or after the day of the next announcement. Two of the comparisons
-take the last four closes before an announcement. The one with the event between the two
-fitted expiries takes ten, because an expiry seldom falls between the last four closes
-and the announcement.
-
-\Cref{tab:stock-rules} has the errors of all rules. In the first two columns the
-announcement comes before all expiries used, in the next two it is long past, and in the
-fifth it lies between the two fitted expiries.
-
-% stocks-rules.tex of rules_tex.py.
-\begin{table}[tbp]
-\centering\footnotesize
-\setlength{\tabcolsep}{1.6pt}
-\begin{tabular}{@{}lllcccccccccc@{}}
-\toprule
- & & & \multicolumn{5}{c}{first fit} & \multicolumn{5}{c}{second fit}\\
-\cmidrule(lr){4-8}\cmidrule(l){9-13}
- & & & \multicolumn{2}{c}{before results} & \multicolumn{2}{c}{ordinary} & event
- & \multicolumn{2}{c}{before results} & \multicolumn{2}{c}{ordinary} & event\\
-average of & at equal & safe & second & all & second & all & between & second & all
- & second & all & between\\
-\midrule
-\rows{stocks-rules}
-\bottomrule
-\end{tabular}
-\caption{Single stocks: errors of all rules on calls, with the volatility at the money of
-the hidden expiry, when the second expiry after the announcement is hidden, or all
-between the first and the last. The second rule takes the variance of the event out of
-the later smile, averages the rest at equal strike, and adds the variance back. Without
-an event between the two fitted expiries it is the first rule. Over all ten columns,
-normal volatility gave no price at 44 closes, the Bass model at 43 and three other rules
-at one or two. Their errors leave these out.}
-\label{tab:stock-rules}
-\end{table}
-
-\section{The coins within two weeks}\label{sec:weekends}
-
-\Cref{tab:weekends} compares calendar time with the clock on which a day of a weekend
-counts $0.4$ of a weekday. In 2025, where we chose this weight, the slower weekends
-lower the errors of all three rules on every chain. From 2022 to 2024 they change the
-errors along rays on the full chains by 2\% only, down for bitcoin and up for ether,
-because every hidden expiry there is a whole number of weeks away from both its
-neighbors. On the sparse chains of the same years they lower them by 23\% to 36\%. For
-SPX there is no such table, because its weekends count zero.
-
-% power_maturity.csv and maturity.csv of rules-report, for both clocks.
-\begin{table}[tbp]
-\centering\footnotesize
-\begin{tabular}{@{}llcccccc@{}}
-\toprule
- & & \multicolumn{3}{c}{calendar time} & \multicolumn{3}{c}{slower weekends}\\
-\cmidrule(lr){3-5}\cmidrule(l){6-8}
-data & chain & usual & strike & rays & usual & strike & rays\\
-\midrule
-\rows{weekends}
-\bottomrule
-\end{tabular}
-\caption{The coins at hidden expiries between two days and two weeks away: errors of the
-usual rule, of averages of $V^2$ at equal strike and of averages of $V$ along rays, on
-two clocks.}
-\label{tab:weekends}
 \end{table}
 
 \section{Products}\label{sec:products}
 
-\Cref{tab:money-full} has all strikes of Table~\ref{A-tab:money}, for both periods.
-\Cref{tab:local} compares the local volatility of the sparse chains with that of the
-full chain, as in Section~\ref{A-sec:worth}: at the hidden expiries, on average over the
-strikes at $0$, $\pm1$ and $\pm2$ standard deviations. The local variance is
-$\partial_t(V^2)/g$, with $g$ from the smile at the hidden expiry. The derivative in time
-is a difference at equal strike between two dates: the closest expiry of the full chain
-that is at least 15\% later on the clock, and the closest one at least 13\% earlier. For
-the full chain the three smiles are those fitted there, so no rule enters. For a rule
-they are what it gives at the same three dates between the two kept neighbors.
+\question{What is the choice of the rule worth for the products of a
+desk?}{Sections~\ref{A-sec:maturity} and~\ref{A-sec:discussion}}%
+At every hidden expiry of the SPX chains we price four products with each rule: a digital
+call, or rather the call spread between two neighboring strikes per unit of their distance; a
+variance swap; a call that starts at the money at the hidden expiry and ends at the next one
+that is kept, under the local volatility of the surface; and this local volatility itself.
+\Cref{tab:money} shows how far three rules are from averages along rays.
+
+% typed: money-spx-2026, money-spx-2023-24; the full chain divided by the sparse one.
+A product that pays at one date hardly depends on the rule, even on the sparse chain. For a
+digital call the usual rule and averages along rays differ on average by at most $0.3$
+percentage points, and for a variance swap by less than half its spread. A product that
+depends on two dates does depend on the rule. The volatility of the call that starts at the
+hidden expiry changes by about half the spread of an option at the money, mostly because of
+the level. The local volatility changes by more than that, and away from the money the
+coordinate alone changes it as much. On the full chain the changes of these two products are
+several times smaller.
 
 % money-DATA of rules_tex.py.
 \begin{table}[tbp]
@@ -619,18 +894,32 @@ they are what it gives at the same three dates between the two kept neighbors.
  & half & usual & half & usual & $V^2$ at & call\\
  & spread & rule & spread & rule & equal strike & prices\\
 \midrule
-\multicolumn{7}{@{}l}{\emph{SPX, 2026}}\\
-\rows{money-spx-2026}
-\midrule
 \multicolumn{7}{@{}l}{\emph{SPX, June 2023--Dec.\ 2024}}\\
 \rows{money-spx-2023-24}
+\midrule
+\multicolumn{7}{@{}l}{\emph{SPX, 2026}}\\
+\rows{money-spx-2026}
 \bottomrule
 \end{tabular}
 \caption{Mean size of the difference between averages of $V$ along rays and three other
-rules, next to half the bid--ask spread, in percentage points, as in
-Table~\ref{A-tab:money}.}
-\label{tab:money-full}
+rules, next to half the bid--ask spread, in percentage points (of probability for the digital
+call, of volatility for the rest); s.d.\ stands for standard deviations from the money. The
+digital's spread is that of two calls at neighboring strikes, divided by the distance of
+these strikes, so it is wide. The variance swap's comes from the bids and the asks of its
+options. The last two products have no quotes. Their half spread is that of the option closest
+to the money at the hidden expiry.}
+\label{tab:money}
 \end{table}
+
+\paragraph{Which local volatility is right?} The market does not quote it, but the smiles
+fitted to all expiries give one. \Cref{tab:local} compares the sparse chains with it, at the
+hidden expiries, on average over the strikes at $0$, $\pm1$ and $\pm2$ standard deviations.
+Averages along rays are closer to it than the usual rule on every sparse chain. The local
+variance is $\partial_t(V^2)/g$, with $g$ from the smile at the hidden expiry. The derivative
+in time is a difference at equal strike between two dates: the closest expiry of the full
+chain that is at least 15\% later on the clock, and the closest one at least 13\% earlier. For
+the full chain the three smiles are those fitted there, so no rule enters. For a rule they
+are what it gives at the same three dates between the two kept neighbors.
 
 % local-DATA of rules_tex.py.
 \begin{table}[tbp]
@@ -641,8 +930,8 @@ Table~\ref{A-tab:money}.}
 \cmidrule(lr){3-5}
 data & chain & usual & strike & rays & from the usual rule & rays are closer\\
 \midrule
-\rows{local-spx-2026}
 \rows{local-spx-2023-24}
+\rows{local-spx-2026}
 \rows{local-ndx}
 \rows{local-rut}
 \rows{local-btc-2022-24}
@@ -658,15 +947,17 @@ full chain, in points of volatility.}
 
 \section{A finite test for spline smiles}\label{sec:spline}
 
-The conditions of Theorem~\ref{A-thm:black} and Theorem~\ref{A-thm:variance} are inequalities at every strike.
-For a smile whose total variance is a cubic spline with straight wings, they can be
-decided exactly. Let $V(k)^2=a^2f(k/a)$, where $a>0$ is a scale and $f$ is a cubic
+\question{How can the condition on a listed smile be checked at every
+strike?}{Section~\ref{A-sec:condition}}%
+The conditions of Theorem~\ref{A-thm:black} and Theorem~\ref{A-thm:variance} are inequalities
+at every strike. For a smile whose total variance is a cubic spline with straight wings, they
+can be decided exactly. Let $V(k)^2=a^2f(k/a)$, where $a>0$ is a scale and $f$ is a cubic
 spline, linear beyond its first and last knots, with the money in between. With $z=k/a$,
 \[
   k(V^2)'=a^2z\,f'(z),\qquad
   V^2-kVV'=a^2\bigl(f(z)-\tfrac12z\,f'(z)\bigr).
 \]
-Between two knots, \eqref{A-eq:variance} and \eqref{A-eq:near} are thus cubic
+Between two knots, \eqref{A-eq:variance} and \eqref{A-eq:condition} are thus cubic
 inequalities in $z$, which can be decided in rational arithmetic. On the wings
 $V^2=\alpha+\beta|k|$ with $\beta\ge0$, since $V^2>0$, and \eqref{A-eq:variance} holds.
 For averages of the variance the test of a smile is therefore one cubic inequality for
@@ -674,10 +965,14 @@ each interval between knots.
 
 For averages of the volatility nothing has to be tested on the rays that meet both
 smiles on their wings. Before the second wing starts, both smiles must satisfy
-\eqref{A-eq:near}. If a smile satisfies it at its last knot, it does so on the whole wing
-if $\beta=0$, and otherwise up to $|k|=(48-2\alpha)/\beta$. There the wing meets the ray
+\eqref{A-eq:condition}. If a smile satisfies it at its last knot, it does so on the whole
+wing if $\beta=0$, and otherwise up to $|k|=(48-2\alpha)/\beta$. There the wing meets the ray
 with $y^2=(48-2\alpha)^2/(\beta^2(48-\alpha))$. So in addition to the cubic inequalities,
 this number has to be at least the value of $y^2=k^2/V^2$ at the last knot of the other
 smile. Both numbers are rational if the data are.
+
+\bibliographystyle{plainnat}
+\setlength{\bibsep}{4pt plus 1pt}
+\bibliography{references}
 
 \end{document}

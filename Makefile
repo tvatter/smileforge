@@ -40,10 +40,14 @@ build: ## Build the sdist and wheel into dist/
 note: ## Typeset the method note (latexmk, pdfLaTeX) into docs/note/
 	latexmk -pdf -cd -interaction=nonstopmode docs/note/certified-surfaces.tex
 
-# The supplement reads the labels of the paper, so it comes second.
+# The article and the supplement read each other's labels. So the first two
+# rounds may leave references undefined, and the last one, which always runs
+# LaTeX (-g), stops on them.
+PAPER := docs/paper/averaging-smiles.tex docs/paper/supplement.tex
 paper: ## Typeset the paper and its supplement; fails on an undefined reference
-	latexmk -pdf -cd -interaction=nonstopmode -Werror docs/paper/averaging-smiles.tex
-	latexmk -pdf -cd -interaction=nonstopmode -Werror docs/paper/supplement.tex
+	latexmk -pdf -cd -interaction=nonstopmode $(PAPER)
+	latexmk -pdf -cd -interaction=nonstopmode $(PAPER)
+	latexmk -g -pdf -cd -interaction=nonstopmode -Werror $(PAPER)
 
 PAPER_CHECKS := $(filter-out %/tools.py,$(wildcard docs/paper/checks/*.py))
 .PHONY: $(PAPER_CHECKS)
