@@ -2,7 +2,7 @@
 
 smileforge turns fitted volatility smiles, one per expiry, into a surface free of static arbitrage, at every strike and every date up to the last expiry. It works with any fit whose slices are cubic splines of the variance with straight wings:
 
-- **Repair** moves slices that have arbitrage, as little as it can, until they have none.
+- **Repair** moves slices that have arbitrage, in small steps, until they have none.
 - **Certify** proves it for the stored numbers, at every strike and not on a grid. Without a proof, you get an exception and no surface.
 - **Interpolate** averages the slices between two expiries so that the guarantee holds at every date.
 

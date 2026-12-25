@@ -130,8 +130,8 @@ surface free of static arbitrage. New here are the repair, the certificate and,
 for the interpolation, the tests that make it safe for spline slices:
 \begin{itemize}
   \item \emph{Repair} restores the signs that the fit breaks. Small quadratic
-    programs move the slices of all expiries together, as little as possible in
-    a metric taken from the fit.
+    programs move the slices of all expiries together, each as little as
+    possible in a metric taken from the fit.
   \item \emph{Certify} proves the conditions for the numbers actually stored, at
     every strike, or rejects the surface. The guarantee depends neither on
     rounding nor on the code of the fit and of the repair.
@@ -646,14 +646,18 @@ computed in floating point:
     $s^+_\pm-s_\pm$.
 \end{itemize}
 
+% Starting from the fit: review of the repair, 15 SPX development days, LSCW
+% with standard deviations 3 to 30 on the shape, wings: 1 to 3% lower.
 An iteration that would change $\log a$ by more than $0.2$, or the slope of $f$
-between two neighboring knots by more than $2$, is shortened. These limits,
-like the constraints, are on the curve: nothing in the repair depends on the
-parametrization. It stops when no row is
-violated or nearly so, or after 30 iterations; no fit of \cref{sec:evidence}
-takes more than ??. It carries no convergence or optimality claim, as its output
-goes to the certificate. The bound \cref{cond:near} is not among the rows, as no
-fit comes near it.
+between two neighboring knots by more than $2$, is shortened. These limits, like
+the constraints, are on the curve: nothing in the repair depends on the
+parametrization. It stops when no row is violated or nearly so, or after 30
+iterations; no fit of \cref{sec:evidence} takes more than ??. It carries no
+convergence or optimality claim, as its output goes to the certificate. In
+particular, several corrections in a row need not add up to the shortest one:
+starting each iteration from the fit would come closer to it, but takes about
+half as long again and changes the errors of LSCW by a few percent. The bound
+\cref{cond:near} is not among the rows, as no fit comes near it.
 
 Not every slice can be saved. One that runs off far from any quote can be beyond
 repair, and is then rejected; \cref{sec:evidence} counts such cases.
