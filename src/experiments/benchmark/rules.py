@@ -12,6 +12,8 @@ them agree at the money and only the shape of the smile tells them apart:
 - strike: V^2 averaged at equal k, total variance linear in time;
 - shape: V^2 / V(0)^2 averaged at equal k / V(0), the weight linear in
   log V(0);
+- white: log V^2 averaged at equal k / sqrt(t), the weight linear in log t
+  (White 2012);
 - d1 and d2: V averaged at equal d1 or d2, two kinds of fixed delta;
 - quantiles: strikes averaged at equal risk-neutral probability;
 - blend: calls averaged at equal strike;
@@ -31,8 +33,9 @@ ArithmeticError or returns nan.
 `conditions` checks what the theorem on the rule `rays` asks of two smiles,
 and `violations` looks for a negative density or a calendar violation of its
 averages on a dense grid. `densities` gives the least density, over all
-weights, of every rule that averages V at a common coordinate. `Lines` is a
-smile without a model: the quotes joined by straight lines.
+weights, of every rule that averages V at a common coordinate, and for the two
+whose total variance can fall in time at a fixed strike, how fast it does.
+`Lines` is a smile without a model: the quotes joined by straight lines.
 
 Nothing here comes from smileforge.Surface, so that the two can be compared:
 this module reads the fitted parameters and evaluates the spline basis.
@@ -59,10 +62,11 @@ class Smile:
   """Total volatility V(k) = a sqrt(f(k/a)) of a slice w(k) = a^2 f(k/a).
 
   `quoted` holds the first and the last strike of the quotes behind it, the
-  end knots if not given."""
+  end knots if not given, and `time` is that of its expiry on the clock of the
+  fit, which only the rule `white` needs."""
 
-  def __init__(self, family, row, quoted=None):
-    self.family = family
+  def __init__(self, family, row, quoted=None, time=None):
+    self.family, self.time = family, time
     self.a, self.b = float(row[0]), np.asarray(row[1:], float)
     self.atm = float(self(np.zeros(1))[0][0])
     ends = self.a * np.asarray(family.knots)[[0, -1]]
@@ -228,6 +232,23 @@ def shape(lo, hi, u, level, k):
   s = weight(np.log(lo.atm), np.log(hi.atm), np.log(a), u)
   f0, f1 = ((q(k * q.atm / a)[0] / q.atm) ** 2 for q in (lo, hi))
   return black.otm(k, level * ((1 - s) * f0 + s * f1))
+
+
+def white(lo, hi, u, level, k):
+  """log V^2 averaged at equal k / sqrt(t) with a weight that is linear in
+  log t, where t is the time on the clock between the times of lo and hi, with
+  the weight u.
+
+  White (2012), Local Volatility, Section 3.1, puts a natural cubic spline
+  through four expiries; this is the straight line between two. At the money
+  it is a power of time, `level_between` of rules_run.py. For another `level`
+  the weight is the one that gives it, and the times stay those of the
+  clock."""
+  t = (1 - u) * lo.time + u * hi.time
+  s = np.log(t / lo.time) / np.log(hi.time / lo.time)
+  s = weight(np.log(lo.atm), np.log(hi.atm), np.log(level) / 2, s)
+  x, y = (np.log(q(k * np.sqrt(q.time / t))[0]) for q in (lo, hi))
+  return black.otm(k, np.exp(2 * ((1 - s) * x + s * y)))
 
 
 def blend(lo, hi, u, level, k):
@@ -583,6 +604,7 @@ RULES = {
   "rays-log": partial(average, power=0),
   "strike": strike,
   "shape": shape,
+  "white": white,
   "d1": partial(average, lam=-0.5),
   "d2": partial(average, lam=0.5),
   "quantiles": quantiles,
@@ -677,17 +699,19 @@ def violations(lo, hi):
 
 
 # The rules that average V^power (log V for power 0) at a common coordinate x:
-# k / V + lam V, or the strike for lam None, which `shape` takes in units of
-# V(0).
+# k / V + lam V, or the strike for lam None.
 AVERAGES = {
   "rays": (0.0, 1),
   "rays-variance": (0.0, 2),
   "rays-log": (0.0, 0),
   "strike": (None, 2),
   "shape": (None, 2),
+  "white": (None, 0),
   "d1": (-0.5, 1),
   "d2": (0.5, 1),
 }
+# The unit in which two of them take the strike and V.
+UNITS = {"shape": lambda q: q.atm, "white": lambda q: np.sqrt(q.time)}
 
 
 def _mean(s, a, b, power):
@@ -737,10 +761,27 @@ def _averaged(s, a, b, lam, power, units):
   return k, v, np.where(up, g, -np.inf)
 
 
+def _growth(s, a, b, power, units):
+  """Strike and d log V / d log U of the average with the weight s, at a fixed
+  strike, where U is its unit. For `white`, whose U^2 is the time t, this is
+  d log V^2 / d log t. The total variance falls with time where it is
+  negative."""
+  h = _mean(s, a[1], b[1], power)
+  ends = (np.log(x[1]) if power == 0 else x[1] ** power / power for x in (a, b))
+  first, last = ends
+  slope = sum(
+    u * v ** (power - 1.0) * p for u, (_, v, p, _) in ((1 - s, a), (s, b))
+  )
+  rise = (last - first) / np.log(units[1] / units[0]) - a[0] * slope
+  return _mean(s, *units, 0) * a[0], 1 + rise / h**power
+
+
 def _least(lo, hi, lam, power, units):
-  """For one rule of AVERAGES: the least g over all weights and strikes, its
-  strike over V(0), and whether the two strikes averaged there lie between
-  the quotes of their smiles."""
+  """For one rule of AVERAGES, over all weights and strikes: `g`, the least g;
+  `z`, its strike over V(0); `quoted`, whether the two strikes averaged there
+  lie between the quotes of their smiles; and `inner`, the least g at such
+  strikes. With units of its own, also `growth`, the least `_growth`, and
+  `growth_inner`, that at such strikes."""
   pair = (lo, units[0]), (hi, units[1])
   grids = []  # strikes on the knots, between them and far into both wings
   for q in (lo, hi):
@@ -758,10 +799,15 @@ def _least(lo, hi, lam, power, units):
     return [strike_at(q.jet, x, k, lam) for q, k in zip((lo, hi), starts)]
 
   def jets(x):
-    return [_jets(q, k, lam, c) for (q, c), k in zip(pair, strikes(x))]
+    """The jets of both smiles, and whether both strikes are quoted."""
+    ks = strikes(x)
+    ends = zip((lo, hi), ks)
+    in_lo, in_hi = ((q.quoted[0] <= k) & (k <= q.quoted[1]) for q, k in ends)
+    a, b = (_jets(q, k, lam, c) for (q, c), k in zip(pair, ks))
+    return a, b, in_lo & in_hi
 
-  def average(s, jets):
-    return _averaged(s, *jets, lam, power, units)
+  def average(s, a, b):
+    return _averaged(s, a, b, lam, power, units)
 
   # All x that both smiles reach.
   ends = [_jets(q, np.array([-WIDE, WIDE]), lam, c)[0] for q, c in pair]
@@ -769,42 +815,76 @@ def _least(lo, hi, lam, power, units):
   x = np.unique(np.concatenate(own))
   x = x[(x >= max(a0, a1)) & (x <= min(b0, b1))]
   s, table = np.linspace(0, 1, 33)[:, None], jets(x)
-  g = average(s, table)[2]
-  # Zoom in on the lowest dips along x.
-  low = np.r_[np.inf, g.min(axis=0), np.inf]
-  i = np.flatnonzero((low[1:-1] <= low[:-2]) & (low[1:-1] <= low[2:]))
-  i = i[np.argsort(low[i + 1])[:8]]
-  each, t = np.arange(len(i)), np.linspace(-1, 1, 9)
-  w, y = s[g[:, i].argmin(axis=0), 0], x[i]
-  sides = y - x[np.maximum(i - 1, 0)], x[np.minimum(i + 1, len(x) - 1)] - y
-  step = np.where(t < 0, *(side[:, None] for side in sides)) * t
-  for shrink in 0.25 ** np.arange(4):
-    ws = np.clip(w[:, None] + shrink / 32 * t, 0, 1)
-    ys = y[:, None] + shrink * step
-    k, _, g = average(ws[:, :, None], jets(ys[:, None]))
-    m, n = np.unravel_index(g.reshape(len(i), -1).argmin(axis=1), (9, 9))
-    w, y, k, g = ws[each, m], ys[each, n], k[each, m, n], g[each, m, n]
-  j = g.argmin()
-  at, v, _ = average(w[j], table)
-  inside = [
-    q.quoted[0] <= k <= q.quoted[1]
-    for q, k in zip((lo, hi), strikes(y[j : j + 1]))
-  ]
-  return float(g[j]), float(k[j] / v[np.abs(at).argmin()]), bool(all(inside))
+
+  def lowest(value, inner=False):
+    """The least value(s, a, b)[1], its strike, weight and x."""
+
+    def at(s, a, b, quoted):
+      k, g = value(s, a, b)
+      return k, np.where(quoted, g, np.inf) if inner else g
+
+    g = at(s, *table)[1]
+    # Zoom in on the lowest dips along x.
+    low = np.r_[np.inf, g.min(axis=0), np.inf]
+    i = np.flatnonzero((low[1:-1] <= low[:-2]) & (low[1:-1] <= low[2:]))
+    i = i[np.argsort(low[i + 1])[:8]]
+    each, t = np.arange(len(i)), np.linspace(-1, 1, 9)
+    w, y = s[g[:, i].argmin(axis=0), 0], x[i]
+    sides = y - x[np.maximum(i - 1, 0)], x[np.minimum(i + 1, len(x) - 1)] - y
+    step = np.where(t < 0, *(side[:, None] for side in sides)) * t
+    for shrink in 0.25 ** np.arange(4):
+      ws = np.clip(w[:, None] + shrink / 32 * t, 0, 1)
+      ys = y[:, None] + shrink * step
+      k, g = at(ws[:, :, None], *jets(ys[:, None]))
+      m, n = np.unravel_index(g.reshape(len(i), -1).argmin(axis=1), (9, 9))
+      w, y, k, g = ws[each, m], ys[each, n], k[each, m, n], g[each, m, n]
+    j = g.argmin()
+    return float(g[j]), k[j], w[j], y[j : j + 1]
+
+  def dense(s, a, b):
+    return average(s, a, b)[::2]
+
+  g, k, w, y = lowest(dense)
+  at, v, _ = average(w, *table[:2])
+  out = dict(
+    g=g,
+    z=float(k / v[np.abs(at).argmin()]),
+    quoted=bool(jets(y)[2][0]),
+    inner=lowest(dense, inner=True)[0],
+  )
+  if units != (1.0, 1.0):
+
+    def growth(s, a, b):
+      return _growth(s, a, b, power, units)
+
+    out |= dict(
+      growth=lowest(growth)[0], growth_inner=lowest(growth, inner=True)[0]
+    )
+  return out
 
 
-def densities(lo, hi):
-  """For every rule in AVERAGES: `g_`, the least g of its averages over all
-  weights and strikes, far into both wings, and -inf if one of them is no
-  function of the strike; `z_`, the place of this least g, as a strike over
-  the V(0) of the average; and `quoted_`, whether the two strikes averaged
-  there lie between the quotes of their smiles.
+def densities(lo, hi, rules=AVERAGES):
+  """For each of the `rules` in AVERAGES, over all its weights and strikes, far
+  into both wings:
 
-  The search takes 33 weights and a grid of strikes, then zooms in on the
-  lowest dips."""
+  - `g_`, the least g of its averages, -inf if one of them is no function of
+    the strike;
+  - `z_`, the place of this least g, as a strike over the V(0) of the average;
+  - `quoted_`, whether the two strikes averaged there lie between the quotes of
+    their smiles;
+  - `inner_`, the least g where both of them do, inf if they never do;
+  - for `shape` and `white`, `growth_` and `growth_inner_`: the same two values
+    for d log V^2 / d log U^2 at a fixed strike, where U^2 is the variance at
+    the money of `shape` and the time of `white`. Under the other rules no
+    total variance falls between two ordered smiles, as long as the average is
+    a function of the strike.
+
+  The level of `white` is its own, a power of time. The search takes 33 weights
+  and a grid of strikes, then zooms in on the lowest dips."""
   out = {}
   for rule, (lam, power) in AVERAGES.items():
-    units = (lo.atm, hi.atm) if rule == "shape" else (1.0, 1.0)
-    names = (f"{part}_{rule}" for part in ("g", "z", "quoted"))
-    out |= zip(names, _least(lo, hi, lam, power, units))
+    if rule in rules:
+      unit = UNITS.get(rule, lambda _: 1.0)
+      found = _least(lo, hi, lam, power, (unit(lo), unit(hi)))
+      out |= {f"{part}_{rule}": x for part, x in found.items()}
   return out

@@ -15,10 +15,11 @@ without their value of early exercise.
 
 `designs` says which expiries are hidden from a fit. The others are fitted in
 trading time, and every rule prices the quotes of a hidden expiry from its two
-neighbors with the hidden expiry's own at-the-money variance, cut to the range
-of theirs, since no clock knows the size of an event. The rule EVENT is `strike`
-after the event is taken out (`without_event`). The errors are those of
-rules_run.py.
+neighbors with the three levels of rules_run.py. The claims take the hidden
+expiry's own at-the-money variance, cut to the range of theirs, since no clock
+knows the size of an event. The other two levels, linear in the clock and a
+power of it, were added after the round. The rule EVENT is `strike` after the
+event is taken out (`without_event`). The errors are those of rules_run.py.
 
 `run` writes four tables into a new directory: errors (a row per hidden
 expiry, region of strikes and rule, with sums over quotes), gaps (a row per
@@ -55,7 +56,7 @@ from .prep import build_market, prepare, trading_time
 from .report import fmt
 from .rules import RULES, conditions, densities, violations, weight
 from .rules_report import BASE, GAIN, RULE
-from .rules_run import REGIONS, distances, reason, smiles_of
+from .rules_run import level_between, reason, smiles_of, totals
 
 # The fits by the options that they get: the calls, or those out of the money.
 FITS = {"calls": ("lscw", "cvi"), "otm": ("lscw",)}
@@ -202,34 +203,26 @@ def score_expiry(prep, e, lo, hi, tau, event):
   lies between lo and e."""
   t = prep.t
   idx = np.flatnonzero((t.e == e) & np.isfinite(t.mid_iv))
-  k, has = t.k.to_numpy()[idx], np.isfinite(t.iv_bid.to_numpy()[idx])
+  k = t.k.to_numpy()[idx]
   w0, w1 = lo.atm**2, hi.atm**2
   own = prep.sigma_star[e] ** 2 * prep.T[e]
-  level = min(max(own, w0), w1)
+  linear, power = level_between(w0, w1, tau[[0, 2]], tau[1])
   u = (tau[1] - tau[0]) / (tau[2] - tau[0])
-  prices = {}
-  for name, rule in RULES.items():
+
+  def price(rule, level):
+    if rule == EVENT:
+      return without_event(lo, hi, tau[2] / tau[0], level, k)
     try:
-      prices[name] = rule(lo, hi, u, level, k)
+      return RULES[rule](lo, hi, u, level, k)
     except ArithmeticError:  # it does not converge
-      prices[name] = np.full(k.shape, np.nan)
-  if event:
-    prices[EVENT] = without_event(lo, hi, tau[2] / tau[0], level, k)
-  d, vol = distances(prep, idx, np.array([*prices.values()]))
-  region = np.digitize(np.abs(k) / np.sqrt(own), [1, 2.5], right=True)
-  quotes = pd.DataFrame(
-    dict(
-      rule=np.repeat([*prices], len(k)),
-      region=np.tile(np.take(REGIONS, region), len(prices)),
-      n=1,
-      n_vol=np.tile(has, len(prices)),
-      own=d.ravel(),
-      vol_own=np.where(has, vol, 0).ravel(),
-      in_own=np.where(np.isnan(d), np.nan, d == 0).ravel(),
-    )
-  )
-  sums = quotes.groupby(["rule", "region"], as_index=False).sum(skipna=False)
-  return sums.assign(own_level=own, cut=not w0 <= own <= w1)
+      return np.full(k.shape, np.nan)
+
+  rules = [*RULES, *[EVENT] * event]
+  levels = linear, power, min(max(own, w0), w1)
+  o = np.array([[price(r, level) for r in rules] for level in levels])
+  at = dict(level=linear, power_level=power, own_level=own)
+  at["cut"] = not w0 <= own <= w1
+  return [row | at for row in totals(prep, e, idx, rules, o)]
 
 
 def score(df, a, window):
@@ -291,7 +284,7 @@ def score_options(df, a, window, options):
         sums = score_expiry(
           prep, e[j], s[i - 1], s[i], tau[near], design == "across"
         )
-        new += sums.assign(**at, **T).to_dict("records")
+        new += [dict(at, **T, **row) for row in sums]
       for (lo, l), (hi, h) in pairwise(zip(s, e[kept])):
         seen = conditions(lo, hi) | violations(lo, hi) | densities(lo, hi)
         pairs.append(dict(at, T0=prep.T[l], T1=prep.T[h], **seen))
@@ -350,12 +343,14 @@ def daily(x, value="own"):
   return (g[value] / g[n]).unstack("rule")
 
 
-def compare(x, base=BASE, value="own"):
-  """RULE against the rule `base` on the rows x: means over the snapshots that
+def compare(x, base=BASE, value="own", against=None):
+  """RULE against the rule `base` on the rows x, both with the errors `value`,
+  or the second one with the errors `against`: means over the snapshots that
   both price, and intervals that resample whole weeks of announcements, since
   many companies report in the same week. `better` counts the announcements on
   which RULE has the smaller error."""
-  d = daily(x[x.rule.isin((RULE, base))], value).dropna()
+  both = (RULE, value), (base, against or value)
+  d = pd.concat([daily(x[x.rule == r], c) for r, c in both], axis=1).dropna()
   if d.empty:  # the rest is nan, and no claim passes
     return dict(snapshots=0, announcements=0, better=0)
   a, b = d[RULE].to_numpy(), d[base].to_numpy()
@@ -386,11 +381,25 @@ def claims(x):
   return c.assign(passed=(c.change <= -GAIN) & (c.hi95 < 0))
 
 
-def others(x):
+def levels(x, unit=""):
+  """`compare` with BASE, both with the same level, for each of the three, and
+  RULE with the power of the clock against BASE with the linear level
+  (`usual`), as in rules_report.levels, by fit, window and design."""
+  pairs = {level: (c, c) for level, c in rules_report.LEVELS.items()}
+  pairs["usual"] = "power", "err"
+  at = ["fit", "window", "design"]
+  parts = {
+    level: by(x, at, value=unit + a, against=unit + b)
+    for level, (a, b) in pairs.items()
+  }
+  return pd.concat(parts, names=["level"])
+
+
+def others(x, value="own"):
   """`compare` with every other rule, by fit, window and design."""
   at = ["fit", "window", "design"]
   parts = {
-    (*key, rule): compare(y, rule)
+    (*key, rule): compare(y, rule, value)
     for key, y in x.groupby(at, sort=False)
     for rule in y.rule.unique()
     if rule != RULE
@@ -431,6 +440,8 @@ def report(out, tex=None):
   inside = by(main, at, value="in_own")  # where more is better
   forwards = c[c.use & (c.options == "calls")]
   forwards = forwards.assign(gap=100 * c.carry.abs())[["early", "gap"]]
+  pairs = {"all": g, **dict(iter(g.groupby("fit")))}
+  distinct = {fit: rules_report.distinct(p) for fit, p in pairs.items()}
   tables = {
     "claims": ("The claims", claims(x)),
     "rules": (f"{RULE} against every other rule", others(x)),
@@ -452,12 +463,32 @@ def report(out, tex=None):
       "Pairs with a negative density at some weight",
       pd.concat(negative, names=["fit", "rule"]),
     ),
+    "distinct": (
+      "Distinct pairs of expiries with a violation",
+      pd.concat(distinct, names=["fit"]),
+    ),
     "forwards": (
       "Forwards: early exercise of the puts near the money in half-spreads, "
       "and the discounted forward against the closing price, in percent",
       forwards.describe(percentiles=[0.05, 0.5, 0.95]),
     ),
   }
+  if "power" in x:  # the run has the levels that a clock gives
+    tables |= {
+      "levels": ("With each level at the money", levels(x)),
+      "levels_mid": (
+        "The same, distance to the mid in half-spreads",
+        levels(main, "mid_"),
+      ),
+      "rules_power": (
+        f"{RULE} against every other rule, the level a power of time",
+        others(x, "power"),
+      ),
+      "rules_mid": (
+        "The same, distance to the mid in half-spreads",
+        others(main, "mid_power"),
+      ),
+    }
   md = [
     "# Rules between expiries on single stocks\n",
     "Errors: distance outside the spread in half-spreads, mean over the "
@@ -476,7 +507,8 @@ def report(out, tex=None):
     close = ["symbol", "day"]
     used = c[c.use & (c.options == "calls")]
     used = used.merge(main[close].drop_duplicates()).groupby(close).size()
-    rules_tex.write_stocks(tables["rules"][1], used, tex)
+    level = tables["levels"][1] if "levels" in tables else None
+    rules_tex.write_stocks(tables["rules"][1], used, tex, level)
     print(f"wrote {tex}")
 
 

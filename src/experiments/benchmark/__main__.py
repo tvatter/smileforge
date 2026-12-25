@@ -8,6 +8,7 @@
         [--workers N]
     python -m experiments.benchmark report [DATASET ...]
     python -m experiments.benchmark rules DATASET [--workers N] [--name NAME]
+        [--rules RULE ...]
     python -m experiments.benchmark rules-report DATASET ... [--out DIR]
         [--tex DIR]
     python -m experiments.benchmark rules-money DATASET [--workers N]
@@ -22,11 +23,12 @@ do (stability.py). `report` makes the tables of the note (report.py).
 
 `rules` scores the rules between expiries (rules_run.py), on snapshots that
 match data/manifest.csv, into the new directory results/rules-NAME (default
-DATASET). `rules-report` writes the tables and claims of such runs
-(rules_report.py) into results/rules-report, and the rows of the paper's
-tables (rules_tex.py) into the directory --tex; DATASET:calendar takes the rows
-in calendar time only. `rules-money` prices digitals, variance swaps, forward
-starts and local volatilities under these rules (rules_money.py) into
+DATASET), and with --rules only some of them, which is much faster.
+`rules-report` writes the tables and claims of such runs (rules_report.py) into
+results/rules-report, and the rows of the paper's tables (rules_tex.py) into
+the directory --tex; DATASET:calendar takes the rows in calendar time only.
+`rules-money` prices digitals, variance swaps, forward starts and local
+volatilities under these rules (rules_money.py) into
 results/rules-money-DATASET.parquet and their summary into the .csv next to
 it. `rules-local` compares the local volatility of sparse chains with that of
 the full chain, into results/rules-local-DATASET.parquet.
@@ -229,6 +231,7 @@ def main(argv=None):
   b.add_argument("dataset")
   b.add_argument("--workers", type=int, default=6)
   b.add_argument("--name", help="results/rules-NAME, default: the data set")
+  b.add_argument("--rules", nargs="+", help="names of rules.RULES")
   b.add_argument("--limit", type=int)
   c = sub.add_parser("rules-report")
   c.add_argument("datasets", nargs="+")
@@ -291,7 +294,7 @@ def main(argv=None):
       check_manifest(ks)
     dest = out / f"rules-{a.name or a.dataset}"
     print(f"{len(ks)} snapshots -> {dest}", flush=True)
-    run(load, ks, dest, a.workers)
+    run(load, ks, dest, a.workers, a.rules)
   elif a.cmd == "rules-report":
     from .rules_report import main as rules_report
 

@@ -26,6 +26,12 @@ no such table. For each data set:
 - maturity-DATA: exponent of the skew, errors of the skew and of the prices, a
   column per class of maturity;
 - prices-DATA: errors of the prices only, for every chain;
+- white-DATA: beyond two weeks, then within them: White's rule, rays, and the
+  change from the first to the second, at the level that is a power of time;
+- mid-DATA: distance to the mid beyond two weeks, in half-spreads, under the
+  usual rule and, at the level that is a power of time, at equal strike, for
+  the shape, for White's rule and along rays; change along rays from the usual
+  rule and from equal strike;
 - money-DATA, money-short-DATA: products of rules_money.py.
 
 For several data sets, if the report has them all:
@@ -36,14 +42,21 @@ For several data sets, if the report has them all:
   slower weekends;
 - rules: errors of every rule on COLUMNS, then the pairs of neighboring smiles
   of all data in which it gives a negative density, and those inside quotes. A
-  comment ends the row of a rule that could not price some hidden expiries.
+  comment ends the row of a rule that could not price some hidden expiries;
+- violations: for every average, the pairs of neighboring smiles of all data
+  with a negative density, the distinct pairs of expiries behind them, and
+  those with a g below -0.001 and below -0.01; then the same four where the
+  least g is inside the quotes.
 
 `write_stocks` does the same with the comparisons of stocks.py, on STOCKS:
 
 - data-stocks: closes, and expiries of a close before any is hidden;
 - stocks: closes; errors at equal strike and along rays and their change, with
   the smiles fitted to calls, then to the options out of the money;
-- stocks-rules: errors of every rule with the calls, fitted by LSCW and by CVI.
+- stocks-rules: errors of every rule with the calls, fitted by LSCW and by CVI;
+- stocks-levels: with the calls and the level linear in time, a power of time
+  and the hidden expiry's own: equal strike, rays and the change; then the
+  change along rays from the usual rule.
 """
 
 from pathlib import Path
@@ -133,6 +146,7 @@ RULES = (
     "rays-variance": "$V^2$ & $k/V$ & yes",
     "rays-log": r"$\log V$ & $k/V$ & no",
     "shape": "$V^2/V(0)^2$ & $k/V(0)$ & no",
+    "white": r"$\log V^2$ & $k/\sqrt t$ & no",
     "d1": "$V$ & $d_1$ & no",
     "d2": "$V$ & $d_2$ & no",
     "quantiles": "strikes & probability & yes",
@@ -307,6 +321,47 @@ def weekends(errors, coins):
       yield cells(*start, *fixed(both.loc[design]))
 
 
+def spans(tab, label, others):
+  """tab: rules_report.against. One row for each chain: `others` gives the
+  cells after its name, from the rows of the chain."""
+  for design, start in chains(tab, label):
+    yield cells(*start, *others(tab.loc[design]))
+
+
+def white(tab, label):
+  def row(r):
+    for span in ("beyond 14d", "within 14d"):
+      if (span, "white") in r.index:
+        c = r.loc[(span, "white")]
+        yield from (*fixed(c[["base", RULE]]), change(c))
+      else:
+        yield from ("--",) * 3
+
+  return spans(tab, label, row)
+
+
+def mid(tab, label):
+  def row(r):
+    c = r.loc["beyond 14d"]
+    means = c.base[["usual", BASE, "shape", "white"]]
+    yield from fixed([*means, c[RULE].iloc[0]])
+    yield from (change(c.loc[other]) for other in ("usual", BASE))
+
+  return spans(tab, label, row)
+
+
+def violations(tab):
+  """tab: rules_report.distinct."""
+  tab = tab.xs("density", level="what")
+  cols = [c for c in tab if c == "rows" or c.startswith("below")]
+
+  def row(rule, label):
+    parts = (tab.loc[(rule, where), cols] for where in ("everywhere", "quoted"))
+    return cells(label, *(f"{n:,.0f}" for part in parts for n in part))
+
+  return by_block(tab.index.unique("rule"), row)
+
+
 def money(tab, products):
   """tab: rules_money.summary."""
   for key, label in products.items():
@@ -395,6 +450,18 @@ def stocks(tab):
     yield cells(label, f"{fits[0].snapshots:,.0f}", *row)
 
 
+def stock_levels(tab):
+  """tab: stocks.levels."""
+  for at, label in STOCKS.items():
+    r = {level: tab.loc[(level, "lscw", *at)] for level in (*LEVELS, "usual")}
+    row = [
+      c
+      for level in LEVELS
+      for c in (*fixed(r[level][["base", RULE]]), change(r[level]))
+    ]
+    yield cells(label, *row, change(r["usual"]))
+
+
 def stock_rules(tab):
   """tab: stocks.others. The error of a rule is its mean over the closes on
   which both the rule and RULE have a price."""
@@ -460,12 +527,18 @@ def write(tabs, out):
         own = part["exponents"].droplevel(0)
         put(f"maturity-{ds}", maturity(own, part["skew"], part["errors"]))
     put(f"prices-{ds}", prices(part["errors"]))
+    if "white" in part["against"].index.unique("against"):
+      put(f"white-{ds}", white(part["against"], label))
+      if "against_mid" in part:
+        put(f"mid-{ds}", mid(part["against_mid"], label))
     if "money" in part:
       put(f"money-{ds}", money(part["money"], PRODUCTS))
       put(f"money-short-{ds}", money(part["money"], SHORT))
   for i, (name, sets) in enumerate(ROUNDS.items(), 1):
     if {*sets} <= {*data}:
       put(f"claims-{i}", claims(tabs[name], sets))
+  if "distinct_all" in tabs:
+    put("violations", violations(tabs["distinct_all"]))
   coins = [ds for ds in NAMES if {ds, f"{ds}:calendar"} <= {*data}]
   put("weekends", weekends(errors, coins))
   if {*COLUMNS} <= {*data}:
@@ -476,10 +549,13 @@ def write(tabs, out):
     put("rules", rules(tab, at, tabs.get("densities_all")))
 
 
-def write_stocks(tab, expiries, out):
-  """The files on single stocks, from the table of stocks.others and the
-  number of expiries of every close."""
+def write_stocks(tab, expiries, out, levels=None):
+  """The files on single stocks, from the table of stocks.others, the number of
+  expiries of every close and, if the run has it, the table of
+  stocks.levels."""
   tab = tab.sort_index()
   save(out, "data-stocks", [f"{len(expiries):,} & {expiries.mean():.0f}"])
   save(out, "stocks", stocks(tab))
   save(out, "stocks-rules", stock_rules(tab))
+  if levels is not None:
+    save(out, "stocks-levels", stock_levels(levels))

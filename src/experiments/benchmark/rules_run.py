@@ -7,10 +7,12 @@ at-the-money total variance linear in the clock (err), a power of the clock
 (power), and that of the held-out expiry itself, cut to the range of its
 neighbors (own), which leaves the error in the shape of the smile only. The
 error of a quote is its distance outside the spread, in half-spreads, the
-half-spread at least half a tick. The columns vol_ have the same distance in
-points of volatility, over the n_vol quotes whose bid has an implied
-volatility, and the columns in_ the number of quotes inside the spread. A rule
-that does not converge has nan for the quotes concerned, and so in its sums.
+half-spread at least half a tick. The columns mid_ have the distance to the
+mid price instead, also in half-spreads; the columns vol_ the distance outside
+the spread in points of volatility, over the n_vol quotes whose bid has an
+implied volatility; and the columns in_ the number of quotes inside the
+spread. A rule that does not converge has nan for the quotes concerned, and so
+in its sums.
 
 A held-out expiry keeps its own forward and discount, as if they were quoted:
 the rules interpolate volatility, not forwards. `library` is the surface that
@@ -30,8 +32,10 @@ markets run on calendar time. The design `all` fits every expiry and holds out
 none; it gives V and its first two derivatives at the money. Every gap between
 kept expiries, of every fit but `none`, is checked for the theorem's
 conditions, for arbitrage of the rule `rays` in between, and for negative
-densities of all rules that average at a common coordinate (rules.conditions,
-rules.violations, rules.densities).
+densities and a falling total variance of all rules that average at a common
+coordinate (rules.conditions, rules.violations, rules.densities).
+
+A run can be restricted to some of the rules, which saves most of its time.
 
 A run writes four tables into a new directory: errors (a row per held-out
 expiry, region of strikes and rule, with sums over quotes), gaps (a row per
@@ -112,12 +116,15 @@ def level_between(w0, w1, times, tau):
 
 
 def distances(prep, idx, o):
-  """Distance of the normalized prices o outside the spreads of the target
-  rows idx, in half-spreads and in points of volatility. The second one needs
-  a bid that has an implied volatility."""
+  """Distances of the normalized prices o from the quotes of the target rows
+  idx, by the prefix of their columns: outside the spread in half-spreads, to
+  the mid in half-spreads, and outside the spread in points of volatility,
+  which needs a bid that has an implied volatility."""
   t, p = prep.t.iloc[idx], premium(prep, idx, o)
   bid, ask, tick = (t[c].to_numpy() for c in ("bid", "ask", "tick"))
+  half = np.maximum((ask - bid) / 2, tick / 2)
   out = np.maximum.reduce([bid - p, np.zeros(p.shape), p - ask])
+  mid = np.abs(p - (bid + ask) / 2)
   # Only a price outside needs its volatility: 0 if it is too small for one.
   k, T, low, high = (t[c].to_numpy() for c in ("k", "T", "iv_bid", "iv_ask"))
   far = out > 0
@@ -126,13 +133,50 @@ def distances(prep, idx, o):
   iv[far] = np.sqrt(np.nan_to_num(black.implied_w(k, o[far])) / T)
   # An ask above the prices of all volatilities bounds nothing.
   vol = np.fmax(np.maximum(low - iv, 0), iv - high)
-  return out / np.maximum((ask - bid) / 2, tick / 2), 100 * vol
+  return {"": out / half, "mid_": mid / half, "vol_": 100 * vol}
 
 
-def score_expiry(prep, e, lo, hi, times, tau, surface):
-  """Error sums of every rule and region at the held-out expiry e, at clock
-  time tau, between the smiles lo and hi of the clock times `times`. There is
-  no surface without a fit."""
+def totals(prep, e, idx, rules, o):
+  """A row per region of strikes and rule, with the sums of its `distances`
+  over the quotes idx of the expiry e. o has the normalized prices by level,
+  rule and quote."""
+  t, own = prep.t.iloc[idx], prep.sigma_star[e] ** 2 * prep.T[e]
+  z = np.abs(t.k.to_numpy()) / np.sqrt(own)
+  region = np.where(z <= 1, 0, np.where(z <= 2.5, 1, 2))
+  d, has = distances(prep, idx, o), np.isfinite(t.iv_bid.to_numpy())
+  m, every = len(REGIONS), np.ones(len(idx), bool)
+
+  def sums(x, keep):
+    """The sum of x over the quotes to keep, by level, rule and region."""
+    add = [[np.bincount(region[keep], y[keep], m) for y in rows] for rows in x]
+    return np.array(add)
+
+  n, n_vol = (np.bincount(region[x], minlength=m) for x in (every, has))
+  parts = {
+    part: sums(x, has if part == "vol_" else every) for part, x in d.items()
+  }
+  parts["in_"] = sums(np.where(np.isnan(d[""]), np.nan, d[""] == 0), every)
+  return [
+    dict(
+      region=REGIONS[j],
+      rule=r,
+      n=int(n[j]),
+      n_vol=int(n_vol[j]),
+      **{
+        part + level: x[l, i, j]
+        for part, x in parts.items()
+        for l, level in enumerate(LEVELS)
+      },
+    )
+    for i, r in enumerate(rules)
+    for j in np.flatnonzero(n)
+  ]
+
+
+def score_expiry(prep, e, lo, hi, times, tau, surface, rules=None):
+  """Error sums of the rules, by default all, and of every region at the
+  held-out expiry e, at clock time tau, between the smiles lo and hi of the
+  clock times `times`. There is no surface without a fit."""
   t = prep.t
   idx = np.flatnonzero((t.e == e) & np.isfinite(t.mid_iv))
   k = t.k.to_numpy()[idx]
@@ -152,50 +196,18 @@ def score_expiry(prep, e, lo, hi, times, tau, surface):
     except ArithmeticError:  # it does not converge
       return np.full(k.shape, np.nan)
 
-  rules = ["rays", "strike"] if surface is None else [*RULES, "library"]
+  if surface is None:
+    rules = ["rays", "strike"]
+  rules = rules or [*RULES, "library"]
   levels = linear, power, min(max(own, w0), w1)
   o = np.array([[price(r, level) for r in rules] for level in levels])
   if surface is None:
     v = np.sqrt(black.implied_w(k, o[:, 0]))
     both = (lo.covers(k, v) & hi.covers(k, v)).all(axis=0)
-    idx, k, o = idx[both], k[both], o[:, :, both]
-  z = np.abs(k) / np.sqrt(own)
-  region = np.where(z <= 1, 0, np.where(z <= 2.5, 1, 2))
-  d, vol = distances(prep, idx, o)
-  has = np.isfinite(t.iv_bid.to_numpy()[idx])
-
-  m, every = len(REGIONS), np.ones(len(k), bool)
-
-  def sums(x, keep):
-    """The sum of x over the quotes to keep, by level, rule and region."""
-    add = [[np.bincount(region[keep], y[keep], m) for y in rows] for rows in x]
-    return np.array(add)
-
-  n, n_vol = (np.bincount(region[x], minlength=m) for x in (every, has))
-  parts = {
-    "": sums(d, every),
-    "vol_": sums(vol, has),
-    "in_": sums(np.where(np.isnan(d), np.nan, d == 0), every),
-  }
-  return [
-    dict(
-      region=REGIONS[j],
-      rule=r,
-      n=int(n[j]),
-      n_vol=int(n_vol[j]),
-      **{
-        part + level: x[l, i, j]
-        for part, x in parts.items()
-        for l, level in enumerate(LEVELS)
-      },
-      level=linear,
-      power_level=power,
-      own_level=own,
-      cut=not w0 <= own <= w1,
-    )
-    for i, r in enumerate(rules)
-    for j in np.flatnonzero(n)
-  ]
+    idx, o = idx[both], o[:, :, both]
+  at = dict(level=linear, power_level=power, own_level=own)
+  at["cut"] = not w0 <= own <= w1
+  return [row | at for row in totals(prep, e, idx, rules, o)]
 
 
 def smiles_of(fit, q, times):
@@ -209,7 +221,7 @@ def smiles_of(fit, q, times):
   r = solve(np.c_[times, q.k, q[cols].to_numpy() * scale])
   ends = q.groupby("e").k.agg(["min", "max"]).to_numpy()
   s = r.surface
-  smiles = [Smile(s.family, *x) for x in zip(s.parameters, ends)]
+  smiles = [Smile(s.family, *x) for x in zip(s.parameters, ends, s.times)]
   return smiles, s, r.repairs
 
 
@@ -217,8 +229,9 @@ def reason(error):
   return f"{type(error).__name__}: {error}"[:200]
 
 
-def score(market, key):
-  """The rows of errors, gaps, fits and smiles of one snapshot."""
+def score(market, key, rules=None):
+  """The rows of errors, gaps, fits and smiles of one snapshot, for some rules
+  or all."""
   prep = prepare(market, np.ones(len(market.groups), bool))
   t = _train(prep)
   count = t.groupby("e").size()
@@ -268,12 +281,13 @@ def score(market, key):
           new += [
             dict(where, **x)
             for x in score_expiry(
-              prep, e[j], s[i - 1], s[i], tau[ends], tau[j], surface
+              prep, e[j], s[i - 1], s[i], tau[ends], tau[j], surface, rules
             )
           ]
         if surface is not None:
           for lo, hi, a, b in zip(s, s[1:], T[kept], T[kept][1:]):
-            seen = conditions(lo, hi) | violations(lo, hi) | densities(lo, hi)
+            seen = conditions(lo, hi) | violations(lo, hi)
+            seen |= densities(lo, hi, rules or RULES)
             checks.append(dict(at, T0=a, T1=b, **seen))
       except ArithmeticError as error:  # a check that does not converge
         row["error"] = reason(error)
@@ -290,12 +304,13 @@ def score(market, key):
 
 
 def _worker(args):
-  load, key = args
-  return score(load(key), key)
+  load, key, rules = args
+  return score(load(key), key, rules)
 
 
-def run(load, keys, out, workers=6):
-  """Score the snapshots `keys` into the new directory `out`. Prints each one
+def run(load, keys, out, workers=6, rules=None):
+  """Score the snapshots `keys` into the new directory `out`, under some rules
+  or all. Prints each one
   when it is done, and at the end why fits failed and which rules did not
   converge."""
   out = Path(out)
@@ -303,7 +318,7 @@ def run(load, keys, out, workers=6):
   tables = [], [], [], []
   failed, missing = Counter(), Counter()
   with ProcessPoolExecutor(workers) as pool:
-    jobs = pool.map(_worker, [(load, key) for key in keys])
+    jobs = pool.map(_worker, [(load, key, rules) for key in keys])
     for i, (key, parts) in enumerate(zip(keys, jobs), 1):
       for table, rows in zip(tables, parts):
         table.append(pd.DataFrame(rows))

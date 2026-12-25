@@ -103,11 +103,12 @@ def test_designs_between_expiries():
 
 
 def natural(*rows, knots=(-2.0, -1.0, 0.0, 1.0, 2.0)):
-  """Smiles of rows of parameters: level, skew, curvature, wing slopes."""
+  """Smiles of rows of parameters: level, skew, curvature, wing slopes, at the
+  times 1, 2 and so on."""
   from experiments.benchmark.rules import Smile
   from smileforge.family import Natural
 
-  return [Smile(Natural(knots), row) for row in rows]
+  return [Smile(Natural(knots), row, time=t) for t, row in enumerate(rows, 1)]
 
 
 def one_level():
@@ -151,7 +152,10 @@ def test_flat_smiles_stay_flat_under_the_volatility_rules():
   from smileforge.family import Natural
 
   fam = Natural((-2.0, -1.0, 0.0, 1.0, 2.0))
-  lo, hi = (Smile(fam, [a, *np.zeros(fam.size)]) for a in (0.1, 0.3))
+  lo, hi = (
+    Smile(fam, [a, *np.zeros(fam.size)], time=t)
+    for a, t in ((0.1, 1), (0.3, 5))
+  )
   k = np.linspace(-1, 1, 21)
   others = {"quantiles", "blend", "normal", "implicit", "diffusion", "bass"}
   for name in RULES.keys() - others:
@@ -195,6 +199,48 @@ def test_averages_at_a_coordinate_against_a_table(gaps, name, lam, power):
     strikes = v * (x - lam * v)
     o = RULES[name](lo, hi, 0.4, level, strikes)
     np.testing.assert_allclose(o, black.otm(strikes, v * v), rtol=1e-6)
+
+
+class Section:
+  """The smile at `time` of a surface with the total variance w(t, k)."""
+
+  def __init__(self, w, time):
+    self.w, self.time, self.atm = w, time, float(np.sqrt(w(time, 0.0)))
+
+  def __call__(self, k):
+    return np.sqrt(self.w(self.time, k)), None
+
+
+def test_white_finds_the_surfaces_on_which_it_is_exact():
+  from scipy.optimize import brentq
+
+  from experiments.benchmark.rules import RULES
+  from experiments.benchmark.rules_run import level_between
+
+  def w(t, k):
+    """log w is linear in log t at equal x = k / sqrt(t)."""
+    x = k / np.sqrt(t)
+    start, power = 0.04 - 0.1 * x + 0.3 * x * x, 1.1 + 0.2 * np.tanh(3 * x)
+    return start * t**power
+
+  t0, t1 = 0.1, 0.45
+  lo, hi = Section(w, t0), Section(w, t1)
+  k = np.linspace(-0.6, 0.5, 23)
+  # Another level moves the weight to where the average has it at the money,
+  # and leaves the strikes of the two smiles where they are.
+  ends = w(t0, 0.0), w(t1, 0.0)
+  other = 0.7 * ends[0] + 0.3 * ends[1]
+  s = brentq(lambda s: ends[0] ** (1 - s) * ends[1] ** s - other, 0, 1)
+  for u in (0.0, 0.05, 0.4, 0.8, 1.0):
+    t = (1 - u) * t0 + u * t1
+    level = level_between(lo.atm**2, hi.atm**2, (t0, t1), t)[1]
+    assert level == pytest.approx(w(t, 0.0), rel=1e-13)
+    o = RULES["white"](lo, hi, u, level, k)
+    np.testing.assert_allclose(o, black.otm(k, w(t, k)), rtol=1e-11)
+    both = [w(x, k * np.sqrt(x / t)) for x in (t0, t1)]
+    want = black.otm(k, both[0] ** (1 - s) * both[1] ** s)
+    o = RULES["white"](lo, hi, u, other, k)
+    np.testing.assert_allclose(o, want, rtol=1e-9)
 
 
 def test_quantiles_against_the_least_average_of_calls(gaps):
@@ -595,8 +641,13 @@ def test_least_densities_against_butterflies_of_prices(rows):
   w0, w1 = lo.atm**2, hi.atm**2
   got = densities(lo, hi)
 
+  def between(rule, u):
+    """The level: `white` has its own, a power of time."""
+    power = w0 * (w1 / w0) ** np.log2(1 + u)  # from the time 1 to 2
+    return power if rule == "white" else (1 - u) * w0 + u * w1
+
   def g(rule, u, z, h=3e-5):
-    level = (1 - u) * w0 + u * w1
+    level = between(rule, u)
     k = np.atleast_1d(z) * np.sqrt(level) + h * np.array([[-1], [0], [1]])
     o = RULES[rule](lo, hi, u, level, k.ravel()).reshape(k.shape)
     # Three puts or three calls, whichever are out of the money.
@@ -623,12 +674,14 @@ def test_least_densities_against_butterflies_of_prices(rows):
     assert got[f"z_{rule}"] == pytest.approx(r.x[1], abs=0.01), rule
     # The two strikes that are averaged there, and quotes on both sides or on
     # one side of them.
-    a = np.sqrt((1 - r.x[0]) * w0 + r.x[0] * w1)
+    a = np.sqrt(between(rule, r.x[0]))
     k = r.x[1] * a
     o = RULES[rule](lo, hi, r.x[0], a * a, np.array([k]))
     v = np.sqrt(black.implied_w(k, o[0]))
     for q in (lo, hi):
-      if lam is None:
+      if rule == "white":
+        at = k * np.sqrt(q.time / (1 + r.x[0]))
+      elif lam is None:
         at = k if rule == "strike" else k / a * q.atm
       else:
         at = brentq(
@@ -644,6 +697,87 @@ def test_least_densities_against_butterflies_of_prices(rows):
         assert densities(lo, hi)[f"quoted_{rule}"] == inside, rule
 
 
+def test_densities_at_quoted_strikes(gaps):
+  """The least g and growth where both smiles have quotes, on a fine grid."""
+  from experiments.benchmark.rules import AVERAGES, densities
+
+  lo, hi = gaps[1][1]
+  every = densities(lo, hi)
+  assert set(every) == {
+    f"{part}_{rule}"
+    for rule in AVERAGES
+    for part in ("g", "z", "quoted", "inner")
+  } | {
+    f"{part}_{rule}"
+    for rule in ("shape", "white")
+    for part in ("growth", "growth_inner")
+  }
+  # A run with some rules only finds the same.
+  some = densities(lo, hi, ("white", "rays", "library"))
+  assert {name.rpartition("_")[2] for name in some} == {"white", "rays"}
+  assert some.items() <= every.items()
+  for rule in AVERAGES:
+    # Quotes everywhere, on some strikes, and on no common ones.
+    for ends, order in (((-99, 99), "=="), ((-0.7, 0.4), ">="), ((8, 9), "")):
+      lo.quoted, hi.quoted = lo.atm * np.array(ends), hi.atm * np.array(ends)
+      if not order:
+        hi.quoted = -hi.quoted[::-1]
+      got = densities(lo, hi, (rule,))
+      assert got[f"g_{rule}"] == every[f"g_{rule}"]
+      least, inner = got[f"g_{rule}"], got[f"inner_{rule}"]
+      if order == "==":
+        assert inner == least
+      elif order == ">=":
+        assert inner > least
+        assert not got[f"quoted_{rule}"]
+      else:
+        assert inner == np.inf
+
+
+@pytest.mark.parametrize(
+  ("rows", "falls"),
+  [
+    (([0.2, -0.36, 0.92, 0.88, 0.2], [0.27, -0.5, 0.34, 0.74, 0.4]), True),
+    (([0.2, 0.06, 1.21, 1.05, 0.72], [0.35, -0.17, 1.43, 1.67, 0.87]), False),
+  ],
+)
+def test_the_total_variance_can_fall_under_two_rules(rows, falls):
+  """Between two smiles that the library accepts, against differences in time
+  of the rules' prices."""
+  from experiments.benchmark.rules import AVERAGES, RULES, densities
+  from smileforge import Natural, Surface
+
+  Surface([1.0, 2.0], rows, Natural((-2.0, -1.0, 0.0, 1.0, 2.0)))
+  lo, hi = natural(*rows)
+  k = hi.atm * np.linspace(-6, 6, 961)
+  s = np.linspace(0, 1, 65)
+  levels = lo.atm ** (2 - 2 * s) * hi.atm ** (2 * s)
+  ends = -0.55, 0.3
+  lo.quoted = hi.quoted = np.array(ends)
+  got = densities(lo, hi)
+  for rule in AVERAGES:
+    # At the time 2^s of `white` the clock has gone the part 2^s - 1.
+    w = [
+      black.implied_w(k, RULES[rule](lo, hi, 2**x - 1, level, k))
+      for x, level in zip(s, levels)
+    ]
+    # Along `white` time doubles, along `shape` the level goes from lo to hi.
+    unit = np.log(2 if rule == "white" else (hi.atm / lo.atm) ** 2)
+    growth = np.diff(np.log(w), axis=0) * (len(s) - 1) / unit
+    if rule not in ("shape", "white"):
+      assert growth.min() > 0, rule
+      continue
+    assert (growth.min() < 0) == falls
+    assert got[f"growth_{rule}"] == pytest.approx(growth.min(), abs=0.01)
+    # Where the strikes read in both smiles lie between the quotes.
+    a, b = (1, 2**0.5) if rule == "white" else (lo.atm, hi.atm)
+    middle = (s[1:] + s[:-1])[:, None] / 2
+    x = k / (a ** (1 - middle) * b**middle)
+    seen = [(ends[0] <= c * x) & (c * x <= ends[1]) for c in (a, b)]
+    inner = np.where(seen[0] & seen[1], growth, np.inf).min()
+    assert got[f"growth_inner_{rule}"] == pytest.approx(inner, abs=0.02)
+
+
 def test_an_average_at_equal_d2_can_turn_back():
   from experiments.benchmark.rules import Smile, densities
   from smileforge.family import Natural
@@ -654,7 +788,8 @@ def test_an_average_at_equal_d2_can_turn_back():
   for side, rule in ((1, "d2"), (-1, "d1")):
     family = Natural(np.sort(side * z))
     b = np.linalg.solve(np.delete(family.at(z * side)[0], 2, 0), f[z != 0] - 1)
-    flat, steep = (Smile(family, [a, *x]) for a, x in ((0.1, 0 * b), (1.1, b)))
+    flat = Smile(family, [0.1, *(0 * b)], time=1.0)
+    steep = Smile(family, [1.1, *b], time=2.0)
     got = densities(flat, steep)
     assert got[f"g_{rule}"] == -np.inf
     # Along the rays it can't.
@@ -827,6 +962,7 @@ def test_errors_are_sums_over_the_quotes_of_a_region():
         "n": 1,
         "n_vol": t.iv_bid.notna(),
         name: out / half,
+        f"mid_{name}": (p - (t.bid + t.ask) / 2).abs() / half,
         f"vol_{name}": 100 * vol.where(t.iv_bid.notna()),
         f"in_{name}": out == 0,
       }
@@ -870,6 +1006,25 @@ def test_coins_run_on_both_clocks_with_every_design_and_fit(few):
   assert 0 < n["none", "rays"] == n["none", "strike"] < n["lscw", "rays"]
 
 
+def test_a_run_with_some_rules_has_the_numbers_of_the_whole_one():
+  from experiments.benchmark import rules_run
+
+  mk = build_market(market("smooth", n=5, strikes=16)[0])
+  e, g, f, _ = map(pd.DataFrame, rules_run.score(mk, "A"))
+  some = ["white", "rays"]
+  x, h, d, _ = map(pd.DataFrame, rules_run.score(mk, "A", some))
+  assert f.ok.all()
+  assert list(d.fit) == list(f.fit)
+  # Without a fit the two rules are always the same.
+  both = e.rule.isin(some) | (e.fit == "none")
+  at = ["design", "fit", "e", "region", "rule"]
+  a, b = (t.set_index(at).sort_index() for t in (e[both], x))
+  pd.testing.assert_frame_equal(a, b)
+  names = {f"{part}_{r}" for r in some for part in ("g", "z", "quoted")}
+  assert names <= set(h) < set(g)
+  pd.testing.assert_frame_equal(g[h.columns], h)
+
+
 def test_other_indexes_have_a_trading_clock_and_monthlies(few):
   # In hours; three of the expiries are at ten in the morning in New York.
   hours = 24 * np.array([4, 18, 25, 53, 67, 109, 200]) - [0, 7, 0, 7, 0, 7, 0]
@@ -906,7 +1061,8 @@ def test_a_run_counts_failed_rules_and_stops_at_a_bug(
   few.RULES["bass"] = fail
   few.run(load, ["a", "b"], tmp_path / "run", 1)
   e = pd.read_parquet(tmp_path / "run" / "errors.parquet")
-  sums = [p + x for p in ("", "vol_", "in_") for x in ("err", "power", "own")]
+  parts, levels = ("", "mid_", "vol_", "in_"), ("err", "power", "own")
+  sums = [p + x for p in parts for x in levels]
   bad = e.rule == "bass"
   assert bad.any()
   assert e.loc[bad, sums].isna().all(axis=None)

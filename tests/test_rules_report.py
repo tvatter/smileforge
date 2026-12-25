@@ -124,6 +124,7 @@ def write_run(results, name, underlying, days):
     u = rng.random(len(x)) * (scale if col != "err" else 1)
     x[col], x[f"vol_{col}"] = n * u, n_vol * u / 10
     x[f"in_{col}"] = np.floor(n * (1 - u))
+    x[f"mid_{col}"] = n * (u + 0.5)
   x = x.assign(n=n, n_vol=n_vol, level=1, power_level=1, own_level=1, cut=False)
   x = x[(x.fit != "none") | x.rule.isin(["rays", "strike"])]
 
@@ -135,6 +136,10 @@ def write_run(results, name, underlying, days):
     g[f"g_{rule}"] = 0.0 if rule == "rays" else rng.random(len(g)) - 0.1
     g[f"z_{rule}"] = 9 * rng.random(len(g)) - 5
     g[f"quoted_{rule}"] = rng.random(len(g)) < 0.5
+    g[f"inner_{rule}"] = np.maximum(g[f"g_{rule}"], rng.random(len(g)) - 0.02)
+  for rule in ("shape", "white"):
+    g[f"growth_{rule}"] = rng.random(len(g)) - 0.05
+    g[f"growth_inner_{rule}"] = g[f"growth_{rule}"] + 0.03
   g.loc[g.g_d2.idxmax(), "g_d2"] = -np.inf
 
   f = g.drop_duplicates(["day", "clock", "design", "fit"])
@@ -205,6 +210,22 @@ def test_levels_and_robustness(run):
         assert r["diff"] == pytest.approx(a - b, rel=1e-9)
         assert r.days == len(DAYS)
 
+  # Against every rule, beyond two weeks and within them.
+  for unit in ("", "mid_"):
+    tab = report.against(main, unit)
+    assert len(tab) == 4 * 2 * len(report.ORDER)
+    for span, y in (("beyond 14d", far), ("within 14d", main[main.e == 6])):
+      y = y[y.design == "thin-0.4"]
+      for name, rule, level in (
+        ("usual", "strike", "err"),
+        ("strike", "strike", "power"),
+        ("white", "white", "power"),
+      ):
+        r = tab.loc[("thin-0.4", span, name)]
+        a, b = mean(y, "rays", unit + "power"), mean(y, rule, unit + level)
+        assert (r.rays, r.base) == pytest.approx((a, b), rel=1e-12)
+        assert r.change_lo95 < r.change == pytest.approx(a / b - 1, rel=1e-9)
+
   tab = report.robust(x, "trading")
   assert list(tab.index.unique("design")) == report.DESIGNS
   every = x[(x.design == "thin-0.4") & (x["T"] > 14 / 365)]
@@ -259,6 +280,42 @@ def test_negative_densities(run):
   assert tab.negative["usual"] == tab.negative["strike"]
   y = far[far.design == "thin-0.8"]
   assert tab["thin-0.8"]["usual"] == pytest.approx(mean(y, "strike", "err"))
+
+
+def test_violations_count_two_expiries_once(run):
+  from experiments.benchmark import rules_report as report
+
+  g = run[1]
+  tab = report.distinct(g)
+  for rule, what, where, value in (
+    ("d2", "density", "everywhere", g.g_d2),
+    ("strike", "density", "quoted", g.g_strike.where(g.quoted_strike)),
+    ("strike", "density", "inner", g.inner_strike),
+    ("white", "growth", "everywhere", g.growth_white),
+    ("shape", "growth", "inner", g.growth_inner_shape),
+  ):
+    r, least = tab.loc[(rule, what, where)], {}
+    for q, x in zip(g.itertuples(), value):
+      pair = q.snapshot, q.T0, q.T1
+      least[pair] = np.fmin(least.get(pair, np.inf), x)
+    assert len(g) > r.of == len(least)
+    assert r["rows"] == (value < -1e-9).sum()
+    for size in (1e-9, 1e-3, 1e-2):
+      n = sum(x < -size for x in least.values())
+      assert r[f"below {size:g}"] == n > 0
+    assert r["rows"] >= r["below 1e-09"]
+    assert r["least"] == min(least.values())
+  r = tab.loc[("d2", "density", "everywhere")]
+  assert r["rows"] > r["below 1e-09"]
+  # The count of the other table, and rules without a check have no row.
+  assert tab.loc[("d1", "density", "everywhere"), "rows"] == (g.g_d1 < 0).sum()
+  names = tab.index.get_level_values
+  assert "blend" not in names("rule")
+  assert set(names("rule")[names("what") == "growth"]) == {"shape", "white"}
+  # Runs from before have no values at quoted strikes only.
+  old = g.drop(columns=[c for c in g if "inner" in c or "growth" in c])
+  part = tab[(names("what") == "density") & (names("where") != "inner")]
+  pd.testing.assert_frame_equal(report.distinct(old), part)
 
 
 def test_a_quote_without_a_price_is_no_error_of_zero(run):
@@ -523,6 +580,34 @@ def test_rows_have_the_numbers_of_the_report(reported, tmp_path):
   row = [f"{mean(thin, r, f'vol_{c}', 'n_vol'):.2f}" for r, c in THREE]
   row += [f"{100 * mean(thin, r, f'in_{c}'):.0f}" for r, c in THREE]
   assert cells(tmp_path, "points-ndx")[3][2:] == row
+  # White's rule beyond two weeks and within them, and distances to the mid.
+  near = main[(main.design == "thin-0.8") & ~main.beyond]
+  row, want = cells(tmp_path, "white-ndx")[3], []
+  for part in (thin, near):
+    a, b = (mean(part, r, "power") for r in ("white", "rays"))
+    want += [f"{a:.3f}", f"{b:.3f}", f"${100 * (b / a - 1):.0f}$ [$"]
+  assert row[:2] == ["", "factor $5$"]
+  assert len(row) == 8
+  assert all(x.startswith(y) for x, y in zip(row[2:], want))
+  row = cells(tmp_path, "mid-ndx")[3]
+  at = [
+    ("strike", "err"),
+    *((r, "power") for r in ("strike", "shape", "white")),
+  ]
+  want = [mean(thin, r, f"mid_{c}") for r, c in (*at, ("rays", "power"))]
+  assert row[2:7] == [f"{e:.3f}" for e in want]
+  for x, base in zip(row[7:], want):
+    assert x.startswith(f"${100 * (want[-1] / base - 1):.0f}$ [$")
+  # Pairs with a negative density, and distinct ones by size.
+  rows, tab = cells(tmp_path, "violations"), tabs["distinct_all"]
+  assert len(rows) == 8
+  row = next(r for r in rows if r[0] == "$V$" and r[1] == "$d_1$")
+  want = [
+    f"{tab.loc[('d1', 'density', where), c]:,}"
+    for where in ("everywhere", "quoted")
+    for c in ("rows", "below 1e-09", "below 0.001", "below 0.01")
+  ]
+  assert row[3:] == want
   cases = [r[0] for r in cells(tmp_path, "robust-ndx")]
   assert cases == list(tex.CASES.values())
   assert len(cells(tmp_path, "regions-ndx")) == 3

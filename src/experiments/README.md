@@ -119,7 +119,7 @@ uv run python -m experiments.benchmark.stocks run --workers 34   # results/stock
 uv run python -m experiments.benchmark.stocks report --tex docs/paper/tables
 ```
 
-`rules` refuses snapshots that differ from `data/manifest.csv` and never overwrites a run. An SPX day takes about 100 s on one core, most of it for the dense arbitrage checks of every gap.
+`rules` refuses snapshots that differ from `data/manifest.csv` and never overwrites a run. An SPX day takes about 100 s on one core, most of it for the dense arbitrage checks of every gap. With `--rules` it scores and checks some of the rules only, which takes less than half as long. The section "Additions after a review" of the protocol comes from such a run, `bench rules $d --rules rays strike shape white`, in a data directory of its own.
 
 Implementation notes:
 

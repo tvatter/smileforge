@@ -276,6 +276,22 @@ def test_the_rules_on_a_made_up_chain():
   assert (e.rays[["next", "ends"]] < 0.01).all()
   assert (e.strike["ends"] > 0.4).all()
   assert (e.strike["across"] > 4).all()
+  # Without the jump the variance is linear in calendar time. After the jump
+  # its power of time is below one, so that level is the higher one. In
+  # `across` the jump lies between the two smiles, which no clock knows: both
+  # levels are too low there, the power more so.
+  one = errors[(errors.rule == "rays") & (errors.fit == "lscw")]
+  level = one.groupby("design")[["level", "power_level", "own_level"]].mean()
+  higher = level.power_level > level["level"]
+  assert higher.to_dict() == dict(across=False, ends=True, next=True)
+  off = np.sqrt(level.div(level.own_level, axis=0)) - 1
+  assert (off.loc[["next", "ends"], ["level"]].abs() < 0.01).all(axis=None)
+  assert (off.loc["across", ["level", "power_level"]] < -0.1).all()
+  sums = one.groupby("design")[["err", "power", "own", "mid_own", "n"]].sum()
+  mean = sums.div(sums.n, axis=0)
+  assert (mean.power > mean.own + 1).all()
+  assert mean.err["next"] < 1e-3 < 1 < mean.err["across"]
+  assert (mean.mid_own.between(mean.own, mean.own + 1)).all()
   # Only `across` has an event between the two smiles.
   assert e["strike-event"].isna().groupby("design").all().to_dict() == {
     "across": False,
@@ -313,6 +329,11 @@ def test_means_over_snapshots_and_blocks_of_weeks():
   np.testing.assert_allclose(d.rays, [1.0, 0.5, 0.5])
   np.testing.assert_allclose(d.strike, [1.0, 1.5, 0.25])
   c = stocks.compare(x)
+  # The same rule with other errors, as between two levels.
+  y = x.assign(other=x.own.where(x.rule == "strike", 1e9))
+  pd.testing.assert_series_equal(
+    pd.Series(stocks.compare(y, against="other")), pd.Series(c)
+  )
   assert (c["snapshots"], c["announcements"], c["better"]) == (3, 2, 1)
   assert c["weeks"] == 2
   assert c["rays"] == pytest.approx(2 / 3)
@@ -387,6 +408,17 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   assert (n.failed == 0).all()
   files = {p.stem for p in out.glob("*.csv")}
   assert files >= {"rules", "points", "inside", "regions", "names", "gaps"}
+  assert files >= {"distinct", "levels", "levels_mid", "rules_power"}
+  errors = pd.read_parquet(out / "errors.parquet")
+  errors = errors[(errors.window == "ordinary") & (errors.design == "ends")]
+  tab = pd.read_csv(out / "levels.csv")
+  tab = tab.set_index(["level", "fit", "window", "design"])
+  for level, a, b in (("power", "power", "power"), ("usual", "power", "err")):
+    r = tab.loc[(level, "cvi", "ordinary", "ends")]
+    for got, rule, col in ((r.rays, "rays", a), (r.base, "strike", b)):
+      y = errors[(errors.fit == "cvi") & (errors.rule == rule)]
+      each = y.groupby("announcement")[[col, "n"]].sum()
+      assert got == pytest.approx((each[col] / each.n).mean(), rel=1e-12)
   c = pd.read_csv(out / "rules.csv").set_index(["against", "design"])
   assert set(c.loc["strike-event"].index) == {"across"}
   assert "strike-event" in (out / "STOCKS.md").read_text()
@@ -414,6 +446,15 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
       r = c.loc[("strike", design, fit, window)]
       assert row[i : i + 2] == [f"{r.base:.3f}", f"{r.rays:.3f}"]
       assert row[i + 2].startswith(f"${100 * r.change:+.0f}$ [$")
+  row = cells("stocks-levels")[3]
+  want = [
+    tab.loc[(level, "lscw", "ordinary", "ends")]
+    for level in ("linear", "power", "own", "usual")
+  ]
+  assert len(row) == 12
+  for i, r in enumerate(want[:3]):
+    assert row[2 + 3 * i : 4 + 3 * i] == [f"{r.base:.3f}", f"{r.rays:.3f}"]
+  assert row[-1] == rules_tex.change(want[3])
   got = {" & ".join(r[:-10]): r[-10:] for r in cells("stocks-rules")}
   labels = {r: x for block in rules_tex.RULES for r, x in block.items()}
   assert set(got) == {labels[r] for r in (*stocks.RULES, stocks.EVENT)}

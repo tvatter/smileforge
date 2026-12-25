@@ -35,6 +35,7 @@ GAIN = 0.10  # (a) thinned chains, beyond SHORT: this share below BASE
 TIE = 0.005  # (b) full chain: half-spreads from BASE
 CLOCK = 0.5  # (d) full SPX chain: trading over calendar time
 SHORT = 14.01  # days; 14 days and a rounding margin
+SIZES = (1e-9, 1e-3, 1e-2)  # of the violations that `distinct` counts
 EVEN = 1.5  # exponent of the skew below which RULE beats BASE (`exponents`)
 # The fourth round: its markets, and the day from which on its claims have to
 # hold as well, since nothing was chosen on later days.
@@ -222,6 +223,23 @@ def levels(x, unit=""):
   return pd.DataFrame(rows.values(), at)
 
 
+def against(x, unit=""):
+  """RULE against the usual rule (`usual`, BASE with the level linear in the
+  clock) and against every other rule, by design, beyond and within SHORT. All
+  but the usual rule have the level that is a power of the clock. unit as in
+  `levels`, or "mid_" for the distance to the mid in half-spreads."""
+  rows = {}
+  for (design, far), g in x.groupby(["design", "beyond"], observed=True):
+    errors = daily(g, f"{unit}power")
+    others = {"usual": daily(g, f"{unit}err")[BASE]}
+    others |= {r: errors[r] for r in errors if r != RULE}
+    for name, e in others.items():
+      at = design, "beyond 14d" if far else "within 14d", name
+      rows[at] = versus(errors[RULE], e.rename("base"))
+  names = pd.MultiIndex.from_tuples(rows, names=["design", "span", "against"])
+  return pd.DataFrame(rows.values(), names)
+
+
 def gains(x, block=1):
   """RULE with the level a power of the clock (`rays`), against BASE with the
   linear one (`usual`: `change`, `better`) and with the same one (`strike`:
@@ -315,6 +333,46 @@ def densities(g):
         nearest=g[f"z_{r}"][bad].abs().min(),
       )
   return pd.DataFrame(rows).T
+
+
+def distinct(g):
+  """The violations of each rule over the pairs of neighboring smiles g, without
+  repeats: two expiries of one snapshot count once, whatever the fits, clocks
+  and designs in which they are neighbors.
+
+  `what` is `density` for the least g, or `growth` for the least growth of the
+  total variance in time (rules.densities). `where` is `everywhere`; `quoted`
+  for the pairs of smiles whose least value is at quoted strikes; or `inner`
+  for the least value at quoted strikes, if the run has it. `rows` counts the
+  pairs of smiles with a violation, as `densities` does. The columns after it
+  count the distinct pairs of expiries whose least value is below minus each of
+  SIZES, `least` is the least of all, and `of` the number of distinct
+  pairs."""
+  at = [c for c in ("snapshot", "symbol", "day", "T0", "T1") if c in g]
+  pair, rows = g.groupby(at).ngroup(), {}
+  for r in ORDER:
+    parts = {}
+    if f"g_{r}" in g:
+      least = g[f"g_{r}"]
+      parts["density", "everywhere"] = least
+      parts["density", "quoted"] = least.where(g[f"quoted_{r}"].astype(bool))
+    for col, *part in (
+      ("inner", "density", "inner"),
+      ("growth", "growth", "everywhere"),
+      ("growth_inner", "growth", "inner"),
+    ):
+      if f"{col}_{r}" in g:
+        parts[tuple(part)] = g[f"{col}_{r}"]
+    for part, x in parts.items():
+      low = x.groupby(pair).min()
+      rows[(r, *part)] = dict(
+        rows=int((x < -SIZES[0]).sum()),
+        **{f"below {size:g}": int((low < -size).sum()) for size in SIZES},
+        least=low.min(),
+        of=len(low),
+      )
+  names = pd.MultiIndex.from_tuples(rows, names=["rule", "what", "where"])
+  return pd.DataFrame(rows.values(), names)
 
 
 def reach(g):
@@ -770,6 +828,12 @@ def main(results, datasets, dest=None, tex=None):
     tab = each(lambda ds, x, g, f, s: levels(main_rows(x), "in_"), among=units)
     tab = tab[[BASE, RULE, "diff", "lo95", "hi95", "days", "weeks"]]
     put("The same, share of the quotes inside the spread", tab, "levels_inside")
+  tab = each(lambda ds, x, g, f, s: against(main_rows(x)))
+  put(f"{RULE} against every rule, the level a power of time", tab, "against")
+  mids = [ds for ds, (x, *_) in data.items() if "mid_err" in x]
+  if mids:
+    tab = each(lambda ds, x, g, f, s: against(main_rows(x), "mid_"), among=mids)
+    put("The same, distance to the mid in half-spreads", tab, "against_mid")
   tab = each(lambda ds, x, g, f, s: every_rule(main_rows(x), g))
   put("Every rule: errors beyond 14 days, negative densities", tab, "rules")
   pairs = {ds: g for ds, (_, g, *_) in data.items() if f"g_{BASE}" in g}
@@ -781,10 +845,16 @@ def main(results, datasets, dest=None, tex=None):
     }
     tab = pd.concat(parts).rename_axis(["data", "fit", "design", "rule"])
     put("Pairs with a negative density at some weight", tab, "densities")
+    tab = pd.concat(
+      {ds: distinct(g) for ds, g in pairs.items()}, names=["data"]
+    )
+    put("Distinct pairs of expiries with a violation", tab, "distinct")
     # Two data sets can share fits, those of one run in calendar time.
     one = ["snapshot", "clock", "fit", "design", "T0"]
     pairs["all"] = pd.concat(pairs.values()).drop_duplicates(one)
     put("The same, all data together", densities(pairs["all"]), "densities_all")
+    tab = distinct(pairs["all"])
+    put("Distinct pairs, all data together", tab, "distinct_all")
     tab = pd.concat({ds: reach(g) for ds, g in pairs.items()}, names=["data"])
     put("Largest V^2 - k V V'", tab, "reach")
   tab = each(lambda ds, x, g, f, s: lines(s))
