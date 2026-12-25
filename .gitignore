@@ -32,4 +32,5 @@ docs/paper/*
 !docs/paper/*.bib
 !docs/paper/*.md
 !docs/paper/checks/
+!docs/paper/numbers/
 !docs/paper/tables/

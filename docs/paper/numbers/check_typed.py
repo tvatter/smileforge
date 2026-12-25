@@ -1,0 +1,267 @@
+"""Compare numbers typed in the article and the supplement with their sources.
+
+  python -B docs/paper/numbers/check_typed.py RESULTS CBOE
+
+RESULTS is the folder of a run, as for make_numbers.py. CBOE has the two lists
+of Cboe's symbol directory, equity_index_options.csv and weeklys_options.csv.
+Every line of the output has a passage of the text, the value of the source, and
+OK or WRONG. The program fails if a passage is no longer in the text.
+"""
+
+import math
+import re
+import sys
+from pathlib import Path
+
+import pandas as pd
+from scipy.optimize import brentq
+from scipy.stats import norm
+
+root, cboe = Path(sys.argv[1]), Path(sys.argv[2])
+here = Path(__file__).resolve().parents[1]
+FILES = {"article": "averaging-smiles.tex", "supplement": "supplement.tex"}
+text = {
+  n: re.sub(r"\s+", " ", (here / file).read_text()) for n, file in FILES.items()
+}
+bad = 0
+
+
+def check(name, passage, ok, source):
+  """The passage has to be in the text as typed, and the source has to agree."""
+  global bad
+  found = passage in text[name]
+  good = found and bool(ok)
+  bad += not good
+  print(
+    "OK   " if good else "WRONG",
+    name,
+    "|",
+    passage,
+    "| source:",
+    source,
+    "" if found else "| NOT IN THE TEXT",
+  )
+
+
+def pct(x):
+  return f"{100 * x:+.0f}"
+
+
+report = root / "rules-report"
+
+# Cboe's symbol directory (one line of header each)
+n = [
+  len((cboe / f).read_text(encoding="latin-1").splitlines()) - 1
+  for f in ("equity_index_options.csv", "weeklys_options.csv")
+]
+check(
+  "article",
+  "listed options on 5,384 underlyings, and only 825 of them",
+  n == [5384, 825],
+  n,
+)
+
+# arithmetic in the article
+top = [math.sqrt(24) * 100, math.sqrt(24 * 12) * 100]
+check(
+  "article",
+  "as high as about $490\\%$, and for one month as high as about $1{,}700\\%$",
+  [round(x, -1) for x in top] == [490, 1700],
+  top,
+)
+check(
+  "article",
+  "only where $-kV'/V=599$",
+  round(24 / 0.2**2 - 1) == 599,
+  24 / 0.2**2 - 1,
+)
+s = 0.2 * math.sqrt(14 / 365)
+check(
+  "article",
+  "an implied volatility of about $500\\%$",
+  abs((24 * s) ** (1 / 3) / math.sqrt(14 / 365) - 5) < 0.05,
+  (24 * s) ** (1 / 3) / math.sqrt(14 / 365),
+)
+r = [(24 * x) ** (1 / 3) for x in (0.01, 0.02, 0.04)]
+check(
+  "article",
+  "The right side is $0.62$ for $s=1\\%$, $0.78$ for $2\\%$ "
+  "and $0.99$ for $4\\%$",
+  [round(x, 2) for x in r] == [0.62, 0.78, 0.99],
+  r,
+)
+check(
+  "article",
+  "$e^{0.8}\\approx2.2$, or $e^{1.6}\\approx5$",
+  round(math.exp(0.8), 1) == 2.2 and round(math.exp(1.6)) == 5,
+  [math.exp(0.8), math.exp(1.6)],
+)
+g = 1.2
+check(
+  "article",
+  "this is $-2.6$, against $-1.0$ for averages of $V^2$ at equal strike "
+  "and $0.2$ for those of $V$ along rays",
+  [round(x, 1) for x in (g * g - 4, g * (g - 2), g * (g - 1))]
+  == [-2.6, -1.0, 0.2],
+  [g * g - 4, g * (g - 2), g * (g - 1)],
+)
+
+
+# the pair of events of the introduction, from call prices
+def smile(events, s):
+  def price(K):
+    out = 0
+    for p, m in events:
+      d = (math.log(m / K)) / s + s / 2
+      out += p * (m * norm.cdf(d) - K * norm.cdf(d - s))
+    return out
+
+  return price
+
+
+def black(k, v):
+  return norm.cdf(-k / v + v / 2) - math.exp(k) * norm.cdf(-k / v - v / 2)
+
+
+def vol(c, k):
+  return brentq(lambda v: black(k, v) - c, 1e-3, 3, xtol=1e-14)
+
+
+def two(up, down):
+  return [
+    (down / (up + down), 1 + up),
+    (up / (up + down), 1 - down),
+  ]
+
+
+e0, e1 = two(0.05, 0.25), two(0.24, 0.12)
+C0 = smile(e0, 0.02)
+C1 = smile([(p * q, a * b) for p, a in e0 for q, b in e1], 0.03)
+
+
+def middle(K):
+  k = math.log(K)
+
+  def f(C):
+    return vol(C(K), k)
+
+  return black(k, math.sqrt((f(C0) ** 2 + f(C1) ** 2) / 2))
+
+
+def slope(K, h=2e-5):
+  return (middle(K + h) - middle(K - h)) / (2 * h)
+
+
+prob = slope(0.84) - slope(0.775)
+check(
+  "article",
+  "a probability of $-0.7\\%$ to prices between 77.5\\% and 84\\% "
+  "of the forward",
+  round(100 * prob, 1) == -0.7,
+  prob,
+)
+
+# reach of the condition on single stocks
+q = pd.concat(
+  [
+    pd.read_csv(root / d / "reach.csv").assign(run=d)
+    for d in ("stocks", "stocks-2")
+  ]
+)
+first = q[q.fit == "lscw"]
+check(
+  "article",
+  "On single stocks it is at most $2.5$ with the first",
+  round(first.reach.max(), 1) == 2.5,
+  first.reach.tolist(),
+)
+second = q[q.fit == "cvi"]
+check(
+  "supplement",
+  "where it reaches $986$",
+  any(abs(second[c].max() - 986) < 1 for c in ("near", "reach")),
+  second[["run", "near", "reach", "pairs"]].values.tolist(),
+)
+
+# single years
+b = pd.read_csv(report / "robust.csv").set_index(["data", "design", "case"])
+
+
+def year(data, design, case):
+  x = b.loc[(data, design, case)]
+  return [pct(x.change), pct(x.change_lo95), pct(x.change_hi95)]
+
+
+def fmt(v):
+  return f"${v[0]}\\%$ [${v[1]}$, ${v[2]}$]"
+
+
+for data, design, case, tail in [
+  ("rut", "monthlies", "2023", " on the Russell~2000 in 2023"),
+  ("ndx", "monthlies", "2023", " on the Nasdaq-100 in 2023"),
+  ("spx-2023-24", "monthlies", "2023", " on SPX in 2023"),
+  ("rut", "one-out", "2023", " in 2023"),
+  ("rut", "one-out", "2024", " in 2024"),
+]:
+  v = year(data, design, case)
+  check("supplement", fmt(v) + tail, True, v)
+y = b.reset_index()
+y = y[y.case.str.fullmatch(r"20\d\d")]
+lost = {(r.data, r.design, r.case) for r in y.itertuples() if r.change > 0}
+check(
+  "supplement",
+  "there are losses against the usual rule in single years",
+  len(lost) == 5 and all(d in ("monthlies", "one-out") for _, d, _ in lost),
+  sorted(lost),
+)
+check(
+  "supplement",
+  "no choice and no year turns a gain into a loss",
+  (lambda z: z.change.max() < 0 and z.same.max() < 0)(
+    b.reset_index()[
+      lambda z: (
+        z.design.isin(["thin-0.4", "thin-0.8"])
+        & ~z.data.isin(["spx-dev", "crypto-dev"])
+      )
+    ]
+  ),
+  "largest change and same below zero",
+)
+
+# exponents and the two failures of the prediction
+x = pd.read_csv(report / "exponents.csv").set_index(["data", "maturity"])
+v = x.loc[("spx-test", "0-14d")]
+check(
+  "supplement",
+  f"it is ${v.g:.2f}$ [${v.lo95:.2f}$, ${v.hi95:.2f}$]",
+  True,
+  v[["g", "lo95", "hi95"]].tolist(),
+)
+v = x.loc[("rut", "14-60d")]
+check("supplement", f"it is ${v.g:.2f}$ between 14 and 60 days", True, v.g)
+m = pd.read_csv(report / "power_maturity.csv").set_index(
+  ["data", "design", "maturity"]
+)
+p, q = (
+  m.loc[("spx-test", "thin-0.4", "0-14d")],
+  m.loc[("spx-test", "thin-0.8", "0-14d")],
+)
+check(
+  "supplement",
+  f"${p.rays:.3f}$ against ${p.strike:.3f}$ at the factor $2.2$ and "
+  f"${q.rays:.3f}$ against ${q.strike:.3f}$ at the factor $5$",
+  p.rays > p.strike and q.rays > q.strike,
+  [p.rays, p.strike, q.rays, q.strike],
+)
+check(
+  "supplement",
+  "there the rays have the smaller error",
+  all(
+    m.loc[("rut", d, "14-60d")].rays < m.loc[("rut", d, "14-60d")].strike
+    for d in ("thin-0.4", "thin-0.8")
+  ),
+  "rut, 14-60d",
+)
+
+print("wrong:", bad)
+sys.exit(bad > 0)
