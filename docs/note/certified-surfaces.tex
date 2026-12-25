@@ -1,5 +1,5 @@
-% Fit, repair, certify: arbitrage-free implied volatility surfaces from spline
-% slices.
+% Fit, repair, certify, interpolate: arbitrage-free implied volatility surfaces
+% from spline slices.
 % Build with `make note` (latexmk, pdfLaTeX). The PDF is not tracked.
 \documentclass[10pt,a4paper,twocolumn]{article}
 
@@ -58,8 +58,8 @@
 \newcommand{\bnu}{\boldsymbol{\nu}}
 \newcommand{\bmu}{\boldsymbol{\mu}}
 
-\title{Fit, Repair, Certify: Arbitrage-Free Implied Volatility Surfaces from
-  Spline Slices\thanks{Working note. Code:
+\title{Fit, Repair, Certify, Interpolate: Arbitrage-Free Implied Volatility
+  Surfaces from Spline Slices\thanks{Working note. Code:
   \href{https://github.com/tvatter/smileforge}{github.com/tvatter/smileforge}.}}
 \author{Thibault Vatter}
 \date{??}
@@ -67,20 +67,22 @@
 \begin{document}
 \maketitle
 
-% The numbers: spx-test_stage_accuracy.csv, model CVI, stages fit and final,
+% The numbers: spx-test_stage_accuracy.csv, fit CVI, stages fit and final,
 % columns certified and fits.
 \begin{abstract}
-We build flexible implied volatility surfaces free of static arbitrage at every
-strike and time up to the last expiry. Each slice of total variance is a cubic
-spline with straight wings, fitted by any method, and finitely many polynomial
-signs decide whether it is free of arbitrage. Where a fit fails, small quadratic
-programs repair it. A certificate proves the conditions for the stored numbers
-or rejects the surface. Between two expiries, averages of total volatility along
-rays from the origin keep the guarantee, under one more condition on the slices.
-Of 1,638 fits of \emph{Convex Volatility Interpolation}
-\citep[CVI,][]{deschatres2026convex} to S\&P 500 chains, none certifies as
-fitted and all do once repaired. We also propose a faster fit, with \emph{Level,
-Skew, Curvature, Wing} (LSCW) slices.
+We build implied volatility surfaces free of static arbitrage at every strike
+and time up to the last expiry, in four steps. \emph{Fit}: each slice of total
+variance is a cubic spline with straight wings, in any parametrization and by
+any method. \emph{Repair}: the conditions against arbitrage are the signs of
+finitely many polynomials, and small quadratic programs restore those that the
+fit breaks. \emph{Certify}: a test proves the conditions for the stored numbers,
+or rejects the surface. \emph{Interpolate}: averages of total volatility along
+rays keep the guarantee between two expiries. The last three apply to
+\emph{Convex Volatility Interpolation} \citep[CVI,][]{deschatres2026convex}: of
+its 1,638 fits to S\&P 500 chains, none certifies as fitted and all do once
+repaired. They apply as well to P-splines fitted to each expiry alone, and to
+the slices that we propose, \emph{Level, Skew, Curvature, Wing} (LSCW), which
+are intuitive, faster to fit than CVI, and as accurate on held-out quotes.
 \end{abstract}
 
 \section{Introduction} \label{sec:intro}
@@ -100,77 +102,77 @@ Inspired} (SVI) slices \citep{gatheral2004parsimonious} and \emph{Surface SVI}
 but are convex in log-strike. Mixtures of Black--Scholes calls are free of
 arbitrage everywhere, but take seconds to fit to a full surface
 \citep{buehler2026sanos}. In implied variance, flexible methods enforce the
-conditions at finitely many points, if at all. The \emph{Convex Volatility
-Interpolation} (CVI) of \citet{deschatres2026convex} imposes a linearized
-butterfly condition and the calendar condition at finitely many strikes. Small
-violations survive between these strikes and around the end knots. None that we
-found is worth its trading cost. But a local volatility needs a nonnegative
-calendar derivative and density. On ?? of 126 days of S\&P 500 options, the
-slices of CVI have strikes within the quotes where there is none, however they
-are joined in time.
+conditions at finitely many points, if at all, and none that we know of proves
+them for the surface that it returns.
 
-Yet for slices of the form that CVI uses, the conditions need not be sampled.
-In a \emph{spline slice}, the total variance at one expiry is $w(k)=a^2f(k/a)$,
-with a level $a$ and a shape $f$: a cubic spline of class $C^1$ in the
-normalized moneyness $k/a$, continued along its tangents in the two wings. The
-absence of butterfly arbitrage is then equivalent to finitely many polynomial
-sign conditions: on a cubic and a polynomial of degree ten on each knot cell,
-and on the slope of each wing and a quadratic along it. Calendar order between
-two expiries amounts to signs of cubics and to the order of the wing slopes.
+% The audit of the run tree (see Numerical Evidence), set spx-test, fits CVI and
+% LSCW, column local_surfaces.
+The \emph{Convex Volatility Interpolation} (CVI) of
+\citet{deschatres2026convex}, for example, is a quadratic program over all
+expiries, with a linearized butterfly condition and the calendar condition at
+finitely many strikes. No violation that we found between them is worth its
+trading cost. But a local volatility needs a nonnegative density and a total
+variance that never decreases in time. On ?? of 126 days of S\&P 500 options,
+the slices of CVI have strikes between the quotes where there is none, however
+they are joined in time; before its repair, our own fit has some on ??.
 
-Between two expiries, we average the total volatility $V=\sqrt w$ of the slices
-along rays from the origin of the $(k,V)$ plane: at equal $k/V$, not at equal
-strike. \citet{vatter2026averaging} shows that averages of two slices without
-arbitrage have none either, under one more bound, which allows any at-the-money
-volatility with $\sigma\sqrt T\le4.9$. For spline slices, it is a cubic
-inequality on each cell and one comparison in each wing (\cref{thm:rays}). So
-finitely many tests at the expiries guarantee the surface at every date.
+Yet for cubic splines, the conditions need not be sampled. In a \emph{spline
+slice}, the total variance at one expiry is $w(k)=a^2f(k/a)$, with a level $a$
+and a shape $f$: a cubic spline of class $C^1$ in the normalized moneyness
+$k/a$, continued along its tangents in the two wings. The slices of CVI have
+this form, and so does any cubic spline of implied or total variance with
+straight wings. The absence of arbitrage at the expiries is then equivalent to
+the signs of finitely many polynomials, of degree ten at most, between the knots
+and along the wings.
 
-Two operations follow the fit, whatever it is. \emph{Certify} proves the
-conditions for the numbers actually stored, in integer arithmetic, or rejects
-the surface; a floating-point filter with a proven error bound about halves its
-time. \emph{Repair} runs only after a rejection: small quadratic programs move
-the parameters the least, in a metric taken from the fit, until sufficient forms
-of the conditions hold, and the result is certified again. So the guarantee does
-not depend on rounding, on the convergence of the repair or on the code of the
-fit.
+Three steps then lead from the slices of a fit, whatever its method, to a
+surface free of static arbitrage. They are what is new here:
+\begin{itemize}
+  \item \emph{Repair} restores the signs that the fit breaks. Small quadratic
+    programs move the slices of all expiries together, as little as possible in
+    a metric taken from the fit, and return slices of the same family.
+  \item \emph{Certify} proves the conditions for the numbers actually stored, at
+    every strike, or rejects the surface. So the guarantee does not depend on
+    rounding, on the convergence of the repair or on the code of the fit.
+  \item \emph{Interpolate} averages the total volatility $V=\sqrt w$ of two
+    consecutive slices along rays from the origin of the $(k,V)$ plane: at equal
+    $k/V$, not at equal strike. \citet{vatter2026averaging} proves that such
+    averages of two slices without arbitrage have none, under a bound that
+    allows any at-the-money volatility up to $\sigma\sqrt T=4.89$. For spline
+    slices, the bound adds a cubic inequality per cell and a comparison per wing
+    (\cref{thm:rays}), so finitely many tests at the expiries cover every date.
+\end{itemize}
 
-Both operations apply to CVI as it stands. We also propose a fit built for them.
-The \emph{Level, Skew, Curvature, Wing} (LSCW) slice has a natural cubic spline
-as its shape, equal to one at the money, and parameters that are read off the
-smile. Its fit ignores the conditions, at a cost linear in the number of
-expiries. One term of its objective, the \emph{coupling}, ties the shapes of
-consecutive expiries and so keeps the repair small.
+The steps ask for the slices only, so a desk can keep its own fit. We also
+propose one, \emph{Level, Skew, Curvature, Wing} (LSCW), whose parameters are
+read off the smile. It is a small robust least squares without constraints, at a
+cost linear in the number of expiries. One of its terms, the \emph{coupling},
+ties the shapes of consecutive expiries and keeps the repair small.
 
-% Numbers: results/report/ of the final run tree (see Numerical Evidence).
-% spx-test_stage_accuracy.csv, stage fit of LSCW and CVI, columns certified and
-% fits; *_stage_accuracy.csv, stages fit and repair, column all;
-% btc-test_stage_accuracy.csv, model LSCW, stages final and linear, column
-% expiry; the ablation; timing.csv, set spx, column total.
-We test both fits on held-out quotes, over six months of daily option chains on
-the S\&P 500 index (SPX) and on bitcoin (BTC), and on synthetic markets
-(\cref{tab:results}). Of the 1,638 SPX surfaces of each, almost none certifies
-as fitted and all do once repaired, while the overall error moves by about one
-percent or less. At held-out BTC expiries, LSCW is 0.54 half-spreads outside the
-bid-ask spread with averages along rays, and 0.91 with total variance linear in
-time; on SPX the two tie. LSCW is closer to held-out strikes and wings than CVI
-as published. In the wings, the coupling explains all of this lead on BTC and
-??\% of it on SPX; with the knots of LSCW and less smoothing too, the program of
-CVI catches up (\cref{tab:ablation}). LSCW is also faster: its fit 3.4 times on
-SPX, where a certified surface takes ??\,ms, against ?? for CVI
-(\cref{tab:time}).
+% Table of errors: Certified on SPX, before and after; P-splines, SPX wings.
+% Table of times: CVI-optimized over LSCW, column Fit, and LSCW, column Total,
+% on SPX.
+\Cref{sec:evidence} takes four fits through these steps: P-splines
+\citep{eilers1996flexible} fitted to each expiry alone, CVI as in its paper, CVI
+with optimized settings, and LSCW. The data are six months of daily option
+chains on the S\&P 500 index (SPX) and on bitcoin (BTC), and synthetic markets.
+As fitted, almost no SPX surface certifies; after the steps, all do. This costs
+almost no accuracy at held-out quotes. P-splines, which know nothing of
+arbitrage, even gain: their error in the wings of SPX falls from ?? to ??
+half-spreads. LSCW performs as well as CVI with optimized settings, and its fit
+is ?? times faster on SPX, where a certified surface takes ??\,ms.
 
 The contributions are:
 \begin{enumerate}
-  \item for spline slices of any model, CVI included: the reduction of the
-    absence of static arbitrage to finitely many sign tests on the slices
-    (\cref{prop:slice,prop:surface}), a repair onto sufficient forms of these
-    tests, and a certificate that proves them for the stored numbers;
-  \item LSCW: a slice with parameters that are read off the smile and shapes
-    flexible enough for events, and a fast fit; and a measure of what its
-    coupling of consecutive expiries brings, to it and to CVI.
+  \item for any spline slices, however parametrized and fitted: a repair, a
+    certificate, and an interpolation that keeps the guarantee between the
+    expiries, by the theorem of \citet{vatter2026averaging}
+    (\cref{sec:slice,sec:surface,sec:repair});
+  \item LSCW, whose level, skew, curvature and wing slopes are read off the
+    smile, with a fast fit without constraints (\cref{sec:lscw});
+  \item evidence for four fits alike: what the steps remove, what they cost, and
+    that LSCW performs as well as CVI (\cref{sec:evidence}).
 \end{enumerate}
-The theorem on averages along rays is that of \citet{vatter2026averaging}.
 
 \paragraph{Related work} In price space, the conditions are linear in the
 prices. \citet{kahale2004arbitrage} interpolates call prices that are already
@@ -181,21 +183,27 @@ B-spline or Bernstein coefficients of calls; \citet{andreasen2011volatility}
 obtain prices from one implicit finite-difference step of a local volatility
 model per expiry; \citet*{monteiro2008recovering} recover a cubic-spline density
 that is nonnegative everywhere; \citet{buehler2026sanos} fit mixtures of
-Black--Scholes calls that are free of arbitrage at every strike and time. In
-implied variance, the conditions are nonlinear. They are analytic for SSVI
+Black--Scholes calls that are free of arbitrage at every strike and time.
+
+In implied variance, the conditions are nonlinear. They are analytic for SSVI
 \citep{gatheral2014arbitrage} and for raw SVI slices \citep{martini2022no}. WSVI
 \citep{clevenger2026wsvi} factors total variance into a level and a
 dimensionless shape, as a spline slice does. For flexible shapes, earlier work
 that we know of \citep[see][Table~8]{wiese2026gromm} penalizes the conditions
 \citep{ackerer2020deep}, imposes them between the wings at finitely many strikes
 \citep{deschatres2026convex} or tests each interval of a cubic spline from a few
-values of its density \citep[Section~6]{jackel2014clamping}. Interval arithmetic
-has certified two given SVI slices on a bounded range of strikes
-\citep[Proposition~3.3]{noguer2026mathematics}. For a fitted surface with
-flexible shapes in implied variance, we are not aware of a proof at every
-strike. Ours follows the pattern of verified computation
-\citep{rump2010verification,peyrl2008computing}: floating point proposes, a
-proof on the stored numbers decides.
+values of its density \citep[Section~6]{jackel2014clamping}.
+
+Each step has forerunners. \citet*{cohen2020detecting} repair the quotes before
+a fit, and \citet[Section~7]{jackel2014clamping} a fitted slice, by an
+interpolation of prices where it fails; ours moves all slices together, and they
+stay splines. Interval arithmetic has certified two given SVI slices on a
+bounded range of strikes \citep[Proposition~3.3]{noguer2026mathematics}; our
+certificate covers every strike of a fitted surface. It follows the pattern of
+verified computation \citep{rump2010verification,peyrl2008computing}: floating
+point proposes, a proof on the stored numbers decides. Between expiries, the
+usual total variance linear in time can create butterfly arbitrage from two
+slices that have none \citep{lefloch2026linear}; averages along rays do not.
 
 \paragraph{Notation and setting} We price European options under
 deterministic discounting $D_T$, proportional carry and a positive forward
@@ -225,31 +233,43 @@ where it is affine. Its second derivative may jump at the knots. No
 convexity in $k$ is assumed: $f$ may be W-shaped, as before an earnings
 date.
 
+Every cubic spline of total variance in $k/a$ with straight wings has this form,
+in any basis, and so has every such spline of the implied variance $w/T$. The
+level may be a parameter of the fit or an estimate made before it. A spline of
+the volatility itself is not in the class, as its square is not a cubic.
+
 A \emph{family} of spline slices fixes the knots and writes the shape as
 \begin{equation}\label{eq:family}
   f(z)=\varphi_0+\sum_r\beta_r\varphi_r(z),
 \end{equation}
 where $\varphi_0$ is the constant $0$ or $1$, the basis functions
 $\varphi_r$ are such splines, and the \emph{shape vector}
-$\bbeta:=(\beta_r)_r$ collects the shape parameters.
-We consider two families: CVI, described next, whose level is data, and LSCW,
-defined in \cref{sec:lscw}, whose level is a parameter, the ATM total standard
-deviation, and whose shape is a natural cubic spline with $f(0)=1$.
+$\bbeta:=(\beta_r)_r$ collects the shape parameters. P-splines and CVI are two
+examples; \cref{sec:lscw} adds LSCW.
 
-\paragraph{CVI} \citet{deschatres2026convex} fits the implied variance
-$\sigma^2$ of an expiry $T$ as a cubic spline in
-$z=k/(\sigma^*\sqrt{T})$, with a knot at zero and linear beyond the end
-knots, where $\sigma^*$ is an estimate of the ATM volatility made before
-the fit. In total variance, $w=T\sigma^2$ is \cref{eq:slice} with level
-$a=\sigma^*\sqrt{T}$, which is data, and shape $f=\sigma^2/\sigma^{*2}$: a
-spline slice with $\varphi_0=0$ and, as basis functions, the $n+3$ cubic
-B-splines of the knots, with each end knot repeated four times. Here
-$f(0)$ is free. CVI sets $f''$ to zero at the end knots through two linear
+\paragraph{P-splines} This textbook smoother \citep{eilers1996flexible} is
+applied to each expiry alone. Its basis functions are the $n+3$ cubic B-splines
+of the knots, with each end knot repeated four times, and $\varphi_0=0$; a
+least-squares fit penalizes the differences of consecutive weights. The level is
+data, such as the ATM total standard deviation interpolated from the quotes.
+Once the knots are set, the fit knows nothing of arbitrage or of the other
+expiries.
+
+\paragraph{CVI} \citet{deschatres2026convex} fits all expiries in one quadratic
+program, with constraints against arbitrage. The implied variance $\sigma^2$ of
+an expiry $T$ is a cubic spline in $z=k/(\sigma^*\sqrt{T})$, with a knot at zero
+and linear beyond the end knots, where $\sigma^*$ is an estimate of the ATM
+volatility made before the fit. In total variance, $w=T\sigma^2$ is
+\cref{eq:slice} with level $a=\sigma^*\sqrt{T}$, which is data, and shape
+$f=\sigma^2/\sigma^{*2}$: a spline slice in the basis of the P-splines, with
+$f(0)$ free. CVI sets $f''$ to zero at the end knots through two linear
 constraints, which its solver meets up to a tolerance: at an end knot, the
 spline that the fitted weights define is of class $C^1$, not $C^2$. Up to this
 tolerance, the slice is the natural spline through its knot values, as is that
-of LSCW. On the same knots, the two families contain the same curves: they
-differ in what is data, in the choice of the knots and in the fit.
+of LSCW.
+
+On the same knots, the three families thus contain nearly the same curves. What
+sets the fits apart is their objective, their constraints and their knots.
 
 \paragraph{Arbitrage-free slices} A slice is free of butterfly arbitrage
 \citep{carr2005note,roper2010arbitrage} if $x\mapsto c(T,x)$ is convex,
@@ -415,21 +435,11 @@ averages its two slices on every ray,
 \begin{equation}\label{eq:average}
   v_t(y)=(1-u)\,v_i(y)+u\,v_{i+1}(y),
 \end{equation}
-with one weight $u=u(t)$ for all rays. Any weight that increases from $0$ to $1$
-keeps the guarantee. We take the one that makes the ATM total variance
-$v_t(0)^2$ a power of $t$ between the two expiries, so that an ATM volatility
-that is the same at both stays the same in between. At a strike $k$,
-\begin{equation}\label{eq:evaluate}
-  \begin{gathered}
-    V_t(k)=(1-u)\,V_i(k_0)+u\,V_{i+1}(k_1),\\
-    \frac{k_0}{V_i(k_0)}=\frac{k_1}{V_{i+1}(k_1)},\qquad
-    (1-u)\,k_0+u\,k_1=k,
-  \end{gathered}
-\end{equation}
-one equation in one unknown, which Newton's method solves in three or four
-steps. For $0<t\le T_1$, the surface is the same average of a smile of zero
-volatility and the first slice, $v_t=\sqrt{t/T_1}\,v_1$: the slice of shape
-$f_1$ at the level $a_1\sqrt{t/T_1}$.
+with one weight $u=u(t)$ for all rays, which increases from $0$ to $1$ between
+the two expiries. The results below hold for every such weight;
+\cref{sec:repair} chooses one. For $0<t\le T_1$, the surface averages a smile of
+zero volatility and the first slice, $v_t=u(t)\,v_1$: the slice of shape $f_1$
+at the level $u(t)\,a_1$.
 
 \paragraph{Arbitrage-free surfaces} A surface is free of static arbitrage
 \citep[Theorems~2.1 and~2.9]{carr2005note,roper2010arbitrage} if, for
@@ -552,20 +562,19 @@ $v_0\le v_1$ on every ray, so $v_u$ is nondecreasing in $u$ on every ray, and
 $w_u$ is so at every strike.
 \end{proof}
 
-% Largest w - k w'/2 between the end knots over the 294 certified surfaces of
-% both fits to the 147 development snapshots: 2.44 (??, a file of the final run
-% tree). The pair of slices: tests/test_surface.py, test_the_bound_is_needed.
+% Largest w - k w'/2 between the end knots over the surfaces of the four fits to
+% the 147 development snapshots: the audit of the run tree, on spx-dev and
+% crypto-dev. With the settings before that run: 2.44, LSCW and CVI. The pair of
+% slices: tests/test_surface.py, test_the_bound_is_needed.
 \paragraph{What the bound excludes} The bound \cref{cond:near} is sufficient,
 not necessary: the certificate of \cref{sec:repair} can refuse slices that are
 free of arbitrage. At the money, it is $\sigma\sqrt T\le\sqrt{24}\approx4.9$, an
 implied volatility of 490\% at one year. Listed options stay far from it: over
-all fits to our development data (\cref{sec:evidence}), $w-\frac12kw'$ is at
-most $2.5$ between the end knots. Without it, two slices with ATM total
+the four fits to our development data (\cref{sec:evidence}), $w-\frac12kw'$ is
+at most $??$ between the end knots. Without it, two slices with ATM total
 volatilities of $4.95$ and $8$ can satisfy all other conditions and have an
 average with a negative density, and no constant above $24$ would do
-\citep{vatter2026averaging}. Total variance linear in time has no such
-guarantee: it can create butterfly arbitrage between two slices that have none
-\citep{lefloch2026linear}.
+\citep{vatter2026averaging}.
 
 \begin{proposition}\label{prop:surface}
 A spline surface has $w>0$ and is free of static arbitrage up to $T_N$,
@@ -588,33 +597,39 @@ butterfly arbitrage, with no mass at zero. These intervals
 share their end points, so \cref{cond:calendar} holds up to $T_N$.
 \end{proof}
 
-\section{Repair and Certify} \label{sec:repair}
+A date after $T_N$ needs one more slice: the last shape at a higher level is in
+calendar order with the last slice (\cref{lem:shared}), and the certificate
+decides the rest. A constant added to $v_N$ on every ray would need no test
+\citep{vatter2026averaging}.
+
+\section{Repair, Certify, Interpolate} \label{sec:repair}
 
 From here on, $T_1<\dots<T_N$ are the quoted expiries. A fit gives one spline
 slice for each, with level $a_i$ and shape vector $\bbeta_i$: the \emph{fitted
-slices}. Their surface is certified and, if it passes, published as it is. If
-not, the slices are repaired together and certified again. If that fails too, or
-if a step of the repair cannot be solved, the fit fails and no surface is
-published. Only the fit depends on the family: the two operations apply to any
-spline slices, however fitted.
+slices}. The steps ask for nothing else, although the repair can use the Hessian
+of the fit.
+
+The fitted slices are certified first and, if they pass, published as fitted. If
+not, they are repaired together and certified again. If that fails too, or if
+the repair meets a program that it cannot solve, no surface is published.
 
 \paragraph{Repair} Let $\bpsi_i:=(\log a_i,\bbeta_i)$ be the parameters of
 fitted slice $i$, or $\bpsi_i:=\bbeta_i$ in a family whose level is data,
-such as CVI, and let $\bpsi:=(\bpsi_1,\dots,\bpsi_N)$ stack them. The vector
-$\bgamma(\bpsi)$ has the constraints below, whose positivity is sufficient for
-the conditions. The repair is a projection: each step is the smallest correction
-of the current iterate $\bpsi$ that meets the linearized constraints with a
-small margin $\eta>0$,
+and let $\bpsi:=(\bpsi_1,\dots,\bpsi_N)$ stack them. The vector $\bgamma(\bpsi)$
+collects the constraints below, whose positivity is sufficient for the
+conditions. The repair is a projection: each iteration makes the smallest
+correction of the current iterate $\bpsi$ that meets the linearized constraints
+with a small margin $\eta>0$,
 \begin{equation*}
   \min_{\bnu}\ \tfrac12\,\bnu^\top M\bnu\quad\text{s.t.}\quad
   \bgamma(\bpsi)+J_{\bgamma}(\bpsi)\,\bnu\ \ge\ \eta.
 \end{equation*}
-The \emph{metric} $M$ is the Hessian, at the fitted slices, of the objective
-that the fit minimizes, or its Gauss--Newton form: the repair moves least where
-the quotes say most. The dual gives
-$\bnu=M^{-1}J_{\bgamma}^\top\bmu$, where $\bmu\ge0$ solves a nonnegative
-least-squares problem \citep{lawson1974solving} in the Cholesky factor of
-$J_{\bgamma}M^{-1}J_{\bgamma}^\top$. The vector $\bgamma$ stacks, computed in
+The \emph{metric} $M$ is the Hessian of the objective of the fit at the fitted
+slices, or its Gauss--Newton form: the repair moves least where the quotes say
+most. Without one, it is the squared change of $f$, weighted toward the money.
+In the coordinates of the metric, the solution is the shortest vector that meets
+linear inequalities, which one nonnegative least-squares problem gives
+\citep[Chapter~23]{lawson1974solving}. The vector $\bgamma$ stacks, computed in
 floating point:
 \begin{itemize}
   \item the Bernstein coefficients of $f$ and of $Q$ on each cell;
@@ -627,15 +642,17 @@ floating point:
     merged partition, whose breakpoints move with the levels, and
     $s^+_\pm-s_\pm$.
 \end{itemize}
-The repair stops when no row is violated or nearly so, or after ten steps. It
-carries no convergence or optimality claim: its output goes to the certificate.
-Slices that certify are not repaired, as the margin would move some of them. The
-bound \cref{cond:near} is not among the rows, as no fit comes near it. The
-repair acts on the fitted parameters, not on the quotes as in
-\citet*{cohen2020detecting}, and the slice stays a spline in total variance,
-where \citet[Section~7]{jackel2014clamping} switches the intervals that fail to
-an interpolation of prices. The code documents its scalings, thresholds and
-damping.
+
+An iteration that would change $\log a$ by more than $0.2$, or the slope of $f$
+between two neighboring knots by more than $0.7$, is shortened. These limits,
+like the constraints, are on the curve: nothing in the repair depends on the
+parametrization. It stops when no row is violated or nearly so, or after ten
+iterations. It carries no convergence or optimality claim, as its output goes to
+the certificate. The bound \cref{cond:near} is not among the rows, as no fit
+comes near it.
+
+Not every slice can be saved. One that runs off far from any quote can be beyond
+repair, and is then rejected; \cref{sec:evidence} counts such cases.
 
 \paragraph{Certify} The certificate proves the conditions of
 \cref{prop:surface} for the spline that the stored numbers define, not for
@@ -663,6 +680,8 @@ its floating-point evaluation, or rejects the surface. It runs the tests of
     undecided only if the minimum of $P$ on the cell is within
     $\kappa/(8\cdot4^9)\approx5\times10^{-7}\kappa$ of zero, with $\kappa$ the
     largest Bernstein coefficient of $P''$ in absolute value.
+  % The cells: those of the surfaces of the four fits to the test sets, after
+  % the steps. For LSCW and CVI before the run: 2 of 239,565.
   \item \emph{Filter.} The test of $Q$ takes most of the time, and $Q$ is mostly
     far from zero. So $\boldsymbol b_{10}(Q)$ is first computed in binary64, and
     a cell is proved where every coefficient exceeds $2^{-45}$ times the same
@@ -708,6 +727,24 @@ Obligation & Polynomial & Test \\
 $R=24-w+\frac12kw'$, for all slices if there are at least two.}
 \label{tab:obligations}
 \end{table}
+
+\paragraph{Interpolate} Between the expiries, nothing is left to check. A
+certified surface meets the assumptions of \cref{prop:surface}, so it is free of
+static arbitrage at every date up to $T_N$, for any weight $u$ that increases
+from $0$ to $1$ between two expiries: the weight is a choice of clock. Ours
+makes the ATM total variance $v_t(0)^2$ a power of $t$ between two expiries, and
+proportional to $t$ before the first, where $v_t=\sqrt{t/T_1}\,v_1$. So an ATM
+volatility that is the same at two expiries stays the same in between. At a
+strike $k$,
+\begin{equation}\label{eq:evaluate}
+  \begin{gathered}
+    V_t(k)=(1-u)\,V_i(k_0)+u\,V_{i+1}(k_1),\\
+    \frac{k_0}{V_i(k_0)}=\frac{k_1}{V_{i+1}(k_1)},\qquad
+    (1-u)\,k_0+u\,k_1=k,
+  \end{gathered}
+\end{equation}
+one equation in one unknown, for which Newton's method typically takes three
+iterations.
 
 \section{The LSCW Slice} \label{sec:lscw}
 
@@ -763,8 +800,19 @@ side that covers the most extreme quoted $z$ of any expiry, up to
 $\lvert z\rvert=32$. Doubling keeps the number of knots logarithmic in that
 range: 13 reach $z=-32$ on the SPX surface of \cref{fig:slices}.
 
+% The slice nearest to 30 days of the middle panel, printed by
+% experiments.note_figure: a / sqrt(T), skew, curv, f(-0.5) = 1 - 0.5 skew +
+% curv / 8, put1, put6, call1, call4. On development days, near 30 days: 13 to
+% 25%, -0.5, 0.2, 1.3, 0.6, 2.7, -0.3, 0.5.
+The 30-day SPX slice of \cref{fig:slices}, for instance, has an ATM volatility
+$a/\sqrt T$ of ??\%; half a standard deviation below the forward, its total
+variance is $1-\beta_s/2+\beta_c/8=??$ times the ATM one; its put side steepens,
+from $\beta^-_1=??$ to $\beta^-_6=??$; and its call side falls, $\beta^+_1=??$,
+before it turns up, $\beta^+_4=??$.
+
 % Declared here so that it floats to the top of the page of the Data
-% paragraph, which presents it.
+% paragraph, which presents it. The shares are printed by
+% experiments.note_figure.
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{note-smiles}
@@ -776,12 +824,13 @@ off the axis have a zero bid and are not fitted. Middle: the SPX surface of 15
 September 2025, a test day (54 expiries, 11{,}033 quotes), with seven expiries
 drawn and at most 40 quotes of each. Right: the BTC surface of the same day (9
 expiries, 277 quotes). The curves never cross: there is no calendar arbitrage.
-The fits are inside the spread for 96\%, 100\% (all but five) and 98\% of the
-quotes, in sample.}
+The fits are inside the spread for ??\%, ??\% and ??\% of the quotes, in
+sample.}
 \label{fig:slices}
 \end{figure*}
 
-\paragraph{Fit} The fit ignores the conditions. Each quote $q$ is a tuple
+\paragraph{Fit} The fit is a small robust least squares. It has no constraints:
+the conditions are left to the repair. Each quote $q$ is a tuple
 $(T_i,k_q,\hat\sigma_q,\varepsilon_q)$, with $\varepsilon_q$ an
 implied-volatility error such as the half-spread. The residual is measured in
 total variance and standardized by the delta method:
@@ -790,6 +839,7 @@ total variance and standardized by the delta method:
     {2T_i\hat\sigma_q\varepsilon_q}.
 \end{equation*}
 With $\bpsi_i=(\log a_i,\bbeta_i)$, we minimize
+% The standard deviation of the prior on the shape: settings.csv, LSCW.
 \begin{equation}\label{eq:objective}
   \begin{aligned}
     &\sum_q\rho(r_q)
@@ -804,187 +854,200 @@ limits the pull of outliers. The Gaussian prior has center $\bar\bpsi_i$ and
 diagonal covariance $\Sigma$, with standard deviations $0.15$ for $\log a$ and
 $??$, a weak bound, for each shape parameter. By default $\bar\bpsi_i$, which is
 also the starting point, is a flat shape, $\bbeta_i=\boldsymbol{0}$, at the
-central total variance interpolated from the quotes at $k=0$. An expiry quoted
-on one side of the forward only takes the variance rate $w/T$ of the others,
-interpolated in time. A previous surface can serve as center instead.
+central total variance interpolated from the quotes at $k=0$. A previous surface
+can serve as center instead.
 
 The third term is the \emph{coupling}. It ties the shapes of consecutive
 expiries as a random walk in time: $\Lambda_i$ is diagonal with standard
 deviations $\tau\sqrt{T_{i+1}-T_i}$, $\tau=0.35$ per square-root year, about
 $0.1$ over a month. The idea is known in practice: the author of CVI lists a
-coupling across expiries among what a production system adds to his paper
+coupling across expiries among what a production system adds to the paper
 \citep[slide~35]{deschatres2026slides}. An infinite entry decouples two expiries
 across an event; the calendar constraint applies there all the same. The last
-term penalizes the
-roughness of each shape, with $\varsigma=3$. It is an exact quadratic form in
-$\bbeta_i$, and the natural spline is the curve that minimizes it between its
-knot values.
-% sf-why-lscw: noise.txt, arms -term, -term-rough, -term-shape and bare;
-% sweep2/tables/main-spx-dev.csv, column repaired, 97.5% (-term) against 93%
-% (-term-rough); with the coupling, arm -rough against lscw-default there,
-% and the heldout-*.csv.
-It matters at a single expiry or a decoupled one, where no neighbor informs the
-shape.
+term penalizes the roughness of each shape, with $\varsigma=3$. It is an exact
+quadratic form in $\bbeta_i$, and the natural spline is the curve that minimizes
+it between its knot values. It matters at a single expiry or a decoupled one,
+where no neighbor informs the shape.
 
-We minimize \cref{eq:objective} by at most six damped Gauss--Newton steps, with
-the reweighting $\min(1,3/\lvert r_q\rvert)$ of iteratively reweighted least
-squares. The normal equations are block tridiagonal, with blocks of size $n+1$
-coupled only through the shapes, and are solved by a banded Cholesky
+We minimize \cref{eq:objective} by at most six damped Gauss--Newton iterations,
+with the reweighting $\min(1,3/\lvert r_q\rvert)$ of iteratively reweighted
+least squares. The normal equations are block tridiagonal, with blocks of size
+$n+1$ coupled only through the shapes, and are solved by a banded Cholesky
 factorization in time linear in $N$.
 
-% sf-why-lscw (development data), sweep2/tables/main-spx-dev.csv, 121 days,
-% column repaired (certified within the ten steps of the repair): arms
-% -rough-shape, 121, and bare, 2. Both keep the prior on the level, use the
-% expiries with at least five quotes and are fitted to convergence.
-The fit ignores the conditions, yet a small repair suffices. Slices of one
-shape at increasing levels are free of static arbitrage if the last one is
-free of butterfly arbitrage (\cref{lem:shared}), and so are their averages
-along rays, which keep the shape. The coupling keeps consecutive shapes close,
-even where an expiry has no quotes. On 121 SPX days from January to June 2025,
-at expiries with five quotes or more, the repair succeeds on every day with the
-coupling as the only penalty on the shapes, and on 2 without any. Its metric $M$
-is the last Gauss--Newton Hessian of \cref{eq:objective}, coupling included.
+% Table of times, SPX, column Repair, LSCW and P-splines. On the 121 SPX
+% development days, before the new step limit and solver, dropping the coupling
+% alone multiplied the median time of the repair by about 40: sf-why-lscw,
+% sweep2/tables/main-spx-dev.csv, column repair_ms, arms -term and
+% lscw-default.
+The coupling keeps the repair small. Slices of one shape at increasing levels
+are free of static arbitrage if the last one is free of butterfly arbitrage
+(\cref{lem:shared}), and the coupling holds consecutive shapes close. So the fit
+ignores the conditions but lands near them: on SPX, its repair takes ??\,ms,
+against ??\,s for P-splines, which fit each expiry alone (\cref{tab:time}). The
+metric $M$ of the repair is the last Gauss--Newton Hessian of
+\cref{eq:objective}, coupling included.
 
 \section{Numerical Evidence} \label{sec:evidence}
 
-% The two tables are declared here so that they float to the page of the
-% results.
-% Numbers: {synthetic,btc-test,spx-test}_stage_accuracy.csv, models LSCW and
-% CVI, stages fit (as fitted), linear and final (with the operations), columns
-% all, strike_block, wing, expiry and inside_pct. Certified: certified / fits,
-% stages fit and final. The report prints every row, bold included.
+% Every number of this section comes from results/report/ of the run tree
+% sf-update (~/rx-results/sf-update, commit ??), and the comments name the file.
+% The fits are called P-splines, CVI, CVI-optimized and LSCW there. The stages
+% of *_stage_accuracy.csv are fit (as fitted), repair, linear (certified slices
+% joined by total variance linear in time) and final (after the steps).
+% The three tables are declared here so that they float to the pages of the
+% results. The report prints their rows, bold included, to note_tables.tex.
 \begin{table*}[t]
 \centering\small
-\begin{tabular}{@{}llrrrrrr@{}}
+\begin{tabular}{@{}llrrrrrrrr@{}}
 \toprule
-& & All & Strikes & Wings & Expiries & In, \% & Certified, \% \\
+& & \multicolumn{2}{c}{Strikes} & \multicolumn{2}{c}{Wings}
+  & \multicolumn{2}{c}{Expiries} & \multicolumn{2}{c@{}}{Certified, \%} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(l){9-10}
+& & Before & After & Before & After & Before & After & Before & After \\
 \midrule
-% Bold: the best figure of each column within a data set; a tie at the
-% precision shown marks every tied figure.
-Synthetic & LSCW as fitted & 226 & 60 & 105 & 347 & 71.3 & 39.2 \\
-& LSCW, linear in time & 146 & \textbf{55} & \textbf{97} & 216 & 88.3 & -- \\
-& LSCW with the operations & \textbf{133} & \textbf{55} & \textbf{97}
-  & \textbf{194} & \textbf{88.6} & \textbf{100.0} \\
-& CVI as fitted & 234 & 87 & 125 & 351 & 68.0 & 75.8 \\
-& CVI, linear in time & 164 & 87 & 125 & 232 & 81.5 & -- \\
-& CVI with the operations & 153 & 87 & 125 & 212 & 81.9
-  & \textbf{100.0} \\
+Synthetic & P-splines & ?? & ?? & ?? & ?? & ?? & ?? & ?? & ?? \\
+& CVI & ?? & ?? & ?? & ?? & ?? & ?? & ?? & ?? \\
+& CVI, optimized & ?? & ?? & ?? & ?? & ?? & ?? & ?? & ?? \\
+& LSCW & ?? & ?? & ?? & ?? & ?? & ?? & ?? & ?? \\
 \addlinespace
-BTC & LSCW as fitted & 1.807 & 0.110 & 0.279 & 4.261 & 57.2 & 73.2 \\
-& LSCW, linear in time & 0.449 & \textbf{0.108} & \textbf{0.266} & 0.911 & 70.1
-  & -- \\
-& LSCW with the operations & \textbf{0.299} & \textbf{0.108}
-  & \textbf{0.266} & \textbf{0.539} & \textbf{74.4} & \textbf{100.0} \\
-& CVI as fitted & 1.829 & 0.160 & 0.370 & 4.231 & 56.1 & 44.8 \\
-& CVI, linear in time & 0.491 & 0.159 & 0.370 & 0.926 & 68.5 & -- \\
-& CVI with the operations & 0.348 & 0.159 & 0.370 & 0.571 & 72.3
-  & \textbf{100.0} \\
+BTC & P-splines & ?? & ?? & ?? & ?? & ?? & ?? & ?? & ?? \\
+& CVI & ?? & ?? & ?? & ?? & ?? & ?? & ?? & ?? \\
+& CVI, optimized & ?? & ?? & ?? & ?? & ?? & ?? & ?? & ?? \\
+& LSCW & ?? & ?? & ?? & ?? & ?? & ?? & ?? & ?? \\
 \addlinespace
-SPX & LSCW as fitted & 0.209 & \textbf{0.0008} & 0.312 & 0.396 & 85.1
-  & 0.3 \\
-& LSCW, linear in time & \textbf{0.187} & 0.0009 & \textbf{0.288}
-  & \textbf{0.353} & \textbf{86.5} & -- \\
-& LSCW with the operations & 0.188 & 0.0009
-  & \textbf{0.288} & 0.354 & 86.4 & \textbf{100.0} \\
-& CVI as fitted & 0.237 & 0.0015 & 0.558 & 0.398 & 83.2 & 0.0 \\
-& CVI, linear in time & 0.217 & 0.0015 & 0.547 & 0.354 & 84.5 & -- \\
-& CVI with the operations & 0.217 & 0.0015 & 0.547 & 0.355 & 84.4
-  & \textbf{100.0} \\
+SPX & P-splines & ?? & ?? & ?? & ?? & ?? & ?? & ?? & ?? \\
+& CVI & ?? & ?? & ?? & ?? & ?? & ?? & ?? & ?? \\
+& CVI, optimized & ?? & ?? & ?? & ?? & ?? & ?? & ?? & ?? \\
+& LSCW & ?? & ?? & ?? & ?? & ?? & ?? & ?? & ?? \\
 \bottomrule
 \end{tabular}
-\caption{Held-out error by design and over all three designs (All). Synthetic
-(60 markets, in-sample for the grid and the prior of LSCW): root mean squared
-error of the implied volatility against the truth, in basis points, pooled over
-markets. BTC (184 days) and SPX (126 days): per-snapshot mean distance outside
-the spread, in half-spreads, averaged over snapshots. In: share of held-out
-quotes priced inside the spread. Certified: share of all fits, those to all
-quotes included, that the certificate accepts (--: it does not cover the surface
-between the expiries). Bold: the best of each column within a data set, ties
-included.}
+\caption{Errors at held-out quotes as fitted (Before) and after the steps
+(After). Synthetic (60 markets): root mean squared error of the implied
+volatility against the truth, in basis points. BTC (184 days) and SPX (126
+days): mean distance outside the spread in half-spreads, per snapshot, averaged
+over snapshots. Certified: share of all fits, those to all quotes included,
+whose surface the certificate accepts. Bold: the best of each column within a
+data set, ties included.}
 \label{tab:results}
 \end{table*}
 
-% Numbers: timing.csv, rows LSCW and CVI: columns fit, certify_fitted, repair,
-% certify_repaired, total. Each step is a median over the fits that take it; --
-% (0 there) where none does.
+% timing.csv: medians over the fits that take the step, columns fit,
+% certify_fitted, repair, certify_repaired and total.
 \begin{table}[t]
 \centering\small
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}lrrrrrr@{}}
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrrrr@{}}
 \toprule
-& \multicolumn{2}{c}{Synthetic} & \multicolumn{2}{c}{BTC}
-  & \multicolumn{2}{c@{}}{SPX} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
-& LSCW & CVI & LSCW & CVI & LSCW & CVI \\
+& Fit & Certify & Repair & Certify & Total \\
 \midrule
-% Bold: the faster of LSCW and CVI, both if they tie at the precision shown;
-% none where a step has no time for one of them. The steps are medians too, so
-% they need not add up to the total.
-Fit & \textbf{2.5} & 19 & \textbf{2.6} & 18 & \textbf{29} & 99 \\
-Certify & \textbf{7.5} & 13 & \textbf{6.3} & 7.0 & \textbf{0.4} & 1.9 \\
+\multicolumn{6}{@{}l}{\emph{Synthetic}} \\
+P-splines & ?? & ?? & ?? & ?? & ?? \\
+CVI & ?? & ?? & ?? & ?? & ?? \\
+CVI, optimized & ?? & ?? & ?? & ?? & ?? \\
+LSCW & ?? & ?? & ?? & ?? & ?? \\
 \addlinespace
-\multicolumn{7}{@{}l}{\emph{Rejected fits only}} \\
-Repair & 2.9 & -- & \textbf{1.7} & 2.5 & \textbf{50} & 67 \\
-Certify & 6.8 & -- & \textbf{6.4} & 8.3 & \textbf{46} & 64 \\
-\midrule
-Total & \textbf{11} & 33 & \textbf{14} & 30 & \textbf{131} & 238 \\
+\multicolumn{6}{@{}l}{\emph{BTC}} \\
+P-splines & ?? & ?? & ?? & ?? & ?? \\
+CVI & ?? & ?? & ?? & ?? & ?? \\
+CVI, optimized & ?? & ?? & ?? & ?? & ?? \\
+LSCW & ?? & ?? & ?? & ?? & ?? \\
+\addlinespace
+\multicolumn{6}{@{}l}{\emph{SPX}} \\
+P-splines & ?? & ?? & ?? & ?? & ?? \\
+CVI & ?? & ?? & ?? & ?? & ?? \\
+CVI, optimized & ?? & ?? & ?? & ?? & ?? \\
+LSCW & ?? & ?? & ?? & ?? & ?? \\
 \bottomrule
 \end{tabular}
-\caption{Median time in milliseconds of LSCW and CVI, both with the
-operations, step by step, over the fits that take the step (--: none). The
+\caption{Median time of each step in milliseconds, over the fits that take it
+(--: none). Repair and the second certificate: rejected fits only. The
 certificate stops at the first test that fails. One core of an AMD Ryzen
-Threadripper 2990WX (Python 3.12, NumPy 2.3.5, SciPy 1.17.0); 15 fits of each of
-three synthetic markets and two BTC test days, 3 of each of seven SPX test days.
-Medians need not add up. Bold: the faster of the two, ties included.}
+Threadripper 2990WX (Python 3.12, NumPy 2.3.5, SciPy 1.17.0), on all test days
+and three synthetic markets, three fits of each. Medians need not add up. Bold:
+the fastest, ties included.}
 \label{tab:time}
 \end{table}
 
-% Every number of this section comes from the report results/report/ of the run
-% tree sf-update (~/rx-results/sf-update, commit ??), unless a comment names
-% another file.
-% Models: LSCW and CVI, scored after every stage: fit (as fitted), repair,
-% linear, final (with the operations). CVI-fine is the finer design of the Audit
-% paragraph. cvi_diagnosis.csv has columns DATASET for CVI and DATASET-LSCW-fit
-% for LSCW as fitted.
-\paragraph{Methods} We compare two fits of spline slices out of sample:
-each is fitted to a part of the quotes of an option chain, the
-\emph{training quotes}, and scored on the others, the \emph{held-out
-quotes}.
+% The audit of the run tree, one file per data set and fit: flagged,
+% cert_rejected, local_surfaces, and the larger of conv_over_cost_max and
+% cal_over_cost_max. The report checks that every count is zero after the steps.
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+& Flagged & Rejected & \shortstack[r]{No local\\volatility}
+  & \shortstack[r]{Over\\cost} \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Synthetic, 60 surfaces}} \\
+P-splines & ?? & ?? & ?? & ?? \\
+CVI & ?? & ?? & ?? & ?? \\
+CVI, optimized & ?? & ?? & ?? & ?? \\
+LSCW & ?? & ?? & ?? & ?? \\
+\addlinespace
+\multicolumn{5}{@{}l}{\emph{BTC, 184 surfaces}} \\
+P-splines & ?? & ?? & ?? & ?? \\
+CVI & ?? & ?? & ?? & ?? \\
+CVI, optimized & ?? & ?? & ?? & ?? \\
+LSCW & ?? & ?? & ?? & ?? \\
+\addlinespace
+\multicolumn{5}{@{}l}{\emph{SPX, 126 surfaces}} \\
+P-splines & ?? & ?? & ?? & ?? \\
+CVI & ?? & ?? & ?? & ?? \\
+CVI, optimized & ?? & ?? & ?? & ?? \\
+LSCW & ?? & ?? & ?? & ?? \\
+\bottomrule
+\end{tabular}
+\caption{Violations of the surfaces fitted to all quotes, before the steps.
+Numbers of surfaces flagged by the audit, rejected by the certificate, and
+without a local volatility at some strike between the quotes, however the slices
+are joined in time. After the steps, all three are zero. Over cost: the most
+that a butterfly or a calendar inversion is worth, over its trading cost.}
+\label{tab:audit}
+\end{table}
+
+\paragraph{Fits} Four fits of spline slices go through the same steps. Each is
+fitted to a part of the quotes of an option chain, the \emph{training quotes},
+and scored on the others, the \emph{held-out quotes}.
+% settings.csv: the penalty; smoothing and term_sd of CVI-optimized.
 \begin{itemize}
+  \item \emph{P-splines} \citep{eilers1996flexible}: weighted least squares on
+    total variance, for each expiry with five quotes or more, alone. The knots
+    are those of LSCW, and the penalty, of weight ??, is on second differences.
+  \item \emph{CVI}, as in its paper \citep{deschatres2026convex}: one quadratic
+    program over all expiries, solved by the interior-point code Clarabel
+    \citep{goulart2026clarabel} in two passes, the second adding the butterfly
+    conditions, linearized at the solution of the first. The variance at the
+    first expiry, the calendar order at fixed $K/F$ and the butterfly condition
+    are constrained at 20 strikes each and, beyond the end knots, only the wing
+    slopes. The total variation of the second derivative is penalized with the
+    paper's weight, $0.05$. We take 15 knots, within the paper's advice, evenly
+    spaced in $\operatorname{asinh}z$ on each side of 0 out to the outermost
+    training quotes.
+  \item \emph{CVI, optimized}: the same program on the knots of LSCW, with a
+    smoothing weight of ?? and an option that the paper does not have: a
+    coupling of scale $\tau=??$, on the slopes of $f$ between knots.
   \item \emph{LSCW}, with its default settings.
-  % The program: src/smileforge/cvi.py. Check against vol-surface-cvi:
-  % tests/test_cvi.py. Ask-only quotes: checks/dev-checks/ask-only.txt of
-  % sf-cvi, SPX development days, error over all designs, -0.00003 as fitted
-  % and +0.00001 with the operations.
-  \item \emph{CVI} \citep{deschatres2026convex}: one quadratic program over
-    all expiries, written from its paper and solved by Clarabel in two passes,
-    the second adding the butterfly conditions, linearized at the solution of
-    the first. The variance at the first expiry, the calendar order at fixed
-    $K/F$ and the butterfly condition are constrained at 20 strikes each and,
-    beyond the end knots, only the wing slopes. The total variation of the
-    second derivative is penalized with the paper's weight, $0.05$. We take 15
-    knots, within the paper's advice, evenly spaced in $\operatorname{asinh}z$
-    on each side of 0 out to the outermost training quotes. The fits were
-    checked against an open-source implementation, not by the author of CVI
-    \citep[vol-surface-cvi, commit 401a12b]{mathisv2026cvi}. Quotes with an ask
-    only, which the paper uses, are dropped for both models: on development
-    data, they barely change its error.
 \end{itemize}
+% The program: src/smileforge/cvi.py. Check against vol-surface-cvi:
+% tests/test_cvi.py. Ask-only quotes: checks/dev-checks/ask-only.txt of sf-cvi,
+% SPX development days, error over all designs, -0.00003 as fitted and +0.00001
+% after the steps.
+Our code of CVI was written from its paper and checked against an open-source
+implementation, not by the author of CVI
+\citep[vol-surface-cvi, commit 401a12b]{mathisv2026cvi}. Quotes with an ask
+only, which the paper uses, are dropped for every fit; on development data, they
+barely change the error of CVI.
 
-Each fit is scored \emph{as fitted} and \emph{with the operations} of
-\cref{sec:repair}. As averages along rays need slices without arbitrage, the
-fits as fitted are joined by a blend of normalized calls at each strike,
-$(1-\alpha)\,c(T_i,x)+\alpha\,c(T_{i+1},x)$
-\citep[Lemma~5.1]{gatheral2014arbitrage}, whose weight $\alpha(t)$ makes the
-ATM total variance linear in time \citep[Remark~2.12]{buehler2026sanos}; the
-paper of CVI leaves this step to future work. A baseline, \emph{linear in time},
-joins the certified slices by total variance linear in time at fixed $K/F$,
-without a certificate between the expiries.
-% cvi.py, _Program.metric, and CENTER = 1e-5, chosen in checks/metric;
-% _repair.py (repair.py before), center_metric.
-For CVI, the repair holds the levels, which are data, and its metric has squares
-in place of the absolute values of the total variation.
-
+% The rule: settings.csv; the sets are spx-dev and crypto-dev.
+One rule chose the penalty of the P-splines, the smoothing and the coupling of
+the optimized CVI, and the prior of LSCW on its shape. It takes the settings
+whose worst error after the steps, relative to the best, is smallest over
+held-out SPX wings and held-out BTC and ether wings and strikes, on
+\emph{development data} that the results below do not use: SPX, BTC and ether
+chains from January to June 2025. The other settings of CVI and LSCW were chosen
+earlier, on the same data and, for LSCW, on the synthetic markets.%
 % Earlier scores. Run spx25-test-aplus: the LSCW variant, 0.3535 at SPX
 % expiries. Run spx25-test: CVI with knots on [-6, 6], 1.235 over all designs
 % on SPX. Run tree sf-final, *_accuracy.csv, row CVI: 0.237 on SPX and 1.829
@@ -996,23 +1059,31 @@ in place of the absolute values of the total variation.
 % sf-pooled2, *_accuracy.csv, rows SSVI and CVI-bern. Errors at held-out BTC and
 % SPX expiries, LSCW then CVI: inserted slices 0.856, 0.872 and 0.354, 0.357;
 % rays with that level 0.759, 0.786 and 0.356, 0.357. LSCW with a standard
-% deviation of 3 on the shape: sf-power, spx-test_stage_accuracy.csv, model
-% smileforge, stage final, column wing, 0.288. Drop it if the prior stays at 3.
-% The first trial of the coupling in CVI: checks/ablate.py and cvicoupled.py of
-% the review of the pull request; its scale divided by the quotes of each gap.
-The settings of LSCW, and the knots, the metric and the options of CVI, were
-chosen on \emph{development data}, SPX, BTC and ether chains from January to
-June 2025, which the results below do not use. The synthetic markets also served
-for the grid and the prior of LSCW.\footnote{The test sets had been scored
-before, with earlier versions of both fits, such as a tighter prior on the shape
-of LSCW, and with two other surfaces between the expiries: a blend of calls
-between inserted slices, and averages along rays with an ATM total variance
-linear in time. Both were further from held-out BTC expiries and as close to SPX
-ones. Two models were scored and are not reported: SSVI, far from the BTC and
-SPX quotes, and CVI with our conditions inside its program, no more accurate
-than with the repair after its fit. The coupling had been tried in CVI on all
-the BTC days and 14 of the SPX days. The changes since were settled on principle
-or on other data, the present level on SPX chains from June 2023 to June 2025.}
+% deviation of 3 on the shape: sf-power, *_stage_accuracy.csv, model smileforge.
+% The four variants: the review of the pull request, section 3.2 (LSCW without
+% the coupling, and with a squared loss; CVI with the coupling, and with the
+% knots of LSCW too).
+\footnote{The test sets had been scored before: with earlier versions of both
+fits, among them LSCW with a tighter prior on its shape; with two other surfaces
+between the expiries, a blend of calls between inserted slices and averages
+along rays with an ATM total variance linear in time, both further from held-out
+BTC expiries and as close to SPX ones; with SSVI, far from the BTC and SPX
+quotes; with our conditions inside the program of CVI, no more accurate than its
+repair; and with four variants of LSCW and CVI, with or without the coupling, on
+all BTC days and 14 SPX days. The weight between expiries was chosen on SPX
+chains from June 2023 to June 2025.}
+
+Each fit is scored \emph{as fitted} and \emph{after the steps} of
+\cref{sec:repair}. As averages along rays need slices without arbitrage, the
+fits as fitted are joined by a blend of normalized calls at each strike,
+$(1-\alpha)\,c(T_i,x)+\alpha\,c(T_{i+1},x)$
+\citep[Lemma~5.1]{gatheral2014arbitrage}, whose weight $\alpha(t)$ makes the
+ATM total variance linear in time \citep[Remark~2.12]{buehler2026sanos}; the
+paper of CVI leaves this step to future work.
+% cvi.py, _Program.metric, and CENTER = 1e-5, chosen in checks/metric;
+% _repair.py, center_metric.
+The repair holds the levels where they are data. For CVI, its metric has squares
+in place of the absolute values of the total variation.
 
 \paragraph{Data} There are three data sets, each made of \emph{snapshots},
 the option chain of one underlying at one time; the BTC and SPX sets are
@@ -1047,177 +1118,135 @@ $\varepsilon_q$ is the half-spread, floored at half a tick, over vega.
 the audit, and twelve times with a part of them held out, calls and puts
 at the same strike and expiry together, in three designs:
 \begin{itemize}
-  \item \emph{strike blocks}: blocks of four consecutive strikes per
+  \item \emph{strikes}: blocks of four consecutive strikes per
     expiry, dealt round robin into five folds (five fits);
   \item \emph{wings}: the outer quarter of the quotes on the put side of
     each expiry, then on the call side (two fits);
   \item \emph{expiries}: the expiries but the first and the last, dealt
     round robin into five folds (five fits).
 \end{itemize}
-Both fits get the same training quotes, forwards and discount factors.
+All fits get the same training quotes, forwards and discount factors.
 A price $\hat P$ predicted for a held-out quote with bid $B$ and ask $A$
 is scored by its \emph{distance outside the spread},
 $\max(B-\hat P,0,\hat P-A)$ in half-spreads $(A-B)/2$, floored at half a
-tick, and is \emph{inside the spread} at distance zero. \Cref{tab:results} gives
-the share of held-out quotes inside the spread and the mean distance per
-snapshot, averaged over snapshots; on synthetic markets, the error of the
-implied volatility replaces the distance. The fewer than 0.1\% of quotes not
-priced count as outside and are left out of the mean. Differences between CVI
-and LSCW, both with the operations, are means per snapshot over the quotes that
-both price, with 95\% percentile intervals from 2,000 bootstrap resamples of
-whole ISO weeks.
+tick; on synthetic markets, the error of the implied volatility replaces it.
+% *_stage_accuracy.csv, unpriced over quotes; report.BOOT.
+The fewer than 0.1\% of quotes not priced are left out of the mean, and a
+surface that is still rejected after its repair is counted but not scored.
+Differences between two fits are means per snapshot over the quotes that both
+price, with 95\% percentile intervals from 2,000 bootstrap resamples of whole
+ISO weeks.
 
-% *_stage_accuracy.csv, stages fit and repair of LSCW and CVI, columns all,
-% certified and fits; *_audit.csv, column failed.
-\paragraph{The operations} The constraints in the fit of CVI do not replace the
-repair: as fitted, CVI certifies on 45\% of the BTC fits and on no SPX one
-(\cref{tab:results}). The repair moves the error over all designs by about one
-percent or less, every repaired surface certifies, and no fit fails.
-% *_stage_accuracy.csv, stages repair (blend), linear and final (rays) of LSCW
-% and CVI, column expiry; column <7d on BTC, linear then rays: 0.373, 0.399
-% (LSCW) and 0.421, 0.442 (CVI). sf-linear, checks/audit.txt: the baseline's
-% audit.
-At held-out expiries, total variance linear in time does as well as the averages
-along rays on SPX, within 0.3\%, but its error is 62 to 69\% larger on BTC and
-10 to 11\% larger on synthetic markets. Within a week of expiry, it is slightly
-closer on BTC. Its level at the money differs too, and
-\citet{vatter2026averaging} takes the two effects apart. Only the averages have
-the guarantee: linear in time, the audit below flags one of the 370 CVI
-surfaces, and a certificate would need its own proof in every gap.
+% *_stage_accuracy.csv, stages fit and final, columns certified and fits, the
+% four fits on the three data sets: 4 x (780 + 2,392 + 1,638) = 19,240 fits.
+\paragraph{What the steps do} As fitted, almost no SPX surface certifies
+(\cref{tab:results}). Constraints in the fit do not change this: CVI certifies
+on ??\% of the BTC fits and on no SPX one. After the steps, all but ?? of the
+19,240 fits certify.
 
-% *_paired.csv, model CVI, stratum split, levels wing (SPX) and expiry; the set
-% spx-2026, level wing. The ablation: ?? (new report files, of the accuracy and
-% of stability.py); the coupling of CVI is term_sd of fit_cvi, on the secant
-% slopes of f between the knots. Squared loss: ?? (synthetic, a new arm).
-\begin{table}[t]
-\centering\small
-\setlength{\tabcolsep}{3.5pt}
-% Without the column of SPX strikes, the table is 224pt wide, in a column of
-% 238pt; with it, 258pt.
-\begin{tabular}{@{}lrrrrr@{}}
-\toprule
-& \multicolumn{3}{c}{BTC} & \multicolumn{2}{c@{}}{SPX} \\
-\cmidrule(lr){2-4}\cmidrule(l){5-6}
-& Strikes & Wings & Refit & Wings & Refit \\
-\midrule
-LSCW & ?? & ?? & ?? & ?? & ?? \\
-\quad no coupling & ?? & ?? & ?? & ?? & ?? \\
-CVI & ?? & ?? & ?? & ?? & ?? \\
-\quad coupling & ?? & ?? & ?? & ?? & ?? \\
-\quad less smoothing & ?? & ?? & ?? & ?? & ?? \\
-\quad all three & ?? & ?? & ?? & ?? & ?? \\
-\bottomrule
-\end{tabular}
-\caption{What explains the lead of LSCW, on the test days. Strikes, Wings:
-held-out error with the operations, as in \cref{tab:results}, over the quotes
-that all six fits price; on SPX strikes, it is below ?? in every row. Refit:
-mean move of the prices at the quotes, in half-spreads, when every mid price is
-drawn again inside its spread, over four draws. Less smoothing: a weight of ??
-instead of $0.05$. All three: both, with the knots of LSCW.}
-\label{tab:ablation}
-\end{table}
+% *_stage_accuracy.csv, stages fit and repair, columns strike_block and wing.
+% Before the run, the largest rise was that of LSCW at SPX strikes, from 0.0008
+% to 0.0009.
+The repair costs almost no accuracy: at strikes and wings, no error rises by
+more than ?? half-spreads. Where a fit lacks information, it even helps.
+P-splines run off beyond their last quote; the conditions against arbitrage hold
+them back, and their error in the wings falls by ??\% on SPX and by ??\% on BTC.
+But a repaired fit is still that fit: in the wings of SPX, P-splines remain ??
+times further from the quotes than the best of the four.
 
-\paragraph{LSCW} As fitted and with the operations, LSCW is closer to the
-held-out strike blocks and wings than CVI on every data set. With the
-operations, CVI minus LSCW is $+0.26$ $[0.20,0.32]$ half-spreads on SPX wings,
-and ?? $[??,??]$ on those of 242 SPX days of 2026, never scored before. At
-held-out expiries, it is $+0.032$ $[0.021,0.044]$ on BTC and $+0.0013$
-$[0.0006,0.0022]$ on SPX.
+% *_stage_accuracy.csv, stages fit (blend), linear and final (rays), column
+% expiry; column <7d on BTC, linear and final. Before the run, linear then rays
+% there: 0.373, 0.399 (LSCW) and 0.421, 0.442 (CVI).
+At held-out BTC expiries, averages along rays bring all four fits to ?? to ??
+half-spreads, from ?? to ?? with the blend of calls. Total variance linear in
+time, between the same certified slices, leaves an error ?? to ??\% larger
+there, though not within a week of expiry, and the same one on SPX;
+\citet{vatter2026averaging} compares the two rules on more data.
 
-% Each of the next sentences holds on development data and must be checked on
-% the test days. If the last row of the table is not level with the first,
-% replace "With both ... keeps its speed." by "The knots of LSCW and less
-% smoothing explain a further part. We do not know what explains the rest."
-The slice does not explain this lead: on the same knots, both fits choose among
-the same curves (\cref{sec:slice}). The settings do (\cref{tab:ablation}).
-Without the coupling, LSCW is no closer in the wings than CVI. Added to the
-program of CVI, as an option that its paper does not have, the coupling lowers
-its error there by ?? to ??\%, which is all of the lead of LSCW on BTC and ??\%
-of it on SPX. Less smoothing alone closes the gap on SPX but widens it on BTC.
-With both and the knots of LSCW, the program of CVI is level with LSCW on BTC
-and closer on SPX. So LSCW leads CVI as published, not every program for the
-same slices, and keeps its speed. The coupling also steadies both fits: refitted
-to other prices inside the spreads, they move by ?? to ??\% less with it. The
-Huber loss changes nothing on BTC and SPX, but matters on the synthetic markets,
-some of which have outliers: the errors on strikes and wings are 55 and 97 basis
-points with it, 84 and 142 without.
+% timing.csv. 0.1 ms: Surface.iv at 100 strikes and one date, on the hub.
+\paragraph{What they cost} The certificate takes ?? to ??\,ms per surface
+(\cref{tab:time}). The repair takes milliseconds when the fit lands near the
+conditions, as CVI and LSCW do, and about ??\,s for the P-splines of SPX, which
+have far more to repair. A certified surface then gives 100 strikes at one date
+in about $0.1$\,ms.
+% timing.csv, cvi_solve / fit. The paper of CVI: its table of times.
+Clarabel takes ?? to ??\% of the fit of CVI, whose paper reports 0.152\,s of
+solver time, on another processor, for an SPX surface of 46 expiries.
 
-% timing.csv, columns fit and total, row CVI over row LSCW; checks / total, both
-% rows; row CVI, cvi_solve / fit. The paper: its table of times.
-\paragraph{Speed} Fit against fit, LSCW is 7.7, 6.9 and 3.4 times faster than
-CVI on synthetic, BTC and SPX data (\cref{tab:time}). With the same operations,
-its certified surface is ??, ?? and ?? times faster. The certificate takes ?? to
-??\% of the total for LSCW and ?? to ??\% for CVI. Clarabel takes 60 to 80\% of
-the fit of CVI, whose paper reports 0.152\,s of solver time, on another
-processor, for an SPX surface of 46 expiries.
+\paragraph{What they remove} An audit checks the fits to all quotes from
+outside: it tests normalized calls at 801 log-strikes, at the expiries and their
+midpoints, for bounds, slopes in $[-1,0]$, convexity and calendar order at fixed
+$K/F$, to $10^{-10}$. The certificate rejects every surface that the audit
+flags, and others that its grid or tolerance misses (\cref{tab:audit}).
 
-% cvi_diagnosis.csv, columns DATASET-LSCW-fit (LSCW) and DATASET (CVI): rows
-% flagged and cert_rejected; Over cost, the larger of conv_over_cost_max and
-% cal_over_cost_max; local_surfaces and local_above4_pct (new rows). With the
-% operations: *_audit.csv, column flagged, rows LSCW and CVI, and local_bad.
-\begin{table}[t]
-\centering\small
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}lrrrrrr@{}}
-\toprule
-& \multicolumn{2}{c}{Synthetic} & \multicolumn{2}{c}{BTC}
-  & \multicolumn{2}{c@{}}{SPX} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(l){6-7}
-& LSCW & CVI & LSCW & CVI & LSCW & CVI \\
-\midrule
-Flagged & 13 & 12 & 36 & 92 & 126 & 126 \\
-Rejected & 38 & 12 & 51 & 111 & 126 & 126 \\
-No local vol. & ?? & ?? & ?? & ?? & ?? & ?? \\
-Over cost & 0.75 & 0.03 & 0.13 & 0.03 & 3.9 & 0.33 \\
-\bottomrule
-\end{tabular}
-\caption{Violations of the surfaces fitted to all quotes, before the operations:
-60 synthetic, 184 BTC and 126 SPX ones. Flagged: by the audit. Rejected: by the
-certificate. No local vol.: without a local volatility at some strike within the
-quotes, however the slices are joined in time. Over cost: the most that a
-butterfly or a calendar inversion is worth, over its trading cost. With the
-operations, every count is zero.}
-\label{tab:audit}
-\end{table}
+% The audit, sets btc-test and spx-test, conv_over_cost_surfaces and
+% conv_over_cost_quoted_surfaces. Before the run: LSCW, a butterfly on 8 SPX
+% surfaces, within the quotes on one; CVI, none.
+The violations of the P-splines are worth up to ?? times their trading cost, a
+half-spread per option. Few of the others exceed it: none of CVI's, and a
+butterfly on ?? SPX surfaces of LSCW, within the quotes on ??. What they all
+break is the local volatility. Its square is $\partial_tw/g$
+\citep{dupire1994pricing}, which needs both terms to be nonnegative. This fails
+at some date where a slice has a negative density or falls below the slice
+before it, however the slices are joined in time.
+% The audit, spx-test: local_surfaces, local_pct and local_above4_pct. If the
+% last one is not computed, end with "The local volatility need not be smooth."
+As fitted, it fails between the quotes on nearly all SPX surfaces of every fit,
+at ?? to ??\% of the strikes; after the steps, nowhere. The local volatility is
+still not smooth: on SPX, it is above four times the implied one at ?? to ??\%
+of these strikes.
 
-\paragraph{Audit} Arbitrage is also checked from outside: on the fits to all
-quotes, normalized calls at 801 log-strikes, at the expiries and their
-midpoints, are tested for bounds, slopes in $[-1,0]$, convexity and calendar
-order at fixed $K/F$, to $10^{-10}$. The certificate rejects every surface that
-the audit flags, and others that its grid or tolerance misses
-(\cref{tab:audit}).
-% cvi_diagnosis.csv, columns *-CVI-fine, row flagged.
-More constraints do not cure CVI: with 50 strikes and up to five passes, 12
-synthetic, 91 BTC and 126 SPX surfaces are flagged.
+% spx-test_paired.csv, LSCW against CVI-optimized, stratum split, level wing;
+% *_stage_accuracy.csv, stage final. Before the run, on 10 SPX days: 0.190
+% (LSCW) and 0.137 (CVI-optimized), and 0.64 for CVI.
+\paragraph{LSCW} Our own fit performs as well as CVI with optimized settings.
+Their largest gap after the steps is in the wings of SPX, where CVI is closer by
+?? $[??,??]$ half-spreads. On the same knots, all fits choose among nearly the
+same curves (\cref{sec:slice}), so the settings matter more than the
+parametrization: they take the error of CVI there from ?? to ??.
 
-% cvi_diagnosis.csv, column spx-test-LSCW-fit, conv_over_cost_surfaces and
-% conv_over_cost_quoted_surfaces. If local_above4_pct is not computed, end with
-% "The local volatility need not be smooth."
-Few violations are worth their trading cost, a half-spread per option: none of
-CVI, and a butterfly on 8 SPX surfaces of LSCW, within the quotes on one. But
-the local variance is $\partial_tw/g$ \citep{dupire1994pricing}, and it needs
-both to be nonnegative. Where a slice has a negative density or falls below the
-slice before it, this fails at some date, however the slices are joined in time.
-It happens within the quotes on nearly all SPX surfaces of both fits, and
-nowhere with the operations. The local volatility is still not smooth: on SPX,
-it is above four times the implied one at ??\% (LSCW) and ??\% (CVI) of the
-strikes within the quotes.
+% timing.csv, column fit, CVI-optimized over LSCW, on the three data sets.
+What LSCW adds is speed, and parameters that can be read. Its fit is ??, ?? and
+?? times faster than that of the optimized CVI on synthetic, BTC and SPX data,
+as it has no constraints.
+% stability.csv, LSCW, CVI and CVI-optimized. Before the run, LSCW and CVI: 0.19
+% on BTC and 0.08 on SPX; CVI with the coupling alone: 0.16 and 0.07.
+It is as stable: when every mid price is drawn again inside its spread, LSCW and
+both fits of CVI move by ?? to ?? half-spreads at the quotes on BTC, and by ??
+to ?? on SPX.
+% synthetic_stage_accuracy.csv, LSCW, final, strike_block and wing; the squared
+% loss: an arm of its own, huber = inf. With a prior of 3: 55 and 97, against 84
+% and 142 (sf-why-lscw, sweep2/tables/heldout-synthetic.csv, arm -huber).
+Its Huber loss matters where quotes are wrong: on the synthetic markets, some of
+which have outliers, a squared loss raises the errors at strikes and wings from
+?? and ?? to ?? and ?? basis points.
+
+% spx-2026 and btc-2022-24: *_stage_accuracy.csv, stages fit and final, columns
+% certified, fits and wing, LSCW and CVI-optimized. The three refused chains:
+% the runs of the paper on averages.
+On 242 SPX days of 2026 and 1,096 BTC days from 2022 to 2024, no fit had been
+scored at strikes or wings.\footnote{The paper of \citet{vatter2026averaging}
+had scored LSCW and CVI at held-out expiries of these days. CVI refused three
+BTC chains, whose quotes give no usable volatility.} There too, all but ??
+surfaces certify after the steps, the repair helps the P-splines, and LSCW
+performs as well as the optimized CVI: ?? against ?? half-spreads in the wings
+of SPX, ?? against ?? in those of BTC.
 
 \section{Conclusion} \label{sec:conclusion}
 
-A flexible implied volatility surface can be fitted in a fraction of a second
-and be free of static arbitrage at every strike and time up to the last expiry.
-Any fit will do whose slices are cubic splines with straight wings. Finitely
-many polynomial signs decide whether they are free of arbitrage, and averages of
-total volatility along rays carry this to every date. A repair restores the
-signs that a fit breaks, and a certificate has the last word. A desk can keep
-its fit of CVI and add the rest. LSCW is our own fit: faster, closer to held-out
-wings than CVI as published, and coupled across expiries by a term that CVI can
-borrow.
+A desk can keep its fit. If the slices are cubic splines of total variance with
+straight wings, the repair restores the polynomial signs that the fit breaks,
+the certificate proves them for the stored numbers, and averages of total
+volatility along rays carry the proof to every date up to the last expiry. On
+market data, these steps cost almost no accuracy and leave no strike without a
+local volatility. A desk without a fit can take LSCW, which is read off the
+smile, fast to fit and as accurate as CVI.
 
 The guarantee is for European options, deterministic rates, proportional carry
-and the spline of the stored numbers. A certified fit can be poor where quotes
-are few. Discrete dividends remain open.
+and the spline of the stored numbers. It is no promise of a good fit: a
+certified surface can be poor where quotes are few, and a slice that runs off
+far from any quote can be beyond repair. The local volatility now exists, but it
+is not smooth. A repair that makes it so is an open question.
 
 {\small\raggedright\setlength{\bibsep}{0.2ex plus 0.3ex}
 \bibliographystyle{plainnat}
