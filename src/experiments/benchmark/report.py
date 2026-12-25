@@ -227,6 +227,13 @@ def settings(results):
   refused, counts with the largest error of the others on it, so that a
   refusal never helps.
 
+  For LSCW the rule applies to the candidates that pass two checks, made by
+  hand (`chosen` is the winner without them): at hidden expiries, the mean
+  daily difference to the prior of 3 is at most one standard error, on SPX and
+  on the coins; and a certified SPX surface takes no longer, on the mean over
+  the development days, than with the prior of 3 at 5df3f3b, before the
+  certificate had its floating-point filter. The prior of 3 passes.
+
   Next to it, for SPX and for BTC and ETH (crypto): the error at hidden
   expiries, its mean daily difference to the first candidate, the setting of
   the fit before the rule, and the standard error of this mean; the share of
@@ -274,12 +281,14 @@ def choose(runs, names):
 
 def cells(values, show, best=None):
   """A column of a table of the note: `show` of each value, "--" for none. The
-  best one (min or max) is in bold, with all that show the same number."""
+  best one (min or max) is in bold, with all that show the same number, unless
+  every value does."""
   text = ["--" if np.isnan(v) else show(v) for v in values]
   if best:
     top = best((float(x) for x in text if x != "--"), default=None)
     bold = [x != "--" and float(x) == top for x in text]
-    text = [rf"\textbf{{{x}}}" if b else x for x, b in zip(text, bold)]
+    if not all(bold):
+      text = [rf"\textbf{{{x}}}" if b else x for x, b in zip(text, bold)]
   return text
 
 

@@ -58,8 +58,7 @@ bench run spx-test                    # SPX, ISO weeks 27 to 53 of 2025
 bench run btc-2022-24                 # new days, at held-out strikes and wings only
 bench run spx-2026
 # 3. Single-core times, on an idle machine, and the moves of the surfaces when the quotes move
-taskset -c 2 uv run python -m experiments.benchmark timing btc-test spx-test
-taskset -c 2 uv run python -m experiments.benchmark timing synthetic --limit 3
+taskset -c 2 uv run python -m experiments.benchmark timing synthetic btc-test spx-test
 bench stability synthetic btc-test spx-test
 bench report                          # results/report: note_tables.tex, RESULTS.md, CSV files
 ```

@@ -474,6 +474,14 @@ def test_note_tables_against_a_calculation_by_hand():
     report.audits(a, f)
 
 
+def test_bold_is_for_the_best_unless_all_are():
+  show = "{:.1f}".format
+  assert report.cells([2, 1.01, 1.04, np.nan], show, min) == [
+    *("2.0", r"\textbf{1.0}", r"\textbf{1.0}", "--")
+  ]
+  assert report.cells([1.01, 1.04], show, min) == ["1.0", "1.0"]
+
+
 def test_two_digits():
   shown = {0: "0", 0.004: "$<$0.01", 0.0996: "0.10", 0.2954: "0.30"}
   shown |= {1.04: "1.0", 9.96: "10", 61.6: "62", 126.4: "130"}
