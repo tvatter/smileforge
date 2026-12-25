@@ -219,6 +219,23 @@ def test_a_stopped_write_leaves_no_snapshot(monkeypatch, tmp_path):
   assert [len(pd.read_parquet(p)) for p in files] == [3 * 2 * 21] * 3
 
 
+def test_records_of_no_contract_are_left_out():
+  prep = pytest.importorskip("experiments.benchmark.prep")
+  day, K = "2023-06-29", 1900.0 + 5 * np.arange(-10, 11)
+  raw = pd.concat(
+    [
+      rows("RUT", day, {"2023-07-21": 1888.0}, K),
+      rows("RUTW", day, {"2023-07-07": 1885.0}, [*K, 1866.3, 1882.5]),
+    ]
+  )
+  close = theta_spx.ny_time(date(2023, 6, 29), 16)
+  market = prep.build_market(
+    theta_spx.snapshot(raw, "RUT", close, 1885.0, set())
+  )
+  assert market.excluded["no_contract"] == 4
+  assert set(market.groups.strike) <= set(K)
+
+
 def test_the_days_of_ndx_and_rut(monkeypatch, tmp_path):
   main = pytest.importorskip("experiments.benchmark.__main__")
   monkeypatch.setattr(main, "ROOT", tmp_path)

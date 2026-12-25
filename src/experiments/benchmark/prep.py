@@ -107,6 +107,12 @@ def build_market(df, min_days=2.0, max_years=3.0, truth=None):
   keep = (df["T"] >= min_days / 365) & (df["T"] <= max_years)
   excluded["maturity_range"] = int((~keep).sum())
   df = df[keep]
+  if df.underlying.iloc[0] in ("NDX", "RUT"):
+    # Their strikes are multiples of 5 points. On rare days the source has
+    # records on other strikes, which belong to no contract.
+    listed = df.strike % 5 == 0
+    excluded["no_contract"] = int((~listed).sum())
+    df = df[listed]
   # Expiry key: the exercise time. T per expiry is the median over its rows
   # (yfinance quote times differ by seconds within an expiry).
   exp = (

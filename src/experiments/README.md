@@ -22,7 +22,7 @@ The dependencies live in two groups of `pyproject.toml`: `collect` (pandas, pyar
 
 Everything is read from and written to `$SMILEFORGE_DATA`, which defaults to the repository's `data/`:
 
-- `snapshots/{spx,btc,eth}/*.parquet`: frozen snapshots, one file each, never overwritten;
+- `snapshots/{spx,ndx,rut,btc,eth}/*.parquet`: frozen snapshots, one file each, never overwritten;
 - `manifest.csv`: each snapshot with its SHA-256 (tracked in git);
 - `results/<run>/`: raw per-snapshot outputs of the benchmark, `results/timing.json`, and `results/report/` for the tables.
 
@@ -34,6 +34,8 @@ uv run python -m experiments.collect.yf_spx                    # ^SPX chain from
 # environment or in the repository's untracked .env; the free tier covers
 # 2023-06-01 onward with a one-day delay). Resumes where an interrupted run stopped.
 uv run python -m experiments.collect.theta_spx --start 2025-01-01 --end 2025-12-31
+# the same for the options on the Nasdaq-100 (NDX, NDXP) and Russell 2000 (RUT, RUTW)
+uv run python -m experiments.collect.theta_spx --index NDX --start 2023-06-02 --end 2026-12-18
 uv run python -m experiments.collect.deribit_public --currency BTC
 # daily 2025 Deribit snapshots from the OME quote caches. This collector runs
 # outside the uv environment, with OME's interpreter, which has the `ome` package:
