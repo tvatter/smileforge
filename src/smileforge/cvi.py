@@ -476,7 +476,7 @@ def fit_cvi(
   of the total variation in place of it, plus 1e-5 of center_metric, relative
   to the Hessian by their traces. An expiry with few quotes leaves directions
   almost free in the Hessian alone, and the repair would swing its slice along
-  them without settling.
+  them.
 
   The returned surface is always certified: Rejected is raised if the solver
   does not reach its tolerance in a pass, and if the slices do not certify
