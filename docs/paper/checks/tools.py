@@ -1,13 +1,16 @@
-"""Shared by the checks of the paper: identities, roots and option prices.
+"""Shared by the checks of the paper: identities, random points, option prices.
 
 `prove` compares rational functions in exact arithmetic, so an identity that
 passes holds for all values of its variables. `psi` and `density` are the two
 forms of the condition on a smile; they take symbols, fractions and numbers.
-The functions after them take floats or numbers of mpmath, one by one or in
-numpy arrays: a script searches with floats, and confirms what it finds with
-as many digits as it sets. A smile is a function price(k, side) there, the log
-price of its call (side 1) or put (side -1) at the log strike k.
+`draw` and `points` give random fractions. The functions after them take floats
+or numbers of mpmath, one by one or in numpy arrays: a script searches with
+floats, and confirms what it finds with as many digits as it sets. A smile is a
+function price(k, side) there, the log price of its call (side 1) or put
+(side -1) at the log strike k.
 """
+
+from fractions import Fraction as Q
 
 import numpy as np
 import sympy as sp
@@ -44,6 +47,18 @@ def psi(y, v, p, q, theta=0):
 def density(k, V, V1, V2):
   """The function g of a smile with two derivatives at the log strike k."""
   return (1 - k * V1 / V) ** 2 - V**2 * V1**2 / 4 + V * V2
+
+
+def draw(rng, low, high):
+  """A random rational number."""
+  return Q(rng.randint(1000 * low, 1000 * high), 1000)
+
+
+def points(rng, size, *box):
+  """Random points in a box, half of the time close to each other."""
+  drawn = [[draw(rng, *side) for side in box] for _ in range(size)]
+  near = rng.choice((1, 10))
+  return [[m + (n - m) / near for m, n in zip(drawn[0], x)] for x in drawn]
 
 
 def either(fast, exact):

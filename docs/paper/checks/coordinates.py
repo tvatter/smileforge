@@ -226,14 +226,12 @@ for V, V1 in jets:
       raise SystemExit("FAILED: a smile is not admissible")
 v = sum(V for V, _ in jets) / 2
 p = sum(V * V1 / (1 - (y + V) * V1) for V, V1 in jets) / 2
-turn = v + p * (y + v)
-print(f"V at d1 = 3: dk/dy of the average is {float(turn):.5f}")
-if turn >= 0:
-  raise SystemExit("FAILED: the average at equal d1 does not turn back")
+turn = float(v + p * (y + v))
+print(f"V at d1 = 3: dk/dy of the average is {turn:.5f}")
 k = [float(y * V + V * V / 2) for V, _ in jets]
-a, b = tangent(k[0], 0.1, 80)
-line, price = a - b * exp(k[1]), call(k[1], 0.3)
-print(f"  at the second strike the first tangent has {line:.3f},", end=" ")
-print(f"the second smile {price:.3f}")
-if line >= price:
-  raise SystemExit("FAILED: the two smiles are not ordered")
+a, b = tangent(k[0], *map(float, jets[0]))
+line, price = a - b * exp(k[1]), call(k[1], float(jets[1][0]))
+print(f"  at the second strike the first tangent has {line:.4f},", end=" ")
+print(f"the second smile {price:.4f}")
+if (round(turn, 4), round(line, 2), round(price, 2)) != (-0.0024, 0.42, 0.57):
+  raise SystemExit("FAILED: the average at equal d1 that turns back")

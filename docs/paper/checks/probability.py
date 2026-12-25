@@ -57,7 +57,7 @@ x = -(k[:, None] - m) / flat
 z = ndtri(N(x - flat / 2) @ p)
 D = ndtri(N(x + flat / 2) @ (p * exp(m))) - z
 D1 = exp(k + z * D + D**2 / 2) - 1
-for power in (1, 2):
+for power, wanted in ((1, (0.011, 0.55, 0.68)), (2, (0.003, 0.57, 0.67))):
   v = ((flat**power + D**power) / 2) ** (1 / power)
   v1 = D ** (power - 1) * D1 / (2 * v ** (power - 1))
   K = exp(-z * v - v**2 / 2) * (1 + v1)
@@ -65,8 +65,8 @@ for power in (1, 2):
   low = np.minimum.accumulate(K[::-1])[::-1]
   i = np.argmax(K / low)
   j = i + np.argmin(K[i:])
-  rise = K[i] / K[j] - 1
+  rise, start, end = K[i] / K[j] - 1, N(z[j]), N(z[i])
   print(f"D^{power}: the strike rises by {100 * rise:.4g}%", end=" ")
-  print(f"from the probability {N(z[j]):.3f} to {N(z[i]):.3f}")
-  if rise <= 0.001:
-    raise SystemExit("FAILED: the strike does not rise")
+  print(f"from the probability {start:.4f} to {end:.4f}")
+  if (round(rise, 3), round(start, 2), round(end, 2)) != wanted:
+    raise SystemExit(f"FAILED: these numbers are not {wanted}")

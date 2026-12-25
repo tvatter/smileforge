@@ -10,13 +10,9 @@ on this script: it is a check against slips.
 import random
 from fractions import Fraction as Q
 
-from tools import psi
+from tools import draw, points, psi
 
 rng = random.Random(24)
-
-
-def rational(low, high):
-  return Q(round(rng.uniform(low, high) * 1000), 1000)
 
 
 def average(weights, jets):
@@ -24,20 +20,18 @@ def average(weights, jets):
   return [sum(w * x for w, x in zip(weights, m)) / total for m in zip(*jets)]
 
 
-def bounded(y):
-  """A jet of density zero with v^3 <= 24 (v + y p), or None."""
-  v, p = rational(0.01, 9), rational(-1.99, 1.99)
+def bounded(y, v, p):
+  """The jet of density zero, or None if not v^3 <= 24 (v + y p)."""
   J = v + y * p
-  if J <= 0 or v**3 > 24 * J:
+  if v * J <= 0 or v**3 > 24 * J:
     return None
   return v, p, -psi(y, v, p, 0)
 
 
-def wing(y):
-  """A jet of V^2 = al + be |k| with be >= 0 and g >= 0, or None."""
-  v, p = rational(0.01, 9), rational(0, 2)
-  p = p if y > 0 else -p
-  if p * p * (1 / v**2 + Q(1, 4)) > 1:
+def wing(y, v, p):
+  """The jet of V^2 = al + be |k| with be >= 0, or None if g < 0."""
+  p = abs(p) if y > 0 else -abs(p)
+  if v**2 * (1 - p**2 / 4) < p**2 or not v:
     return None
   jet = v, p, p * p / v - y * p**3 / v**2
   if psi(y, *jet) < 0:
@@ -45,18 +39,18 @@ def wing(y):
   return jet
 
 
-for draw, name in (
+for condition, name in (
   (bounded, "V^2 - k V V' <= 24"),
   (wing, "straight wings"),
 ):
   for size in (2, 3):
     done = beyond = 0
     while done < 20_000:
-      y = rational(-9, 9)
-      jets = [draw(y) for _ in range(size)]
+      y = draw(rng, -9, 9)
+      jets = [condition(y, *x) for x in points(rng, size, (0, 9), (-2, 2))]
       if None in jets:
         continue
-      v, p, q = average([rational(0.01, 1) for _ in jets], jets)
+      v, p, q = average([Q(rng.randint(1, 99)) for _ in jets], jets)
       if v + y * p <= 0 or psi(y, v, p, q) < 0:
         raise SystemExit(f"FAILED: {name} at y = {y}, {jets}")
       beyond += any(v**3 > 24 * (v + y * p) for v, p, _ in jets)

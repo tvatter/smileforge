@@ -15,7 +15,7 @@ import random
 from fractions import Fraction as Q
 
 import sympy as sp
-from tools import along, prove, psi, var
+from tools import along, draw, points, prove, psi, var
 
 y, v, p, q = var("y v p q")
 
@@ -152,15 +152,21 @@ prove(
   Et.diff(t),
   -(4 + v**2 * (3 * j - 2)) / 2,
 )
-bound = 8 * j - v**2 * (1 - 2 * j + 3 * j**2)
+
+
+def room(v, j):
+  """The factor of the determinant, not negative under eq:log."""
+  return 8 * j - v**2 * (1 - 2 * j + 3 * j**2)
+
+
 prove(
   "logarithm: determinant",
   along(Ex, v=v) * Et.diff(t) - Ex.diff(t) ** 2,
-  t**2 * v**2 * bound / 4,
+  t**2 * v**2 * room(v, j) / 4,
 )
 # The bound is a condition on V and h, which is easier to meet at a lower V. On
 # a ray, V <= c and an interval of h are a convex set of pairs (X, X').
-strikes = h**2 * bound
+strikes = h**2 * room(v, j)
 prove(
   "logarithm: the bound in strikes",
   strikes,
@@ -188,17 +194,10 @@ prove(
 )
 
 rng = random.Random(2)
-
-
-def draw(low, high):
-  """A random rational number."""
-  return Q(rng.randint(1000 * low, 1000 * high), 1000)
-
-
 done = large = 0
 while done < 10_000:
-  ray, u = draw(-5, 5), Q(rng.randint(1, 99), 100)
-  jets = [(draw(0, 60), draw(-60, 60)) for _ in range(2)]
+  ray, u = draw(rng, -5, 5), Q(rng.randint(1, 99), 100)
+  jets = points(rng, 2, (0, 60), (-60, 60))
   if any(w <= 0 or 2 * w + ray * w1 <= 0 for w, w1 in jets):
     continue
   if any(last(w, -ray * w1) < 0 for w, w1 in jets):
@@ -210,15 +209,18 @@ while done < 10_000:
   large += max(m[0] for m in jets) > 24
 print(f"w: {done} averages, {large} with w > 24, no negative density")
 
-# With v = a^4 the averages of log v with the weights 1/4, 1/2 and 3/4 stay
-# rational. Both smiles meet the bound at the greater volatility.
+# With v = a^4, here between 0.3 and 2.4, the averages of log v with the weights
+# 1/4, 1/2 and 3/4 stay rational. Both smiles meet the bound at the greater
+# volatility c.
 done = large = 0
 while done < 10_000:
-  ray, n, a, b = draw(-5, 5), rng.randint(1, 3), draw(0, 5) / 4, draw(0, 5) / 4
-  js, c = [draw(0, 4) for _ in range(2)], max(a, b) ** 4
-  if not ray * a * b or any(c**2 * (1 - 2 * j + 3 * j**2) > 8 * j for j in js):
+  ray, n = draw(rng, -5, 5), rng.randint(1, 3)
+  (a, j0), (b, j1) = points(rng, 2, (3, 5), (0, 4))
+  a, b = a / 4, b / 4
+  c = max(a, b) ** 4
+  if not ray * j0 * j1 or min(room(c, j0), room(c, j1)) < 0:
     continue
-  slopes = [(j - 1) / ray for j in js]
+  slopes = [(j - 1) / ray for j in (j0, j1)]
   curves = [-logarithm(ray, m**4, t, 0) for m, t in zip((a, b), slopes)]
   t, x2 = (((4 - n) * m[0] + n * m[1]) / 4 for m in (slopes, curves))
   if logarithm(ray, a ** (4 - n) * b**n, t, x2) < 0:
