@@ -1,15 +1,21 @@
 """Small local projections in a Gauss-Newton metric. These suggest candidates.
 The exact acceptance decision lives in exact.py, independent of this solver.
 
+A step of the repair is the shortest move, in that metric, that meets the
+violated conditions of the certificate, linearized where the slices stand: a
+least-distance problem, solved by nonnegative least squares (Lawson and
+Hanson, 1974, chapter 23).
+
 `repair` is the public one, on rows [level, shape]; `_repair` is the
 projection itself, on rows [log level, shape].
 """
 
+from contextlib import suppress
 from functools import lru_cache, wraps
 from math import comb
 
 import numpy as np
-from scipy.linalg import cho_solve_banded, solve_triangular
+from scipy.linalg.lapack import dtbtrs  # ty: ignore[missing-module-member] (compiled)
 from scipy.optimize import nnls
 
 from .exact import Rejected, _exact
@@ -17,10 +23,13 @@ from .family import family_of
 
 # Step budget of repair: projections that need more are left to the caller
 # (the fits reject if the certificate then fails).
-STEPS = 10
+STEPS = 30
 # Margin of the float constraints: a row is violated when its gap is below
 # PAD, and a projection aims at a gap of 4 PAD.
 PAD = 2e-7
+# Violated conditions contradict each other if meeting them all takes a step
+# more than REACH times as long as meeting the farthest one.
+REACH = 100
 
 
 def _per_family(f):
@@ -129,13 +138,14 @@ def _cuts(family, x, pad, history):
   if curved.any():
     # Q_0/16 >= 0: Q/16 at the end knot from the wing side, where f'' = 0.
     # On the cell side it is Q_0/16 + f^2 f''/2, so it needs a row of its
-    # own where the basis curves at the end knot.
+    # own where the basis curves at the end knot. A slice free of arbitrage
+    # has w > 0: with w |w| for w^2, the row leads there from w < 0 too.
     w = v - 0.5 * ab * m
-    edge = w * w - (4 + a[:, None] ** 2 * v) * v * m * m / 16
+    edge = w * abs(w) - (4 + a[:, None] ** 2 * v) * v * m * m / 16
     i, j = active("edge", curved & (edge < pad))
     if i.size:
-      dv = 2 * w - (4 + 2 * a[:, None] ** 2 * v) * m * m / 16
-      dm = -ab * w - (4 + a[:, None] ** 2 * v) * v * m / 8
+      dv = 2 * abs(w) - (4 + 2 * a[:, None] ** 2 * v) * m * m / 16
+      dm = -ab * abs(w) - (4 + a[:, None] ** 2 * v) * v * m / 8
       grad = dv[i, j, None] * V[j] + dm[i, j, None] * M[j]
       add(i, np.c_[-((s * v)[i, j] ** 2) / 8, grad], edge[i, j])
 
@@ -334,11 +344,35 @@ def repair(family, rows, metric=None, fixed_level=False):
   return _proposal(family, rows, _logged(rows), metric, fixed_level)
 
 
+def _least(G, h):
+  """The shortest y with G' y >= h, by one nonnegative least squares (Lawson
+  and Hanson, 1974, chapter 23). If the conditions contradict each other, or
+  nearly (REACH), a compromise: the worst of the violated ones (h > 0) alone,
+  and each may be missed, at a price."""
+  norm = np.sqrt(np.einsum("ij,ij->j", G, G))
+  norm[norm == 0] = np.inf  # A condition that no y moves is left out.
+  G, h = G / norm, h / norm  # h is now the distance to each condition.
+  order, far = np.argsort(-h), h.max()
+  within, worst = np.sum(h >= -REACH * far), min(np.sum(h > 0), 2 * len(G))
+  for count, slack in ((within, 0), (worst, worst)):
+    rows = order[:count]
+    b = h[rows] / far
+    E = np.vstack([G[:, rows], 1e-2 * np.eye(slack, count), b])
+    e = np.zeros(len(E))
+    e[-1] = 1
+    with suppress(RuntimeError):  # The nnls of SciPy 1.13 may not converge.
+      r = E @ nnls(E, e, maxiter=10 * count)[0] - e
+      if slack or r[-1] < -1 / REACH**2:
+        return -far * r[: len(G)] / r[-1]
+  raise RuntimeError("No step found")
+
+
 def _repair(family, raw, metric, fixed_level=False):
-  """Project onto local tangent halfspaces. A dual NNLS solve works on the
-  selected rows. Regularize redundant rows and re-evaluate after each step.
-  A step is shortened if log a would move by more than 0.2, or the slope of
-  f between two consecutive knots by more than 0.7.
+  """Move to the nearest point of the violated conditions, linearized; then
+  look again, as the conditions are not linear. The rows of the last steps
+  stay in, so that a step does not undo the one before. A step is shortened
+  if log a would move by more than 0.2, or the slope of f between two
+  consecutive knots by more than 2.
 
   Rows are [log level, beta] of slices of the spline family (a knot grid
   means the natural spline, natural.Natural). The metric is that of
@@ -358,46 +392,28 @@ def _repair(family, raw, metric, fixed_level=False):
     metric = np.array(metric)
     metric[:, 0, 1:] = 0
     metric[:, 1:, 0] = 0
-  pad = PAD
+  if metric.ndim == 3:
+    # With metric = L L', a step s is the point y = L' s of _least's space.
+    transform = np.linalg.inv(np.linalg.cholesky(metric)).transpose(0, 2, 1)
   slopes = _slopes(family)
-  transform = None
   history = {}
   for it in range(STEPS):
-    cuts = _cuts(family, x, pad, history)
+    cuts = _cuts(family, x, PAD, history)
     if cuts is None:
       return x, it
     A, h = cuts
     if fixed_level:
-      # The shapes alone move. A row that they cannot move is left out: the
-      # calendar order of natural splines at k = 0, where f = 1.
-      A[:, ::d] = 0
-      keep = A.any(axis=1)
-      A, h = A[keep], h[keep]
-    if transform is None and metric.ndim == 3:
-      transform = np.linalg.inv(np.linalg.cholesky(metric)).transpose(0, 2, 1)
-    # Cap dense work in pathological cases. Rebuild constraints next step.
-    if len(h) > 2 * n * d:
-      ix = np.argpartition(-h, 2 * n * d)[: 2 * n * d]
-      A, h = A[ix], h[ix]
+      A[:, ::d] = 0  # The shapes alone move.
     if metric.ndim == 2:
-      # Cholesky band of the coupled normal equations.
-      HA = cho_solve_banded((metric, True), A.T).T
+      y = _least(dtbtrs(metric, A.T, uplo="L")[0], h)
+      step = dtbtrs(metric, y[:, None], uplo="L", trans="T")[0].reshape(n, d)
     else:
-      # ty cannot match einsum's overloads for these operands.
-      U = np.einsum("mni,nij->mnj", A.reshape(-1, n, d), transform)  # ty: ignore[no-matching-overload]
-      HA = np.einsum("mnj,nij->mni", U, transform).reshape(-1, n * d)  # ty: ignore[no-matching-overload]
-    scale = np.sqrt(np.maximum(1e-30, np.sum(A * HA, axis=1)))
-    HA /= scale[:, None]
-    A /= scale[:, None]
-    h /= scale
-    gram = A @ HA.T
-    gram.flat[:: len(h) + 1] += 1e-8
-    L = np.linalg.cholesky(gram)
-    dual = nnls(L.T, solve_triangular(L, h, lower=True), maxiter=10 * len(h))[0]
-    step = (HA.T @ dual).reshape(n, d)
+      G = A.reshape(-1, n, d).transpose(1, 0, 2) @ transform
+      y = _least(G.transpose(0, 2, 1).reshape(n * d, -1), h)
+      step = (transform @ y.reshape(n, d, 1))[..., 0]
     x += step / max(
       1.0,
       np.max(abs(step[:, 0])) / 0.2,
-      np.max(abs(step[:, 1:] @ slopes.T)) / 0.7,
+      np.max(abs(step[:, 1:] @ slopes.T)) / 2,
     )
   return x, STEPS
