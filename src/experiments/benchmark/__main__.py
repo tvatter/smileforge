@@ -162,7 +162,8 @@ NO_EXPIRIES = ("btc-2022-24", "spx-2026")
 
 
 def snapshots(dataset, limit=None):
-  """The keys of a complete data set, or `limit` of them, evenly spread."""
+  """The keys of a complete data set, or `limit` of them, evenly spread. The
+  longest ones first, so that no worker is left alone with one."""
   ks = keys(dataset)
   if len(ks) != SIZES.get(dataset, len(ks)):
     raise SystemExit(f"{dataset}: {len(ks)} of {SIZES[dataset]} snapshots")
@@ -170,6 +171,7 @@ def snapshots(dataset, limit=None):
     ks = ks[:: max(1, len(ks) // limit)][:limit]
   if dataset != "synthetic":
     check_manifest(ks)
+    ks.sort(key=lambda k: -(ROOT / k).stat().st_size)
   return ks
 
 
@@ -206,7 +208,8 @@ def main(argv=None):
       if not (d == "expiry" and a.dataset in NO_EXPIRIES)
       and not (d == "full" and a.models == "tuning")
     ]
-    ks, dest = snapshots(a.dataset, a.limit), out / f"{a.dataset}-{a.models}"
+    ks = snapshots(a.dataset, a.limit)
+    dest = out / f"{a.dataset}-{a.models}".replace("/", "_")
     print(f"{len(ks)} snapshots -> {dest}", flush=True)
     failed = 0
     for key, error in run_many(load, ks, dest, a.models, a.workers, designs):

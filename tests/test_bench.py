@@ -448,7 +448,7 @@ def test_note_tables_against_a_calculation_by_hand():
     r"\multicolumn{5}{@{}l}{\emph{BTC, 2 surfaces}} \\",
     r"P-splines & 2 & 4 & 2 & 130 \\",
     r"CVI & 1 & 2 & 1 & 0.13 \\",
-    r"LSCW & 1 & 1 & 1 & 0.0040 \\",
+    r"LSCW & 1 & 1 & 1 & $<$0.01 \\",
   ):
     assert row in text.splitlines()
 
@@ -458,16 +458,35 @@ def test_note_tables_against_a_calculation_by_hand():
     report.audits(a, f)
 
 
-def test_pairs_share_their_quotes_and_resample_whole_weeks():
-  one = {
-    ("CVI", "final", "wing"): [2, np.nan],
-    ("LSCW", "final", "wing"): [1, 5],
-  }
-  days = ("20251229", "20251231", "20260102")  # in one ISO week
-  x = pd.concat(scored(f"btc_{d}T080000Z", one) for d in days)
-  row = report.paired(x).loc["CVI", "wing"]
-  assert (row["diff"], row.snapshots, row.quotes) == (1, 3, 30)
-  assert np.isnan(row.lo95)
+def test_two_digits():
+  shown = {0: "0", 0.004: "$<$0.01", 0.0996: "0.10", 0.2954: "0.30"}
+  shown |= {1.04: "1.0", 9.96: "10", 61.6: "62", 126.4: "130"}
+  assert {v: report.two_digits(v) for v in shown} == shown
+
+
+def test_fits_are_compared_on_the_same_quotes():
+  no = np.nan
+  x = scored(
+    "btc_20250101T080000Z",
+    {
+      ("CVI", "fit", "wing"): [3, 4, 9],
+      ("CVI", "final", "wing"): [2, no, 9],  # one expiry without a price
+      ("LSCW", "fit", "wing"): [2, 6, 1],
+      ("LSCW", "final", "wing"): [1, 5, 1],
+      ("LSCW", "final", "expiry"): [7, 7, 7],  # CVI's fit was refused
+    },
+  )
+  x = report.shared(x)
+  assert set(zip(x.split, x.e)) == {("wing", 0), ("wing", 2)}
+  error = report.level(x).unstack()
+  assert list(error.fit) == [6, 1.5]
+  assert list(error.final) == [5.5, 1]
+  assert report.paired(x).loc[("CVI", "wing"), "diff"] == 5.5 - 1
+
+
+def test_intervals_resample_whole_weeks():
+  days = ("20251229", "20251231", "20260102")
+  assert set(report.iso_week([f"x_{d}T080000Z" for d in days])) == {"2026-01"}
   diff, weeks = np.tile([1.0, -1.0], 9), np.repeat(np.arange(9), 2)
   assert report.block_ci(diff, weeks) == (0, 0, 0)
   _, lo, hi = report.block_ci(diff, np.arange(18))

@@ -73,6 +73,7 @@ def audit(s, prep):
   y = np.where(w > 0, unit * C[::2], np.nan)
   n = unit[:-1] / unit[1:]
   ratio = (y[:-1] - n * y[1:]) / (half[:-1] + n * half[1:])
+  ratio[C[:-2:2] - C[2::2] <= TOL] = 0
   bent = np.flatnonzero((convexity[::2] > TOL).any(axis=1))
   for name, one, two in (("", True, True), ("_quoted", quoted, both)):
     at = one & (w > 0)

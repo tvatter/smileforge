@@ -68,6 +68,6 @@ How it scores:
 
 - `benchmark/prep.py` estimates forwards, discounts and IV errors from training rows only. `benchmark/splits.py` holds out blocks of strikes, wings and interior expiries; a call and a put at the same strike stay together.
 - `benchmark/stages.py`: each fit is scored as fitted, after the repair, and as published. Averages along rays need slices that certify, so slices as fitted are joined by a blend of their normalized calls; total variance linear in time between the repaired slices is a baseline.
-- A fit that the certificate still rejects after the repair counts as refused and is not scored, at any stage, so that all stages have the same quotes.
+- All fits and stages are scored at the same held-out expiries, those that every fit prices. A fit that the certificate still rejects after the repair counts as refused and prices none; P-splines leave expiries with fewer than five quotes to the interpolation, so they have no price before the second expiry if the first one is that short.
 - `benchmark/audit.py` looks at a surface from outside: arbitrage on a grid, its value over its trading cost, and strikes without a local volatility. `report` stops if it finds anything in a certified surface.
 - The settings follow a rule fixed before the runs, `report.settings`: among the candidates `models.tuning`, the one whose errors after the steps are never far from the best on SPX wings and on BTC and ETH wings and strikes.
