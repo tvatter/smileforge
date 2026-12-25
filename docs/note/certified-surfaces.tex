@@ -1018,13 +1018,13 @@ inverts the mid price, and the error $\varepsilon_q$ is the half-spread, floored
 at half a tick, over vega. Maturities are in calendar time.
 
 The forward $F_T$ and the discount factor $D_T$ of an expiry are implied by
-put--call parity at its near-the-money strikes among the training quotes, unless
-$D_T$ implies a rate far from 0 to 10\%. For BTC, whose premiums are in units of
-the coin, $D_T=1$ and $F_T$ is the price of the Deribit future of that expiry
-where one is listed. An expiry with neither, such as a held-out SPX expiry,
-takes both interpolated in time, or continued beyond the last known one:
-held-out quotes never inform a fit. Synthetic markets are quoted like BTC, with
-a future at every expiry.
+put--call parity at its strikes within 12\% of the spot among the training
+quotes, unless $D_T$ implies a rate far from 0 to 10\%. For BTC, whose premiums
+are in units of the coin, $D_T=1$ and $F_T$ is the price of the Deribit future
+of that expiry where one is listed. An expiry with neither, such as a held-out
+SPX expiry, takes both interpolated in time, or continued beyond the last known
+one: held-out quotes never inform a fit. Synthetic markets are quoted like BTC,
+with a future at every expiry.
 
 \paragraph{Protocol} Each snapshot is fitted once on all its quotes, for
 the audit, and twelve times with a part of them held out, calls and puts
@@ -1037,6 +1037,8 @@ at the same strike and expiry together, in three designs:
   \item \emph{expiries}: the expiries but the first and the last, dealt
     round robin into five folds.
 \end{itemize}
+About a fifth of the held-out SPX expiries fall within half a day of a training
+one, as some options settle in the morning and others in the afternoon.
 A price $\hat P$ predicted for a held-out quote with bid $B$ and ask $A$ is
 scored by its \emph{distance outside the spread}, $\max(B-\hat P,0,\hat P-A)$ in
 half-spreads $(A-B)/2$, floored at half a tick; on synthetic markets, the error
