@@ -74,6 +74,8 @@ EARLY_CLOSE = (
   *("20230703", "20231124", "20240703", "20241129", "20241224"),
   *("20250703", "20251128", "20251224", "20261127", "20261224"),
 )
+# Days on which no expiry of an index has enough quotes for a forward.
+NO_FORWARD = {"ndx": ("20240425",), "rut": ()}
 # Whole ISO weeks on each side, like the weekly blocks of the bootstrap.
 SPX_TEST_FROM = pd.Timestamp("2025-06-30")  # Monday of ISO week 2025-W27
 
@@ -121,7 +123,7 @@ def keys(dataset):
       p
       for p in (snap / dataset).glob("*thetadata_*")
       if "20230602" <= (d := p.stem.split("_")[-1][:8]) <= "20261218"
-      and d not in EARLY_CLOSE
+      and d not in (*EARLY_CLOSE, *NO_FORWARD[dataset])
     )
   coin, _, part = dataset.partition("-")
   coins = {"btc": ["btc"], "eth": ["eth"], "crypto": ["btc", "eth"]}
