@@ -404,7 +404,10 @@ class Diffusion:
     bands = np.ones((3, len(main)), main.dtype)
     bands[0, 1:] = -self.up[:-1] / main[:-1]
     bands[2, :-1] = -self.down[1:] / main[1:]
-    return np.pad(solve_banded((1, 1), bands, y / main), 1)
+    y = y / main
+    if not (np.isfinite(bands).all() and np.isfinite(y).all()):
+      raise ArithmeticError("The local volatility did not converge")
+    return np.pad(solve_banded((1, 1), bands, y), 1)
 
   def rest(self, t):
     change = self.bend1 - self.bend0
