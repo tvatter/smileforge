@@ -473,7 +473,10 @@ def report(out, tex=None):
   print(fmt(tables["claims"][1]))
   print(f"wrote {out}")
   if tex:
-    rules_tex.write_stocks(tables["rules"][1], tex)
+    close = ["symbol", "day"]
+    used = c[c.use & (c.options == "calls")]
+    used = used.merge(main[close].drop_duplicates()).groupby(close).size()
+    rules_tex.write_stocks(tables["rules"][1], used, tex)
     print(f"wrote {tex}")
 
 

@@ -391,7 +391,9 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   assert set(c.loc["strike-event"].index) == {"across"}
   assert "strike-event" in (out / "STOCKS.md").read_text()
 
-  # The rows of the paper's tables.
+  # The rows of the paper's tables. The closes have 4 and 3 expiries.
+  assert (tmp_path / "tex" / "data-stocks.tex").read_text() == "4 & 4\n"
+
   def cells(name):
     lines = (tmp_path / "tex" / f"{name}.tex").read_text().splitlines()
     rows = [r for r in lines if r != rules_tex.SPACE]

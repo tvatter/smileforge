@@ -40,6 +40,7 @@ For several data sets, if the report has them all:
 
 `write_stocks` does the same with the comparisons of stocks.py, on STOCKS:
 
+- data-stocks: closes, and expiries of a close before any is hidden;
 - stocks: closes; errors at equal strike and along rays and their change, with
   the smiles fitted to calls, then to the options out of the money;
 - stocks-rules: errors of every rule with the calls, fitted by LSCW and by CVI.
@@ -475,8 +476,10 @@ def write(tabs, out):
     put("rules", rules(tab, at, tabs.get("densities_all")))
 
 
-def write_stocks(tab, out):
-  """The files on single stocks, from the table of stocks.others."""
+def write_stocks(tab, expiries, out):
+  """The files on single stocks, from the table of stocks.others and the
+  number of expiries of every close."""
   tab = tab.sort_index()
+  save(out, "data-stocks", [f"{len(expiries):,} & {expiries.mean():.0f}"])
   save(out, "stocks", stocks(tab))
   save(out, "stocks-rules", stock_rules(tab))
