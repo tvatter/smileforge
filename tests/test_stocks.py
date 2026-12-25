@@ -221,6 +221,19 @@ def chain(day, expiries, few=()):
   return theta_stock.snapshot(raw, "BRK.B", date.fromisoformat(day), 200.0)
 
 
+def test_options_out_of_the_money():
+  # Without early exercise, a put has the volatility of the call at its strike.
+  df = chain("2024-02-13", ["2024-02-16", "2024-02-23", "2024-04-19"])
+  calls, otm = (stocks.prepared(df, x)[0].t for x in ("calls", "otm"))
+  t = calls.merge(otm, on=["e", "K"], suffixes=("", "_otm"))
+  assert len(t) == len(calls) == len(otm)
+  put = t.side_otm == "P"
+  assert put.equals(t.K < 200)
+  off = (t.mid_iv_otm - t.mid_iv).abs() / t.err_otm
+  assert off[~put].max() == 0
+  assert off[put].max() < 0.25  # it would be above 3 with it
+
+
 def test_the_rules_on_a_made_up_chain():
   after = ["2024-02-02", "2024-02-09", "2024-02-16", "2024-02-23", "2024-03-15"]
   df = chain("2024-01-24", ["2024-01-26", *after, "2024-03-28"], after[3:4])
@@ -229,6 +242,9 @@ def test_the_rules_on_a_made_up_chain():
   )
   # The first expiry comes before the announcement, the one with five quotes
   # and the one after the next announcement are not used.
+  assert chains.options.value_counts().to_dict() == dict(calls=7, otm=7)
+  otm = chains[chains.options == "otm"].reset_index(drop=True)
+  chains = chains[chains.options == "calls"]
   assert chains.expiry[chains.before].tolist() == ["2024-01-26"]
   assert chains.expiry[~chains.use].tolist() == ["2024-02-23", "2024-03-28"]
   assert chains.quotes[4] == 5
@@ -237,7 +253,7 @@ def test_the_rules_on_a_made_up_chain():
   assert chains.carry.abs().max() < 2e-5
   assert 3 < chains.early.max() < 4
   assert fits.ok.all()
-  assert len(fits) == 6
+  assert len(fits) == 9
   T = dict(zip(chains.expiry, chains["T"]))
   hidden = errors.groupby("design")["T"].unique()
   assert set(hidden["next"]) == {T["2024-02-09"]}
@@ -251,6 +267,10 @@ def test_the_rules_on_a_made_up_chain():
   # The average along rays is exact, the others are not.
   assert (one.in_own == one.n).all()
   assert (one.vol_own == 0).all()
+  # With the options out of the money, every quoted strike counts once too.
+  one = errors[(errors.rule == "rays") & (errors.fit == "lscw-otm")]
+  n = one.groupby(["design", "T"]).n.sum().reset_index("T")
+  assert (n.n.to_numpy() == otm.set_index("T").quotes[n["T"]]).all()
   e = errors.groupby(["design", "fit", "rule"])[["own", "n"]].sum()
   e = (e.own / e.n).unstack("rule")
   assert (e.rays[["next", "ends"]] < 0.01).all()
@@ -351,7 +371,7 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
     stocks.run(out, workers=1)
   stocks.report(out)
   c = pd.read_csv(out / "claims.csv", index_col=["fit", "window", "design"])
-  assert len(c) == 8
+  assert len(c) == 12
   assert (c[["snapshots", "announcements"]] == 2).all(axis=None)
   # With three expiries both designs hide the same one.
   one, other = (c.xs(d, level="design") for d in ("next", "ends"))

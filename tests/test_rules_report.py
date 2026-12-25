@@ -129,7 +129,7 @@ def write_run(results, name, underlying, days):
 
   g = rows()
   g = g[g.fit != "none"].reset_index(drop=True)
-  g = g.assign(ok=True, near=rng.random(len(g)), start=9, far=9, g=1, order=1)
+  g = g.assign(ok=True, near=rng.random(len(g)), g=1, order=1)
   g = g.assign(reach=2 * g.near, reach_quoted=g.near / 2)
   for rule in AVERAGES:
     g[f"g_{rule}"] = 0.0 if rule == "rays" else rng.random(len(g)) - 0.1

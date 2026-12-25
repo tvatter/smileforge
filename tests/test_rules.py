@@ -2,8 +2,12 @@
 rules_run.py), and of their clocks and designs. Skipped without the benchmark
 dependencies."""
 
+from itertools import combinations, pairwise, product
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
+from scipy.special import ndtr
 
 pd = pytest.importorskip("pandas", reason="benchmark group not installed")
 pytest.importorskip("clarabel", reason="benchmark group not installed")
@@ -98,6 +102,22 @@ def test_designs_between_expiries():
   assert "monthlies" not in splits.between(T)
 
 
+def natural(*rows, knots=(-2.0, -1.0, 0.0, 1.0, 2.0)):
+  """Smiles of rows of parameters: level, skew, curvature, wing slopes."""
+  from experiments.benchmark.rules import Smile
+  from smileforge.family import Natural
+
+  return [Smile(Natural(knots), row) for row in rows]
+
+
+def one_level():
+  """Two smiles with one V(0): it says nothing about the weight, which is
+  then the u that the rules get."""
+  lo, hi = natural([0.2, 0.5, 0.1, 0.7, 0.2], [0.2, -0.3, 0.6, 0.3, 0.9])
+  assert lo.atm == pytest.approx(hi.atm, rel=1e-14)
+  return lo, hi
+
+
 def test_rules_at_the_money_and_at_the_expiries(gaps):
   from experiments.benchmark.rules import RULES
 
@@ -126,7 +146,8 @@ def test_flat_smiles_stay_flat_under_the_volatility_rules():
   fam = Natural((-2.0, -1.0, 0.0, 1.0, 2.0))
   lo, hi = (Smile(fam, [a, *np.zeros(fam.size)]) for a in (0.1, 0.3))
   k = np.linspace(-1, 1, 21)
-  for name in RULES.keys() - {"quantiles", "blend"}:
+  others = {"quantiles", "blend", "normal", "implicit", "diffusion", "bass"}
+  for name in RULES.keys() - others:
     o = RULES[name](lo, hi, 0.4, 0.04, k)
     np.testing.assert_allclose(o, black.otm(k, 0.04), rtol=1e-11, err_msg=name)
 
@@ -149,7 +170,7 @@ def test_averages_at_a_coordinate_against_a_table(gaps, name, lam, power):
   g = np.log if power == 0 else (lambda v: v**power)
   inv = np.exp if power == 0 else (lambda x: x ** (1 / power))
   x = np.linspace(-3, 2, 21)
-  for lo, hi in gaps[1][::2]:
+  for lo, hi in (*gaps[1][::2], one_level()):
     level = 0.6 * lo.atm**2 + 0.4 * hi.atm**2
     a = np.sqrt(level)
     k = a * np.sinh(np.linspace(-5, 5, 100_001))
@@ -160,8 +181,9 @@ def test_averages_at_a_coordinate_against_a_table(gaps, name, lam, power):
       assert (np.diff(h) > 0).all()
       return g(np.interp(x, h, v))
 
-    money = [at(q, lam * a) for q in (lo, hi)]
-    s = (g(a) - money[0]) / (money[1] - money[0])
+    s, money = 0.4, [at(q, lam * a) for q in (lo, hi)]
+    if hi.atm - lo.atm > 1e-9:
+      s = (g(a) - money[0]) / (money[1] - money[0])
     v = inv((1 - s) * at(lo, x) + s * at(hi, x))
     strikes = v * (x - lam * v)
     o = RULES[name](lo, hi, 0.4, level, strikes)
@@ -171,32 +193,208 @@ def test_averages_at_a_coordinate_against_a_table(gaps, name, lam, power):
 def test_quantiles_against_the_least_average_of_calls(gaps):
   from experiments.benchmark.rules import RULES
 
-  lo, hi = gaps[1][1]
-  level = 0.6 * lo.atm**2 + 0.4 * hi.atm**2
-
   def call(smile, K):
     k = np.log(np.maximum(K, 1e-12))
     return black.call(k, smile(k)[0] ** 2)
 
-  def least(s, K):
-    K0 = np.linspace(1e-9, 1 - 1e-9, 5001) * K / (1 - s)
-    for _ in range(3):  # a finer grid around the least point
-      c = (1 - s) * call(lo, K0) + s * call(hi, (K - (1 - s) * K0) / s)
-      i = int(np.argmin(c))
-      ends = max(i - 1, 0), min(i + 1, len(K0) - 1)
-      K0 = np.linspace(K0[ends[0]], K0[ends[1]], 2001)
-    return c.min()
+  for lo, hi in (gaps[1][1], one_level()):
 
-  a, b = 0.0, 1.0
-  for _ in range(40):  # the weight that gives the at-the-money price
-    s = (a + b) / 2
-    a, b = (s, b) if least(s, 1.0) < black.call(0.0, level) else (a, s)
-  k = np.linspace(-2, 2, 5) * np.sqrt(level)
-  want = np.array([least(s, K) for K in np.exp(k)]) - np.maximum(
-    -np.expm1(k), 0
-  )
-  o = RULES["quantiles"](lo, hi, 0.4, level, k)
-  np.testing.assert_allclose(o, want, rtol=1e-7, atol=1e-11)
+    def least(s, K, lo=lo, hi=hi):
+      K0 = np.linspace(1e-9, 1 - 1e-9, 5001) * K / (1 - s)
+      for _ in range(3):  # a finer grid around the least point
+        c = (1 - s) * call(lo, K0) + s * call(hi, (K - (1 - s) * K0) / s)
+        i = int(np.argmin(c))
+        ends = max(i - 1, 0), min(i + 1, len(K0) - 1)
+        K0 = np.linspace(K0[ends[0]], K0[ends[1]], 2001)
+      return c.min()
+
+    level = 0.6 * lo.atm**2 + 0.4 * hi.atm**2
+    s, a, b = 0.4, 0.0, 1.0
+    if hi.atm - lo.atm > 1e-9:
+      for _ in range(40):  # the weight that gives the at-the-money price
+        s = (a + b) / 2
+        a, b = (s, b) if least(s, 1.0) < black.call(0.0, level) else (a, s)
+    k = np.linspace(-2, 2, 5) * np.sqrt(level)
+    want = np.array([least(s, K) for K in np.exp(k)])
+    o = RULES["quantiles"](lo, hi, 0.4, level, k)
+    want = want - np.maximum(-np.expm1(k), 0)
+    np.testing.assert_allclose(o, want, rtol=1e-7, atol=1e-11)
+
+
+def test_normal_volatility_averaged_along_its_rays(gaps):
+  from scipy.optimize import brentq
+  from scipy.stats import norm
+
+  from experiments.benchmark.rules import RULES
+
+  def price(x, b):
+    """Out of the money, x = K / F - 1, for normal moves with deviation b."""
+    return b * norm.pdf(x / b) - abs(x) * norm.sf(abs(x) / b)
+
+  def on_ray(smile, y):
+    """The normal volatility at the strike with x = y b."""
+
+    def miss(b):
+      k = np.log1p([y * b])
+      return price(y * b, b) - black.otm(k, smile(k)[0] ** 2)[0]
+
+    return brentq(miss, 1e-4, 0.9, xtol=1e-15, rtol=1e-14)
+
+  y = np.array([-1.0, -0.3, 0.0, 0.4, 1.7])
+  for lo, hi in (*gaps[1][::4], one_level()):
+    b = np.array([[on_ray(q, x) for x in y] for q in (lo, hi)])
+    b = 0.7 * b[0] + 0.3 * b[1]
+    o = np.array([price(*x) for x in zip(y * b, b)])
+    level = black.implied_w(0.0, o[2])
+    got = RULES["normal"](lo, hi, 0.3, level, np.log1p(y * b))
+    np.testing.assert_allclose(got, o, rtol=1e-6)
+
+
+class Mixture:
+  """The smile of S = c + (1 - c) e^X / E e^X, where X is normal with the
+  variance s^2 around -m or m, both as likely."""
+
+  def __init__(self, c, s, m):
+    self.c, self.s, self.end = c, s, 12 * s + m
+    self.forwards = np.exp([[-m], [m]]) / np.cosh(m)
+    self.atm = self(np.zeros(1))[0][0]
+
+  def __call__(self, k):
+    # Constant beyond the end, where there is no probability left.
+    k, inside = np.clip(k, -self.end, self.end), np.abs(k) < self.end
+    x = np.log((np.exp(k) - self.c) / (1 - self.c) / self.forwards)
+    w, side = self.s**2, np.where(k < 0, -1, 1)
+    o = np.where(k < 0, black.put(x, w), black.call(x, w))
+    o = (1 - self.c) * (self.forwards * o).mean(axis=0)
+    v = np.sqrt(black.implied_w(k, o))
+    # The probability beyond the strike, from Black's formula and exactly.
+    a, b = -k / v - v / 2, -x / self.s - self.s / 2
+    slope = side * (ndtr(side * a) - ndtr(side * b).mean(axis=0))
+    slope = slope * np.exp(a * a / 2) * black.SQRT2PI
+    return v, np.where(inside, slope, 0)
+
+
+@pytest.mark.parametrize(
+  ("c", "m"), [(0.0, 0.0), (0.0, 0.15), (-0.3, 0.1), (0.2, 0.1)]
+)
+def test_dynamic_rules_between_two_dates_of_one_process(c, m):
+  """dS = v (S - c) dW with v constant and S_0 a mixture. Its local volatility
+  depends on the strike only, and it is a martingale of Bass."""
+  from experiments.benchmark.rules import RULES
+
+  lo, hi = Mixture(c, 0.1, m), Mixture(c, 0.12, m)
+  for u in (0.2, 0.7):
+    q = Mixture(c, np.sqrt((1 - u) * 0.1**2 + u * 0.12**2), m)
+    k = np.linspace(-4, 4, 33) * q.atm
+    k = k[black.otm(k, q(k)[0] ** 2) > 1e-6]
+    for name, error in (("diffusion", 1e-4), ("bass", 5e-5)):
+      o = RULES[name](lo, hi, 0.5, q.atm**2, k)
+      v = np.sqrt(black.implied_w(k, o))
+      np.testing.assert_allclose(v, q(k)[0], rtol=error, err_msg=name)
+
+
+class Touching:
+  """The smile q times 1 + 0.1 x^2 / (1 + x^2) with x = k / V(0) - at. The two
+  are equal at one strike, or also beyond it, on the `wing`."""
+
+  def __init__(self, q, at, wing):
+    self.q, self.at, self.wing = q, at, wing
+    self.atm = self(np.zeros(1))[0][0]
+
+  def __call__(self, k):
+    v, p = self.q(k)
+    x = k / self.q.atm - self.at
+    if self.wing:
+      x = np.where(x * self.at > 0, 0, x)
+    r, slope = 1 + 0.1 * x * x / (1 + x * x), 0.2 * x / (1 + x * x) ** 2
+    return v * r, p * r + v * slope / self.q.atm
+
+
+@pytest.mark.parametrize("wing", [False, True])
+@pytest.mark.parametrize("at", [-1.0, 1.0])
+def test_dynamic_rules_between_smiles_that_touch(at, wing):
+  """No price leaves the range of the two smiles, which is a point where they
+  touch. Bass takes a second smile that is up to 0.1% higher."""
+  from experiments.benchmark.rules import RULES
+
+  lo = natural([0.2, -0.3, 0.2, 0.3, 0.3])[0]
+  hi = Touching(lo, at, wing)
+  k = np.linspace(-3, 2.5, 56) * lo.atm
+  a, b = (q(k)[0] for q in (lo, hi))
+  assert (b / a - 1).min() < 1e-12
+  for u in (0.1, 0.5, 0.9):
+    level = (1 - u) * lo.atm**2 + u * hi.atm**2
+    for name in ("implicit", "diffusion", "bass"):
+      above = 1e-3 if name == "bass" else 1e-7
+      v = np.sqrt(black.implied_w(k, RULES[name](lo, hi, u, level, k)))
+      assert (v > a * (1 - 1e-4)).all(), name
+      assert (v < b * (1 + above)).all(), name
+
+
+def test_a_rule_that_fails_says_so(gaps):
+  from experiments.benchmark.rules import RULES
+
+  class Jump:
+    """A smile whose calls rise with the strike at k = 0.3, so that a ray
+    meets it more than once."""
+
+    atm = 0.1
+
+    def __call__(self, k):
+      return np.where(k > 0.3, 0.4, 0.1), np.zeros(np.shape(k))
+
+  k = np.linspace(-0.2, 0.2, 5)
+  with pytest.raises(ArithmeticError):
+    RULES["normal"](*natural([0.05, 0, 0, 0, 0]), Jump(), 0.5, 0.005, k)
+  # No martingale leads from the later smile to the earlier one.
+  lo, hi = gaps[1][0]
+  for name in ("implicit", "diffusion", "bass"):
+    with pytest.raises(ArithmeticError):
+      RULES[name](hi, lo, 0.5, (lo.atm**2 + hi.atm**2) / 2, k)
+  # And none has a law with a negative density.
+  shape = -0.2, 1.5, 1.8, 1.8
+  with pytest.raises(ArithmeticError):
+    RULES["bass"](*natural([1.0, *shape], [1.3, *shape]), 0.5, 1.3, k)
+
+
+def test_the_implicit_step_solves_its_equation(gaps):
+  from experiments.benchmark.rules import RULES
+
+  def bend(x, K):
+    """The second derivative in K, for x at the strikes K."""
+    left, right = np.diff(x, axis=0) / np.diff(K, axis=0)
+    return 2 * (right - left) / (K[2] - K[0])
+
+  for lo, hi in gaps[1][::4]:
+    level = 0.6 * lo.atm**2 + 0.4 * hi.atm**2
+    k = np.array([-1.5, -0.8, -0.3, 0.3, 0.7, 1.2]) * hi.atm
+    k = k + 0.05 * hi.atm * np.array([[-1], [0], [1]])
+    a, b = (black.otm(k, q(k)[0] ** 2) for q in (lo, hi))
+    c = RULES["implicit"](lo, hi, 0.4, level, k.ravel()).reshape(k.shape)
+    # (C - C0) / C'' is the same share of (C1 - C0) / C1'' at all strikes.
+    K = np.exp(k)
+    t = (c - a)[1] / bend(c, K) * bend(b, K) / (b - a)[1]
+    np.testing.assert_allclose(t, t[0], rtol=3e-3)
+    assert 0 < t[0] < 1
+
+
+def test_the_rules_with_a_price_process_are_free_of_arbitrage(gaps):
+  from experiments.benchmark.rules import RULES
+
+  # The last pair has the total volatilities of a coin over some years.
+  shape = -0.35, 0.82, 0.6, 0.66
+  high = natural([0.86, *shape], [1.32, *shape])
+  for lo, hi in (*gaps[1][::3], high):
+    k = np.linspace(-3, 2, 101) * hi.atm
+    levels = lo.atm**2 + np.linspace(0, 1, 5) * (hi.atm**2 - lo.atm**2)
+    for name in ("normal", "implicit", "diffusion", "bass"):
+      c = np.array([RULES[name](lo, hi, 0.5, w, k) for w in levels])
+      # Calls increase in time, and decrease in the strike and are convex.
+      assert (np.diff(c, axis=0) > 0).all(), name
+      slope = np.diff(c + np.maximum(-np.expm1(k), 0)) / np.diff(np.exp(k))
+      assert (slope > -1).all(), name
+      assert (slope < 0).all(), name
+      assert (np.diff(slope) > 0).all(), name
 
 
 def test_density_on_rays_against_black_prices(gaps):
@@ -238,14 +436,6 @@ def test_conditions_and_violations(gaps):
   assert violations(dip, dip)["g"] < -0.1
 
 
-def natural(*rows, knots=(-2.0, -1.0, 0.0, 1.0, 2.0)):
-  """Smiles of rows of parameters: level, skew, curvature, wing slopes."""
-  from experiments.benchmark.rules import Smile
-  from smileforge.family import Natural
-
-  return [Smile(Natural(knots), row) for row in rows]
-
-
 def test_jets_of_a_smile(gaps):
   for smile in gaps[1][0]:
     knots = smile.a * np.asarray(smile.family.knots)
@@ -284,6 +474,65 @@ def test_reach_is_a_largest_value_over_rays(gaps):
   # No ray lies between the quotes of both.
   lo.quoted, hi.quoted = np.array([-1, -0.5]), np.array([0.5, 1])
   assert np.isnan(conditions(lo, hi)["reach_quoted"])
+
+
+class Bowl:
+  """w = V^2 with the slope +-be beyond +-c and a parabola between them; the
+  slopes on both sides are given."""
+
+  def __init__(self, al, slopes, c):
+    self.al, self.slopes, self.c = al, slopes, c
+    self.a, self.atm, self.quoted = 1.0, np.sqrt(al), np.array([-c, c])
+    self.family = SimpleNamespace(knots=(-c, 0.0, c))
+
+  def __call__(self, k):
+    x, be = np.abs(k), np.where(k < 0, *self.slopes)
+    out = x > self.c
+    w = self.al + be * np.where(out, x - self.c / 2, x * x / (2 * self.c))
+    v = np.sqrt(w)
+    return v, be * np.sign(k) * np.where(out, 1, x / self.c) / (2 * v)
+
+
+def test_the_bound_holds_until_both_smiles_are_straight():
+  from experiments.benchmark.rules import BOUND, conditions
+
+  for slopes in ((1.9, 0.02), (0.02, 1.9)):  # one steep wing
+    steep = Bowl(0.04, slopes, 0.01)
+    # On its wing w = al + be |k|, V^2 - k V V' is al + be |k| / 2, which
+    # passes 24 near the ray 3.6. The other is straight from the ray y on.
+    al, be = 0.04 - 1.9 * 0.01 / 2, 1.9
+    for c, y, ok in (
+      (1.0, 1 / np.sqrt(0.05), False),
+      (0.5, 0.5 / 0.045**0.5, True),
+    ):
+      flat = Bowl(0.04, (0.02, 0.02), c)
+      k = (be * y * y + np.sqrt((be * y * y) ** 2 + 4 * al * y * y)) / 2
+      for pair in ((steep, flat), (flat, steep)):
+        got = conditions(*pair)
+        assert got["near"] < 0.1
+        assert got["reach"] == pytest.approx(al + be * k / 2, rel=1e-12)
+        assert got["ok"] == ok
+        assert ok == (al + be * k / 2 < BOUND)
+
+
+def test_averages_of_two_smiles_with_one_level():
+  from experiments.benchmark.rules import RULES
+
+  lo, hi = one_level()
+  k, level = np.linspace(-0.8, 0.8, 9), lo.atm**2
+  w = [q(k)[0] ** 2 for q in (lo, hi)]
+  want = black.otm(k, 0.7 * w[0] + 0.3 * w[1])
+  for name in ("strike", "shape"):
+    o = RULES[name](lo, hi, 0.3, level, k)
+    np.testing.assert_allclose(o, want, rtol=1e-12, err_msg=name)
+  o = RULES["blend"](lo, hi, 0.3, level, k)
+  want = 0.7 * black.otm(k, w[0]) + 0.3 * black.otm(k, w[1])
+  np.testing.assert_allclose(o, want, rtol=1e-12)
+  # The other averages have this pair in tests of their own.
+  for name, rule in RULES.items():
+    for u in (0, 1):
+      o = rule(lo, hi, u, level, k)
+      np.testing.assert_allclose(o, black.otm(k, w[u]), rtol=1e-9, err_msg=name)
 
 
 @pytest.mark.parametrize(
@@ -433,3 +682,168 @@ def test_rules_are_scored_on_both_clocks_for_spx(monkeypatch):
     np.testing.assert_allclose(level["level"], want, rtol=1e-12)
     want = np.interp(np.log(time[held]), np.log(s.times), np.log(atm))
     np.testing.assert_allclose(np.log(level.power_level), want, atol=1e-12)
+
+
+def test_the_longest_increasing_part_of_a_sequence():
+  from experiments.benchmark.rules import _increasing
+
+  def increases(x):
+    return all(a < b for a, b in pairwise(x))
+
+  rng = np.random.default_rng(0)
+  for n in (1, 4, 8):
+    for _ in range(30):
+      y = rng.integers(0, 9, n)
+      kept = _increasing(y)
+      assert increases(kept)
+      assert increases(y[kept])
+      parts = (x for r in range(n) for x in combinations(y, r + 1))
+      assert len(kept) == max(len(x) for x in parts if increases(x))
+
+
+def test_lines_between_quotes():
+  from experiments.benchmark.rules import Lines
+
+  k = np.linspace(-1.2, 1, 12)
+  v = 0.2 + 0.1 * k * k
+  q = Lines(k[::-1], v[::-1])  # in any order
+  middle = (k[1:] + k[:-1]) / 2
+  got, slope = q(np.r_[-2, middle, 3])
+  want = np.r_[v[0], (v[1:] + v[:-1]) / 2, v[-1]]
+  np.testing.assert_allclose(got, want, rtol=1e-14)
+  want = np.r_[0, np.diff(v) / np.diff(k), 0]
+  np.testing.assert_allclose(slope, want, rtol=1e-12)
+  assert q.atm == pytest.approx(0.2, rel=1e-14)
+  # Between the quotes, by the strike and by the ray.
+  x, y = np.array([-1.3, -1.1, -1.1, 0.5]), np.array([0.5, 0.33, 0.3, 0.2])
+  assert list(q.covers(x, y)) == [False, True, False, True]
+  # One quote so high that its ray lies below the one before it goes.
+  high = np.where(np.arange(12) == 9, 2, v)
+  np.testing.assert_allclose(Lines(k, high).k, np.delete(k, 9))
+  # Many quotes are smoothed by the median of five.
+  k = np.linspace(-1, 1, 25)
+  noisy = 0.3 + 0.01 * (np.arange(25) % 7 == 4)
+  np.testing.assert_allclose(Lines(k, noisy).v, 0.3)
+
+
+def test_errors_are_sums_over_the_quotes_of_a_region():
+  from experiments.benchmark.rules import Lines
+  from experiments.benchmark.rules_run import LEVELS, REGIONS, score_expiry
+
+  mk = build_market(market("smooth", n=4, strikes=200)[0])
+  prep = prepare(mk, np.ones(len(mk.groups), bool))
+  T, t = prep.T, prep.t[(prep.t.e == 2) & prep.t.mid_iv.notna()]
+  # A bid without a volatility: this quote has no error in volatility.
+  prep.t.loc[t.index[4], "iv_bid"] = np.nan
+  t = prep.t.loc[t.index]
+  # Two flat smiles, whose averages are flat under both rules.
+  ivs = 0.3, 0.7
+  lo, hi = (Lines([-9, 9], [s * a**0.5] * 2) for s, a in zip(ivs, T[[1, 3]]))
+  rows = score_expiry(prep, 2, lo, hi, T[[1, 3]], T[2], None)
+  got = pd.DataFrame(rows).set_index(["rule", "region"])
+  w, own = np.square(ivs) * T[[1, 3]], prep.sigma_star[2] ** 2 * T[2]
+  power = np.interp(np.log(T[2]), np.log(T[[1, 3]]), np.log(w))
+  levels = np.interp(T[2], T[[1, 3]], w), np.exp(power), own
+  assert w[0] < own < w[1]
+  region = np.digitize(np.abs(t.k) / np.sqrt(own), [1, 2.5], right=True)
+  region = np.take(REGIONS, region)
+  half = np.maximum(t.ask - t.bid, t.tick) / 2
+  for name, level in zip(LEVELS, levels):
+    p = np.where(t.side == "C", black.call(t.k, level), black.put(t.k, level))
+    iv = np.sqrt(level / T[2])
+    out = np.maximum(np.maximum(t.bid - p, p - t.ask), 0)
+    vol = np.maximum(np.maximum(t.iv_bid - iv, iv - t.iv_ask), 0)
+    want = pd.DataFrame(
+      {
+        "n": 1,
+        "n_vol": t.iv_bid.notna(),
+        name: out / half,
+        f"vol_{name}": 100 * vol.where(t.iv_bid.notna()),
+        f"in_{name}": out == 0,
+      }
+    )
+    want = want.groupby(region).sum()
+    assert want["n_vol"].sum() == len(t) - 1
+    assert 0 < want[f"in_{name}"].sum() < len(t)
+    for rule in ("rays", "strike"):
+      x = got.loc[rule].loc[want.index, want.columns]
+      np.testing.assert_allclose(x, want.astype(float), rtol=1e-8, atol=1e-12)
+
+
+@pytest.fixture
+def few(monkeypatch):
+  """rules_run with LSCW and `none` only, under rays, strike and what else a
+  test adds to the dictionary RULES."""
+  from experiments.benchmark import rules_run
+
+  rules = {name: rules_run.RULES[name] for name in ("rays", "strike")}
+  monkeypatch.setattr(rules_run, "RULES", rules)
+  monkeypatch.delitem(rules_run.FITS, "cvi")
+  return rules_run
+
+
+def test_coins_run_on_both_clocks_with_every_design_and_fit(few):
+  df = market("smooth", n=7, strikes=16)[0].assign(underlying="BTC")
+  e, g, f, s = map(pd.DataFrame, few.score(build_market(df), "BTC_test"))
+  assert f.ok.all()
+  designs = {"one-out", "thin-0.4", "thin-0.8"}
+  runs = {("all", "lscw"), *product(designs, ("lscw", "none"))}
+  for clock in ("trading", "calendar"):
+    x = f[f.clock == clock]
+    assert sorted(zip(x.design, x.fit)) == sorted(runs)
+    assert set(e.design[e.clock == clock]) == designs
+  assert set(s.clock) == {"trading", "calendar"}
+  # Without a model there are two rules, at the quotes that both can read,
+  # and no gaps to check.
+  assert set(g.fit) == {"lscw"}
+  n = e.groupby(["fit", "rule"]).n.sum()
+  assert list(n["none"].index) == ["rays", "strike"]
+  assert 0 < n["none", "rays"] == n["none", "strike"] < n["lscw", "rays"]
+
+
+def test_other_indexes_have_a_trading_clock_and_monthlies(few):
+  # In hours; three of the expiries are at ten in the morning in New York.
+  hours = 24 * np.array([4, 18, 25, 53, 67, 109, 200]) - [0, 7, 0, 7, 0, 7, 0]
+  times = hours / (24 * 365)
+  df = market("skew", when="2025-03-03T21:00Z", times=times, strikes=16)[0]
+  df["strike"] = 5 * np.round(4000 * df.strike)
+  df[["spot", "future"]] *= 20_000
+  for name in ("NDX", "RUT"):
+    mk = build_market(df.assign(underlying=name))
+    assert list(few.clocks(mk)) == ["trading", "calendar"]
+  _, _, f, _ = map(pd.DataFrame, few.score(mk, "RUT_test"))
+  row = f[(f.design == "monthlies") & (f.fit == "lscw")]
+  assert list(row.clock) == ["trading"]
+  assert (row.kept.item(), row.held.item()) == (3, 1)
+  x = f[f.clock == "calendar"]
+  assert list(zip(x.design, x.fit)) == [("one-out", "lscw")]
+
+
+def test_a_run_counts_failed_rules_and_stops_at_a_bug(
+  few, monkeypatch, tmp_path, capsys
+):
+  from concurrent.futures import ThreadPoolExecutor
+
+  def fail(*_):
+    raise ArithmeticError("no date")
+
+  def bug(*_):
+    raise ValueError("a bug")
+
+  def load(_):
+    return build_market(market("smooth", n=4, strikes=16)[0])
+
+  monkeypatch.setattr(few, "ProcessPoolExecutor", ThreadPoolExecutor)
+  few.RULES["bass"] = fail
+  few.run(load, ["a", "b"], tmp_path / "run", 1)
+  e = pd.read_parquet(tmp_path / "run" / "errors.parquet")
+  sums = [p + x for p in ("", "vol_", "in_") for x in ("err", "power", "own")]
+  bad = e.rule == "bass"
+  assert bad.any()
+  assert e.loc[bad, sums].isna().all(axis=None)
+  assert e.loc[~bad, sums].notna().all(axis=None)
+  assert set(e.snapshot) == {"a", "b"}
+  assert f"  {bad.sum()} bass" in capsys.readouterr().out.splitlines()
+  few.RULES["bass"] = bug
+  with pytest.raises(ValueError, match="a bug"):
+    few.run(load, ["a"], tmp_path / "bug", 1)

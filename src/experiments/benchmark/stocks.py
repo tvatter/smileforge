@@ -8,7 +8,10 @@ the ten closes before it, `next` and `ends` take the last LAST only.
 The options are American. A stock without a dividend has calls that are worth
 European ones, so only the calls are used, at all strikes. Their forward comes
 from put-call parity near the money, after the value of early exercise is taken
-off the puts (`forward`), and their discount from the overnight rate.
+off the puts (`forward`), and their discount from the overnight rate. Calls in
+the money have wide spreads, so an error at a low strike counts little. As a
+check, the fit `lscw-otm` gets the options out of the money instead, the puts
+without their value of early exercise.
 
 `designs` says which expiries are hidden from a fit. The others are fitted in
 trading time, and every rule prices the quotes of a hidden expiry from its two
@@ -30,7 +33,7 @@ refused ones included) and chains (a row per expiry, with its forward).
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
-from itertools import pairwise, product
+from itertools import chain, pairwise, product
 from pathlib import Path
 
 import numpy as np
@@ -53,7 +56,8 @@ from .rules import RULES, conditions, densities, violations, weight
 from .rules_report import BASE, GAIN, RULE
 from .rules_run import REGIONS, distances, reason, smiles_of
 
-FITS = ("lscw", "cvi")
+# The fits by the options that they get: the calls, or those out of the money.
+FITS = {"calls": ("lscw", "cvi"), "otm": ("lscw",)}
 EVENT = "strike-event"
 MIN_DAYS, MAX_DAYS = 2, 70.1  # 70 days, and an hour if the clocks change
 MIN_QUOTES = 6
@@ -126,13 +130,16 @@ def forward(g, spot, T, r):
   return F, np.median(early / ((pask - pbid) / 2))
 
 
-def prepared(df):
+def prepared(df, options="calls"):
   """The calls of a snapshot, prepared with prices in units of the discounted
-  forward, and a row per expiry with its forward."""
+  forward, and a row per expiry with its forward. With the options `otm`, puts
+  replace the calls below the closing price, without the value of their early
+  exercise."""
   day = df.snapshot_utc.iloc[0].tz_convert(NY).date()
   r = RATES.loc[: str(day)].iloc[-1] / 100 * 365 / 360  # continuous
   # Without a spot, prep takes the call at every strike.
-  mk = build_market(df.assign(spot=np.nan), MIN_DAYS, MAX_DAYS / 365)
+  mk = df if options == "otm" else df.assign(spot=np.nan)
+  mk = build_market(mk, MIN_DAYS, MAX_DAYS / 365)
   spot, g, x = df.spot.iloc[0], mk.groups, mk.expiries
   found = [forward(g[g.e == e], spot, T, r) for e, T in x["T"].items()]
   F, early = np.array(found).reshape(-1, 2).T
@@ -141,6 +148,13 @@ def prepared(df):
   scale = unit[g.e]
   g = g.assign(**{c: g[c] / scale for c in ("bid", "ask", "tick")})
   g = g[np.isfinite(scale)]
+  extra = pd.Series(0.0, g.index)
+  for e, p in g[g.side == "P"].groupby("e"):
+    T = x["T"][e]
+    w = black.implied_w(np.log(p.strike / F[e]), (p.bid + p.ask) / 2)
+    extra[p.index] = puts(unit[e], p.strike, T, r, np.sqrt(w / T))[1] / unit[e]
+  g = g.assign(bid=g.bid - extra, ask=g.ask - extra)
+  g = g[g.bid > 0]
   if g.empty:
     raise ValueError("No expiry with a forward")
   mk = replace(mk, forward_units=True, expiries=x, groups=g)
@@ -220,7 +234,13 @@ def score_expiry(prep, e, lo, hi, tau, event):
 def score(df, a, window):
   """The rows of errors, gaps, fits and chains of the snapshot df, in a window
   of the announcement a."""
-  prep, x = prepared(df)
+  parts = [score_options(df, a, window, options) for options in FITS]
+  return [[*chain(*tables)] for tables in zip(*parts)]
+
+
+def score_options(df, a, window, options):
+  """`score` for the fits on one set of options."""
+  prep, x = prepared(df, options)
   close = df.snapshot_utc.iloc[0]
   t, tau = _train(prep), trading_time(prep.market)
   day = x.expiry_utc.dt.tz_convert(NY).dt.date.to_numpy("datetime64[D]")
@@ -235,7 +255,13 @@ def score(df, a, window):
     day=f"{close:%Y%m%d}",
     clock="trading",
   )
-  x = x.assign(expiry=day.astype(str), quotes=quotes, use=use, before=before)
+  x = x.assign(
+    expiry=day.astype(str),
+    options=options,
+    quotes=quotes,
+    use=use,
+    before=before,
+  )
   x = x.drop(columns="expiry_utc")
   chains = [dict(head, **row) for row in x.to_dict("records")]
   e = np.flatnonzero(use)
@@ -244,8 +270,9 @@ def score(df, a, window):
   first = last_closes(a["day"], a["session"], LAST)[0]
   if window == "before" and np.datetime64(f"{close:%Y-%m-%d}") < first:
     found = {name: x for name, x in found.items() if name == "across"}
-  for (design, (kept, hidden)), fit in product(found.items(), FITS):
-    at = dict(head, design=design, fit=fit)
+  suffix = "" if options == "calls" else f"-{options}"
+  for (design, (kept, hidden)), fit in product(found.items(), FITS[options]):
+    at = dict(head, design=design, fit=fit + suffix)
     row = dict(at, ok=False, error="")
     fits.append(row)
     q = t[t.e.isin(e[kept])]
@@ -400,7 +427,8 @@ def report(out):
     fit: rules_report.densities(pairs) for fit, pairs in g.groupby("fit")
   }
   inside = by(main, at, value="in_own")  # where more is better
-  forwards = c[c.use].assign(gap=100 * c.carry.abs())[["early", "gap"]]
+  forwards = c[c.use & (c.options == "calls")]
+  forwards = forwards.assign(gap=100 * c.carry.abs())[["early", "gap"]]
   tables = {
     "claims": ("The claims", claims(x)),
     "rules": (f"{RULE} against every other rule", others(x)),
@@ -409,7 +437,7 @@ def report(out):
       "Share of the quotes inside the spread",
       inside[[RULE, "base", "diff", "lo95", "hi95"]],
     ),
-    "regions": ("By region of strikes", by(main, [*at, "region"])),
+    "regions": ("By region of strikes", by(x, ["fit", *at, "region"])),
     "names": ("By name", by(main, [*at, "symbol"])),
     "coverage": ("Behind each design", coverage(x, f)),
     "failed": ("Failed fits", f[~f.ok].set_index("announcement")),

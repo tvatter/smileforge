@@ -285,8 +285,6 @@ def checks(g):
         negative_density=int((x.g < -1e-9).sum()),
         calendar_violation=int((x.order < -1e-9).sum()),
         near_max=x.near.max(),
-        start_min=x.start.min(),
-        far_min=x.far.min(),
         g_min=x.g.min(),
         order_min=x.order.min(),
       )
