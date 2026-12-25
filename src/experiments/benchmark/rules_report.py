@@ -858,6 +858,9 @@ def main(results, datasets, dest=None, tex=None):
     put("The same, all data together", densities(pairs["all"]), "densities_all")
     tab = distinct(pairs["all"])
     put("Distinct pairs, all data together", tab, "distinct_all")
+    tab = {fit: distinct(g) for fit, g in pairs["all"].groupby("fit")}
+    tab = pd.concat(tab, names=["fit"])
+    put("Distinct pairs by fit, all data together", tab, "distinct_fit")
     tab = pd.concat({ds: reach(g) for ds, g in pairs.items()}, names=["data"])
     put("Largest V^2 - k V V'", tab, "reach")
   tab = each(lambda ds, x, g, f, s: lines(s))

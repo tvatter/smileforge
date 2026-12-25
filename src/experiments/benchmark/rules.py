@@ -15,6 +15,8 @@ them agree at the money and only the shape of the smile tells them apart:
 - white: log V^2 averaged at equal k / sqrt(t), the weight linear in log t
   (White 2012);
 - d1 and d2: V averaged at equal d1 or d2, two kinds of fixed delta;
+- greater: the greater of the first V and a multiple of the second one at
+  equal k;
 - quantiles: strikes averaged at equal risk-neutral probability;
 - blend: calls averaged at equal strike;
 - normal: the volatility B of a price with normal instead of lognormal moves
@@ -249,6 +251,18 @@ def white(lo, hi, u, level, k):
   s = weight(np.log(lo.atm), np.log(hi.atm), np.log(level) / 2, s)
   x, y = (np.log(q(k * np.sqrt(q.time / t))[0]) for q in (lo, hi))
   return black.otm(k, np.exp(2 * ((1 - s) * x + s * y)))
+
+
+def greater(lo, hi, u, level, k):
+  """max(V0, c V1) at equal strike, with the c <= 1 that gives the level.
+
+  If V1 is free of butterfly arbitrage, so is c V1, and the greater of two
+  convex functions is convex. So this rule needs no condition on two ordered
+  smiles, and flat ones stay flat. Where the two parts cross, the price has a
+  kink. At the date of the first smile, the rule gives V0 only where it is
+  the greater one."""
+  c = np.sqrt(level) / hi.atm
+  return black.otm(k, np.maximum(lo(k)[0], c * hi(k)[0]) ** 2)
 
 
 def blend(lo, hi, u, level, k):
@@ -607,6 +621,7 @@ RULES = {
   "white": white,
   "d1": partial(average, lam=-0.5),
   "d2": partial(average, lam=0.5),
+  "greater": greater,
   "quantiles": quantiles,
   "blend": blend,
   "normal": normal,

@@ -635,17 +635,38 @@ def test_tables_of_the_additions(reported, tmp_path):
   one = pd.DataFrame(np.arange(20.0).reshape(4, 5) / 100, at, cols)
   one.to_csv(tmp_path / "stocks" / "levels.csv")
   one.to_csv(tmp_path / "stocks" / "levels_mid.csv")
+  at = [("lscw", w, "monthly", "strike") for w in ("before", "ordinary")]
+  at = pd.MultiIndex.from_tuples(
+    at, names=["fit", "window", "design", "against"]
+  )
+  for i, name in enumerate(("rules_linear", "rules_power", "rules")):
+    x = np.arange(4.0).reshape(2, 2) / 100 + i / 10
+    pd.DataFrame(x, at, ["base", "rays"]).to_csv(
+      tmp_path / "stocks" / f"{name}.csv"
+    )
+  closes = dict(closes=9, few=2, nothing_between=1, scored=6)
+  at = pd.MultiIndex.from_tuples(
+    [("calls", "ordinary")], names=["options", "window"]
+  )
+  pd.DataFrame(closes, at).to_csv(tmp_path / "stocks" / "monthly.csv")
   pairs = tabs["distinct"].rename_axis(["fit", "rule", "what", "where"])
   pairs.to_csv(tmp_path / "stocks" / "distinct.csv")
 
   parts = additions.tables(tmp_path).split("**")
-  assert len(parts) == 1 + 2 * 7
+  assert len(parts) == 1 + 2 * 11
   rows = {}
   for title, text in zip(parts[1::2], parts[2::2], strict=True):
     lines = [x for x in text.splitlines() if x]
     cells = [[c.strip() for c in x.strip("|").split("|")] for x in lines]
     assert len({len(row) for row in cells}) == 1  # with the head
     rows[title.partition(":")[0].partition(",")[0]] = cells[2:]
+  assert rows["Closes with the monthly expiries kept"] == [
+    ["calls", "ordinary", "9", "2", "1", "6"]
+  ]
+  assert rows["Every rule with the monthly expiries kept"] == [
+    ["`rays`", *("0.010", "0.110", "0.210", "0.030", "0.130", "0.230")],
+    ["`strike`", *("0.000", "0.100", "0.200", "0.020", "0.120", "0.220")],
+  ]
   assert rows["Single stocks"] == [
     [
       "before results, *next*",
@@ -656,7 +677,8 @@ def test_tables_of_the_additions(reported, tmp_path):
   ]
   here = ("ndx", "thin-0.4", "beyond 14d")
   tabs = {name: tab.sort_index() for name, tab in tabs.items()}
-  row = next(r for r in rows["White's rule"] if r[:2] == ["`ndx`", here[1]])
+  found = rows["Rays against `white`"]
+  row = next(r for r in found if r[:2] == ["`ndx`", here[1]])
   for i, name in ((2, "against"), (8, "against_linear"), (11, "against_own")):
     r = tabs[name].loc[(*here, "white")]
     assert row[i : i + 3] == additions.pair(tabs[name], (*here, "white"))

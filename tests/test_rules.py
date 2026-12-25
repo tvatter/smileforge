@@ -134,6 +134,9 @@ def test_rules_at_the_money_and_at_the_expiries(gaps):
       np.testing.assert_allclose(o[0], black.call(0.0, level), rtol=1e-12)
       if u in (0, 1):
         end = black.otm(k, (hi if u else lo)(k)[0] ** 2)
+        if (name, u) == ("greater", 0):  # the second smile can lie above
+          end = np.maximum(end, black.otm(k, (hi(k)[0] * lo.atm / hi.atm) ** 2))
+          assert (end > black.otm(k, lo(k)[0] ** 2)).any()
         np.testing.assert_allclose(o, end, rtol=1e-9, err_msg=name)
   # The library's own interpolation is the rule `rays`, and its variance at
   # the money is a power of time.
@@ -241,6 +244,45 @@ def test_white_finds_the_surfaces_on_which_it_is_exact():
     want = black.otm(k, both[0] ** (1 - s) * both[1] ** s)
     o = RULES["white"](lo, hi, u, other, k)
     np.testing.assert_allclose(o, want, rtol=1e-9)
+
+
+class Lognormals:
+  """The total volatility of a mixture of lognormal laws with the mean 1."""
+
+  def __init__(self, weights, means, volatilities):
+    assert np.dot(weights, means) == pytest.approx(1)
+    self.parts = list(zip(weights, means, np.square(volatilities)))
+    self.atm = float(self(np.zeros(1))[0][0])
+
+  def __call__(self, k):
+    calls = sum(p * m * black.call(k - np.log(m), w) for p, m, w in self.parts)
+    puts = calls - 1 + np.exp(k)
+    return np.sqrt(black.implied_w(k, np.where(k < 0, puts, calls))), None
+
+
+def test_the_greater_smile_has_convex_prices():
+  from experiments.benchmark.rules import RULES
+
+  lo = Lognormals([0.3, 0.7], [0.8, 0.76 / 0.7], [0.25, 0.08])
+  hi = Lognormals([0.5, 0.5], [0.9, 1.1], [0.1, 0.3])
+  K = np.linspace(0.45, 2.0, 1241)
+  k = np.log(K)
+  assert lo.atm < hi.atm
+  assert (lo(k)[0] > hi(k)[0]).any()  # the rule needs no order
+  crossed = 0
+  for u in (0.0, 0.25, 0.5, 0.75, 1.0):
+    level = (1 - u) * lo.atm**2 + u * hi.atm**2
+    o = RULES["greater"](lo, hi, u, level, k)
+    c = np.sqrt(level) / hi.atm
+    first, second = lo(k)[0] ** 2, (c * hi(k)[0]) ** 2
+    both = black.otm(k, first), black.otm(k, second)
+    np.testing.assert_allclose(o, np.maximum(*both), rtol=1e-13)
+    crossed += np.ptp(np.sign(second - first)) > 0
+    # Calls decrease in the strike and are convex.
+    slope = np.diff(o + np.maximum(1 - K, 0)) / np.diff(K)
+    assert -1 < slope[0] < slope[-1] < 0
+    assert np.diff(slope).min() > -1e-11
+  assert crossed >= 3
 
 
 def test_quantiles_against_the_least_average_of_calls(gaps):
@@ -621,7 +663,8 @@ def test_averages_of_two_smiles_with_one_level():
   for name, rule in RULES.items():
     for u in (0, 1):
       o = rule(lo, hi, u, level, k)
-      np.testing.assert_allclose(o, black.otm(k, w[u]), rtol=1e-9, err_msg=name)
+      end = np.maximum(*w) if name == "greater" else w[u]
+      np.testing.assert_allclose(o, black.otm(k, end), rtol=1e-9, err_msg=name)
 
 
 @pytest.mark.parametrize(

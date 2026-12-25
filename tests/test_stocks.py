@@ -144,6 +144,27 @@ def test_designs_around_an_announcement():
   assert lists(4, 2) == {"across": [[1, 3], [2]]}
   assert lists(2) == lists(3, 2) == {}
 
+  # Of the monthly expiries, three have enough quotes, one of them before the
+  # announcement. The other one is not hidden.
+  monthly = np.isin(np.arange(9), [0, 3, 5, 7])
+  enough = np.arange(9) != 5
+  got = stocks.designs(9, 1, monthly, enough)["monthly"]
+  assert [list(x) for x in got] == [[3, 7], [4, 6]]
+  assert "monthly" not in stocks.designs(9, 4, monthly, enough)  # one is left
+  monthly[4:7] = True  # nothing between them
+  assert "monthly" not in stocks.designs(9, 1, monthly, enough)
+
+
+def test_standard_monthly_expiries():
+  days = np.arange("2023-06-01", "2026-03-01", dtype="datetime64[D]")
+  found = days[stocks.standard(days)]
+  assert len(found) == 33  # one a month
+  fridays = pd.DatetimeIndex(found).day_of_week == 4
+  # The market was closed on Good Friday 2025, the third one of April.
+  assert found[~fridays].astype(str).tolist() == ["2025-04-17"]
+  assert pd.DatetimeIndex(found[fridays]).day.isin(range(15, 22)).all()
+  assert stocks.standard(["2026-06-18", "2026-06-19"]).tolist() == [True, False]
+
 
 class Known:
   """A smile with the total variance w(k)."""
@@ -401,9 +422,16 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   assert cvi.rays == 0 < 1 < cvi.base
   assert cvi.change == cvi.change_hi95 == -1
   assert cvi.passed
+  # There is an expiry between the monthly ones of 16 February and 15 March.
+  # On 13 February the first of these has eight quotes only.
+  n = pd.read_csv(out / "monthly.csv", index_col=["options", "window"])
+  want = dict(closes=2, few=0, nothing_between=0, scored=2)
+  assert n.loc[("calls", "before")].to_dict() == want
+  want = dict(closes=2, few=2, nothing_between=0, scored=0)
+  assert n.loc[("otm", "ordinary")].to_dict() == want
   n = pd.read_csv(out / "coverage.csv", index_col=["fit", "window", "design"])
   assert (n[["names", "announcements", "snapshots"]] == 2).all(axis=None)
-  hidden = dict(across=4, ends=2, next=2)  # over both names
+  hidden = dict(across=4, ends=2, monthly=2, next=2)  # over both names
   assert n.expiries["cvi", "before"].to_dict() == hidden
   assert (n.failed == 0).all()
   files = {p.stem for p in out.glob("*.csv")}

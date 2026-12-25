@@ -56,7 +56,7 @@ For several data sets, if the report has them all:
 - stocks-rules: errors of every rule with the calls, fitted by LSCW and by CVI;
 - stocks-levels: with the calls and the level linear in time, a power of time
   and the hidden expiry's own: equal strike, rays and the change; then the
-  change along rays from the usual rule.
+  change along rays from the usual rule. It has rows for MONTHLY too.
 """
 
 from pathlib import Path
@@ -149,6 +149,7 @@ RULES = (
     "white": r"$\log V^2$ & $k/\sqrt t$ & no",
     "d1": "$V$ & $d_1$ & no",
     "d2": "$V$ & $d_2$ & no",
+    "greater": r"greater of $V_0$, $\lambda V_1$ & $k$ & yes",
     "quantiles": "strikes & probability & yes",
     "normal": "normal volatility & $(K-F)/B$ & yes",
     "blend": "call prices & $k$ & yes",
@@ -185,6 +186,11 @@ STOCKS = {
   ("ordinary", "next"): "Ordinary days & second expiry hidden",
   ("ordinary", "ends"): " & first and last kept",
   ("before", "across"): "Before results & event in between",
+}
+# The design that was added after the round is in stocks-levels only.
+MONTHLY = {
+  ("before", "monthly"): "Before results & weekly expiries hidden",
+  ("ordinary", "monthly"): "Ordinary days & weekly expiries hidden",
 }
 SPACE = r"\addlinespace"
 
@@ -452,7 +458,10 @@ def stocks(tab):
 
 def stock_levels(tab):
   """tab: stocks.levels."""
-  for at, label in STOCKS.items():
+  found = tab.index.droplevel(["level", "fit"])
+  for at, label in (STOCKS | MONTHLY).items():
+    if at not in found:
+      continue
     r = {level: tab.loc[(level, "lscw", *at)] for level in (*LEVELS, "usual")}
     row = [
       c

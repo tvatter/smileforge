@@ -18,8 +18,9 @@ trading time, and every rule prices the quotes of a hidden expiry from its two
 neighbors with the three levels of rules_run.py. The claims take the hidden
 expiry's own at-the-money variance, cut to the range of theirs, since no clock
 knows the size of an event. The other two levels, linear in the clock and a
-power of it, were added after the round. The rule EVENT is `strike` after the
-event is taken out (`without_event`). The errors are those of rules_run.py.
+power of it, were added after the round, and so was the design `monthly`, which
+stands for a stock without weekly expiries. The rule EVENT is `strike` after
+the event is taken out (`without_event`). The errors are those of rules_run.py.
 
 `run` writes four tables into a new directory: errors (a row per hidden
 expiry, region of strikes and rule, with sums over quotes), gaps (a row per
@@ -43,6 +44,7 @@ import pandas as pd
 
 from .. import DATA
 from ..collect.theta_stock import (
+  HOLIDAYS,
   NY,
   announcements,
   eve,
@@ -63,6 +65,7 @@ FITS = {"calls": ("lscw", "cvi"), "otm": ("lscw",)}
 EVENT = "strike-event"
 MIN_DAYS, MAX_DAYS = 2, 70.1  # 70 days, and an hour if the clocks change
 MIN_QUOTES = 6
+MIN_MONTHLY = 12  # quotes of an expiry that `monthly` keeps
 LAST = 4  # closes before an announcement, `across` takes all of the window
 # Put-call parity uses the narrowest band of |log(K / spot)| with this many
 # strikes at which both sides are quoted.
@@ -163,21 +166,51 @@ def prepared(df, options="calls"):
   return prepare(mk, np.ones(len(g), bool)), x
 
 
-def designs(n, first=0):
+def standard(days):
+  """Whether each day is a standard monthly expiry: the third Friday of its
+  month, or the business day before it if that is a holiday."""
+  days = np.asarray(days, "datetime64[D]")
+  first = days.astype("datetime64[M]").astype("datetime64[D]")
+  third = np.busday_offset(first, 2, "forward", weekmask="Fri")
+  return days == np.busday_offset(third, 0, "backward", holidays=HOLIDAYS)
+
+
+def designs(n, first=0, monthly=None, enough=None):
   """The designs on n expiries of which the first `first` come before the
   announcement: {name: (kept, hidden)}, as positions.
 
   - next: of the expiries after it, the second one is hidden;
   - ends: of those, only the first and the last one are kept;
   - across: the last one before it and the last one of all are kept, and those
-    after it are hidden."""
+    after it are hidden;
+  - monthly: of those after it, the `monthly` ones with `enough` quotes are
+    kept if there are two or more, and all others between two of them are
+    hidden. A monthly one with fewer quotes is neither. Both are arrays of n
+    truth values."""
   after, out = np.arange(first, n), {}
   if len(after) > 2:
     out["next"] = np.delete(after, 1), after[1:2]
     out["ends"] = after[[0, -1]], after[1:-1]
   if first and len(after) > 1:
     out["across"] = np.array([first - 1, n - 1]), after[:-1]
+  if monthly is not None:
+    kept = after[(monthly & enough)[first:]]
+    weekly = after[~monthly[first:]]
+    if len(kept) > 1:
+      weekly = weekly[(weekly > kept[0]) & (weekly < kept[-1])]
+      if len(weekly):
+        out["monthly"] = kept, weekly
   return out
+
+
+def chosen(x):
+  """`designs` on the expiries of a close that are used, from its rows x of the
+  table chains."""
+  x = x[x.use]
+  enough = x.quotes >= MIN_MONTHLY
+  return designs(
+    len(x), int(x.before.sum()), x.monthly.to_numpy(), enough.to_numpy()
+  )
 
 
 def without_event(lo, hi, growth, level, k):
@@ -249,20 +282,23 @@ def score_options(df, a, window, options):
     day=f"{close:%Y%m%d}",
     clock="trading",
   )
+  first = last_closes(a["day"], a["session"], LAST)[0]
+  last = window == "ordinary" or np.datetime64(f"{close:%Y-%m-%d}") >= first
   x = x.assign(
     expiry=day.astype(str),
     options=options,
     quotes=quotes,
     use=use,
     before=before,
+    monthly=standard(day),
+    last=last,
   )
   x = x.drop(columns="expiry_utc")
   chains = [dict(head, **row) for row in x.to_dict("records")]
   e = np.flatnonzero(use)
   errors, gaps, fits = [], [], []
-  found = designs(len(e), int(before[e].sum()))
-  first = last_closes(a["day"], a["session"], LAST)[0]
-  if window == "before" and np.datetime64(f"{close:%Y-%m-%d}") < first:
+  found = chosen(x)
+  if not last:
     found = {name: x for name, x in found.items() if name == "across"}
   suffix = "" if options == "calls" else f"-{options}"
   for (design, (kept, hidden)), fit in product(found.items(), FITS[options]):
@@ -377,7 +413,7 @@ def by(x, columns, **what):
 def claims(x):
   """The four claims, by fit: before announcements and on ordinary days, with
   `next` and `ends`, RULE is GAIN better than BASE."""
-  c = by(x[x.design != "across"], ["fit", "window", "design"])
+  c = by(x[x.design.isin(["next", "ends"])], ["fit", "window", "design"])
   return c.assign(passed=(c.change <= -GAIN) & (c.hi95 < 0))
 
 
@@ -428,6 +464,28 @@ def coverage(x, fits):
   )
 
 
+def left_out(c):
+  """The closes of the design `monthly`, from the table chains, by options and
+  window: all, those with fewer than two monthly expiries that can be kept,
+  those with no other expiry between two of them, and the rest."""
+
+  def one(x):
+    found = chosen(x)
+    after = x[x.use & ~x.before & x.monthly & (x.quotes >= MIN_MONTHLY)]
+    return pd.Series(
+      dict(
+        closes=1,
+        few=int(len(after) < 2),
+        nothing_between=int(len(after) > 1 and "monthly" not in found),
+        scored=int("monthly" in found),
+      )
+    )
+
+  at = ["options", "window"]
+  each = c[c["last"]].groupby([*at, "announcement", "day"])
+  return each.apply(one).groupby(at).sum()
+
+
 def report(out, tex=None):
   """The tables of a run, as CSV files and in STOCKS.md, next to its own, and
   the rows of the paper's tables in the directory tex."""
@@ -473,12 +531,18 @@ def report(out, tex=None):
       forwards.describe(percentiles=[0.05, 0.5, 0.95]),
     ),
   }
+  if "monthly" in c:
+    tables["monthly"] = "Closes of the design `monthly`", left_out(c)
   if "power" in x:  # the run has the levels that a clock gives
     tables |= {
       "levels": ("With each level at the money", levels(x)),
       "levels_mid": (
         "The same, distance to the mid in half-spreads",
         levels(main, "mid_"),
+      ),
+      "rules_linear": (
+        f"{RULE} against every other rule, the level linear in time",
+        others(x, "err"),
       ),
       "rules_power": (
         f"{RULE} against every other rule, the level a power of time",

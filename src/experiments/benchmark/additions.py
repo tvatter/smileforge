@@ -61,13 +61,13 @@ def chains(tab):
     yield (data, chain), [f"`{data}`", chain]
 
 
-def white(power, linear, own):
-  """Rays against `white`: with the power of time beyond and within two weeks,
+def one_rule(rule, power, linear, own):
+  """Rays against a rule: with the power of time beyond and within two weeks,
   and beyond them with the other levels."""
   parts = (power, FAR), (power, NEAR), (linear, FAR), (own, FAR)
   parts = [(tab.sort_index(), span) for tab, span in parts]
   for at, start in chains(power):
-    found = (pair(tab, (*at, span, "white")) for tab, span in parts)
+    found = (pair(tab, (*at, span, rule)) for tab, span in parts)
     yield start + [cell for part in found for cell in part]
 
 
@@ -111,6 +111,17 @@ def stocks(tab):
     yield [*row, change(tab.loc[("usual", "lscw", window, design)])]
 
 
+def monthly(tabs):
+  """The errors of every rule on the design `monthly`, before results and on
+  ordinary days, each with the three levels. tabs: stocks.others by level."""
+  tabs = {k: t.xs(("lscw", "monthly"), level=(0, 2)) for k, t in tabs.items()}
+  at = [(tabs[level], window) for window in WINDOWS for level in LEVELS]
+  names = next(iter(tabs.values())).index.unique("against")
+  yield [f"`{RULE}`", *(f"{t.loc[(w, BASE), RULE]:.3f}" for t, w in at)]
+  for name in names:
+    yield [f"`{name}`", *(f"{t.loc[(w, name), 'base']:.3f}" for t, w in at)]
+
+
 def tables(results):
   """The text of all tables."""
   rules, names = Path(results) / "rules-report", Path(results) / "stocks"
@@ -125,25 +136,38 @@ def tables(results):
   what = "rule", "what", "where"
   levels = read(names, "levels", "level", "fit", "window", "design")
   middle = read(names, "levels_mid", "level", "fit", "window", "design")
+  each = {"linear": "rules_linear", "power": "rules_power", "own": "rules"}
+  every = {
+    level: read(names, name, "fit", "window", "design", "against").sort_index()
+    for level, name in each.items()
+  }
+  closes = read(names, "monthly", "options", "window").reset_index()
   three = [f"`{BASE}`", f"`{RULE}`", "change"]
-  other = ["`white`", f"`{RULE}`", "change"]
   sizes = [f"below {MINUS}{size:g}" for size in SIZES[1:]]
   counts = ["", "pairs of smiles", "distinct", *sizes, "of", "least"]
   errors = ["usual", f"`{BASE}`", "`shape`", "`white`", f"`{RULE}`"]
   gains = ["from usual", "outside the spread", f"from `{BASE}`"]
   chain = ["Data", "Chain"]
   days = ["Closes"] + 3 * three + ["from usual"]
-  parts = (
+  parts = [
     (
-      "White's rule, the level a power of time: beyond two weeks, within two "
-      "weeks; beyond them the linear level and the hidden expiry's",
-      chain + 4 * other,
-      white(power, linear, own),
-    ),
+      f"Rays against `{rule}`, the level a power of time: beyond two weeks, "
+      "within two weeks; beyond them the linear level and the hidden expiry's",
+      chain + 4 * [f"`{rule}`", f"`{RULE}`", "change"],
+      one_rule(rule, power, linear, own),
+    )
+    for rule in ("white", "greater")
+  ]
+  parts += (
     (
       "Violations of each rule",
       ["Rule", *counts],
       violations(read(rules, "distinct_all", *what)),
+    ),
+    (
+      "Violations of each rule by fit",
+      ["Fit", "Rule", *counts],
+      violations(read(rules, "distinct_fit", "fit", *what)),
     ),
     (
       "Violations of White's rule by data",
@@ -164,6 +188,17 @@ def tables(results):
       stocks(levels),
     ),
     ("The same by the distance to the mid", days, stocks(middle)),
+    (
+      "Every rule with the monthly expiries kept: before results, then on "
+      "ordinary days, each with the same three levels",
+      ["Rule", *2 * ["linear", "power", "hidden expiry's"]],
+      monthly(every),
+    ),
+    (
+      "Closes with the monthly expiries kept",
+      ["Options", "Days", "closes", "too few", "nothing between", "scored"],
+      ([str(x) for x in row] for row in closes.to_numpy()),
+    ),
     (
       "Distance to the mid beyond two weeks, in half-spreads",
       chain + errors + gains + ["outside the spread"],
