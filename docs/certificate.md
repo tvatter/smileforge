@@ -126,7 +126,7 @@ The exact numbers $p_e$, $l$, $h$ and $a$, all quotients of integers, are rounde
 
 **Theorem.** Let each of the numbers $p_e$, $l$, $h$ and $a$ be zero or, once rounded, between $2^{-80}$ and $2^{80}$ in absolute value. If $\hat b_i>2^{-45}\hat B_i$ for all $i$, then $b_i>0$ for all $i$, and $Q>0$ on the cell.
 
-**Proof.** Two things are assumed of the machine. An operation returns the exact result rounded to nearest (IEEE 754), so with a relative error of at most $\varepsilon=2^{-53}$, unless it overflows or underflows. An entry of a matrix product is the sum of its products, taken in any order, as in BLAS libraries. Say that $\hat x$ has *order* $n$ if $\lvert x\rvert\le X$, $\lvert\hat x-x\rvert\le((1+\varepsilon)^n-1)X$ and $\hat X\ge(1-\varepsilon)^nX$: order 0 if it is exact, 1 if it is rounded once.
+**Proof.** Three things are assumed. An operation on binary64 numbers returns the exact result rounded to nearest (IEEE 754), so with a relative error of at most $\varepsilon=2^{-53}$, unless it overflows or underflows. Python rounds the quotient of two integers in the same way, once. NumPy's `einsum` adds up products in some order, in its own loops: no BLAS library is involved. Say that $\hat x$ has *order* $n$ if $\lvert x\rvert\le X$, $\lvert\hat x-x\rvert\le((1+\varepsilon)^n-1)X$ and $\hat X\ge(1-\varepsilon)^nX$: order 0 if it is exact, 1 if it is rounded once.
 
 - If $\hat x$ and $\hat y$ have orders $m$ and $n$, their computed product has order $m+n+1$, since $\lvert\hat x\hat y-xy\rvert\le\lvert\hat x-x\rvert\lvert\hat y\rvert+\lvert x\rvert\lvert\hat y-y\rvert\le((1+\varepsilon)^{m+n}-1)XY$ and one rounding follows. Their computed sum or difference has order $\max(m,n)+1$, likewise. Zeros and factors $\pm2^j$ cost nothing.
 - So a sum of $N$ products of order $n$ has order $n+N-1$, whatever the order of summation, and no more if additions are fused with multiplications.
@@ -141,11 +141,11 @@ This gives:
 | $4+a\cdot a\cdot f$, then its product with $f$, $D$ and $D$ | $10$, then $10+5+4+4+3=26$ |
 | $h^2Q$ at a node, then $b_i$: eleven products with rounded entries | $28$, then $(28+1+1)+10=40$ |
 
-Nothing underflows or overflows. The rounded numbers are multiples of $2^{-132}$, the exact ones of $2^{-15}$ and the matrix of $2^{-56}$. The exponents add up in products, a sum keeps the larger, and rounding a multiple of $2^{-s}$, $s\le1022$, gives a multiple of $2^{-s}$. So every computed number, $2^{-45}\hat B_i$ included, is a multiple of $2^{-953}$, and none exceeds $2^{600}$.
+Nothing underflows or overflows. The rounded numbers are multiples of $2^{-132}$, the exact ones of $2^{-15}$ and the matrix of $2^{-56}$. The exponents add up in products, a sum keeps the larger, and rounding a multiple of $2^{-s}$, $s\le1022$, gives a multiple of $2^{-s}$. So every computed number, $2^{-45}\hat B_i$ included, is a multiple of $2^{-953}$, hence never subnormal, and none exceeds $2^{600}$.
 
 Hence $\lvert\hat b_i-b_i\rvert\le((1+\varepsilon)^{40}-1)(1-\varepsilon)^{-40}\hat B_i<41\,\varepsilon\hat B_i$, while $\hat b_i>2^{-45}\hat B_i=256\,\varepsilon\hat B_i$. $\square$
 
-In the other rounding modes of IEEE 754, $\varepsilon$ is $2^{-52}$ and the margin still suffices. A slice with a number out of range gets the exact test on all its cells. The count does not depend on the family or its number of knots, as the filter starts from the exact $p_e$, which obligation 4 needs anyway. `tests/test_filter.py` counts the roundings again on the code itself and compares its results with rational arithmetic. A search for large errors found none above $15\,\varepsilon\hat B_i$.
+In the other rounding modes of IEEE 754, $\varepsilon$ is $2^{-52}$ and the margin still suffices. A slice with a number out of range gets the exact test on all its cells. The count does not depend on the family or its number of knots, as the filter starts from the exact $p_e$, which obligation 4 needs anyway. `tests/test_filter.py` counts the roundings again on the code itself and compares its results with rational arithmetic. The largest error that a search found is about $19\,\varepsilon\hat B_i$.
 
 ## Before the first expiry (no extra obligation)
 

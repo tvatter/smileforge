@@ -48,7 +48,7 @@ POWERS = np.array(
     [0 * T, T**0, 2 * T, 3 * T * T],
     [0 * T, 0 * T, 2 * T**0, 6 * T],
   ]
-)[:, None]
+)
 # Everything is computed twice, for the value and for its magnitude: the same
 # sums of products with every term taken positive.
 M = np.array(_bernstein(), dtype=float)
@@ -80,10 +80,11 @@ def _coefficients(spline, a, ad, den, pieces):
   h, z = _cells(spline)
   p = np.array([[_float(x, den) for x in piece] for piece in pieces])
   a = _float(a, ad)
-  f, d, dd = np.array([p, abs(p)]) @ POWERS
+  # einsum adds in NumPy's own loops: the proof depends on no BLAS library.
+  f, d, dd = np.einsum("sjp,npt->nsjt", np.array([p, abs(p)]), POWERS)
   u = 2 * h * f + SIGN * z * d
   q = 4 * u * u + SIGN * (4 + a * a * f) * f * d * d + 8 * f * f * dd
-  return q @ MATRIX
+  return np.einsum("sjt,sti->sji", q, MATRIX)
 
 
 def proven(spline, a, ad, den, pieces):

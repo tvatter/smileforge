@@ -96,6 +96,8 @@ class Traced:
 
   def __add__(self, y):
     if not isinstance(y, Traced):
+      if y == 0:  # where a sum starts
+        return self
       y = Traced(F(y), abs(F(y)), 0)
     return Traced(self.x + y.x, self.size + y.size, max(self.n, y.n) + 1)
 
@@ -122,6 +124,7 @@ def test_the_code_does_what_the_proof_says(family, monkeypatch):
     assert [y.x for y in b] == want
     assert [y.size for y in b] == [y.x for y in size]
     assert max(y.n for y in (*b, *size)) <= 40
+  assert filter.BOUND > 41 * 2.0**-53
 
 
 @families
@@ -185,6 +188,14 @@ def test_outcomes_are_those_of_the_exact_test():
       got.append(outcome(family, [line(family, rng, spread)(1)]))
   assert True in got
   assert any(x is not True and x[1] == "butterfly" for x in got)
+
+
+def test_a_settled_cell_still_needs_a_positive_variance():
+  # Q = 16 f^2 where f is constant, even at -1.
+  family = FAMILIES[3]
+  row = (0.2, *[-1.0] * family.size)
+  assert all(filter.proven(*form(family, row)))
+  assert outcome(family, [row])[1] == "positivity"
 
 
 def test_the_filter_settles_a_fitted_surface(monkeypatch):
