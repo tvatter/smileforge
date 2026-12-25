@@ -9,8 +9,8 @@ A run writes three tables per snapshot into its directory:
 - errors: one row per fit, stage (stages.STAGES) and held-out expiry, with
   its quotes, those that the stage prices, and the sum of their errors. A
   refused fit has none, at any stage;
-- audits: one row per fit to all quotes, as fitted and after the steps
-  (audit.audit).
+- audits: one row per fit to all quotes, as fitted and after the steps: the
+  audit (audit.audit), and how close the surface is to these quotes (misfit).
 """
 
 import traceback
@@ -63,6 +63,15 @@ def errors(prep, idx, iv, truth=None):
   return np.maximum(out, 0) / half_spread(t)
 
 
+def misfit(s, prep):
+  """At all quotes of prep that s prices: the mean error, and the share of
+  prices inside the spread, in percent."""
+  every = np.arange(len(prep.t))
+  x = errors(prep, every, predict(s, prep, every))
+  x = x[np.isfinite(x)]
+  return dict(misfit=x.mean(), inside=100 * np.mean(x == 0))
+
+
 def run_snapshot(market, models, designs=DESIGNS):
   """The tables of a run on one snapshot."""
   fits, scores, audits = [], [], []
@@ -83,7 +92,8 @@ def run_snapshot(market, models, designs=DESIGNS):
       fits.append(row | dict(quotes=len(idx)) | {c: f.get(c) for c in KEPT})
       for stage, s in drafts(f).items():
         if split == "full" and stage in ("fit", "final"):
-          audits.append(row | dict(stage=stage) | audit(s, prep))
+          found = audit(s, prep) | misfit(s, prep)
+          audits.append(row | dict(stage=stage) | found)
         elif split != "full" and not f["refused"]:
           x = errors(prep, idx, predict(s, prep, idx), truth)
           g = pd.Series(x).groupby([t.e.to_numpy(), t["T"].to_numpy()])

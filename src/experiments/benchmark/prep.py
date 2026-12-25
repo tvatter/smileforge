@@ -134,16 +134,22 @@ def _huber_line(x, y, w, iters=6):
   return a, b
 
 
-def _parity(g, forward_units, spot, band=(0.03, 0.06, 0.12)):
-  """Forward and discount of one expiry from training groups g."""
-  both = g[(g.cbid > 0) & (g.cask > g.cbid) & (g.pbid > 0) & (g.pask > g.pbid)]
-  if not len(both):
-    return np.nan, np.nan
-  mny = np.abs(np.log(both.strike / spot))
-  for b in band:
-    near = both[mny <= b]
-    if len(near) >= 4:
-      break
+def _parity(g, forward_units, spot):
+  """Forward and discount of one expiry from its training groups g, NaN where
+  they do not say: a robust line through call less put at the strikes within
+  12% of the spot, weighted by the spreads. A narrower band would leave the
+  slope, the discount, to a few wide quotes at the long expiries. Pairs whose
+  two spreads add up to more than 5% of the spot are left out, as they would
+  decide alone where a fold hides the others."""
+  spread = g.cask - g.cbid + g.pask - g.pbid
+  near = g[
+    (g.cbid > 0)
+    & (g.cask > g.cbid)
+    & (g.pbid > 0)
+    & (g.pask > g.pbid)
+    & (spread * (spot if forward_units else 1.0) <= 0.05 * spot)
+    & (np.abs(np.log(g.strike / spot)) <= 0.12)
+  ]
   if len(near) < (2 if forward_units else 3):
     return np.nan, np.nan
   y = (near.cbid + near.cask - near.pbid - near.pask).to_numpy() / 2
@@ -168,14 +174,17 @@ def _parity(g, forward_units, spot, band=(0.03, 0.06, 0.12)):
 
 def _fill(T, F, D, spot):
   """Interpolate log F and log D linearly in T across missing expiries, and
-  continue the carry and the rate from today beyond the last one."""
+  continue the carry and the rate from today beyond the last one, the rate
+  kept between 0 and 10%: a short expiry says little of it."""
   ok = np.isfinite(F) & np.isfinite(D)
   if not ok.any():
     raise ValueError("No expiry with a training forward")
   end, lf, ld = T[ok][-1], np.log(F[ok]), np.log(D[ok])
-  late = np.maximum(T - end, 0.0) / end
-  f = np.interp(T, T[ok], lf) + late * (lf[-1] - np.log(spot))
-  d = np.interp(T, np.r_[0.0, T[ok]], np.r_[0.0, ld]) + late * ld[-1]
+  carry = (lf[-1] - np.log(spot)) / end
+  rate = np.clip(-ld[-1] / end, 0.0, 0.1)
+  late = np.maximum(T - end, 0.0)
+  f = np.interp(T, T[ok], lf) + carry * late
+  d = np.interp(T, np.r_[0.0, T[ok]], np.r_[0.0, ld]) - rate * late
   return np.where(ok, F, np.exp(f)), np.where(ok, D, np.exp(d))
 
 

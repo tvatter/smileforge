@@ -146,7 +146,11 @@ def squared():
 
 def _alone(run, t, trace):
   """A fit whose slices are repaired without its metric."""
-  run(t, trace)
+  try:
+    run(t, trace)
+  except Rejected:  # after its own repair, which does not count here
+    if "fitted" not in trace:
+      raise
   known = trace["times"], trace["fitted"], trace["family"]
   return build_surface(*known, None, run is not lscw, trace)
 

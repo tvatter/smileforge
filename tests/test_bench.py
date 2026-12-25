@@ -21,7 +21,12 @@ from experiments.benchmark import (  # noqa: E402
   splits,
   stability,
 )
-from experiments.benchmark.prep import build_market, prepare  # noqa: E402
+from experiments.benchmark.prep import (  # noqa: E402
+  _fill,
+  build_market,
+  prepare,
+  price_of,
+)
 from experiments.benchmark.run import (  # noqa: E402
   STEPS,
   predict,
@@ -136,6 +141,26 @@ def test_an_implausible_discount_is_replaced():
     np.testing.assert_allclose(p.D, want.D, rtol=1e-2)
 
 
+def test_wide_pairs_give_no_forward():
+  df = usd_market(S=102.0)
+  want = everything(build_market(df))
+  # At the fourth expiry, all puts have an ask 6 above their bid.
+  e = df.expiry_utc == want.market.expiries.expiry_utc[3]
+  put = df.option_type == "P"
+  df.loc[e & put, "ask"] = df.bid + 6.0
+  p = everything(build_market(df))
+  assert p.forward_source[3] == "interpolated"
+  np.testing.assert_allclose(p.F, want.F, rtol=2e-3)
+
+
+def test_a_short_expiry_does_not_set_the_rate():
+  T, one = np.array([0.02, 0.05, 1.0]), np.ones(3)
+  F, D = 100 * one, np.array([0.99, np.nan, np.nan])
+  F, D = _fill(T, F, D, 100.0)
+  np.testing.assert_allclose(F, 100.0)
+  np.testing.assert_allclose(D, 0.99 * np.exp(-0.1 * (T - 0.02)))
+
+
 def test_no_holdout_leakage():
   held = ["bid", "ask", "cbid", "cask", "pbid", "pask"]
   for df in (usd_market(), market("event", "base", seed=3)[0]):
@@ -227,7 +252,7 @@ def test_drafts_change_where_a_step_changed_something():
   np.testing.assert_allclose(t * d["repair"].iv(t, k) ** 2, line, rtol=1e-12)
 
 
-def test_rays_reduce_the_bias_of_linear_variance():
+def test_rays_reduce_the_bias_of_linear_variance_on_a_smooth_market():
   df, truth = market("smooth", seed=2)
   prep = everything(build_market(df))
   d, k = drafts(FITS["LSCW"].fit(prep)), np.linspace(-0.4, 0.4, 41)
@@ -269,6 +294,7 @@ def test_audit_finds_known_arbitrage():
     c = np.array([calls(bad, T, k) for T in p])
     drop = c[:-1] - c[1:]
     assert r["inversion"] == pytest.approx(max(drop.max(), 0))
+    assert r["calendar"] == (drop > audit.TOL).sum()  # at the expiries only
     # No local volatility: calls that are concave in the strike, or that
     # fall with time, between the quotes.
     h = 1e-4
@@ -354,6 +380,45 @@ def test_a_refused_fit_is_counted_and_never_scored(monkeypatch):
   # The audit has the slices as fitted of a fit that was refused.
   assert f.refused["full", 0]
   assert list(zip(r["audits"].model, r["audits"].stage)) == [("LSCW", "fit")]
+
+
+def test_the_error_at_the_quotes_of_the_fit():
+  mk = cli.load("syn/event/outliers/0")
+  prep = everything(mk)
+  s = FITS["CVI"].fit(prep)["surface"]
+  t = prep.t
+  iv = [float(s.iv(prep.T[e], k)) for e, k in zip(t.e, t.k)]
+  price = price_of(prep, np.arange(len(t)), np.array(iv))
+  out = np.maximum(np.maximum(t.bid - price, price - t.ask), 0)
+  half = np.maximum(t.ask - t.bid, t.tick) / 2
+  r = run_snapshot(mk, [FITS["CVI"]], ("full",))["audits"]
+  r = r.set_index("stage").loc["final"]
+  assert r.misfit == pytest.approx((out / half).mean(), rel=1e-9)
+  assert r.inside == pytest.approx(100 * (out == 0).mean())
+  assert r.misfit > 0
+  assert 50 < r.inside < 100
+
+
+def test_a_fit_from_its_slices_alone(monkeypatch):
+  prep = everything(cli.load("syn/smooth/base/0"))
+  (alone,) = models.build_models("P-splines/slices")
+  f, g = FITS["P-splines"].fit(prep), alone.fit(prep)
+  np.testing.assert_array_equal(f["fitted"], g["fitted"])
+  assert not g["refused"]
+  assert np.any(f["repaired"] != g["repaired"])
+
+  # A refusal of the repair with the metric is not one of the repair without.
+  def refuse(times, rows, family, metric, fixed_level, trace):
+    trace.update(times=times, fitted=rows, family=family)
+    raise Rejected("No solution", "repair")
+
+  build = models.build_surface
+  monkeypatch.setattr(
+    models, "build_surface", lambda *a: (refuse, build)[a[3] is None](*a)
+  )
+  h = alone.fit(prep)
+  assert not h["refused"]
+  np.testing.assert_array_equal(h["repaired"], g["repaired"])
 
 
 def scored(key, values, quotes=10):
@@ -462,7 +527,7 @@ def test_note_tables_against_a_calculation_by_hand():
   )
   time = [fitted("x", m, [ok], t) for m, x in zip(error, ms) for t in x]
   shape = dict(strikes=200, gaps=100, above4=1, bound=2.0)
-  shape |= dict(cells=9, exact_cells=1)
+  shape |= dict(cells=9, exact_cells=1, misfit=0.5, inside=90.0)
   shape |= dict.fromkeys(("butterfly_quoted", "inversion_quoted"), 0.0)
   a = pd.DataFrame(
     [
@@ -477,7 +542,7 @@ def test_note_tables_against_a_calculation_by_hand():
       )
     ]
   )
-  done = a.assign(stage="final", flagged=0, local=0)
+  done = a.assign(stage="final", flagged=0, local=0, misfit=[1, 3] * 4)
   a = pd.concat([a, done]).astype(dict(flagged=bool))
 
   tables = {}
@@ -488,6 +553,10 @@ def test_note_tables_against_a_calculation_by_hand():
     x = errors(key, unit)
     acc = report.stage_accuracy(x, f)
     tables[dataset] = acc, report.steps(pd.concat(time)), report.audits(a, f)
+  aud = tables["btc-test"][2]
+  assert aud.misfit_fit.eq(0.5).all()
+  assert list(aud.misfit_final) == [1, 3, 1, 3]
+  assert aud.inside_final.eq(90).all()
   text = report.note_tables(tables)
   # The root of the mean over all quotes, (10 v + 40 3 v) / 50 = 2.6 v.
   for row in (
