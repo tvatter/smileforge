@@ -657,6 +657,8 @@ On `thin-0.4`:
    - SPX from July to December 2025 (`spx-test`). It was left out so far because it had served before: the library's own benchmark had scored its fits there and, on the full chain in calendar time, averages along rays with both levels. It had no part in the choice of the rule or of the level.
 
    The old and the new numbers will come from one run of everything at one commit. The claims must come out as reported here.
+6. **The check of the theorem's condition.** The proof of the theorem became stronger after the review. It now asks that on every ray both smiles satisfy V² − kVV′ ≤ 24, or both are on straight wings, and the program checks just this. Before, it asked for one condition more. On all 1,996 pairs of neighbors of 16 days of the earlier rounds, both checks give the same answer.
+7. **A day without a forward.** On 25 April 2024 the source has so few quotes on the Nasdaq-100 that no expiry gives a forward. This day is left out. We found it on 25 December 2026 after the download, from counts only, before any error of a rule on the new markets was computed.
 
 ## Reproducibility
 
