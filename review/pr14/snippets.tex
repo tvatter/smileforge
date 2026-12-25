@@ -1,0 +1,101 @@
+% Text ready to paste into docs/paper/averaging-smiles.tex, for the points of
+% REVIEW.md. The numbers come from the tables of the paper, or from the script
+% named next to them.
+
+% ---------------------------------------------------------------------------
+% 1. Abstract (REVIEW 3.1, 3.2). Replaces lines 64-87. The ranges are over the
+%    chains with factors 2.2 and 5 of SPX 2026 and of the coins in 2022-2024.
+\begin{abstract}
+\noindent
+Options are listed at a few expiries, and the volatility smile in between
+has to be interpolated. The usual rule, a total variance that is linear in time
+at equal strike, can give negative probabilities. Let $k$ be the log-moneyness
+and $V=\sigma\sqrt T$ the total volatility. We average two smiles along the rays
+from the origin of the $(k,V)$ plane, that is, at equal $k/V$. The average of two
+smiles without butterfly arbitrage has none if $V^2-kVV'\le24$ on both or if
+both have straight wings there, and it increases with its weight if the smiles are
+ordered. So the smiles at the listed expiries give a surface without static
+arbitrage for every increasing clock, including clocks that jump at event dates,
+and nothing is left to test between them. The constant $24$ cannot be improved;
+the largest value in our data is $4.8$. At equal delta or equal strike no average
+of a smooth function of the volatility has this property. Averages along rays
+also give the right skew where it decays like the inverse square root of the
+maturity. We hide expiries of options on the S\&P~500 index, bitcoin and ether,
+and price them from their neighbors. On sparse chains, beyond two weeks and with
+the same volatility at the money, averages along rays have an error that is 55\%
+and 64\% below that of averages of $V^2$ at equal strike for the index, and 4\%
+to 18\% below it for the coins. On the full index chain both are close to the
+quotes.
+\end{abstract}
+
+% ---------------------------------------------------------------------------
+% 2. After the proof of Theorem 3.2, so that the proof follows its theorem
+%    (REVIEW 3.6; checks/laws.py bound). Replaces lines 436-446.
+Far from the money the total variance is often continued by straight lines,
+$V^2=\alpha+\beta|k|$ with $\beta\ge0$, which is the fastest growth that a
+smile allows \citep{lee2004moment}. Such a wing satisfies \far\ whatever its
+slope, because $(V^2)''=0$ and $g\ge0$. This is the case that matters in
+practice.
+
+\begin{corollary}\label{cor:wings}
+Let $V_0$ and $V_1$ be two smiles without butterfly arbitrage with straight
+wings. If both satisfy $V^2-kVV'\le24$ up to the last ray on which one of them
+is not straight yet, then all averages of $V_0$ and $V_1$ along rays are free of
+butterfly arbitrage.
+\end{corollary}
+
+The left side of \near\ is the product of the volatility and of the value at
+$k=0$ of the tangent to the smile. At the money it is $V^2$, so the bound is
+$\sigma\sqrt T\le\sqrt{24}\approx4.9$. An event adds to it, but slowly. With a
+total volatility of $2\%$ before the event, the left side is at most $0.5$ for a
+possible fall of $30\%$, $1.3$ for one of $50\%$ and $6.7$ for one of $80\%$,
+over the probabilities that we tried. It exceeds $24$ for a fall of $95\%$.
+
+% ---------------------------------------------------------------------------
+% 3. After Proposition 6.4 (REVIEW 3.5; checks/two_events.py). The second pair
+%    can also be two more rows of Table 1.
+Two events in a row are enough to break the usual rule. Let the first smile
+have a total volatility of $2\%$ and one event, a rise of $2\%$ with
+probability $94\%$ or a fall of $31.3\%$. Let the second one add a volatility of
+$1.5\%$ and an independent event, a rise of $12\%$ with probability $40\%$ or a
+fall of $8\%$. Both smiles are free of butterfly arbitrage, and they are
+ordered. The average of $V^2$ at equal strike with equal weights has $g=-0.061$
+at $K=0.72$, and that of $V$ has $g=-0.100$. Along rays both averages are free
+of butterfly arbitrage, with a least $g$ of $0.0004$.
+
+% ---------------------------------------------------------------------------
+% 4. In "The condition", after line 1190 (REVIEW 3.2; checks/usual_failures.py).
+%    Put your own counts for all the data in place of ours.
+The usual rule did not fail on these data either. In 16,296 pairs of neighboring
+smiles of SPX and bitcoin from July to December 2025, on full and on sparse
+chains, no average of $V^2$ at equal strike had a negative density. So on market
+data the theorem replaces a test that is usually passed. The gain in accuracy
+comes from the skew.
+
+% ---------------------------------------------------------------------------
+% 5. In "Other rules" (REVIEW 3.7; checks/normal_rule.py, checks/extra.py).
+%    Bitcoin, July to December 2025, on the clock with slower weekends.
+Averages of the normal volatility need no condition (\cref{thm:normal}), but
+they are less accurate. On the three chains of bitcoin in 2025 their errors are
+$0.781$, $0.895$ and $2.100$, against $0.566$, $0.627$ and $1.153$ for averages of
+$V$. On SPX in the second half of 2025 the two are equally close on the full and
+the monthly chains, and on the sparse ones the errors are $0.459$ and $1.970$
+against $0.297$ and $1.204$. A flat Black smile is not flat in normal volatility, and its slope there
+changes with the expiry.
+
+% ---------------------------------------------------------------------------
+% 6. Next to (8.1) (REVIEW 3.9).
+A linear level does not depend on the origin or the unit of the clock. The level
+\eqref{eq:level-rule} does not depend on the unit, but it does on the origin. The
+variance at the money per unit of time is $p\,w/t$. It jumps at the listed
+expiries, as with the usual rule.
+
+% ---------------------------------------------------------------------------
+% 7. Discussion (REVIEW 3.8). Replaces lines 1323-1327.
+An average along rays is nearly as simple as the usual rule. It takes $V$ in
+place of $V^2$ and equal $k/V$ in place of equal $k$, and each strike needs the
+root of one increasing function. If the smiles at the listed expiries are free
+of butterfly arbitrage, ordered, and satisfy the condition of \cref{thm:black},
+then the surface has no static arbitrage at any date. Nothing has to be tested
+between the expiries, and no smile has to be inserted there. The condition holds
+on all our data, with a wide margin.
