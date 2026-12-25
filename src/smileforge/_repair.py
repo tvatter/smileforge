@@ -291,6 +291,8 @@ def _measured(family, shape, metric, fixed_level):
       f"Expected a metric of shape {(n, d, d)}, or a lower banded Cholesky "
       f"factor with {n * d} columns, not an array of shape {metric.shape}"
     )
+  if not np.isfinite(metric).all():
+    raise ValueError("Expected a finite metric")
   if not isinstance(fixed_level, (bool, np.bool_)):
     raise TypeError("fixed_level must be a bool")
   if fixed_level and banded:
@@ -319,8 +321,9 @@ def _proposal(family, rows, x, metric, fixed_level):
 
 
 def repair(family, rows, metric=None, fixed_level=False):
-  """Move slices the least until they meet the conditions of the
-  certificate, linearized and in floating point.
+  """Move slices until they meet the conditions of the certificate, in
+  floating point. Each step is the shortest that meets them linearized; the
+  sum of several steps need not be the shortest move.
 
   rows are [level, shape], one per expiry in increasing order, of the spline
   family (or of the natural spline on a knot grid). Returns (rows, steps);
@@ -360,7 +363,8 @@ def _least(G, h):
     E = np.vstack([G[:, rows], 1e-2 * np.eye(slack, count), b])
     e = np.zeros(len(E))
     e[-1] = 1
-    with suppress(RuntimeError):  # The nnls of SciPy 1.13 may not converge.
+    # The nnls of SciPy 1.13 may not converge, or meet a singular matrix.
+    with suppress(RuntimeError, np.linalg.LinAlgError):
       r = E @ nnls(E, e, maxiter=10 * count)[0] - e
       if slack or r[-1] < -1 / REACH**2:
         return -far * r[: len(G)] / r[-1]
@@ -369,10 +373,11 @@ def _least(G, h):
 
 def _repair(family, raw, metric, fixed_level=False):
   """Move to the nearest point of the violated conditions, linearized; then
-  look again, as the conditions are not linear. The rows of the last steps
-  stay in, so that a step does not undo the one before. A step is shortened
+  look again, as the conditions are not linear. The rows of all steps so far
+  stay in, so that a step does not undo the ones before. A step is shortened
   if log a would move by more than 0.2, or the slope of f between two
-  consecutive knots by more than 2.
+  consecutive knots by more than 2. A step starts from the last point, not
+  from raw: this reaches the conditions sooner, and from further away.
 
   Rows are [log level, beta] of slices of the spline family (a knot grid
   means the natural spline, natural.Natural). The metric is that of

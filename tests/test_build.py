@@ -238,6 +238,12 @@ def test_repair_takes_and_returns_levels():
       repair(family, bad)
   with pytest.raises(ValueError, match="Expected a metric of shape"):
     repair(family, rows, metric=np.eye(1 + family.size)[None])
+  # SciPy's nnls would end the process on a metric that is not finite.
+  metric = np.repeat(np.eye(1 + family.size)[None], len(rows), axis=0)
+  for bad in (np.nan, np.inf):
+    metric[0, 0, 0] = bad
+    with pytest.raises(ValueError, match="Expected a finite metric"):
+      repair(family, rows, metric=metric)
   # A metric that is not positive definite: the projection has no solution.
   singular = np.zeros((len(rows), 1 + family.size, 1 + family.size))
   with pytest.raises(Rejected) as e:
