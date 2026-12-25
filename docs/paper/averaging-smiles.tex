@@ -11,12 +11,14 @@
 %     arbitrage-free time interpolation of volatility (2004).
 %   Sun, the companion to arXiv:2609.14212 on projective coordinates of option
 %     prices, announced there and not on arXiv on December 24, 2026.
-% Cited from its abstract and from two texts that describe it, still to be
-% read: Guyon and El Amrani (SSRN 4174538, 2022; Risk, August 2023).
-% Known to us only through the texts that we cite: Andreasen and Huge (Risk,
-% 2011); Le Floc'h (SSRN 2175001, 2012); Clark's book on currency options
-% (2011); Tehranchi (Finance and Stochastics, 2020), on the smiles of Carr and
-% Pelts.
+% Cited, but known to us only through texts that we also cite:
+%   Andreasen and Huge (Risk, 2011), through Homescu (2011, Section 6.4) and
+%     Le Floc'h (2026); Conze and Henry-Labordere (2021), through Acciaio et
+%     al. (2025) and Qin et al. (2024).
+% Cited from its abstract and from two texts that describe it: Guyon and El
+% Amrani (SSRN 4174538, 2022; Risk, August 2023).
+% Not cited, and known to us only through texts that we cite: Le Floc'h (SSRN
+% 2175001, 2012); Clark's book on currency options (2011).
 \documentclass[11pt,a4paper]{article}
 
 \usepackage[T1]{fontenc}
@@ -61,27 +63,23 @@
 
 \begin{abstract}
 \noindent
-Options are listed at a few expiries, and the volatility smile in between
-has to be interpolated. Let $k$ be the log-moneyness and $V=\sigma\sqrt T$
-the total volatility. We average two smiles along the rays from the origin
-of the $(k,V)$ plane, that is, at equal $k/V$ and not at equal strike. In
-this coordinate the absence of butterfly arbitrage is a concave condition on
-the smile wherever $V^2-kVV'\le24$, and straight wings are allowed at any
-volatility. The average of two such smiles without arbitrage is therefore
-free of butterfly arbitrage, and it increases with its weight whenever the two
-smiles are ordered. For averages of the total variance $V^2$ along rays the
-condition is $-k(V^2)'\le24$, which holds wherever a smile rises away from the
-money. A surface built this way from the smiles at the listed expiries has
-no static arbitrage at any date, whatever increasing clock moves it from one
-expiry to the next, including clocks that jump at event dates. The constant
-$24$ cannot be improved. Averages of the volatility at equal strike or at
-equal delta have no such guarantee: next to flat smiles of any level there
-are pairs whose average at equal delta has butterfly arbitrage. With normal
-(Bachelier) volatility no condition is needed. We hide expiries of options on
-the S\&P~500 index, bitcoin and ether and price them from their neighbors, with
-quotes that had no part in the choice of the rule. Where the expiries are far
-apart, the error of averages along rays is 28\% to 70\% below that of the usual
-rule, a total variance that is linear in time at equal strike.
+We interpolate the volatility smile between two listed expiries by averaging the
+total volatility $V=\sigma\sqrt T$ of its two neighbors at equal $k/V$, where $k$
+is the log-moneyness, that is, along rays from the origin of the $(k,V)$ plane. If
+the listed smiles are ordered, free of butterfly arbitrage and satisfy
+$V^2-kVV'\le24$ up to their straight wings, then the surface between them has no
+static arbitrage, whatever increasing clock chooses the weight. The constant $24$
+cannot be improved, and the smiles in our data stay far below it. At equal strike
+or equal delta no such bound is enough: for every smooth monotone function of the
+volatility there are pairs of smiles, as close to a flat one as we like, whose
+average has butterfly arbitrage. We then hide expiries of options on the S\&P~500
+index, bitcoin and ether and price them from their neighbors. What matters for
+accuracy is that strikes are scaled by the volatility. With the same volatility at
+the money, beyond two weeks, errors on sparse chains are 55\% and 64\% below those
+at equal strike for the index in 2026, and 4\% to 18\% below for the coins from 2022
+to 2024. On the full index chain almost all rules are close to the quotes. Among
+the rules that are this accurate, averages of $V$ along rays are the only ones that
+we can prove to be free of arbitrage for smiles with straight wings.
 \end{abstract}
 
 \section{Introduction}
@@ -94,10 +92,11 @@ time, but not their convexity in strike. \citet{lefloch2026linear} gives two
 pairs of smiles without arbitrage whose average implies a negative density:
 two splines through the quotes of \citet{kahale2004arbitrage}, and a local
 volatility model fitted to options on the S\&P~500 index. Averages of option
-prices are safe, but their local volatility has the shape of a saw-tooth in
-time, even between two flat smiles. To avoid both problems, the note
-concludes, one has to interpolate ``in a space that preserves convex order
-smoothly'', for instance through the Fokker--Planck equation.
+prices are free of arbitrage, but their local volatility has the shape of a
+saw-tooth in time, even between two flat smiles. To avoid both problems, the
+note concludes, one has to interpolate ``in a space that preserves convex order
+smoothly''. It points to the implicit step of \citet{andreasen2011volatility},
+for which an equation has to be solved at every date.
 
 This paper gives an explicit space of this kind. Plot the total volatility
 $V=\sigma\sqrt T$ against $k$. The points with a given value of $k/V$ form a
@@ -138,19 +137,34 @@ smiles.}
 \label{fig:rays}
 \end{figure}
 
-Two averages along rays are natural, that of the total volatility $V$ and
-that of the total variance $V^2$. \Cref{thm:black} says that the average of
-two volatilities has no butterfly arbitrage if $V^2-kVV'\le24$ on both
-smiles, except where both have straight wings, which are always allowed. For
-the average of two variances the single condition
-$-k(V^2)'\le24$ is enough (\cref{thm:variance}); it restricts a smile only
-where it falls away from the money. With normal volatility no condition is
-needed (\cref{thm:normal}). If the two smiles are ordered, all these averages
-increase with their weight at every strike. So they give a surface without
-static arbitrage for every increasing clock, and nothing is left to test
-between the expiries. \Cref{sec:surface} extends the surface to all dates,
-before the first expiry and after the last one, and gives its local
-volatility.
+Let $V_0$ and $V_1$ be the smiles at two listed expiries $t_0<t_1$. At a date $t$
+in between, the rule has three steps.
+\begin{enumerate}
+\item \emph{Level.} Choose the total volatility at the money, $V_t(0)$. Any
+  increasing function of $t$ from $V_0(0)$ to $V_1(0)$ will do. We take
+  $V_t(0)=V_0(0)^{1-s}\,V_1(0)^{s}$ with $s=\log(t/t_0)/\log(t_1/t_0)$.
+\item \emph{Weight.} Let $u=(V_t(0)-V_0(0))/(V_1(0)-V_0(0))$.
+\item \emph{Rays.} On the ray $k/V=y$ the two smiles have the volatilities
+  $v_0(y)$ and $v_1(y)$. The smile at the date $t$ has the volatility
+  $v=(1-u)\,v_0(y)+u\,v_1(y)$ at the log-moneyness $k=yv$.
+\end{enumerate}
+The functions $v_0$ and $v_1$ are found once for each listed smile. After that the
+whole smile at any date is explicit, and the volatility at a given strike takes the
+root of one increasing function. We make three points about this rule.
+
+\paragraph{Safety.} We call a rule \emph{safe} if the surface between the listed
+smiles has no static arbitrage whenever these smiles are ordered and free of
+butterfly arbitrage. Averages of $V$ along rays are safe if every listed smile
+satisfies $V^2-kVV'\le24$ up to its straight wings (\cref{thm:black}). For
+averages of $V^2$ along rays the single condition $-k(V^2)'\le24$ is enough
+(\cref{thm:variance}); it restricts a smile only where it falls away from the
+money. With normal volatility no condition is needed (\cref{thm:normal}). All this
+holds for every increasing clock, that is, for every choice of the level
+(\cref{cor:surface}). So each listed smile is checked once, and nothing is left to
+test between the expiries. The smiles in our data stay far below the bound, and
+events hardly change this. Take an expiry in two weeks with a volatility of $20\%$
+and add independent events, however many and however large. The smile respects the
+bound wherever its volatility is at most about $500\%$ (\cref{lem:events}).
 
 The reason is a matter of convexity. At a fixed strike, the condition for a
 nonnegative density contains the square of $h=1-kV'/V$. Under the usual rule
@@ -162,25 +176,50 @@ $V$ is huge or the smile falls steeply far from the money.
 
 The converse results say how much of this depends on the coordinate. The
 constant $24$ cannot be improved for either average (\cref{sec:sharp}). At
-equal delta, the average of any power of the volatility can fail next to flat
-smiles of any level (\cref{thm:deltas}), and so can the average of a
-volatility defined by the probability of exercise (\cref{rem:probability}).
-At equal strike, no average of a smooth function of the volatility is always
-safe (\cref{thm:strike}), although the usual rule survives one independent
-event after a flat smile (\cref{prop:event}).
+equal strike or equal delta no bound of this kind is enough. Whichever smooth
+monotone function of the volatility is averaged there, some pairs of smiles as
+close to a flat one as we like have an average with butterfly arbitrage
+(\cref{thm:deltas}). So there every pair of neighbors has to be tested itself, at
+all strikes and all weights. A smooth rule at equal strike that is always safe
+gives at least the average of the two option prices with a fixed weight, and
+unless this weight is zero, it bends flat smiles (\cref{thm:strike}). The usual
+rule survives any number of independent events after a flat smile
+(\cref{prop:event}), but an event before the first expiry can break it
+(\cref{tab:event}).
 
-A safe rule should also be close to the market. \Cref{sec:skew} looks at the
-slope of the smile at the money between two expiries, the skew. Averages of
-the volatility along rays find it exactly if it is a sum of the powers
-$T^{-1/2}$ and $T^{-1}$ of the maturity and the volatility at the money is
-constant. This is nearly the case for the S\&P~500 index beyond a few weeks,
-where the usual rule makes the skew too flat. In \cref{sec:data,sec:results} we
-hide expiries of option chains and price their quotes with each rule. Beyond
-two weeks, averages along rays are much closer to the quotes than the usual
-rule where the expiries are far apart, and no worse where they are dense. The
-volatility at the money needs a rule of its own: with a total variance at the
-money that is linear in time, averages along rays failed our first test.
-Proofs that are not in the text are in the appendices.
+\paragraph{Accuracy.} A safe rule should also be close to the market.
+\Cref{sec:skew} looks at the slope of the smile at the money, the skew. If the
+volatility at the money is constant, averages of $V$ along rays find the skew
+exactly when it is a sum of the powers $T^{-1/2}$ and $T^{-1}$ of the maturity.
+This is nearly the case for the S\&P~500 index beyond a few weeks, where the usual
+rule makes the skew too flat.
+
+In \cref{sec:data,sec:results} we hide expiries of option chains and price their
+quotes from the two neighboring expiries. A rule makes two choices, the volatility
+at the money and the coordinate in which the rest of the smile is averaged. Our
+first test changed only the coordinate, and it failed. With a total variance at the
+money that is linear in time, averages along rays were 6\% and 13\% worse than the
+usual rule on two sparse chains of the index. This level was too high, and the
+usual rule had hidden a part of the error behind its flat skew. So we now take the
+level above, a power of time. We published this rule and its tests before we
+requested the quotes of 2026. On the two sparse chains of that year, beyond two
+weeks, the error of averages along rays is 55\% and 64\% below that of averages of
+$V^2$ at equal strike with the same volatility at the money. On the sparse chains
+of bitcoin and ether from 2022 to 2024 the level brings most of the gain over the
+usual rule, and the rays a further 4\% to 18\%. Where the expiries of the index are
+dense, all averages but that of call prices are close to the quotes. Within two
+weeks the rays bring no gain on the sparse chains of the index.
+
+\paragraph{Both.} What matters for accuracy is that strikes are scaled by the
+volatility, and rays are not the only way to do this. Averages of $V$ at equal
+$d_1$ or $d_2$, of $\log V$ along rays, and of the shape of the smile after its
+level is divided out have errors within 12\% of those of $V$ along rays on every
+chain, while averages at equal strike have up to 2.8 times the error. Among these
+accurate rules, averages of $V$ along rays are the only ones for which we can prove
+safety up to straight wings.
+
+A proof is in the text if it shows why the result is true, and in the appendices
+otherwise.
 
 \paragraph{Related work.}
 The coordinates are known. \citet{fukasawa2012normalizing} proved that the
@@ -199,40 +238,62 @@ currency markets options are quoted by delta, and their volatility is
 interpolated between equal deltas \citep[Section~3.1]{white2012local}.
 \citet{lucic2022fixed,lucic2022normalizing} studies when such averages keep
 option prices increasing in time; \cref{thm:deltas} is about the other half,
-their convexity in strike. One of the surfaces of the Open Source Risk Engine
-\citeyearpar{ore2026stddevs} interpolates the total variance linearly in time
-at equal $k/V(0)$, and \citet{klassen2017arbitrage} writes a smile as its
-level at the money times a shape, a function of the same variable. There the
-strike is measured by the volatility at the money, and in the traders' square
-root of time rule by $\sqrt T$ \citep[Section~2.3]{daglish2007volatility}. On
-a ray it is measured by the volatility at the strike itself.
+their convexity in strike. The volatility surface of OptionMetrics, which many
+empirical studies use \citep[footnote~1]{ulrich2023implied}, is a weighted mean of
+the volatilities of options with a similar delta and a similar logarithm of the
+maturity. It averages $\sigma$ and not $\sigma\sqrt T$, over all options nearby, so
+\cref{thm:deltas} does not apply to it as it stands. One of the surfaces of the
+Open Source Risk Engine \citeyearpar{ore2026stddevs} interpolates the total
+variance linearly in time at equal $k/V(0)$, and \citet{klassen2017arbitrage}
+writes a smile as its level at the money times a shape, a function of the same
+variable. There the strike is measured by the volatility at the money, and in the
+traders' square root of time rule by $\sqrt T$
+\citep[Section~2.3]{daglish2007volatility}. On a ray it is measured by the
+volatility at the strike itself. \citet[Section~3.1]{white2012local} interpolates
+the logarithm of the total variance at equal $k/\sqrt T$ by a cubic spline in the
+logarithm of time. Our level at the money is the linear version of this.
 
-Some rules are known to be free of static arbitrage. One averages call prices
-at equal log-moneyness \citep[Lemma~5.1]{gatheral2014arbitrage}, another
-averages strikes at equal probability of exercise
-\citep[Section~3]{gope2011arbitrage}. Neither turns two flat smiles into a
-flat smile. \citet[Section~9]{carr2015game} give a rule that does. With $S$
-the price at expiry and $K$ the strike, both in units of the forward, they
-write $\Prob(S>K)=\Omega(z)$ and $\E[S;S>K]=\Omega(z+1)$ for a distribution
-function $\Omega$, which is $N(Vz)$ if the smile is flat, and average the
-inverse functions of $\Omega$. The average has no butterfly arbitrage if both
-densities $\Omega'$ are log-concave, and no calendar arbitrage under a further
-condition on the two functions. \Cref{thm:variance} asks instead for an
-inequality on the slope of each smile, and for the calendar only that the
-smiles are ordered. One smile leaves $\Omega$ free on an interval of length
-one, so their rule depends on a further choice, and we do not compare it with
-the others in \cref{sec:results}. If the functions $\Omega$ of all expiries
-differ only in their scale, the surfaces are those of
-\citet[Section~3]{tehranchi2020black}. \citet{pelts2016arbitrage} solves a
-forward equation numerically between the expiries. Within a parametric family, conditions on
-the parameters can be enough: for SSVI \citep{gatheral2014arbitrage}, for its
-extension to other shapes \citep{guo2016generalized}, and for a version with
-normal volatility \citep{lefloch2026bachelier}.
+Some rules are safe without a condition. One averages call prices at equal
+log-moneyness \citep[Lemma~5.1]{gatheral2014arbitrage}; moving the weights of a
+mixture along a straight line is the same rule
+\citep[Proposition~2]{vandenberg2026mixture}. Another averages strikes at equal
+probability of exercise \citep[Section~3]{gope2011arbitrage}.
+\citet{andreasen2011volatility} take one implicit step of the forward equation.
+With $C_0\le C_1$ the call prices at the two expiries, they solve
+$C_r-r\,\nu(K)\,C_r''=C_0$ for $0\le r\le1$, where the function $\nu$ is given by
+the same equation at $r=1$ (see also \citealt[Section~6.4]{homescu2011implied}).
+None of the three turns two flat smiles into a flat smile. The Bass model does. It
+joins the two distributions by the martingale that is closest to a Brownian motion
+\citep{backhoff2020martingale,conze2021bass}, and this is a geometric Brownian
+motion if both are lognormal \citep[Section~2.1]{acciaio2025calibration}.
+\citet[Lemma~1]{qin2024robust} propose it as an interpolation between expiries. It
+asks nothing of the two smiles but their order, and it needs the solution of a
+fixed-point equation for every pair of expiries.
+\citet[Section~2.3]{zhou2024markov} finds a local volatility that is constant in
+time between two expiries, also by a numerical fixed point, and
+\citet{pelts2016arbitrage} solves a forward equation between them.
 
-For the usual rule, \citet{lefloch2026linear} gives sufficient conditions on
-the two smiles at a strike. \citet{qin2024robust} also remark that convexity
-may be lost, and \citet[Proposition~3.3]{noguer2026mathematics} certifies by
-an example that the set of arbitrage-free total variances is not convex.
+The rule of \citet[Section~9]{carr2015game} keeps flat smiles flat too. It averages
+the inverse functions of a distribution function that represents each smile, and
+it is safe if the two densities are log-concave and a further condition holds. One
+smile leaves its distribution function free on an interval of length one, so the
+rule depends on a further choice, and we do not compare it with the others in
+\cref{sec:results}. If these functions differ only in their scale from one expiry
+to the next, the surfaces are those of \citet[Section~3]{tehranchi2020black}.
+Averages along rays also ask something of the smiles, but it is one inequality for
+each smile, and they are explicit.
+
+Within a parametric family, conditions on the parameters can be enough: for SSVI
+\citep{gatheral2014arbitrage} and for the interpolation of its parameters between
+two expiries \citep{corbetta2019robust}, for its extension to other shapes
+\citep{guo2016generalized}, and for a version with normal volatility
+\citep{lefloch2026bachelier}. For the usual rule, \citet{lefloch2026linear} gives
+sufficient conditions on the two smiles at a strike. \citet{qin2024robust} also
+remark that convexity may be lost, and \citet[Proposition~3.3]{noguer2026mathematics}
+certifies by an example that the set of arbitrage-free total variances is not
+convex. The listed smiles can come from any method. \citet{vatter2026certified}
+fits and repairs them, certifies in exact arithmetic that they are free of
+arbitrage, and uses the averages of this paper between the expiries.
 
 \section{Smiles along rays}\label{sec:rays}
 
@@ -948,12 +1009,12 @@ If $\omega>0$, then $P$ does not turn two flat smiles $v_0<v_1$ into a flat smil
 with a volatility less than $v_1$.
 \end{theorem}
 
-The idea is to take two call prices that are straight lines around the strike $L$
-where they meet. Near $L$ the rule averages the two lines with the weight
-$\partial P/\partial c_1$ at this point. The result has to be convex, so at every
-other strike $K$ it lies above its tangent at $L$, which is the average of the two
-lines with the same weight. This gives \eqref{eq:blend} at $K$ with the weight
-of $L$. As $K$ and $L$ can be exchanged, all weights are equal.
+The idea is to take two call prices that are straight lines between two strikes $K$
+and $L$ and that meet at $L$. Next to $L$ the rule averages the two lines with the
+weight $\partial P/\partial c_1$ at this point. The result has to be convex, so at
+$K$ it lies above its tangent at $L$, which is the average of the two lines with
+the same weight. This gives \eqref{eq:blend} at $K$ with the weight of $L$. As $K$
+and $L$ can be exchanged, all weights are equal.
 
 So a smooth rule at equal strike that is always safe gives at least the average
 of the two option prices with a fixed weight $\omega$. If $\omega>0$, it bends
@@ -1436,27 +1497,44 @@ whole gain comes from the others.
 
 \section{Discussion}\label{sec:discussion}
 
-An average along rays is as simple as the usual rule. It takes $V$ in place of
-$V^2$, and equal $k/V$ in place of equal $k$. If the smiles at the listed
-expiries are free of arbitrage, then so is the surface at all dates: nothing has
-to be tested between the expiries, and no smile has to be inserted there. The
-condition for this holds on all our data, with a wide margin.
+An average along rays is nearly as simple as the usual rule. It takes $V$ in place
+of $V^2$ and equal $k/V$ in place of equal $k$, and a given strike takes the root of
+one increasing function.
 
-The usual rule rarely fails on market data, so safety alone would be a modest
-reason to replace it. The skew is a second one. At long maturities the skew of
-SPX decays nearly like the inverse of the square root of the maturity, and then
-averages along rays give nearly the right skew between two expiries, while the
-usual rule makes it too flat. This matters when the expiries are far apart. On
-the full SPX chain they are not, and all rules but the average of call prices
-come close to the quotes. It also matters more for products that depend on the
-surface between two dates, such as forward-starting options, than for those that
-pay at one date.
+\paragraph{Safety.} Let the listed smiles be ordered, free of butterfly arbitrage
+and within the condition of \cref{thm:black}. Then the surface has no static
+arbitrage at any date, and nothing has to be tested between the expiries. This
+remains true if the clock changes while these smiles stay the same, for instance if
+variance is moved to the date of an event. The condition concerns each smile alone,
+and it holds on all our data with a wide margin. At equal strike or equal delta no
+bound on each smile is enough, and every pair of neighbors has to be tested itself.
 
-The theorem allows any increasing volatility at the money, and says nothing
-about which one to take. Our first round shows that this choice matters as much
-as the coordinate. In the first weeks it matters more. A clock that knows the
-weekends and jumps at the dates of scheduled events is the natural next step
-there, and averages along rays stay free of arbitrage with any such clock.
+\paragraph{Accuracy.} The usual rule rarely fails on market data, so safety alone
+would be a modest reason to replace it. The skew is a second one. At long maturities
+the skew of SPX decays nearly like the inverse of the square root of the maturity.
+There averages along rays give nearly the right skew between two expiries, while
+averages of $V^2$ at equal strike make it too flat. With the same volatility at the
+money, averages along rays lower the error on the two sparse chains of 2026 by 55\%
+and 64\%. On the full chain the expiries are close to each other, and all rules but
+the average of call prices come close to the quotes. The choice also matters more
+for products that depend on the surface between two dates, such as forward-starting
+options, than for those that pay at one date.
+
+\paragraph{Both.} What makes the difference is that strikes are scaled by the
+volatility. Averages at equal $d_1$ or $d_2$, of $\log V$ along rays, and of the
+shape of the smile do this as well, and they are about as accurate. For averages of
+$V$ along rays we know a condition on each listed smile that is enough and allows
+straight wings. For the others we know none, so with them every pair of neighbors
+has to be tested.
+% After the rerun: how many pairs have a negative density at equal d_2?
+
+\paragraph{Limits.} The coordinate does not work alone. The theorem allows any
+increasing volatility at the money and does not say which one to take, and our first
+round shows that this choice matters as much as the coordinate. On the coins and in
+the first weeks it matters more. Within two weeks the rays brought no gain on the
+sparse chains of SPX. A clock that knows the weekends and jumps at the dates of
+scheduled events is the natural next step there, and averages along rays stay free
+of arbitrage with any such clock.
 
 Our sparse chains come from hiding expiries of dense ones. Two tests are still
 to be done: on single stocks, whose chains are sparse by themselves, and on a
