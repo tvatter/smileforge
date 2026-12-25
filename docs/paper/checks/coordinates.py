@@ -11,27 +11,27 @@ with a smaller one in slope. They break averages at equal strike and at equal
 delta, but not along rays. The script finds violations at random points, in
 exact arithmetic. At four levels it builds two whole smiles next to a flat one,
 and finds the negative density of their averages from option prices with 60
-digits. Last, it checks the smiles whose average at equal d1 turns back.
+digits. Last, it does so for two smiles with different volatilities at the money
+and the weight that depends on them (eq:weight).
 """
 
 import random
 from fractions import Fraction as Q
 from functools import partial
-from math import factorial
 
 import numpy as np
 import sympy as sp
 from mpmath import mp, mpf, nstr
 from tools import (
   along,
-  call,
+  butterfly,
   density,
-  exp,
   meet,
   polygon,
   prove,
   psi,
   slopes,
+  sqrt,
   tangent,
   var,
 )
@@ -216,22 +216,40 @@ print(f"  V^2 - k V V' <= {far[2]:.3g}, and {far[3]:.0e} at the ends")
 if far[0] > 3e-6 or far[1] > 0.04 or far[2] > 24 or far[3] > 1e-10:
   raise SystemExit("FAILED: the smiles are not close to flat ones")
 
-# The average of V at d1 = 3 that turns back. Since N(d) > 1/2 for d > 0 and
-# sqrt(2 pi) > 5/2, the numbers N(d) - phi(d) V' are between 0 and 1 if
-# 2/5 V' < exp(d^2 / 2) / 2, and a partial sum bounds the exponential.
-y, jets = Q(-3), ((Q(1, 10), 80), (Q(3, 10), 45))
-for V, V1 in jets:
-  for d in (-y, -y - V):
-    if Q(4, 5) * V1 >= sum((d * d / 2) ** n / factorial(n) for n in range(30)):
-      raise SystemExit("FAILED: a smile is not admissible")
-v = sum(V for V, _ in jets) / 2
-p = sum(V * V1 / (1 - (y + V) * V1) for V, V1 in jets) / 2
-turn = float(v + p * (y + v))
-print(f"V at d1 = 3: dk/dy of the average is {turn:.5f}")
-k = [float(y * V + V * V / 2) for V, _ in jets]
-a, b = tangent(k[0], *map(float, jets[0]))
-line, price = a - b * exp(k[1]), call(k[1], float(jets[1][0]))
-print(f"  at the second strike the first tangent has {line:.4f},", end=" ")
-print(f"the second smile {price:.4f}")
-if (round(turn, 4), round(line, 2), round(price, 2)) != (-0.0024, 0.42, 0.57):
-  raise SystemExit("FAILED: the average at equal d1 that turns back")
+# A weight that depends on the volatilities at the money needs two different
+# ones. So the second smile also follows a flat smile `high`, between that of
+# the first one and the levels of the two jets, at the strike K = exp(0.3).
+mp.dps = 50
+k, level, eta = mpf("0.3"), mpf("0.2"), mpf("0.05")
+jets = []
+for change_w in (-mpf("2e-5"), mpf("2e-5")):
+  V = mp.sqrt(level**2 + change_w)
+  jets.append((k, V, change_w * eta / (2 * V)))
+low, high = jets[0][1] - mpf("1e-4"), jets[0][1] - mpf("5e-5")
+lines = [tangent(*jet) for jet in jets]
+first = polygon(low, lines[0])
+
+
+def second(k, side):
+  """The greatest of the first smile, the second line and the flat smile."""
+  return np.maximum(first(k, side), polygon(high, lines[1])(k, side))
+
+
+def volatilities(k):
+  return [meet(f, lambda V: k, level / 2, 2 * level) for f in (first, second)]
+
+
+v0, v1 = volatilities(mpf(0) * np.ones(1))
+grid = volatilities(np.array([mpf(i) / 100 for i in range(-60, 61)]))
+print(f"at the money {nstr(v0[0], 7)} and {nstr(v1[0], 7)}:", end=" ")
+if not v0[0] < v1[0] or min(grid[1] - grid[0]) < 0:
+  raise SystemExit("FAILED: two smiles that differ at the money")
+x = k + mpf("1e-12") * np.arange(-1, 2)
+for u in map(mpf, ("0.1", "0.5", "0.9")):
+  a, b = volatilities(x)
+  v = sqrt((1 - u) * a**2 + u * b**2)
+  g = density(k, v[1], *(d[0] for d in slopes(x, v)))
+  print(f"g = {nstr(g, 2)} for the weight {nstr(u, 1)}", end="; ")
+  if g >= 0 or butterfly(x, v)[0] >= 0:
+    raise SystemExit("FAILED: the weight that depends on the money")
+print()

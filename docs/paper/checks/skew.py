@@ -1,14 +1,15 @@
-"""The slope at the money of an average of two smiles (prop:chord, eq:skew).
+"""The slope at the money of an average of two smiles (prop:chord, app:skews).
 
 With a = V(0) and b = V(0) V'(0), the script proves that the average of V along
 rays averages (a, b), that of V^2 at equal strike (a^2, b) and that of V^2
 along rays (a^2, a b), always with the weight of the average. It then proves
-the constants of the error when b is a function b(a), for these rules and for
-the others in the text (eq:factor). The last two rest on expansions of nearly
-flat smiles, where a is small and b of the order of a^2: of their normal
-volatility, their strikes at a given probability, and their moments. Last, the
-script solves the forward equation for a local variance that does not change in
-time, and finds a^2 b on its chord in a^4, with an error of the order of a^2.
+the factors of the error when b is a function b(a) (eq:skew), for these rules
+and for the others in the text (eq:factor, eq:normal-factor). The last two rest
+on expansions of nearly flat smiles, where a is small and b of the order of a^2:
+of their normal volatility, their strikes at a given probability, and their
+moments. Last, the script solves the forward equation for a local variance that
+does not change in time, and finds a^2 b on its chord in a^4, with an error of
+the order of a^2.
 """
 
 import numpy as np
@@ -75,6 +76,15 @@ for name, s, f, factor in (
   ("local volatility", a**4, a**2 * B, g**2 - 4),
 ):
   prove(f"error, {name}", constant(s, f), factor + g1)
+# The example at gamma = 1.2: local volatility, equal strike, along rays.
+at = sp.Rational(6, 5)
+for name, factor, value in (
+  ("local volatility", g**2 - 4, "-2.6"),
+  ("V^2 at equal strike", g * (g - 2), "-1.0"),
+  ("V along rays", g * (g - 1), "0.2"),
+):
+  if f"{float(factor.subs(g, at)):.1f}" != value:
+    raise SystemExit(f"FAILED: the example for {name}")
 
 # Nearly flat smiles: V = a + r a k, so that b = r a^2.
 r, z = var("r z")
