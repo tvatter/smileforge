@@ -30,4 +30,6 @@ docs/note/*
 docs/paper/*
 !docs/paper/*.tex
 !docs/paper/*.bib
+!docs/paper/*.md
 !docs/paper/checks/
+!docs/paper/tables/
