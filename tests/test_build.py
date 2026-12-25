@@ -16,7 +16,7 @@ from smileforge import (
   fit_lscw,
   repair,
 )
-from smileforge._repair import center_metric
+from smileforge._repair import PAD, _cuts, _least, center_metric
 
 
 def penalized(knots, penalty):
@@ -71,8 +71,7 @@ def test_wings_that_run_off_are_brought_back():
   # P-splines: each expiry on its own, weighted by the errors of its quotes,
   # with a light penalty and its Hessian as metric. Two expiries in three are
   # quoted near the money only, and a wing runs off to f = -3 at the end knot,
-  # where the truth is 3.5. The repair would need more than its ten steps if
-  # they were limited to a change of 0.7 in each weight.
+  # where the truth is 3.5.
   quotes = synthetic("sparse")[1]
   family = Clamped(coverage_grid(quotes))
   D = np.sqrt(0.1) * np.diff(np.eye(family.size), 2, axis=0)
@@ -94,15 +93,68 @@ def test_wings_that_run_off_are_brought_back():
   assert np.mean(abs(model - iv) <= 2 * err) > 0.95
 
 
-def test_slices_that_run_off_are_rejected():
-  # The event's quotes on knots far beyond them, with next to no penalty: the
-  # wings go where no repair brings them back, and nothing is published.
+def test_slices_that_run_off():
+  # The event's quotes on knots far beyond them. With next to no penalty, the
+  # weights reach 117, and the repair still brings them back. With less, they
+  # reach 9e5: that is beyond repair, and nothing is published.
   times, rows, family, _ = penalized((-8, *NEAR, 8), 1e-6)
+  assert np.max(abs(rows)) > 100
+  r = build_surface(times, rows, family, fixed_level=True)
+  assert certify(family, r.surface.parameters)
+  times, rows, family, _ = penalized((-8, *NEAR, 8), 1e-8)
   trace = {}
   with pytest.raises(Rejected) as e:
     build_surface(times, rows, family, fixed_level=True, trace=trace)
-  assert e.value.check == "wing"
+  assert e.value.check == "butterfly"
   assert trace["certify_repaired_ms"] > 0
+
+
+def test_the_shortest_step():
+  def check(rows, h, y):
+    got = _least(np.array(rows, float).T, np.array(h, float))
+    np.testing.assert_allclose(got, y, rtol=1e-10, atol=1e-10)
+
+  # y1 >= 1, y2 >= 2 and a condition that holds; then y1 + y2 >= 2.
+  check([[1, 0], [0, 1], [1, 1]], [1, 2, -5], [1, 2])
+  check([[1, 1]], [2], [1, 1])
+  # Rows that repeat, rescale or follow from the others change nothing.
+  check([[1, 0], [1, 0], [3, 0], [0, 1], [1, 1]], [1, 1, 3, 2, 3], [1, 2])
+  # A move meets the violated row, and must not break the one that holds.
+  check([[1, 0], [-1, 1]], [1, 0], [1, 1])
+  # y >= 1 and y <= -2 have no common solution: with the misses s at the price
+  # of y^2 + (s / 0.01)^2, y = -1 / (2 + 1e-4), between the two.
+  check([[1], [-1]], [1, 2], [-1 / 2.0001])
+
+
+def test_a_step_that_nothing_can_make_is_rejected(monkeypatch):
+  # The one violated row is on a level, which is held.
+  def cuts(family, x, pad, history):
+    return np.eye(1, x.size), np.ones(1)
+
+  monkeypatch.setattr("smileforge._repair._cuts", cuts)
+  family = Clamped(NEAR)
+  rows = np.array([[0.2, *np.ones(family.size)]])
+  with pytest.raises(Rejected) as e:
+    repair(family, rows, fixed_level=True)
+  assert e.value.check == "repair"
+
+
+def test_conditions_on_a_wing_agree():
+  # A call wing so steep that v < z m / 2 at the end knot, where f = v with
+  # slope m. Free of arbitrage, v > z m / 2: the row of the density there must
+  # lead to that side, as the row of the tail does.
+  family = Clamped(NEAR)
+  z = np.linspace(-3, 3, 61)
+  smile = 1 + 0.1 * z**2 + 2 * np.maximum(z - 2, 0) ** 2
+  shape = np.linalg.lstsq(family.at(z)[0], smile, rcond=None)[0]
+  v, m = (x[0] @ shape for x in family.at(np.array([3.0])))
+  assert v < 1.5 * m
+  history = {}
+  A, _ = _cuts(family, np.array([[np.log(0.2), *shape]]), PAD, history)
+  assert history["tail"].tolist() == history["edge"].tolist() == [[False, True]]
+  first = sum(int(history[name].sum()) for name in ("pos", "m", "lee"))
+  tail, edge = A[first : first + 2, 1:]
+  assert tail @ edge > 0.9 * np.linalg.norm(tail) * np.linalg.norm(edge)
 
 
 def test_slices_that_certify_are_published_as_they_are():
