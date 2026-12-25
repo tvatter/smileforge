@@ -75,7 +75,9 @@ def save(df, source, underlying, stamp, root=DATA_ROOT):
   path = folder / f"{underlying}_{source}_{stamp:%Y%m%dT%H%M%SZ}.parquet"
   if path.exists():
     raise FileExistsError(path)
-  df.to_parquet(path, index=False)
+  part = path.with_suffix(".part")  # a stopped run leaves no cut snapshot
+  df.to_parquet(part, index=False)
+  part.rename(path)
   manifest = Path(root) / "manifest.csv"
   new = not manifest.exists()
   with open(manifest, "a", newline="") as f:

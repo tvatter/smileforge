@@ -113,9 +113,10 @@ def test_a_snapshot_of_the_nasdaq_100():
   assert theta_spx.snapshot(raw, "NDX", close, None, set()).spot.isna().all()
 
 
-def download(monkeypatch, out):
+def download(monkeypatch, out, gaps=()):
   """A function that collects three days of RUT options from a stand-in for
-  ThetaData, and returns what it asked for."""
+  ThetaData, and returns what it asked for. The stand-in lacks the rows of
+  `gaps`, pairs of a root and a day."""
   hours = {date(2023, 6, 29): 16, date(2023, 6, 30): 16, date(2023, 7, 3): 13}
   forwards = {
     "RUT": {"2023-07-21": 1888.0},
@@ -135,7 +136,7 @@ def download(monkeypatch, out):
       return pd.concat(
         rows(symbol, d, forwards[symbol], K)
         for d in hours
-        if start_date <= d <= end_date
+        if start_date <= d <= end_date and (symbol, d) not in gaps
       )
 
     def close(self):
@@ -180,3 +181,39 @@ def test_a_download_resumes_and_never_overwrites(monkeypatch, tmp_path):
   assert list(manifest.sha256) == [*first, first[1]]
   with pytest.raises(FileExistsError):
     save(df, "thetadata", "RUT", df.snapshot_utc[0], tmp_path)
+
+
+def test_a_day_without_a_root_is_asked_again(monkeypatch, tmp_path):
+  gap = date(2023, 6, 30)
+  run = download(monkeypatch, tmp_path, gaps=[("RUT", gap)])
+  assert len(run()) == 4
+  names = [p.name for p in (tmp_path / "snapshots" / "rut").iterdir()]
+  assert sorted(names) == [
+    "RUT_thetadata_20230629T200000Z.parquet",
+    "RUT_thetadata_20230703T170000Z.parquet",
+  ]
+  # The source has it now.
+  run = download(monkeypatch, tmp_path)
+  assert run() == [(r, gap, gap) for r in ("RUT", "RUTW")]
+  assert run() == []
+
+
+def test_a_stopped_write_leaves_no_snapshot(monkeypatch, tmp_path):
+  run = download(monkeypatch, tmp_path)
+  write = pd.DataFrame.to_parquet
+
+  def stopped(self, path, **kwargs):
+    write(self, path, **kwargs)
+    path.write_bytes(path.read_bytes()[:100])
+    raise KeyboardInterrupt
+
+  monkeypatch.setattr(pd.DataFrame, "to_parquet", stopped)
+  with pytest.raises(KeyboardInterrupt):
+    run()
+  assert not list(tmp_path.rglob("*.parquet"))
+  assert not (tmp_path / "manifest.csv").exists()
+  monkeypatch.setattr(pd.DataFrame, "to_parquet", write)
+  assert len(run()) == 4
+  files = list((tmp_path / "snapshots" / "rut").iterdir())
+  assert sorted(p.suffix for p in files) == [".parquet"] * 3
+  assert [len(pd.read_parquet(p)) for p in files] == [3 * 2 * 21] * 3

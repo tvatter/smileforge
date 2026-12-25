@@ -274,8 +274,8 @@ def collect(index, start, end, out=DATA_ROOT, pause=3.0):
       day = pd.to_datetime(raw.created).dt.tz_convert(NY).dt.date
       for d in todo:
         rows = raw[day == d]
-        if rows.empty:
-          print(f"{d}: no option rows, skipped", flush=True)
+        if rows.symbol.nunique() < 2:
+          print(f"{d}: no rows of a root, skipped", flush=True)
           continue
         close, spot = closes[d]
         spot = spot if index == "SPX" else None
