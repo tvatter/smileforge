@@ -221,6 +221,87 @@ def test_local_volatility_of_two_smiles(gaps):
     )
 
 
+def test_local_volatility_from_total_variance():
+  """Dupire's formula in total variance against the one in option prices."""
+  from experiments.benchmark import rules_money as money
+
+  def w(t, k):
+    return t * (0.04 - 0.05 * k + 0.1 * k * k)
+
+  # Differences are exact for a polynomial of degree two.
+  times, k, h = np.array([0.7, 1.0, 1.4]), np.linspace(-0.4, 0.4, 5), 0.01
+  both = np.array([[w(t, k + s * h) for s in (-1, 0, 1)] for t in times])
+  local = money.local_variance(
+    lambda t, k: black.otm(k, w(t, k)), 1.0, k, 0.1, (0.5, 1.5)
+  )
+  got = money.dupire(both, times, k, h)
+  np.testing.assert_allclose(got, 100 * np.sqrt(local), rtol=1e-5)
+  # A variance that falls with time has none.
+  assert (money.dupire(both[::-1], times, k, h) == 0).all()
+
+
+def test_local_volatility_of_thinned_chains(gaps, monkeypatch):
+  """Between flat smiles in closed form, and on a chain that is itself an
+  average along rays."""
+  from experiments.benchmark import rules_money as money
+  from experiments.benchmark.rules import RULES, Smile
+  from smileforge.family import Natural
+
+  def errors(*args):
+    x = pd.DataFrame(money.local_expiry(*args)).set_index(["rule", "z"])
+    assert set(x.index) == {(r, z) for r in money.RULES_LOCAL for z in money.Z}
+    return x
+
+  fam = Natural((-2.0, -1.0, 0.0, 1.0, 2.0))
+  tau, w = np.array([1, 1.5, 1.9, 2, 2.1, 2.6, 4]), np.arange(4, 11) / 100
+  flat = [Smile(fam, [a, *np.zeros(fam.size)]) for a in np.sqrt(w)]
+  ends = np.array([0, 6])
+  x = errors(flat, tau, 3, ends, [flat[0], flat[6]])
+  # The closest dates that are far enough from 2 are 1.5 and 2.6.
+  full = 100 * np.sqrt((w[5] - w[1]) / 1.1)
+  np.testing.assert_allclose(x.full, full)
+  linear = 100 * np.sqrt((w[6] - w[0]) / 3)
+  np.testing.assert_allclose(x.full + x.err, linear, rtol=1e-6)
+  p = np.log(w[6] / w[0]) / np.log(4)
+  power = 100 * np.sqrt(w[0] * (2.6**p - 1.5**p) / 1.1)
+  np.testing.assert_allclose(x.full + x.power, power, rtol=1e-6)
+  np.testing.assert_allclose(x.own, 0, atol=1e-5)
+  # The own level stays between those of the kept smiles.
+  x = errors(flat, tau, 3, ends, [flat[0], flat[4]])
+  cut = 100 * np.sqrt((w[4] - w[1]) / 1.1)
+  np.testing.assert_allclose(x.full + x.own, cut, rtol=1e-6)
+  # Without a date that is far enough on either side there is none.
+  assert money.local_expiry(flat, tau, 3, np.array([2, 5]), flat[:2]) == []
+  assert money.local_expiry(flat, tau, 3, np.array([1, 4]), flat[:2]) == []
+
+  class Average:
+    """The average of lo and hi along rays, with the level v^2."""
+
+    def __init__(self, v):
+      self.atm = v
+
+    def __call__(self, k):
+      o = RULES["rays"](lo, hi, 0.5, self.atm**2, k)
+      return np.sqrt(black.implied_w(k, o)), None
+
+  _, pairs = gaps
+  lo, hi = pairs[2]
+  tau, s = np.array([1, 1.3, 1.6, 2]), np.array([0.2, 0.7])
+  inner = [Average(v) for v in (1 - s) * lo.atm + s * hi.atm]
+  x = errors([lo, *inner, hi], tau, 1, np.array([0, 3]), [lo, hi])
+  np.testing.assert_allclose(x.own["rays"], 0, atol=1e-6)
+  assert (x.own["strike"].abs() > 1e-3).any()
+  # The usual rule is linear in time, so that its differences in time are
+  # exact: with a small step in the strike, Dupire's formula in prices agrees.
+  monkeypatch.setattr(money, "STEP", 0.002)
+  x = errors([lo, *inner, hi], tau, 1, np.array([0, 3]), [lo, hi])
+  price = money.surface("strike", lo, hi, tau[[0, 3]], "linear")
+  k = inner[0].atm * money.Z
+  want = money.local_variance(price, 1.3, k, inner[0].atm, tau[[0, 3]])
+  got = (x.full + x.err)["strike"]
+  np.testing.assert_allclose(got, 100 * np.sqrt(want), rtol=1e-5)
+
+
 def test_products_at_a_hidden_expiry():
   """One market: every rule prices what the market does, next to its price."""
   from experiments.benchmark import rules_money as money
@@ -250,6 +331,29 @@ def test_products_at_a_hidden_expiry():
   assert got == pytest.approx(want)
 
 
+def test_local_volatility_at_hidden_expiries(tmp_path):
+  """The run on one market has the hidden expiries of the evaluation that are
+  beyond two weeks, with the same strikes for all rules."""
+  from experiments.benchmark import rules_money as money
+  from experiments.benchmark.__main__ import load
+  from experiments.benchmark.rules_run import score
+
+  key = "syn/smooth/base/1"
+  out = tmp_path / "local.parquet"
+  money.run(load, [key], out, 1, money.local)
+  x = pd.read_parquet(out)
+  assert (x.groupby(["design", "e", "z", "rule"]).size() == 1).all()
+  assert np.isfinite(x[["full", "err", "power", "own"]]).all(axis=None)
+  # The usual rule has the largest errors on this market.
+  size = x[["err", "power", "own"]].abs().groupby([x.design, x.rule]).mean()
+  assert (size.power.unstack().idxmax(axis=1) == "strike").all()
+  y = pd.DataFrame(score(load(key), key)[0])
+  y = y[(y["T"] > money.BEYOND) & y.design.str.startswith("thin")]
+  at = ["design", "e", "T", "T0", "T1"]
+  a, b = (t[at].drop_duplicates().sort_values(at[:2]) for t in (x, y))
+  np.testing.assert_array_equal(a.to_numpy(), b.to_numpy())
+
+
 def test_products_leave_out_what_the_evaluation_does(monkeypatch):
   """A day with two expiries at one time and a fit that the library rejects
   give no price, and a negative density gives none to its own rule."""
@@ -271,8 +375,8 @@ def test_products_leave_out_what_the_evaluation_does(monkeypatch):
     assert (x.value.isna() == (x["product"] == "forward")).all()
   with monkeypatch.context() as m:
     m.setattr(money, "fit_lscw", fails(Rejected("refused")))
-    assert money.money(market, key) == []
+    assert money.money(market, key) == money.local(market, key) == []
   time = next(iter(money.clocks(market).values())).copy()
   time[1] = time[0]
   monkeypatch.setattr(money, "clocks", lambda _: {"trading": time})
-  assert money.money(market, key) == []
+  assert money.money(market, key) == money.local(market, key) == []
