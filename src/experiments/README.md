@@ -82,11 +82,11 @@ bench rules-report $sets $calendar --tex docs/paper/tables
 
 `claims.csv`, `second.csv`, `third.csv` and `fourth.csv` hold the claims of the four rounds.
 
-The round on single stocks has an evaluation of its own, `benchmark/stocks.py`: its options are American, and its designs depend on the announcements. The last command writes its tables next to the run, with the claims in `claims.csv`:
+The round on single stocks has an evaluation of its own, `benchmark/stocks.py`: its options are American, and its designs depend on the announcements. The last command writes its tables next to the run, with the claims in `claims.csv`, and the rows of the paper's two tables on single stocks:
 
 ```sh
 uv run python -m experiments.benchmark.stocks run --workers 34   # results/stocks
-uv run python -m experiments.benchmark.stocks report
+uv run python -m experiments.benchmark.stocks report --tex docs/paper/tables
 ```
 
 `rules` refuses snapshots that differ from `data/manifest.csv` and never overwrites a run. An SPX day takes about 45 s on one core, most of it for the dense arbitrage check of every gap.

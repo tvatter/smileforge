@@ -37,6 +37,12 @@ For several data sets, if the report has them all:
 - rules: errors of every rule on COLUMNS, then the pairs of neighboring smiles
   of all data in which it gives a negative density, and those inside quotes. A
   comment ends the row of a rule that could not price some hidden expiries.
+
+`write_stocks` does the same with the comparisons of stocks.py, on STOCKS:
+
+- stocks: closes; errors at equal strike and along rays and their change, with
+  the smiles fitted to calls, then to the options out of the money;
+- stocks-rules: errors of every rule with the calls, fitted by LSCW and by CVI.
 """
 
 from pathlib import Path
@@ -121,6 +127,7 @@ RULES = (
   {"usual": "$V^2$, linear in time & $k$ & no"},
   {
     "strike": "$V^2$ & $k$ & no",
+    "strike-event": "$V^2$ without the event & $k$ & no",
     "rays": "$V$ & $k/V$ & yes",
     "rays-variance": "$V^2$ & $k/V$ & yes",
     "rays-log": r"$\log V$ & $k/V$ & no",
@@ -156,6 +163,14 @@ SHORT = {
   ("forward", 0): "Call that starts at the hidden expiry",
   ("local", -2): "Local volatility, $-2$ s.d.",
 }
+# The windows and designs of stocks.py.
+STOCKS = {
+  ("before", "next"): "Before results & second expiry hidden",
+  ("before", "ends"): " & first and last kept",
+  ("ordinary", "next"): "Ordinary days & second expiry hidden",
+  ("ordinary", "ends"): " & first and last kept",
+  ("before", "across"): "Before results & event in between",
+}
 SPACE = r"\addlinespace"
 
 
@@ -183,8 +198,8 @@ def change(r, name="change"):
   return f"{x} [{lo}, {hi}]"
 
 
-def better(r, among="days"):
-  return f"{r.better:,.0f} of {r[among]:,.0f}"
+def better(r):
+  return f"{r.better:,.0f} of {r.days:,.0f}"
 
 
 def outcome(passed):
@@ -371,6 +386,31 @@ def rules(tab, columns, pairs):
   return by_block(found, row)
 
 
+def stocks(tab):
+  """tab: stocks.others."""
+  for at, label in STOCKS.items():
+    fits = [tab.loc[(fit, *at, BASE)] for fit in ("lscw", "lscw-otm")]
+    row = [c for r in fits for c in (*fixed(r[["base", RULE]]), change(r))]
+    yield cells(label, f"{fits[0].snapshots:,.0f}", *row)
+
+
+def stock_rules(tab):
+  """tab: stocks.others. The error of a rule is its mean over the closes on
+  which both the rule and RULE have a price."""
+  at = [(fit, *design) for fit in ("lscw", "cvi") for design in STOCKS]
+  errors, closes = (
+    tab[c].unstack([0, 1, 2])[at] for c in ("base", "snapshots")
+  )
+  errors.loc[RULE] = tab[RULE].xs(BASE, level="against")
+  lost = (closes.loc[BASE] - closes).sum(axis=1)
+
+  def row(rule, label):
+    note = without_price(lost.get(rule), "closes")
+    return cells(label, *fixed(errors.loc[rule])) + note
+
+  return by_block(errors.index, row)
+
+
 def save(out, name, rows):
   """Write the file of a table, if it has any row."""
   if text := "\n".join(rows):
@@ -433,3 +473,10 @@ def write(tabs, out):
       (ds, d) for ds in COLUMNS for d in CHAINS if tab.loc[ds][d].notna().any()
     ]
     put("rules", rules(tab, at, tabs.get("densities_all")))
+
+
+def write_stocks(tab, out):
+  """The files on single stocks, from the table of stocks.others."""
+  tab = tab.sort_index()
+  save(out, "stocks", stocks(tab))
+  save(out, "stocks-rules", stock_rules(tab))

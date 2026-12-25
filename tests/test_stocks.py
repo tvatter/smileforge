@@ -13,7 +13,7 @@ pd = pytest.importorskip("pandas", reason="benchmark group not installed")
 pytest.importorskip("pyarrow", reason="benchmark group not installed")
 pytest.importorskip("clarabel", reason="benchmark group not installed")
 
-from experiments.benchmark import black, stocks  # noqa: E402
+from experiments.benchmark import black, rules_tex, stocks  # noqa: E402
 from experiments.collect import theta_stock  # noqa: E402
 
 R = 5.33 / 100 * 365 / 360  # the rate of January 2024
@@ -369,7 +369,7 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   assert f"{checked[-1]}: No expiry with a forward" in capfd.readouterr().out
   with pytest.raises(FileExistsError):  # results are never overwritten
     stocks.run(out, workers=1)
-  stocks.report(out)
+  stocks.main(["report", "--out", str(out), "--tex", str(tmp_path / "tex")])
   c = pd.read_csv(out / "claims.csv", index_col=["fit", "window", "design"])
   assert len(c) == 12
   assert (c[["snapshots", "announcements"]] == 2).all(axis=None)
@@ -387,9 +387,43 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   assert (n.failed == 0).all()
   files = {p.stem for p in out.glob("*.csv")}
   assert files >= {"rules", "points", "inside", "regions", "names", "gaps"}
-  c = pd.read_csv(out / "rules.csv", index_col=["against", "design"])
+  c = pd.read_csv(out / "rules.csv").set_index(["against", "design"])
   assert set(c.loc["strike-event"].index) == {"across"}
   assert "strike-event" in (out / "STOCKS.md").read_text()
+
+  # The rows of the paper's tables.
+  def cells(name):
+    lines = (tmp_path / "tex" / f"{name}.tex").read_text().splitlines()
+    rows = [r for r in lines if r != rules_tex.SPACE]
+    assert all(r.endswith(r"\\") for r in rows)
+    return [[c.strip() for c in r[:-2].split("&")] for r in rows]
+
+  c = c.set_index(["fit", "window"], append=True).sort_index()
+  at = [
+    (design, fit, window)
+    for fit in ("lscw", "cvi")
+    for window, design in rules_tex.STOCKS
+  ]
+  got = dict(zip(rules_tex.STOCKS, cells("stocks"), strict=True))
+  for window, design in (("ordinary", "ends"), ("before", "across")):
+    row = got[window, design]
+    assert row[2] == "2"
+    for i, fit in ((3, "lscw"), (6, "lscw-otm")):
+      r = c.loc[("strike", design, fit, window)]
+      assert row[i : i + 2] == [f"{r.base:.3f}", f"{r.rays:.3f}"]
+      assert row[i + 2].startswith(f"${100 * r.change:+.0f}$ [$")
+  got = {" & ".join(r[:-10]): r[-10:] for r in cells("stocks-rules")}
+  labels = {r: x for block in rules_tex.RULES for r, x in block.items()}
+  assert set(got) == {labels[r] for r in (*stocks.RULES, stocks.EVENT)}
+  for rule, against, col in (
+    ("rays", "strike", "rays"),
+    ("blend", "blend", "base"),
+    (stocks.EVENT, stocks.EVENT, "base"),
+  ):
+    errors = c[col][against].reindex(at)
+    want = ["--" if np.isnan(e) else f"{e:.3f}" for e in errors]
+    assert got[labels[rule]] == want
+  assert want.count("--") == 8
 
 
 def test_the_collector_resumes(monkeypatch, tmp_path):
