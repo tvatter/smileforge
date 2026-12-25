@@ -14,8 +14,10 @@ that does not converge has nan for the quotes concerned, and so in its sums.
 
 A held-out expiry keeps its own forward and discount, as if they were quoted:
 the rules interpolate volatility, not forwards. `library` is the surface that
-smileforge publishes, its blend of calls with four slices inserted in each
-gap; the other rules use the fitted expiries only.
+smileforge publishes, read at the date at which it has the level asked for. It
+averages volatility along rays, so it repeats `rays` up to rounding, with the
+library's own code. In the runs that docs/paper/protocol.md reports, it was
+still a blend of calls with four slices inserted in each gap.
 
 The fit `none` has no model: straight lines join the mids of each kept expiry
 (rules.Lines), and only `rays` and `strike` are scored, at the quotes that
@@ -47,7 +49,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from smileforge import fit_cvi, fit_lscw
+from smileforge import coverage_grid, fit_cvi, fit_lscw
 
 from . import black
 from .models import _train
@@ -63,9 +65,22 @@ from .rules import (
 )
 from .splits import between
 
+# The scales of LSCW's prior on the log of the level and on the shape. The
+# protocol fixed the fit before the new data was requested, with the library's
+# defaults of that time. The library's default on the shape is 30 now.
+PRIOR_SD = 0.15, 3.0
+
+
+def lscw(quotes):
+  """fit_lscw as in the protocol: every use of it here is this one."""
+  level, shape = PRIOR_SD
+  grid = coverage_grid(quotes)
+  return fit_lscw(quotes, grid, prior_sd=[level] + [shape] * (len(grid) - 1))
+
+
 INDEXES = ("SPX", "NDX", "RUT")
 FITS = {
-  "lscw": (fit_lscw, ["mid_iv", "err"]),
+  "lscw": (lscw, ["mid_iv", "err"]),
   "cvi": (fit_cvi, ["mid_iv", "iv_bid", "iv_ask"]),
   "none": (None, []),
 }
@@ -127,9 +142,10 @@ def score_expiry(prep, e, lo, hi, times, tau, surface):
     try:
       if rule != "library":
         return RULES[rule](lo, hi, u, level, k)
-      # The published surface at the time where its variance is that level.
-      s = weight(w0, w1, level, u)
-      return surface.otm((1 - s) * times[0] + s * times[1], k)
+      # Its variance at the money is a power of time between the expiries.
+      s = weight(*np.log([w0, w1, level]), u)
+      t = times[0] * (times[1] / times[0]) ** s
+      return surface.otm(min(t, times[1]), k)
     except ArithmeticError:  # it does not converge
       return np.full(k.shape, np.nan)
 
@@ -189,8 +205,9 @@ def smiles_of(fit, q, times):
   scale = np.sqrt(q["T"].to_numpy() / times)[:, None]
   r = solve(np.c_[times, q.k, q[cols].to_numpy() * scale])
   ends = q.groupby("e").k.agg(["min", "max"]).to_numpy()
-  fitted = zip(r.fitted.parameters, ends)
-  return [Smile(r.fitted.family, *x) for x in fitted], r.surface, r.repairs
+  s = r.surface
+  smiles = [Smile(s.family, *x) for x in zip(s.parameters, ends)]
+  return smiles, s, r.repairs
 
 
 def reason(error):

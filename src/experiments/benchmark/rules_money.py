@@ -29,13 +29,13 @@ import pandas as pd
 from scipy.linalg import solve_banded
 from scipy.special import ndtr, ndtri
 
-from smileforge import Rejected, fit_lscw
+from smileforge import Rejected
 
 from . import black
 from .models import _train
 from .prep import premium, prepare
 from .rules import RULES, Smile
-from .rules_run import MIN_QUOTES, clocks, level_between
+from .rules_run import MIN_QUOTES, clocks, level_between, lscw
 from .splits import between
 
 RULES_MONEY = (
@@ -241,11 +241,11 @@ def fitted(market, key, designs):
     times = pd.Series(tau, e).loc[q.e].to_numpy()
     scale = np.sqrt(q["T"].to_numpy() / times)[:, None]
     try:
-      r = fit_lscw(np.c_[times, q.k, q[["mid_iv", "err"]].to_numpy() * scale])
+      r = lscw(np.c_[times, q.k, q[["mid_iv", "err"]].to_numpy() * scale])
     except Rejected as error:
       print(f"{key} {design}: {error}", flush=True)
       continue
-    smiles = [Smile(r.fitted.family, p) for p in r.fitted.parameters]
+    smiles = [Smile(r.surface.family, p) for p in r.surface.parameters]
     fits[design] = kept, held, smiles
   return prep, e, tau, fits
 
@@ -351,6 +351,7 @@ def run(load, keys, out, workers=6, make=money):
   the new file `out`."""
   if out.exists():
     raise FileExistsError(out)
+  out.parent.mkdir(parents=True, exist_ok=True)
   tables = []
   with ProcessPoolExecutor(workers) as pool:
     jobs = pool.map(_worker, [(make, load, key) for key in keys])

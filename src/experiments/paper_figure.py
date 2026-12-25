@@ -23,15 +23,13 @@ import matplotlib
 import numpy as np
 import pandas as pd
 
-from smileforge import fit_lscw
-
 from . import DATA, REPO
 from .benchmark import black
 from .benchmark.models import _train
 from .benchmark.prep import build_market, prepare, trading_time
 from .benchmark.rules import Smile, average, strike
 from .benchmark.rules_report import BASE, RULE, chords
-from .benchmark.rules_run import MIN_QUOTES, level_between
+from .benchmark.rules_run import MIN_QUOTES, level_between, lscw
 from .benchmark.splits import between
 from .note_figure import FIT, QUOTE, TEXT, TRUTH, style
 
@@ -60,7 +58,7 @@ def fit(t, e, times):
   q = t[t.e.isin(e)]
   at = pd.Series(times, e).loc[q.e].to_numpy()
   scale = np.sqrt(q["T"].to_numpy() / at)[:, None]
-  s = fit_lscw(np.c_[at, q.k, q[["mid_iv", "err"]] * scale]).fitted
+  s = lscw(np.c_[at, q.k, q[["mid_iv", "err"]] * scale]).surface
   return [Smile(s.family, p) for p in s.parameters]
 
 

@@ -17,6 +17,6 @@ def gaps():
 
   mk = build_market(market("skew", "outliers", seed=0)[0])
   t = prepare(mk, np.ones(len(mk.groups), bool)).t.dropna()
-  s = fit_lscw(np.c_[t["T"], t.k, t.mid_iv, t.err], slices=0).surface
+  s = fit_lscw(np.c_[t["T"], t.k, t.mid_iv, t.err]).surface
   q = [Smile(s.family, row) for row in s.parameters]
   return s, list(pairwise(q))

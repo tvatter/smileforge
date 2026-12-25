@@ -995,7 +995,7 @@ def test_products_leave_out_what_the_evaluation_does(monkeypatch):
     x = pd.DataFrame(money.money(market, key))
     assert (x.value.isna() == (x["product"] == "forward")).all()
   with monkeypatch.context() as m:
-    m.setattr(money, "fit_lscw", fails(Rejected("refused")))
+    m.setattr(money, "lscw", fails(Rejected("refused")))
     assert money.money(market, key) == money.local(market, key) == []
   time = next(iter(money.clocks(market).values())).copy()
   time[1] = time[0]

@@ -15,7 +15,7 @@ pytest.importorskip("clarabel", reason="benchmark group not installed")
 from experiments.benchmark import black, splits  # noqa: E402
 from experiments.benchmark.prep import build_market, prepare  # noqa: E402
 from experiments.benchmark.synthetic import market  # noqa: E402
-from smileforge import Rejected, fit_lscw  # noqa: E402
+from smileforge import Rejected  # noqa: E402
 
 
 def close_market(day, expiries):
@@ -120,6 +120,7 @@ def one_level():
 
 def test_rules_at_the_money_and_at_the_expiries(gaps):
   from experiments.benchmark.rules import RULES
+  from experiments.benchmark.rules_run import level_between
 
   s, pairs = gaps
   lo, hi = pairs[2]
@@ -133,10 +134,16 @@ def test_rules_at_the_money_and_at_the_expiries(gaps):
       if u in (0, 1):
         end = black.otm(k, (hi if u else lo)(k)[0] ** 2)
         np.testing.assert_allclose(o, end, rtol=1e-9, err_msg=name)
-  # The library's own interpolation, without inserted slices, is the blend.
-  t0, t1 = s.times[2:4]
-  o = RULES["blend"](lo, hi, 0.3, 0.7 * lo.atm**2 + 0.3 * hi.atm**2, k)
-  np.testing.assert_allclose(o, s.otm(0.7 * t0 + 0.3 * t1, k), rtol=1e-11)
+  # The library's own interpolation is the rule `rays`, and its variance at
+  # the money is a power of time.
+  for i, (lo, hi) in enumerate(pairs):
+    k = np.r_[0.0, np.linspace(-3, 2, 11) * hi.atm]
+    times = np.array(s.times[i : i + 2])
+    for u in (0.02, 0.3, 0.9):
+      t = (1 - u) * times[0] + u * times[1]
+      level = level_between(lo.atm**2, hi.atm**2, times, t)[1]
+      o = RULES["rays"](lo, hi, u, level, k)
+      np.testing.assert_allclose(o, s.otm(t, k), rtol=1e-10)
 
 
 def test_flat_smiles_stay_flat_under_the_volatility_rules():
@@ -525,6 +532,32 @@ def test_the_bound_holds_until_both_smiles_are_straight():
         assert ok == (al + be * k / 2 < BOUND)
 
 
+@pytest.mark.parametrize(
+  ("lo", "hi", "ok"),
+  [
+    # Up to 21.0.
+    ((1.8, 0.04, 0.26, 0.09, 0.52), (4.57, -0.01, 0.03, 0.1, 0.3), True),
+    # 23.7 between the end knots and 24.6 beyond them, then 24.1 inside.
+    ((2.19, 0.05, 0.03, 0.14, 0.23), (4.87, -0.01, 0.08, 0.28, 0.16), False),
+    ((2.01, -0.07, 0.15, 0.22, 0.33), (4.91, 0.01, 0.06, 0.13, 0.27), False),
+  ],
+)
+def test_the_certificate_asks_for_the_same_condition(lo, hi, ok):
+  from experiments.benchmark.rules import conditions
+  from smileforge import Natural, Surface
+
+  assert conditions(*natural(lo, hi))["ok"] == ok
+  family = Natural((-2.0, -1.0, 0.0, 1.0, 2.0))
+  for row in (lo, hi):
+    Surface([1.0], [row], family)
+  if ok:
+    Surface([1.0, 2.0], [lo, hi], family)
+    return
+  with pytest.raises(Rejected) as error:
+    Surface([1.0, 2.0], [lo, hi], family)
+  assert error.value.check == "interpolation"
+
+
 def test_averages_of_two_smiles_with_one_level():
   from experiments.benchmark.rules import RULES
 
@@ -683,7 +716,7 @@ def test_rules_are_scored_on_both_clocks_for_spx(monkeypatch):
   q = prep.t[prep.t.e.isin(kept)]
   for clock, time in (("trading", trading_time(mk)), ("calendar", prep.T)):
     r = np.sqrt(q["T"] / time[q.e])
-    s = fit_lscw(np.c_[time[q.e], q.k, q.mid_iv * r, q.err * r]).fitted
+    s = rules_run.lscw(np.c_[time[q.e], q.k, q.mid_iv * r, q.err * r]).surface
     atm = [s.atm(i) for i in range(len(s.times))]
     x = e[(e.clock == clock) & (e.design == "one-out") & (e.fit == "lscw")]
     level = x.groupby("e")[["level", "power_level"]].first()
@@ -692,6 +725,30 @@ def test_rules_are_scored_on_both_clocks_for_spx(monkeypatch):
     np.testing.assert_allclose(level["level"], want, rtol=1e-12)
     want = np.interp(np.log(time[held]), np.log(s.times), np.log(atm))
     np.testing.assert_allclose(np.log(level.power_level), want, atol=1e-12)
+  # The library's surface is `rays` at all three levels.
+  sums = [p + x for p in ("", "vol_", "in_") for x in rules_run.LEVELS]
+  at = ["clock", "design", "e", "region"]
+  x = e[e.fit == "lscw"].set_index(["rule", *at])[sums]
+  assert x.loc["rays"].index.equals(x.loc["library"].index)
+  np.testing.assert_allclose(x.loc["library"], x.loc["rays"], atol=1e-6)
+
+
+def test_the_fit_is_the_one_that_the_protocol_fixed():
+  from experiments.benchmark.models import _train
+  from experiments.benchmark.rules_run import lscw
+
+  mk = build_market(market("skew", "sparse", n=3, seed=0)[0])
+  t = _train(prepare(mk, np.ones(len(mk.groups), bool)))
+  s = lscw(np.c_[t["T"], t.k, t.mid_iv, t.err]).surface
+  # Level, skew and curvature from the library that made the published numbers
+  # (tag paper-evidence-2026-12-25-final), with its defaults.
+  want = [
+    [0.03095706, -0.73686532, 0.28973474],
+    [0.09452561, -0.73531649, 0.29384702],
+    [0.30024936, -0.70392475, 0.23310406],
+  ]
+  got = np.array(s.parameters)[:, :3]
+  np.testing.assert_allclose(got, want, rtol=0, atol=1e-8)
 
 
 def test_the_longest_increasing_part_of_a_sequence():
