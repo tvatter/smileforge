@@ -898,7 +898,7 @@ Deviation 5 announces it. It ran on 25 December 2026, from 14:08 to 15:20, for a
 
 ## The final run
 
-On 26 December 2026 everything ran once more, with the forwards corrected: all data sets of rounds one to four, `spx-test`, the single stocks, and the prices in money. **These are the numbers of the paper.** The runs are those of commit 0da45ee. The smiles of points 13 to 15 below were fitted again at 4665802, and the tables were made at 22b9159. The tag `paper-evidence-2026-12-26` has the three commits. The two later commits add reports and do not change how anything is scored. The result files were written between 02:22 and 04:17, local time.
+On 26 December 2026 everything ran once more, with the forwards corrected: all data sets of rounds one to four, `spx-test`, the single stocks, and the prices in money. **These are the numbers of the paper.** The runs are those of commit 0da45ee. The smiles of points 13 to 15 below were fitted again at 4665802, and the tables were made at 22b9159. The tag `paper-evidence-2026-12-26` has the three commits. The two later commits add reports and do not change how anything is scored. The result files were written between 02:22 and 04:17, local time. Point 16 came after that: the smiles of the indexes and coins were fitted once more at 2a4a597, between 05:09 and 05:32. This gave every number of points 13 to 15 again without a change. The paper now takes its tables from c75dc31, and nothing in them changed but the new table of point 16. The tag `paper-evidence-2026-12-26-falls` has both commits.
 
 **What stays as it was.** The old results of the rounds, of the money part and of the run at one commit stay in the text above. They record what was known at the time. The claims, the predictions, the points below and the deviations are not changed either, and nothing in this section carries a claim.
 
@@ -1450,6 +1450,38 @@ With `all` nothing is hidden, so it has shares but no errors. A night is a step 
 - **The quotes do not force them.** Of the 204 index pairs of the table that fail between quoted strikes, 170 allow the question, and the quotes force a fall on none of them. So the failures come from the rule together with our fitted smiles, and other smiles inside the spreads may not have them. The one forced fall in the table is on a pair of RUT whose smiles fail only beyond the quotes. It comes from a single quote: on 4 November 2024 the call of 15 November at 2500 has a higher bid, 1.75, than the one at 2450, 1.70.
 - **How to read the share of the days.** On the full chains the total variance falls between quoted strikes on 16.1% of the days of `spx-2026`, 8.5% of `spx-dev`, 7.9% of `spx-test`, 7.1% of `spx-2023-24`, 3.4% of `ndx` and 2.5% of `rut`. These shares say how often a surface of this rule has an arbitrage, not that somebody could trade on it. With the failures of the density they are 18.6%, 9.4%, 7.9% and 7.6% on the four samples of SPX, and there the least g is −5·10⁻⁵.
 - **On the single stocks the falls are larger.** Between quoted strikes the median is 0.077 points and the largest 9.7. Only 124 of the 304 pairs have a bid and an ask there. For these the median is 0.049, the largest fall 2.2, and the largest share of the half-spread 72%. The largest falls of all are at calls deep in the money whose bid has no implied volatility.
+
+**What point 16 shows.** The same table with the smiles of CVI. The single stocks are not in it, because the program measures them with the first fit only.
+
+| Data | Chain | pairs | fail | median | largest | fail | median | largest | half the spread | falls above it | asked | forced by the quotes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `spx-dev` | `all` | 6,248 | 1,534 | 0.001 | 0.417 | 138 | 0.000 | 0.130 | 1.217 | 0.0% | 1,411 | 0 |
+| `spx-dev` | `cycle` | 1,053 | 18 | 0.040 | 0.128 | 0 | – | – | – | – | 18 | 0 |
+| `spx-dev` | `thin-0.4` | 708 | 52 | 0.079 | 0.630 | 8 | 0.015 | 0.116 | 1.337 | 0.0% | 52 | 0 |
+| `spx-test` | `all` | 6,826 | 1,481 | 0.000 | 0.154 | 81 | 0.000 | 0.033 | 1.020 | 0.0% | 1,360 | 0 |
+| `spx-test` | `cycle` | 1,134 | 35 | 0.029 | 0.160 | 4 | 0.028 | 0.051 | 0.986 | 0.0% | 35 | 0 |
+| `spx-test` | `thin-0.4` | 767 | 45 | 0.049 | 0.702 | 6 | 0.014 | 0.035 | 0.910 | 0.0% | 45 | 0 |
+| `spx-2026` | `all` | 13,103 | 3,182 | 0.001 | 0.157 | 352 | 0.001 | 0.041 | 1.085 | 0.0% | 2,950 | 0 |
+| `spx-2026` | `cycle` | 2,178 | 52 | 0.046 | 0.195 | 5 | 0.099 | 0.127 | 0.927 | 0.0% | 52 | 0 |
+| `spx-2026` | `thin-0.4` | 1,487 | 127 | 0.081 | 0.480 | 17 | 0.021 | 0.167 | 1.149 | 0.0% | 127 | 0 |
+| `spx-2023-24` | `all` | 20,841 | 3,911 | 0.001 | 0.178 | 428 | 0.000 | 0.031 | 1.051 | 0.0% | 3,579 | 0 |
+| `spx-2023-24` | `cycle` | 3,528 | 23 | 0.014 | 0.082 | 2 | 0.008 | 0.013 | 2.102 | 0.0% | 23 | 0 |
+| `spx-2023-24` | `thin-0.4` | 2,351 | 127 | 0.080 | 0.548 | 5 | 0.011 | 0.350 | 1.092 | 0.0% | 127 | 0 |
+| `ndx` | `all` | 38,214 | 17,208 | 0.001 | 0.433 | 417 | 0.001 | 0.336 | 3.351 | 0.0% | 14,635 | 0 |
+| `ndx` | `cycle` | 7,845 | 722 | 0.103 | 1.317 | 13 | 0.027 | 0.231 | 4.515 | 0.0% | 722 | 0 |
+| `ndx` | `thin-0.4` | 5,242 | 1,212 | 0.178 | 1.466 | 35 | 0.030 | 0.420 | 3.643 | 0.0% | 1,212 | 0 |
+| `rut` | `all` | 25,199 | 4,305 | 0.005 | 0.377 | 216 | 0.001 | 0.062 | 1.783 | 0.0% | 4,079 | 3 |
+| `rut` | `cycle` | 2,616 | 40 | 0.056 | 0.190 | 2 | 0.066 | 0.122 | 4.815 | 0.0% | 40 | 0 |
+| `rut` | `thin-0.4` | 5,089 | 192 | 0.127 | 0.729 | 3 | 0.024 | 0.044 | 1.873 | 0.0% | 192 | 0 |
+| `btc-2022-24` | `all` | 8,369 | 522 | 0.094 | 1.937 | 10 | 0.021 | 0.089 | 3.876 | 0.0% | 516 | 0 |
+| `btc-2022-24` | `thin-0.4` | 3,922 | 39 | 0.552 | 1.539 | 0 | – | – | – | – | 39 | 0 |
+| `eth-2022-24` | `all` | 8,165 | 520 | 0.102 | 1.625 | 19 | 0.034 | 0.252 | 4.122 | 0.0% | 514 | 0 |
+| `eth-2022-24` | `thin-0.4` | 3,811 | 69 | 0.474 | 2.120 | 0 | – | – | – | – | 69 | 0 |
+
+- **Many more pairs fail, and the falls are as small.** Between quoted strikes 1,632 pairs of the full chains of the indexes fail, against 173 with LSCW. Their median fall is at most 0.001 points in every sample, 152 of the falls are above 0.01, and the largest is 0.34, 12% of its half-spread at most. On the chains `cycle` and `thin-0.4` 100 pairs fail there, by up to 0.42 points and 17% of the half-spread. No fall is above its half-spread.
+- **At any strike, thus also beyond the quotes,** the medians of the indexes on `cycle` and `thin-0.4` are 0.01 to 0.18 points, and the largest falls 1.3 and 1.5.
+- **What was known before.** The reader named in point 16 had measured 36 surfaces, and another one 56. Both had found 0.34 points on the full chains and 0.42 on `thin-0.4`. The run has no larger ones.
+- **The quotes force a fall on three pairs, all of RUT, and all three come from a gap or an error in the quotes.** One is the pair of 4 November 2024 of point 15, with its single quote out of line. The two others are of 24 March 2026, between the expiries of 7, 8 and 10 April. That of 7 April has no quote with −0.17 < k < 0.07 and that of 10 April none with −0.21 < k < 0.08. So the straight line between their quotes, which stands for the smile in this test, runs across the money, far above the fitted smile.
 
 ## Deviations
 
