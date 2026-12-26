@@ -1247,7 +1247,8 @@ of $S_0$ and $\E Z=1$. Then $V\ge s$, and at every strike
 The factor $Z$ can contain any number of events, of any size, and it is zero after a default. The
 smile satisfies
 \eqref{eq:near} wherever $V\le(24\,s)^{1/3}$. The right side is $0.62$ for $s=1\%$, $0.78$ for $2\%$
-and $0.99$ for $4\%$. The reason is a bound on the probability of exercise. For $k\ge0$ it is at most $V/s$
+and $0.99$ for $4\%$. If a default is possible, $V\to\infty$ as $k\to-\infty$, so this holds only down to some
+strike. The reason is a bound on the probability of exercise. For $k\ge0$ it is at most $V/s$
 times $N(d_2)$, and \eqref{eq:digitals} turns this into a bound on the slope.
 
 \begin{proof}[Proof of \cref{lem:events}]
