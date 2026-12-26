@@ -306,8 +306,7 @@ in $v$ and $v'$. This is what makes averages along rays work.
 \subsection{The main theorem}\label{sec:black}
 
 Let $V_0$ and $V_1$ be the smiles of two neighboring expiries. Our rule averages the
-total volatilities at which they meet each ray. A smile has \emph{straight wings} where its total
-variance is linear in $|k|$.
+total volatilities at which they meet each ray.
 
 \begin{theorem}[total volatility]\label{thm:black}
 Let $V_0$ and $V_1$ be two smiles without butterfly arbitrage. Suppose that on almost
@@ -315,15 +314,24 @@ every ray, at the points where they meet it, the two smiles both satisfy
 \begin{equation}
   V^2-k\,V\,V'\le24 ,\tag{\ref{eq:condition}}\label{eq:near}
 \end{equation}
-or both lie on straight wings, that is, $V^2=\alpha+\beta|k|$ near the point, with
-$\beta\ge0$ and numbers $\alpha$ and $\beta$ of their own. For $0\le u\le1$ let
-$v_u=(1-u)v_0+u\,v_1$ on every ray. Then $v_u$ is a smile $V_u$ without butterfly
-arbitrage. If $V_0\le V_1$, then $V_u(k)$ is nondecreasing in $u$ at every $k$.
+or both satisfy
+\begin{equation}\label{eq:wing}
+  k\,(V^2)'\ge0\qquad\text{and}\qquad 2g\ge(V^2)''\ge0 .
+\end{equation}
+For $0\le u\le1$ let $v_u=(1-u)v_0+u\,v_1$ on every ray. Then $v_u$ is a smile $V_u$
+without butterfly arbitrage. If $V_0\le V_1$, then $V_u(k)$ is nondecreasing in $u$ at
+every $k$.
 \end{theorem}
 
-The inequality concerns each smile by itself and does not contain the weight. Only the ray up to
-which it is needed depends on the other smile. So two ordered smiles that pass can be joined with
-any increasing weight.
+Condition \eqref{eq:wing} is for the wings. It holds on a \emph{straight wing}, where
+$V^2=\alpha+\beta|k|$ with $\beta\ge0$, because there $(V^2)''=0$, and $g\ge0$ without butterfly
+arbitrage. It also holds beyond some strike on each side for a raw SVI smile
+\citep{gatheral2014arbitrage} whose wings have slopes strictly between $0$ and $2$
+(\cref{app:averages}).
+
+Both conditions concern each smile by itself and do not contain the weight. The other smile matters
+only for the ray from which \eqref{eq:wing} can take over. So two ordered smiles that pass can be
+joined with any increasing weight.
 
 \begin{proof}[Proof on the rays with \eqref{eq:near}]
 \emph{The average is a smile.} On the ray $y$ the log-moneyness is proportional to the
@@ -346,7 +354,7 @@ $v>0$, and by \eqref{eq:squares} $\Phi$ is concave on this set. So the value of 
 for the average, whose $v$, $v'$ and $v''$ are the averages of those of the two smiles,
 is at least the average of its two values. These are nonnegative by \cref{lem:density}.
 
-\Cref{app:averages} treats the rest: straight wings, kinks, large strikes and the order.
+\Cref{app:averages} treats the rest: the rays with \eqref{eq:wing}, kinks, large strikes and the order.
 \end{proof}
 
 The proof shows what the rays contribute. Where two smiles have the same value and different
@@ -370,9 +378,9 @@ $1{,}700\%$.
 
 Far from the money the total variance is often continued by straight lines, which is the
 fastest growth that a smile allows \citep{lee2004moment}. There the left side of
-\eqref{eq:near} is $\alpha+\beta|k|/2$, which grows beyond every bound if $\beta>0$. But such wings
-need no check, whatever their slopes. So \eqref{eq:near} has to hold only from the money out to the
-ray beyond which both smiles are straight. If
+\eqref{eq:near} is $\alpha+\beta|k|/2$, which grows beyond every bound if $\beta>0$. But there
+\eqref{eq:wing} holds, whatever the slope. So \eqref{eq:near} has to hold only from the money out to
+the ray beyond which both smiles are straight. If
 the total variance of a listed smile is a cubic spline in $k$ with straight wings, the
 condition is a cubic inequality between any two knots. It can then be decided in rational
 arithmetic (Section~\ref{S-sec:spline} of the supplement).
@@ -381,18 +389,21 @@ Market smiles are far from the bound. We computed the left side up to this ray f
 neighboring smiles in our data, with the two ways of fitting them of \cref{sec:design}. On the
 indexes and the cryptocurrencies it is at most $\nReachFirst$ with one and $\nReachSecond$ with the
 other. On single stocks it is at most $2.5$ with the first, but with the second it exceeds $24$ in
-\nStockOver{} of \nStockPairs{} pairs, far beyond the quotes. For these pairs the theorem says
-nothing, and their averages have to be tested. None of them has a negative density.
+\nStockOver{} of \nStockPairs{} pairs, far beyond the quotes. These pairs fail the check, and their
+averages have to be tested themselves. None of them has a negative density.
 
 Models with events satisfy the condition too. Let a price be lognormal with the total volatility $s$
 up to the expiry but for some events, such as reports or rulings, which are independent of the rest.
-There can be any number of them, of any size. By \cref{lem:events} in the appendix, the smile $V$ of
+There can be any number of them, of any size, and one can be a default, after which the price is
+zero. By \cref{lem:events} in the appendix, the smile $V$ of
 this price satisfies \eqref{eq:near} wherever $V^3\le24\,s$. For an expiry in two weeks and a
 volatility of $20\%$ without the events, this allows an implied volatility of about $500\%$.
 
-Two variants ask for less (\cref{app:other}). Averages of $V^2$ along rays need a weaker condition,
-which holds for every smile that rises on both sides of the money. Averages of normal volatility along
-rays need none. We average $V$ because both variants are less accurate between distant expiries.
+One can also average other quantities along rays (\cref{app:other}). For $V^2$ a weaker condition is
+enough, which holds for every smile that rises on both sides of the money, and normal volatility needs
+none. For $\log V$ the condition is stronger, with $4$ in place of $24$ at the money. We average $V$
+because the first two are less accurate between distant expiries, and the third can fail where
+\eqref{eq:near} holds.
 
 \subsection{All dates}\label{sec:surface}
 
@@ -403,7 +414,7 @@ ray. Neither of the two needs a condition.
 
 \begin{corollary}[the surface]\label{cor:surface}
 Let $V_1\le\dots\le V_n$ be smiles without butterfly arbitrage, $V_i$ the one at the
-expiry $T_i$, and for each $i<n$ let $V_i$ and $V_{i+1}$ satisfy the condition of
+expiry $T_i$, and for each $i<n$ let $V_i$ and $V_{i+1}$ satisfy the conditions of
 \cref{thm:black}. Let $u_i$ be a nondecreasing function on $[T_i,T_{i+1}]$ with
 $u_i(T_i)=0$ and $u_i(T_{i+1})=1$. Let $\lambda>0$ on $(0,T_1]$ and $\delta$ on
 $[T_n,\infty)$ be nondecreasing with $\lambda(T_1)=1$ and $\delta(T_n)=0$. On every ray
@@ -469,7 +480,7 @@ jumps, as it does at equal strike.
 \section{Why rays}\label{sec:sharp}
 
 Neither the bound nor the rays are due to our proof. This section shows what goes wrong above 24, at
-equal strike or delta, and for any other rule at equal strike. The proofs are in \cref{app:sharp}.
+equal strike, delta or $k/\sqrt T$, and for any other rule at equal strike. The proofs are in \cref{app:sharp}.
 
 \subsection{The constant}\label{sec:constant}
 
@@ -555,6 +566,27 @@ one standard deviation on, $|k|/V>(1+V^2/4)^{1/2}$. Along rays a slope costs den
 gains some. At equal delta this effect appears only far from the money, but there a small difference in
 value together with a much smaller one in slope is enough for a failure at any strike.
 
+\paragraph{Equal $k/\sqrt T$.} If there are only two expiries, White's rule
+\citep[Section~3.1]{white2012local} averages $\log V$ at equal $x=k/\sqrt T$. Let $\sigma_i(x)=V_i(x\sqrt{T_i})/\sqrt{T_i}$ be the implied volatilities of two
+smiles at the expiries $T_0<T_1$. The average is
+\begin{equation}\label{eq:white}
+  V(x\sqrt T)=\sqrt T\;\sigma_0(x)^{1-s}\,\sigma_1(x)^s,\qquad
+  T=T_0^{1-s}\,T_1^s,\qquad 0\le s\le1 .
+\end{equation}
+
+\begin{proposition}[equal $k/\sqrt T$]\label{prop:white}
+Let $0<T_0<T_1$, $c>0$, $x_0\in\R$ and $\varepsilon>0$. There are smiles $V_0\le V_1$ without
+butterfly arbitrage, with $|\sigma_i-c|\le\varepsilon$ and $|\sigma_i'|\le\varepsilon$, and with constant
+$\sigma_i$ outside an interval of length $\varepsilon$, such that for every $0<s<1$ the smile
+\eqref{eq:white} has $g<0$ at $x_0$.
+\end{proposition}
+
+So this rule can fail next to flat smiles at every strike, also at the money. Where $\sigma'=0$, the
+condition $g\ge0$ says that $(\log\sigma)''\ge-1/\sigma^2$. This bound is strictly concave in
+$\log\sigma$. So the average of two smiles that attain it with different volatilities violates it. Along
+rays the bound is $v''\ge-v$, and averages of $V$ keep it. White notes that the order in time can fail
+too. On the market this is more common (\cref{sec:guarantee}).
+
 \subsection{Any rule at equal strike}\label{sec:strike}
 
 \Cref{thm:deltas} is about averages, and it holds for every weight, also for one that depends on the
@@ -593,11 +625,7 @@ derivative where $V_0=\lambda V_1$, the smile has a kink there, and where $V_1$ 
 $V_0$ the rule returns $V_0$.
 
 Averages of $V$ along rays are smooth, keep flat smiles flat, and need only the bound
-\eqref{eq:condition}. What is averaged along rays still matters. Averages of $\log V$ along rays keep
-flat smiles flat too, but they can fail on straight wings, where \cref{thm:black} needs no bound: two
-ordered smiles without butterfly arbitrage can have $V_0^2=0.9\,k-1.4$ and $V_1^2=1.9\,k+1.8$ for
-$k\ge5.9$, and then their average with equal weights has a negative density on the ray $k/V=3$. The
-total volatilities there are large, $2$ and $6$.
+\eqref{eq:condition}.
 
 \section{The skew between two expiries}\label{sec:skew}
 
@@ -611,11 +639,15 @@ neighboring expiries $T_0<T_1$. At a time $t$ in between we set
   s=\frac{\log(t/T_0)}{\log(T_1/T_0)} .
 \end{equation}
 So the total variance at the money is a power of time between the two expiries. This
-choice has no parameter, increases with time, and is exact if the implied volatility at
-the money is constant between the two expiries. The spline of \citet[Section~3.1]{white2012local} gives it at
-the money if there are only two expiries. \citet[footnote~4]{ulrich2020option} suggest a volatility that is
+choice increases with time and is exact if the implied volatility at
+the money is constant between the two expiries. It depends on when the clock starts, here at the date of
+the quotes, but has no other parameter. With this level, averages of $\log V$ along
+rays are a power of time on every ray, $v_t(y)=v_0(y)^{1-s}\,v_1(y)^s$, and White's rule
+\eqref{eq:white} is the same power of time at equal $k/\sqrt T$.
+\citet[footnote~4]{ulrich2020option} suggest a volatility that is
 linear in $\log t$, which is close to it. The usual rule takes a total
-variance at the money that is linear in time. The two choices differ where the
+variance at the money that is linear in time, which does not change if the clock is shifted. The two
+choices differ where the
 listed expiries are far apart. For the S\&P~500 in 2026, between expiries that are spaced by a
 factor of at least five, the linear variance misses the volatility at the money by
 \nLevelLinearFive\% of its value on average, and the power of time by \nLevelPowerFive\%
@@ -665,15 +697,8 @@ $a=a_0^{1-\mu}a_1^\mu$ in between, the relative errors of $b$, and thus of the s
   \frac{\mu(1-\mu)}2\,x^2\,
   \bigl(\gamma(\gamma-2)+a\gamma'\bigr)
 \end{equation}
-up to terms of order $x^3$, for averages of $V$ along rays and of $V^2$ at equal strike.
-Indeed, let a rule put the points $(a^q,z)$ with $z=a^pb$ on a chord. With derivatives in
-$\log a$, the chord exceeds the curve by $\frac12\mu(1-\mu)x^2(z''-qz')$ to this order. As
-$z'=(\gamma+p)z$ and $z''=((\gamma+p)^2+a\gamma')z$, the factor after $x^2$ is
-\begin{equation}\label{eq:factor}
-  (\gamma+p)(\gamma+p-q)+a\gamma' .
-\end{equation}
-
-Let $b$ be a power of $a$, so that $\gamma$ is constant. Unless $\gamma=0$, the error along
+up to terms of order $x^3$, for averages of $V$ along rays and of $V^2$ at equal strike
+(\cref{app:skews}). Let $b$ be a power of $a$, so that $\gamma$ is constant. Unless $\gamma=0$, the error along
 rays is smaller than at equal strike if and only if $\gamma<3/2$. In terms of
 maturity, when the volatility at the money is about constant, the slope
 $\partial_k\sigma(0,T)$ decays like $T^{\gamma/2-1}$. So averages along rays are better
@@ -1131,13 +1156,7 @@ The slope is nondecreasing if and only if all three parts are nonnegative.
 \end{proof}
 
 \begin{proof}[Rest of the proof of \cref{thm:black}]
-\emph{Straight wings.} Where $V^2$ is linear in $|k|$ with a slope $\beta\ge0$, we have
-$(V^2)''=0$, and $g\ge0$ by \eqref{eq:durrleman}. Only the following part of this is
-used:
-\begin{equation}\label{eq:wing}
-  k\,(V^2)'\ge0\qquad\text{and}\qquad 2g\ge(V^2)''\ge0 .
-\end{equation}
-Let both smiles satisfy \eqref{eq:wing} on a ray. By symmetry let $y>0$. Write
+\emph{The rays with \eqref{eq:wing}.} By symmetry let $y>0$. Write
 $p_i=v_i'$ and $q_i=v_i''$, let $u_0=1-u$ and $u_1=u$, and let $v$, $p$ and $q$ belong to
 the average. In these terms \eqref{eq:wing} says that
 \begin{equation}\label{eq:far}
@@ -1172,11 +1191,12 @@ $V_u$ is free of butterfly arbitrage.
 nondecreasing in $u$ on every ray, and by the same lemma so is $V_u(k)$ at every $k$.
 \end{proof}
 
-So the wings need not be straight. In the raw SVI formula \citep{gatheral2014arbitrage}
-$V^2$ is one branch of a hyperbola, and it also satisfies \eqref{eq:wing} far enough from
-the money, if it rises on both sides with slopes less than $2$. There $V^2$ is convex, and
-$g-\frac12(V^2)''$ tends to $\frac14-\frac1{16}\beta^2>0$ on a wing with the slope
-$\beta$.
+\paragraph{Raw SVI wings.} In the raw SVI formula \citep{gatheral2014arbitrage} $V^2$ is one branch of
+a hyperbola, a strictly convex function of $k$ with two straight asymptotes. Let their slopes in $|k|$
+lie strictly between $0$ and $2$. Then $k(V^2)'>0$ beyond the lowest point on one side and beyond the
+money on the other. On a wing with the slope $\beta$ we have $kV'/V\to\frac12$ and $(V^2)'^2\to\beta^2$, so
+$g-\frac12(V^2)''$ tends to $\frac14-\frac1{16}\beta^2>0$. So \eqref{eq:wing} holds beyond some strike
+on each side. If only one slope is $0$, that wing falls to a constant, and \eqref{eq:wing} fails there.
 
 \begin{proposition}[before the first and after the last expiry]\label{prop:ends}
 Let $V$ be a smile without butterfly arbitrage, and let $0<\lambda\le1$ and
@@ -1214,26 +1234,24 @@ $\lambda$ unless the smile is flat. The proposition also shows that a flat smile
 averaged with every smile $V_1$ without butterfly arbitrage, at any volatility. If $v_0$ is
 constant, then $(1-u)v_0+u\,v_1$ is $u\,v_1$ plus a constant.
 
-\paragraph{Independent events.} The next lemma bounds the left side of \eqref{eq:near} for the smile
-of a price that is lognormal but for independent events before the expiry.
-
 \begin{lemma}[events]\label{lem:events}
 Let $S_0$ be lognormal with mean one and total volatility $s$, and let $V$
-be the smile of $S_0e^\zeta$, where the random variable $\zeta$ is independent
-of $S_0$ and $\E e^\zeta=1$. Then $V\ge s$, and at every strike
+be the smile of $S_0Z$, where the random variable $Z\ge0$ is independent
+of $S_0$ and $\E Z=1$. Then $V\ge s$, and at every strike
 \begin{equation}\label{eq:events}
   1-\frac{kV'}{V}\le\frac Vs,\qquad\text{that is,}\qquad
   V^2-k\,VV'\le\frac{V^3}s .
 \end{equation}
 \end{lemma}
 
-The variable $\zeta$ can contain any number of events, of any size. The smile after them satisfies
+The factor $Z$ can contain any number of events, of any size, and it is zero after a default. The
+smile satisfies
 \eqref{eq:near} wherever $V\le(24\,s)^{1/3}$. The right side is $0.62$ for $s=1\%$, $0.78$ for $2\%$
 and $0.99$ for $4\%$. The reason is a bound on the probability of exercise. For $k\ge0$ it is at most $V/s$
 times $N(d_2)$, and \eqref{eq:digitals} turns this into a bound on the slope.
 
 \begin{proof}[Proof of \cref{lem:events}]
-Let $S_1=S_0e^\zeta$, and suppose that $\zeta$ is not constant; otherwise
+First let $Z=e^\zeta>0$. Let $S_1=S_0e^\zeta$, and suppose that $\zeta$ is not constant; otherwise
 $V=s$. As $S_0$ has a
 smooth density, so has $S_1$, and $V$ is smooth. Under the
 probability with density $S_1$, the variables $1/S_0$ and $e^{-\zeta}$ are
@@ -1273,6 +1291,12 @@ log-concave function it is log-concave, so $rP(r)$ is nondecreasing. Together wi
 \eqref{eq:digitals} and \eqref{eq:exercise} give
 $-\varphi(d_2)V'\le(V/s-1)N(d_2)$. As $-d_2>k/V>0$ and
 $N(-x)<\varphi(x)/x$ for $x>0$, this implies $-kV'/V\le V/s-1$.
+
+\emph{A default.} Now let $Z$ vanish with positive probability. The factors
+$(Z+\varepsilon)/(1+\varepsilon)$ with $\varepsilon>0$ are positive and have mean one. As
+$\varepsilon\to0$, the prices converge at every strike, and so do the smiles. The limit $C$ is
+differentiable at every $K>0$, because $S_0Z$ has no atom there. So the slopes of these convex
+functions converge to $C'(K)$, and those of the smiles to $V'$. Both statements hold in the limit.
 \end{proof}
 
 \section{Why rays: proofs}\label{app:sharp}
@@ -1455,6 +1479,26 @@ jets are the same, because $C_{\check v'}<C_{v_0}<\ell_1$ at the second strike, 
 are now $\check v$ and $\check v'$. So averages at equal strike and at equal $y_\theta$ also fail with this
 weight.
 
+\begin{proof}[Proof of \cref{prop:white}]
+Choose $\sigma_0\ne\sigma_1$ close to $c$ with $v_0<v_1$ for $v_i=\sigma_i\sqrt{T_i}$. Let $\ell_i$ be the
+tangent of $C_{v_i}$ at the log-strike $x_0\sqrt{T_i}$, and let $C_i=\max(\ell_i,C_{\check v_i})$ with
+$\check v_i<v_i$ and $\check v_1\ge v_0$. By \cref{lem:completion}(a) and \eqref{eq:tangent} these are the
+call prices of smiles $V_i$ without butterfly arbitrage. As $\ell_i\le C_{v_i}$, we have
+$\check v_i\le V_i\le v_i$, so $V_0\le V_1$. The function $C_{v_i}$ is strictly convex. So as
+$\check v_i\to v_i$, the interval where $V_i\ne\check v_i$ shrinks to $x_0\sqrt{T_i}$, and the slope
+$V_i'$, which is that of the implied volatility in $x$, tends to $0$ uniformly.
+
+In terms of $\sigma(x)=V(x\sqrt T)/\sqrt T$, \eqref{eq:durrleman} is
+$g=(1-x\sigma'/\sigma)^2-T\sigma^2\sigma'^2/4+\sigma\sigma''$. At $x_0$ both smiles follow their lines. They
+have the volatilities $\sigma_i$, the slope zero and $g=0$, that is, $(\log\sigma)''=-\sigma_i^{-2}$. So their
+average, with $\sigma=\sigma_0^{1-s}\sigma_1^s$ and slope zero, has
+\[
+  g=1+\sigma^2(\log\sigma)''
+  =1-\sigma^2\bigl((1-s)\,\sigma_0^{-2}+s\,\sigma_1^{-2}\bigr)<0
+\]
+by the inequality between the arithmetic and the geometric mean.
+\end{proof}
+
 \begin{proof}[Proof of \cref{thm:strike}]
 \emph{Flat smiles determine the rule.} At every strike $K$ the price $C_s(K)$ increases
 in $s$ from $(1-K)^+$ to $1$. So for each point $(K,c_0,c_1)$ there are unique volatilities
@@ -1537,10 +1581,11 @@ The rule $V=\max(V_0,\lambda V_1)$ with $0<\lambda<1$ satisfies (a) and (b). Ind
 where $g$ belongs to $V_1$, its kinks keep their sign, and the greater of two convex price functions is
 convex.
 
-\section{Averages of the variance and of normal volatility}\label{app:other}
+\section{Averages of other quantities}\label{app:other}
 
-This appendix averages two other quantities along rays, the total variance and the normal
-volatility. The first needs a weaker condition than \cref{thm:black}, and the second needs none. \Cref{sec:guarantee} has their errors.
+This appendix averages three other quantities along rays. The total variance needs a weaker condition
+than \cref{thm:black}, normal volatility needs none, and the logarithm of $V$ needs a stronger one.
+\Cref{sec:guarantee} has their errors.
 
 \subsection{The total variance}\label{sec:variance}
 
@@ -1562,8 +1607,8 @@ every volatility,
 \end{equation}
 Where the smile rises away from the money, $k(V^2)'\ge0$ and the condition holds, whatever
 the volatility and the slope of the wing. So a smile that rises on both sides needs no
-check at all. The condition is weaker than that of \cref{thm:black}. On straight wings it
-always holds, and elsewhere \eqref{eq:near} gives $-k(V^2)'\le48-2V^2\le A(V^2)$. The last
+check at all. The condition is weaker than those of \cref{thm:black}. Under \eqref{eq:wing} it
+always holds, and \eqref{eq:near} gives $-k(V^2)'\le48-2V^2\le A(V^2)$. The last
 step holds because $16(w^2-12w+144)-(2w)^2=12(w-8)^2+1536>0$.
 
 At the money $V_u(0)^2$ is linear in $u$. So if the weight is linear in time, this is the
@@ -1609,15 +1654,6 @@ and $k_1$, so it is an increasing bijection of $\R$. On the ray $y$ the value of
 $y-v_u/2\ge\min_i(y-v_i/2)$, which tends to infinity with $y$. The order follows from
 \cref{lem:order}.
 \end{proof}
-
-After the last expiry one can also add a constant $\delta\ge0$ to $v^2$ on every ray. This
-needs no condition either. As $w'^2/(16w)=v'^2/4<1$,
-\[
-  \frac{\partial E}{\partial w}=2\Bigl(1-\frac{w'^2}{16w}\Bigr)
-  +\frac{(2w+yw')w'^2}{16w^2}+\frac{3w'^2}{2w^2}>0 ,
-\]
-and this stays positive as $w$ increases. So $w''+E\ge0$ remains true, and the rest of the
-proof of \cref{prop:ends} applies, with $dk/dy=(vJ+\delta)/(v^2+\delta)^{1/2}>0$.
 
 \subsection{Normal volatility}\label{sec:normal}
 
@@ -1709,12 +1745,84 @@ also covers averages of $B^\rho$ along rays for every $\rho\ge-1$, for instance 
 the normal variance. If $S\ge0$ for both smiles, the underlying of the average is
 nonnegative too, because $d\,b_u(d)\ge\min_i d\,b_i(d)\ge-F$ for $d<0$.
 
-\section{The skew of three other rules}\label{app:skews}
+\subsection{The logarithm of the volatility}\label{sec:log}
 
-This appendix derives the error of the skew for three rules that exclude arbitrage without a condition
-like \eqref{eq:condition}. As in \cref{sec:skew}, let $a=V(0)$, $b=V(0)V'(0)$ and $\gamma=ab'(a)/b(a)$ along the curve
-of a market, and let the error of $b$ relative to $b$ be $\frac12\mu(1-\mu)x^2$ times a factor, up to
-terms of order $x^3$. The factors here hold to leading order for small $a$.
+\begin{proposition}[logarithm of the volatility]\label{prop:log}
+Let $V_0$ and $V_1$ be two smiles without butterfly arbitrage, and for $0\le u\le1$ let
+$v_u=v_0^{1-u}\,v_1^u$ on every ray. Let $h=1-kV'/V$ and $r=v'/v$ for each smile. Suppose that on almost
+every ray both smiles satisfy
+\begin{equation}\label{eq:log-near}
+  V^2\le\frac{8h}{h^2-2h+3}\quad\text{where }h\ge1,\qquad
+  V^2\le4\,e^{1-1/h}\quad\text{where }h<1,
+\end{equation}
+or both have $k(V^2)'\ge0$ and $(V^2)''\ge0$, and for every $u$
+\begin{equation}\label{eq:log-wing}
+  \tfrac14\,v_u^2\,r_u^2+\max(r_0^2,r_1^2)\le1,\qquad r_u=(1-u)\,r_0+u\,r_1 .
+\end{equation}
+Then every $v_u$ is a smile $V_u$ without butterfly arbitrage. If $V_0\le V_1$, then $V_u(k)$ is
+nondecreasing in $u$ at every $k$.
+\end{proposition}
+
+At the money $h=1$, and \eqref{eq:log-near} is $V^2\le4$. No greater number will do there. For every
+$\bar v>2$ there are two ordered smiles as close to $\bar v$ as we like, in value and slope, whose
+average has $g<0$ at the money for all $0<u<1$. Both conditions are stronger than those of
+\cref{thm:black}, and the second depends on the pair. Straight wings do not suffice. Two ordered smiles
+without butterfly arbitrage can have $V_0^2=0.9\,k-1.4$ and $V_1^2=1.9\,k+1.8$ for $k\ge5.9$. Their
+average with equal weights has a negative density on the ray $k/V=3$, where $V$ is $2$ and $6$.
+
+\begin{proof}
+Let $X=\log v$, so $r=X'$, and let $j=1+yr=J/v=1/h$. By \eqref{eq:psi}
+\[
+  \frac{\Psi}v=X''+E(X,r),\qquad
+  E(X,r)=(1+yr)\Bigl(1-\frac{e^{2X}r^2}4\Bigr)-r^2 ,
+\]
+and the average replaces $X$, $r$ and $X''$ by their averages.
+
+\emph{The rays with \eqref{eq:log-near}.} With $w=e^{2X}$ we have $E_{XX}=-jwr^2$,
+$E_{rr}=-2-\frac12w(3j-2)$ and
+\[
+  E_{XX}E_{rr}-E_{Xr}^2=wr^2\Bigl(2j-\frac w4(3j^2-2j+1)\Bigr).
+\]
+For $r=0$ only $E_{rr}$ is not zero, and it is negative. So $E$ is concave where $w\le R(j)$ with
+$R(j)=8j/(3j^2-2j+1)$. The second derivative of $\log R$ has the sign of $(j-1)(9j^3+9j^2-3j+1)$, whose
+second factor is positive for $j>0$. So $\log R$ is concave up to $j=1$ and convex after it, and its
+tangent at $j=1$ is $\log4+1-j$. By \eqref{eq:log-near}, $2X$ is at most $\log R(j)$ up to $j=1$ and at most
+this tangent after it. This bound is a concave function of $j$, and it is at most $\log R(j)$. As $j$ is
+affine in $r$, the pairs $(X,r)$ with \eqref{eq:log-near} form a convex set on which $E$ is concave. So
+$\Psi/v$ for the average is at least the average of its two values.
+
+\emph{The rays with \eqref{eq:log-wing}.} By symmetry let $y>0$. Then $r_i\ge0$, and by \eqref{eq:far}
+$(V_i^2)''\ge0$ says that $X_i''\ge-y\,r_i^3$. With $u_0=1-u$, $u_1=u$, and $v$ and $r$ for the average,
+\[
+  \frac{\Psi}v\ge\Bigl[1-\frac{v^2r^2}4-r^2\Bigr]
+  +y\Bigl[r\Bigl(1-\frac{v^2r^2}4\Bigr)-\sum_iu_i\,r_i^3\Bigr].
+\]
+As $r^2\le\max_ir_i^2$ and $\sum_iu_ir_i^3\le r\max_ir_i^2$, both brackets are nonnegative.
+
+\emph{The rest} is as for \cref{thm:variance}, now with $dk/dy=v_u\,(1+y\,r_u)>0$.
+
+\emph{Above $4$ at the money.} On the ray $y=0$ we have $j=1$. For $\bar v>2$ and a small $\bar r\ne0$ the
+second derivative of $E$ at $(\log\bar v,\bar r)$ in the direction $(-1/\bar r,1)$ is $\frac12\bar v^2-2>0$.
+Take two points close to $(\log\bar v,\bar r)$ in this direction, each with $\Psi=0$. Then $\Psi<0$ for all
+their averages. \Cref{lem:completion}(b) completes the two points to smiles $V_0\le V_1$, which are close to
+$\bar v$ if $\bar r$ is small, as in the proof of \cref{thm:deltas}.
+\end{proof}
+
+\section{The error of the skew}\label{app:skews}
+
+This appendix derives \eqref{eq:skew}, and the error of the skew for three rules that exclude arbitrage
+without a condition like \eqref{eq:condition}. With $a$, $b$ and $\gamma$ as in \cref{sec:skew}, the
+relative error of $b$ is $\frac12\mu(1-\mu)x^2$ times a factor, up to terms of order $x^3$.
+
+\paragraph{Chords.} Let a rule put the points $(a^q,z)$ with $z=a^pb$ on a chord, or $(\log a,z)$ if
+$q=0$. With derivatives in $\log a$, the chord exceeds the curve by $\frac12\mu(1-\mu)x^2(z''-qz')$ to
+this order. As $z'=(\gamma+p)z$ and $z''=((\gamma+p)^2+a\gamma')z$, the factor is
+\begin{equation}\label{eq:factor}
+  (\gamma+p)(\gamma+p-q)+a\gamma' .
+\end{equation}
+By \cref{prop:chord}, $(p,q)$ is $(0,1)$ for averages of $V$ along rays, $(0,2)$ for $V^2$ at equal
+strike, and $(1,2)$ for $V^2$ along rays. For $\log V$ along rays it is $(-1,0)$. The next three rules
+have their factors to leading order for small $a$.
 
 \paragraph{Normal volatility.} Let $B$ be the normal smile \eqref{eq:bachelier} with the prices of
 $V$. At the money the price is $B/\sqrt{2\pi}$ with the slope $-\frac12+B'/\sqrt{2\pi}$ in the strike.
