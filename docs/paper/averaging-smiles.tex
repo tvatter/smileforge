@@ -78,7 +78,8 @@ samples (\cref{tab:surfaces}). In 2025 and 2026 the surface of the S\&P~500 has 
 date and strike on \nDaysWhiteSpxLo\% to \nDaysWhiteSpxHi\% of the days, and even between quoted
 strikes on \nDaysWhiteSpxQuotedLo\% to \nDaysWhiteSpxQuotedHi\%. In 2023 and 2024 it is
 \nDaysWhiteOldAll\% of the days, on the Nasdaq-100 \nDaysWhiteNdxAll\%, on the Russell~2000
-\nDaysWhiteRutAll\%, and on bitcoin and ether at most \nDaysWhiteCoins\%.
+\nDaysWhiteRutAll\%, and on bitcoin and ether at most \nDaysWhiteCoins\%. These violations are small, well inside
+the bid--ask spread. But one of them is enough to leave a model without a local volatility.
 
 The most common rule, which we call the \emph{usual rule}, has neither property. It interpolates the
 total variance linearly in time at fixed $k$. This keeps the order in time, but not the
@@ -919,7 +920,14 @@ other indexes have fewer failures, and bitcoin and ether hardly any. Fewer expir
 Averages at equal $d_2$ are the exception: on bitcoin they fail on \nDaysBtcDTwoTwo\% of the days with the
 factor $2.2$, and hardly ever between all expiries. Most of these failures lie beyond the quotes, where the
 surface is still needed for a variance swap or a local volatility. Those between quoted strikes are nearly all
-on the indexes.%%QUOTES-ALONE%%
+on the indexes.
+
+They are also small. Between quoted strikes the total variance of White's rule falls by at most \nFallsAll{}
+points of volatility on the surfaces from all expiries, and by \nFallsFew{} on the cycle and with the factor $2.2$.
+Half the spread there is about a point. So nobody could trade on them, and other smiles inside the spreads may not
+have them (Section~\ref{S-sec:tested} of the supplement). But where the total variance decreases, the
+square of the local volatility is negative. One has to replace it, and then the model no longer gives the prices
+of the surface.
 
 The usual rule fails rarely on market smiles, in \nBadUsual{} of \nPairs{} pairs over both fits, and averages of
 $\log V$ along rays in \nBadLog{}, beyond the quotes. Averages of $V$ along rays never fail, by
@@ -1066,7 +1074,7 @@ these pairs lie before an announcement. Both expiries then contain the event, an
 grows slowly, for \nWhiteStockSlowBefore\% of the pairs more slowly than $\sqrt T$, against
 \nWhiteStockSlowOrdinary\% on ordinary days. But at a fixed strike $k/\sqrt T$ moves toward the money at the same pace as
 ever, and the smile is lower there. The coordinate $k/V$ moves only as fast as the volatility grows, so
-averages along rays keep the order.
+averages along rays keep the order. The median fall is \nFallsStock{} points of volatility.
 
 \section{Discussion}\label{sec:discussion}
 

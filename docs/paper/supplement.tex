@@ -373,6 +373,32 @@ days on which a pair fails the test, and the share of the nights on which a pair
 \label{tab:tested}
 \end{table}
 
+\Cref{tab:falls} shows how far the total variance of White's rule falls. For two dates and a fixed strike, the fall is
+what the implied volatility at the later date lacks for the total variance not to decrease. We also asked
+whether the quotes force it: whether a fall remains at a quoted strike if both smiles take the side of the spread that
+favors the rule. This happens for one pair only, where a single quote is out of line. So the failures belong to the rule together
+with our fitted smiles, and other smiles inside the spreads may not have them.
+
+% falls.tex of rules_tex.py.
+\begin{table}[tbp]
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrccrccccr@{}}
+\toprule
+ & & & \multicolumn{3}{c}{at any strike} & \multicolumn{5}{c}{between quoted strikes} & \\
+\cmidrule(lr){4-6}\cmidrule(lr){7-11}
+ & & & pairs & & & pairs & & & half the & falls & forced by\\
+options on & chain & pairs & that fail & median & largest & that fail & median & largest & spread & above (\%) & quotes\\
+\midrule
+\rows{falls}
+\bottomrule
+\end{tabular}
+\caption{Pairs of neighboring expiries for which the total variance of White's rule falls in time: their number, and
+the median and the largest fall in points of volatility. Between quoted strikes also the median of half the spread
+at the same place, and the share of the falls that are larger. With the first fit.}
+\label{tab:falls}
+\end{table}
+
 \Cref{tab:condition} counts the pairs that satisfy the conditions for averages along rays. That for $V$ is the one of
 Theorem~\ref{A-thm:black}, with straight wings, and that for $\log V$ the one of Proposition~\ref{A-prop:log}.
 Neither is necessary. Averages of $\log V$ have a negative density for only \nBadLog{} of our pairs.
