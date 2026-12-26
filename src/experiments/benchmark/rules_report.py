@@ -711,6 +711,8 @@ def coverage(x, f):
 def main(results, datasets, dest=None, tex=None):
   """Write the report on the runs `datasets` into the directory dest, and the
   rows of the paper's tables (rules_tex.py) into the directory tex."""
+  from . import fallback  # it needs the names above
+
   results = Path(results)
   dest = Path(dest) if dest else results / "rules-report"
   dest.mkdir(parents=True, exist_ok=True)
@@ -742,8 +744,8 @@ def main(results, datasets, dest=None, tex=None):
     parts = {ds: make(ds, *data[ds]) for ds in among or data}
     return pd.concat(parts, names=list(names))
 
-  def main_rows(x, fit="lscw"):
-    return x[(x.clock == main_clock(x)) & (x.fit == fit)]
+  def main_rows(x, *fits):
+    return x[(x.clock == main_clock(x)) & x.fit.isin(fits or ["lscw"])]
 
   tab = each(lambda ds, x, g, f, s: claims(x, g)).reset_index("data")
   put("Primary claims", tab.reset_index(drop=True), "claims", False)
@@ -914,6 +916,22 @@ def main(results, datasets, dest=None, tex=None):
       names=["data"],
     )
     put("Share of the days with a violation", tab, "surfaces")
+    if all(f"growth_{fallback.TEST}" in g for g in pairs.values()):
+      at = ["design", "beyond"]
+      scores = {
+        (ds, str(fit)): fallback.scores(part, g, at, compare)
+        for ds, (x, g, *_) in data.items()
+        for fit, part in main_rows(x, "lscw", "cvi").groupby("fit")
+      }
+      tab = pd.concat(scores, names=["data", "fit"]).reset_index("beyond")
+      tab["span"] = np.where(tab.pop("beyond"), "beyond 14d", "within 14d")
+      at = ["data", "fit", "design", "span", "rule", "against"]
+      tab = tab.reset_index().set_index(at)
+      put("White's rule with a test, the level a power of time", tab, "tested")
+      at = ["clock", "fit", "design"]
+      parts = {ds: fallback.days(g, at) for ds, (_, g, *_) in data.items()}
+      tab = pd.concat(parts, names=["data"])
+      put("How often it fails, and changes overnight", tab, "tested_days")
     tab = pd.concat({ds: reach(g) for ds, g in pairs.items()}, names=["data"])
     put("Largest V^2 - k V V'", tab, "reach")
   tab = each(lambda ds, x, g, f, s: lines(s))

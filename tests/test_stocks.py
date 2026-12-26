@@ -582,3 +582,19 @@ def test_closes_per_share_of_their_day(monkeypatch):
   monkeypatch.setitem(sys.modules, "yfinance", yf)
   got = {f"{day:%d}": x for day, x in theta_stock.closes("CMG").items()}
   assert got == {"24": 3200, "25": 66, "26": 68, "27": 35}
+
+
+def test_the_smiles_of_a_close_again():
+  """rules_log.py has the pairs of the run, with the same checks."""
+  from experiments.benchmark import rules_log
+
+  after = ["2024-02-02", "2024-02-09", "2024-02-16", "2024-02-23", "2024-03-15"]
+  df = chain("2024-01-24", ["2024-01-26", *after, "2024-03-28"], after[3:4])
+  g = pd.DataFrame(rules_log.score_stock(df, CASE, "before"))
+  old = pd.DataFrame(stocks.score_options(df, CASE, "before", "calls")[1])
+  rules_log.agree(g, old)
+  assert set(g.design) == set(old.design)
+  old = old[old.fit == "lscw"].reset_index(drop=True)
+  np.testing.assert_allclose(g.growth, old.growth_inner_white, atol=1e-3)
+  with pytest.raises(ValueError, match="differ"):
+    rules_log.agree(g, old[1:])

@@ -39,6 +39,13 @@ no such table. For each data set:
 - free-DATA: beyond two weeks, the error along rays, then the change along rays
   from each of the other rules that exclude arbitrage (rules_report.FREE), at
   the level that is a power of time;
+- tested-DATA: White's rule with a test (fallback.py), beyond two weeks, at the
+  level that is a power of time: the errors of White's rule, of rays, and of
+  White's rule with rays, then with averages of log V along rays, on the pairs
+  that fail; the change of the third from the second and from the first; the
+  share of the days in percent with a pair that fails, and on which the rule
+  of a pair is not that of the day before. The first row is the chain that
+  hides nothing, so it has the last two only;
 - money-DATA, money-short-DATA: products of rules_money.py.
 
 For several data sets, if the report has them all:
@@ -66,9 +73,22 @@ For several data sets, if the report has them all:
 - stocks-levels: with the calls and the level linear in time, a power of time
   and the hidden expiry's own: equal strike, rays and the change; then the
   change along rays from the usual rule. It has rows for MONTHLY too;
+- stocks-tested: the closes and the columns of tested-DATA, over closes. It has
+  rows for MONTHLY too;
 - stocks-usual: the complete rules, with levels that a clock gives, before
   results next to the ordinary days: closes, the usual rule, rays with the
   power of time, and the change. It has rows for MONTHLY too.
+
+`write_log` does the same with the tables of rules_log.py:
+
+- condition: with LSCW, a row for each data set: the pairs of neighbors on the
+  chain that hides nothing, and the share of them in percent that satisfies the
+  condition for averages of V along rays, then a column per chain with the share
+  that satisfies the one for averages of log V;
+- stocks-growth: the pairs of single stocks by theta, the growth of the total
+  variance at the money. Before results, then on ordinary days: the pairs, and
+  those on which the total variance of White's rule falls between quoted
+  strikes.
 """
 
 from pathlib import Path
@@ -204,6 +224,14 @@ STOCKS = {
 MONTHLY = {
   ("before", "monthly"): "Before results & weekly expiries hidden",
   ("ordinary", "monthly"): "Ordinary days & weekly expiries hidden",
+}
+# The classes of theta in rules_log.py.
+GROWTH = {
+  "<0.1": "below $0.1$",
+  "0.1-0.25": "$0.1$ to $0.25$",
+  "0.25-0.5": "$0.25$ to $0.5$",
+  "0.5-1": "$0.5$ to $1$",
+  ">1": "above $1$",
 }
 SPACE = r"\addlinespace"
 
@@ -387,6 +415,30 @@ def surfaces(tab):
     return cells(label, *("--" if np.isnan(x) else f"{x:.1f}" for x in shares))
 
   return by_block(tab.index, row)
+
+
+def tested(errors, days):
+  """The cells of tested-DATA after the chain. errors: fallback.scores by rule
+  and what it is compared with, or None; days: a row of fallback.days."""
+  shares = fixed(100 * days[["chains_fail", "nights_changed"]], 1)
+  if errors is None:
+    return ["--"] * 6 + shares
+  mix, log = (errors.loc[r] for r in ("white-or-rays", "white-or-rays-log"))
+  means = *mix.base[["white", RULE]], *(t.mix.iloc[0] for t in (mix, log))
+  return [
+    *fixed(means),
+    *(change(mix.loc[r]) for r in (RULE, "white")),
+    *shares,
+  ]
+
+
+def with_test(tab, days, label):
+  """tab, days: rules_report.main's tables tested and tested_days, for a data
+  set in its main clock and a fit."""
+  yield cells(label, "nothing hidden", *tested(None, days.loc["all"]))
+  for design, start in chains(tab, ""):
+    r = tab.loc[(design, "beyond 14d")]
+    yield cells(*start, *tested(r, days.loc[design]))
 
 
 def violations(tab):
@@ -587,6 +639,11 @@ def write(tabs, out):
       t = part["surfaces"].xs(("lscw", "all"), level=("fit", "design"))
       clock = t.index.unique("clock")[-1]  # trading time, if the data has it
       put(f"surfaces-{ds}", surfaces(t.loc[clock]))
+    if "tested" in part:
+      t = part["tested"].loc["lscw"].sort_index()
+      d = part["tested_days"]
+      d = d.loc[(d.index.unique("clock")[-1], "lscw")]
+      put(f"tested-{ds}", with_test(t, d, label))
     if {*FREE} <= {*part["against"].index.unique("against")}:
       put(f"free-{ds}", free(part["against"], label))
     if "money" in part:
@@ -614,10 +671,47 @@ def write(tabs, out):
     put("rules", rules(tab, at, tabs.get("densities_all")))
 
 
-def write_stocks(tab, expiries, out, levels=None):
+def stock_tested(tab, days):
+  """tab, days: the tables tested and tested_days of stocks.report."""
+  tab = tab.sort_index().loc[("power", "lscw")]
+  days = days.sort_index().loc["lscw"]
+  for at, label in (STOCKS | MONTHLY).items():
+    if at in days.index:
+      d = days.loc[at]
+      yield cells(label, f"{d.chains:,.0f}", *tested(tab.loc[at], d))
+
+
+def condition(tab):
+  """tab: the shares of rules_log.py for one fit."""
+  for ds, label in NAMES.items():
+    if (ds, "all") in tab.index:
+      t = tab.loc[ds]
+      first = f"{t.pairs['all']:,.0f}", *fixed([100 * t.rays["all"]], 1)
+      yield cells(
+        label, *first, *fixed(100 * t["log"].reindex(["all", *CHAINS]), 1)
+      )
+
+
+def growth(tab):
+  """tab: the pairs of single stocks by window and theta (rules_log.py)."""
+  at = [(c, w) for w in ("before", "ordinary") for c in ("pairs", "fail")]
+  n = tab[["pairs", "fail"]].unstack("window")
+  n = n.reindex(index=[*GROWTH], columns=at).fillna(0)
+  for name, label in GROWTH.items():
+    yield cells(label, *(f"{x:,.0f}" for x in n.loc[name]))
+
+
+def write_log(tabs, out):
+  """The files on the tables of rules_log.report by their name."""
+  save(out, "condition", condition(tabs["condition"].xs("lscw", level="fit")))
+  if "stocks_theta" in tabs:
+    save(out, "stocks-growth", growth(tabs["stocks_theta"]))
+
+
+def write_stocks(tab, expiries, out, levels=None, tested=()):
   """The files on single stocks, from the table of stocks.others, the number of
-  expiries of every close and, if the run has it, the table of
-  stocks.levels."""
+  expiries of every close and, if the run has them, the table of stocks.levels
+  and both of fallback.py."""
   tab = tab.sort_index()
   save(out, "data-stocks", [f"{len(expiries):,} & {expiries.mean():.0f}"])
   save(out, "stocks", stocks(tab))
@@ -625,3 +719,5 @@ def write_stocks(tab, expiries, out, levels=None):
   if levels is not None:
     save(out, "stocks-levels", stock_levels(levels))
     save(out, "stocks-usual", stock_usual(levels))
+  if tested:
+    save(out, "stocks-tested", stock_tested(*tested))

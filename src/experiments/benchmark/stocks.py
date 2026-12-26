@@ -54,7 +54,7 @@ from ..collect.theta_stock import (
   path,
   windows,
 )
-from . import black, rules_report, rules_tex
+from . import black, fallback, rules_report, rules_tex
 from .models import _train
 from .prep import build_market, prepare, trading_time
 from .report import fmt
@@ -291,8 +291,11 @@ def score(df, a, window):
   return [[*chain(*tables)] for tables in zip(*parts)]
 
 
-def score_options(df, a, window, options):
-  """`score` for the fits on one set of options."""
+def chains(df, a, window, options):
+  """What a close gives on one set of options: the prepared snapshot, its
+  quotes, the trading times, the rows x of the table chains, the columns that
+  name the close, and the designs, as positions in the expiries that are
+  used."""
   prep, x = prepared(df, options)
   close = df.snapshot_utc.iloc[0]
   t, tau = _train(prep), trading_time(prep.market)
@@ -319,13 +322,19 @@ def score_options(df, a, window, options):
     monthly=standard(day),
     last=last,
   )
-  x = x.drop(columns="expiry_utc")
-  chains = [dict(head, **row) for row in x.to_dict("records")]
-  e = np.flatnonzero(use)
-  errors, gaps, fits, volatilities = [], [], [], []
-  found = chosen(x)
+  x, found = x.drop(columns="expiry_utc"), chosen(x)
   if not last:
-    found = {name: x for name, x in found.items() if name == "across"}
+    found = {name: y for name, y in found.items() if name == "across"}
+  return prep, t, tau, x, head, found
+
+
+def score_options(df, a, window, options):
+  """`score` for the fits on one set of options."""
+  prep, t, tau, x, head, found = chains(df, a, window, options)
+  used, before = x.use.to_numpy(), x.before.to_numpy()
+  rows = [dict(head, **row) for row in x.to_dict("records")]
+  e = np.flatnonzero(used)
+  errors, gaps, fits, volatilities = [], [], [], []
   suffix = "" if options == "calls" else f"-{options}"
   for (design, (kept, hidden)), fit in product(found.items(), FITS[options]):
     at = dict(head, design=design, fit=fit + suffix)
@@ -357,10 +366,10 @@ def score_options(df, a, window, options):
     errors += new
     gaps += pairs
     if (design, at["fit"]) == ("monthly", "lscw"):
-      n = int(before[use].sum())
+      n = int(before[used].sum())
       new = local(prep, e[n:], tau[e[n:]], kept - n, hidden - n, s)
       volatilities += [dict(at, **row) for row in new]
-  return errors, gaps, fits, chains, volatilities
+  return errors, gaps, fits, rows, volatilities
 
 
 def _worker(job):
@@ -372,18 +381,24 @@ def _worker(job):
     return [[] for _ in TABLES]
 
 
-def run(out, workers=6, limit=None):
-  """Score the snapshots of all announcements into the new directory `out`."""
-  from .__main__ import check_manifest
-
-  jobs = [
+def jobs():
+  """The snapshots of all announcements, with the announcement and the
+  window."""
+  every = (
     (str(path(DATA, a["symbol"], day).relative_to(DATA)), a, window)
     for a in announcements().to_dict("records")
     for window, days in windows(a["day"], a["session"]).items()
     for day in days
-  ]
-  found = [job for job in jobs if (DATA / job[0]).exists()][:limit]
-  print(f"{len(found)} of {len(jobs)} snapshots -> {out}", flush=True)
+  )
+  return [job for job in every if (DATA / job[0]).exists()]
+
+
+def run(out, workers=6, limit=None):
+  """Score the snapshots of all announcements into the new directory `out`."""
+  from .__main__ import check_manifest
+
+  found = jobs()[:limit]
+  print(f"{len(found)} snapshots -> {out}", flush=True)
   check_manifest([key for key, *_ in found])
   out = Path(out)
   out.mkdir(parents=True)
@@ -587,6 +602,21 @@ def report(out, tex=None):
         others(main, "mid_power"),
       ),
     }
+    if f"growth_{fallback.TEST}" in g:
+      each = {
+        level: fallback.scores(x, g, ["fit", *at], compare, c)
+        for level, c in rules_report.LEVELS.items()
+      }
+      tables |= {
+        "tested": (
+          "White's rule with a test",
+          pd.concat(each, names=["level"]),
+        ),
+        "tested_days": (
+          "How often it fails, and changes overnight",
+          fallback.days(g, ["fit", *at]),
+        ),
+      }
   if (out / "local.parquet").exists():
     v = rules_report.sizes(pd.read_parquet(out / "local.parquet"))
     tables |= {
@@ -615,7 +645,8 @@ def report(out, tex=None):
     used = c[c.use & (c.options == "calls")]
     used = used.merge(main[close].drop_duplicates()).groupby(close).size()
     level = tables["levels"][1] if "levels" in tables else None
-    rules_tex.write_stocks(tables["rules"][1], used, tex, level)
+    tested = [tables[k][1] for k in ("tested", "tested_days") if k in tables]
+    rules_tex.write_stocks(tables["rules"][1], used, tex, level, tested)
     print(f"wrote {tex}")
 
 

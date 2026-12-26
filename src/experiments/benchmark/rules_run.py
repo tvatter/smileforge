@@ -239,18 +239,25 @@ def monthlies(market):
   return month.where(opening.hour < 12, -1).to_numpy()
 
 
-def score(market, key, rules=None):
-  """The rows of errors, gaps, fits and smiles of one snapshot, for some rules
-  or all."""
+def chains(market):
+  """The prepared snapshot, its quotes, the expiries e with enough of them, and
+  the designs {name: (kept, held out)}, as positions in e. The design `all`
+  hides nothing."""
   prep = prepare(market, np.ones(len(market.groups), bool))
   t = _train(prep)
   count = t.groupby("e").size()
   e = count.index[count >= MIN_QUOTES].to_numpy()
-  T = prep.T[e]
   month = monthlies(market)
-  index = month is not None
   designs = {"all": (np.arange(len(e)), np.zeros(0, int))}
-  designs.update(between(T, month[e] if index else None))
+  designs.update(between(prep.T[e], None if month is None else month[e]))
+  return prep, t, e, designs
+
+
+def score(market, key, rules=None):
+  """The rows of errors, gaps, fits and smiles of one snapshot, for some rules
+  or all."""
+  prep, t, e, designs = chains(market)
+  T, index = prep.T[e], market.underlying in INDEXES
   head = dict(
     snapshot=key,
     day=f"{market.snapshot:%Y%m%d}",
