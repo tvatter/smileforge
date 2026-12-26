@@ -1171,7 +1171,8 @@ inside the bid-ask spread, and \textbf{XX} to \textbf{XX}\% after the steps.
 The repair and the certificate after it take milliseconds on the smaller sets
 and tens of milliseconds on SPX, except the repair of the P-splines there, about
 1.1\,s, as they have far more to repair (\cref{tab:time}).
-% TO FILL IN: timing.csv, 95th percentile of the column total on SPX.
+% TO FILL IN: timing/spx-test.parquet, 95th percentile of the total of a day,
+% the larger of CVI, CVI-optimized and LSCW, rounded up.
 For CVI and LSCW, 95\% of the certified SPX surfaces take at most
 \textbf{XX}\,ms. Such a surface gives 100 strikes at one date in about
 $0.1$\,ms.
@@ -1186,11 +1187,11 @@ about the same, but the solver took three times longer on SPX, and 28 of the
 The solver takes 58 to 80\% of our fits of CVI; its paper reports 0.152\,s for
 46 SPX expiries, on another processor.
 
-% TO FILL IN: *_stage_accuracy.csv, stages fit (total variance linear in time,
-% since bbeb4c0) and final (rays), column expiry; column <7d on BTC.
+% TO FILL IN: *_stage_accuracy.csv, stages repair (the certified slices joined
+% by total variance linear in time) and final (by rays), column expiry; column <7d on BTC.
 \paragraph{Between the expiries} At held-out BTC expiries, averages along rays
-lower the error of all four fits by \textbf{XX} to \textbf{XX}\% against total
-variance linear in time, though not within a week of expiry; on SPX, the two are
+lower the error of all four fits by \textbf{XX} to \textbf{XX}\% against the same
+slices joined by total variance linear in time, though not within a week of expiry; on SPX, the two are
 about as accurate. \citet{vatter2026averaging} compares the rules on more data,
 and finds that most of the gain on coins comes from the ATM total variance.
 
