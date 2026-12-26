@@ -7,7 +7,6 @@
 \usepackage{xr-hyper} % before hyperref, which preamble.tex loads
 \input{preamble}
 \externaldocument[A-]{averaging-smiles}
-\newcommand{\pending}[1]{\textcolor{gray}{#1}}
 \input{numbers}
 
 \renewcommand{\thesection}{SM\arabic{section}}
@@ -303,7 +302,6 @@ arbitrage by construction. On the sparse chains all intervals are below zero. On
 SPX two of the rules are closer than ours, and their intervals are above zero.
 
 % rules-full.tex of make_numbers.py (power_far.csv of rules-report). The rule of
-% White (2012) comes with the next run.
 \begin{table}[tbp]
 \centering\footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -325,8 +323,7 @@ gave no price at some hidden expiries, which its errors leave out.}
 \label{tab:rules}
 \end{table}
 
-% intervals.tex of make_numbers.py. The two other indexes and the cycle wait for
-% the next run.
+% intervals.tex of make_numbers.py.
 \begin{table}[tbp]
 \centering\footnotesize
 \begin{tabular}{@{}llccc@{}}
@@ -339,7 +336,7 @@ options on & chain & $V^2$ along rays & normal volatility along rays & equal pro
 \bottomrule
 \end{tabular}
 \caption{Averages of $V$ along rays against the three closest rules that exclude arbitrage by
-construction. A negative change means a smaller error along rays. Numbers in gray are provisional.}
+construction. A negative change means a smaller error along rays.}
 \label{tab:intervals}
 \end{table}
 
@@ -382,7 +379,7 @@ with our fitted smiles, and other smiles inside the spreads may not have them.
 % falls.tex of rules_tex.py.
 \begin{table}[tbp]
 \centering\scriptsize
-\setlength{\tabcolsep}{3pt}
+\setlength{\tabcolsep}{1.5pt}
 \begin{tabular}{@{}llrrccrccccr@{}}
 \toprule
  & & & \multicolumn{3}{c}{at any strike} & \multicolumn{5}{c}{between quoted strikes} & \\
@@ -529,9 +526,9 @@ is so small that its interval contains zero: over the usual rule on the Russell~
 2024, and over equal strike for bitcoin and ether in 2023 at the factor $2.2$.
 % typed: robust.csv of rules-report, cases 2023 and 2024.
 On the other chains of the indexes there are losses against the usual rule in single years. On the monthly
-chain the change is $+60\%$ [$+6$, $+149$] on the Russell~2000 in 2023, $+11\%$ [$-11$, $+33$] on the
-Nasdaq-100 in 2023 and $+6\%$ [$-12$, $+25$] on SPX in 2023. On the full chain of the Russell~2000 it is $+2\%$ [$-2$, $+7$] in 2023
-and $+11\%$ [$+4$, $+16$] in 2024.
+chain the change is $+62\%$ [$+7$, $+152$] on the Russell~2000 in 2023, $+11\%$ [$-11$, $+33$] on the
+Nasdaq-100 in 2023 and $+6\%$ [$-12$, $+25$] on SPX in 2023. On the full chain of the Russell~2000 it is
+$+3\%$ [$-3$, $+8$] in 2023 and $+11\%$ [$+4$, $+17$] in 2024, and on its cycle $+20\%$ [$-19$, $+79$] in 2023.
 
 % typed: protocol.md, "Reproducibility".
 The default prior of the first fit on the shape of a smile is now ten times weaker than in
@@ -772,10 +769,10 @@ volatility have errors 5\% to 12\% below those of $V$ along rays. With the optio
 money only the first of the three is still better. On ordinary days the errors of the other
 two are about 50\% above those along rays if only the first and the last expiry are kept.
 % typed: reach.csv and densities.csv of the report on stocks.
-With the first fit $V^2-kVV'$ is at most $2.5$ on the stocks. With the second it exceeds the
-bound of 24 in 11 of 8,603 pairs, far beyond the quotes, where it reaches $986$.
-Theorem~\ref{A-thm:black} says nothing about these pairs. Their averages along rays have no
-negative density.
+With the first fit $V^2-kVV'$ is at most $2.5$ on the stocks. With the second it is at most $3.9$ between the end
+knots of the smiles and $20.3$ in all, far beyond the quotes, over $9{,}966$ pairs. This fit gives no smile that passes
+our check on 17 of 4,720 chains, and these are not counted. In an earlier run, whose check let more of its smiles pass,
+some pairs were above the bound of 24.
 
 % stocks-rules.tex of rules_tex.py.
 \begin{table}[tbp]
@@ -818,9 +815,9 @@ closer on most days. So the skew at the money agrees with the gain on the indexe
 explain the one on bitcoin and ether.
 
 % typed: exponents.csv, power_maturity.csv of rules-report.
-The prediction from the exponent fails twice. For SPX from July to December 2025 it is $1.32$ [$1.25$, $1.39$]
+The prediction from the exponent fails twice. For SPX from July to December 2025 it is $1.32$ [$1.25$, $1.40$]
 within two weeks, but the error along rays is above that at equal strike on both sparse chains
-($0.917$ against $0.894$ at the factor $2.2$ and $1.660$ against $1.528$ at the factor $5$). For the Russell~2000 it is $1.59$ between 14 and 60 days, and there the rays have the smaller error.
+($0.918$ against $0.894$ at the factor $2.2$ and $1.659$ against $1.527$ at the factor $5$). For the Russell~2000 it is $1.58$ between 14 and 60 days, and there the rays have the smaller error.
 
 % lines-DATA of rules_tex.py.
 \begin{table}[tbp]

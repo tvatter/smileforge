@@ -1,19 +1,18 @@
 % Typeset with `make paper`: the article and the supplement read each other's
 % labels. numbers.tex and tables/ are written by numbers/make_numbers.py and by
-% the evaluation programs. Gray numbers are provisional until the final run.
+% the evaluation programs (make paper-numbers).
 \documentclass[11pt,a4paper]{article}
 
 \usepackage{xr-hyper} % before hyperref, which preamble.tex loads
 \input{preamble}
 \externaldocument[S-]{supplement}
-\newcommand{\pending}[1]{\textcolor{gray}{#1}}
 \input{numbers}
 
 \title{Interpolating Volatility Smiles between Expiries\\without Arbitrage\thanks{Working
-  draft. Numbers in gray are provisional. Code and exact checks:
+  draft. Code and exact checks:
   \href{https://github.com/tvatter/smileforge}{github.com/tvatter/smileforge}.}}
 \author{Thibault Vatter}
-\date{December 25, 2026}
+\date{December 26, 2026}
 
 \begin{document}
 \maketitle
@@ -391,9 +390,8 @@ arithmetic (Section~\ref{S-sec:spline} of the supplement).
 Market smiles are far from the bound. We computed the left side up to this ray for all pairs of
 neighboring smiles in our data, with the two ways of fitting them of \cref{sec:design}. On the
 indexes and the cryptocurrencies it is at most $\nReachFirst$ with one and $\nReachSecond$ with the
-other. On single stocks it is at most $2.5$ with the first, but with the second it exceeds $24$ in
-\nStockOver{} of \nStockPairs{} pairs, far beyond the quotes. These pairs fail the check, and their
-averages have to be tested themselves. None of them has a negative density.
+other. On single stocks it is at most $2.5$ with the first and $\nReachStock$ with the second, far beyond
+the quotes. So all pairs satisfy the condition.
 
 Models with events satisfy \eqref{eq:near} too, as long as the volatility is not extreme. Let a price be
 lognormal with the total volatility $s$
@@ -837,9 +835,9 @@ column.}
 \end{table}
 
 On the cycle averages of $V$ along rays are the closest to the quotes on SPX in 2026 and on the
-Nasdaq-100, where the next rule has errors \nCycleFreeSpx\% and \nCycleFreeNdx\% higher. On SPX in 2023 and
-2024 averages of normal volatility along rays change the error by $\nCycleFreeOld$\%, and on the Russell~2000 averages of
-strikes at equal probability by $\nCycleFreeRut$\%.
+Nasdaq-100, where the next rule has errors \nCycleFreeSpx\% and \nCycleFreeNdx\% higher. On SPX in 2023 and 2024
+averages of normal volatility along rays are \nCycleFreeOld\% closer, and on the Russell~2000 these three rules are
+about level.
 
 On the sparse chains averages of $V$ along rays have the smallest error in every row. Those of $V^2$ come next
 on most of them, with errors
@@ -864,8 +862,6 @@ arbitrage. White's rule, in the version with two expiries, interpolates $\log V^
 at equal $k/\sqrt T$. The \emph{shape} of a smile is $V^2/V(0)^2$ as a function of $k/V(0)$
 \citep[as in][]{klassen2017arbitrage}.
 
-% White's column is provisional: SPX in both periods and bitcoin from an extra
-% run, the others from a sample of days (numbers/make_numbers.py).
 \begin{table}[t]
 \centering\footnotesize
 \setlength{\tabcolsep}{2.2pt}
@@ -886,8 +882,8 @@ intervals in brackets.}
 \end{table}
 
 \paragraph{Accuracy.} The rules that scale the strike by the volatility are about as accurate as ours
-or better. On the cycle the best of them has errors \nCycleCostOld\% and \nCycleCostSpx\% below those of $V$ along rays on
-SPX in the two periods, \nCycleCostNdx\% on the Nasdaq-100 and \nCycleCostRut\% on the Russell~2000. On the sparse
+or better. On the cycle the best of them has errors \nCycleCostOld\% and \nCycleCostSpx\% below those of $V$ along rays on SPX in
+the two periods and \nCycleCostRut\% on the Russell~2000, and on the Nasdaq-100 none of them is closer. On the sparse
 chains White's rule and averages of the shape are closer to the quotes in \nScaledCloser{} of
 \nScaledRows{} comparisons, by up to \nCloseBest\%. Averages at equal $d_1$ or
 $d_2$ are between \nDeltaBest\% closer and \nDeltaWorst\% farther. On bitcoin and ether all these
@@ -907,6 +903,7 @@ $\gamma(\gamma-1)$ for $V$.
 
 \begin{table}[t]
 \centering\footnotesize
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}llccccccc@{}}
 \toprule
  & & $V$ along & usual & White's & equal & equal & & $\log V$\\
@@ -926,9 +923,9 @@ expiries of SPX in 2026. But a surface has arbitrage as soon as one pair fails, 
 counts the days on which this happens. Between all expiries of SPX White's rule fails on
 \nDaysWhiteOldAll\% of the days in 2023 and 2024 and on \nDaysWhiteSpxLo\% to \nDaysWhiteSpxHi\% in
 2025 and 2026, and averages of the shape on more, mostly because the total variance decreases in time. The two
-other indexes have fewer failures, and bitcoin and ether hardly any. Fewer expiries also make fewer failures.
-Averages at equal $d_2$ are the exception: on bitcoin they fail on \nDaysBtcDTwoTwo\% of the days with the
-factor $2.2$, and hardly ever between all expiries. Most of these failures lie beyond the quotes, where the
+other indexes have fewer failures, and bitcoin and ether hardly any. Fewer expiries also make fewer failures: on the cycle White's rule fails on at most \nDaysWhiteCycleHi\% of the days.
+Averages at equal $d_2$ are the exception. With the factor $2.2$ they fail on \nDaysSpxDTwoTwo\% of the days of SPX in 2026
+and on \nDaysBtcDTwoTwo\% of those of bitcoin, and hardly ever between all expiries. Most of these failures lie beyond the quotes, where the
 surface is still needed for a variance swap or a local volatility. Those between quoted strikes are nearly all
 on the indexes.
 
@@ -1085,8 +1082,8 @@ White's rule has most of its failures before announcements. Its total variance d
 strikes for \nWhiteStockFail{} of \nWhiteStockPairs{} pairs of expiries, and \nWhiteStockFailBefore{} of
 these pairs lie before an announcement. Both expiries then contain the event, and the total variance at the money
 grows slowly, for \nWhiteStockSlowBefore\% of the pairs more slowly than $\sqrt T$, against
-\nWhiteStockSlowOrdinary\% on ordinary days. But at a fixed strike $k/\sqrt T$ moves toward the money at the same pace as
-ever, and the smile is lower there. The coordinate $k/V$ moves only as fast as the volatility grows, so
+\nWhiteStockSlowOrdinary\% on ordinary days. But at a fixed strike $k/\sqrt T$ moves toward the money at the
+same pace as ever, to where the smile is lower. The coordinate $k/V$ moves only as fast as the volatility grows, so
 averages along rays keep the order. The median fall is \nFallsStock{} points of volatility.
 
 \section{Discussion}\label{sec:discussion}
@@ -1105,8 +1102,8 @@ they are closer to the quotes than the usual rule both before announcements and 
 sparse chains of the S\&P~500 in 2023 and 2024 this combination was farther from them (\cref{sec:design}).
 Within two weeks other rules are often as close or closer.
 
-\Cref{thm:black} needs its condition. It holds by a wide margin on our index and cryptocurrency
-smiles, but not on every stock smile (\cref{sec:condition}). Where a smile violates it, one has to
+\Cref{thm:black} needs its condition. It holds for all
+smiles in our data, but on single stocks with little to spare (\cref{sec:condition}). Where a smile violates it, one has to
 fit the smile again or to test the surface between the expiries. A user who can test every surface may
 prefer a rule that is closer to the quotes where it passes, and take averages along rays elsewhere
 (\cref{sec:cost}).

@@ -1,69 +1,159 @@
-% Results of the runs of 25 and 26 December 2026, provisional: several commits of the evaluation code. Written by numbers/make_numbers.py and rules_tex.py, do not edit.
-\newcommand{\nFreeVarLo}{\pending{2}}
-\newcommand{\nFreeVarHi}{\pending{29}}
-\newcommand{\nFreeNormalLo}{\pending{3}}
-\newcommand{\nFreeNormalHi}{\pending{123}}
-\newcommand{\nFreeRestLo}{\pending{1.9}}
-\newcommand{\nFreeRestHi}{\pending{9.3}}
+% Results 713f85322b12 (evidence-22b9159: runs smileforge-data-0da45ee, smiles again smileforge-data-log-4665802, tables 22b9159), evaluation code 22b9159. Written by numbers/make_numbers.py, do not edit.
+% closer than rays: spx-2023-24 cycle: normal -2.9%, quantiles -2.0%
+% closer than rays: spx-2023-24 monthlies: normal -6.1%, quantiles -6.6%
+% closer than rays: spx-2026 monthlies: normal -8.3%, quantiles -8.2%
+% closer than rays: rut cycle: normal -0.8%, quantiles -1.2%
+% closer than rays: rut monthlies: normal -1.2%, quantiles -1.7%
+% cycle, spx-2023-24: closest with a guarantee: {'rays-variance': 0.20887092168365728, 'normal': -0.029430512554637023, 'quantiles': -0.01988441908744787, 'diffusion': 1.7967034853585333, 'implicit': 2.8243479184236766, 'bass': 3.2048587456601023, 'blend': 4.139116917329242}
+% cycle, spx-2023-24: closer without one: {'white': 0.09927340095727655, 'd1': 0.027616377219853327, 'd2': -0.04626281405586963, 'shape': 0.09799113931854375, 'rays-log': 0.10415968480224091}
+% cycle, spx-2026: closest with a guarantee: {'rays-variance': 0.25009120647276983, 'normal': 0.13265529774094942, 'quantiles': 0.1623330721889269, 'diffusion': 4.413157453105203, 'implicit': 6.1910643009964215, 'bass': 8.420874552008852, 'blend': 7.718652317203841}
+% cycle, spx-2026: closer without one: {'white': 0.03859963302105396, 'd1': 0.01995402207981678, 'd2': -0.05978192579264974, 'shape': 0.058624214143829345, 'rays-log': 0.06437846698164873}
+% cycle, ndx: closest with a guarantee: {'rays-variance': 0.04525757263653696, 'normal': 0.09950715776600272, 'quantiles': 0.10744598347358458, 'diffusion': 1.9686657203686782, 'implicit': 2.8214420112872505, 'bass': 2.845330180966232, 'blend': 4.997642385725755}
+% cycle, ndx: closer without one: {'white': -0.03644502005670924, 'd1': -0.004893673070955229, 'd2': -0.0007781263382327097, 'shape': -0.026095962037064213, 'rays-log': -0.028021691495803802}
+% cycle, rut: closest with a guarantee: {'rays-variance': 0.08857531802401764, 'normal': -0.007844064686544194, 'quantiles': -0.011791737654024304, 'diffusion': 0.8333807142718117, 'implicit': 1.3705273887898883, 'bass': 1.0580457477221117, 'blend': 4.6098062845389025}
+% cycle, rut: closer without one: {'white': 0.03117342487876884, 'd1': 0.009344512978725628, 'd2': -0.014212618235612151, 'shape': 0.042590452520303024, 'rays-log': 0.042258591414928715}
+% sparse chains of 12 on which a rule is closer than rays: {'white': 12, 'shape': 12, 'rays-log': 11}
+% closest and farthest: (('spx-2023-24', 'thin-0.8'), 'white'), (('spx-2026', 'thin-0.8'), 'd1')
+% the same on the coins: -0.016 to +0.047
+% hidden expiries within a day of a kept one: cycle 0.130, monthlies 0.211, one-out 0.582, thin-0.4 0.070, thin-0.8 0.026
+% without expiries within a day of a kept one: spx-2023-24 thin-0.4 -0.364 -> -0.367
+% without expiries within a day of a kept one: spx-2023-24 thin-0.8 -0.548 -> -0.549
+% without expiries within a day of a kept one: spx-2026 thin-0.4 -0.495 -> -0.497
+% without expiries within a day of a kept one: spx-2026 thin-0.8 -0.638 -> -0.637
+% surfaces spx-2026 all: 242 days
+% surfaces spx-2026 cycle: 242 days
+% surfaces spx-2026 thin-0.4: 242 days
+% surfaces spx-test all: 126 days
+% surfaces spx-test cycle: 126 days
+% surfaces spx-dev all: 117 days
+% surfaces spx-dev cycle: 117 days
+% surfaces spx-2023-24 all: 393 days
+% surfaces spx-2023-24 cycle: 392 days
+% surfaces spx-2023-24 thin-0.4: 393 days
+% surfaces ndx all: 876 days
+% surfaces ndx cycle: 873 days
+% surfaces ndx thin-0.4: 876 days
+% surfaces rut all: 877 days
+% surfaces rut cycle: 872 days
+% surfaces rut thin-0.4: 877 days
+% surfaces btc-2022-24 all: 1096 days
+% surfaces btc-2022-24 thin-0.4: 1095 days
+% surfaces eth-2022-24 all: 1096 days
+% surfaces eth-2022-24 thin-0.4: 1094 days
+% share of the days with arbitrage, log V: {('eth-2022-24', 'all'): [np.float64(0.0009124087591240876), np.float64(0.0)], ('eth-2022-24', 'thin-0.4'): [np.float64(0.0009140767824497258), np.float64(0.0)]}
+% pairs with all expiries kept, first fit, SPX 2026, on which White's rule fails: 433 of 13103
+% stocks over 24: largest value on quoted rays nan
+% stocks BeforeNext: other rules that exclude arbitrage, from rays: rays-variance -4.8%, normal -7.0%, quantiles -6.1%
+% stocks BeforeEnds: other rules that exclude arbitrage, from rays: rays-variance -9.6%, normal -11.3%, quantiles -11.9%
+% interval contains zero: spx-2023-24 cycle quantiles
+% interval contains zero: rut cycle normal
+% interval contains zero: rut cycle quantiles
+\newcommand{\nFreeVarLo}{2}
+\newcommand{\nFreeVarHi}{29}
+\newcommand{\nFreeNormalLo}{3}
+\newcommand{\nFreeNormalHi}{125}
+\newcommand{\nFreeRestLo}{1.9}
+\newcommand{\nFreeRestHi}{9.5}
 \newcommand{\nMoreLo}{1.3}
-\newcommand{\nMoreHi}{9.3}
+\newcommand{\nMoreHi}{9.5}
 \newcommand{\nMonSpxLo}{6}
 \newcommand{\nMonSpxHi}{8}
-\newcommand{\nMonRutLo}{\pending{1}}
-\newcommand{\nMonRutHi}{\pending{2}}
-\newcommand{\nMonNdxLo}{\pending{3}}
+\newcommand{\nMonRutLo}{1}
+\newcommand{\nMonRutHi}{2}
+\newcommand{\nMonNdxLo}{3}
+\newcommand{\nCycleLo}{23}
+\newcommand{\nCycleHi}{59}
+\newcommand{\nCycleFreeOld}{3}
+\newcommand{\nCycleCostOld}{10}
+\newcommand{\nCycleFreeSpx}{13}
+\newcommand{\nCycleCostSpx}{6}
+\newcommand{\nCycleFreeNdx}{5}
+\newcommand{\nCycleCostRut}{4}
 \newcommand{\nUsualSpxLo}{36}
 \newcommand{\nUsualSpxHi}{64}
-\newcommand{\nUsualIndexLo}{\pending{15}}
-\newcommand{\nUsualIndexHi}{\pending{47}}
-\newcommand{\nUsualCoinLo}{28}
+\newcommand{\nUsualIndexLo}{16}
+\newcommand{\nUsualIndexHi}{47}
+\newcommand{\nUsualCoinLo}{27}
 \newcommand{\nUsualCoinHi}{51}
+\newcommand{\nUsualIndexAllLo}{16}
+\newcommand{\nUsualIndexAllHi}{64}
 \newcommand{\nOldLo}{36}
 \newcommand{\nOldHi}{55}
-\newcommand{\nNewLo}{49}
+\newcommand{\nNewLo}{50}
 \newcommand{\nNewHi}{64}
-\newcommand{\nPointsUsualTwo}{0.06}
+\newcommand{\nPointsUsualTwo}{0.05}
 \newcommand{\nPointsRaysTwo}{0.03}
+\newcommand{\nMidTwo}{30}
 \newcommand{\nPointsUsualFive}{0.32}
 \newcommand{\nPointsRaysFive}{0.12}
+\newcommand{\nMidFive}{52}
 \newcommand{\nPointsUsualBtc}{1.2}
 \newcommand{\nPointsRaysBtc}{0.6}
+\newcommand{\nFullBtc}{41}
+\newcommand{\nCoinFullBtc}{7}
 \newcommand{\nPointsUsualEth}{1.4}
 \newcommand{\nPointsRaysEth}{0.8}
-\newcommand{\nFullIndex}{\pending{0.007}}
-\newcommand{\nFullBtc}{41}
-\newcommand{\nFullEth}{34}
+\newcommand{\nFullEth}{33}
+\newcommand{\nCoinFullEth}{8}
+\newcommand{\nFullIndex}{0.007}
 \newcommand{\nCoinRaysLo}{4}
 \newcommand{\nCoinRaysHi}{18}
 \newcommand{\nSpxLevelBest}{17}
-\newcommand{\nSpxLevelWorst}{13}
-\newcommand{\nOwnLo}{\pending{12}}
-\newcommand{\nOwnHi}{\pending{83}}
-\newcommand{\nScaledCloser}{\pending{24}}
+\newcommand{\nSpxLevelWorst}{14}
+\newcommand{\nOwnLo}{12}
+\newcommand{\nOwnHi}{83}
+\newcommand{\nScaledCloser}{24}
 \newcommand{\nScaledRows}{24}
-\newcommand{\nCloseBest}{\pending{15}}
-\newcommand{\nCloseCoin}{\pending{5}}
-\newcommand{\nDeltaBest}{\pending{8}}
-\newcommand{\nDeltaWorst}{\pending{9}}
-\newcommand{\nFirstTwo}{6}
+\newcommand{\nCloseBest}{15}
+\newcommand{\nCloseCoin}{5}
+\newcommand{\nDeltaBest}{8}
+\newcommand{\nDeltaWorst}{9}
+\newcommand{\nStepCoordLo}{\ensuremath{-}5}
+\newcommand{\nStepCoordHi}{6}
+\newcommand{\nStepLogLo}{\ensuremath{-}3}
+\newcommand{\nStepLogHi}{13}
+\newcommand{\nFirstTwo}{7}
 \newcommand{\nFirstFive}{13}
-\newcommand{\nCoinFullBtc}{7}
-\newcommand{\nCoinFullEth}{8}
-\newcommand{\nRutFull}{\pending{0.0052}}
+\newcommand{\nRutFull}{0.0052}
 \newcommand{\nLevelLinearFive}{2.4}
 \newcommand{\nLevelPowerFive}{1.1}
-\newcommand{\nPairs}{\pending{111{,}829}}
-\newcommand{\nBadUsual}{\pending{66}}
-\newcommand{\nBadLog}{\pending{2}}
-\newcommand{\nReachFirst}{\pending{4.8}}
-\newcommand{\nReachSecond}{\pending{6.2}}
+\newcommand{\nNearFull}{58}
+\newcommand{\nNearTwo}{7}
+\newcommand{\nNearFive}{3}
+\newcommand{\nPairs}{228{,}167}
+\newcommand{\nBadUsual}{90}
+\newcommand{\nBadLog}{2}
+\newcommand{\nReachFirst}{4.8}
+\newcommand{\nReachSecond}{6.2}
+\newcommand{\nDaysBtcDTwoTwo}{16}
+\newcommand{\nDaysSpxDTwoTwo}{29}
+\newcommand{\nDaysWhiteSpxLo}{54}
+\newcommand{\nDaysWhiteSpxHi}{71}
+\newcommand{\nDaysWhiteSpxQuotedLo}{8}
+\newcommand{\nDaysWhiteSpxQuotedHi}{19}
+\newcommand{\nDaysWhiteOldAll}{27}
+\newcommand{\nDaysWhiteNdxAll}{22}
+\newcommand{\nDaysWhiteRutAll}{6}
+\newcommand{\nDaysWhiteCoins}{1}
+\newcommand{\nDaysWhiteCycleHi}{7}
+\newcommand{\nPairShareWhite}{3}
+\newcommand{\nTestedWhite}{1.3}
+\newcommand{\nNightsAllLo}{10}
+\newcommand{\nNightsAllHi}{75}
+\newcommand{\nNightsCycleLo}{0}
+\newcommand{\nNightsCycleHi}{9}
+\newcommand{\nCondLogSparseLo}{69}
+\newcommand{\nCondLogSparseHi}{99}
+\newcommand{\nFallsAll}{0.05}
+\newcommand{\nFallsFew}{0.26}
+\newcommand{\nFallsStock}{0.08}
 \newcommand{\nGammaShort}{1.5}
 \newcommand{\nGammaLong}{1.0}
 \newcommand{\nGammaShortLo}{1.3}
 \newcommand{\nGammaShortHi}{1.8}
-\newcommand{\nLineRaysSpx}{2.9}
-\newcommand{\nLineStrikeSpx}{17.2}
-\newcommand{\nLineDaysSpx}{98}
+\newcommand{\nLineRaysSpx}{2.8}
+\newcommand{\nLineStrikeSpx}{17.1}
+\newcommand{\nLineDaysSpx}{100}
 \newcommand{\nLineRaysBtc}{15}
 \newcommand{\nLineStrikeBtc}{18}
 \newcommand{\nLineStrikeEth}{17}
@@ -71,32 +161,26 @@
 \newcommand{\nShortOldFive}{11}
 \newcommand{\nShortSpxTwo}{11}
 \newcommand{\nShortSpxFive}{12}
-\newcommand{\nLongSameLo}{55}
-\newcommand{\nLongSameHi}{82}
+\newcommand{\nLongSameLo}{56}
+\newcommand{\nLongSameHi}{83}
 \newcommand{\nLongUsualLo}{31}
 \newcommand{\nLongUsualHi}{84}
-\newcommand{\nShortFreeHi}{\pending{6}}
+\newcommand{\nShortFreeHi}{6}
+\newcommand{\nShortWhiteHi}{18}
 \newcommand{\nClockCalendar}{1.22}
 \newcommand{\nClockTrading}{0.37}
-\newcommand{\nDaysBtcDTwoTwo}{\pending{16}}
-\newcommand{\nDaysWhiteCoins}{\pending{1}}
-\newcommand{\nPairShareWhite}{\pending{3}}
-\newcommand{\nLocalGainLo}{\pending{12}}
-\newcommand{\nLocalGainHi}{\pending{38}}
-\newcommand{\nLocalShape}{\pending{7}}
-\newcommand{\nLocalPointsUsualTwo}{0.70}
-\newcommand{\nLocalPointsRaysTwo}{0.50}
+\newcommand{\nLocalGainLo}{12}
+\newcommand{\nLocalGainHi}{38}
+\newcommand{\nLocalShape}{7}
+\newcommand{\nLocalPointsUsualTwo}{0.69}
+\newcommand{\nLocalPointsRaysTwo}{0.49}
 \newcommand{\nLocalPointsUsualFive}{1.25}
 \newcommand{\nLocalPointsRaysFive}{0.77}
-\newcommand{\nNearFull}{58}
-\newcommand{\nNearTwo}{7}
-\newcommand{\nNearFive}{3}
-\newcommand{\nMidTwo}{\pending{30}}
-\newcommand{\nMidFive}{\pending{52}}
-\newcommand{\nStockPairs}{8{,}603}
-\newcommand{\nStockOver}{11}
+\newcommand{\nReachStock}{20.3}
 \newcommand{\nStockAnn}{181}
 \newcommand{\nStockNames}{19}
+\newcommand{\nStockBefore}{718}
+\newcommand{\nStockOrdinary}{540}
 \newcommand{\nBeforeNext}{12}
 \newcommand{\nBeforeNextRest}{5}
 \newcommand{\nBeforeEnds}{23}
@@ -105,52 +189,17 @@
 \newcommand{\nOrdinaryEnds}{39}
 \newcommand{\nBeforeOtherLo}{5}
 \newcommand{\nBeforeOtherHi}{12}
-\newcommand{\nStockBefore}{718}
-\newcommand{\nStockOrdinary}{540}
+\newcommand{\nCompleteAcross}{20}
+\newcommand{\nCompleteAcrossLow}{18}
+\newcommand{\nCompleteAcrossHigh}{23}
+\newcommand{\nLinearAcross}{3}
+\newcommand{\nLinearAcrossLow}{2}
+\newcommand{\nLinearAcrossHigh}{4}
+\newcommand{\nWhiteStockPairs}{9{,}991}
+\newcommand{\nWhiteStockFail}{304}
+\newcommand{\nWhiteStockFailBefore}{300}
+\newcommand{\nWhiteStockSlowBefore}{40}
+\newcommand{\nWhiteStockSlowOrdinary}{0.5}
 \newcommand{\nHalfSpread}{0.2}
 \newcommand{\nSwapHalf}{0.35}
 \newcommand{\nSwap}{0.09}
-\newcommand{\nDaysWhiteSpxLo}{\pending{56}}
-\newcommand{\nDaysWhiteSpxHi}{\pending{71}}
-\newcommand{\nDaysWhiteSpxQuotedLo}{\pending{7}}
-\newcommand{\nDaysWhiteSpxQuotedHi}{\pending{19}}
-\newcommand{\nDaysWhiteOldAll}{\pending{30}}
-\newcommand{\nDaysWhiteNdxAll}{\pending{28}}
-\newcommand{\nDaysWhiteRutAll}{\pending{9}}
-\newcommand{\nLinearAcross}{\pending{3}}
-\newcommand{\nLinearAcrossLow}{\pending{2}}
-\newcommand{\nLinearAcrossHigh}{\pending{4}}
-\newcommand{\nCompleteAcross}{\pending{20}}
-\newcommand{\nCompleteAcrossLow}{\pending{18}}
-\newcommand{\nCompleteAcrossHigh}{\pending{23}}
-\newcommand{\nStepCoordLo}{\pending{\ensuremath{-}5}}
-\newcommand{\nStepCoordHi}{\pending{6}}
-\newcommand{\nStepCoordLoCoin}{\pending{\ensuremath{-}1}}
-\newcommand{\nStepCoordHiCoin}{\pending{0}}
-\newcommand{\nStepLogLo}{\pending{1}}
-\newcommand{\nStepLogHi}{\pending{13}}
-\newcommand{\nStepLogLoCoin}{\pending{1}}
-\newcommand{\nStepLogHiCoin}{\pending{2}}
-\newcommand{\nTestedWhite}{\pending{1.2}}
-\newcommand{\nTestedRaysBest}{\pending{14}}
-\newcommand{\nTestedRaysWorst}{\pending{4}}
-\newcommand{\nNightsAllLo}{\pending{14}}
-\newcommand{\nNightsAllHi}{\pending{76}}
-\newcommand{\nNightsCycleLo}{\pending{??}}
-\newcommand{\nNightsCycleHi}{\pending{??}}
-\newcommand{\nNightsTwoLo}{\pending{0}}
-\newcommand{\nNightsTwoHi}{\pending{20}}
-\newcommand{\nNightsAllCoin}{\pending{2}}
-\newcommand{\nCondRaysAll}{\pending{100}}
-\newcommand{\nCondLogAllLo}{\pending{80}}
-\newcommand{\nCondLogAllHi}{\pending{99}}
-\newcommand{\nCondLogSparseLo}{\pending{69}}
-\newcommand{\nCondLogSparseHi}{\pending{99}}
-\newcommand{\nTestedStockBeforeLo}{\pending{9}}
-\newcommand{\nTestedStockBeforeHi}{\pending{11}}
-\newcommand{\nWhiteStockPairs}{\pending{9{,}991}}
-\newcommand{\nWhiteStockFail}{\pending{304}}
-\newcommand{\nWhiteStockFailBefore}{\pending{300}}
-\newcommand{\nWhiteStockSlowBefore}{\pending{40}}
-\newcommand{\nWhiteStockSlowOrdinary}{\pending{0.5}}
-\newcommand{\nWhiteStockSlowShare}{\pending{99}}

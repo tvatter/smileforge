@@ -180,18 +180,26 @@ check(
   round(first.reach.max(), 1) == 2.5,
   first.reach.tolist(),
 )
-second = q[q.fit == "cvi"]
+second = q[q.fit == "cvi"].iloc[0]
 check(
   "supplement",
-  "where it reaches $986$",
-  any(abs(second[c].max() - 986) < 1 for c in ("near", "reach")),
-  second[["near", "reach", "pairs"]].values.tolist(),
+  "at most $3.9$ between the end knots of the smiles and $20.3$ in all",
+  (round(second.near, 1), round(second.reach, 1)) == (3.9, 20.3),
+  [second.near, second.reach],
 )
 check(
   "supplement",
-  "of 8,603 pairs, far beyond the quotes",
-  (second.pairs == 8603).any(),
-  second.pairs.tolist(),
+  "over $9{,}966$ pairs",
+  second.pairs == 9966,
+  int(second.pairs),
+)
+f = pd.read_parquet(root / "stocks" / "fits.parquet")
+f = f[f.fit == "cvi"].ok
+check(
+  "supplement",
+  "on 17 of 4,720 chains",
+  ((~f).sum(), len(f)) == (17, 4720),
+  [int((~f).sum()), len(f)],
 )
 
 # single years
@@ -213,6 +221,7 @@ for data, design, case, tail in [
   ("spx-2023-24", "monthlies", "2023", " on SPX in 2023"),
   ("rut", "one-out", "2023", " in 2023"),
   ("rut", "one-out", "2024", " in 2024"),
+  ("rut", "cycle", "2023", " in 2023"),
 ]:
   v = year(data, design, case)
   check("supplement", fmt(v) + tail, True, v)
@@ -222,7 +231,8 @@ lost = {(r.data, r.design, r.case) for r in y.itertuples() if r.change > 0}
 check(
   "supplement",
   "there are losses against the usual rule in single years",
-  len(lost) == 5 and all(d in ("monthlies", "one-out") for _, d, _ in lost),
+  len(lost) == 6
+  and all(d in ("monthlies", "one-out", "cycle") for _, d, _ in lost),
   sorted(lost),
 )
 check(

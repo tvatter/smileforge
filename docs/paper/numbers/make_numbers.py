@@ -496,10 +496,20 @@ def comparisons(m):
   pct("CycleNew", gain("spx-2026", "cycle", "usual"))
   for ds, d in cycle:
     others = {r: ratio(ds, d, r) - 1 for r in FREE[1:]}
-    pct(f"CycleFree{KEY[ds]}", min(others.values()), sign=True)
+    best = min(others.values())
+    pct(f"CycleFree{KEY[ds]}", abs(best))
+    says(
+      (best < 0) == (ds == "spx-2023-24")
+      or (ds == "rut" and abs(best) < 0.015),
+      f"5.2: the closest rule with a guarantee on the cycle ({ds})",
+    )
     notes.append(f"cycle, {ds}: closest with a guarantee: {others}")
     scaled = (WHITE, "d1", "d2", "shape", "rays-log")
     others = {r: 1 - ratio(ds, d, r) for r in scaled}
+    says(
+      ds != "ndx" or max(others.values()) < 0.005,
+      "5.3: on the cycle of the Nasdaq-100 no accurate rule is closer",
+    )
     pct(f"CycleCost{KEY[ds]}", max(others.values()), sign=True)
     notes.append(f"cycle, {ds}: closer without one: {others}")
   # 5.3, against the usual rule and the same level at equal strike
@@ -663,6 +673,7 @@ def surfaces(gaps):
       notes.append(f"surfaces {ds} {design}: {y.snapshot.nunique()} days")
   tables["surfaces"] = lines
   pct("DaysBtcDTwoTwo", found["btc-2022-24", "thin-0.4", "d2"][0])
+  pct("DaysSpxDTwoTwo", found["spx-2026", "thin-0.4", "d2"][0])
   # White's rule between all expiries
   every, quoted = (
     pd.Series({ds: found[ds, "all", WHITE][i] for ds in SURFACES})
@@ -937,8 +948,9 @@ def single_stocks(root):
     "stocks over 24: largest value on quoted rays "
     f"{over.reach_quoted.max():.2f}"
   )
-  put("StockPairs", (g.fit == "cvi").sum())
   put("StockOver", len(over))
+  put("ReachStock", g[g.fit == "cvi"].reach.max(), 1)
+  says(over.empty, "2.3: all pairs of stock smiles satisfy the condition")
   x = x[x.fit == "lscw"]
   put("StockAnn", x.announcement.nunique())
   put("StockNames", x.symbol.nunique())
