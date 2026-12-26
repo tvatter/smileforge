@@ -37,6 +37,7 @@ benchmarks. On Python 3.12 the lock reproduces the reference stack (NumPy
 | `make paper` | typesets the article and its supplement in `docs/paper/` |
 | `make paper-checks` | the scripts in `docs/paper/checks` |
 | `make paper-numbers RESULTS=...` | writes the numbers and tables of the paper from a complete run |
+| `make paper-figures` | draws the figures of the paper from the quotes of one day |
 
 Add or change a dependency with `uv add` (with `--group` for a group) so that
 `uv.lock` follows; the `uv-lock` hook and CI refuse a stale lock.

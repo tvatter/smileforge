@@ -6,10 +6,10 @@
 It needs the evaluation code, experiments.benchmark, on the path. RESULTS is the
 folder of one complete run: every data set in rules-DATASET/, the tables of
 `bench rules-report` in rules-report/, the products in rules-money-spx-2026.csv,
-the single stocks with their report in stocks/, and in tables/ the rows that
-both reports write with --tex (rules_tex.py). The program names what is missing
-and stops. The errors, the means over days and the bootstrap by weeks are those
-of rules_report.py.
+the single stocks with their report in stocks/, the tables of `rules_log report`
+in rules-log/, and in tables/ the rows that these reports write with --tex
+(rules_tex.py). The program names what is missing and stops. The errors, the
+means over days and the bootstrap by weeks are those of rules_report.py.
 
 It reads the article and the supplement and writes what they use: numbers.tex,
 with one macro for each number, and tables/NAME.tex for each \\rows{NAME}. The
@@ -22,7 +22,9 @@ those that it does not use are listed.
 A number is printed without its sign, since the text says "lower" or "higher".
 So every number is put with the direction that the text gives it, and one below
 zero contradicts the text. The program lists these and the other sentences that
-no longer hold (`says`) after writing the files, and fails.
+no longer hold (`says`) after writing the files, and ends with the status 3.
+Only the names with Lo and Hi or Low and High of a change that can have either
+sign are printed with a minus sign.
 """
 
 import argparse
@@ -63,21 +65,16 @@ SPX, INDEXES, COINS = (
   ("ndx", "rut"),
   ("btc-2022-24", "eth-2022-24"),
 )
-# The other data sets: only their pairs of neighboring smiles are read here.
-OTHERS = ("spx-dev", "spx-test", "btc-test", "eth-test", "crypto-dev")
+# The other data sets. Of these only the pairs of neighboring smiles are read.
+LATE = ("spx-dev", "spx-test")
+OTHERS = (*LATE, "btc-test", "eth-test", "crypto-dev")
 CHAIN = {
   "cycle": "cycle",
   "monthlies": "monthly",
   "thin-0.4": "$2.2$",
   "thin-0.8": "$5$",
 }
-CH = {
-  "one-out": "Full",
-  "cycle": "Cycle",
-  "monthlies": "Mon",
-  "thin-0.4": "Two",
-  "thin-0.8": "Five",
-}
+CH = {"one-out": "Full", "thin-0.4": "Two", "thin-0.8": "Five"}
 SPARSE = ("thin-0.4", "thin-0.8")
 # The chains of each data set in Table 4.
 SURFACES = {
@@ -124,7 +121,6 @@ COLS = [
   "mid_power",
   "vol_err",
   "vol_power",
-  "vol_own",
   "level",
   "power_level",
   "own_level",
@@ -155,7 +151,17 @@ OWN = (
   "intervals",
   "rules-full",
   "stocks-levels",
+  "tested",
 )
+# The reports, and the data sets that are read from them.
+REPORTS = {
+  "rules-report/sample.csv": DATA,
+  "rules-report/exponents.csv": ("spx-2023-24", *LATE),
+  "rules-report/local_rules.csv": DATA,
+  "rules-report/tested.csv": DATA,
+  "rules-report/tested_days.csv": (*DATA, *LATE),
+  "rules-log/condition.csv": (*DATA, *LATE, "btc-test", "eth-test"),
+}
 numbers, tables, notes, wrong = {}, {}, [], []
 
 
@@ -199,10 +205,11 @@ def pct(name, value, **k):
   put(name, 100 * value, **k)
 
 
-def span(name, values):
-  """The least and the largest of some changes, in percent."""
-  pct(name + "Lo", min(values))
-  pct(name + "Hi", max(values))
+def span(name, values, **k):
+  """The least and the largest of some shares or changes, in percent."""
+  v = pd.Series([*values])
+  pct(name + "Lo", v.min(), **k)
+  pct(name + "Hi", v.max(), **k)
 
 
 def needed(rows):
@@ -210,9 +217,11 @@ def needed(rows):
   return [
     *(f"rules-{ds}/{t}.parquet" for ds in DATA for t in ("errors", "smiles")),
     *(f"rules-{ds}/gaps.parquet" for ds in (*DATA, *OTHERS)),
-    *(f"rules-report/{t}.csv" for t in ("sample", "exponents", "local_rules")),
+    *REPORTS,
     "rules-money-spx-2026.csv",
-    *(f"stocks/{t}" for t in ("errors.parquet", "gaps.parquet", "levels.csv")),
+    *(f"stocks/{t}.parquet" for t in ("errors", "gaps")),
+    *(f"stocks/{t}.csv" for t in ("levels", "tested")),
+    *(f"rules-log/stocks_{t}.csv" for t in ("windows", "theta")),
     *(f"tables/{name}.tex" for name in sorted(rows)),
   ]
 
@@ -238,8 +247,13 @@ def missing(root, files):
     chains = SPARSE if ds in COINS else CHAIN
     check(f"rules-{ds}/errors.parquet", COLS, ("one-out", *chains), RULES)
   parts = [f"{part}_{r}" for r in CHECKED for part in ("g", "inner")]
+  parts += [f"growth_{WHITE}"]  # the reports leave out the test without it
   for ds in (*DATA, *OTHERS):
-    check(f"rules-{ds}/gaps.parquet", parts, SURFACES.get(ds, ()))
+    chains = CHAIN if ds in (*SPX, *LATE, *INDEXES) else SPARSE
+    check(f"rules-{ds}/gaps.parquet", parts, ("all", *chains))
+  for name, sets in REPORTS.items():
+    if short := {*sets} - {*pd.read_csv(root / name).data}:
+      lost.append(f"{name}: {', '.join(sorted(short))}")
   return lost
 
 
@@ -258,9 +272,12 @@ def header(root, files):
     capture_output=True,
     text=True,
   ).stdout.strip()
+  source, commits = root.name, root / "COMMITS.txt"
+  if commits.is_file():  # those of the runs behind the reports
+    source += f": {' '.join(commits.read_text().split())}"
   return (
-    f"% Results {total.hexdigest()[:12]} ({root.name}), evaluation code "
-    f"{commit}. Written by numbers/make_numbers.py, do not edit."
+    f"% Results {total.hexdigest()[:12]} ({source}), evaluation code {commit}. "
+    "Written by numbers/make_numbers.py, do not edit."
   )
 
 
@@ -348,7 +365,6 @@ def market(root, ds):
   if ds not in COINS:
     out["gamma"] = rr.exponents(s).droplevel(0)
     out["skew"] = rr.skews(x, s)
-    out["skewfar"] = rr.skews(x[x.beyond].assign(maturity="far"), s)
     by = ("design", "maturity")
     p, e = (rr.daily(x, v, by) for v in ("power", "err"))
     p, e = (t.groupby(level=by, observed=True).mean() for t in (p, e))
@@ -367,6 +383,13 @@ def row(*xs):
   return " & ".join(xs) + r"\\"
 
 
+def share(x):
+  """A share in percent, as the tables have it."""
+  if pd.isna(x):
+    return "--"
+  return "$<1$" if 0 < x < 0.005 else f"{100 * x:.0f}"
+
+
 def percent(x):
   """A change in percent with its sign, but zero without one."""
   n = round(100 * x)
@@ -381,13 +404,13 @@ def interval(c):
   return f"{percent(c['change'])} [{', '.join(ends)}]"
 
 
-def by_market(cells):
+def by_market(cells, chains=CHAIN):
   """Rows: market and chain, those that a market has. `cells` gives the other
   cells of a row."""
   for i, (ds, (label, _)) in enumerate(DATA.items()):
     if i:
       yield r"\addlinespace[2pt]"
-    for d, chain in CHAIN.items():
+    for d, chain in chains.items():
       if xs := cells(ds, d):
         yield row(label, chain, *xs)
         label = ""
@@ -441,13 +464,9 @@ def comparisons(m):
           text = ", ".join(f"{r} {100 * v:+.1f}%" for r, v in less.items())
           notes.append(f"closer than rays: {ds} {d}: {text}")
   sparse = [(ds, d) for ds in DATA for d in SPARSE]
+  rows = [(ds, d) for ds in DATA for d in CHAIN if d in m[ds]["err"].index]
   says(
-    all(
-      ratio(ds, d, "rays-variance") > 1
-      for ds in DATA
-      for d in CHAIN
-      if d in m[ds]["err"].index
-    ),
+    all(ratio(*k, "rays-variance") > 1 for k in rows),
     "2.3: averages of V^2 along rays are farther than those of V",
   )
   # 5.2, on the sparse chains: errors above those along rays
@@ -468,7 +487,7 @@ def comparisons(m):
   put("MoreHi", max(model_free), 1)
   span("MonSpx", [1 - ratio(ds, "monthlies", r) for ds in SPX for r in both])
   span("MonRut", [1 - ratio("rut", "monthlies", r) for r in both])
-  span("MonNdx", [ratio("ndx", "monthlies", r) - 1 for r in both])
+  pct("MonNdxLo", min(ratio("ndx", "monthlies", r) - 1 for r in both))
 
   # 5.3, against the usual rule and the same level at equal strike
   for name, sets in (("Spx", SPX), ("Index", INDEXES), ("Coin", COINS)):
@@ -489,15 +508,10 @@ def comparisons(m):
   full = [m[ds]["err"].loc["one-out"] for ds in (*SPX, *INDEXES)]
   put("FullIndex", max(abs(e["usual"] - e["rays"]) for e in full), 3)
   every = [(ds, d) for ds in COINS for d in ("one-out", *SPARSE)]
-  span("CoinLevel", [1 - ratio(*k, "strike", "usual") for k in every])
   span("CoinRays", [gain(*k, "same") for k in every])
-  one = [(ds, d) for ds in SPX for d in SPARSE]
-  for name, v in (
-    ("SpxLevel", [1 - ratio(*k, "strike", "usual") for k in one]),
-    ("SpxRays", [gain(*k, "linear") for k in one]),
-  ):
-    pct(name + "Best", max(v))
-    pct(name + "Worst", -min(v))
+  v = [1 - ratio(ds, d, "strike", "usual") for ds in SPX for d in SPARSE]
+  pct("SpxLevelBest", max(v))
+  pct("SpxLevelWorst", -min(v))
   span("Own", [gain(*k, "own") for k in sparse])
   # 5.3, against the accurate rules without a guarantee
   close = {
@@ -514,28 +528,33 @@ def comparisons(m):
   )
   best, worst = max(close, key=close.get), min(close, key=close.get)
   notes.append(f"closest and farthest: {best}, {worst}")
-  put("LogCloser", n["rays-log"])
-  put("SparseRows", len(sparse))
   put("ScaledCloser", n[WHITE] + n["shape"])
   put("ScaledRows", 2 * len(sparse))
-  pct("LogBest", max(v for (_, r), v in close.items() if r == "rays-log"))
   pct("CloseBest", close[best])
-  pct("CloseWorst", -close[worst])
   coin = [v for (k, _), v in close.items() if k[0] in COINS]
   put("CloseCoin", np.ceil(100 * max(abs(v) for v in coin)))
   notes.append(f"the same on the coins: {-max(coin):+.3f} to {-min(coin):+.3f}")
   delta = [v for (_, r), v in close.items() if r in ("d1", "d2")]
   pct("DeltaBest", max(delta))
   pct("DeltaWorst", -min(delta))
+  # from White's rule to log V along rays, and from there to V
+  for name, a, b in (
+    ("StepCoord", "rays-log", WHITE),
+    ("StepLog", "rays", "rays-log"),
+  ):
+    step = {k: ratio(*k, a, b) - 1 for k in rows}
+    coin = [v for (ds, _), v in step.items() if ds in COINS]
+    span(name, step.values(), sign=True)
+    pct(f"{name}LoCoin", min(coin), sign=True)
+    pct(f"{name}HiCoin", max(coin), sign=True)
   # 5.1, the claims that failed
   pct("FirstTwo", -gain("spx-2023-24", "thin-0.4", "linear"))
   pct("FirstFive", -gain("spx-2023-24", "thin-0.8", "linear"))
   put("RutFull", m["rut"]["full"]["usual"]["diff"], 4)
   # Section 4, the level
-  for d, digits in (("one-out", 2), ("thin-0.8", 1)):
-    r = m["spx-2026"]["level"].loc[(d, True)]
-    put(f"LevelLinear{CH[d]}", r.linear, digits)
-    put(f"LevelPower{CH[d]}", r.power, digits)
+  r = m["spx-2026"]["level"].loc[("thin-0.8", True)]
+  put("LevelLinearFive", r.linear, 1)
+  put("LevelPowerFive", r.power, 1)
   at = [m[ds]["level"].loc[(d, True)] for ds, d in sparse]
   says(
     all(r.power < r.linear for r in at),
@@ -573,22 +592,13 @@ def violations(gaps):
   g = pd.concat(gaps.values())
   key = ["underlying", "day", "T0", "T1"]
   put("Pairs", len(g.drop_duplicates(key)))
-  put("Smiles", len(g))
-  for r, name in {
-    "rays": "",
-    "strike": "Usual",
-    "d1": "DOne",
-    "d2": "DTwo",
-    "shape": "Shape",
-    "rays-log": "Log",
-  }.items():
-    bad = g[g[f"g_{r}"] < -1e-9]
-    inside = bad[bad[f"quoted_{r}"].astype(bool)]
-    if not name:
-      says(not len(bad), "5.3: averages along rays never fail")
-      continue
-    put(f"Bad{name}", len(bad.drop_duplicates(key)))
-    put(f"Quoted{name}", len(inside.drop_duplicates(key)))
+  bad = {
+    r: len(g[g[f"g_{r}"] < -1e-9].drop_duplicates(key))
+    for r in ("rays", "strike", "rays-log")
+  }
+  says(not bad["rays"], "5.3: averages along rays never fail")
+  put("BadUsual", bad["strike"])
+  put("BadLog", bad["rays-log"])
   reach = g.groupby("fit").reach.max()
   put("ReachFirst", reach["lscw"], 1)
   put("ReachSecond", reach["cvi"], 1)
@@ -608,8 +618,8 @@ INSIDE = ("inner", "growth_inner")
 def surfaces(gaps):
   """Table 4: the share of the days on which the surface of a rule has
   arbitrage, with the first fit and the main clock. A day of the chain `cycle`
-  has one surface for each of the three cycles and counts with the share of them
-  that fail, as its error is their mean."""
+  has a surface for each of the three cycles, and all of them count, as in
+  fallback.days."""
   chains = {
     "all": "all expiries",
     "cycle": "cycle",
@@ -620,7 +630,7 @@ def surfaces(gaps):
     "spx-test": r"SPX, July--Dec.\ 2025",
     "spx-dev": "SPX, Jan.--June 2025",
   }
-  share, lines = {}, []
+  found, lines = {}, []
   for ds, designs in SURFACES.items():
     if lines:
       lines.append(r"\addlinespace[2pt]")
@@ -629,64 +639,111 @@ def surfaces(gaps):
     for design in designs:
       y, cells = g[g.design == design], []
       for r in CHECKED:
-        each = [
-          bad.groupby([y.snapshot, y.part]).any().groupby("snapshot").mean()
+        v = found[ds, design, r] = [
+          bad.groupby([y.snapshot, y.part]).any().mean()
           for bad in (fails(y, r), fails(y, r, INSIDE))
         ]
-        v = share[ds, design, r] = [100 * t.mean() for t in each]
-        first = "$<1$" if 0 < v[0] < 0.5 else f"{v[0]:.0f}"
-        cells.append(f"{first} ({v[1]:.0f})" if v[0] else "0")
+        cells.append(f"{share(v[0])} ({share(v[1])})" if v[0] else "0")
       lines.append(row(label, chains[design], *cells))
       label = ""
-      notes.append(f"surfaces {ds} {design}: {len(each[0])} days")
+      notes.append(f"surfaces {ds} {design}: {y.snapshot.nunique()} days")
   tables["surfaces"] = lines
-  for ds, start in (("spx-2026", "Days"), ("btc-2022-24", "DaysBtc")):
-    for name, r in {
-      "White": WHITE,
-      "Shape": "shape",
-      "DTwo": "d2",
-      "DOne": "d1",
-    }.items():
-      for design in SURFACES[ds]:
-        at = f"{start}{name}{CH.get(design, 'All')}"
-        put(at, share[ds, design, r][0])
-        put(f"{at}Quoted", share[ds, design, r][1])
+  pct("DaysBtcDTwoTwo", found["btc-2022-24", "thin-0.4", "d2"][0])
   # White's rule between all expiries
-  every = {ds: share[ds, "all", WHITE] for ds in SURFACES}
-  spx = [every[ds] for ds in ("spx-dev", "spx-test", "spx-2026")]
-  for name, v in zip(("", "Quoted"), zip(*spx)):
-    put(f"DaysWhiteSpx{name}Lo", min(v))
-    put(f"DaysWhiteSpx{name}Hi", max(v))
-  others = [every[ds][0] for ds in ("spx-2023-24", *INDEXES)]
-  for ds, v in zip(("spx-2023-24", *INDEXES), others):
-    put(f"DaysWhite{KEY[ds]}All", v)
-  put("DaysWhiteOtherLo", min(others))
-  put("DaysWhiteOtherHi", max(others))
-  put("DaysWhiteCoins", max(every[ds][0] for ds in COINS))
+  every, quoted = (
+    pd.Series({ds: found[ds, "all", WHITE][i] for ds in SURFACES})
+    for i in (0, 1)
+  )
+  span("DaysWhiteSpx", every[["spx-2026", *LATE]])
+  span("DaysWhiteSpxQuoted", quoted[["spx-2026", *LATE]])
+  for ds in ("spx-2023-24", *INDEXES):
+    pct(f"DaysWhite{KEY[ds]}All", every[ds])
+  pct("DaysWhiteCoins", every[[*COINS]].max())
   says(
-    max(every, key=lambda ds: every[ds][0]) == "spx-2026",
+    every.idxmax() == "spx-2026",
     "5.3: SPX in 2026 is the worst sample for White's rule",
   )
   for r, name in {"rays": "rays", "strike": "the usual rule"}.items():
-    bad = [k[:2] for k, v in share.items() if k[2] == r and v[0]]
+    bad = [k[:2] for k, v in found.items() if k[2] == r and v[0]]
     says(not bad, f"5.3: no failures of {name} in Table 4 (but {bad})")
-  logs = {k[:2]: v for k, v in share.items() if k[2] == "rays-log" and v[0]}
-  notes.append(f"days with arbitrage, log V: {logs}")
+  logs = {k[:2]: v for k, v in found.items() if k[2] == "rays-log" and v[0]}
+  notes.append(f"share of the days with arbitrage, log V: {logs}")
   says(
-    all(v[0] < 0.5 and v[1] == 0 for v in logs.values()),
+    all(v[0] < 0.005 and v[1] == 0 for v in logs.values()),
     "5.3: averages of log V fail on nearly no day, and beyond the quotes",
   )
   # the pairs of the first row
   g = gaps["spx-2026"]
   g = g[(g.fit == "lscw") & (g.clock == rr.main_clock(g)) & (g.design == "all")]
   assert not g.duplicated(["snapshot", "T0", "T1"]).any()
-  for name, r in (("White", WHITE), ("Shape", "shape")):
-    y = fails(g, r)
-    pct(f"PairShare{name}", y.mean())
-    notes.append(
-      f"pairs with all expiries kept, first fit, SPX 2026, {r}: "
-      f"{y.sum()} of {len(y)}"
-    )
+  y = fails(g, WHITE)
+  pct("PairShareWhite", y.mean())
+  notes.append(
+    "pairs with all expiries kept, first fit, SPX 2026, on which White's rule "
+    f"fails: {y.sum()} of {len(y)}"
+  )
+
+
+def with_test(root):
+  """5.3: White's rule where it passes a test between two expiries, and averages
+  along rays elsewhere (fallback.py)."""
+  t = pd.read_csv(root / "rules-report" / "tested.csv")
+  t = t[(t.fit == "lscw") & (t.span == "beyond 14d")]
+  t = t[t.rule == "white-or-rays"].set_index(["against", "data", "design"])
+  days = pd.read_csv(root / "rules-report" / "tested_days.csv")
+  days = days[(days.fit == "lscw") & (days.clock == "trading")]
+  days = days.set_index(["data", "design"])
+  white, rays = (t.loc[r] for r in (WHITE, rr.RULE))
+
+  def cells(ds, d):
+    if (ds, d) not in days.index:
+      return None
+    r = days.loc[(ds, d)]
+    last = share(r.chains_fail), share(r.nights_changed)
+    if d == "all":  # it hides nothing
+      return ["--"] * 4 + [*last]
+    a, b = white.loc[(ds, d)], rays.loc[(ds, d)]
+    return [*map(cell, (a.base, a.mix, b.base)), interval(b), *last]
+
+  tables["tested"] = by_market(cells, {"all": "all expiries"} | CHAIN)
+  a, b = (
+    r[r.index.isin(DATA, 0) & r.index.isin(CHAIN, 1)].change
+    for r in (white, rays)
+  )
+  pct("TestedWhite", a.abs().max(), digits=1)
+  pct("TestedRaysBest", -b.min())
+  pct("TestedRaysWorst", b.max())
+  nights = days.nights_changed.unstack("design")
+  indexes = nights.loc[[*SPX, *LATE, *INDEXES]]
+  span("NightsAll", indexes["all"])
+  span("NightsCycle", indexes["cycle"])
+  span("NightsTwo", indexes["thin-0.4"])
+  pct("NightsAllCoin", nights.loc[[*COINS], "all"].max())
+
+
+def log_condition(root):
+  """The shares of the pairs of neighboring smiles that satisfy the condition
+  for averages of V along rays, between all expiries, and the one for averages
+  of log V, also on the other chains of the tables (rules_log.py)."""
+  name = "rules-log/condition.csv"
+  t = pd.read_csv(root / name)
+  t = t[(t.fit == "lscw") & t.data.isin(REPORTS[name])]
+  every = t[t.design == "all"]
+  least = every.rays.min()
+  pct("CondRaysAll", least)
+  says(
+    least == 1 or least < 0.995,
+    f"\\nCondRaysAll is rounded to 100, but some pairs fail ({least:.5f})",
+    "CondRaysAll",
+  )
+  span("CondLogAll", every["log"])
+  chains = t[t.design.isin(CHAIN)]
+  span("CondLogSparse", chains["log"])
+  says(
+    chains.rays.min() == 1,
+    "5.3: on the sparse and the monthly chains all pairs satisfy the condition "
+    f"for averages of V (the smallest share is {chains.rays.min():.5f})",
+  )
 
 
 def intervals(m):
@@ -761,20 +818,18 @@ def maturities(root, m):
   tables["maturity"] = lines
   put("GammaShort", q["gamma"].g[classes[0]], 1)
   put("GammaLong", q["gamma"].g[classes[-1]], 1)
-  old = m["spx-2023-24"]["gamma"].g
-  put("GammaOldShort", old[classes[0]], 1)
-  put("GammaOldMid", old[classes[1]], 1)
   e = pd.read_csv(root / "rules-report" / "exponents.csv")
   e = e[e.maturity == classes[0]].set_index("data").g
   e = e[["spx-dev", "spx-2023-24", "spx-test"]]
   put("GammaShortLo", e.min(), 1)
   put("GammaShortHi", e.max(), 1)
-  for ds in ("spx-2026", *COINS):
-    r = m[ds]["lines"]
-    digits = 1 if ds == "spx-2026" else 0
-    put(f"LineRays{KEY[ds]}", r.rays, digits)
-    put(f"LineStrike{KEY[ds]}", r.strike, digits)
-    pct(f"LineDays{KEY[ds]}", r.closer)
+  spx, btc, eth = (m[ds]["lines"] for ds in ("spx-2026", *COINS))
+  put("LineRaysSpx", spx.rays, 1)
+  put("LineStrikeSpx", spx.strike, 1)
+  pct("LineDaysSpx", spx.closer)
+  put("LineRaysBtc", btc.rays)
+  put("LineStrikeBtc", btc.strike)
+  put("LineStrikeEth", eth.strike)
   short = {
     (ds, d): m[ds]["maturity"].loc[(d, classes[0])]
     for ds in (*SPX, *INDEXES)
@@ -782,9 +837,6 @@ def maturities(root, m):
   }
   for ds in SPX:
     for d in SPARSE:
-      size = m[ds]["skewfar"].loc[(d, "far")]
-      put(f"Skew{KEY[ds]}{CH[d]}Strike", size.strike_size)
-      put(f"Skew{KEY[ds]}{CH[d]}Rays", size.rays_size)
       e = short[ds, d]
       pct(f"Short{KEY[ds]}{CH[d]}", e.rays / e.strike - 1)
   long = [q["maturity"].loc[(d, c)] for d in SPARSE for c in classes[2:]]
@@ -799,18 +851,13 @@ def maturities(root, m):
     "5.2: normal volatility and equal probability are closer within two weeks",
     "ShortFreeHi",
   )
-  # the clock on the full chains: trading against calendar time
+  # the clock on the full chain: trading against calendar time
   f = [("fit", "=", "lscw"), ("design", "=", "one-out"), ("rule", "=", rr.RULE)]
-  for ds in ("spx-2026", *COINS):
-    path = root / f"rules-{ds}" / "errors.parquet"
-    x = pq.read_table(path, columns=COLS, filters=f).to_pandas()
-    x = x[x["T"] * 365 <= rr.SHORT]
-    if ds == "spx-2026":
-      c = rr.clocks(x)
-      put("ClockCalendar", c["calendar"], 2)
-      put("ClockTrading", c["trading"], 2)
-    else:
-      pct(f"Weekend{KEY[ds]}", -rr.clocks(x, "power")["change"])
+  path = root / "rules-spx-2026" / "errors.parquet"
+  x = pq.read_table(path, columns=COLS, filters=f).to_pandas()
+  c = rr.clocks(x[x["T"] * 365 <= rr.SHORT])
+  put("ClockCalendar", c["calendar"], 2)
+  put("ClockTrading", c["trading"], 2)
 
 
 def single_stocks(root):
@@ -842,13 +889,11 @@ def single_stocks(root):
   others = []
   for (w, d), name in STOCKS.items():
     t = x[(x.window == w) & (x.design == d)]
-    for part, y in (("", t), ("Rest", t[t.symbol != "TSLA"])):
-      pct(name + part, -st.compare(y).get("change", math.nan))
-    day = st.daily(t)
-    gain = (day["strike"] - day["rays"]).dropna()
-    tesla = gain.index.get_level_values("announcement").str.startswith("TSLA")
-    pct(f"{name}Tesla", gain[tesla].sum() / gain.sum())
+    pct(name, -st.compare(t).get("change", math.nan))
     if w == "before":
+      rest = st.compare(t[t.symbol != "TSLA"])
+      pct(f"{name}Rest", -rest.get("change", math.nan))
+      day = st.daily(t)
       e = {r: day[r].mean() for r in ("rays-variance", "normal", "quantiles")}
       e = {r: 1 - v / day["rays"].mean() for r, v in e.items()}
       others += e.values()
@@ -860,24 +905,16 @@ def single_stocks(root):
   # with levels that can be computed
   f = pd.read_csv(root / "stocks" / "levels.csv")
   f = f[f.fit == "lscw"].set_index(["window", "design", "level"]).sort_index()
-  # where the text says that averages along rays are farther
-  farther = {
-    ("Complete", "BeforeNext"),
-    ("Complete", "BeforeEnds"),
-    ("Complete", "Across"),
-    ("Linear", "Across"),
-  }
-  for at, name in (STOCKS | {("before", "across"): "Across"}).items():
-    for level, kind in (("usual", "Complete"), ("linear", "Linear")):
-      c = f.loc[(*at, level)]
-      pct(kind + name, c.change if (kind, name) in farther else -c.change)
-      pct(f"{kind}{name}Low", c.change_lo95, sign=True)
-      pct(f"{kind}{name}High", c.change_hi95, sign=True)
-    c = f.loc[(*at, "usual")]
-    put(f"{name}Usual", c.base, 3)
-    put(f"{name}Rays", c.rays, 3)
-  c = f.loc[("before", "ends", "usual")]
-  put("EventTimes", c.rays / c.base, 1)
+  for level, kind in (("usual", "Complete"), ("linear", "Linear")):
+    c = f.loc[("before", "across", level)]
+    pct(f"{kind}Across", c.change)  # farther
+    pct(f"{kind}AcrossLow", c.change_lo95, sign=True)
+    pct(f"{kind}AcrossHigh", c.change_hi95, sign=True)
+  says(
+    all(f.loc[(*at, "linear"), "change"] < 0 for at in STOCKS),
+    "5.5: with the linear variance rays are closer than the usual rule in all "
+    "four cases of the table",
+  )
   lines = []
   for (w, d), start in zip(
     STOCKS,
@@ -893,6 +930,34 @@ def single_stocks(root):
     changes = (interval(r.loc[v]) for v in ("linear", "usual"))
     lines.append(row(*start, *map(cell, levels.to_numpy().ravel()), *changes))
   tables["stocks-levels"] = lines
+  # White's rule with the test, with the power of time
+  t = pd.read_csv(root / "stocks" / "tested.csv")
+  t = t[(t.level == "power") & (t.fit == "lscw") & (t.window == "before")]
+  t = t[(t.rule == "white-or-rays") & (t.against == rr.RULE)]
+  t = t.set_index("design").change[["next", "ends"]]
+  span("TestedStockBefore", t, sign=True)
+
+
+def white_on_stocks(root):
+  """5.5: the pairs of smiles of single stocks on which the total variance of
+  White's rule falls between quoted strikes, and theta, the growth of the total
+  variance at the money (rules_log.py, point 14 of the protocol)."""
+  w = pd.read_csv(root / "rules-log/stocks_windows.csv").set_index("window")
+  t = pd.read_csv(root / "rules-log/stocks_theta.csv")
+  slow = t[t.steep.isin(["<0.1", "0.1-0.25", "0.25-0.5"])]
+  slow = slow.groupby("window")[["pairs", "fail"]].sum()
+  slow = slow.reindex(w.index, fill_value=0)
+  put("WhiteStockPairs", w.pairs.sum())
+  put("WhiteStockFail", w.fail.sum())
+  put("WhiteStockFailBefore", w.fail["before"])
+  says(
+    2 * w.fail["before"] > w.fail.sum(),
+    "5.5: White's rule has most of its failures before announcements",
+  )
+  pct("WhiteStockSlowBefore", slow.pairs["before"] / w.pairs["before"])
+  part = slow.pairs["ordinary"] / w.pairs["ordinary"]
+  pct("WhiteStockSlowOrdinary", part, digits=1)
+  pct("WhiteStockSlowShare", slow.fail["before"] / w.fail["before"])
 
 
 def products(root):
@@ -904,8 +969,6 @@ def products(root):
   put("HalfSpread", t.loc[("forward", 0), "half"], 1)
   put("SwapHalf", t.loc[("variance", 0), "half"], 2)
   put("Swap", t.loc[("variance", 0), "size"], 2)
-  put("LocalBelow", t.loc[("local", -2), "size"], 1)
-  put("LocalAbove", t.loc[("local", 2), "size"], 1)
 
 
 def full_chains(m):
@@ -954,16 +1017,20 @@ def main():
   expiries_near(m)
   violations(gaps)
   surfaces(gaps)
+  with_test(root)
+  log_condition(root)
   maturities(root, m)
   tables["intervals"] = intervals(m)
   local(root)
   single_stocks(root)
+  white_on_stocks(root)
   products(root)
   tables["rules-full"] = full_chains(m)
   assert {*tables} == {*OWN}
   text = {name: "\n".join(lines) + "\n" for name, lines in tables.items()}
   for name in copied:
-    text[name] = (root / "tables" / f"{name}.tex").read_text()
+    rows = (root / "tables" / f"{name}.tex").read_text()
+    text[name] = rows.replace("Cboe cycle", CHAIN["cycle"])
   if lost := sorted(MACROS - {*numbers}):
     sys.exit(f"used in the text, but not defined here: {', '.join(lost)}")
 
@@ -986,7 +1053,8 @@ def main():
   print(f"{len(rest)} macros that the text does not use:", *rest)
   print("tables that it does not use:", ", ".join({*OWN} - ROWS) or "none")
   if wrong:
-    sys.exit("\n  ".join(["the text and the numbers disagree:", *wrong]))
+    print("\n  ".join(["the text and the numbers disagree:", *wrong]))
+    sys.exit(3)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 # Thin wrappers around uv. Run `make` for the list.
-.PHONY: help sync lint typecheck check format test test-lowest replay build note paper paper-checks paper-numbers clean
+.PHONY: help sync lint typecheck check format test test-lowest replay build note paper paper-checks paper-numbers paper-figures clean
 .DEFAULT_GOAL := help
 
 UV := uv
@@ -58,21 +58,28 @@ paper-checks: ## Check the theorems of the paper and the headers of its numbers
 $(PAPER_CHECKS):
 	python $@
 
-# make_numbers.py needs experiments.benchmark.rules_report. On a branch without
-# it, put the src of a checkout that has it on PYTHONPATH. PYTHON is any
-# interpreter with the packages of the group bench.
+# These two need experiments.benchmark.rules_report. On a branch without it, put
+# the src of a checkout that has it on PYTHONPATH. PYTHON is any interpreter with
+# the packages of the group bench. make_numbers.py ends with 3 if the files are
+# written but contradict the text; the other checks run then, too.
 PYTHON ?= $(UV) run python
 RESULTS ?=
 CBOE ?=
 paper-numbers: ## Write numbers.tex and tables/ of the paper from RESULTS=DIR, a complete run; with CBOE=DIR, check the typed numbers
 	@test -n "$(RESULTS)" || { echo "usage: make paper-numbers RESULTS=<complete run> [CBOE=<Cboe's two lists>]"; exit 2; }
-	$(PYTHON) -B docs/paper/numbers/make_numbers.py "$(RESULTS)"
-	$(PYTHON) -B docs/paper/checks/headers.py
-ifneq ($(CBOE),)
-	$(PYTHON) -B docs/paper/numbers/check_typed.py "$(RESULTS)" "$(CBOE)"
-else
-	@echo "The numbers typed in the texts are not checked: this needs CBOE=<folder>, see docs/paper/numbers/check_typed.py"
-endif
+	@$(PYTHON) -B docs/paper/numbers/make_numbers.py "$(RESULTS)"; bad=$$?; \
+	case $$bad in 0|3) ;; *) exit $$bad ;; esac; \
+	$(PYTHON) -B docs/paper/checks/headers.py || bad=1; \
+	if [ -n "$(CBOE)" ]; then \
+	  $(PYTHON) -B docs/paper/numbers/check_typed.py "$(RESULTS)" "$(CBOE)" || bad=1; \
+	else \
+	  echo "The numbers typed in the texts are not checked: this needs CBOE=<folder>, see docs/paper/numbers/check_typed.py"; \
+	fi; exit $$bad
+
+# The figures do not depend on a run: they fit the quotes of one day again.
+paper-figures: ## Draw the two figures of the paper from the quotes in SMILEFORGE_DATA
+	$(PYTHON) -B -m experiments.paper_figure "$(CURDIR)/docs/figures/paper-hidden.pdf"
+	$(PYTHON) -B docs/paper/numbers/figure.py
 
 clean: ## Remove build artifacts and caches
 	rm -rf build/ dist/ htmlcov/ .coverage coverage.xml .pytest_cache/ .ruff_cache/

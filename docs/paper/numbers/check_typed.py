@@ -187,6 +187,12 @@ check(
   any(abs(second[c].max() - 986) < 1 for c in ("near", "reach")),
   second[["near", "reach", "pairs"]].values.tolist(),
 )
+check(
+  "supplement",
+  "of 8,603 pairs, far beyond the quotes",
+  (second.pairs == 8603).any(),
+  second.pairs.tolist(),
+)
 
 # single years
 b = pd.read_csv(report / "robust.csv").set_index(["data", "design", "case"])
