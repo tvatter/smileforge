@@ -135,7 +135,9 @@ def main(argv=None):
 
   a.plot([], [], "o", color=TEXT, ms=3.5, label="kept expiry")
   a.plot([], [], ".", color=QUOTE, ms=3.5, label="hidden expiry")
-  a.legend(frameon=False, fontsize=7, loc="best", handlelength=1.4)
+  a.plot([], [], **usual, label="usual rule")
+  a.plot([], [], **rays, label="$V$ along rays")
+  a.legend(frameon=False, fontsize=7, loc="upper left", handlelength=2.2)
   b.plot([], [], color=QUOTE, lw=0.7, label="bid-ask")
   b.plot([], [], **usual, label="usual rule")
   b.plot([], [], **rays, label="$V$ along rays")
