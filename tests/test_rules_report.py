@@ -710,7 +710,7 @@ def test_rows_have_the_numbers_of_the_report(reported, tmp_path):
   part = far[far.design == "cycle"]
   assert part.part.nunique() == 3
   rays = mean(part, "rays", "power")
-  assert row[:3] == ["", "Cboe cycle", f"{rays:.3f}"]
+  assert row[:3] == ["", "cycle", f"{rays:.3f}"]
   assert len(row) == 7
   for cell, rule in zip(row[3:], report.FREE):
     change = 100 * (rays / mean(part, rule, "power") - 1)

@@ -148,7 +148,7 @@ SPANS = {
 CHAINS = {
   "one-out": "full",
   "monthlies": "monthly",
-  "cycle": "Cboe cycle",
+  "cycle": "cycle",
   "thin-0.4": "factor $2.2$",
   "thin-0.8": "factor $5$",
 }
