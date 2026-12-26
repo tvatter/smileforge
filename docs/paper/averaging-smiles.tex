@@ -478,7 +478,7 @@ jumps, as it does at equal strike.
 \section{Why rays}\label{sec:sharp}
 
 Neither the bound nor the rays are due to our proof. This section shows what goes wrong above 24, at
-equal strike or delta, and for any other rule at equal strike. The proofs are in \cref{app:sharp}.
+equal strike, delta or $k/\sqrt T$, and for any other rule at equal strike. The proofs are in \cref{app:sharp}.
 
 \subsection{The constant}\label{sec:constant}
 
@@ -563,6 +563,27 @@ and this is lost where the two slopes cancel. For averages of $V^2$ the density 
 one standard deviation on, $|k|/V>(1+V^2/4)^{1/2}$. Along rays a slope costs density, so the average
 gains some. At equal delta this effect appears only far from the money, but there a small difference in
 value together with a much smaller one in slope is enough for a failure at any strike.
+
+\paragraph{Equal $k/\sqrt T$.} White's rule \citep[Section~3.1]{white2012local} averages $\log V$ at
+equal $x=k/\sqrt T$. Let $\sigma_i(x)=V_i(x\sqrt{T_i})/\sqrt{T_i}$ be the implied volatilities of two
+smiles at the expiries $T_0<T_1$. The average is
+\begin{equation}\label{eq:white}
+  V(x\sqrt T)=\sqrt T\;\sigma_0(x)^{1-s}\,\sigma_1(x)^s,\qquad
+  T=T_0^{1-s}\,T_1^s,\qquad 0\le s\le1 .
+\end{equation}
+
+\begin{proposition}[equal $k/\sqrt T$]\label{prop:white}
+Let $0<T_0<T_1$, $c>0$, $x_0\in\R$ and $\varepsilon>0$. There are smiles $V_0\le V_1$ without
+butterfly arbitrage, with $|\sigma_i-c|\le\varepsilon$ and $|\sigma_i'|\le\varepsilon$, and with constant
+$\sigma_i$ outside an interval of length $\varepsilon$, such that for every $0<s<1$ the smile
+\eqref{eq:white} has $g<0$ at $x_0$.
+\end{proposition}
+
+So this rule can fail next to flat smiles at every strike, also at the money. Where $\sigma'=0$, the
+condition $g\ge0$ says that $(\log\sigma)''\ge-1/\sigma^2$. This bound is strictly concave in
+$\log\sigma$. So the average of two smiles that attain it with different volatilities violates it. Along
+rays the bound is $v''\ge-v$, and averages of $V$ keep it. White notes that the order in time can fail
+too. On the market this is more common (\cref{sec:guarantee}).
 
 \subsection{Any rule at equal strike}\label{sec:strike}
 
@@ -1440,6 +1461,26 @@ not defined. But let $\check v<\check v'<v_0$ and take $C_1=\max(\ell_1,C_0,C_{\
 jets are the same, because $C_{\check v'}<C_{v_0}<\ell_1$ at the second strike, and the volatilities at the money
 are now $\check v$ and $\check v'$. So averages at equal strike and at equal $y_\theta$ also fail with this
 weight.
+
+\begin{proof}[Proof of \cref{prop:white}]
+Choose $\sigma_0\ne\sigma_1$ close to $c$ with $v_0<v_1$ for $v_i=\sigma_i\sqrt{T_i}$. Let $\ell_i$ be the
+tangent of $C_{v_i}$ at the log-strike $x_0\sqrt{T_i}$, and let $C_i=\max(\ell_i,C_{\check v_i})$ with
+$\check v_i<v_i$ and $\check v_1\ge v_0$. By \cref{lem:completion}(a) and \eqref{eq:tangent} these are the
+call prices of smiles $V_i$ without butterfly arbitrage. As $\ell_i\le C_{v_i}$, we have
+$\check v_i\le V_i\le v_i$, so $V_0\le V_1$. The function $C_{v_i}$ is strictly convex. So as
+$\check v_i\to v_i$, the interval where $V_i\ne\check v_i$ shrinks to $x_0\sqrt{T_i}$, and the slope
+$V_i'$, which is that of the implied volatility in $x$, tends to $0$ uniformly.
+
+In terms of $\sigma(x)=V(x\sqrt T)/\sqrt T$, \eqref{eq:durrleman} is
+$g=(1-x\sigma'/\sigma)^2-T\sigma^2\sigma'^2/4+\sigma\sigma''$. At $x_0$ both smiles follow their lines. They
+have the volatilities $\sigma_i$, the slope zero and $g=0$, that is, $(\log\sigma)''=-\sigma_i^{-2}$. So their
+average, with $\sigma=\sigma_0^{1-s}\sigma_1^s$ and slope zero, has
+\[
+  g=1+\sigma^2(\log\sigma)''
+  =1-\sigma^2\bigl((1-s)\,\sigma_0^{-2}+s\,\sigma_1^{-2}\bigr)<0
+\]
+by the inequality between the arithmetic and the geometric mean.
+\end{proof}
 
 \begin{proof}[Proof of \cref{thm:strike}]
 \emph{Flat smiles determine the rule.} At every strike $K$ the price $C_s(K)$ increases
