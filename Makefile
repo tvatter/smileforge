@@ -1,11 +1,11 @@
 # Thin wrappers around uv. Run `make` for the list.
-.PHONY: help sync lint typecheck check format test test-lowest replay build note paper paper-checks clean
+.PHONY: help sync lint typecheck check format test test-lowest replay build note paper paper-checks paper-numbers clean
 .DEFAULT_GOAL := help
 
 UV := uv
 
 help: ## Show this help
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-12s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-13s\033[0m %s\n", $$1, $$2}'
 
 sync: ## Install the locked environment and the git hooks
 	$(UV) sync --locked
@@ -52,11 +52,27 @@ paper: ## Typeset the paper and its supplement; fails on an undefined reference
 PAPER_CHECKS := $(filter-out %/tools.py,$(wildcard docs/paper/checks/*.py))
 .PHONY: $(PAPER_CHECKS)
 
-paper-checks: ## Check the theorems of the paper, three scripts at a time
+paper-checks: ## Check the theorems of the paper and the headers of its numbers
 	$(UV) run --isolated --only-group paper $(MAKE) --no-print-directory -k -j3 -O $(PAPER_CHECKS)
 
 $(PAPER_CHECKS):
 	python $@
+
+# make_numbers.py needs experiments.benchmark.rules_report. On a branch without
+# it, put the src of a checkout that has it on PYTHONPATH. PYTHON is any
+# interpreter with the packages of the group bench.
+PYTHON ?= $(UV) run python
+RESULTS ?=
+CBOE ?=
+paper-numbers: ## Write numbers.tex and tables/ of the paper from RESULTS=DIR, a complete run; with CBOE=DIR, check the typed numbers
+	@test -n "$(RESULTS)" || { echo "usage: make paper-numbers RESULTS=<complete run> [CBOE=<Cboe's two lists>]"; exit 2; }
+	$(PYTHON) -B docs/paper/numbers/make_numbers.py "$(RESULTS)"
+	$(PYTHON) -B docs/paper/checks/headers.py
+ifneq ($(CBOE),)
+	$(PYTHON) -B docs/paper/numbers/check_typed.py "$(RESULTS)" "$(CBOE)"
+else
+	@echo "The numbers typed in the texts are not checked: this needs CBOE=<folder>, see docs/paper/numbers/check_typed.py"
+endif
 
 clean: ## Remove build artifacts and caches
 	rm -rf build/ dist/ htmlcov/ .coverage coverage.xml .pytest_cache/ .ruff_cache/

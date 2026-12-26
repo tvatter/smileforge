@@ -24,7 +24,7 @@ env:
 
 jobs:
   checks:
-    name: Check the theorems
+    name: Check the theorems and the headers of the numbers
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
