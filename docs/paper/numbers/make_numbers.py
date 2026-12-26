@@ -505,6 +505,8 @@ def comparisons(m):
   # 5.3, against the usual rule and the same level at equal strike
   for name, sets in (("Spx", SPX), ("Index", INDEXES), ("Coin", COINS)):
     span("Usual" + name, [gain(ds, d, "usual") for ds in sets for d in SPARSE])
+  four = [gain(ds, d, "usual") for ds in (*SPX, *INDEXES) for d in SPARSE]
+  span("UsualIndexAll", four)
   span("Old", [gain("spx-2023-24", d, "usual") for d in SPARSE])
   span("New", [gain("spx-2026", d, "usual") for d in SPARSE])
   for d in SPARSE:

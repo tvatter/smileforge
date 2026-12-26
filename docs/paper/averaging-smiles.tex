@@ -20,19 +20,19 @@
 
 \begin{abstract}
 \noindent
-Options are listed at few expiries, but over-the-counter prices and local volatility
-models need implied volatilities at the dates in between, without static arbitrage. Rules
-that measure the strike in units of the volatility are accurate, but they can create
-arbitrage. Most rules that exclude it are much less accurate when the listed expiries are
-far apart. We average the total volatility $V=\sigma\sqrt T$ of two neighboring smiles at
-equal $k/V$, where $k$ is the log-moneyness. Let the two smiles be ordered in time and
-free of butterfly arbitrage, with $V^2-kVV'\le24$ up to the ray $k/V$ beyond which $V^2$
-is linear in $k$ for both. Then the whole surface between them is free of static
-arbitrage, whatever the increasing weight in time. The constant $24$ is sharp. At equal strike or
-equal delta two smiles that are almost flat can already fail.
-We hide expiries of index and cryptocurrency options and price them from their neighbors.
-When the listed expiries are far apart, and beyond two weeks, the rule is the most accurate
-of those that exclude arbitrage by construction.
+Options are listed at few expiries, but over-the-counter prices and local volatility models
+need implied volatilities at the dates in between, without static arbitrage. Rules that measure the
+strike in units of the volatility are accurate, but they can create arbitrage. Most rules that exclude it
+are much less accurate when the listed expiries are far apart. We average the total
+volatility $V=\sigma\sqrt T$ of two neighboring expiries at equal $k/V$, where $k$ is the log-moneyness. Let
+the two smiles be ordered in time and free of butterfly arbitrage, with $V^2-kVV'\le24$ up to
+a ray beyond which the wings of both satisfy a second condition, as straight wings do. Then the whole
+surface between them is free of static arbitrage, whatever the increasing weight in time. The
+constant $24$ is sharp. At equal strike or equal delta two smiles that are almost flat can already fail. We
+hide expiries of index and cryptocurrency options and price them from their neighbors. If only
+the four monthly expiries are kept that most underlyings have, the errors on three stock indexes beyond two weeks are
+\nCycleLo\% to \nCycleHi\% below those of the most common rule, linear interpolation of the total variance at
+equal strike. The best rules without a guarantee are up to \nCloseBest\% closer when expiries are sparse.
 \end{abstract}
 
 \section{Introduction}\label{sec:introduction}
@@ -186,14 +186,16 @@ the S\&P~500.
 the two neighbors, and measure the distance to the bid--ask spread. For expiries more than two weeks
 away we find the following.
 \begin{enumerate}[label=(\roman*)]
-\item On chains with few expiries, averages along rays are closer to the quotes than all other
-  rules that exclude arbitrage by construction. This holds for three stock indexes, bitcoin and
-  ether, but not for the monthly expiries of the S\&P~500 and the Russell~2000, where two other rules
-  are up to \nMonSpxHi\% closer, and not for single stocks before earnings.
-\item On two sparse chains of the S\&P~500 in 2026, a year that had no part in the choice of the
-  rule, its errors are \nNewLo\% and \nNewHi\% below those of the usual rule.
-\item The guarantee has a price. The best rule without one has errors up to \nCloseBest\% lower on
-  sparse chains of the S\&P~500, and about the same errors for bitcoin and ether.
+\item If we keep the four monthly expiries that most underlyings have, averages along rays have errors
+  \nCycleLo\% to \nCycleHi\% below those of the usual rule on three stock indexes. On other chains with few
+  expiries they are \nUsualIndexAllLo\% to \nUsualIndexAllHi\% below, and \nUsualCoinLo\% to \nUsualCoinHi\% on
+  bitcoin and ether.
+\item Averages along rays are also the closest to the quotes, or nearly so, of all rules that exclude arbitrage
+  by construction. If all monthly expiries are kept, averages of normal volatility along rays and of strikes at equal
+  probability are up to \nMonSpxHi\% closer, and so they are for single stocks before earnings.
+\item The guarantee has a price. The best rules without one have errors up to \nCloseBest\% lower on
+  sparse chains of the S\&P~500, and about the same errors for bitcoin and ether. One can also use such a
+  rule wherever it passes a test, and averages along rays elsewhere.
 \end{enumerate}
 On full index chains the choice hardly matters. Within two weeks averages at equal strike are often
 closer, and before scheduled events the power of time fails, because it knows no events. We fixed our
@@ -834,7 +836,12 @@ column.}
 \label{tab:free}
 \end{table}
 
-On the sparse chains averages of $V$ along rays have the smallest error in every row. Those of $V^2$ come next on most of them, with errors
+On the cycle averages of $V$ along rays are the closest to the quotes on SPX in 2026, on the
+Nasdaq-100 and on the Russell~2000, where the next rule has errors \nCycleFreeSpx\%, \nCycleFreeNdx\% and
+\nCycleFreeRut\% higher. On SPX in 2023 and 2024 the best other rule is \nCycleFreeOld\% closer.
+
+On the sparse chains averages of $V$ along rays have the smallest error in every row. Those of $V^2$ come next
+on most of them, with errors
 \nFreeVarLo\% to \nFreeVarHi\% higher. The differences are small for bitcoin and ether, but their
 intervals exclude zero. Averages of normal volatility along rays and of strikes at equal
 probability have errors \nFreeNormalLo\% to \nFreeNormalHi\% higher, and the last four rules
@@ -843,7 +850,7 @@ volatility that is constant in time between two expiries makes it even flatter t
 does. With averages of normal volatility or at equal probability, a negative skew has an
 additional error that grows with the maturity.
 
-The order is different where the listed expiries are only a month apart. On the monthly
+The order is different where all monthly expiries are listed. On the monthly
 chains of SPX, averages of normal volatility and at equal probability have errors
 \nMonSpxLo\% to \nMonSpxHi\% below those of $V$ along rays. On the Russell~2000 the two rules are \nMonRutLo\% to \nMonRutHi\% closer, and on the
 Nasdaq-100 \nMonNdxLo\% farther. Within two weeks they are closer than averages of $V$ along rays on
@@ -878,8 +885,10 @@ intervals in brackets.}
 \end{table}
 
 \paragraph{Accuracy.} The rules that scale the strike by the volatility are about as accurate as ours
-or better. White's rule and averages of the shape are closer to the quotes in \nScaledCloser{} of
-\nScaledRows{} comparisons on sparse chains, by up to \nCloseBest\%. Averages at equal $d_1$ or
+or better. On the cycle the best of them has errors \nCycleCostOld\% and \nCycleCostSpx\% below those of $V$ along rays on
+SPX in the two periods, \nCycleCostNdx\% on the Nasdaq-100 and \nCycleCostRut\% on the Russell~2000. On the sparse
+chains White's rule and averages of the shape are closer to the quotes in \nScaledCloser{} of
+\nScaledRows{} comparisons, by up to \nCloseBest\%. Averages at equal $d_1$ or
 $d_2$ are between \nDeltaBest\% closer and \nDeltaWorst\% farther. On bitcoin and ether all these
 differences are below \nCloseCoin\%.
 
@@ -946,8 +955,9 @@ settles all dates, and the rule stays the same.
 
 \subsection{What do the rays bring over the usual rule, and where?}\label{sec:maturity}
 
-\paragraph{The gain.} Averages along rays are much closer to the quotes than the usual rule on all
-sparse chains (\cref{tab:loose}). In 2026, after all choices, their errors on SPX are \nNewLo\% and
+\paragraph{The gain.} Averages along rays are much closer to the quotes than the usual rule on the cycle and on all
+sparse chains (\cref{tab:loose}). On the cycle their errors are \nCycleLo\% to \nCycleHi\% lower on the four samples of the
+indexes. On the sparse chains of SPX in 2026, after all choices, they are \nNewLo\% and
 \nNewHi\% lower, and in 2023 and 2024, in sample, \nOldLo\% and \nOldHi\%. They are \nUsualIndexLo\% to
 \nUsualIndexHi\% lower on the two other indexes, and \nUsualCoinLo\% to \nUsualCoinHi\% on bitcoin and
 ether. In points of volatility the mean errors on SPX in 2026 fall from $\nPointsUsualTwo$ to
@@ -1007,7 +1017,8 @@ prices in half-spreads. Equal strike and rays have the volatility at the money
 weeks to $\nGammaLong$ beyond 180 days, the value at which averages along rays find the skew exactly.
 Beyond 60 days their errors are \nLongUsualLo\% to \nLongUsualHi\% below those of the usual rule, and
 \nLongSameLo\% to \nLongSameHi\% below those at equal strike with the same volatility at the money.
-Within two weeks there is no gain on SPX. Averages along rays have errors \nShortSpxTwo\% and
+Within two weeks there is no gain on SPX, and the guarantee costs more. White's rule has errors up to
+\nShortWhiteHi\% below those along rays on the sparse chains of the indexes. Averages along rays have errors \nShortSpxTwo\% and
 \nShortSpxFive\% above those at equal strike on the two sparse chains of 2026, and \nShortOldTwo\% and
 \nShortOldFive\% in 2023 and 2024. At these maturities the measure of time matters more than the rule.
 On the full chain of 2026, averages along rays have an error of $\nClockCalendar$ in calendar time and of
