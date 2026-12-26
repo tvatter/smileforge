@@ -1,4 +1,4 @@
-% Results 713f85322b12 (evidence-22b9159: runs smileforge-data-0da45ee, smiles again smileforge-data-log-4665802, tables 22b9159), evaluation code 22b9159. Written by numbers/make_numbers.py, do not edit.
+% Results 3c08024812e1 (evidence-22b9159: runs smileforge-data-0da45ee, smiles again smileforge-data-log-4665802, tables 22b9159), evaluation code 22b9159. Written by numbers/make_numbers.py, do not edit.
 % closer than rays: spx-2023-24 cycle: normal -2.9%, quantiles -2.0%
 % closer than rays: spx-2023-24 monthlies: normal -6.1%, quantiles -6.6%
 % closer than rays: spx-2026 monthlies: normal -8.3%, quantiles -8.2%
@@ -13,6 +13,7 @@
 % cycle, rut: closest with a guarantee: {'rays-variance': 0.08857531802401764, 'normal': -0.007844064686544194, 'quantiles': -0.011791737654024304, 'diffusion': 0.8333807142718117, 'implicit': 1.3705273887898883, 'bass': 1.0580457477221117, 'blend': 4.6098062845389025}
 % cycle, rut: closer without one: {'white': 0.03117342487876884, 'd1': 0.009344512978725628, 'd2': -0.014212618235612151, 'shape': 0.042590452520303024, 'rays-log': 0.042258591414928715}
 % sparse chains of 12 on which a rule is closer than rays: {'white': 12, 'shape': 12, 'rays-log': 11}
+% averages of log V along rays are closer than those of V in 17 of 20 rows of Table 3
 % closest and farthest: (('spx-2023-24', 'thin-0.8'), 'white'), (('spx-2026', 'thin-0.8'), 'd1')
 % the same on the coins: -0.016 to +0.047
 % hidden expiries within a day of a kept one: cycle 0.130, monthlies 0.211, one-out 0.582, thin-0.4 0.070, thin-0.8 0.026
@@ -40,6 +41,7 @@
 % surfaces btc-2022-24 thin-0.4: 1095 days
 % surfaces eth-2022-24 all: 1096 days
 % surfaces eth-2022-24 thin-0.4: 1094 days
+% days with a failure of White's rule between all expiries, second fit: spx-2026 1.000 (0.727), spx-test 1.000 (0.452), spx-dev 1.000 (0.650), spx-2023-24 0.997 (0.634), ndx 1.000 (0.376), rut 0.973 (0.225), btc-2022-24 0.358 (0.009), eth-2022-24 0.340 (0.016)
 % share of the days with arbitrage, log V: {('eth-2022-24', 'all'): [np.float64(0.0009124087591240876), np.float64(0.0)], ('eth-2022-24', 'thin-0.4'): [np.float64(0.0009140767824497258), np.float64(0.0)]}
 % pairs with all expiries kept, first fit, SPX 2026, on which White's rule fails: 433 of 13103
 % stocks over 24: largest value on quoted rays nan
@@ -63,7 +65,18 @@
 \newcommand{\nMonNdxLo}{3}
 \newcommand{\nCycleLo}{23}
 \newcommand{\nCycleHi}{59}
+\newcommand{\nMonthlyLo}{8}
+\newcommand{\nMonthlyHi}{37}
+\newcommand{\nCycleLinearOld}{21}
+\newcommand{\nCycleLinearSpx}{15}
+\newcommand{\nPointsCycleUsualLo}{0.05}
+\newcommand{\nPointsCycleUsualHi}{0.06}
+\newcommand{\nPointsCycleRaysLo}{0.03}
+\newcommand{\nPointsCycleRaysHi}{0.04}
+\newcommand{\nMidCycleLo}{13}
+\newcommand{\nMidCycleHi}{38}
 \newcommand{\nCycleFreeOld}{3}
+\newcommand{\nCycleProbOld}{2}
 \newcommand{\nCycleCostOld}{10}
 \newcommand{\nCycleFreeSpx}{13}
 \newcommand{\nCycleCostSpx}{6}
@@ -102,8 +115,7 @@
 \newcommand{\nSpxLevelWorst}{14}
 \newcommand{\nOwnLo}{12}
 \newcommand{\nOwnHi}{83}
-\newcommand{\nScaledCloser}{24}
-\newcommand{\nScaledRows}{24}
+\newcommand{\nLogBest}{11}
 \newcommand{\nCloseBest}{15}
 \newcommand{\nCloseCoin}{5}
 \newcommand{\nDeltaBest}{8}
@@ -135,8 +147,16 @@
 \newcommand{\nDaysWhiteNdxAll}{22}
 \newcommand{\nDaysWhiteRutAll}{6}
 \newcommand{\nDaysWhiteCoins}{1}
-\newcommand{\nDaysWhiteCycleHi}{7}
+\newcommand{\nDaysSecondLo}{97}
+\newcommand{\nDaysSecondHi}{100}
+\newcommand{\nDaysSecondQuotedLo}{22}
+\newcommand{\nDaysSecondQuotedHi}{73}
+\newcommand{\nDaysSecondCoinLo}{34}
+\newcommand{\nDaysSecondCoinHi}{36}
 \newcommand{\nPairShareWhite}{3}
+\newcommand{\nDaysWhiteMonthlyLo}{5}
+\newcommand{\nDaysWhiteMonthlyHi}{51}
+\newcommand{\nDaysWhiteFew}{21}
 \newcommand{\nTestedWhite}{1.3}
 \newcommand{\nNightsAllLo}{10}
 \newcommand{\nNightsAllHi}{75}
@@ -146,11 +166,13 @@
 \newcommand{\nCondLogSparseHi}{99}
 \newcommand{\nFallsAll}{0.05}
 \newcommand{\nFallsFew}{0.26}
+\newcommand{\nFallsMedian}{0.001}
 \newcommand{\nFallsStock}{0.08}
-\newcommand{\nGammaShort}{1.5}
+\newcommand{\nFallsShareIndex}{0.2}
+\newcommand{\nGammaShort}{1.48}
 \newcommand{\nGammaLong}{1.0}
-\newcommand{\nGammaShortLo}{1.3}
-\newcommand{\nGammaShortHi}{1.8}
+\newcommand{\nGammaShortLo}{1.32}
+\newcommand{\nGammaShortHi}{1.85}
 \newcommand{\nLineRaysSpx}{2.8}
 \newcommand{\nLineStrikeSpx}{17.1}
 \newcommand{\nLineDaysSpx}{100}
@@ -161,6 +183,12 @@
 \newcommand{\nShortOldFive}{11}
 \newcommand{\nShortSpxTwo}{11}
 \newcommand{\nShortSpxFive}{12}
+\newcommand{\nShortCycleLo}{9}
+\newcommand{\nShortCycleHi}{40}
+\newcommand{\nShortCycleWhiteHi}{22}
+\newcommand{\nShortCycleFreeHi}{11}
+\newcommand{\nShortCycleOld}{23}
+\newcommand{\nShortCycleSpx}{2}
 \newcommand{\nLongSameLo}{56}
 \newcommand{\nLongSameHi}{83}
 \newcommand{\nLongUsualLo}{31}
@@ -169,9 +197,23 @@
 \newcommand{\nShortWhiteHi}{18}
 \newcommand{\nClockCalendar}{1.22}
 \newcommand{\nClockTrading}{0.37}
+\newcommand{\nCycleOtherLo}{21}
+\newcommand{\nCycleOtherHi}{59}
+\newcommand{\nRutYearCycle}{20}
+\newcommand{\nRutYearMonthly}{62}
+\newcommand{\nGreaterLo}{3}
+\newcommand{\nGreaterHi}{22}
+\newcommand{\nInsideUsualLo}{63}
+\newcommand{\nInsideUsualHi}{85}
+\newcommand{\nInsideRaysLo}{74}
+\newcommand{\nInsideRaysHi}{87}
 \newcommand{\nLocalGainLo}{12}
 \newcommand{\nLocalGainHi}{38}
 \newcommand{\nLocalShape}{7}
+\newcommand{\nLocalCycleLo}{17}
+\newcommand{\nLocalCycleHi}{37}
+\newcommand{\nLocalPointsUsualCycle}{0.74}
+\newcommand{\nLocalPointsRaysCycle}{0.47}
 \newcommand{\nLocalPointsUsualTwo}{0.69}
 \newcommand{\nLocalPointsRaysTwo}{0.49}
 \newcommand{\nLocalPointsUsualFive}{1.25}
@@ -189,6 +231,8 @@
 \newcommand{\nOrdinaryEnds}{39}
 \newcommand{\nBeforeOtherLo}{5}
 \newcommand{\nBeforeOtherHi}{12}
+\newcommand{\nLinearRestLo}{3}
+\newcommand{\nLinearRestHi}{4}
 \newcommand{\nCompleteAcross}{20}
 \newcommand{\nCompleteAcrossLow}{18}
 \newcommand{\nCompleteAcrossHigh}{23}
@@ -198,6 +242,7 @@
 \newcommand{\nWhiteStockPairs}{9{,}991}
 \newcommand{\nWhiteStockFail}{304}
 \newcommand{\nWhiteStockFailBefore}{300}
+\newcommand{\nWhiteStockShare}{3}
 \newcommand{\nWhiteStockSlowBefore}{40}
 \newcommand{\nWhiteStockSlowOrdinary}{0.5}
 \newcommand{\nHalfSpread}{0.2}

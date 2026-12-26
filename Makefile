@@ -77,6 +77,7 @@ paper-numbers: ## Write numbers.tex and tables/ of the paper from RESULTS=DIR, a
 	fi; exit $$bad
 
 # The figures do not depend on a run: they fit the quotes of one day again.
+# numbers/refine.py, which the supplement cites, is run by hand: see its docstring.
 paper-figures: ## Draw the two figures of the paper from the quotes in SMILEFORGE_DATA
 	$(PYTHON) -B -m experiments.paper_figure "$(CURDIR)/docs/figures/paper-hidden.pdf"
 	$(PYTHON) -B docs/paper/numbers/figure.py

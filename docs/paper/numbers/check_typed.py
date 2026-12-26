@@ -284,5 +284,107 @@ check(
   "rut, 14-60d",
 )
 
+# claims, and what the evaluation leaves out
+v = pd.read_csv(report / "fourth_cvi.csv")
+v = v[v.data.eq("rut") & v.claim.eq("4b") & v.since.isna()]
+v = 100 * v[v.on.str.contains("thin-0.4.*new level")].change.item()
+check(
+  "supplement",
+  "where the rule is 10.3\\% better than equal strike",
+  round(v, 1) == -10.3,
+  v,
+)
+v = pd.read_csv(report / "fourth.csv")
+v = v[v.data.eq("rut") & v.claim.eq("4c")].set_index("since")["diff"]
+check(
+  "supplement",
+  "was $0.0052$ above that of the usual rule",
+  round(v[v.index.isna()].item(), 4) == 0.0052,
+  v.tolist(),
+)
+check(
+  "supplement",
+  "From July 2025 on the difference was $0.0009$",
+  round(v[v.index.notna()].item(), 4) == 0.0009,
+  v.tolist(),
+)
+v = pd.read_csv(root / "rules-log" / "falls.csv").set_index("data").inner_max
+check("article", "the largest $9.7$", round(v["stocks"], 1) == 9.7, v["stocks"])
+v = pd.read_csv(root / "stocks" / "rules.csv")
+v = v[v.fit.eq("lscw") & v.window.eq("before") & v.design.eq("monthly")]
+v = v.set_index("against").change[["quantiles", "normal"]]
+check(
+  "supplement",
+  "the last two are 2\\% farther instead",
+  all(round(100 * x) == -2 for x in v),
+  v.tolist(),
+)
+
+# expiries and closes without a price
+x = pd.read_parquet(
+  root / "stocks" / "errors.parquet",
+  columns=["symbol", "day", "window", "design", "fit", "rule", "own"],
+  filters=[
+    ("rule", "in", ["normal", "bass"]),
+    ("fit", "in", ["lscw", "cvi"]),
+    ("design", "in", ["next", "ends", "across"]),
+  ],
+)
+x = x[x.own.isna()].drop(columns="own").drop_duplicates()
+v = x.groupby("rule").size()
+check(
+  "supplement",
+  "normal volatility gave no price at 38 closes and the Bass model at 41",
+  (v["normal"], v["bass"]) == (38, 41),
+  v.to_dict(),
+)
+BETWEEN = ["cycle-1", "cycle-2", "cycle-3"]
+BETWEEN += ["monthlies", "thin-0.4", "thin-0.8"]
+lost = {}
+total = 0
+for data in (
+  "spx-2023-24",
+  "spx-2026",
+  "ndx",
+  "rut",
+  "btc-2022-24",
+  "eth-2022-24",
+):
+  x = pd.read_parquet(
+    root / f"rules-{data}" / "errors.parquet",
+    columns=["snapshot", "clock", "design", "e", "T", "power"],
+    filters=[
+      ("fit", "==", "lscw"),
+      ("rule", "==", "bass"),
+      (
+        "design",
+        "in",
+        BETWEEN,
+      ),
+    ],
+  )
+  main = "trading" if x.clock.eq("trading").any() else "calendar"
+  x = x[x.clock.eq(main) & (365 * x["T"] > 14)]
+  x = x.groupby(["design", "snapshot", "e"], observed=True).power
+  x = x.agg(lambda t: t.isna().any())
+  lost[data] = int(x.sum())
+  total += len(x)
+check(
+  "supplement",
+  "at 33 of the 147,057 hidden expiries",
+  (sum(lost.values()), total) == (33, 147057),
+  [lost, total],
+)
+check(
+  "supplement",
+  "3 of SPX in 2023 and 2024, 9 of the Nasdaq-100, 12 of bitcoin "
+  "and 9 of ether",
+  list(lost.values()) == [3, 0, 9, 0, 12, 9],
+  lost,
+)
+check(
+  "article", "On 17 of 4,720 chains", ((~f).sum(), len(f)) == (17, 4720), len(f)
+)
+
 print("wrong:", bad)
 sys.exit(bad > 0)

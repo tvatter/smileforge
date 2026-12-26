@@ -41,6 +41,7 @@ from experiments.paper_figure import (
 )
 
 FIGURES = Path(__file__).resolve().parents[2] / "figures"
+matplotlib.rcParams["pdf.fonttype"] = 42  # no Type 3 fonts
 out = Path(sys.argv[1]) if len(sys.argv) > 1 else FIGURES / "paper-skew.pdf"
 market, prep, t, e, tau = chain()
 kept, held = between(prep.T[e])[DESIGN]
@@ -88,12 +89,12 @@ for rule, level, look in ((strike, 0, usual), (average, 1, rays)):
     **look,
     zorder=2,
   )
-b.set_xlabel("$k=\\log(K/F)$")
+b.set_xlabel("$k$")
 b.set_ylabel("implied volatility (%)")
 b.set_title(
   f"A hidden expiry, {365 * T:.0f} days away", fontsize=8.5, color=TEXT, pad=4
 )
-a.plot([], [], "o", color=TEXT, ms=3.5, label="expiry in the fit")
+a.plot([], [], "o", color=TEXT, ms=3.5, label="kept expiry")
 a.plot([], [], ".", color=QUOTE, ms=3.5, label="hidden expiry")
 a.legend(frameon=False, fontsize=7, loc="upper left", handlelength=1.4)
 b.plot([], [], color=QUOTE, lw=0.7, label="bid-ask")

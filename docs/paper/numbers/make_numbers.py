@@ -74,7 +74,12 @@ CHAIN = {
   "thin-0.4": "$2.2$",
   "thin-0.8": "$5$",
 }
-CH = {"one-out": "Full", "thin-0.4": "Two", "thin-0.8": "Five"}
+CH = {
+  "one-out": "Full",
+  "cycle": "Cycle",
+  "thin-0.4": "Two",
+  "thin-0.8": "Five",
+}
 SPARSE = ("thin-0.4", "thin-0.8")
 # The chains of each data set in Table 4.
 SURFACES = {
@@ -100,6 +105,21 @@ FREE = (
 )
 LOOSE = ("usual", "strike", WHITE, "d1", "d2", "shape", "rays-log")
 RULES = {*FREE, *LOOSE} - {"usual"}  # `usual` is `strike` with another level
+LABELS = {ds: label for ds, (label, _) in DATA.items()} | {
+  "spx-test": r"SPX, July--Dec.\ 2025",
+  "spx-dev": "SPX, Jan.--June 2025",
+}
+# The choices of rules_report.robust that the table on the cycle shows.
+CASES = {
+  "as scored": "As in the other tables",
+  "one weight per expiry": "One weight for each hidden expiry",
+  "blocks of 4 weeks": "Blocks of 4 weeks",
+  "blocks of 13 weeks": "Blocks of 13 weeks",
+  "CVI": "Smiles fitted by CVI",
+  "no fit": "Smiles without a fit",
+  "since July 2025": "From July 2025 on",
+  **{year: year for year in ("2023", "2024", "2025", "2026")},
+}
 # The rules whose averages can have arbitrage, in the order of Table 4.
 CHECKED = ("rays", "strike", WHITE, "d1", "d2", "shape", "rays-log")
 COLS = [
@@ -152,6 +172,7 @@ OWN = (
   "rules-full",
   "stocks-levels",
   "tested",
+  "robust-cycle",
 )
 # The reports, and the data sets that are read from them.
 STOCK_FALLS = ("stocks_windows", "stocks_theta")
@@ -159,7 +180,10 @@ REPORTS = {
   "rules-report/sample.csv": DATA,
   "rules-report/exponents.csv": ("spx-2023-24", *LATE),
   "rules-report/local_rules.csv": DATA,
-  "rules-report/tested.csv": DATA,
+  "rules-report/tested.csv": (*DATA, *LATE),
+  "rules-report/robust.csv": (*SPX, *INDEXES),
+  "rules-report/power_far.csv": DATA,
+  "rules-report/levels_inside.csv": (*SPX, *INDEXES),
   "rules-report/tested_days.csv": (*DATA, *LATE),
   "rules-log/condition.csv": (*DATA, *LATE, "btc-test", "eth-test"),
 }
@@ -405,10 +429,11 @@ def interval(c):
   return f"{percent(c['change'])} [{', '.join(ends)}]"
 
 
-def by_market(cells, chains=CHAIN):
+def by_market(cells, chains=CHAIN, sets=DATA):
   """Rows: market and chain, those that a market has. `cells` gives the other
   cells of a row."""
-  for i, (ds, (label, _)) in enumerate(DATA.items()):
+  for i, ds in enumerate(sets):
+    label = LABELS[ds]
     if i:
       yield r"\addlinespace[2pt]"
     for d, chain in chains.items():
@@ -493,11 +518,21 @@ def comparisons(m):
   # the cycle, which only the indexes have
   cycle = [(ds, "cycle") for ds in (*SPX, *INDEXES)]
   span("Cycle", [gain(*k, "usual") for k in cycle])
+  span("Monthly", [gain(ds, "monthlies", "usual") for ds, _ in cycle])
+  for ds, d in cycle:
+    pct(f"CycleLinear{KEY[ds]}", -gain(ds, d, "linear"), sign=True)
+  for name, rule in (("Usual", "usual"), ("Rays", "rays")):
+    v = [m[ds]["vol"].loc[d, rule] for ds, d in cycle]
+    put(f"PointsCycle{name}Lo", min(v), 2)
+    put(f"PointsCycle{name}Hi", max(v), 2)
+  span("MidCycle", [gain(*k, "mid") for k in cycle])
   pct("CycleNew", gain("spx-2026", "cycle", "usual"))
   for ds, d in cycle:
     others = {r: ratio(ds, d, r) - 1 for r in FREE[1:]}
     best = min(others.values())
     pct(f"CycleFree{KEY[ds]}", abs(best))
+    if ds == "spx-2023-24":
+      pct("CycleProbOld", -others["quantiles"])
     says(
       (best < 0) == (ds == "spx-2023-24")
       or (ds == "rut" and abs(best) < 0.015),
@@ -550,6 +585,12 @@ def comparisons(m):
   }
   notes.append(
     f"sparse chains of {len(sparse)} on which a rule is closer than rays: {n}"
+  )
+  logs = {k: 1 - ratio(*k, "rays-log") for k in rows}
+  pct("LogBest", max(logs.values()))
+  notes.append(
+    f"averages of log V along rays are closer than those of V in "
+    f"{sum(v > 0 for v in logs.values())} of {len(logs)} rows of Table 3"
   )
   best, worst = max(close, key=close.get), min(close, key=close.get)
   notes.append(f"closest and farthest: {best}, {worst}")
@@ -650,16 +691,18 @@ def surfaces(gaps):
     "cycle": "cycle",
     "thin-0.4": "factor $2.2$",
   }
-  labels = {ds: label for ds, (label, _) in DATA.items()} | {
-    "spx-test": r"SPX, July--Dec.\ 2025",
-    "spx-dev": "SPX, Jan.--June 2025",
-  }
-  found, lines = {}, []
+  found, lines, second = {}, [], {}
   for ds, designs in SURFACES.items():
     if lines:
       lines.append(r"\addlinespace[2pt]")
-    g, label = gaps[ds], labels[ds]
-    g = rr.cycles(g[(g.fit == "lscw") & (g.clock == rr.main_clock(g))])
+    g, label = gaps[ds], LABELS[ds]
+    g = g[g.clock == rr.main_clock(g)]
+    y = g[(g.fit == "cvi") & (g.design == "all")]
+    second[ds] = [
+      bad.groupby(y.snapshot).any().mean()
+      for bad in (fails(y, WHITE), fails(y, WHITE, INSIDE))
+    ]
+    g = rr.cycles(g[g.fit == "lscw"])
     for design in designs:
       y, cells = g[g.design == design], []
       for r in CHECKED:
@@ -690,6 +733,17 @@ def surfaces(gaps):
   )
   cycle = [found[ds, "cycle", WHITE][0] for ds in SURFACES if ds not in COINS]
   span("DaysWhiteCycle", cycle)
+  # the same with the second fit
+  notes.append(
+    "days with a failure of White's rule between all expiries, second fit: "
+    + ", ".join(f"{k} {a:.3f} ({b:.3f})" for k, (a, b) in second.items())
+  )
+  index, coin = (
+    [second[ds] for ds in SURFACES if (ds in COINS) == c] for c in (False, True)
+  )
+  span("DaysSecond", [v[0] for v in index])
+  span("DaysSecondQuoted", [v[1] for v in index])
+  span("DaysSecondCoin", [v[0] for v in coin])
   for r, name, most in (
     ("rays", "rays", 0),
     ("strike", "the usual rule", 0.015),
@@ -735,7 +789,13 @@ def with_test(root):
     a, b = white.loc[(ds, d)], rays.loc[(ds, d)]
     return [*map(cell, (a.base, a.mix, b.base)), interval(b), *last]
 
-  tables["tested"] = by_market(cells, {"all": "all expiries"} | CHAIN)
+  chains = {"all": "all expiries"} | CHAIN
+  sets = ("spx-2023-24", *LATE, "spx-2026", *INDEXES, *COINS)
+  tables["tested"] = by_market(cells, chains, sets)
+  monthly = days.chains_fail.unstack("design").monthlies
+  span("DaysWhiteMonthly", monthly[[*SPX, *LATE]])
+  few = days.chains_fail.unstack("design").loc[[*SPX, *LATE, *INDEXES]]
+  pct("DaysWhiteFew", few[["cycle", *SPARSE]].max().max())
   a, b = (
     r[r.index.isin(DATA, 0) & r.index.isin(CHAIN, 1)].change
     for r in (white, rays)
@@ -786,7 +846,9 @@ def falls(root):
   put("FallsAll", every.inner_max.max(), 2)
   put("FallsFew", few.inner_max.max(), 2)
   put("FallsAny", t.any_max.max(), 1)
+  put("FallsMedian", every.any_median.max(), 3)
   put("FallsStock", stocks.inner_median, 2)
+  pct("FallsShareIndex", every.inner.sum() / every.pairs.sum(), digits=1)
   half = pd.concat([every, few]).half
   put("FallsHalfLo", half.min(), 1)
   put("FallsHalfHi", every.half.max(), 1)
@@ -827,6 +889,44 @@ def intervals(m):
   return by_market(cells)
 
 
+def cycle_choices(root):
+  """Supplement: the gain over the usual rule on the cycle with other choices,
+  and the share of the hidden quotes whose spread contains the price."""
+  t = pd.read_csv(root / "rules-report" / "robust.csv", dtype={"case": str})
+  t = t[t.design == "cycle"].set_index(["case", "data"])
+  sets = (*SPX, *INDEXES)
+  tables["robust-cycle"] = [
+    row(
+      label,
+      *(
+        interval(t.loc[(k, ds)]) if (k, ds) in t.index else "--" for ds in sets
+      ),
+    )
+    for k, label in CASES.items()
+  ]
+  c = t.loc[["one weight per expiry", "CVI", "no fit"]].reset_index()
+  span("CycleOther", -c[c.data.isin(sets)].change)
+  # typed as losses in the text: the Russell 2000 in 2023
+  pct("RutYearCycle", t.loc[("2023", "rut"), "change"])
+  every = pd.read_csv(root / "rules-report" / "robust.csv", dtype={"case": str})
+  every = every.set_index(["case", "data", "design"]).change
+  pct("RutYearMonthly", every.loc[("2023", "rut", "monthlies")])
+  says(
+    every.loc[("2024", "rut")][["cycle", *SPARSE]].abs().max() < 0.06,
+    "5.4: no clear gain on the Russell 2000 in 2024",
+  )
+  # the rule at equal strike that always excludes arbitrage
+  g = pd.read_csv(root / "rules-report" / "power_far.csv")
+  g = g[g.data.isin(DATA) & g.design.isin(CHAIN)]
+  put("GreaterLo", (g.greater / g.rays).min())
+  put("GreaterHi", (g.greater / g.rays).max())
+  inside = pd.read_csv(root / "rules-report" / "levels_inside.csv")
+  inside = inside.set_index(["data", "design", "level"])
+  v = inside.loc[[(ds, "cycle", "usual") for ds in sets]]
+  span("InsideUsual", v.strike)
+  span("InsideRays", v.rays)
+
+
 def local(root):
   """5.4: the local volatility of a sparse chain against the full chain's."""
   t = pd.read_csv(root / "rules-report" / "local_rules.csv")
@@ -844,7 +944,8 @@ def local(root):
     "5.4: the local volatility of the shape is closer still",
     "LocalShape",
   )
-  for d in SPARSE:
+  span("LocalCycle", [-t.loc[(ds, "cycle")].change for ds in (*SPX, *INDEXES)])
+  for d in ("cycle", *SPARSE):
     for name, c in (("Usual", "usual"), ("Rays", "rays")):
       put(f"LocalPoints{name}{CH[d]}", t.loc[("spx-2026", d), c], 2)
 
@@ -861,7 +962,7 @@ def maturities(root, m):
   for d in SPARSE:
     lines.append(r"\addlinespace")
     lines.append(
-      r"\multicolumn{5}{@{}l}{\emph{Listed expiries spaced by a factor "
+      r"\multicolumn{5}{@{}l}{\emph{Kept expiries spaced by a factor "
       + CHAIN[d]
       + r"}}\\"
     )
@@ -872,13 +973,13 @@ def maturities(root, m):
     lines.append(line("Prices, equal strike", e.strike, 3))
     lines.append(line("Prices, rays", e.rays, 3))
   tables["maturity"] = lines
-  put("GammaShort", q["gamma"].g[classes[0]], 1)
+  put("GammaShort", q["gamma"].g[classes[0]], 2)
   put("GammaLong", q["gamma"].g[classes[-1]], 1)
   e = pd.read_csv(root / "rules-report" / "exponents.csv")
   e = e[e.maturity == classes[0]].set_index("data").g
   e = e[["spx-dev", "spx-2023-24", "spx-test"]]
-  put("GammaShortLo", e.min(), 1)
-  put("GammaShortHi", e.max(), 1)
+  put("GammaShortLo", e.min(), 2)
+  put("GammaShortHi", e.max(), 2)
   spx, btc, eth = (m[ds]["lines"] for ds in ("spx-2026", *COINS))
   put("LineRaysSpx", spx.rays, 1)
   put("LineStrikeSpx", spx.strike, 1)
@@ -895,6 +996,16 @@ def maturities(root, m):
     for d in SPARSE:
       e = short[ds, d]
       pct(f"Short{KEY[ds]}{CH[d]}", e.rays / e.strike - 1)
+  # the cycle within two weeks
+  both = ("normal", "quantiles")
+  rows = [
+    m[ds]["maturity"].loc[("cycle", classes[0])] for ds in (*SPX, *INDEXES)
+  ]
+  span("ShortCycle", [1 - r.rays / r.usual for r in rows])
+  span("ShortCycleWhite", [1 - r[WHITE] / r.rays for r in rows])
+  span("ShortCycleFree", [1 - r[c] / r.rays for r in rows for c in both])
+  pct("ShortCycleOld", rows[0].rays / rows[0].strike - 1)
+  pct("ShortCycleSpx", rows[1].rays / rows[1].strike - 1)
   long = [q["maturity"].loc[(d, c)] for d in SPARSE for c in classes[2:]]
   span("LongSame", [1 - r.rays / r.strike for r in long])
   span("LongUsual", [1 - r.rays / r.usual for r in long])
@@ -973,6 +1084,13 @@ def single_stocks(root):
         + ", ".join(f"{r} {-100 * v:+.1f}%" for r, v in e.items())
       )
   span("BeforeOther", others)
+  # with the linear level and without Tesla
+  rest = x[(x.window == "before") & (x.symbol != "TSLA")]
+  rest = [
+    -st.compare(rest[rest.design == d], value="err")["change"]
+    for d in ("next", "ends", "monthly")
+  ]
+  span("LinearRest", rest)
   # with levels that can be computed
   f = pd.read_csv(root / "stocks" / "levels.csv")
   f = f[f.fit == "lscw"].set_index(["window", "design", "level"]).sort_index()
@@ -1013,6 +1131,7 @@ def white_on_stocks(root):
   put("WhiteStockPairs", w.pairs.sum())
   put("WhiteStockFail", w.fail.sum())
   put("WhiteStockFailBefore", w.fail["before"])
+  pct("WhiteStockShare", w.fail.sum() / w.pairs.sum())
   says(
     2 * w.fail["before"] > w.fail.sum(),
     "5.5: White's rule has most of its failures before announcements",
@@ -1085,6 +1204,7 @@ def main():
   falls(root)
   maturities(root, m)
   tables["intervals"] = intervals(m)
+  cycle_choices(root)
   local(root)
   single_stocks(root)
   white_on_stocks(root)
