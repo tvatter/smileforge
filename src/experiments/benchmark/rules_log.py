@@ -254,9 +254,29 @@ def failures(g, by):
   return out.join(bad[["theta", "rise", "slide", "growth", "z"]].median())
 
 
+def sides(g, old):
+  """The pairs g (`one_each`, `classes`) on which `white` fails, below and above
+  the money by window: how many (`fail`), how many of them the fit to the
+  options out of the money has too (`otm`), and on how many it fails as well
+  (`both`). Below the money the calls are in the money, and their quotes are
+  wide. old: the checks of the run."""
+  at = ["symbol", "day", "T0", "T1"]
+  least = old[old.fit == "lscw-otm"].groupby(at).growth_inner_white.min()
+  g = g[g.fail].join(least, on=at)
+  g = g.assign(
+    side=np.where(g.z < 0, "below", "above"),
+    otm=g.growth_inner_white.notna(),
+    both=g.growth_inner_white < -SIZES[0],
+  )
+  each = g.groupby(["window", "side"])
+  return each[["fail", "otm", "both"]].sum()
+
+
 def agree(g, old):
   """Stop unless the pairs g are those of the run that stored the checks `old`,
-  with the same `reach`."""
+  with the same `reach` for the smiles of LSCW. The solver of CVI stops at an
+  accuracy, so its smiles depend a little on the machine: returns the largest
+  relative difference of its `reach`."""
   at = [c for c in ("snapshot", "symbol", "announcement", "window") if c in g]
   at += ["day", "clock", "design", "fit", "T0", "T1"]
   old = old[old.fit.isin(g.fit.unique()) & old.clock.isin(g.clock.unique())]
@@ -264,9 +284,11 @@ def agree(g, old):
     old[[*at, "reach"]], on=at, how="outer", suffixes=("", "_old")
   )
   off = (both.reach / both.reach_old - 1).abs()
-  if len(both) != len(old) or not (off < 1e-6).all():
-    n = int((~(off < 1e-6)).sum())
-    raise ValueError(f"{n} of {len(both)} pairs differ from those of the run")
+  bad = off.isna() | (off > 1e-6) & (both.fit == "lscw")
+  if bad.any():
+    n = f"{bad.sum()} of {len(both)}"
+    raise ValueError(f"{n} pairs differ from those of the run")
+  return off[both.fit != "lscw"].max()
 
 
 def report(out, tex=None):
@@ -277,8 +299,12 @@ def report(out, tex=None):
   for ds, g in data.items():
     folder = out / ("stocks" if ds == "stocks" else f"rules-{ds}")
     if (folder / "gaps.parquet").exists():
-      agree(g, pd.read_parquet(folder / "gaps.parquet"))
-      print(f"{ds}: the {len(g)} pairs of the run")
+      old = pd.read_parquet(folder / "gaps.parquet")
+      off = agree(g, old)
+      print(f"{ds}: the {len(g)} pairs of the run, CVI within {off:.1%}")
+      if ds == "stocks":
+        g = classes(one_each(g))
+        tables["stocks_sides"] = sides(g, old)
   by = ["fit", "design"]
   parts = {ds: shares(cycles(g), by) for ds, g in data.items()}
   tables["condition"] = pd.concat(parts, names=["data"])

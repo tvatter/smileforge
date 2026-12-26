@@ -13,12 +13,14 @@ else a rule that needs no such test: `rays` in `white-or-rays`, `rays-log` in
   pair changes from one day to the next.
 """
 
+import numpy as np
 import pandas as pd
 
-from .rules_report import BASE, RULE, SIZES, cycles
+from .rules_report import BASE, RULE, SIZES, compare, cycles
 
 TEST = "white"
 MIXES = {"white-or-rays": RULE, "white-or-rays-log": "rays-log"}
+NAMES = {RULE: "mix", BASE: "base"}  # in the columns of `scores`
 NIGHT = pd.Timedelta(days=4)  # the longest between two days that follow
 
 
@@ -43,7 +45,7 @@ def mixed(x, g, safe):
   return x[(x.rule == safe) == bad.astype(bool)]
 
 
-def scores(x, g, by, compare, value="power"):
+def scores(x, g, by, compare=compare, value="power"):
   """The rules MIXES against `white` and `rays` on the errors x, at each level
   of the columns `by`. `compare` is that of rules_report.py or stocks.py, and
   its columns are named `mix` and `base` here."""
@@ -54,10 +56,17 @@ def scores(x, g, by, compare, value="power"):
       # `compare` finds the two by the names that it knows.
       both = pd.concat([mix, x[x.rule == base].assign(rule=BASE)])
       for key, part in both.groupby(by, observed=True, sort=False):
-        rows[(*key, name, base)] = compare(part, value=value)
+        r = compare(part, value=value)
+        rows[(*key, name, base)] = {NAMES.get(c, c): x for c, x in r.items()}
   names = pd.MultiIndex.from_tuples(rows, names=[*by, "rule", "against"])
-  tab = pd.DataFrame([*rows.values()], names)
-  return tab.rename(columns={RULE: "mix", BASE: "base"})
+  return pd.DataFrame([*rows.values()], names).sort_index()
+
+
+def table(x, g):
+  """`scores` on the errors x of an index or a coin by design, beyond and
+  within two weeks."""
+  span = np.where(x.beyond, "beyond 14d", "within 14d")
+  return scores(x.assign(span=span), g, ["design", "span"])
 
 
 def dated(g):

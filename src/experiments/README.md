@@ -120,7 +120,10 @@ The round on single stocks has an evaluation of its own, `benchmark/stocks.py`: 
 ```sh
 uv run python -m experiments.benchmark.stocks run --workers 34   # results/stocks
 uv run python -m experiments.benchmark.stocks report --tex docs/paper/tables
-# the tables of the protocol's section "Additions after a review", from both reports
+# the smiles of all runs once more, for what no run stores: results/rules-log-DATASET
+uv run python -m experiments.benchmark.rules_log run $sets stocks --workers 34
+uv run python -m experiments.benchmark.rules_log report --tex docs/paper/tables
+# the tables of the protocol's section "Additions after a review", from all reports
 uv run python -m experiments.benchmark.additions
 ```
 
@@ -130,4 +133,4 @@ Implementation notes:
 
 - `benchmark/prep.py` also holds the trading clock of the indexes (`trading_time`), with the exchange's holidays, and that of the coins (`weekend_time`). `between` in `benchmark/splits.py` hides the expiries.
 - `rules_run.lscw` is `fit_lscw` with the prior that the protocol fixed; the library's default is weaker now.
-- `benchmark/rules.py` defines these rules on its own, without the library's interpolation, and checks the conditions and the densities of the averages. `rules_run.py` runs them, `rules_money.py` prices products and local volatilities, `rules_report.py` writes the tables and evaluates the claims, and `rules_tex.py` turns tables into rows for the paper.
+- `benchmark/rules.py` defines these rules on its own, without the library's interpolation, and checks the conditions and the densities of the averages. `rules_run.py` runs them, `rules_money.py` prices products and local volatilities, `rules_report.py` writes the tables and evaluates the claims, and `rules_tex.py` turns tables into rows for the paper. `fallback.py` scores White's rule where its pair of expiries passes a test and rays elsewhere, from the errors and checks of a run.

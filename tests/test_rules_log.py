@@ -98,7 +98,7 @@ def test_a_run_and_its_smiles_again(tmp_path, monkeypatch, capfd):
   path = tmp_path / "rules-btc-test" / "gaps.parquet"
   g, old = pd.read_parquet(tmp_path / "rules-log-btc-test.parquet"), path
   old = pd.read_parquet(old)
-  assert f"btc-test: the {len(old)} pairs of the run" in capfd.readouterr().out
+  assert f"btc-test: the {len(old)} pairs of the run," in capfd.readouterr().out
   tab = pd.read_csv(tmp_path / "rules-log" / "condition.csv")
   tab = tab.set_index(["data", "fit", "design"])
   assert tab.pairs.sum() == len(g) == len(old)
@@ -108,8 +108,10 @@ def test_a_run_and_its_smiles_again(tmp_path, monkeypatch, capfd):
   assert r.rays == old.ok[(old.fit == "lscw") & (old.design == "all")].mean()
   row = (tex / "condition.tex").read_text()[:-3].split(" & ")
   assert row[1:4] == [str(len(part)), "100.0", f"{100 * r.log:.1f}"]
-  # It stops if the smiles are others.
-  old.loc[0, "reach"] *= 1.001
+  # It stops if the smiles are others, but for the accuracy of a solver.
+  old.loc[old.fit == "cvi", "reach"] *= 1.001
+  assert rules_log.agree(g, old) == pytest.approx(1 - 1 / 1.001)
+  old.loc[(old.fit == "lscw").idxmax(), "reach"] *= 1.001
   old.to_parquet(path)
   with pytest.raises(ValueError, match="1 of"):
     rules_log.report(tmp_path)
@@ -161,5 +163,12 @@ def test_counts_on_single_stocks():
     r"$0.5$ to $1$ & 1 & 0 & 1 & 0\\",
     r"above $1$ & 0 & 0 & 0 & 0\\",
   ]
+  # The other fit has one of the two pairs, and fails there with one design.
+  old = one[["symbol", "day", "T0", "T1"]][:2].assign(fit="lscw-otm")
+  old = pd.concat([old.assign(growth_inner_white=x) for x in (0.1, -0.1)])
+  tab = rules_log.sides(one, old)
+  assert tab.loc[("before", "below")].to_dict() == dict(fail=1, otm=1, both=1)
+  tab = rules_log.sides(one, old.assign(fit="lscw"))
+  assert tab.loc[("before", "below")].to_dict() == dict(fail=1, otm=0, both=0)
   tab = rules_log.failures(one, ["window", "first", "second"])
   assert tab.fail["before", "<=3d", ">30d"] == 1

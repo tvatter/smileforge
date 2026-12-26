@@ -3,9 +3,10 @@
 
     python -m experiments.benchmark.additions [RESULTS]
 
-It reads what `bench rules-report` and `stocks report` have written into
-RESULTS/rules-report and RESULTS/stocks, by default those of the data
-directory, and computes no error itself. A change is that of the error from
+It reads what `bench rules-report`, `stocks report` and `rules_log report` have
+written into RESULTS/rules-report, RESULTS/stocks and RESULTS/rules-log (the
+last one may be missing), by default those of the data directory, and computes
+no error itself. A change is that of the error from
 the other rule to rays, with its 95% interval."""
 
 import sys
@@ -138,6 +139,53 @@ def surfaces(tab):
     if (r[cols] > 0).any():
       shares = (DASH if pd.isna(r[c]) else f"{100 * r[c]:.1f}" for c in cols)
       yield [*(f"`{x}`" for x in start), f"`{rule}`", f"{r.days:.0f}", *shares]
+
+
+def share(x):
+  return DASH if pd.isna(x) else f"{100 * x:.1f}%"
+
+
+def tested(scores, days, span):
+  """White's rule with a test. scores: fallback.scores, by at least a chain, a
+  rule and what it is compared with; days: fallback.days, by the same chain;
+  span: what follows the chain in the index of the scores."""
+  at = scores.index.names.index("rule") - len(span)
+  scores = scores.sort_index()
+  for key, d in days.iterrows():
+    errors = [DASH] * 6
+    if (*key, *span) in scores.index.droplevel(["rule", "against"]):
+      mix, log = (
+        scores.loc[(*key[:at], *span, rule)]
+        for rule in ("white-or-rays", "white-or-rays-log")
+      )
+      means = *mix.base[["white", RULE]], mix.mix.iloc[0], log.mix.iloc[0]
+      changes = (change(mix.loc[base]) for base in (RULE, "white"))
+      errors = [*(f"{x:.3f}" for x in means), *changes]
+    shares = d[["chains_fail", "pairs_fail", "changed", "nights_changed"]]
+    yield [*(f"`{x}`" for x in key), *errors, *map(share, shares)]
+
+
+def condition(tab):
+  """tab: the shares of rules_log.py."""
+  for key, r in tab.iterrows():
+    start = (f"`{x}`" for x in key)
+    yield [*start, f"{r.pairs:,.0f}", share(r.rays), share(r["log"])]
+
+
+def failures(tab):
+  """tab: the counts of rules_log.py on single stocks."""
+  for key, r in tab.iterrows():
+    key = key if isinstance(key, tuple) else (key,)
+    medians = r[["theta", "rise", "slide", "growth"]]
+    medians = (DASH if pd.isna(x) else f"{x:.2f}" for x in medians)
+    counts = f"{r.pairs:,.0f}", f"{r.fail:,.0f}", share(r["share"])
+    yield [*key, *counts, *(x.replace("-", MINUS) for x in medians)]
+
+
+def sides(tab):
+  """tab: rules_log.sides."""
+  for key, r in tab.iterrows():
+    yield [*key, *(f"{x:,.0f}" for x in r)]
 
 
 def stocks(tab):
@@ -282,6 +330,65 @@ def tables(results):
       mid(distances, power),
     ),
   )
+  test = ["`white`", f"`{RULE}`", "`white-or-rays`", "`white-or-rays-log`"]
+  test += [f"from `{RULE}`", "from `white`", "days that fail"]
+  test += ["pairs that fail", "pairs that change", "nights with a change"]
+  days = read(rules, "tested_days", "data", "clock", "fit", "design")
+  main = days.index.get_level_values("clock") == "trading"
+  coins = days.index.get_level_values("data").str.endswith(":calendar")
+  days = days[main | coins].droplevel("clock")
+  scores = read(
+    rules, "tested", "data", "fit", "design", "span", "rule", "against"
+  )
+  for span, name in ((FAR, "beyond"), (NEAR, "within")):
+    parts.append(
+      (
+        f"White's rule with a test, {name} two weeks, the level a power of "
+        "time",
+        ["Data", "Fit", "Chain", *test],
+        tested(scores, days, (span,)),
+      )
+    )
+  scores = read(names, "tested", "level", *where, "rule", "against")
+  days = read(names, "tested_days", *where)
+  for level in LEVELS:
+    parts.append(
+      (
+        f"White's rule with a test on the single stocks, level: {level}",
+        ["Fit", "Window", "Chain", *test],
+        tested(scores.loc[level], days, ()),
+      )
+    )
+  log = Path(results) / "rules-log"
+  if (log / "condition.csv").exists():
+    parts.append(
+      (
+        "Pairs of neighbors that satisfy the condition for averages along rays",
+        ["Data", "Fit", "Chain", "pairs", "of V", "of log V"],
+        condition(read(log, "condition", "data", "fit", "design")),
+      )
+    )
+  if (log / "stocks_sides.csv").exists():
+    head = ["pairs", "that fail", "share", "theta", "rise", "slide", "growth"]
+    for name, title, *index in (
+      ("designs", "by chain", "window", "design"),
+      ("theta", "by theta", "window", "steep"),
+      ("dates", "by the days to both expiries", "window", "first", "second"),
+    ):
+      parts.append(
+        (
+          f"Where White's rule fails between quotes on single stocks, {title}",
+          [*index, *head],
+          failures(read(log, f"stocks_{name}", *index)),
+        )
+      )
+    parts.append(
+      (
+        "Where it fails, and whether it does with the options out of the money",
+        ["window", "side", "that fail", "with both fits", "fail in both"],
+        sides(read(log, "stocks_sides", "window", "side")),
+      )
+    )
   return "\n".join(markdown(*part) for part in parts)
 
 

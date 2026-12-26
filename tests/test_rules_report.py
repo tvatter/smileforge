@@ -487,6 +487,80 @@ def test_days_with_a_violation(run):
   ).all()
 
 
+def test_whites_rule_with_a_test(run):
+  """The errors of White's rule on the pairs that pass and of rays on the
+  others, which a loop puts together here."""
+  from experiments.benchmark import fallback
+
+  x, g, *_ = run
+  x = x[(x.clock == "trading") & (x.fit == "cvi")]
+  bad = {
+    (r.day, r.design, r.T0, r.T1)
+    for r in g[(g.clock == "trading") & (g.fit == "cvi")].itertuples()
+    if min(r.g_white, r.growth_white) < -1e-9
+  }
+  tab = fallback.table(x, g)
+  for design in ("thin-0.4", "cycle"):
+    far = x[(x.design == design) & x.beyond]
+    fails = [
+      (r.day, r.part, r.T0, r.T1) in bad for r in far.itertuples(index=False)
+    ]
+    assert 0 < np.mean(fails) < 1
+    for name, safe in (("white-or-rays", "rays"), ("white-or-rays-log", None)):
+      safe = safe or "rays-log"
+      mix = far[far.rule == np.where(fails, safe, "white")].assign(rule="mix")
+      r = tab.loc[(design, "beyond 14d", name)]
+      assert (r.mix.sub(mean(mix, "mix", "power")).abs() < 1e-12).all()
+      for rule in ("white", "rays"):
+        want = mean(far, rule, "power")
+        assert r.base[rule] == pytest.approx(want)
+        assert r.change[rule] == pytest.approx(r.mix[rule] / want - 1)
+  # Every pair with an error needs its check, and one only.
+  with pytest.raises(ValueError, match="no check"):
+    fallback.table(x, g[(g.fit != "cvi") | (g.day != DAYS[0])])
+  with pytest.raises(ValueError, match="two checks"):
+    fallback.table(x, pd.concat([g, g[:1]]))
+
+
+def test_the_rule_of_a_pair_from_one_day_to_the_next():
+  from experiments.benchmark import fallback
+
+  # Three expiries on four days: a Friday, the Monday after it, Tuesday, and a
+  # day more than four days later.
+  ends = [pd.Timestamp(f"2025-{x} 21:00") for x in ("04-17", "05-16", "06-20")]
+  days = ["20250307", "20250310", "20250311", "20250318"]
+  fails = [(1, 0), (0, 0), (0, 1), (1, 1)]
+  rows = []
+  for day, bad in zip(days, fails, strict=True):
+    # The clocks in New York change on 9 March.
+    now = pd.Timestamp(f"{day}T{'21' if day < '20250309' else '20'}1500")
+    T = [(end.value - now.value) / (365 * 86400e9) for end in ends]
+    for i, b in enumerate(bad):
+      rows.append(
+        dict(
+          snapshot=f"snapshots/spx/SPX_thetadata_{now:%Y%m%dT%H%M%S}Z.parquet",
+          **dict(day=day, T0=T[i], T1=T[i + 1], g_white=1.0, growth_white=-b),
+        )
+      )
+  g = pd.DataFrame(rows).assign(clock="trading", fit="lscw", design="all")
+  want = dict(chains=4, chains_fail=0.75, pairs=8, pairs_fail=0.5)
+  want |= dict(followed=4, changed=0.5, nights=2, nights_changed=1.0)
+  by = ["fit", "design"]
+  r = fallback.days(g, by).loc[("lscw", "all")]
+  assert r.to_dict() == pytest.approx(want)
+  # Two designs of one chain count as two days each, and other names apart.
+  two = [g.assign(design=f"cycle-{i}") for i in (1, 2)]
+  r = fallback.days(pd.concat(two), by).loc[("lscw", "cycle")]
+  assert r.to_dict() == pytest.approx(
+    {k: 2 * x if isinstance(x, int) else x for k, x in want.items()}
+  )
+  # An expiry of a stock is a day, whatever the hour of the close in UTC.
+  one = g.drop(columns="snapshot").assign(window="before", announcement="ON 1")
+  other = one.assign(announcement="ON 2", growth_white=0.0)
+  r = fallback.days(pd.concat([one, other]), by).loc[("lscw", "all")]
+  assert (r.followed, r.changed, r.nights) == (8, 0.25, 4)
+
+
 def write_money(results, name, days):
   """Prices of products, as those of rules_money.money, at random."""
   from experiments.benchmark import rules_money as money
@@ -674,6 +748,7 @@ def test_tables_of_the_additions(reported, tmp_path):
   """The Markdown of the protocol's last section has the numbers of the
   reports."""
   from experiments.benchmark import additions
+  from experiments.benchmark import rules_report as report
 
   folder, tabs, *_ = reported
   (tmp_path / "rules-report").symlink_to(folder)
@@ -719,9 +794,44 @@ def test_tables_of_the_additions(reported, tmp_path):
   )
   pairs = tabs["distinct"].rename_axis(["fit", "rule", "what", "where"])
   pairs.to_csv(tmp_path / "stocks" / "distinct.csv")
+  level = tabs["tested"].xs("beyond 14d", level="span").loc["ndx"]
+  level.index = level.index.set_names("window", level="fit")
+  score = pd.concat({"lscw": level}, names=["fit"])
+  score = pd.concat(dict.fromkeys(report.LEVELS, score), names=["level"])
+  score.to_csv(tmp_path / "stocks" / "tested.csv")
+  often = tabs["tested_days"].loc[("ndx", "trading")]
+  often.index = often.index.set_names("window", level="fit")
+  often = pd.concat({"lscw": often}, names=["fit"])
+  often.to_csv(tmp_path / "stocks" / "tested_days.csv")
+  (tmp_path / "rules-log").mkdir()
+  at = pd.MultiIndex.from_tuples(
+    [("ndx", "lscw", "all")], names=["data", "fit", "design"]
+  )
+  shares = pd.DataFrame(dict(rays=1.0, log=0.875, pairs=1234), at)
+  shares.to_csv(tmp_path / "rules-log" / "condition.csv")
+  for name, *index in (
+    ("designs", "window", "design"),
+    ("theta", "window", "steep"),
+    ("dates", "window", "first", "second"),
+  ):
+    at = pd.MultiIndex.from_tuples(
+      [("before", *"xy"[: len(index) - 1])], names=index
+    )
+    count = dict(pairs=9, fail=3, share=1 / 3, theta=0.25, rise=0.5)
+    count |= dict(slide=-0.55, growth=-0.05, z=1)
+    pd.DataFrame(count, at).to_csv(
+      tmp_path / "rules-log" / f"stocks_{name}.csv"
+    )
+
+  count = pd.DataFrame(
+    dict(window="before", side=["above", "below"], fail=[4, 9])
+  )
+  count.assign(otm=[3, 8], both=[3, 1]).to_csv(
+    tmp_path / "rules-log" / "stocks_sides.csv", index=False
+  )
 
   parts = additions.tables(tmp_path).split("**")
-  assert len(parts) == 1 + 2 * 15
+  assert len(parts) == 1 + 2 * (15 + 5 + 5)
   rows = {}
   for title, text in zip(parts[1::2], parts[2::2], strict=True):
     lines = [x for x in text.splitlines() if x]
@@ -785,6 +895,34 @@ def test_tables_of_the_additions(reported, tmp_path):
   r = tabs["distinct_all"].loc[("d2", "density", "everywhere")]
   assert row[1] == "density"
   assert row[2:4] == [f"{r[x]:,.0f}" for x in ("rows", "below 1e-09")]
+  found = parts[
+    2 * [p.startswith("White's") for p in parts[1::2]].index(True) + 2
+  ]
+  row = next(r for r in found.splitlines() if "| `lscw` | `thin-0.4` |" in r)
+  row = [c.strip() for c in row.strip("|").split("|")]
+  r = tabs["tested"].loc[("ndx", "lscw", "thin-0.4", "beyond 14d")]
+  mix, log = (r.loc[f"white-or-rays{x}"] for x in ("", "-log"))
+  assert row[3:7] == [
+    f"{x:.3f}"
+    for x in (*mix.base[["white", "rays"]], mix.mix.iloc[0], log.mix.iloc[0])
+  ]
+  assert row[7:9] == [additions.change(mix.loc[x]) for x in ("rays", "white")]
+  r = tabs["tested_days"].loc[("ndx", "trading", "lscw", "thin-0.4")]
+  assert row[9:11] == [f"{100 * x:.1f}%" for x in (r.chains_fail, r.pairs_fail)]
+  title = (
+    "Pairs of neighbors that satisfy the condition for averages along rays"
+  )
+  assert rows[title] == [
+    ["`ndx`", "`lscw`", "`all`", "1,234", "100.0%", "87.5%"]
+  ]
+  row = [*("9", "3", "33.3%", "0.25", "0.50"), *("\u22120.55", "\u22120.05")]
+  assert rows["Where it fails"] == [
+    ["before", "above", "4", "3", "3"],
+    ["before", "below", "9", "8", "1"],
+  ]
+  assert rows["Where White's rule fails between quotes on single stocks"] == [
+    ["before", "x", "y", *row]
+  ]
 
 
 def test_every_table_that_the_paper_reads(reported, tmp_path):
