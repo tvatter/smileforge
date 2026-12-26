@@ -29,7 +29,7 @@ equal $k/V$, where $k$ is the log-moneyness. Let the two smiles be ordered in ti
 free of butterfly arbitrage, with $V^2-kVV'\le24$ up to the ray $k/V$ beyond which $V^2$
 is linear in $k$ for both. Then the whole surface between them is free of static
 arbitrage, whatever the weights in time. The constant $24$ is sharp. At equal strike or
-equal delta, no bound on the value and the slope is enough if it admits nearly flat smiles.
+equal delta two smiles that are almost flat can already fail.
 We hide expiries of index and cryptocurrency options and price them from their neighbors.
 When the listed expiries are far apart, and beyond two weeks, the rule is the most accurate
 of those that exclude arbitrage by construction.
@@ -64,8 +64,9 @@ and ask for little more than two smiles that are ordered in time. They average c
 \citep[Section~3]{gope2011arbitrage}, solve one implicit step of the forward equation
 \citep{andreasen2011volatility}, or connect the two distributions by a Bass martingale
 \citep{conze2021bass}. But on S\&P~500 options with few expiries they are $\nMoreLo$ to $\nMoreHi$
-times as far from the quotes as the rule of this paper. Other rules measure the strike in
-units of the volatility. They interpolate at equal delta, as is common on currency markets
+times as far from the quotes as the rule of this paper.
+
+Other rules measure the strike in units of the volatility. They interpolate at equal delta, as is common on currency markets
 \citep[p.~2]{lucic2022normalizing}, at equal $k/\sqrt T$
 \citep{daglish2007volatility,white2012local}, or at equal strike relative to the volatility at
 the money \citep{klassen2017arbitrage,ore2026stddevs}. The surface of OptionMetrics, which many
@@ -73,10 +74,11 @@ empirical studies use, averages volatilities of options with similar deltas and 
 \citep[footnote~1]{ulrich2023implied}. These rules are accurate, but nothing excludes
 arbitrage. \citet[Section~3.1]{white2012local} notes that option prices can decrease in time under this
 rule, and on the market they do. We applied it between all listed expiries on each day of our
-samples. The worst one is the S\&P~500 in 2026. There the surface has arbitrage at some date and
-strike on \nDaysWhiteAll\% of the days, and on \nDaysWhiteAllQuoted\% even between quoted strikes.
-On the other index samples it has some on \nDaysWhiteOtherLo\% to \nDaysWhiteOtherHi\% of the days,
-and on bitcoin and ether on at most \nDaysWhiteCoins\% (\cref{tab:surfaces}).
+samples (\cref{tab:surfaces}). In 2025 and 2026 the surface of the S\&P~500 has arbitrage at some
+date and strike on \nDaysWhiteSpxLo\% to \nDaysWhiteSpxHi\% of the days, and even between quoted
+strikes on \nDaysWhiteSpxQuotedLo\% to \nDaysWhiteSpxQuotedHi\%. In 2023 and 2024 it is
+\nDaysWhiteOldAll\% of the days, on the Nasdaq-100 \nDaysWhiteNdxAll\%, on the Russell~2000
+\nDaysWhiteRutAll\%, and on bitcoin and ether at most \nDaysWhiteCoins\%.
 
 The most common rule, which we call the \emph{usual rule}, has neither property. It interpolates the
 total variance linearly in time at fixed $k$. This keeps the order in time, but not the
@@ -94,10 +96,11 @@ smiles that we fitted to quotes of the S\&P~500, bitcoin and ether. Accuracy is 
 at the money, its \emph{skew}, changes with the expiry in a regular way, and the usual rule makes it
 too flat in between (\cref{fig:rays}, left).
 
-One can also test a surface and repair it where it fails. There are
-sufficient conditions on two smiles for the usual rule \citep{lefloch2026linear}. For other rules
-the test has to cover all dates and strikes. It has to be repeated for every pair of
-expiries, and whenever the smiles or the volatility at the money change.
+One can also test a surface and repair it where it fails. There are sufficient conditions on two
+smiles for the usual rule \citep{lefloch2026linear}. For other rules the test has to cover all dates and
+strikes, for every pair of expiries, and again whenever the smiles or the volatility at the money
+change. And where the test fails, one needs another rule that cannot fail. The rule of this paper can be
+that one, too (\cref{sec:cost}).
 
 \begin{figure}[t]
 \centering
@@ -159,8 +162,8 @@ Each has to satisfy
 \begin{equation}\label{eq:condition}
   V^2-k\,V\,V'\le24
 \end{equation}
-up to the ray beyond which both have straight wings, that is, a total variance that is
-linear in $k$. So one check of each listed smile replaces a test of the surface. In our data on
+up to the ray beyond which both are in their wings, where the total variance is linear in $k$, as for
+many splines, or rises and is convex, as in the SVI family. So one check of each listed smile replaces a test of the surface. In our data on
 indexes and cryptocurrencies, the left side is at most $\nReachSecond$ there. The theorem holds
 because, along a ray and under \eqref{eq:condition}, the density is a positive factor times a concave
 function of the smile and its derivatives. So nonnegative densities stay nonnegative.
@@ -168,11 +171,10 @@ function of the smile and its derivatives. So nonnegative densities stay nonnega
 Both ingredients are needed (\cref{sec:sharp}). Above 24 the theorem is false. At equal
 strike or equal delta, two smiles can be as close to flat as we like, in value and slope, and
 their average can still have a negative density, whichever smooth monotone function of $V$ is
-averaged. And consider any rule that computes the price at each strike from the two prices at
-that strike, excludes arbitrage for all ordered smiles, and turns two constant smiles into a
-constant one. If it is smooth, it does not interpolate: it always returns the earlier smile, or
-always the later one. If it is not smooth, it still returns one of the two prices whenever these are
-close enough (\cref{thm:strike}).
+averaged. White's rule fails in the same way. And consider any smooth rule that computes the price at
+each strike from the two prices at that strike, excludes arbitrage for all ordered smiles, and turns
+two constant smiles into a constant one. It does not interpolate: it always returns the earlier smile,
+or always the later one (\cref{thm:strike}).
 
 The theorem leaves the volatility at the money free, and we take a power of time. \Cref{sec:skew}
 derives the skew that each rule then produces. Averages along rays reproduce the skew exactly if
@@ -986,20 +988,37 @@ Tesla, less than the 10\% of our claims. Before announcements the averages of $V
 volatility along rays and those at equal probability are \nBeforeOtherLo\% to \nBeforeOtherHi\% closer
 than those of $V$.
 
-Without this help the volatility at the money decides. On ordinary days our rule with the power of time
-\eqref{eq:level-rule} has errors \nCompleteOrdinaryEnds\% below those of the usual rule if only the first
-and the last expiry are kept (95\% interval of the change from \nCompleteOrdinaryEndsLow\% to
-\nCompleteOrdinaryEndsHigh\%), and no clear gain if one is hidden. Before announcements it fails. If only the first
-and the last expiry are kept, the error is \nBeforeEndsRays{} against \nBeforeEndsUsual{} for the usual
-rule, $\nEventTimes$ times as large. If one is hidden, it is \nBeforeNextRays{} against
-\nBeforeNextUsual{}, but the interval of this change, from \nCompleteBeforeNextLow\% to
-\nCompleteBeforeNextHigh\%, includes zero. The rays are not the cause, since equal strike with the power of time fails in the same way
-(Table~\ref{S-tab:stock-levels} of the supplement). After the event its variance is a constant part of the
-total variance, and only the rest grows with time. A variance that is linear in time can follow this, and a
-power of time cannot. \Cref{thm:black} allows both. With that of the usual rule, averages along rays are \nLinearBeforeEnds\% closer
-to the quotes than the usual rule in the first case (from \nLinearBeforeEndsLow\% to
-\nLinearBeforeEndsHigh\%) and \nLinearBeforeNext\% in the second (from \nLinearBeforeNextLow\% to
-\nLinearBeforeNextHigh\%).
+Without this help the volatility at the money decides (\cref{tab:stock-levels}). Before announcements the
+power of time \eqref{eq:level-rule} fails, most of all if only the first and the last expiry are kept. The
+rays are not the cause, since equal strike fails with it in the same way. After the event its variance is a
+constant part of the total variance, and only the rest grows with time. A variance that is linear in time
+can follow this, and a power of time cannot. \Cref{thm:black} allows both. With the linear variance,
+averages along rays are closer to the quotes than the usual rule in all four cases of the table. They are
+\nLinearAcross\% farther only where the announcement itself lies between the two expiries that are kept
+(Section~\ref{S-sec:stocks} of the supplement).
+
+% stocks-levels.tex of make_numbers.py (levels.csv of the report on stocks).
+\begin{table}[t]
+\centering\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}llcccccccc@{}}
+\toprule
+ & & \multicolumn{6}{c}{error, by the volatility at the money} & \multicolumn{2}{c}{change (\%), usual rule}\\
+\cmidrule(lr){3-8}\cmidrule(l){9-10}
+ & & \multicolumn{2}{c}{linear variance} & \multicolumn{2}{c}{power of time} & \multicolumn{2}{c}{hidden expiry's} & \multicolumn{2}{c}{to rays with}\\
+days & expiries & strike & rays & strike & rays & strike & rays & linear & power\\
+\midrule
+\rows{stocks-levels}
+\bottomrule
+\end{tabular}
+\caption{Single stocks: errors of averages of $V^2$ at equal strike and of $V$ along rays with three
+volatilities at the money, that of a total variance linear in time, that of \eqref{eq:level-rule}, and that
+of the hidden expiry. The first column of errors is the usual rule. The last two columns compare averages
+along rays with it, with 95\% intervals in brackets.}
+\label{tab:stock-levels}
+\end{table}
+
+%%WHITE-STOCKS%%
 
 \section{Discussion}\label{sec:discussion}
 
@@ -1009,18 +1028,23 @@ S\&P~500 with the factor $2.2$ the usual rule and ours differ by $\nSwap$ points
 variance swap, on average over 2026, when half its spread is $\nSwapHalf$ points (Table~\ref{S-tab:money} of the
 supplement). Where all expiries of an index are listed, the choice of the rule hardly changes a price.
 
-The power of time \eqref{eq:level-rule} is a choice for quiet dates. Near a scheduled event the volatility
-at the money has to come from a clock that counts the event, or at least from a variance that is linear in
-time. The guarantee does not depend on this choice. Within two weeks other rules are often as close or
-closer.
+The volatility at the money is a separate choice, and the guarantee does not depend on it. The power of
+time \eqref{eq:level-rule} is for quiet dates and for indexes. Near a scheduled event the volatility at the
+money has to come from a clock that counts the event. If one does not know whether an event is near, as for
+many single names, averages along rays with a variance linear in time are the safer choice: on our stocks
+they are closer to the quotes than the usual rule both before announcements and on ordinary days. On the
+sparse chains of the S\&P~500 in 2023 and 2024 this combination was farther from them (\cref{sec:design}).
+Within two weeks other rules are often as close or closer.
 
 \Cref{thm:black} needs its condition. It holds by a wide margin on our index and cryptocurrency
 smiles, but not on every stock smile (\cref{sec:condition}). Where a smile violates it, one has to
-fit the smile again or to test the surface between the expiries. A user who can test and repair each surface
-may prefer one of the other rules that scale the strike.
+fit the smile again or to test the surface between the expiries. A user who can test every surface may
+prefer a rule that is closer to the quotes where it passes, and take averages along rays elsewhere
+(\cref{sec:cost}).
 
 The evidence has gaps. We made the chains of the indexes and of bitcoin and ether sparse ourselves, by
-hiding expiries of dense ones. The three indexes move together, so they are not three independent tests,
+hiding expiries of dense ones. So we have not observed a chain that has four monthly expiries by itself, and
+its quotes may be wider than those of the chains that we copied it from. The three indexes move together, so they are not three independent tests,
 and their quotes start in June 2023. We tested no date before the first or after the last expiry, where
 \cref{cor:surface} also gives a surface. Our stocks pay no dividends. With cash dividends strikes do not
 scale with the forward, and an order of the smiles at equal $k$ no longer excludes calendar arbitrage.

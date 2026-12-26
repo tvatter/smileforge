@@ -616,7 +616,7 @@ a week apart, so the second one is usually at least twice as far away as the fir
 quarter the company announces its results, and the smiles of all later expiries contain the
 variance of this event \citep{dubinsky2019option}. No clock knows its size. So here every
 rule has the hidden level, which nobody knows in practice, and the errors compare the
-coordinates only. \Cref{tab:stock-levels} has the errors with the levels that can be computed.
+coordinates only. Table~\ref{A-tab:stock-levels} of the article has the errors with the levels that can be computed.
 
 % typed in the next two paragraphs: protocol.md, fifth round.
 \paragraph{Names.} We took the members of the S\&P~500 or the Nasdaq-100 on June 1, 2023,
@@ -679,32 +679,13 @@ event moves the price by the same factor whatever the expiry. But a rule that ta
 variance of the event out of the later smile, averages the rest at equal strike and adds the
 variance back has $1.5$ to $2$ times the error of equal strike.
 
-% stocks-levels.tex of make_numbers.py (levels.csv of the report on stocks).
-\begin{table}[tbp]
-\centering\scriptsize
-\setlength{\tabcolsep}{1.9pt}
-\begin{tabular}{@{}llcccccccc@{}}
-\toprule
- & & \multicolumn{6}{c}{error, by the volatility at the money} & \multicolumn{2}{c}{change along rays (\%), from the usual rule}\\
-\cmidrule(lr){3-8}\cmidrule(l){9-10}
- & & \multicolumn{2}{c}{linear} & \multicolumn{2}{c}{power of time} & \multicolumn{2}{c}{hidden} & linear & power\\
-days & expiries & strike & rays & strike & rays & strike & rays & level & of time\\
-\midrule
-\rows{stocks-levels}
-\bottomrule
-\end{tabular}
-\caption{Single stocks, calls, with the first fit: errors of equal strike and of rays with three levels. The
-first column of errors is the usual rule. The last column compares it with the rule of the article. These
-errors were computed after those of the claims.}
-\label{tab:stock-levels}
-\end{table}
-
-\paragraph{The level.} With the linear level and with the power of time the two coordinates are closer to each
-other than with the hidden one, and the level decides (\cref{tab:stock-levels}). Before announcements the
-power of time fails between the first and the last expiry, with either coordinate. At these expiries the
-variance of the event is a constant part of the total variance. A variance that is linear in time can follow
-this, and a power of time cannot. On ordinary days it is better than the linear
-level if only these two are kept.
+\paragraph{The level.} Table~\ref{A-tab:stock-levels} of the article has the errors with a level that can be
+computed. Compared with averages at equal strike with the same level, the rays gain less than with the hidden
+one, and the level decides. The table leaves out the third design. If the announcement lies between the two fitted
+expiries, averages along rays have errors \nLinearAcross\% above those of the usual rule with the linear
+level (from \nLinearAcrossLow\% to \nLinearAcrossHigh\%), and \nCompleteAcross\% above them with the power
+of time (from \nCompleteAcrossLow\% to \nCompleteAcrossHigh\%). No average of the two smiles knows on which
+day the variance of the event enters.
 
 % typed: rules.csv of the report on stocks, calls, first fit, and options out of the money.
 \paragraph{Other rules.} \Cref{tab:stock-rules} has the errors of all rules on calls. Before
