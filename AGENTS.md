@@ -66,8 +66,9 @@ Add or change a dependency with `uv add` (with `--group` for a group) so that
   need to be typeset: their figures (`docs/figures/note-*.pdf`,
   `docs/figures/paper-*.pdf`), and `docs/paper/numbers.tex` and
   `docs/paper/tables/`, which `make paper-numbers` writes in one go from one
-  run at one commit. Their first lines name both and have to agree
-  (`docs/paper/checks/headers.py`). Never edit these files by hand.
+  complete set of results. Their first lines have its hash and its commits, and
+  have to agree (`docs/paper/checks/headers.py`). Never edit these files by
+  hand.
 
 ## Style
 

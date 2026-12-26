@@ -1,4 +1,4 @@
-% Results 3c08024812e1 (evidence-22b9159: runs smileforge-data-0da45ee, smiles again smileforge-data-log-4665802, tables 22b9159), evaluation code 22b9159. Written by numbers/make_numbers.py, do not edit.
+% Results b6757bb86402 (evidence-c75dc31: runs smileforge-data-0da45ee, smiles again smileforge-data-log-2a4a597, tables c75dc31), evaluation code f39dccc. Written by numbers/make_numbers.py, do not edit.
 % closer than rays: spx-2023-24 cycle: normal -2.9%, quantiles -2.0%
 % closer than rays: spx-2023-24 monthlies: normal -6.1%, quantiles -6.6%
 % closer than rays: spx-2026 monthlies: normal -8.3%, quantiles -8.2%
@@ -13,7 +13,7 @@
 % cycle, rut: closest with a guarantee: {'rays-variance': 0.08857531802401764, 'normal': -0.007844064686544194, 'quantiles': -0.011791737654024304, 'diffusion': 0.8333807142718117, 'implicit': 1.3705273887898883, 'bass': 1.0580457477221117, 'blend': 4.6098062845389025}
 % cycle, rut: closer without one: {'white': 0.03117342487876884, 'd1': 0.009344512978725628, 'd2': -0.014212618235612151, 'shape': 0.042590452520303024, 'rays-log': 0.042258591414928715}
 % sparse chains of 12 on which a rule is closer than rays: {'white': 12, 'shape': 12, 'rays-log': 11}
-% averages of log V along rays are closer than those of V in 17 of 20 rows of Table 3
+% averages of log V along rays are closer than those of V in 17 of 20 rows of Table 2
 % closest and farthest: (('spx-2023-24', 'thin-0.8'), 'white'), (('spx-2026', 'thin-0.8'), 'd1')
 % the same on the coins: -0.016 to +0.047
 % hidden expiries within a day of a kept one: cycle 0.130, monthlies 0.211, one-out 0.582, thin-0.4 0.070, thin-0.8 0.026
@@ -21,29 +21,53 @@
 % without expiries within a day of a kept one: spx-2023-24 thin-0.8 -0.548 -> -0.549
 % without expiries within a day of a kept one: spx-2026 thin-0.4 -0.495 -> -0.497
 % without expiries within a day of a kept one: spx-2026 thin-0.8 -0.638 -> -0.637
-% surfaces spx-2026 all: 242 days
-% surfaces spx-2026 cycle: 242 days
-% surfaces spx-2026 thin-0.4: 242 days
-% surfaces spx-test all: 126 days
-% surfaces spx-test cycle: 126 days
-% surfaces spx-dev all: 117 days
-% surfaces spx-dev cycle: 117 days
-% surfaces spx-2023-24 all: 393 days
-% surfaces spx-2023-24 cycle: 392 days
-% surfaces spx-2023-24 thin-0.4: 393 days
-% surfaces ndx all: 876 days
-% surfaces ndx cycle: 873 days
-% surfaces ndx thin-0.4: 876 days
-% surfaces rut all: 877 days
-% surfaces rut cycle: 872 days
-% surfaces rut thin-0.4: 877 days
-% surfaces btc-2022-24 all: 1096 days
-% surfaces btc-2022-24 thin-0.4: 1095 days
-% surfaces eth-2022-24 all: 1096 days
-% surfaces eth-2022-24 thin-0.4: 1094 days
-% days with a failure of White's rule between all expiries, second fit: spx-2026 1.000 (0.727), spx-test 1.000 (0.452), spx-dev 1.000 (0.650), spx-2023-24 0.997 (0.634), ndx 1.000 (0.376), rut 0.973 (0.225), btc-2022-24 0.358 (0.009), eth-2022-24 0.340 (0.016)
+% surfaces lscw spx-2023-24 all: 393 days
+% surfaces lscw spx-2023-24 cycle: 392 days
+% surfaces lscw spx-2023-24 thin-0.4: 393 days
+% surfaces lscw spx-dev all: 117 days
+% surfaces lscw spx-dev cycle: 117 days
+% surfaces lscw spx-dev thin-0.4: 117 days
+% surfaces lscw spx-test all: 126 days
+% surfaces lscw spx-test cycle: 126 days
+% surfaces lscw spx-test thin-0.4: 126 days
+% surfaces lscw spx-2026 all: 242 days
+% surfaces lscw spx-2026 cycle: 242 days
+% surfaces lscw spx-2026 thin-0.4: 242 days
+% surfaces lscw ndx all: 876 days
+% surfaces lscw ndx cycle: 873 days
+% surfaces lscw ndx thin-0.4: 876 days
+% surfaces lscw rut all: 877 days
+% surfaces lscw rut cycle: 872 days
+% surfaces lscw rut thin-0.4: 877 days
+% surfaces lscw btc-2022-24 all: 1096 days
+% surfaces lscw btc-2022-24 thin-0.4: 1095 days
+% surfaces lscw eth-2022-24 all: 1096 days
+% surfaces lscw eth-2022-24 thin-0.4: 1094 days
+% surfaces cvi spx-2023-24 all: 393 days
+% surfaces cvi spx-2023-24 cycle: 392 days
+% surfaces cvi spx-2023-24 thin-0.4: 393 days
+% surfaces cvi spx-dev all: 117 days
+% surfaces cvi spx-dev cycle: 117 days
+% surfaces cvi spx-dev thin-0.4: 117 days
+% surfaces cvi spx-test all: 126 days
+% surfaces cvi spx-test cycle: 126 days
+% surfaces cvi spx-test thin-0.4: 126 days
+% surfaces cvi spx-2026 all: 242 days
+% surfaces cvi spx-2026 cycle: 242 days
+% surfaces cvi spx-2026 thin-0.4: 242 days
+% surfaces cvi ndx all: 875 days
+% surfaces cvi ndx cycle: 873 days
+% surfaces cvi ndx thin-0.4: 876 days
+% surfaces cvi rut all: 877 days
+% surfaces cvi rut cycle: 872 days
+% surfaces cvi rut thin-0.4: 877 days
+% surfaces cvi btc-2022-24 all: 1096 days
+% surfaces cvi btc-2022-24 thin-0.4: 1095 days
+% surfaces cvi eth-2022-24 all: 1096 days
+% surfaces cvi eth-2022-24 thin-0.4: 1094 days
+% days with a failure of White's rule between all expiries, second fit: spx-2023-24 0.997 (0.634), spx-dev 1.000 (0.650), spx-test 1.000 (0.452), spx-2026 1.000 (0.727), ndx 1.000 (0.376), rut 0.973 (0.225), btc-2022-24 0.358 (0.009), eth-2022-24 0.340 (0.016)
 % share of the days with arbitrage, log V: {('eth-2022-24', 'all'): [np.float64(0.0009124087591240876), np.float64(0.0)], ('eth-2022-24', 'thin-0.4'): [np.float64(0.0009140767824497258), np.float64(0.0)]}
-% pairs with all expiries kept, first fit, SPX 2026, on which White's rule fails: 433 of 13103
+% falls of White's rule with the second fit: above half the spread 0, forced 3
 % stocks over 24: largest value on quoted rays nan
 % stocks BeforeNext: other rules that exclude arbitrage, from rays: rays-variance -4.8%, normal -7.0%, quantiles -6.1%
 % stocks BeforeEnds: other rules that exclude arbitrage, from rays: rays-variance -9.6%, normal -11.3%, quantiles -11.9%
@@ -84,29 +108,15 @@
 \newcommand{\nCycleCostRut}{4}
 \newcommand{\nUsualSpxLo}{36}
 \newcommand{\nUsualSpxHi}{64}
-\newcommand{\nUsualIndexLo}{16}
-\newcommand{\nUsualIndexHi}{47}
 \newcommand{\nUsualCoinLo}{27}
 \newcommand{\nUsualCoinHi}{51}
 \newcommand{\nUsualIndexAllLo}{16}
 \newcommand{\nUsualIndexAllHi}{64}
-\newcommand{\nOldLo}{36}
-\newcommand{\nOldHi}{55}
-\newcommand{\nNewLo}{50}
-\newcommand{\nNewHi}{64}
-\newcommand{\nPointsUsualTwo}{0.05}
-\newcommand{\nPointsRaysTwo}{0.03}
-\newcommand{\nMidTwo}{30}
 \newcommand{\nPointsUsualFive}{0.32}
 \newcommand{\nPointsRaysFive}{0.12}
+\newcommand{\nMidTwo}{30}
 \newcommand{\nMidFive}{52}
-\newcommand{\nPointsUsualBtc}{1.2}
-\newcommand{\nPointsRaysBtc}{0.6}
-\newcommand{\nFullBtc}{41}
 \newcommand{\nCoinFullBtc}{7}
-\newcommand{\nPointsUsualEth}{1.4}
-\newcommand{\nPointsRaysEth}{0.8}
-\newcommand{\nFullEth}{33}
 \newcommand{\nCoinFullEth}{8}
 \newcommand{\nFullIndex}{0.007}
 \newcommand{\nCoinRaysLo}{4}
@@ -129,45 +139,49 @@
 \newcommand{\nRutFull}{0.0052}
 \newcommand{\nLevelLinearFive}{2.4}
 \newcommand{\nLevelPowerFive}{1.1}
-\newcommand{\nNearFull}{58}
-\newcommand{\nNearTwo}{7}
-\newcommand{\nNearFive}{3}
 \newcommand{\nPairs}{228{,}167}
 \newcommand{\nBadUsual}{90}
 \newcommand{\nBadLog}{2}
 \newcommand{\nReachFirst}{4.8}
 \newcommand{\nReachSecond}{6.2}
-\newcommand{\nDaysBtcDTwoTwo}{16}
-\newcommand{\nDaysSpxDTwoTwo}{29}
 \newcommand{\nDaysWhiteSpxLo}{54}
 \newcommand{\nDaysWhiteSpxHi}{71}
 \newcommand{\nDaysWhiteSpxQuotedLo}{8}
 \newcommand{\nDaysWhiteSpxQuotedHi}{19}
 \newcommand{\nDaysWhiteOldAll}{27}
-\newcommand{\nDaysWhiteNdxAll}{22}
-\newcommand{\nDaysWhiteRutAll}{6}
-\newcommand{\nDaysWhiteCoins}{1}
 \newcommand{\nDaysSecondLo}{97}
 \newcommand{\nDaysSecondHi}{100}
 \newcommand{\nDaysSecondQuotedLo}{22}
 \newcommand{\nDaysSecondQuotedHi}{73}
 \newcommand{\nDaysSecondCoinLo}{34}
 \newcommand{\nDaysSecondCoinHi}{36}
+\newcommand{\nDaysUsualSecond}{4}
 \newcommand{\nPairShareWhite}{3}
-\newcommand{\nDaysWhiteMonthlyLo}{5}
-\newcommand{\nDaysWhiteMonthlyHi}{51}
-\newcommand{\nDaysWhiteFew}{21}
-\newcommand{\nTestedWhite}{1.3}
+\newcommand{\nPairShareWhiteSecond}{25}
+\newcommand{\nTestedWhiteSecond}{2.1}
+\newcommand{\nDaysWhiteCycleMost}{7}
+\newcommand{\nDaysWhiteSparseMost}{21}
+\newcommand{\nDaysWhiteMonthlyMost}{51}
 \newcommand{\nNightsAllLo}{10}
 \newcommand{\nNightsAllHi}{75}
 \newcommand{\nNightsCycleLo}{0}
 \newcommand{\nNightsCycleHi}{9}
-\newcommand{\nCondLogSparseLo}{69}
-\newcommand{\nCondLogSparseHi}{99}
-\newcommand{\nFallsAll}{0.05}
+\newcommand{\nDaysWhiteCycleMostSecond}{23}
+\newcommand{\nDaysWhiteSparseMostSecond}{71}
+\newcommand{\nDaysWhiteMonthlyMostSecond}{99}
+\newcommand{\nNightsAllSecondLo}{97}
+\newcommand{\nNightsAllSecondHi}{100}
+\newcommand{\nNightsCycleSecondLo}{5}
+\newcommand{\nNightsCycleSecondHi}{25}
+\newcommand{\nTestedWhite}{1.3}
+\newcommand{\nFallsMedianSecond}{0.005}
+\newcommand{\nFallsFewMedianSecond}{0.2}
+\newcommand{\nFallsFewSecond}{0.42}
 \newcommand{\nFallsFew}{0.26}
 \newcommand{\nFallsMedian}{0.001}
-\newcommand{\nFallsStock}{0.08}
+\newcommand{\nFallsFewMedian}{0.1}
+\newcommand{\nFallsStock}{9.7}
+\newcommand{\nFallsStockMedian}{0.08}
 \newcommand{\nFallsShareIndex}{0.2}
 \newcommand{\nGammaShort}{1.48}
 \newcommand{\nGammaLong}{1.0}
@@ -179,37 +193,36 @@
 \newcommand{\nLineRaysBtc}{15}
 \newcommand{\nLineStrikeBtc}{18}
 \newcommand{\nLineStrikeEth}{17}
-\newcommand{\nShortOldTwo}{2}
-\newcommand{\nShortOldFive}{11}
-\newcommand{\nShortSpxTwo}{11}
-\newcommand{\nShortSpxFive}{12}
+\newcommand{\nShortSameLo}{2}
+\newcommand{\nShortSameHi}{28}
+\newcommand{\nShortWhite}{22}
+\newcommand{\nShortLog}{24}
+\newcommand{\nShortLogWhite}{3}
+\newcommand{\nShortFree}{11}
 \newcommand{\nShortCycleLo}{9}
 \newcommand{\nShortCycleHi}{40}
-\newcommand{\nShortCycleWhiteHi}{22}
-\newcommand{\nShortCycleFreeHi}{11}
-\newcommand{\nShortCycleOld}{23}
-\newcommand{\nShortCycleSpx}{2}
+\newcommand{\nShortSparseBest}{24}
+\newcommand{\nShortSparseWorst}{17}
 \newcommand{\nLongSameLo}{56}
 \newcommand{\nLongSameHi}{83}
 \newcommand{\nLongUsualLo}{31}
 \newcommand{\nLongUsualHi}{84}
-\newcommand{\nShortFreeHi}{6}
-\newcommand{\nShortWhiteHi}{18}
 \newcommand{\nClockCalendar}{1.22}
 \newcommand{\nClockTrading}{0.37}
 \newcommand{\nCycleOtherLo}{21}
 \newcommand{\nCycleOtherHi}{59}
 \newcommand{\nRutYearCycle}{20}
 \newcommand{\nRutYearMonthly}{62}
+\newcommand{\nNdxYearMonthly}{11}
+\newcommand{\nSpxYearMonthly}{6}
+\newcommand{\nRutYearSparseLo}{1}
+\newcommand{\nRutYearSparseHi}{3}
 \newcommand{\nGreaterLo}{3}
 \newcommand{\nGreaterHi}{22}
-\newcommand{\nInsideUsualLo}{63}
-\newcommand{\nInsideUsualHi}{85}
-\newcommand{\nInsideRaysLo}{74}
-\newcommand{\nInsideRaysHi}{87}
 \newcommand{\nLocalGainLo}{12}
 \newcommand{\nLocalGainHi}{38}
-\newcommand{\nLocalShape}{7}
+\newcommand{\nLocalShapeLo}{1}
+\newcommand{\nLocalShapeHi}{7}
 \newcommand{\nLocalCycleLo}{17}
 \newcommand{\nLocalCycleHi}{37}
 \newcommand{\nLocalPointsUsualCycle}{0.74}
@@ -239,12 +252,19 @@
 \newcommand{\nLinearAcross}{3}
 \newcommand{\nLinearAcrossLow}{2}
 \newcommand{\nLinearAcrossHigh}{4}
-\newcommand{\nWhiteStockPairs}{9{,}991}
+\newcommand{\nLocalStockBefore}{9}
+\newcommand{\nLocalStockOrdinary}{18}
+\newcommand{\nLocalStockPower}{24}
+\newcommand{\nWhiteStockSecond}{8}
+\newcommand{\nWhiteStockBelow}{184}
+\newcommand{\nWhiteStockBelowOtm}{183}
+\newcommand{\nWhiteStockBelowBoth}{36}
+\newcommand{\nWhiteStockAbove}{120}
+\newcommand{\nWhiteStockAboveBoth}{114}
 \newcommand{\nWhiteStockFail}{304}
 \newcommand{\nWhiteStockFailBefore}{300}
+\newcommand{\nWhiteStockHalf}{124}
 \newcommand{\nWhiteStockShare}{3}
-\newcommand{\nWhiteStockSlowBefore}{40}
-\newcommand{\nWhiteStockSlowOrdinary}{0.5}
 \newcommand{\nHalfSpread}{0.2}
 \newcommand{\nSwapHalf}{0.35}
 \newcommand{\nSwap}{0.09}

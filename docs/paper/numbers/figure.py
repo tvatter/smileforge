@@ -7,7 +7,8 @@ Figure 1) and the quotes. OUT defaults to docs/figures/paper-skew.pdf. Left: -b
 against V(0) for every expiry of the full chain, and between the four expiries
 that are kept the chord that averages of V along rays follow, and the curve that
 is a chord in V(0)^2, for averages of V^2 at equal strike as in the usual rule.
-Right: the hidden expiry in the middle of the last gap, as in paper_figure.
+Right: the hidden expiry in the middle of the last gap, as in paper_figure, with
+the middle of the bid-ask spread subtracted.
 """
 
 import sys
@@ -75,31 +76,44 @@ j = held[np.argmin(np.abs(np.log(tau[held] / middle)))]
 q = t[t.e == e[j]].sort_values("k")
 times, T = tau[[lo, hi]], prep.T[e[j]]
 q = q[q.k > -4 * few[-2].atm]
-k = np.linspace(q.k.min(), q.k.max(), 400)
 levels = level_between(few[-2].atm ** 2, few[-1].atm ** 2, times, tau[j])
 u = (tau[j] - times[0]) / (times[1] - times[0])
-b.vlines(q.k, 100 * q.iv_bid, 100 * q.iv_ask, color=QUOTE, lw=0.7, zorder=1)
-for rule, level, look in ((strike, 0, usual), (average, 1, rays)):
-  b.plot(
-    k,
-    100
-    * np.sqrt(
-      black.implied_w(k, rule(few[-2], few[-1], u, levels[level], k)) / T
-    ),
-    **look,
-    zorder=2,
-  )
+k = q.k.to_numpy()
+mid = (q.iv_bid + q.iv_ask).to_numpy() / 2
+b.vlines(
+  k,
+  100 * (q.iv_bid - mid),
+  100 * (q.iv_ask - mid),
+  color=QUOTE,
+  lw=0.7,
+  zorder=1,
+  label="bid-ask",
+)
+away = {}
+for name, rule, level, look in (
+  ("usual rule", strike, 0, usual),
+  ("$V$ along rays", average, 1, rays),
+):
+  w = black.implied_w(k, rule(few[-2], few[-1], u, levels[level], k))
+  y = away[name] = 100 * (np.sqrt(w / T) - mid)
+  b.plot(k, y, **look, label=name, zorder=2)
 b.set_xlabel("$k$")
-b.set_ylabel("implied volatility (%)")
+b.set_ylabel("volatility minus mid (points)")
 b.set_title(
   f"A hidden expiry, {365 * T:.0f} days away", fontsize=8.5, color=TEXT, pad=4
 )
 a.plot([], [], "o", color=TEXT, ms=3.5, label="kept expiry")
 a.plot([], [], ".", color=QUOTE, ms=3.5, label="hidden expiry")
-a.legend(frameon=False, fontsize=7, loc="upper left", handlelength=1.4)
-b.plot([], [], color=QUOTE, lw=0.7, label="bid-ask")
-b.plot([], [], **usual, label="usual rule")
-b.plot([], [], **rays, label="$V$ along rays")
-b.legend(frameon=False, fontsize=7, loc="upper right", handlelength=2.2)
+a.plot([], [], **usual, label="usual rule")
+a.plot([], [], **rays, label="$V$ along rays")
+a.legend(frameon=False, fontsize=7, loc="upper left", handlelength=2.2)
+b.legend(frameon=False, fontsize=7, loc="upper left", handlelength=2.2)
 fig.savefig(out, bbox_inches="tight", pad_inches=0.02)
 print(market.snapshot, np.round(365 * prep.T[e[kept]]), out)
+# typed in the text
+for name, y in away.items():
+  print(
+    f"{name}: {np.interp(0, k, y):+.2f} points from the mid at the money, "
+    f"{y.min():+.2f} to {y.max():+.2f} at all strikes"
+  )
+print(f"hidden expiry: {365 * T:.0f} days")

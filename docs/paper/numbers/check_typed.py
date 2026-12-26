@@ -75,7 +75,8 @@ check(
 top = [math.sqrt(24) * 100, math.sqrt(24 * 12) * 100]
 check(
   "article",
-  "as high as about $490\\%$, and for one month as high as about $1{,}700\\%$",
+  "as high as about $490\\%$, and for one in one month as high as about "
+  "$1{,}700\\%$",
   [round(x, -1) for x in top] == [490, 1700],
   top,
 )
@@ -195,12 +196,13 @@ check(
 )
 f = pd.read_parquet(root / "stocks" / "fits.parquet")
 f = f[f.fit == "cvi"].ok
-check(
-  "supplement",
-  "on 17 of 4,720 chains",
-  ((~f).sum(), len(f)) == (17, 4720),
-  [int((~f).sum()), len(f)],
-)
+for name in FILES:
+  check(
+    name,
+    "in 17 of 4,720 cases",
+    ((~f).sum(), len(f)) == (17, 4720),
+    [int((~f).sum()), len(f)],
+  )
 
 # single years
 b = pd.read_csv(report / "robust.csv").set_index(["data", "design", "case"])
@@ -308,8 +310,26 @@ check(
   round(v[v.index.notna()].item(), 4) == 0.0009,
   v.tolist(),
 )
-v = pd.read_csv(root / "rules-log" / "falls.csv").set_index("data").inner_max
-check("article", "the largest $9.7$", round(v["stocks"], 1) == 9.7, v["stocks"])
+v = pd.read_csv(root / "stocks" / "levels.csv")
+v = v[v.level.eq("power") & v.window.eq("before") & v.design.ne("monthly")]
+v = v[v.design.ne("across")].groupby("fit").change
+v = pd.DataFrame({"lo": v.min(), "hi": v.max()}).mul(100).round()
+check(
+  "supplement",
+  "their errors are 1\\% to 2\\% above those at equal strike on calls and 4\\% "
+  "to 5\\% above them on the options out of the money",
+  v.loc["lscw"].tolist() == [1, 2] and v.loc["lscw-otm"].tolist() == [4, 5],
+  v.T.to_dict("list"),
+)
+v = pd.read_csv(report / "power_far.csv").set_index(["data", "design"])
+v = v.loc[[("rut", "cycle"), ("rut", "monthlies")]]
+v = 100 * (1 - v[["normal", "quantiles"]].div(v.rays, axis=0)).stack()
+check(
+  "supplement",
+  "by 1\\% to 2\\% on the cycle and the monthly chain of the Russell~2000",
+  (round(v.min()), round(v.max())) == (1, 2),
+  v.tolist(),
+)
 v = pd.read_csv(root / "stocks" / "rules.csv")
 v = v[v.fit.eq("lscw") & v.window.eq("before") & v.design.eq("monthly")]
 v = v.set_index("against").change[["quantiles", "normal"]]
@@ -382,9 +402,5 @@ check(
   list(lost.values()) == [3, 0, 9, 0, 12, 9],
   lost,
 )
-check(
-  "article", "On 17 of 4,720 chains", ((~f).sum(), len(f)) == (17, 4720), len(f)
-)
-
 print("wrong:", bad)
 sys.exit(bad > 0)
