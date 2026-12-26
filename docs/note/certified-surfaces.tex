@@ -83,7 +83,7 @@ rays keep the guarantee between two expiries. The last three apply to
 1,638 fits of our implementation to S\&P 500 chains, none certifies as fitted
 and all do once repaired, at almost no cost in accuracy. They apply as well to
 P-splines fitted to each expiry alone, and to the slices that we propose,
-\emph{Level, Skew, Curvature, Wing} (LSCW). These are intuitive, three to nine
+\emph{Level, Skew, Curvature, Wing} (LSCW). These are intuitive, three to eight
 times faster to fit than CVI and, once repaired, nearly as accurate as CVI with
 the best settings that we found: on market data, within a tenth of a
 half-spread.
@@ -159,18 +159,18 @@ number of expiries.
 
 % Table of errors: Certified on SPX, before and after; P-splines, SPX wings.
 % Table of times: CVI-optimized over LSCW, column Fit, and LSCW, column Total,
-% on SPX. The 42,774 fits: see Other days.
+% on SPX. The 47,656 fits: see Other days.
 \Cref{sec:evidence} takes four fits through these steps: P-splines
 \citep{eilers1996flexible} fitted to each expiry alone, CVI as in its paper, CVI
 with optimized settings, and LSCW. The data are six months of daily option
 chains on the S\&P 500 index (SPX) and on bitcoin (BTC), and synthetic markets.
 As fitted, almost no SPX surface certifies; after the steps, all do, and so do
-all but 4 of 42,774 fits to further days. This costs almost no accuracy at
+all but 3 of 47,656 fits to further days. This costs almost no accuracy at
 held-out quotes. P-splines, which know nothing of arbitrage, even gain: in the
 wings of SPX, their mean distance outside the bid-ask spread falls from 1.12 to
 0.62 \emph{half-spreads}, halves of that spread. After the steps, LSCW is within
 0.07 half-spreads of CVI with optimized settings on market data; its fit is 3
-times faster on SPX, where a certified surface takes 97\,ms.
+times faster on SPX, where a certified surface takes 101\,ms.
 
 \paragraph{Related work} In price space, the conditions are linear in the
 prices. \citet{kahale2004arbitrage} interpolates call prices that are already
@@ -575,15 +575,15 @@ holds up to $T_N$.
 After $T_N$, one can add to $v_N$, on every ray, a constant that increases with
 time: no test is needed \citep{vatter2026averaging}.
 
-% Largest w - k w'/2 between the end knots over the surfaces of the four fits to
-% the 147 development snapshots: the audit of the run tree, on spx-dev and
-% crypto-dev. With the settings before that run: 2.44, LSCW and CVI.
+% Largest w - k w'/2 between the end knots, column bound of the audits of the run
+% tree, stage final, the four fits to all quotes: 3.24 on development data, 1.94
+% on the test sets, 3.86 on the other days (BTC, CVI-optimized).
 \paragraph{What the bound excludes} The bound \cref{cond:near} is sufficient,
 not necessary: the certificate of \cref{sec:repair} can refuse slices that are
 free of arbitrage. At the money, it is $\sigma\sqrt T\le\sqrt{24}\approx4.9$, an
 implied volatility of 490\% at one year. Index and coin options stay far from it
-between the end knots, where $w-\frac12kw'$ is at most $2.9$ over the four fits
-to our development data (\cref{sec:evidence}). Beyond, a steep wing can break it
+between the end knots, where $w-\frac12kw'$ stays below $4$ for the four fits on
+all our data (\cref{sec:evidence}). Beyond, a steep wing can break it
 before the other slice reaches its wing. \citet{vatter2026averaging} proves
 that no constant above $24$ would do.
 
@@ -930,22 +930,22 @@ column within a data set, unless all four are equal.}
 & Fit & Certify & Repair & Certify & Total \\
 \midrule
 \multicolumn{6}{@{}l}{\emph{Synthetic}} \\
-P-splines & 3.1 & 0.4 & 2.9 & 4.1 & 11 \\
-CVI & 19 & 6.0 & 3.8 & 6.0 & 26 \\
-CVI, optimized & 17 & 4.1 & 4.1 & \textbf{3.7} & 22 \\
-LSCW & \textbf{2.0} & 2.5 & \textbf{2.6} & 4.0 & \textbf{9.0} \\
+P-splines & 3.1 & 0.4 & 3.1 & 4.2 & 11 \\
+CVI & 19 & 6.1 & 4.2 & 6.1 & 27 \\
+CVI, optimized & 17 & 4.2 & 4.4 & \textbf{3.8} & 22 \\
+LSCW & \textbf{2.3} & 2.7 & \textbf{3.0} & 4.1 & \textbf{9.8} \\
 \addlinespace
 \multicolumn{6}{@{}l}{\emph{BTC}} \\
-P-splines & 2.8 & 0.4 & 4.2 & 3.7 & 11 \\
-CVI & 17 & 1.9 & \textbf{2.6} & 4.7 & 25 \\
-CVI, optimized & 16 & 3.8 & 2.9 & \textbf{1.5} & 20 \\
-LSCW & \textbf{2.0} & 3.4 & 3.3 & 3.7 & \textbf{6.4} \\
+P-splines & 2.8 & 0.4 & 4.6 & 3.7 & 12 \\
+CVI & 18 & 1.7 & \textbf{2.8} & 4.8 & 26 \\
+CVI, optimized & 16 & 3.8 & 3.2 & \textbf{1.5} & 21 \\
+LSCW & \textbf{2.3} & 3.6 & 3.9 & 3.8 & \textbf{7.1} \\
 \addlinespace
 \multicolumn{6}{@{}l}{\emph{SPX}} \\
-P-splines & \textbf{17} & 0.5 & 1116 & 24 & 1164 \\
-CVI & 102 & 0.8 & 36 & 29 & 172 \\
-CVI, optimized & 89 & 0.7 & \textbf{20} & \textbf{23} & 137 \\
-LSCW & 30 & 0.5 & 39 & 24 & \textbf{97} \\
+P-splines & \textbf{18} & 0.5 & 1124 & \textbf{24} & 1167 \\
+CVI & 103 & 0.8 & 37 & 29 & 174 \\
+CVI, optimized & 90 & 0.7 & \textbf{21} & \textbf{24} & 141 \\
+LSCW & 32 & 0.5 & 40 & \textbf{24} & \textbf{101} \\
 \bottomrule
 \end{tabular}
 \caption{Median time of each step in milliseconds, over the fits that take it.
@@ -1185,11 +1185,10 @@ spread, before the steps and after them.
 The repair and the certificate after it take milliseconds on the smaller sets
 and tens of milliseconds on SPX, except the repair of the P-splines there, about
 1.1\,s, as they have far more to repair (\cref{tab:time}).
-% TO FILL IN: timing/spx-test.parquet, 95th percentile of the total of a day,
-% the larger of CVI, CVI-optimized and LSCW, rounded up.
-For CVI and LSCW, 95\% of the certified SPX surfaces take at most
-\textbf{XX}\,ms. Such a surface gives 100 strikes at one date in about
-$0.1$\,ms.
+% timing/spx-test.parquet, 95th percentile of the total over the timed fits: 238
+% ms for CVI, 163 for CVI-optimized, 166 for LSCW.
+For CVI and LSCW, 95\% of the certified SPX surfaces take less than 240\,ms. Such
+a surface gives 100 strikes at one date in about $0.1$\,ms.
 
 % Run tree sf-pooled2 (9d3b986), CVI-bern against CVI+layer: SUMMARY.md,
 % cvi_solve on SPX, 513 against 155 ms, and spx-test_accuracy.csv.
@@ -1198,7 +1197,7 @@ of our code put all the conditions in its program instead: the accuracy was
 about the same, but the solver took three times longer on SPX, and 28 of the
 1,638 fits failed.
 % timing.csv, cvi_solve / fit. The paper of CVI: its table of times.
-The solver takes 58 to 80\% of our fits of CVI; its paper reports 0.152\,s for
+The solver takes 57 to 80\% of our fits of CVI; its paper reports 0.152\,s for
 46 SPX expiries, on another processor.
 
 % *_stage_accuracy.csv, stages repair (the certified slices joined by total
@@ -1223,7 +1222,7 @@ the error of CVI in the wings of SPX from 0.55 to 0.22.
 
 % timing.csv, column fit, CVI-optimized over LSCW, on the three data sets.
 What LSCW adds is speed: its fit is 3 to 8 times faster than that of the
-optimized CVI, and the certified surface comes 1.4 to 3.2 times faster
+optimized CVI, and the certified surface comes 1.4 to 2.9 times faster
 (\cref{tab:time}).
 % stability.csv, column all: LSCW, CVI and CVI-optimized.
 It is as stable: when every mid price is drawn again inside its spread, LSCW and
@@ -1238,24 +1237,26 @@ outliers, and so on all of them together; on the others, the optimized CVI is
 closer. A squared loss raises the errors of LSCW at strikes and wings from 55
 and 97 to 84 and 143 basis points.
 
-% spx-2026 and btc-2022-24: *_stage_accuracy.csv, stages fit and final, columns
-% certified, fits and wing, LSCW and CVI-optimized, and the largest rise from
-% fit to repair (CVI, BTC strikes, 0.0048); *_audit.csv, *_over_cost_max. The
-% three refused chains: *_refused.csv.
-\paragraph{Other days} The picture is much the same on 242 SPX days of 2026 and
-1,096 BTC days from 2022 to 2024, where no fit had been scored at strikes or
-wings.\footnote{The paper of \citet{vatter2026averaging} had scored LSCW and CVI
-at held-out expiries of these days. Both fits of CVI refuse three BTC chains,
-for one or two quotes whose bid and ask give no volatility.} The repair lowers
-the errors of the P-splines, and raises no error of any fit by more than 0.005
+% spx-2026 and btc-2022-24: *_stage_accuracy.csv, stages fit, repair and final,
+% columns certified, fits and wing, and the largest rise (LSCW, SPX strikes,
+% 0.0003); *_refused.csv, with the times in the fits of the run tree; and the
+% audits as fitted: days on which butterfly or inversion is above 1, LSCW 49, 3 of
+% them within the quotes, both fits of CVI on 19 November.
+\paragraph{Other days} We also took 242 SPX days of 2026 and 1,096 BTC days from
+2022 to 2024, where no fit had been scored at strikes or wings.\footnote{The
+paper of \citet{vatter2026averaging} had scored LSCW and CVI at held-out
+expiries of these days.} After the steps, all but 3 of the 47,656 fits certify.
+The three are P-splines on SPX with the put wing held out, where the repair
+gives up after 30 iterations, that is six to eleven minutes. The repair lowers
+the errors of the P-splines, and raises no error of any fit by more than 0.001
 half-spreads. In the wings, LSCW is within 0.05 half-spreads of the optimized
-CVI: 0.22 against 0.18 on SPX, 0.18 against 0.14 on BTC. On four SPX days, a
-violation of CVI is worth up to four times its trading cost.
+CVI: 0.23 against 0.19 on SPX, 0.18 against 0.14 on BTC.
 
-After the steps, all but 4 of the 42,774 fits certify: one of P-splines on BTC,
-which breaks the bound \cref{cond:near} alone, and on SPX, one of P-splines and
-two of LSCW, both on the same day. There the repair gives up after half a minute
-to five minutes.
+As fitted, however, LSCW has more violations worth their trading cost than on
+the test days: on 49 of the 242 SPX days, up to 17 times that cost, although
+within the quotes on three days only. Each fit of CVI has one, on the same day,
+within the quotes and worth two to three times its cost. After the steps, none
+is left.
 
 \section{Conclusion} \label{sec:conclusion}
 
