@@ -21,6 +21,7 @@ import itertools
 
 import matplotlib.pyplot as plt
 import numpy as np
+
 from experiments.paper_figure import (
   BASE,
   DESIGN,
