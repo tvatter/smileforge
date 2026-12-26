@@ -772,8 +772,8 @@ around the clock, but a day of a weekend counts only $0.4$ of a weekday.
 chains keep the first expiry, then each time the next one whose maturity is longer by a factor of at
 least $e^{0.8}\approx2.2$, or $e^{1.6}\approx5$. For SPX these are about seven and four expiries. For
 the indexes, the \emph{monthly} chain keeps the standard monthly contracts, and the \emph{cycle}
-only the four of them that an underlying without weekly expiries has. There are three such cycles, and
-we take the mean of the errors on them. In these four chains we hide every second one of the other
+only the four of them that an underlying without weekly expiries has. There are three such cycles, and we take the
+mean of the errors on them. The Russell~2000 has the monthly contracts of one cycle only. In these four chains we hide every second one of the other
 expiries. On the full chain of SPX \nNearFull\% of the hidden expiries are at most a day from a kept one,
 on the sparse chains \nNearTwo\% and \nNearFive\%. Without these expiries the gains there are the same.
 
@@ -793,7 +793,7 @@ left out and what we had done with some of the quotes before.} The claims compar
 usual rule and with equal strike, and the main ones ask for an error that is at least 10\% lower. The
 comparisons with all other rules carry no claim. We added four rules of \cref{tab:free} (averages of
 normal volatility, constant local volatility, the implicit step and Bass) after the results on SPX,
-bitcoin and ether, and White's rule and the cycle after all results.
+bitcoin and ether, and White's rule, its test and the cycle after all results.
 
 Four claims failed, in 7 of 54 tests (Section~\ref{S-sec:claims} of the supplement). One changed the
 rule. With a variance at the money that is linear in time, averages along rays had errors \nFirstTwo\%
@@ -836,9 +836,10 @@ column.}
 \label{tab:free}
 \end{table}
 
-On the cycle averages of $V$ along rays are the closest to the quotes on SPX in 2026, on the
-Nasdaq-100 and on the Russell~2000, where the next rule has errors \nCycleFreeSpx\%, \nCycleFreeNdx\% and
-\nCycleFreeRut\% higher. On SPX in 2023 and 2024 the best other rule is \nCycleFreeOld\% closer.
+On the cycle averages of $V$ along rays are the closest to the quotes on SPX in 2026 and on the
+Nasdaq-100, where the next rule has errors \nCycleFreeSpx\% and \nCycleFreeNdx\% higher. On SPX in 2023 and
+2024 averages of normal volatility along rays change the error by $\nCycleFreeOld$\%, and on the Russell~2000 averages of
+strikes at equal probability by $\nCycleFreeRut$\%.
 
 On the sparse chains averages of $V$ along rays have the smallest error in every row. Those of $V^2$ come next
 on most of them, with errors
@@ -1039,7 +1040,8 @@ without dividends from June 2023 to December 2025, on \nStockBefore{} days befor
 announcements and on \nStockOrdinary{} ordinary days. Their options are American, so we use calls, which
 are worth European ones \citep[Theorem~2]{merton1973theory}. They have weekly expiries. We take those of the ten weeks
 after the announcement and hide the second one, or all between the first and the last
-(Section~\ref{S-sec:stocks} of the supplement).
+(Section~\ref{S-sec:stocks} of the supplement). In a third design, which we added after the results, we keep only the
+monthly expiries, as most stocks have no others.
 
 No measure of time knows the size of the event. In the test that we had fixed, each average therefore
 gets the volatility at the money of the hidden expiry itself. With this help the errors along rays are
@@ -1054,7 +1056,7 @@ power of time \eqref{eq:level-rule} fails, most of all if only the first and the
 rays are not the cause, since equal strike fails with it in the same way. After the event its variance is a
 constant part of the total variance, and only the rest grows with time. A variance that is linear in time
 can follow this, and a power of time cannot. \Cref{thm:black} allows both. With the linear variance,
-averages along rays are closer to the quotes than the usual rule in all four cases of the table. They are
+averages along rays are closer to the quotes than the usual rule in every case of the table. They are
 \nLinearAcross\% farther only where the announcement itself lies between the two expiries that are kept
 (Section~\ref{S-sec:stocks} of the supplement).
 
