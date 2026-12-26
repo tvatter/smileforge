@@ -3,20 +3,22 @@
 Targets. One target per (expiry, strike) group: the option that is out of the
 money against the contemporaneous spot (put if K < S, else call). Spot is an
 independent observation, so the target set does not depend on the split. A
-target is eligible when that option has a bid > 0 and an ask > bid. Calls and
-puts at the same strike stay in one group and are always held out together.
+target is eligible when that option has a bid > 0 and an ask > bid. An ask at or
+above the most that the option can be worth is no quote (`build_market`). Calls
+and puts at the same strike stay in one group and are always held out together.
 
 Forward and discount, from training groups only (`prepare`):
 - premium in currency (SPX, USD): robust weighted regression of the parity
   C - P = D F - D K on near-the-money training pairs; D = -slope,
-  F = intercept/D.
+  F = intercept/D. Not used where D implies a rate far from 0 to 10%.
 - premium in forward units (Deribit coin premiums, synthetic): D = 1 by the
   venue convention (premium = Black price with the venue forward / forward).
   F is the quoted future when one exists (an independent contemporaneous
   observation, shared by all splits), otherwise parity C - P = 1 - K/F on
   training pairs.
 - expiries without usable training pairs (held-out expiries) interpolate
-  log F and log D linearly in T between estimated neighbors (D(0) = 1).
+  log F and log D linearly in T between estimated neighbors (D(0) = 1). Beyond
+  the last estimate, the carry and the rate from today to it continue.
 
 Mid IV inverts the out-of-the-money normalized mid. The IV error scale is the
 half-spread over vega, with the half-spread floored at half a tick. The anchor
@@ -143,6 +145,12 @@ def build_market(df, min_days=2.0, max_years=3.0, truth=None):
   g["spot"] = exp["spot"].to_numpy()[g.e]
   meta = df.groupby("e")[["tick_small", "tick_large", "tick_switch"]].first()
   g = g.join(meta, on="e")
+  # Where nobody quotes, venues show a bid of one tick and an ask at or above
+  # the most that the option can be worth: the spot for a call, the strike for
+  # a put.
+  unit = g.spot if forward_units else 1.0
+  g.loc[g.cask * unit >= g.spot, ["cbid", "cask"]] = np.nan
+  g.loc[g.pask * unit >= g.strike, ["pbid", "pask"]] = np.nan
   g["side"] = np.where(g.strike < g.spot, "P", "C")
   g["bid"] = np.where(g.side == "C", g.cbid, g.pbid)
   g["ask"] = np.where(g.side == "C", g.cask, g.pask)
@@ -217,17 +225,23 @@ def _huber_line(x, y, w, iters=6):
   return a, b
 
 
-def _parity(g, forward_units, spot, band=(0.03, 0.06, 0.12)):
-  """Forward and discount of one expiry from training groups g."""
-  both = g[(g.cbid > 0) & (g.cask > g.cbid) & (g.pbid > 0) & (g.pask > g.pbid)]
-  if not len(both):
-    return np.nan, np.nan
-  mny = np.abs(np.log(both.strike / spot))
-  for b in band:
-    near = both[mny <= b]
-    if len(near) >= 4:
-      break
-  if len(near) < (2 if forward_units else 3):
+def _parity(g, forward_units, spot):
+  """Forward and discount of one expiry from its training groups g, NaN where
+  they do not say: a robust line through call less put at the strikes within
+  12% of the spot, weighted by the spreads. A narrower band would leave the
+  slope, the discount, to a few wide quotes at the long expiries. Pairs whose
+  two spreads add up to more than 5% of the spot are left out, and two pairs
+  are not enough: a wide one would decide where a fold hides the others."""
+  spread = g.cask - g.cbid + g.pask - g.pbid
+  near = g[
+    (g.cbid > 0)
+    & (g.cask > g.cbid)
+    & (g.pbid > 0)
+    & (g.pask > g.pbid)
+    & (spread * (spot if forward_units else 1.0) <= 0.05 * spot)
+    & (np.abs(np.log(g.strike / spot)) <= 0.12)
+  ]
+  if len(near) < 3:
     return np.nan, np.nan
   y = (near.cbid + near.cask - near.pbid - near.pask).to_numpy() / 2
   var = (
@@ -244,19 +258,25 @@ def _parity(g, forward_units, spot, band=(0.03, 0.06, 0.12)):
     return F, 1.0
   a, b = _huber_line(K, y, w)
   D = -b
-  if not (0.5 < D < 1.05):
+  if not np.exp(-0.1 * g["T"].iat[0]) - 0.01 < D < 1.005:
     return np.nan, np.nan
   return a / D, D
 
 
-def _fill(T, F, D):
-  """Interpolate log F and log D linearly in T across missing expiries."""
+def _fill(T, F, D, spot):
+  """Interpolate log F and log D linearly in T across missing expiries, and
+  continue the carry and the rate from today beyond the last one, the rate
+  kept between 0 and 10%: a short expiry says little of it."""
   ok = np.isfinite(F) & np.isfinite(D)
   if not ok.any():
     raise ValueError("No expiry with a training forward")
-  lf = np.interp(T, T[ok], np.log(F[ok]))
-  ld = np.interp(T, np.r_[0.0, T[ok]], np.r_[0.0, np.log(D[ok])])
-  return np.where(ok, F, np.exp(lf)), np.where(ok, D, np.exp(ld))
+  end, lf, ld = T[ok][-1], np.log(F[ok]), np.log(D[ok])
+  carry = (lf[-1] - np.log(spot)) / end
+  rate = np.clip(-ld[-1] / end, 0.0, 0.1)
+  late = np.maximum(T - end, 0.0)
+  f = np.interp(T, T[ok], lf) + carry * late
+  d = np.interp(T, np.r_[0.0, T[ok]], np.r_[0.0, ld]) - rate * late
+  return np.where(ok, F, np.exp(f)), np.where(ok, D, np.exp(d))
 
 
 @dataclass
@@ -292,7 +312,7 @@ def prepare(market, train, iv_floor=1e-4):
     if np.isfinite(F[e]):
       src[e] = "parity"
   T = exp["T"].to_numpy()
-  F, D = _fill(T, F, D)
+  F, D = _fill(T, F, D, exp.spot.iat[0])
   if market.forward_units:
     D = np.ones(n)
   scale = np.ones(n) if market.forward_units else D * F

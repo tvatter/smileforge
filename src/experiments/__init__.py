@@ -3,8 +3,8 @@
 - `experiments.collect`: collectors that freeze option snapshots (SPX from
   yfinance, SPX, NDX and RUT from ThetaData, Deribit live and from OME quote
   caches).
-- `experiments.benchmark`: comparator adapters, splits, metrics, audit, timing
-  and report (`python -m experiments.benchmark`).
+- `experiments.benchmark`: the four fits, splits, stages, audit, timing,
+  stability and report (`python -m experiments.benchmark`).
 - `experiments.demo`, `experiments.replay`: a small synthetic market and the
   regression benchmark on the replay fixtures.
 - `experiments.note_figure`, `experiments.note_basis`: the figures of the

@@ -121,15 +121,17 @@ def test_outer_cells_are_checked():
 
 
 def test_invalid_input_is_neither():
-  with pytest.raises(Rejected) as ctx:
-    certify(FIXTURE_GRID, [[-0.1] + [0] * 7])
-  assert not isinstance(ctx.value, (Violation, Inconclusive))
+  for level in (-0.1, 0.0):
+    with pytest.raises(Rejected) as ctx:
+      certify(FIXTURE_GRID, [[level] + [0] * 7])
+    assert not isinstance(ctx.value, (Violation, Inconclusive))
 
 
 def test_lee_boundary():
   # Scaled tail test with h = g = den = ad = 1 and level a: a*m = 2 is
-  # rejected.
+  # rejected, however high the variance at the end knot.
   assert not _tail(1, 1, 1, 1, 1, 1, 2, 1)
+  assert not _tail(100, 1, 1, 1, 1, 1, 2, 1)
   assert _tail(4, 1, 1, 1, 1, 1, 1, 1)
   # A steep call wing fails as an exact violation, never as inconclusive.
   row = [0.2] + [0] * 6 + [12.0]

@@ -21,7 +21,12 @@ from experiments.benchmark import (  # noqa: E402
   splits,
   stability,
 )
-from experiments.benchmark.prep import build_market, prepare  # noqa: E402
+from experiments.benchmark.prep import (  # noqa: E402
+  _fill,
+  build_market,
+  prepare,
+  price_of,
+)
 from experiments.benchmark.run import (  # noqa: E402
   STEPS,
   predict,
@@ -38,7 +43,7 @@ def everything(market):
   return prepare(market, np.ones(len(market.groups), bool))
 
 
-def usd_market(D=0.98, F=102.0, S=100.0, seed=0, n=6):
+def usd_market(D=0.99, F=102.0, S=100.0, seed=0, n=6):
   """Calls and puts in currency with known discount and forward."""
   rng = np.random.default_rng(seed)
   t0 = pd.Timestamp("2025-03-03T15:00Z")
@@ -98,8 +103,75 @@ def test_parity_recovers_forward_and_discount():
   mk = build_market(usd_market())
   p = prepare(mk, np.ones(len(mk.groups), bool))
   Fj = 102.0 * np.exp(0.01 * p.T)
-  np.testing.assert_allclose(p.D, 0.98, atol=2e-3)
+  np.testing.assert_allclose(p.D, 0.99, atol=2e-3)
   np.testing.assert_allclose(p.F, Fj, rtol=1e-3)
+
+
+def test_an_ask_that_no_option_is_worth_is_no_quote():
+  df = usd_market(D=1.0, S=102.0).assign(premium_unit="BTC")
+  df[["bid", "ask"]] /= 102.0
+  good = everything(build_market(df))
+  assert set(good.forward_source) == {"parity"}
+  # At the fourth expiry, nobody quotes the calls below 105, nor the puts
+  # above it: a bid of a tick, and an ask of one coin, or of 15.
+  e = df.expiry_utc == good.market.expiries.expiry_utc[3]
+  low, call = df.strike < 105, df.option_type == "C"
+  df.loc[e & low & call, ["bid", "ask"]] = 1e-4, 1.0
+  df.loc[e & ~low & ~call, ["bid", "ask"]] = 1e-4, 15.0
+  bad = everything(build_market(df))
+  assert bad.forward_source[3] == "interpolated"
+  np.testing.assert_allclose(bad.F, good.F, rtol=2e-3)
+  # The targets left out are the calls between the spot and 105.
+  K, L = (x.t.K[x.t.e == 3] for x in (good, bad))
+  assert set(K) - set(L) == set(K[(K >= 102) & (K < 105)]) != set()
+
+
+def test_an_implausible_discount_is_replaced():
+  df = usd_market(S=102.0)
+  want = everything(build_market(df))
+  for j in (1, 5):  # between two expiries, and the last one
+    # Calls too dear by 15% of the strike: a discount factor of 0.84.
+    e = df.expiry_utc == want.market.expiries.expiry_utc[j]
+    bad = df.copy()
+    for side in ("bid", "ask"):
+      bad.loc[e & (df.option_type == "C"), side] += 0.15 * df.strike
+    p = everything(build_market(bad))
+    assert p.forward_source[j] == "interpolated"
+    np.testing.assert_allclose(p.F, want.F, rtol=5e-3)
+    np.testing.assert_allclose(p.D, want.D, rtol=1e-2)
+
+
+def test_wide_pairs_give_no_forward():
+  df = usd_market(S=102.0)
+  want = everything(build_market(df))
+  # At the fourth expiry, all puts have an ask 6 above their bid.
+  e = df.expiry_utc == want.market.expiries.expiry_utc[3]
+  put = df.option_type == "P"
+  df.loc[e & put, "ask"] = df.bid + 6.0
+  p = everything(build_market(df))
+  assert p.forward_source[3] == "interpolated"
+  np.testing.assert_allclose(p.F, want.F, rtol=2e-3)
+
+
+def test_two_pairs_give_no_forward():
+  df = usd_market(D=1.0, S=102.0).assign(premium_unit="BTC")
+  df[["bid", "ask"]] /= 102.0
+  market = build_market(df)
+  e = df.expiry_utc == market.expiries.expiry_utc[3]
+  K = market.groups.strike[market.groups.e == 3]
+  K = K[abs(K - 102) < 8].iloc[:3]
+  for n, source in ((3, "parity"), (2, "interpolated")):
+    # At the fourth expiry, n strikes alone have a put.
+    lone = df[~e | (df.option_type == "C") | df.strike.isin(K[:n])]
+    assert everything(build_market(lone)).forward_source[3] == source
+
+
+def test_a_short_expiry_does_not_set_the_rate():
+  T, one = np.array([0.02, 0.05, 1.0]), np.ones(3)
+  F, D = 100 * one, np.array([0.99, np.nan, np.nan])
+  F, D = _fill(T, F, D, 100.0)
+  np.testing.assert_allclose(F, 100.0)
+  np.testing.assert_allclose(D, 0.99 * np.exp(-0.1 * (T - 0.02)))
 
 
 def test_no_holdout_leakage():
@@ -187,29 +259,22 @@ def test_drafts_change_where_a_step_changed_something():
   p, k = prep.T, np.linspace(-0.4, 0.4, 41)
   w = {s: np.array([T * d[s].iv(T, k) ** 2 for T in p]) for s in STAGES}
   assert (w["fit"] != w["repair"]).any(axis=1).all()  # it moves every slice
-  for stage in ("repair", "linear"):
-    np.testing.assert_allclose(w[stage], w["final"], rtol=1e-14)
+  np.testing.assert_allclose(w["repair"], w["final"], rtol=1e-14)
   t = 0.75 * p[3] + 0.25 * p[4]
-  mid = {s: t * d[s].iv(t, k) ** 2 for s in STAGES}
-  line = 0.75 * w["final"][3] + 0.25 * w["final"][4]
-  np.testing.assert_allclose(mid["linear"], line, rtol=1e-12)
-  # The blend of calls, whose weight makes the variance linear at the money.
-  assert mid["repair"][20] == pytest.approx(line[20], rel=1e-9)
-  c = [black.call(k, x) for x in (*w["final"][3:5], mid["repair"])]
-  u = (c[2] - c[0]) / (c[1] - c[0])
-  np.testing.assert_allclose(u, u[20], rtol=1e-6)
+  line = 0.75 * w["repair"][3] + 0.25 * w["repair"][4]
+  np.testing.assert_allclose(t * d["repair"].iv(t, k) ** 2, line, rtol=1e-12)
 
 
-def test_rays_reduce_the_bias_of_the_blend():
+def test_rays_reduce_the_bias_of_linear_variance_on_a_smooth_market():
   df, truth = market("smooth", seed=2)
   prep = everything(build_market(df))
   d, k = drafts(FITS["LSCW"].fit(prep)), np.linspace(-0.4, 0.4, 41)
   t = prep.T[3:5].mean()
-  rays, blend = (
+  rays, linear = (
     np.square(d[s].iv(t, k) - truth.iv(t, k)).mean()
     for s in ("final", "repair")
   )
-  assert rays < 0.25 * blend
+  assert rays < 0.6 * linear, (rays, linear)
 
 
 def calls(s, T, k):
@@ -242,6 +307,7 @@ def test_audit_finds_known_arbitrage():
     c = np.array([calls(bad, T, k) for T in p])
     drop = c[:-1] - c[1:]
     assert r["inversion"] == pytest.approx(max(drop.max(), 0))
+    assert r["calendar"] == (drop > audit.TOL).sum()  # at the expiries only
     # No local volatility: calls that are concave in the strike, or that
     # fall with time, between the quotes.
     h = 1e-4
@@ -327,6 +393,45 @@ def test_a_refused_fit_is_counted_and_never_scored(monkeypatch):
   # The audit has the slices as fitted of a fit that was refused.
   assert f.refused["full", 0]
   assert list(zip(r["audits"].model, r["audits"].stage)) == [("LSCW", "fit")]
+
+
+def test_the_error_at_the_quotes_of_the_fit():
+  mk = cli.load("syn/event/outliers/0")
+  prep = everything(mk)
+  s = FITS["CVI"].fit(prep)["surface"]
+  t = prep.t
+  iv = [float(s.iv(prep.T[e], k)) for e, k in zip(t.e, t.k)]
+  price = price_of(prep, np.arange(len(t)), np.array(iv))
+  out = np.maximum(np.maximum(t.bid - price, price - t.ask), 0)
+  half = np.maximum(t.ask - t.bid, t.tick) / 2
+  r = run_snapshot(mk, [FITS["CVI"]], ("full",))["audits"]
+  r = r.set_index("stage").loc["final"]
+  assert r.misfit == pytest.approx((out / half).mean(), rel=1e-9)
+  assert r.inside == pytest.approx(100 * (out == 0).mean())
+  assert r.misfit > 0
+  assert 50 < r.inside < 100
+
+
+def test_a_fit_from_its_slices_alone(monkeypatch):
+  prep = everything(cli.load("syn/smooth/base/0"))
+  (alone,) = models.build_models("P-splines/slices")
+  f, g = FITS["P-splines"].fit(prep), alone.fit(prep)
+  np.testing.assert_array_equal(f["fitted"], g["fitted"])
+  assert not g["refused"]
+  assert np.any(f["repaired"] != g["repaired"])
+
+  # A refusal of the repair with the metric is not one of the repair without.
+  def refuse(times, rows, family, metric, fixed_level, trace):
+    trace.update(times=times, fitted=rows, family=family)
+    raise Rejected("No solution", "repair")
+
+  build = models.build_surface
+  monkeypatch.setattr(
+    models, "build_surface", lambda *a: (refuse, build)[a[3] is None](*a)
+  )
+  h = alone.fit(prep)
+  assert not h["refused"]
+  np.testing.assert_array_equal(h["repaired"], g["repaired"])
 
 
 def scored(key, values, quotes=10):
@@ -435,7 +540,7 @@ def test_note_tables_against_a_calculation_by_hand():
   )
   time = [fitted("x", m, [ok], t) for m, x in zip(error, ms) for t in x]
   shape = dict(strikes=200, gaps=100, above4=1, bound=2.0)
-  shape |= dict(cells=9, exact_cells=1)
+  shape |= dict(cells=9, exact_cells=1, misfit=0.5, inside=90.0)
   shape |= dict.fromkeys(("butterfly_quoted", "inversion_quoted"), 0.0)
   a = pd.DataFrame(
     [
@@ -450,7 +555,7 @@ def test_note_tables_against_a_calculation_by_hand():
       )
     ]
   )
-  done = a.assign(stage="final", flagged=0, local=0)
+  done = a.assign(stage="final", flagged=0, local=0, misfit=[1, 3] * 4)
   a = pd.concat([a, done]).astype(dict(flagged=bool))
 
   tables = {}
@@ -461,6 +566,10 @@ def test_note_tables_against_a_calculation_by_hand():
     x = errors(key, unit)
     acc = report.stage_accuracy(x, f)
     tables[dataset] = acc, report.steps(pd.concat(time)), report.audits(a, f)
+  aud = tables["btc-test"][2]
+  assert aud.misfit_fit.eq(0.5).all()
+  assert list(aud.misfit_final) == [1, 3, 1, 3]
+  assert aud.inside_final.eq(90).all()
   text = report.note_tables(tables)
   # The root of the mean over all quotes, (10 v + 40 3 v) / 50 = 2.6 v.
   for row in (

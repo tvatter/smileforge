@@ -286,6 +286,56 @@ def test_the_default_fit_converges_on_steep_wings():
   assert fit_lscw(q, max_steps=6).iv_rmse > 0.05  # six steps are too few
 
 
+def test_a_fit_that_overshoots_goes_back():
+  # Full Gauss-Newton steps go back and forth for good between two points
+  # here: seven quotes on a smile and one far off it.
+  k = [-0.18189, -0.17687, -0.17505, -0.07729]
+  k += [-0.03515, 0.05012, 0.06018, 0.10341]
+  iv = [0.40009, 0.40057, 0.39577, 0.3553, 0.33935, 0.3032, 0.41046, 0.28265]
+  error = [0.0161, 0.01536, 0.01509, 0.00549]
+  error += [0.00377, 0.00372, 0.00396, 0.00553]
+  q = np.c_[np.full(8, 0.02656), k, iv, error]
+  r = fit_lscw(q)
+  assert r.steps < 30
+  best = fit_lscw(q, max_steps=1000)
+  assert r.steps == best.steps
+  assert r.surface.parameters == best.surface.parameters
+
+
+def test_tied_expiries_that_overshoot_go_downhill():
+  # Damped each on its own, the steps of these expiries point uphill
+  # together, and halving them led nowhere.
+  q = [
+    (0.061, 0.0446, 0.2838, 0.0098),
+    (0.061, 0.0447, 0.2813, 0.0098),
+    (0.0664, -0.0158, 0.2979, 0.0088),
+    (0.0664, -0.009, 0.2889, 0.0087),
+    (0.0664, -0.006, 0.288, 0.0087),
+    (0.0664, -0.0007, 0.0873, 0.0087),
+    (0.0664, 0.0139, 0.2817, 0.0088),
+    (0.0664, 0.0278, 0.2833, 0.009),
+    (0.0664, 0.0449, 0.2788, 0.0096),
+    (0.0692, -0.0274, 0.2615, 0.0081),
+    (0.0692, -0.0011, 0.2585, 0.0077),
+    (0.0692, 0.0042, 0.26, 0.0078),
+    (0.0692, 0.0075, 0.256, 0.0078),
+    (0.0692, 0.0341, 0.2522, 0.0083),
+    (0.0692, 0.0383, 0.245, 0.0085),
+    (0.0692, 0.0535, 0.2458, 0.0092),
+    (0.0692, 0.1333, 0.2361, 0.0167),
+  ]
+  r = fit_lscw(q)
+  assert r.steps < 30
+  best = fit_lscw(q, max_steps=1000)
+  assert r.steps == best.steps
+  # No worse than the fit from the smiles of the good quotes.
+  good = fit_lscw([x for x in q if x[2] > 0.2])
+  again = fit_lscw(q, start=good.surface, prior_center=None)
+  np.testing.assert_allclose(
+    r.surface.parameters, again.surface.parameters, atol=2e-3
+  )
+
+
 def test_one_sided_expiry_starts_from_the_others():
   # T = 0.5 is quoted on puts only, with a smile: its central variance
   # rate is interpolated in time between the flat 0.2 at T = 0.25 and the

@@ -28,7 +28,7 @@ class Result(Built):
   """What a fit returns. The errors are those of the surface at the quotes
   with a mid IV, in units of the quote's IV error."""
 
-  steps: int  # Gauss-Newton steps (fit_lscw) or passes (fit_cvi)
+  steps: int  # Gauss-Newton steps and halvings (fit_lscw), passes (fit_cvi)
   iv_rmse: float
   within_error: float
   max_error_units: float
@@ -47,14 +47,15 @@ def build_surface(
   metric and fixed_level are those of `repair`: what a move of the slices
   costs, best the Hessian of the fit's objective, by default a
   center-weighted norm of the shape; and whether the levels are data, which
-  the repair then holds.
+  the repair then holds. Both are checked even if no repair is needed.
 
   Returns Built(surface, repairs): the surface and the repair steps that
-  its slices took. Raises Rejected if the repaired slices fail the
-  certificate, which can happen: a slice that runs off where there are no
-  quotes may be beyond repair. The repair does not aim at the bound of 24
-  that two slices or more must meet (docs/certificate.md): slices beyond it
-  are refused.
+  its slices took. Raises ValueError for a wrong argument, and Rejected if a
+  step of the repair cannot be computed (the check "repair") or if the
+  repaired slices fail the certificate, which can happen: a slice that runs
+  off where there are no quotes may be beyond repair. The repair does not
+  aim at the bound of 24 that two slices or more must meet
+  (docs/certificate.md): slices beyond it are refused.
 
   trace, a dict, records for benchmarks the wall time (ms) of the
   certificate of the slices as given (certify_fitted_ms) and, if it rejects

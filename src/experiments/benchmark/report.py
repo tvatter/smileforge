@@ -19,8 +19,13 @@ the rows of the note's tables, note_tables.tex. For each data set:
   ISO weeks (of markets, on synthetic data);
 - audit: the audit (audit.py) of the fits to all quotes before the steps; but
   local_above4_pct, bound, cells and exact_cells are of the certified
-  surfaces. There is no report if one of these has a violation or a strike
-  without a local volatility, or if a fit to all quotes is refused;
+  surfaces, and misfit and inside, how close a surface is to the quotes
+  (run.misfit), of both, each a mean over snapshots. There is no report if a
+  certified surface has a violation or a strike without a local volatility,
+  and no note_tables.tex if a fit to all quotes is refused;
+- slices: stage_accuracy of the four fits and of the same ones repaired from
+  their slices alone (models.slices), if they were run, on the quotes that
+  all of them price, and slices_audit, their audit;
 - steps: the median time of each step in the run, under its parallel load;
 - refused: the refused fits, with the check that refused them.
 
@@ -226,6 +231,8 @@ def audits(a, f):
     local_pct=100 * raw.local.sum() / raw.strikes.sum(),
     local_above4_pct=100 * done.above4.sum() / done.gaps.sum(),
   )
+  for c in ("misfit", "inside"):
+    out[f"{c}_fit"], out[f"{c}_final"] = raw[c].mean(), done[c].mean()
   for name, c in (("conv", "butterfly"), ("cal", "inversion")):
     for s in ("", "_quoted"):
       ratio = raw[c + s]
@@ -321,8 +328,8 @@ def rows(first, *columns):
 
 def note_tables(tables):
   """The rows of the note's three tables, from the stage_accuracy, the timing
-  and the audit of each data set. None if a fit to all quotes was refused: the
-  audits then cover fewer surfaces of it."""
+  and the audit of each data set. It stops if a fit to all quotes was refused:
+  the audits then cover fewer surfaces of it."""
   errors, times, counts = [], [], []
   for dataset, (acc, time, aud) in tables.items():
     name = dataset.split("-")[0]
@@ -382,6 +389,7 @@ def fmt(df, digits=4):
 def report(results, datasets=()):
   out = results / "report"
   out.mkdir(parents=True, exist_ok=True)
+  (out / "note_tables.tex").unlink(missing_ok=True)
   md = ["# Benchmark evidence (`python -m experiments.benchmark report`)\n"]
   tables, others = {}, dict(timing={}, stability={})
 
@@ -416,6 +424,10 @@ def report(results, datasets=()):
     put(f"{ds}_refused", refused[["snapshot", "split", "fold", "refused"]])
     if synthetic(x):
       put(f"{ds}_strata", strata(x))
+    if (results / f"{ds}-slices").is_dir():
+      r = load(results, ds, "default", "slices")
+      put(f"{ds}_slices", stage_accuracy(shared(r.errors), r.fits))
+      put(f"{ds}_slices_audit", audits(r.audits, r.fits))
     for name, table in (("timing", steps), ("stability", moves)):
       path = results / name / f"{ds}.parquet"
       if path.exists():
@@ -425,6 +437,6 @@ def report(results, datasets=()):
   for name, x in others.items():
     if x:
       put(name, pd.concat(x, names=["dataset"]))
-  (out / "note_tables.tex").write_text(note_tables(tables))
   (out / "RESULTS.md").write_text("\n".join(md))
+  (out / "note_tables.tex").write_text(note_tables(tables))
   print(f"wrote {out}")

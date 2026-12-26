@@ -19,7 +19,8 @@ to every snapshot of the data set, and resumes where it stopped (run.py).
 `settings` applies the rule that chooses their settings (report.settings) to
 the runs of `tuning` on spx-dev and crypto-dev. `timing` times the fits on one
 core (timing.py) and `stability` measures how far they move when the quotes
-do (stability.py). `report` makes the tables of the note (report.py).
+do (stability.py), by default without the P-splines. `report` makes the
+tables of the note (report.py).
 
 `rules` scores the rules between expiries (rules_run.py), on snapshots that
 match data/manifest.csv, into the new directory results/rules-NAME (default

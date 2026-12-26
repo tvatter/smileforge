@@ -25,7 +25,8 @@ from .family import family_of
 # (the fits reject if the certificate then fails).
 STEPS = 30
 # Margin of the float constraints: a row is violated when its gap is below
-# PAD, and a projection aims at a gap of 4 PAD.
+# PAD, and a projection aims at a gap of 4 PAD. Gaps are in units of f, or of
+# its square: a level that is not the ATM one, such as 1, makes f tiny.
 PAD = 2e-7
 # Violated conditions contradict each other if meeting them all takes a step
 # more than REACH times as long as meeting the farthest one.
@@ -95,6 +96,11 @@ def _cuts(family, x, pad, history):
   a, b = np.exp(x[:, 0]), x[:, 1:]
   rows, rhs = [], []
   use = {}
+  # The size of f on each slice, 1 for a level near the ATM one, and that of
+  # its slope: a smaller f, for a larger level, is steeper by the square root.
+  at_knots = c + b @ family.at(np.asarray(family.knots, float))[0].T
+  unit = np.clip(np.median(abs(at_knots), axis=1), 1e-12, 1)
+  steep = np.sqrt(unit)
 
   def active(key, bad):
     use[key] = bad
@@ -104,9 +110,10 @@ def _cuts(family, x, pad, history):
       history[key] = bad.copy()
     return np.where(history[key])
 
-  def add(i, grad, gap, both=False):
+  def add(i, grad, gap, unit, both=False):
     if not len(i):
       return
+    grad, gap = grad / unit[i, None], gap / unit[i]
     A = np.zeros((len(i), n * dim))
     width = dim * (1 + int(both))
     A[np.arange(len(i))[:, None], dim * i[:, None] + np.arange(width)] = grad
@@ -115,26 +122,26 @@ def _cuts(family, x, pad, history):
 
   # Positive f on every cell, positive outward slopes and a*m < 2.
   pos = c + np.einsum("jti,ni->njt", C, b)
-  i, r, t = active("pos", pos < pad)
+  i, r, t = active("pos", pos < pad * unit[:, None, None])
   if i.size:
-    add(i, np.c_[np.zeros(i.size), C[r, t]], pos[i, r, t])
+    add(i, np.c_[np.zeros(i.size), C[r, t]], pos[i, r, t], unit)
   m = b @ M.T
   s = m * a[:, None]
-  i, j = active("m", m < pad)
+  i, j = active("m", m < pad * steep[:, None])
   if i.size:
-    add(i, np.c_[np.zeros(i.size), M[j]], m[i, j])
+    add(i, np.c_[np.zeros(i.size), M[j]], m[i, j], steep)
   i, j = active("lee", 2 - s < pad)
   if i.size:
-    add(i, np.c_[-s[i, j], -a[i, None] * M[j]], 2 - s[i, j])
+    add(i, np.c_[-s[i, j], -a[i, None] * M[j]], 2 - s[i, j], np.ones(n))
   # Sufficient tail condition Q'(0)/m >= 0. The exact test is less restrictive.
   # Outward signed coordinates of the end knots.
   v, ab = c + b @ V.T, knots[[0, -1]] * [-1, 1]
   tail = v - 0.5 * ab * m - (4 + 2 * a[:, None] ** 2 * v) * m**2 / 16
-  i, j = active("tail", tail < pad)
+  i, j = active("tail", tail < pad * unit[:, None])
   if i.size:
     dt = (1 - s * s / 8)[i, j, None] * V[j]
     dt -= (0.5 * ab + (4 + 2 * a[:, None] ** 2 * v) * m / 8)[i, j, None] * M[j]
-    add(i, np.c_[-(s * s * v)[i, j] / 4, dt], tail[i, j])
+    add(i, np.c_[-(s * s * v)[i, j] / 4, dt], tail[i, j], unit)
   if curved.any():
     # Q_0/16 >= 0: Q/16 at the end knot from the wing side, where f'' = 0.
     # On the cell side it is Q_0/16 + f^2 f''/2, so it needs a row of its
@@ -142,12 +149,12 @@ def _cuts(family, x, pad, history):
     # has w > 0: with w |w| for w^2, the row leads there from w < 0 too.
     w = v - 0.5 * ab * m
     edge = w * abs(w) - (4 + a[:, None] ** 2 * v) * v * m * m / 16
-    i, j = active("edge", curved & (edge < pad))
+    i, j = active("edge", curved & (edge < pad * unit[:, None] ** 2))
     if i.size:
       dv = 2 * abs(w) - (4 + 2 * a[:, None] ** 2 * v) * m * m / 16
       dm = -ab * abs(w) - (4 + a[:, None] ** 2 * v) * v * m / 8
       grad = dv[i, j, None] * V[j] + dm[i, j, None] * M[j]
-      add(i, np.c_[-((s * v)[i, j] ** 2) / 8, grad], edge[i, j])
+      add(i, np.c_[-((s * v)[i, j] ** 2) / 8, grad], edge[i, j], unit**2)
 
   # Derivatives of Q/16 in normalized coordinates.
   f, d, dd = [np.einsum("jti,ni->njt", p, b) for p in (H, J, K)]
@@ -156,7 +163,7 @@ def _cuts(family, x, pad, history):
   u = 2 * f - z * d
   q = 0.25 * u * u - (4 * f + aa * f * f) * d * d / 16 + 0.5 * f * f * dd
   cert = q @ T.T
-  i, r, t = active("q", cert < pad)
+  i, r, t = active("q", cert < pad * unit[:, None, None] ** 2)
   if i.size:
     qf = u - (4 + 2 * aa * f) * d * d / 16 + f * dd
     qd = -0.5 * z * u - (4 * f + aa * f * f) * d / 8
@@ -166,19 +173,20 @@ def _cuts(family, x, pad, history):
       np.einsum("ij,ij,ijk->ik", T[t], w[i, r], b0[r])
       for w, b0 in ((qf, H), (qd, J), (qdd, K))
     )
-    add(i, np.c_[np.sum(T[t] * qa[i, r], axis=1), grad], cert[i, r, t])
+    add(i, np.c_[np.sum(T[t] * qa[i, r], axis=1), grad], cert[i, r, t], unit**2)
 
   if n > 1:
     # Outward asymptotic slopes must increase with maturity.
-    ds = np.diff(s, axis=0)
+    ds, size = np.diff(s, axis=0), a[1:] * steep[1:]
     i, j = active(
-      "slope", np.broadcast_to(np.any(ds < pad * a[1:, None], axis=0), ds.shape)
+      "slope",
+      np.broadcast_to(np.any(ds < pad * size[:, None], axis=0), ds.shape),
     )
     if i.size:
       G = np.c_[
         -s[i, j], -a[i, None] * M[j], s[i + 1, j], a[i + 1, None] * M[j]
       ]
-      add(i, G / a[i + 1, None], ds[i, j] / a[i + 1], True)
+      add(i, G, ds[i, j], size, True)
     # Merged breakpoints at fixed k, plus one midpoint subdivision.
     # A knot at zero is at k = 0 on every slice: keep it once.
     scaled = a[:, None] * knots
@@ -203,8 +211,8 @@ def _cuts(family, x, pad, history):
     v, d, dd = (r[j] - l[j] for j in range(3))
     # Value endpoints appear once. All four Bernstein ordinates are covered.
     vals = np.c_[v, v[:, :-1] + width * d[:, :-1], v[:, 1:] - width * d[:, 1:]]
-    norm = a[1:] ** 2
-    i, j = active("cal", vals < pad * norm[:, None])
+    size = a[1:] ** 2 * unit[1:]
+    i, j = active("cal", vals < pad * size[:, None])
     if i.size:
       # Include the movement of breakpoints when either log a changes.
       dk = np.empty((*k.shape, 2))
@@ -229,7 +237,7 @@ def _cuts(family, x, pad, history):
       move = (d[i, m0] + delta * dd[i, m0])[:, None] * dk[i, m0]
       move += d[i, m0, None] * (dk[i, m1] - dk[i, m0]) / 3
       G[:, [0, dim]] += move
-      add(i, G / norm[i, None], vals[i, j] / norm[i], True)
+      add(i, G, vals[i, j], size, True)
   if not rows or not any(m.any() for m in use.values()):
     return None
   return np.vstack(rows), np.concatenate(rhs)
@@ -245,8 +253,14 @@ def center_metric(family):
   change 2e of f would, which costs 4 e^2 sum(omega) in that norm; the level
   weight is 100 times that, so that a repair moves shapes and leaves the
   levels nearly untouched."""
-  z = np.linspace(family.knots[0], family.knots[-1], 81)
+  # Gauss-Legendre on every cell: no change of f escapes, however fine or
+  # uneven the knots.
+  node, weight = np.polynomial.legendre.leggauss(4)
+  knots = np.asarray(family.knots, float)
+  half = np.diff(knots)[:, None] / 2
+  z = (knots[:-1, None] + half * (1 + node)).ravel()
   omega = np.exp(-0.5 * (z / 1.5) ** 2) + 1e-3
+  omega *= (half * weight).ravel()
   H = family.at(z)[0] * np.sqrt(omega)[:, None]
   out = np.zeros((1 + family.size, 1 + family.size))
   out[0, 0] = 400 * omega.sum()
@@ -293,6 +307,18 @@ def _measured(family, shape, metric, fixed_level):
     )
   if not np.isfinite(metric).all():
     raise ValueError("Expected a finite metric")
+  if not banded:
+    gap = np.abs(metric - metric.transpose(0, 2, 1)).max()
+    if gap > 1e-8 * np.abs(metric).max():
+      raise ValueError("Expected a symmetric metric per slice")
+    try:
+      # What a held level costs is never used.
+      np.linalg.cholesky(metric[:, 1:, 1:] if fixed_level else metric)
+    except np.linalg.LinAlgError:
+      raise ValueError(
+        "The metric of a slice is not positive definite, as where no quote "
+        "informs a parameter: add a small multiple of the identity"
+      ) from None
   if not isinstance(fixed_level, (bool, np.bool_)):
     raise TypeError("fixed_level must be a bool")
   if fixed_level and banded:
@@ -334,9 +360,10 @@ def repair(family, rows, metric=None, fixed_level=False):
   metric measures the moves in (log level, shape) coordinates: one positive
   definite matrix per slice, an array (slices, 1 + size, 1 + size). The
   Hessian of the fit's objective is the natural choice, as a repair then
-  costs the fit the least; None is center_metric, the change in f weighted
-  towards the center. A metric that couples the slices is given by its
-  banded Cholesky factor (scipy.linalg.cholesky_banded, lower).
+  costs the fit the least; where the fit ties the expiries, without this tie,
+  which would hold each slice in its place. None is center_metric, the change
+  in f weighted towards the center. A metric that couples the slices is given
+  by its banded Cholesky factor (scipy.linalg.cholesky_banded, lower).
 
   fixed_level=True holds the level of every slice, for a model whose level
   is data. It needs a metric per slice. Raises Rejected if a projection
@@ -395,8 +422,8 @@ def _repair(family, raw, metric, fixed_level=False):
     # alone stays on the shape: its inverse block is then the inverse of
     # the shape block, the metric restricted to the shape.
     metric = np.array(metric)
-    metric[:, 0, 1:] = 0
-    metric[:, 1:, 0] = 0
+    metric[:, 0] = metric[:, :, 0] = 0
+    metric[:, 0, 0] = 1
   if metric.ndim == 3:
     # With metric = L L', a step s is the point y = L' s of _least's space.
     transform = np.linalg.inv(np.linalg.cholesky(metric)).transpose(0, 2, 1)
