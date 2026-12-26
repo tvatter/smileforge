@@ -3,20 +3,20 @@
 This package supports the research around `smileforge` and is never imported by it.
 
 - `collect/`: collectors that freeze option snapshots in one schema (`collect/common.py`). They never fit, filter or fill quotes.
-- `benchmark/`: compares smileforge with CVI and with fast-vollib's SSVI fitter, the comparison of the note `docs/note/certified-surfaces.tex`. All models get the same frozen observations, and the harness keeps each implementation's own objective, constraints and diagnostics. The one exception is stated: CVI's pinned implementation is not its author's, and the adapter follows the paper where the implementation departs from it or leaves a choice (knot range, calendar convention, extrapolation; `benchmark/models.py`).
+- `benchmark/`: the evidence of the note `docs/note/certified-surfaces.tex`: what the steps repair, certify and interpolate do for four fits of spline slices. The fits (`benchmark/models.py`) are `P-splines`, `CVI` with the settings of its paper, `CVI-optimized` and `LSCW`. All get the same frozen observations and take the same steps after their own fit.
 - `demo.py`: small synthetic markets. `replay.py`: the regression benchmark on `data/fixtures` (its non-timing outputs must match `replay_measured.json`). `note_figure.py`, `note_basis.py`: the note's figures.
 
-Third-party code is only needed here. The `smileforge` package itself depends on NumPy and SciPy alone. All commands below run from the repository root in the project environment (`uv run`, or with it activated).
+The `smileforge` package itself depends on NumPy and SciPy, and on Clarabel for `fit_cvi`. All commands below run from the repository root in the project environment (`uv run`, or with it activated).
 
 ## Environment
 
-The pinned runs used Python 3.12.11 on Linux x86-64, as recorded in `data/fixtures/replay_measured.json` and the timing runs. `uv.lock` reproduces that environment on any Python 3.12:
+The runs used Python 3.12 on Linux x86-64; `data/fixtures/replay_measured.json` and the tables of times record the exact versions. `uv.lock` reproduces the packages on any Python 3.12:
 
 ```sh
 uv sync --locked --python 3.12
 ```
 
-The dependencies live in two groups of `pyproject.toml`: `collect` (pandas, pyarrow, yfinance, and on Python 3.12+ the ThetaData client) and `bench` (`collect` plus the solvers and the comparators). Both are installed by default. CVI and fast-vollib come from git at pinned commits (`[tool.uv.sources]`). CVI's plotly dependency is dropped by an override, because only its unused plotting module needs it. CVI solves with cvxpy 1.8.2 and Clarabel 0.11.1, the versions in its own lock file. fast-vollib is installed as its core package only, without the torch, jax or numba extras.
+The dependencies live in two groups of `pyproject.toml`: `collect` (pandas, pyarrow, yfinance, and on Python 3.12+ the ThetaData client) and `bench` (`collect` plus Clarabel, matplotlib and tabulate). Both are installed by default. Clarabel is pinned to 0.11.1, the version that CVI was measured with.
 
 ## Data
 
@@ -24,7 +24,7 @@ Everything is read from and written to `$SMILEFORGE_DATA`, which defaults to the
 
 - `snapshots/{spx,btc,eth}/*.parquet`: frozen snapshots, one file each, never overwritten;
 - `manifest.csv`: each snapshot with its SHA-256 (tracked in git);
-- `results/<run>/`: raw per-snapshot outputs of the benchmark, `results/timing.json`, and `results/report/` for the tables.
+- `results/DATASET-SPEC/`: the tables of a run, three files per snapshot; `results/timing/`, `results/stability/`: one table per data set; `results/report/`: the tables of the note.
 
 `snapshots/` and `results/` are not tracked. The harness reads snapshots and never fetches data itself.
 
@@ -43,24 +43,48 @@ PYTHONPATH=src $OME/.venv/bin/python -m experiments.collect.ome_export --asset B
 
 ## Commands
 
-Thread pools are capped at one thread. The note's evidence comes from these runs; `report` pools the runs of a data set (directories `results/DATASET` and `results/DATASET-*`).
+Thread pools are capped at one thread. A run resumes where it stopped, and refuses snapshots that are not those of `data/manifest.csv`. Add `--limit 3` to try a command on three snapshots.
 
 ```sh
 bench() { uv run python -m experiments.benchmark "$@"; }
-bench run synthetic --models all      # smileforge, CVI, SSVI and smileforge-r0 -> results/synthetic-all
-bench run btc-test --models all       # BTC, July to December 2025 (crypto-test adds ETH)
-bench run spx-test                    # SPX, ISO weeks 27 to 53 of 2025
-taskset -c 2 uv run python -m experiments.benchmark timing   # single-core times, results/timing.json
-bench report                          # tables in results/report: synthetic, btc-test, spx-test
-bench controls                        # the two reproducibility controls
-bench calendar                        # CVI calendar-convention check
+# 1. The settings of the fits, on January to June 2025 -> results/report/settings.csv
+bench run spx-dev --models tuning
+bench run crypto-dev --models tuning
+bench settings
+# 2. The four fits
+bench run synthetic
+bench run synthetic --models squared  # LSCW with a squared loss
+for d in synthetic btc-test spx-test; do
+  bench run $d --models slices          # repaired from the slices alone, without the fits' metric
+done
+bench run btc-test                    # BTC, July to December 2025
+bench run spx-test                    # SPX, 30 June to 31 December 2025
+bench run btc-2022-24                 # new days, at held-out strikes and wings only
+bench run spx-2026
+# 3. Single-core times, on an idle machine, and the moves of the surfaces when the quotes move
+taskset -c 2 uv run python -m experiments.benchmark timing synthetic btc-test spx-test
+bench stability synthetic btc-test spx-test
+bench report                          # results/report: note_tables.tex, RESULTS.md, CSV files
+# 4. The certified surfaces of January to June 2025, all quotes used: the largest
+# w - k w'/2 between the end knots (bound), and the cells left to the exact test
+uv run python - <<'EOF'
+from experiments.benchmark.__main__ import ROOT, load, snapshots
+from experiments.benchmark.run import run_many
+import pandas as pd
+
+out = ROOT / "results" / "dev-full"
+days = snapshots("spx-dev") + snapshots("crypto-dev")
+print("failed:", [x for x in run_many(load, days, out, designs=("full",)) if x[1]])
+a = pd.concat(map(pd.read_parquet, out.glob("*.audits.parquet")))
+a = a[a.stage == "final"].groupby("model")
+print(a.agg({"bound": "max", "cells": "sum", "exact_cells": "sum"}))
+EOF
 ```
 
-The settings were chosen on the development dates (January to June 2025): `bench run crypto-dev --models sweep` (and `spx-dev`) for smileforge's grid and prior, `bench run crypto-dev --models cvi-knots` (and `spx-dev3`) for CVI's knots; `bench report crypto-dev spx-dev spx-dev3` tabulates them.
+How it scores:
 
-Implementation notes:
-
-- `benchmark/prep.py` estimates forwards, discounts, IV error scales and anchors from training rows only.
-- `benchmark/splits.py` holds out contiguous strike blocks, whole wings and interior expiries (round robin over five folds). Calls and puts at the same strike stay grouped.
-- `benchmark/audit.py` is the common finite-grid check in normalized calls.
-- `benchmark/models.py` contains the thin adapters.
+- `benchmark/prep.py` estimates forwards, discounts and IV errors from training rows only. The forward and the discount of an expiry come from put-call parity at three strikes or more within 12% of the spot; pairs whose two spreads add up to more than 5% of the spot are left out, and so is a discount that implies a rate far from 0 to 10%. `benchmark/splits.py` holds out blocks of strikes, wings and interior expiries; a call and a put at the same strike stay together.
+- `benchmark/stages.py`: each fit is scored as fitted, after the repair, and as published. Averages along rays need slices that certify, so the slices as fitted, and those repaired, are joined by the usual rule, total variance linear in time.
+- All fits and stages are scored at the same held-out expiries, those that every fit prices. A fit that the certificate still rejects after the repair counts as refused and prices none; P-splines leave expiries with fewer than five quotes to the interpolation, so they have no price before the second expiry if the first one is that short. `DATASET_left_out.csv` has the share of the quotes that this leaves out, by design.
+- `benchmark/audit.py` looks at a surface from outside: arbitrage on a grid, its value over its trading cost, and strikes without a local volatility. `report` stops if it finds anything in a certified surface. For the same fits to all quotes, `run.misfit` gives the error at these quotes and the share priced inside the spread.
+- The settings follow a rule, `report.settings`: among the candidates `models.tuning`, the one whose errors after the steps are never far from the best on SPX wings and on BTC and ETH wings and strikes.

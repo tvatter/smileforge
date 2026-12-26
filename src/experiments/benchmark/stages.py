@@ -1,0 +1,62 @@
+"""The surfaces that the benchmark scores for every fit, one per stage:
+
+- fit: the slices as fitted, joined by total variance linear in time at fixed
+  K/F, the usual rule, which takes any slices;
+- repair: the slices after the repair, joined in the same way;
+- final: the published surface, averages along rays of these slices.
+
+Only the last surface is certified, and only the last is ever published.
+"""
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from smileforge import Family
+
+STAGES = ("fit", "repair", "final")
+
+
+def variance(s, k, rows=slice(None)):
+  """The total variance of the slices of a surface at the log-strikes k and
+  its first two derivatives in k: three arrays (slices, strikes)."""
+  p = np.asarray(s.parameters)[rows]
+  a, b = p[:, :1], p[:, 1:]
+  basis = s.family.at(np.asarray(k) / a, second=True)
+  f, d1, d2 = (np.einsum("ijr,ir->ij", x, b) for x in basis)
+  return a * a * (s.family.constant + f), a * d1, d2
+
+
+@dataclass(frozen=True)
+class Slices:
+  """Slices with the attributes of a smileforge.Surface but no certificate,
+  joined by total variance linear in time."""
+
+  times: np.ndarray
+  parameters: np.ndarray
+  family: Family
+
+  def iv(self, T, k):
+    """Implied volatility, NaN where a slice that it takes has a total
+    variance that is not positive."""
+    i, k = int(np.searchsorted(self.times, T)), np.ravel(k)
+    if self.times[i] == T:
+      w = joined = variance(self, k, [i])[0]
+    else:
+      t0, t1 = self.times[i - 1 : i + 1]
+      w = variance(self, k, [i - 1, i])[0]
+      joined = ((t1 - T) * w[0] + (T - t0) * w[1]) / (t1 - t0)
+    w = np.where((w > 0).all(axis=0), joined, np.nan)
+    return np.sqrt(w / T).ravel()
+
+
+def drafts(f):
+  """{stage: surface} of a fit (models.Model.fit): only the slices as fitted
+  if it was refused after its repair, nothing if it has no slices."""
+  if "fitted" not in f:
+    return {}
+  out = {"fit": Slices(f["times"], f["fitted"], f["family"])}
+  if not f["refused"]:
+    out["repair"] = Slices(f["times"], f["repaired"], f["family"])
+    out["final"] = f["surface"]
+  return out

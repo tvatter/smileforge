@@ -24,7 +24,7 @@ import matplotlib
 import numpy as np
 import pandas as pd
 
-from smileforge import fit
+from smileforge import fit_lscw
 
 from . import DATA, REPO
 from .benchmark import black
@@ -90,7 +90,7 @@ def earnings(days=3, strikes=61, tick=1e-5, spread=0.004, seed=0):
   err = np.maximum(
     (ask - bid)[two] / 2 / black.vega(k[two], T * mid**2, T), 1e-4
   )
-  s = fit(np.c_[np.full(two.sum(), T), k[two], mid, err]).surface
+  s = fit_lscw(np.c_[np.full(two.sum(), T), k[two], mid, err]).surface
   grid = np.linspace(k[0], k[-1], 600)
   f = s.iv(T, k[two])
   return dict(
@@ -113,7 +113,7 @@ def surface(path, days=None, per_slice=40, xlim=None):
   m = build_market(pd.read_parquet(DATA / path))
   prep = prepare(m, np.ones(len(m.groups), bool))
   t = prep.t
-  s = fit(np.c_[t["T"], t.k, t.mid_iv, t.err]).surface
+  s = fit_lscw(np.c_[t["T"], t.k, t.mid_iv, t.err]).surface
   shown = range(len(prep.T))
   if days is not None:
     shown = sorted({int(np.argmin(abs(prep.T * 365 - d))) for d in days})
@@ -131,12 +131,13 @@ def surface(path, days=None, per_slice=40, xlim=None):
     )
   ins = inside(s, prep)
   return dict(
+    surface=s,
     slices=slices,
     inside=float(ins.mean()),
     outside=int((~ins).sum()),
     expiries=len(prep.T),
     quotes=len(t),
-    z=(s.grid[0], s.grid[-1]),
+    z=(s.family.knots[0], s.family.knots[-1]),
   )
 
 
@@ -235,6 +236,18 @@ def draw(panels, out, variance=True):
   fig.savefig(out, bbox_inches="tight", pad_inches=0.02)
 
 
+def parameters(s, days=30):
+  """The slice of the surface s nearest to `days`, in words."""
+  i = int(np.argmin(np.abs(365 * np.array(s.times) - days)))
+  T, (a, *shape) = s.times[i], s.parameters[i]
+  f = T * s.iv(T, -a / 2) ** 2 / a**2
+  names = zip(s.family.names()[1:], shape)
+  return (
+    f"slice at {365 * T:.0f} days: ATM volatility {100 * a / np.sqrt(T):.1f}%,"
+    f" f(-1/2) {f:.2f}, " + ", ".join(f"{n} {v:.2f}" for n, v in names)
+  )
+
+
 def main(argv=None):
   argv = sys.argv[1:] if argv is None else argv
   variance = "--iv" not in argv
@@ -252,6 +265,7 @@ def main(argv=None):
       f" {100 * p['inside']:.0f}% inside the spread ({p['outside']} outside);"
       f" grid z from {p['z'][0]:g} to {p['z'][1]:g}"
     )
+  print(f"{spx['title']}, {parameters(spx['surface'])}")
   draw(panels, out, variance)
   print(out)
 

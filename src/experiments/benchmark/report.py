@@ -1,138 +1,124 @@
-"""Tables of the note's numerical evidence, from the benchmark's results.
+"""Tables of the note's numerical evidence, from the runs of the benchmark.
 
-A run of data set D is a directory $SMILEFORGE_DATA/results/D or
-results/D-* (`run D` names it D-SPEC); the report pools the runs of D,
-keeps the snapshots of D, refuses a (snapshot, split, fold, model) that
-appears twice, and writes one CSV per table and RESULTS.md into the report
-directory (default $SMILEFORGE_DATA/results/report), never into the
-repository. For each data set (synthetic, btc-test and spx-test by
-default):
+`report` reads the runs of each data set (run.py), its times (timing.py) and its
+moves (stability.py), and writes CSV files, the same tables in RESULTS.md and
+the rows of the note's tables, note_tables.tex. For each data set:
 
-- accuracy by design and over all designs: per-snapshot mean distance
-  outside the spread over the held-out quotes that a model prices, averaged
-  over snapshots, and the share of all held-out quotes priced inside the
-  spread (a quote not priced counts as outside); on synthetic markets the
-  pooled truth IV RMSE instead of the distance (tables tab:results and
-  tab:maturity of the note, by maturity class);
-- paired differences against smileforge on the held-out quotes that both
-  price: the mean over snapshots of the per-snapshot difference in mean
-  distance, with a 95% percentile interval from BOOT resamples of whole
-  ISO weeks; on synthetic markets, per-market differences in truth RMSE
-  resampled by market. Every interval uses the same seeded generator
-  (SEED), so the numbers are reproducible;
-- failures, coverage and the external audit of the fits to all quotes;
-- the gaps where smileforge keeps no inserted slice.
+- stage_accuracy: per fit and stage (stages.STAGES), the error at held-out
+  quotes over all designs, by design and by maturity class. The error is the
+  mean distance outside the spread in half-spreads, per snapshot, then
+  averaged over snapshots; on synthetic markets, the root of the mean squared
+  error of the implied volatility, in basis points. All fits are scored at
+  the same held-out expiries: those that every one of them prices, which a
+  refused fit does not. Within these, a stage leaves out the quotes where a
+  slice has no positive variance (unpriced). Then the number of fits, and of
+  those whose slices the certificate accepts (certified);
+- left_out: the held-out quotes of each design at which no fit is scored;
+- paired: each fit less LSCW after the steps, by design: the mean difference
+  per snapshot, with a 95% percentile interval from BOOT resamples of whole
+  ISO weeks (of markets, on synthetic data);
+- audit: the audit (audit.py) of the fits to all quotes before the steps; but
+  local_above4_pct, bound, cells and exact_cells are of the certified
+  surfaces, and misfit and inside, how close a surface is to the quotes
+  (run.misfit), of both, each a mean over snapshots. There is no report if a
+  certified surface has a violation or a strike without a local volatility,
+  and no note_tables.tex if a fit to all quotes is refused;
+- slices: stage_accuracy of the four fits and of the same ones repaired from
+  their slices alone (models.slices), if they were run, on the quotes that
+  all of them price, and slices_audit, their audit;
+- steps: the median time of each step in the run, under its parallel load;
+- refused: the refused fits, with the check that refused them.
 
-With results/timing.json (`timing`), also the single-core times (table
-tab:time) and the cost of certifying the published surface; with
-results/cvi-diagnosis (`diagnose`), where the audit flags CVI and whether
-its wings satisfy the wing lemma (paragraph Audit of the note).
+timing and stability have one table for all data sets.
+
+`settings` is the rule that chooses the settings of the fits, on development
+data.
 """
 
-import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 
-from .run import MLABEL
+from .__main__ import SIZES
+from .run import DESIGNS, STEPS
+from .stages import STAGES
 
-DATASETS = ("synthetic", "btc-test", "spx-test")
-BASE = "smileforge"
-ORDER = ["smileforge", "smileforge-r0", "CVI", "SSVI"]
-DESIGNS = ["strike_block", "wing", "expiry"]
-CHECKS = ["bounds", "slope", "convexity", "calendar"]
+DATASETS = ("synthetic", "btc-test", "spx-test", "btc-2022-24", "spx-2026")
+# The fits, with their names in the note.
+FITS = {x: x for x in ("P-splines", "CVI", "CVI-optimized", "LSCW")}
+FITS["CVI-optimized"] = "CVI, optimized"
+MATURITY = [0, 7, 30, 90, 365, np.inf]
+MLABEL = ["<7d", "7-30d", "30-90d", "90d-1y", ">1y"]
 BOOT, SEED = 2000, 0
-COLS = ["snapshot", "split", "fold", "model", "e", "k", "maturity", "dist"]
-COLS += ["inside", "pred_iv"]
 
 
-def run_dirs(results, dataset):
-  return sorted(
-    d
-    for d in Path(results).iterdir()
-    if d.is_dir() and (d.name == dataset or d.name.startswith(dataset + "-"))
-  )
+def load(results, dataset, *specs):
+  """The tables of a data set's runs (run.py): fits, errors and audits."""
+
+  def read(name):
+    dirs = [Path(results) / f"{dataset}-{spec}" for spec in specs]
+    files = [p for d in dirs for p in sorted(d.glob(f"*.{name}.parquet"))]
+    return pd.concat([pd.read_parquet(p) for p in files], ignore_index=True)
+
+  return SimpleNamespace(**{x: read(x) for x in ("fits", "errors", "audits")})
 
 
-def load(results, dataset):
-  """Held-out targets and fits of the data set's snapshots, from its runs."""
-  from .__main__ import keys
-
-  want = set(keys(dataset))
-  dirs = run_dirs(results, dataset)
-  fits = [pd.read_parquet(p) for d in dirs for p in sorted(d.glob("*.fits*"))]
-  f = pd.concat([x for x in fits if len(x)], ignore_index=True)
-  f = f[f.snapshot.isin(want)].reset_index(drop=True)
-  dup = f.duplicated(["snapshot", "split", "fold", "model"], keep=False)
-  if dup.any():
-    raise SystemExit(
-      f"{dataset}: fits appear twice in {[d.name for d in dirs]}:\n"
-      f"{f[dup][['snapshot', 'split', 'fold', 'model']].head()}"
-    )
-  cats = dict(
-    snapshot=sorted(want),
-    split=["full", *DESIGNS],
-    model=sorted(f.model.unique()),
-    maturity=MLABEL,
-  )
-  cols = COLS + (["true_iv"] if dataset == "synthetic" else [])
-  t = []
-  for d in dirs:
-    for p in sorted(d.glob("*.targets*")):
-      x = pd.read_parquet(p, columns=cols)
-      x = x[x.snapshot.isin(want) & (x.split != "full")]
-      if len(x):
-        t.append(x.astype({c: pd.CategoricalDtype(v) for c, v in cats.items()}))
-  t = pd.concat(t, ignore_index=True)
-  # Rows of one (snapshot, split, fold) come in the same order for every
-  # model, so their position pairs the models' predictions of one quote.
-  t["i"] = t.groupby(
-    ["snapshot", "split", "fold", "model"], observed=True
-  ).cumcount()
-  if "true_iv" in t:
-    t["se"] = (1e4 * (t.pred_iv - t.true_iv)) ** 2
-  return t, f
+def synthetic(x):
+  return x.snapshot.iloc[0].startswith("syn/")
 
 
-def models_in(x):
-  have = set(x.model.astype(str).unique()) if len(x) else set()
-  return [m for m in ORDER if m in have] + sorted(have - set(ORDER))
+def ordered(models):
+  """The models once each, those of the note first."""
+  have = list(dict.fromkeys(models))
+  return [m for m in FITS if m in have] + [m for m in have if m not in FITS]
 
 
-def snap_mean(t, by=()):
-  """Per-snapshot mean distance over priced quotes, averaged over
-  snapshots, per model (and per level of by)."""
-  g = t.groupby(["model", *by, "snapshot"], observed=True).dist.mean()
-  return g.groupby(["model", *by], observed=True).mean()
+def level(x, *by):
+  """The error per model and stage, and per level of `by`."""
+  by = ["model", "stage", *by]
+  if synthetic(x):
+    g = x.groupby(by)[["error", "priced"]].sum()
+    return np.sqrt(g.error / g.priced)
+  g = x.groupby([*by, "snapshot"])[["error", "priced"]].sum()
+  return (g.error / g.priced).groupby(by).mean()
 
 
-def rmse(t, by=()):
-  return np.sqrt(t.groupby(["model", *by], observed=True).se.mean())
+def stage_accuracy(x, f):
+  days = pd.cut(x["T"] * 365, MATURITY, labels=MLABEL, right=False)
+  out = pd.DataFrame({"all": level(x)})
+  out = out.join(level(x, "split").unstack())
+  out = out.join(level(x.assign(days=days.astype(str)), "days").unstack())
+  out = out.reindex(
+    pd.MultiIndex.from_product([ordered(f.model), STAGES]),
+    columns=["all", *DESIGNS[1:], *MLABEL],
+  ).rename_axis(["model", "stage"])
+  g = x.groupby(["model", "stage"])[["quotes", "priced"]].sum()
+  out["quotes"], out["unpriced"] = g.quotes, g.quotes - g.priced
+  g = f[["fitted_check", "refused"]].eq("").groupby(f.model)
+  out = out.join(g.size().rename("fits"), on="model")
+  n = g.sum().set_axis(["fit", "repair"], axis=1)
+  out["certified"] = n.assign(final=n["repair"]).stack()
+  return out
 
 
-def accuracy(t):
-  """Table tab:results: one row per model."""
-  syn = "se" in t
-  level = rmse if syn else snap_mean
-  out = pd.DataFrame({"all": level(t)})
-  out = out.join(level(t, ("split",)).unstack("split")[DESIGNS])
-  g = t.groupby("model", observed=True)
-  out["inside_pct"] = 100 * g.inside.mean()
-  out["unpriced"] = g.pred_iv.apply(lambda x: int((~np.isfinite(x)).sum()))
-  out["quotes"] = g.size()
-  return out.reindex(models_in(t))
+def strata(x):
+  """Synthetic markets, after the steps: the error at strikes and wings by
+  truth and by mode of the quotes."""
+  x = x[(x.stage == "final") & x.split.isin(["strike_block", "wing"])]
+  part = x.snapshot.str.split("/", expand=True)
+  truth, mode = (level(x.assign(by=part[i]), "by").unstack() for i in (1, 2))
+  return truth.join(mode).droplevel("stage").reindex(ordered(x.model))
 
 
-def by_maturity(t):
-  level = rmse if "se" in t else snap_mean
-  out = level(t, ("maturity",)).unstack("maturity")
-  return out.reindex(index=models_in(t), columns=MLABEL)
+def day(snapshots):
+  text = pd.Series(snapshots).str.extract(r"_(\d{8})T")[0]
+  return pd.to_datetime(text, format="%Y%m%d")
 
 
 def iso_week(snapshots):
-  day = pd.Series(snapshots).str.extract(r"_(\d{8})T")[0]
-  return pd.to_datetime(day, format="%Y%m%d").dt.strftime("%G-%V").to_numpy()
+  return day(snapshots).dt.strftime("%G-%V").to_numpy()
 
 
 def block_ci(diff, blocks, n=BOOT, seed=SEED):
@@ -152,220 +138,243 @@ def block_ci(diff, blocks, n=BOOT, seed=SEED):
   return df.d.mean(), *np.percentile(stats, [2.5, 97.5])
 
 
-def pairwise(t, m, base=BASE):
-  """Rows of model m and base, one per quote that both price."""
-  key = ["snapshot", "split", "fold", "i"]
-  val = ["se"] if "se" in t else ["dist"]
-  a, b = (
-    t.loc[
-      (t.model == x) & np.isfinite(t.pred_iv), [*key, "e", "maturity", *val]
-    ]
-    for x in (base, m)
-  )
-  j = a.merge(b, on=key, suffixes=("_b", "_m"))
-  if not (j.e_b == j.e_m).all():
-    raise ValueError(f"{m} and {base} rows do not pair")
-  return j.rename(columns={"maturity_b": "maturity"})
+HELD = ["snapshot", "split", "fold", "e"]  # a held-out expiry
 
 
-def paired(t, base=BASE):
-  """Each other model minus base on pairwise support, overall, by design
-  and by maturity class."""
-  syn = "se" in t
-  rows = []
-  for m in models_in(t):
-    if m == base:
-      continue
-    j = pairwise(t, m, base)
-    for by in (None, "split", "maturity"):
-      for level, g in (
-        [("all", j)] if by is None else j.groupby(by, observed=True)
-      ):
-        s = g.groupby("snapshot", observed=True)
-        if syn:
-          d = np.sqrt(s.se_m.mean()) - np.sqrt(s.se_b.mean())
-          blocks = d.index.to_numpy()
-        else:
-          d = s.dist_m.mean() - s.dist_b.mean()
-          blocks = iso_week(d.index)
-        mean, lo, hi = block_ci(d.to_numpy(), blocks)
-        rows.append(
-          dict(
-            model=m,
-            stratum=by or "all",
-            level=level,
-            diff=mean,
-            lo95=lo,
-            hi95=hi,
-            excludes_zero=bool(lo > 0 or hi < 0),
-            snapshots=len(d),
-            quotes=len(g),
-          )
-        )
-  return pd.DataFrame(rows)
+def shared(x):
+  """The errors at the held-out expiries that every model prices after its
+  steps."""
+  n = x[(x.stage == "final") & (x.priced > 0)].groupby(HELD).size()
+  every = n.index[n == x.model.nunique()]
+  return x[pd.MultiIndex.from_frame(x[HELD]).isin(every)]
 
 
-def synthetic_strata(t):
-  """Pooled truth RMSE on strike blocks and wings by truth and quote mode."""
-  sw = t[t.split.isin(["strike_block", "wing"])]
-  part = sw.snapshot.astype(str).str.split("/")
-  out = {}
-  for i, by in ((1, "truth"), (2, "mode")):
-    x = sw.assign(**{by: part.str[i]})
-    out[by] = rmse(x, (by,)).unstack(by).reindex(models_in(t))
-  return out
+def left_out(f, x):
+  """The held-out quotes of each design, and those at which no fit is scored
+  (left_out): where a fit was refused (refused), and where one has no price.
+  The shares are in percent. x holds the shared errors."""
+  fold = ["snapshot", "split", "fold"]
+  g = f[f.split != "full"].groupby(fold)
+  t = pd.DataFrame({"quotes": g.quotes.first()})
+  t["refused"] = t.quotes * g.refused.agg(lambda check: check.ne("").any())
+  kept = x[x.stage == "final"].drop_duplicates(HELD).groupby(fold).quotes.sum()
+  t["left_out"] = t.quotes.sub(kept, fill_value=0)
+  t = t.groupby("split").sum().reindex(DESIGNS[1:]).dropna()
+  t.loc["all"] = t.sum()
+  share = 100 * t[["refused", "left_out"]].div(t.quotes, axis=0)
+  return t.join(share.add_suffix("_pct"))
 
 
-def status(f):
-  return f.status.map(lambda s: json.loads(s) if isinstance(s, str) else {})
+def after(x):
+  """The errors after the steps, a column per model, NaN where it does not
+  price, and the quotes: a row per held-out expiry."""
+  x = x[(x.stage == "final") & (x.priced > 0)]
+  e = x.pivot(index=HELD, columns="model", values="error")
+  return e, x.groupby(HELD).quotes.first()
 
 
-def audit(f):
-  """Failures over all fits; external audit of the fits to all quotes."""
+def per_snapshot(e, n):
+  """The mean error of each column of e in each snapshot, over the quotes n of
+  the expiries that it prices."""
+  n = e.notna().mul(n.loc[e.index], axis=0)
+  return e.groupby("snapshot").sum() / n.groupby("snapshot").sum()
+
+
+def paired(x, base="LSCW"):
+  e, n = after(x)
   rows = {}
-  for m, g in f.groupby("model"):
-    full = g[g.split == "full"]
-    ok = full[full.ok.astype(bool)]
-    n = ok[[f"audit_{c}_n" for c in CHECKS]]
-    worst = ok[[f"audit_{c}_worst" for c in CHECKS]]
-    audited = n.notna().all(axis=1)
-    if "audit_error" in ok:
-      audited &= ok.audit_error.isna()
-    flagged = n.fillna(0).gt(0)
-    r = dict(
-      fits=len(g),
-      failed=int((~g.ok.astype(bool)).sum()),
-      full_fits=len(full),
-      audited=int(audited.sum()),
-      flagged=int(flagged.any(axis=1).sum()),
-      worst=float(worst.max().max()),
-    )
-    for c in CHECKS:
-      r[f"{c}_flagged"] = int(flagged[f"audit_{c}_n"].sum())
-      r[f"{c}_worst"] = float(worst[f"audit_{c}_worst"].max())
-    st = status(g)
-    if any("converged" in s for s in st):
-      r["not_converged"] = int(
-        st.map(lambda s: s.get("converged") is False).sum()
+  for m in ordered(e.columns.drop(base)):
+    for design, g in [("all", e), *e.groupby("split")]:
+      s = per_snapshot(g, n)
+      s, week = (
+        (np.sqrt(s), s.index) if synthetic(x) else (s, iso_week(s.index))
       )
-    rows[m] = r
-  return pd.DataFrame(rows).T.reindex(models_in(f))
-
-
-def gaps(t, f):
-  """Gaps between the fitted expiries of every smileforge fit, and those
-  that keep no inserted slice (refine_rejected). A fit's expiries are those
-  with a training quote: every quote of an expiry is a target of exactly
-  one strike-block fold, which gives each expiry's quote count."""
-  rows = []
-  for m in models_in(f):
-    g = f[f.model == m]
-    rej = status(g).map(lambda s: s.get("refine_rejected"))
-    if rej.isna().all() or m not in set(t.model.astype(str)):
-      continue
-    x = t[t.model == m]
-    n_e = (
-      x[x.split == "strike_block"]
-      .groupby(["snapshot", "e"], observed=True)
-      .size()
-      .rename("n")
-    )
-    held = (
-      x.groupby(["snapshot", "split", "fold", "e"], observed=True)
-      .size()
-      .rename("held")
-      .reset_index()
-      .merge(n_e.reset_index(), on=["snapshot", "e"])
-    )
-    lost = (
-      held[held.held >= held.n]
-      .groupby(["snapshot", "split", "fold"], observed=True)
-      .size()
-    )
-    E = n_e.groupby("snapshot", observed=True).size()
-    fitted = g.snapshot.map(E).to_numpy() - np.array(
-      [
-        lost.get(fit, 0)
-        for fit in zip(g.snapshot, g.split, g.fold, strict=True)
-      ]
-    )
-    d = pd.DataFrame(
-      dict(split=g.split.to_numpy(), gaps=fitted - 1, none=rej.to_numpy())
-    )
-    for level, h in [("all fits", d), ("full fits", d[d.split == "full"])]:
-      rows.append(
-        dict(
-          model=m,
-          fits=level,
-          gaps=int(h.gaps.sum()),
-          without_slices=int(h.none.sum()),
-          share_pct=100 * h.none.sum() / h.gaps.sum(),
-        )
-      )
-  return pd.DataFrame(rows)
-
-
-def data_summary(t, f, dataset):
-  from .__main__ import keys
-
-  base = t[t.model == models_in(t)[0]]
-  E = (
-    base[base.split == "strike_block"]
-    .groupby("snapshot", observed=True)
-    .e.nunique()
-  )
-  Q = (
-    base[base.split == "strike_block"].groupby("snapshot", observed=True).size()
-  )
-  return dict(
-    snapshots=int(f.snapshot.nunique()),
-    expected=len(keys(dataset)),
-    expiries_min=int(E.min()),
-    expiries_max=int(E.max()),
-    quotes_min=int(Q.min()),
-    quotes_max=int(Q.max()),
-    models=models_in(f),
+      rows[m, design] = block_ci((s[m] - s[base]).to_numpy(), week)
+  return pd.DataFrame(rows, ["diff", "lo95", "hi95"]).T.rename_axis(
+    ["model", "design"]
   )
 
 
-def timing(path):
-  """Table tab:time: median single-core ms per data set and model, over
-  every timed fit; smileforge's split into f (fit of the expiries and
-  building the inserted slices), r (every repair) and c (every exact
-  certificate), each a median of its own (remainder_ms: the median total
-  minus the medians of the parts); per-input ranges; the cost of
-  certifying the published surface alone."""
-  tj = json.loads(Path(path).read_text())
-  fits = pd.DataFrame(tj["fits"])
-  fits["set"] = np.select(
-    [fits.input.str.startswith("syn/"), fits.input.str.contains("/btc/")],
-    ["synthetic", "btc"],
-    "spx",
+def steps(f):
+  """The median ms of each step over the fits that take it, of the total, and
+  of CVI's solver, a part of its fit; and the mean of the total. Without the
+  refused fits."""
+  g = f[f.refused == ""].groupby("model")
+  out = g[[*STEPS, "ms", "solve_ms"]].median()
+  out.columns = [*(s.removesuffix("_ms") for s in STEPS), "total", "cvi_solve"]
+  out = out.assign(mean_total=g.ms.mean(), fits=g.size())
+  return out.reindex(ordered(f.model))
+
+
+def moves(t):
+  """The mean moves (stability.py) over the snapshots where every model has
+  one, and the refused fits."""
+  whole = t.groupby("snapshot")["all"].transform(lambda x: x.notna().all())
+  g = t[whole].groupby("model")
+  out = g[["all", "wing"]].mean().assign(snapshots=g.size())
+  return out.join(t.groupby("model").failed.sum()).reindex(ordered(t.model))
+
+
+def audits(a, f):
+  full = f[f.split == "full"]
+  bad = a[(a.stage == "final") & (a.flagged | (a.local > 0))]
+  if len(bad):
+    raise SystemExit(f"Violations of certified surfaces:\n{bad.to_string()}")
+  raw, done = (a[a.stage == s].groupby("model") for s in ("fit", "final"))
+  check = full.groupby("model").fitted_check
+  out = dict(
+    surfaces=raw.size(),
+    refused=full.refused.ne("").groupby(full.model).sum(),
+    flagged=raw.flagged.sum(),
+    cert_rejected=check.agg(lambda c: c.fillna("").ne("").sum()),
+    local_surfaces=raw.local.agg(lambda n: (n > 0).sum()),
+    local_pct=100 * raw.local.sum() / raw.strikes.sum(),
+    local_above4_pct=100 * done.above4.sum() / done.gaps.sum(),
   )
-  med = fits.groupby(["set", "model"]).ms.median().unstack("model")
-  med = med.reindex(index=["synthetic", "btc", "spx"], columns=models_in(fits))
-  ratio = med[models_in(fits)].div(med[BASE], axis=0).drop(columns=BASE)
-  day = fits.groupby(["set", "input", "model"]).ms.median()
-  spread = day.groupby(["set", "model"]).agg(["min", "max"])
-  sf = fits[fits.model == BASE]
-  if "repair_ms" in sf:
-    parts = ["fit_ms", "slices_ms", "repair_ms", "certify_ms"]
-    sf = sf.assign(f_ms=sf.fit_ms + sf.slices_ms)
-    g = sf.groupby("set")
-    split = g[["f_ms", *parts, "repair_calls", "certify_calls"]].median()
-    for c in ("f_ms", "repair_ms", "certify_ms"):
-      share = (sf[c] / sf.ms).groupby(sf.set).median()
-      split[c.replace("_ms", "_share")] = share
-    # The parts add up fit by fit; their medians need not add up.
-    split["remainder_ms"] = g.ms.median() - split[parts].sum(axis=1)
-    med = med.join(split.add_prefix(f"{BASE}_"), how="left")
-  cert = pd.DataFrame(tj.get("certify", []))
-  if len(cert):
-    fit_ms = fits[fits.model == BASE].groupby("input").ms.median()
-    cert["fit_ms"] = cert.input.map(fit_ms)
-    cert["share"] = cert.certify_ms / cert.fit_ms
-    cert["ms_per_slice"] = cert.certify_ms / cert.slices
-  return tj["cpu"], med, ratio, spread, cert, fits
+  for c in ("misfit", "inside"):
+    out[f"{c}_fit"], out[f"{c}_final"] = raw[c].mean(), done[c].mean()
+  for name, c in (("conv", "butterfly"), ("cal", "inversion")):
+    for s in ("", "_quoted"):
+      ratio = raw[c + s]
+      out[f"{name}_over_cost{s}_max"] = ratio.max()
+      out[f"{name}_over_cost{s}_surfaces"] = ratio.agg(lambda v: (v > 1).sum())
+  out["bound"] = done.bound.max()
+  out["cells"], out["exact_cells"] = done.cells.sum(), done.exact_cells.sum()
+  return pd.DataFrame(out).reindex(ordered(a.model))
+
+
+def settings(results):
+  """The rule. A candidate (models.tuning) has three errors after the steps:
+  at the held-out wings of SPX, and at the held-out wings and strikes of BTC
+  and ETH, each a mean per snapshot, then over snapshots. An error is divided
+  by the smallest among the candidates of the same fit, and the candidate
+  whose largest ratio is smallest wins, the first one if several tie. A
+  held-out expiry that a candidate does not price, because its fit was
+  refused, counts with the largest error of the others on it, so that a
+  refusal never helps.
+
+  Next to it, to see that nothing else is lost, for SPX and for BTC and ETH
+  (crypto): the error at hidden expiries, its mean daily difference to the
+  first candidate and the standard error of this mean; the share of
+  the fits that certify before and after the steps; the median time of the
+  steps in the run (ms); and the most repair steps of a fit."""
+  runs = {m: load(results, f"{m}-dev", "tuning") for m in ("spx", "crypto")}
+  names = pd.Series(runs["spx"].fits.model.unique())
+  fits = names.groupby(names.str.split("/").str[0], sort=False)
+  return pd.concat([choose(runs, list(g)) for _, g in fits])
+
+
+def choose(runs, names):
+  """The rule on the candidates of one fit."""
+
+  def errors(market, design):
+    x = runs[market].errors
+    e, n = after(x[(x.split == design) & x.model.isin(names)])
+    return e.reindex(columns=names), n
+
+  t = pd.DataFrame(index=pd.Index(names, name="candidate"))
+  for market, design in (
+    ("spx", "wing"),
+    ("crypto", "wing"),
+    ("crypto", "strike_block"),
+  ):
+    e, n = errors(market, design)
+    e = e.where(e.notna(), e.max(axis=1), axis=0)
+    t[f"{market}_{design}"] = per_snapshot(e, n).mean()
+  t["worst_ratio"] = (t / t.min()).max(axis=1)
+  t["chosen"] = t.index == t.worst_ratio.idxmin()
+  for market, run in runs.items():
+    e, n = errors(market, "expiry")
+    t[f"{market}_expiry"] = per_snapshot(e, n).mean()
+    d = per_snapshot(e.sub(e[names[0]], axis=0), n)
+    d = d.groupby(day(d.index).to_numpy()).mean()
+    t[f"{market}_expiry_diff"], t[f"{market}_expiry_se"] = d.mean(), d.sem()
+    f = run.fits
+    ok = 100 * f[["fitted_check", "refused"]].eq("").groupby(f.model).mean()
+    t[f"{market}_before"], t[f"{market}_after"] = ok.fitted_check, ok.refused
+    ms = f[list(STEPS[1:])].sum(axis=1).groupby(f.model)
+    t[f"{market}_steps_ms"] = ms.median()
+    t[f"{market}_repairs"] = f.groupby("model").repairs.max()
+  return t
+
+
+def cells(values, show, best=None):
+  """A column of a table of the note: `show` of each value, "--" for none. The
+  best one (min or max) is in bold, with all that show the same number, unless
+  every value does."""
+  text = ["--" if np.isnan(v) else show(v) for v in values]
+  if best:
+    top = best((float(x) for x in text if x != "--"), default=None)
+    bold = [x != "--" and float(x) == top for x in text]
+    if not all(bold):
+      text = [rf"\textbf{{{x}}}" if b else x for x, b in zip(text, bold)]
+  return text
+
+
+def milliseconds(v):
+  return f"{v:.1f}" if v < 9.95 else f"{v:.0f}"
+
+
+def two_digits(v):
+  if v < 0.01:
+    return "$<$0.01" if v else "0"
+  v = float(f"{v:.1e}")
+  return f"{v:.{max(1 - int(np.floor(np.log10(v))), 0)}f}"
+
+
+def rows(first, *columns):
+  return "\n".join(" & ".join(r) + r" \\" for r in zip(first, *columns))
+
+
+def note_tables(tables):
+  """The rows of the note's three tables, from the stage_accuracy, the timing
+  and the audit of each data set. It stops if a fit to all quotes was refused:
+  the audits then cover fewer surfaces of it."""
+  errors, times, counts = [], [], []
+  for dataset, (acc, time, aud) in tables.items():
+    name = dataset.split("-")[0]
+    name = "Synthetic" if name == "synthetic" else name.upper()
+    stages = [acc.xs(s, level="stage").reindex(FITS) for s in ("fit", "final")]
+    columns = []
+    for c in DESIGNS[1:]:
+      digits = 4 if (name, c) == ("SPX", "strike_block") else 3
+      show = f"{{:.{0 if name == 'Synthetic' else digits}f}}".format
+      columns += [cells(x[c], show, min) for x in stages]
+    share = [100 * x.certified / x.fits for x in stages]
+    columns += [cells(x, "{:.1f}".format, max) for x in share]
+    first = [
+      f"{'' if i else name + ' '}& {x}" for i, x in enumerate(FITS.values())
+    ]
+    errors.append(rows(first, *columns))
+    head = rf"\multicolumn{{6}}{{@{{}}l}}{{\emph{{{name}}}}} \\"
+    columns = [*(s.removesuffix("_ms") for s in STEPS), "total"]
+    time = time.reindex(index=FITS, columns=columns)
+    # A certificate that rejects is quick: no best one before the repair.
+    columns = [
+      cells(time[c], milliseconds, None if c == "certify_fitted" else min)
+      for c in columns
+    ]
+    times.append(f"{head}\n{rows(FITS.values(), *columns)}")
+    aud = aud.reindex(FITS)
+    if aud.refused.any():
+      raise SystemExit(f"{name}: a fit to all quotes was refused")
+    text = f"{name}, {aud.surfaces.max():.0f} surfaces"
+    head = rf"\multicolumn{{5}}{{@{{}}l}}{{\emph{{{text}}}}} \\"
+    columns = [
+      cells(aud[c], "{:.0f}".format)
+      for c in ("flagged", "cert_rejected", "local_surfaces")
+    ]
+    cost = aud[["conv_over_cost_max", "cal_over_cost_max"]].max(axis=1)
+    columns.append(cells(cost, two_digits))
+    counts.append(f"{head}\n{rows(FITS.values(), *columns)}")
+  return "\n".join(
+    f"% {table}\n" + "\n\\addlinespace\n".join(parts) + "\n"
+    for table, parts in (
+      ("tab:results", errors),
+      ("tab:time", times),
+      ("tab:audit", counts),
+    )
+  )
 
 
 def fmt(df, digits=4):
@@ -377,89 +386,57 @@ def fmt(df, digits=4):
   return df.map(cell).to_markdown()
 
 
-def main(results, datasets=None, dest=None):
-  results = Path(results)
-  dest = Path(dest) if dest else results / "report"
-  dest.mkdir(parents=True, exist_ok=True)
+def report(results, datasets=()):
+  out = results / "report"
+  out.mkdir(parents=True, exist_ok=True)
+  (out / "note_tables.tex").unlink(missing_ok=True)
   md = ["# Benchmark evidence (`python -m experiments.benchmark report`)\n"]
-  md.append(
-    f"Paired intervals: {BOOT} resamples, numpy default_rng({SEED}) per "
-    "comparison; blocks are ISO weeks (markets on synthetic data).\n"
-  )
-  for ds in datasets or DATASETS:
-    if not run_dirs(results, ds):
-      md.append(f"## {ds}: no runs in {results}\n")
-      continue
-    t, f = load(results, ds)
-    info = data_summary(t, f, ds)
-    acc, mat, pair = accuracy(t), by_maturity(t), paired(t)
-    aud, gap = audit(f), gaps(t, f)
-    acc.to_csv(dest / f"{ds}_accuracy.csv")
-    mat.to_csv(dest / f"{ds}_maturity.csv")
-    pair.to_csv(dest / f"{ds}_paired.csv", index=False)
-    aud.to_csv(dest / f"{ds}_audit.csv")
-    gap.to_csv(dest / f"{ds}_gaps.csv", index=False)
-    unit = (
-      "truth IV RMSE, bp (pooled)"
-      if "se" in t
-      else "mean distance outside the spread, half-spreads (per snapshot,"
-      " then averaged)"
-    )
-    md += [
-      f"## {ds}\n",
-      f"Runs: {', '.join(d.name for d in run_dirs(results, ds))}. "
-      f"{info['snapshots']} of {info['expected']} snapshots; "
-      f"{info['expiries_min']} to {info['expiries_max']} expiries and "
-      f"{info['quotes_min']} to {info['quotes_max']} quotes each.\n",
-      f"### Accuracy ({unit}; inside: % of all held-out quotes; "
-      "unpriced: count)\n",
-      fmt(acc),
-      "\n### By maturity class\n",
-      fmt(mat),
-      f"\n### Paired difference, model minus {BASE}, on the quotes both "
-      "price\n",
-      fmt(pair.set_index(["model", "stratum", "level"]).reset_index()),
-    ]
-    if "se" in t:
-      for by, x in synthetic_strata(t).items():
-        x.to_csv(dest / f"{ds}_strike_wing_by_{by}.csv")
-        md += [f"\n### Strike blocks and wings by {by} (truth RMSE)\n", fmt(x)]
-    md += [
-      "\n### Failures and external audit of the fits to all quotes\n",
-      fmt(aud),
-      "\n### Gaps without inserted slices\n",
-      fmt(gap) if len(gap) else "none",
-      "\n",
-    ]
-    print(f"reported {ds}", flush=True)
-  path = results / "timing.json"
-  if path.exists():
-    cpu, med, ratio, spread, cert, _ = timing(path)
-    med.to_csv(dest / "timing.csv")
-    cert.to_csv(dest / "certificate_cost.csv", index=False)
-    md += [
-      "## Time (ms, median over every timed fit, one core)\n",
-      f"CPU: {cpu.get('cpu')}; Python {cpu.get('python')}, NumPy "
-      f"{cpu.get('numpy')}, SciPy {cpu.get('scipy')}\n",
-      fmt(med),
-      "\n### Ratio to smileforge\n",
-      fmt(ratio),
-      "\n### Range of per-input medians\n",
-      fmt(spread),
-      "\n### Certifying the published surface (median ms; share of the "
-      "median smileforge fit)\n",
-      fmt(cert) if len(cert) else "none",
-      "\n",
-    ]
-  if (results / "cvi-diagnosis").is_dir():
-    from .diagnose import table
+  tables, others = {}, dict(timing={}, stability={})
 
-    diag = table(results)
-    diag.to_csv(dest / "cvi_diagnosis.csv")
-    md += [
-      "## Where the audit flags CVI, and its wings (`diagnose`)\n",
-      fmt(diag.T),
-      "\n",
-    ]
-  (dest / "RESULTS.md").write_text("\n".join(md))
-  print(f"wrote {dest}")
+  def put(name, x):
+    x.to_csv(out / f"{name}.csv")
+    md.append(f"## {name}\n\n{fmt(x.reset_index())}\n")
+
+  for ds in datasets or DATASETS:
+    if not (results / f"{ds}-default").is_dir():
+      print(f"{ds}: no run")
+      continue
+    r = load(results, ds, "default", "squared")
+    f, x = r.fits, shared(r.errors)
+    lost = left_out(f, x)
+    refused = f[f.refused != ""].set_index("model")
+    most = f.groupby("model").repairs.max().reindex(ordered(f.model))
+    text = (
+      f"{ds}: {f.snapshot.nunique()} of {SIZES[ds]} snapshots, "
+      f"{len(refused)} of {len(f)} fits refused, "
+      f"{lost.left_out_pct['all']:.2f}% of the held-out quotes left out, "
+      f"{lost.refused_pct['all']:.2f}% by a refused fit; most repair steps: "
+      + ", ".join(f"{m} {n:.0f}" for m, n in most.items())
+    )
+    print(text)
+    md.append(text + "\n")
+    acc, aud = stage_accuracy(x, f), audits(r.audits, f)
+    put(f"{ds}_stage_accuracy", acc)
+    put(f"{ds}_left_out", lost)
+    put(f"{ds}_paired", paired(x))
+    put(f"{ds}_audit", aud)
+    put(f"{ds}_steps", steps(f))
+    put(f"{ds}_refused", refused[["snapshot", "split", "fold", "refused"]])
+    if synthetic(x):
+      put(f"{ds}_strata", strata(x))
+    if (results / f"{ds}-slices").is_dir():
+      r = load(results, ds, "default", "slices")
+      put(f"{ds}_slices", stage_accuracy(shared(r.errors), r.fits))
+      put(f"{ds}_slices_audit", audits(r.audits, r.fits))
+    for name, table in (("timing", steps), ("stability", moves)):
+      path = results / name / f"{ds}.parquet"
+      if path.exists():
+        others[name][ds] = table(pd.read_parquet(path))
+    if (x.split == "expiry").any():
+      tables[ds] = acc, others["timing"].get(ds, pd.DataFrame()), aud
+  for name, x in others.items():
+    if x:
+      put(name, pd.concat(x, names=["dataset"]))
+  (out / "RESULTS.md").write_text("\n".join(md))
+  (out / "note_tables.tex").write_text(note_tables(tables))
+  print(f"wrote {out}")

@@ -34,6 +34,11 @@ classifiers = [
   "Typing :: Typed",
 ]
 
+[project.optional-dependencies]
+# The solver of fit_cvi, imported when it runs; everything else needs NumPy
+# and SciPy only.
+cvi = ["clarabel>=0.9"]
+
 [project.urls]
 Homepage = "https://github.com/tvatter/smileforge"
 Repository = "https://github.com/tvatter/smileforge.git"
@@ -64,26 +69,12 @@ collect = [
 bench = [
   { include-group = "collect" },
   "matplotlib>=3.8",
-  # Exact pins: the solver stack CVI was measured with (its own lock).
-  "cvxpy==1.8.2",
-  "clarabel==0.11.1",
-  "psutil>=5.9",
-  "joblib>=1.3",
+  "clarabel==0.11.1",  # exact: the solver that CVI was measured with
   "tabulate>=0.9",  # pandas.DataFrame.to_markdown in benchmark/report.py
-  "cvi",
-  "fast-vollib",
 ]
 
 [tool.uv]
 default-groups = ["dev", "bench"]
-# CVI declares plotly for its plotting module, which the benchmark never
-# imports. This marker can never hold, so plotly is dropped from the lock
-# (the uv equivalent of installing CVI with --no-deps).
-override-dependencies = ["plotly; sys_platform == 'never'"]
-
-[tool.uv.sources]
-cvi = { git = "https://github.com/Mathis-14/vol-surface-cvi", rev = "401a12b03ee2f900f9e4ee9344783daed371d084" }
-fast-vollib = { git = "https://github.com/raeidsaqur/fast-vollib", rev = "ea4f7dddefc9911d3412543af7a80afb09042c21" }
 
 [tool.hatch.build.targets.wheel]
 # Only the methodology ships; src/experiments is research support.
