@@ -8,7 +8,7 @@ There are five rounds. The first two were fixed on 24 December 2026, the others 
 4. **The fourth round** starts at "Fourth round". It tests the second round's rule on two other indexes, the Nasdaq-100 and the Russell 2000. One claim fails, that nothing is lost on the full chain, by a small margin on the Russell 2000. The others hold: see "Results of the fourth round".
 5. **The fifth round** starts at "Fifth round". It is about single stocks, before announcements of results and on ordinary days. Every claim passed, but before announcements most of the gain comes from one name: see "Results of the fifth round".
 
-A review of the paper later asked for a few more numbers. They carry no claim and are in "Additions after a review".
+A review of the paper later asked for a few more numbers. They carry no claim and are in "Additions after a review". On 26 December everything ran once more with corrected forwards. The paper has the numbers of that run: see "The final run".
 
 Each time, this file and the code that makes every table were pushed before the new quotes were requested or exported. GitHub's log of pushes gives the times, here in UTC. The times of commits, downloads and runs further down are local, one hour ahead of UTC. On 24 December 2026: 20:51:58 and 20:57:33 for the first round, 22:32:16 for the second and 23:30:39 for the third. On 25 December: 11:40:14 for the fourth and 12:51:56 for the fifth. The commits named below stay available under the tags `paper-evidence-*`. Whatever departs from the protocol goes into the section "Deviations", with the reason.
 
@@ -896,6 +896,65 @@ Deviation 5 announces it. It ran on 25 December 2026, from 14:08 to 15:20, for a
 | `rut` | 131,176 | 1 | 0 | 284 | 70 | 58 | 2.6 | 2.0 |
 | all | 747,639 | 108 | 6 | 3,552 | 1,156 | 3,938 | 4.8 | 6.2 |
 
+## The final run
+
+On 26 December 2026 everything ran once more, with the forwards corrected: all data sets of rounds one to four, `spx-test`, the single stocks, and the prices in money. **These are the numbers of the paper.** The runs are those of commit 0da45ee. The smiles of points 13 to 15 below were fitted again at 4665802, and the tables were made at 22b9159. The tag `paper-evidence-2026-12-26` has the three commits. The two later commits add reports and do not change how anything is scored. The result files were written between 02:22 and 04:17, local time.
+
+**What stays as it was.** The old results of the rounds, of the money part and of the run at one commit stay in the text above. They record what was known at the time. The claims, the predictions, the points below and the deviations are not changed either, and nothing in this section carries a claim.
+
+**What changed in the preparation of the quotes.** The correction came with #13. The rules, their levels, the clocks, the chains and the settings of the two fits are the same. The library that fits the smiles is the one of commit 0da45ee, a later version than in the runs before.
+
+- **The forward and the discount of an expiry.** They come from a robust line through call less put. It now uses all strikes within 12% of the spot, weighted by the spreads, and needs at least three pairs. Before, it used the narrowest of the bands of 3%, 6% and 12% that had four strikes. At long expiries this left the slope, which is the discount, to a few wide quotes. On the coins two pairs were enough.
+- **Pairs that do not count.** A pair of a call and a put is left out if their two spreads add up to more than 5% of the spot. A discount counts only if it implies a rate between about 0 and 10%. Before, it had to lie between 0.5 and 1.05.
+- **Expiries beyond the last one with a forward.** The carry and the rate from today to that expiry continue. Before, the forward and the discount stayed at their last values.
+- **An ask that says nothing.** An ask at or above the most that an option can be worth, the spot for a call and the strike for a put, is no quote.
+- **SPX records at strikes that no contract has** are left out, as deviation 10 announced.
+- **Single stocks** get their forwards in another way, which did not change.
+
+**How much the errors moved.** Mean errors beyond two weeks with LSCW, before → after, for the usual rule and for `rays` with the level a power of time. *Before* is the run at the tag `paper-evidence-2026-12-25-final`. It had no chain `cycle`, and the coins have no `monthlies`.
+
+| Data | Rule | one-out | monthlies | thin-0.4 | thin-0.8 |
+|---|---|---|---|---|---|
+| `spx-2026` | usual | 0.018 → 0.014 | 0.282 → 0.279 | 0.604 → 0.595 | 2.987 → 2.987 |
+| `spx-2026` | `rays` | 0.016 → 0.013 | 0.178 → 0.175 | 0.307 → 0.300 | 1.082 → 1.080 |
+| `spx-2023-24` | usual | 0.056 → 0.049 | 0.313 → 0.312 | 0.633 → 0.604 | 2.542 → 2.503 |
+| `spx-2023-24` | `rays` | 0.053 → 0.048 | 0.289 → 0.288 | 0.404 → 0.384 | 1.154 → 1.131 |
+| `ndx` | usual | 0.082 → 0.066 | 0.293 → 0.288 | 0.478 → 0.464 | 1.611 → 1.583 |
+| `ndx` | `rays` | 0.074 → 0.059 | 0.246 → 0.241 | 0.338 → 0.328 | 0.860 → 0.842 |
+| `rut` | usual | 0.072 → 0.058 | 0.158 → 0.153 | 0.215 → 0.204 | 0.658 → 0.645 |
+| `rut` | `rays` | 0.074 → 0.061 | 0.130 → 0.126 | 0.182 → 0.172 | 0.442 → 0.433 |
+| `btc-2022-24` | usual | 0.854 → 0.853 | – | 0.839 → 0.839 | 2.159 → 2.159 |
+| `btc-2022-24` | `rays` | 0.504 → 0.503 | – | 0.561 → 0.560 | 1.059 → 1.060 |
+| `eth-2022-24` | usual | 0.828 → 0.808 | – | 0.862 → 0.811 | 2.287 → 2.239 |
+| `eth-2022-24` | `rays` | 0.550 → 0.539 | – | 0.621 → 0.593 | 1.249 → 1.231 |
+| `spx-dev` | usual | 0.010 → 0.009 | 0.193 → 0.192 | 0.330 → 0.328 | 1.819 → 1.818 |
+| `spx-dev` | `rays` | 0.008 → 0.007 | 0.109 → 0.109 | 0.164 → 0.163 | 0.828 → 0.826 |
+| `spx-test` | usual | 0.016 → 0.015 | 0.283 → 0.282 | 0.521 → 0.519 | 2.553 → 2.551 |
+| `spx-test` | `rays` | 0.015 → 0.015 | 0.205 → 0.204 | 0.297 → 0.296 | 1.204 → 1.205 |
+| `btc-test` | usual | 1.363 → 1.363 | – | 1.656 → 1.655 | 4.102 → 4.101 |
+| `btc-test` | `rays` | 0.566 → 0.566 | – | 0.627 → 0.627 | 1.153 → 1.153 |
+| `eth-test` | usual | 0.184 → 0.184 | – | 0.218 → 0.218 | 0.719 → 0.719 |
+| `eth-test` | `rays` | 0.125 → 0.125 | – | 0.142 → 0.142 | 0.370 → 0.370 |
+
+- The largest move of a mean in the table is 0.050 for the usual rule and 0.027 for `rays`, both on `eth-2022-24` with `thin-0.4`. The largest move of the change from the usual rule to `rays` is 2.9 percentage points, on `spx-2023-24` with `one-out`.
+- The largest move of a single day is 26.5 half-spreads for the usual rule and 15.9 for `rays`, on `eth-2022-24`. On the other data sets it is 5.1 and 4.9.
+- On `spx-2023-24` a part of the move comes from the records of deviation 10 and not from the forwards.
+- On the single stocks no mean of `rays` or `strike` with the hidden expiry's level moves by more than 0.0002. Their forwards are the same, so this is what the later library does.
+- In the part on money, the largest move of a mean error of the usual rule or of `rays` is 0.021.
+
+**The claims.** We compared every line of the claims of the five rounds with the outcome given above, those on data already used included.
+
+- **With LSCW no outcome differs.** There are 115 lines in rounds one to four, and four claims in the fifth. The seven lines that failed in the results of the rounds still fail: (a) on `spx-2023-24` with both sparse chains, (3a) within two weeks and (3c) on the full chain of both coins, and (4c) on RUT, there with 0.0902 for `rays` against 0.0850 for `strike`. The lines that count pairs of smiles, such as (4d), now cover the chains `cycle` too: 117,706 pairs on NDX and 76,780 on RUT, without a failure.
+- **With CVI one outcome differs.** (4b) on RUT, `thin-0.4`, with the level of the second round, now passes: 0.1862 against 0.2076, which is 10.3% lower. Before it was 9.9%, just short of the 10% that the claim asks for. So with CVI only (4c) on RUT fails in the fourth round, with 0.1005 against 0.0954. This was and is a secondary result.
+- **The fifth round.** All four claims pass, and so do both checks, with CVI and with the options out of the money.
+- **The theorem's condition** holds on every pair of every data set, the single stocks with CVI included. There it failed on 11 pairs before. The library now refuses the fits of eight of them, and the other three satisfy it.
+
+**What the text elsewhere announces.**
+
+- Deviation 10 says that the next run of everything uses the filter. This run does.
+- The introduction of the next section, deviation 10 and "Reproducibility" say that the published numbers stay those of the tag. This was written before the run. The numbers of the tag remain available under it, but the paper now uses those of this run.
+- Points 5 to 9 below were defined when little or nothing of them had been scored. This run has `greater`, `monthly`, `cycle`, the local volatility and the intervals on all their data. As point 11 says, it leaves out `library`.
+
 ## Additions after a review
 
 Decided on 25 December 2026, when every result above was known, after a critical reading of the paper had found gaps in the evidence. **These are additions made after the results.** The reader had also computed most of the numbers asked for here on a part of the days, so even their direction was known before this text and its code were written. Nothing here is a claim, and nothing has a pass rule. The rule under test, its level, the fit, the clocks, the chains and the errors are those of the rounds, and nothing is chosen after a result. The published numbers stay those of the tag `paper-evidence-2026-12-25-final`.
@@ -950,79 +1009,91 @@ Points 1 to 4 were pushed (7fcc9bc, 23:04) before their run. Points 5 and 6 were
     - **Do the quotes force it?** We look for a fall that remains with the side of the spread that favors the rule: the smiles at the bid at the earlier date and at the ask at the later one. One of the two dates is that of an expiry, and K is one of its quoted strikes. The date in the gap is one at which the rule reads the same expiry at another of its quoted strikes. Only the other expiry is read between its quotes, by straight lines. If such a fall exists, every pair of smiles inside the spreads has one, up to these lines. If none exists, the failure belongs to the rule together with the smiles that were fitted, and other smiles inside the spreads may not have it.
     - For each data set and chain: the pairs, those that fail in (a) and in (b), the median and the largest fall of each, the median half-spread, the share of the falls in (b) that are larger than their half-spread, and the number of pairs on which the quotes force a fall.
 
-**All numbers of this section will be replaced.** An error in the preparation of the quotes gives wrong forwards at some expiries. It is being repaired in #13, and then every data set runs again at one commit, with all rules and designs. The numbers below come from a run of 25 December 2026, from 23:07, on the present preparation. It scores the rules `rays`, `strike`, `shape` and `white` on every data set, chain and clock, with LSCW and with CVI, and all rules but `greater` on the single stocks. `rays`, `strike` and `shape` are the control: their errors have to agree with the published ones.
+**The numbers of this section.** They come from the final run (see "The final run"): all rules, data sets and designs, with the corrected forwards. They replace those of a run of 25 December 2026, which had wrong forwards at some expiries and neither `greater` nor the designs `cycle` and `monthly`. Changes are from the other rule to `rays`, with 95% intervals. A positive one means that `rays` has the larger error. In the tables of the test of point 12 they go from the rule named to `white-or-rays`. If a table does not say otherwise, it shows LSCW and the main clock of the data set.
 
 `python -m experiments.benchmark.additions` prints every table of this section from the reports of a run, and more of them than are shown here.
-
-**The numbers of this run (provisional).** They have the old forwards. For `spx-2023-24`, 9 July 2024 and 16 August 2023 were scored again without the records that belong to no contract (deviation 10). Changes are from the other rule to `rays`, with 95% intervals. A positive one means that `rays` has the larger error. Neither `greater` nor the designs `cycle` and `monthly` are in it.
 
 **Rays against White's rule, with the level a power of time beyond two weeks and within them, and beyond them with the linear level and the hidden expiry's own**
 
 | Data | Chain | `white` | `rays` | change | `white` | `rays` | change | linear | own |
 |---|---|---|---|---|---|---|---|---|---|
-| `spx-2026` | one-out | 0.016 | 0.016 | 0% [−1%, +1%] | 0.352 | 0.350 | 0% [−1%, 0%] | −3% [−5%, −1%] | −36% [−42%, −30%] |
-| `spx-2026` | monthlies | 0.166 | 0.178 | +7% [−3%, +17%] | 0.790 | 0.903 | +14% [+2%, +28%] | −10% [−13%, −5%] | −6% [−22%, +16%] |
-| `spx-2026` | thin-0.4 | 0.268 | 0.307 | +15% [+13%, +17%] | 0.976 | 1.080 | +11% [+9%, +12%] | −18% [−21%, −15%] | −40% [−45%, −35%] |
-| `spx-2026` | thin-0.8 | 0.989 | 1.082 | +9% [+5%, +14%] | 1.642 | 1.886 | +15% [+12%, +18%] | −18% [−20%, −15%] | −21% [−27%, −14%] |
-| `spx-2023-24` | one-out | 0.053 | 0.053 | +1% [0%, +2%] | 0.239 | 0.242 | +1% [+1%, +2%] | −3% [−8%, 0%] | −61% [−70%, −53%] |
-| `spx-2023-24` | monthlies | 0.259 | 0.290 | +12% [+8%, +17%] | 0.491 | 0.627 | +28% [+20%, +37%] | −1% [−5%, +3%] | −51% [−59%, −42%] |
-| `spx-2023-24` | thin-0.4 | 0.366 | 0.393 | +7% [+5%, +10%] | 0.515 | 0.548 | +6% [+4%, +9%] | −17% [−19%, −15%] | −57% [−59%, −53%] |
-| `spx-2023-24` | thin-0.8 | 0.986 | 1.153 | +17% [+13%, +21%] | 0.855 | 1.038 | +21% [+17%, +26%] | −18% [−19%, −16%] | −39% [−43%, −35%] |
-| `ndx` | one-out | 0.074 | 0.074 | +1% [0%, +1%] | 0.342 | 0.342 | 0% [−1%, +1%] | −2% [−3%, −1%] | −39% [−44%, −34%] |
-| `ndx` | monthlies | 0.256 | 0.246 | −4% [−7%, −1%] | 0.620 | 0.637 | +3% [−2%, +8%] | −10% [−14%, −7%] | −53% [−58%, −48%] |
-| `ndx` | thin-0.4 | 0.338 | 0.338 | 0% [−1%, +1%] | 0.624 | 0.642 | +3% [+2%, +4%] | −6% [−8%, −5%] | −41% [−43%, −38%] |
-| `ndx` | thin-0.8 | 0.818 | 0.860 | +5% [+3%, +7%] | 0.969 | 1.050 | +8% [+7%, +10%] | −9% [−11%, −7%] | −36% [−41%, −32%] |
-| `rut` | one-out | 0.074 | 0.074 | +1% [0%, +1%] | 0.171 | 0.172 | +1% [0%, +1%] | +1% [0%, +2%] | −29% [−41%, −22%] |
-| `rut` | monthlies | 0.127 | 0.130 | +3% [+1%, +5%] | 0.339 | 0.356 | +5% [+1%, +9%] | −3% [−6%, −1%] | −46% [−58%, −36%] |
-| `rut` | thin-0.4 | 0.179 | 0.182 | +1% [+1%, +3%] | 0.368 | 0.371 | +1% [0%, +1%] | −2% [−3%, −1%] | −47% [−55%, −39%] |
-| `rut` | thin-0.8 | 0.410 | 0.442 | +8% [+5%, +11%] | 0.554 | 0.572 | +3% [+2%, +5%] | −3% [−5%, 0%] | −36% [−43%, −29%] |
-| `btc-2022-24` | one-out | 0.502 | 0.504 | 0% [−1%, +1%] | 0.589 | 0.588 | 0% [−1%, +1%] | −11% [−13%, −9%] | −7% [−10%, −3%] |
-| `btc-2022-24` | thin-0.4 | 0.557 | 0.561 | +1% [0%, +2%] | 0.520 | 0.520 | 0% [−1%, +1%] | −11% [−13%, −9%] | −12% [−17%, −8%] |
-| `btc-2022-24` | thin-0.8 | 1.057 | 1.059 | 0% [−1%, +1%] | 0.753 | 0.757 | 0% [0%, +2%] | −16% [−18%, −14%] | −9% [−13%, −4%] |
-| `eth-2022-24` | one-out | 0.547 | 0.550 | +1% [0%, +1%] | 0.587 | 0.588 | 0% [−1%, +1%] | −11% [−13%, −8%] | −6% [−9%, −3%] |
-| `eth-2022-24` | thin-0.4 | 0.620 | 0.621 | 0% [−1%, +1%] | 0.570 | 0.567 | −1% [−1%, 0%] | −10% [−13%, −8%] | −10% [−13%, −7%] |
-| `eth-2022-24` | thin-0.8 | 1.248 | 1.249 | 0% [−1%, +1%] | 0.800 | 0.804 | +1% [0%, +2%] | −15% [−18%, −13%] | −1% [−5%, +3%] |
-| `spx-dev` | one-out | 0.008 | 0.008 | +1% [0%, +2%] | 0.318 | 0.323 | +1% [0%, +3%] | −2% [−4%, −1%] | −74% [−85%, −62%] |
-| `spx-dev` | monthlies | 0.099 | 0.109 | +10% [−1%, +26%] | 0.623 | 0.743 | +19% [+2%, +47%] | −7% [−16%, +4%] | −49% [−65%, −30%] |
-| `spx-dev` | thin-0.4 | 0.156 | 0.164 | +5% [−1%, +12%] | 0.771 | 0.847 | +10% [+6%, +13%] | −14% [−19%, −9%] | −49% [−55%, −43%] |
-| `spx-dev` | thin-0.8 | 0.795 | 0.828 | +4% [−5%, +14%] | 1.272 | 1.602 | +26% [+20%, +32%] | −12% [−18%, −6%] | −36% [−42%, −29%] |
-| `spx-test` | one-out | 0.015 | 0.015 | +1% [−2%, +3%] | 0.333 | 0.334 | 0% [−1%, +1%] | 0% [−2%, +2%] | −72% [−81%, −57%] |
-| `spx-test` | monthlies | 0.189 | 0.205 | +8% [−1%, +16%] | 0.602 | 0.773 | +28% [+17%, +39%] | −7% [−16%, +1%] | −55% [−70%, −36%] |
-| `spx-test` | thin-0.4 | 0.268 | 0.297 | +11% [+7%, +16%] | 0.870 | 0.917 | +5% [+2%, +8%] | −13% [−17%, −9%] | −33% [−39%, −26%] |
-| `spx-test` | thin-0.8 | 1.130 | 1.204 | +7% [+1%, +13%] | 1.509 | 1.660 | +10% [+5%, +15%] | −16% [−19%, −12%] | −16% [−25%, −6%] |
-| `btc-test` | one-out | 0.559 | 0.566 | +1% [−1%, +5%] | 0.349 | 0.350 | 0% [−1%, +2%] | −11% [−15%, −9%] | +5% [−3%, +12%] |
-| `btc-test` | thin-0.4 | 0.619 | 0.627 | +1% [−1%, +4%] | 0.246 | 0.250 | +2% [0%, +3%] | −11% [−14%, −8%] | +3% [−7%, +13%] |
-| `btc-test` | thin-0.8 | 1.184 | 1.153 | −3% [−6%, +1%] | 0.469 | 0.478 | +2% [0%, +4%] | −13% [−16%, −11%] | −5% [−12%, +1%] |
+| `spx-2026` | one-out | 0.013 | 0.013 | 0% [−1%, +1%] | 0.352 | 0.350 | 0% [−1%, 0%] | −3% [−4%, −1%] | −38% [−43%, −35%] |
+| `spx-2026` | monthlies | 0.164 | 0.175 | +7% [−3%, +17%] | 0.790 | 0.903 | +14% [+2%, +28%] | −10% [−13%, −5%] | −6% [−22%, +15%] |
+| `spx-2026` | cycle | 0.229 | 0.238 | +4% [−4%, +12%] | 0.790 | 0.902 | +14% [+2%, +28%] | −12% [−14%, −9%] | −34% [−44%, −24%] |
+| `spx-2026` | thin-0.4 | 0.261 | 0.300 | +15% [+13%, +18%] | 0.975 | 1.079 | +11% [+9%, +12%] | −19% [−21%, −16%] | −41% [−46%, −35%] |
+| `spx-2026` | thin-0.8 | 0.986 | 1.080 | +9% [+5%, +14%] | 1.642 | 1.886 | +15% [+12%, +18%] | −18% [−20%, −15%] | −21% [−27%, −14%] |
+| `spx-2023-24` | one-out | 0.047 | 0.048 | +1% [−1%, +2%] | 0.238 | 0.242 | +1% [+1%, +2%] | −3% [−8%, +1%] | −66% [−74%, −58%] |
+| `spx-2023-24` | monthlies | 0.256 | 0.288 | +12% [+8%, +17%] | 0.489 | 0.626 | +28% [+21%, +38%] | −1% [−5%, +4%] | −51% [−59%, −41%] |
+| `spx-2023-24` | cycle | 0.348 | 0.386 | +11% [+7%, +15%] | 0.489 | 0.626 | +28% [+21%, +37%] | −9% [−12%, −6%] | −60% [−64%, −56%] |
+| `spx-2023-24` | thin-0.4 | 0.358 | 0.384 | +7% [+5%, +10%] | 0.515 | 0.547 | +6% [+4%, +9%] | −17% [−19%, −15%] | −58% [−60%, −54%] |
+| `spx-2023-24` | thin-0.8 | 0.964 | 1.131 | +17% [+13%, +22%] | 0.854 | 1.037 | +21% [+17%, +26%] | −18% [−19%, −16%] | −40% [−44%, −36%] |
+| `ndx` | one-out | 0.058 | 0.059 | +1% [0%, +1%] | 0.343 | 0.343 | 0% [−1%, +1%] | −3% [−4%, −2%] | −41% [−46%, −37%] |
+| `ndx` | monthlies | 0.251 | 0.241 | −4% [−7%, −2%] | 0.615 | 0.633 | +3% [−2%, +8%] | −10% [−14%, −7%] | −52% [−57%, −47%] |
+| `ndx` | cycle | 0.281 | 0.271 | −4% [−6%, −1%] | 0.615 | 0.633 | +3% [−2%, +8%] | −11% [−13%, −8%] | −52% [−57%, −48%] |
+| `ndx` | thin-0.4 | 0.328 | 0.328 | 0% [−1%, +1%] | 0.624 | 0.642 | +3% [+2%, +4%] | −6% [−7%, −5%] | −41% [−43%, −38%] |
+| `ndx` | thin-0.8 | 0.801 | 0.842 | +5% [+3%, +7%] | 0.970 | 1.051 | +8% [+7%, +10%] | −9% [−11%, −7%] | −36% [−41%, −32%] |
+| `rut` | one-out | 0.060 | 0.061 | +1% [0%, +1%] | 0.171 | 0.172 | +1% [0%, +1%] | +1% [0%, +2%] | −27% [−42%, −19%] |
+| `rut` | monthlies | 0.122 | 0.126 | +3% [+1%, +5%] | 0.340 | 0.357 | +5% [+1%, +9%] | −3% [−6%, −1%] | −44% [−57%, −34%] |
+| `rut` | cycle | 0.153 | 0.158 | +3% [+2%, +5%] | 0.346 | 0.362 | +5% [+1%, +9%] | −3% [−5%, 0%] | −44% [−57%, −34%] |
+| `rut` | thin-0.4 | 0.170 | 0.172 | +2% [+1%, +3%] | 0.367 | 0.370 | +1% [0%, +1%] | −2% [−3%, −1%] | −47% [−55%, −38%] |
+| `rut` | thin-0.8 | 0.402 | 0.433 | +8% [+5%, +11%] | 0.553 | 0.572 | +3% [+2%, +5%] | −3% [−5%, 0%] | −37% [−44%, −29%] |
+| `btc-2022-24` | one-out | 0.502 | 0.503 | 0% [−1%, +1%] | 0.589 | 0.588 | 0% [−1%, +1%] | −11% [−13%, −9%] | −7% [−10%, −3%] |
+| `btc-2022-24` | thin-0.4 | 0.557 | 0.560 | +1% [0%, +2%] | 0.522 | 0.521 | 0% [−1%, +1%] | −11% [−13%, −9%] | −13% [−17%, −8%] |
+| `btc-2022-24` | thin-0.8 | 1.057 | 1.060 | 0% [−1%, +1%] | 0.754 | 0.758 | 0% [−1%, +1%] | −16% [−18%, −14%] | −9% [−13%, −4%] |
+| `eth-2022-24` | one-out | 0.536 | 0.539 | +1% [0%, +2%] | 0.587 | 0.588 | 0% [−1%, +1%] | −11% [−13%, −8%] | −6% [−9%, −2%] |
+| `eth-2022-24` | thin-0.4 | 0.591 | 0.593 | 0% [−1%, +1%] | 0.570 | 0.567 | 0% [−1%, 0%] | −11% [−13%, −8%] | −10% [−13%, −7%] |
+| `eth-2022-24` | thin-0.8 | 1.228 | 1.231 | 0% [−1%, +2%] | 0.801 | 0.804 | 0% [0%, +1%] | −15% [−18%, −13%] | −1% [−5%, +3%] |
+| `spx-dev` | one-out | 0.007 | 0.007 | 0% [−1%, +1%] | 0.321 | 0.325 | +1% [0%, +3%] | −3% [−5%, −1%] | −72% [−85%, −58%] |
+| `spx-dev` | monthlies | 0.099 | 0.109 | +10% [−1%, +26%] | 0.624 | 0.745 | +19% [+2%, +47%] | −7% [−16%, +4%] | −50% [−66%, −30%] |
+| `spx-dev` | cycle | 0.156 | 0.170 | +9% [+1%, +18%] | 0.624 | 0.745 | +19% [+2%, +47%] | −10% [−16%, −3%] | −60% [−68%, −51%] |
+| `spx-dev` | thin-0.4 | 0.154 | 0.163 | +6% [−1%, +12%] | 0.771 | 0.846 | +10% [+6%, +13%] | −13% [−18%, −8%] | −49% [−55%, −43%] |
+| `spx-dev` | thin-0.8 | 0.793 | 0.826 | +4% [−5%, +14%] | 1.271 | 1.602 | +26% [+20%, +32%] | −12% [−18%, −6%] | −36% [−43%, −29%] |
+| `spx-test` | one-out | 0.015 | 0.015 | +1% [−2%, +3%] | 0.333 | 0.334 | 0% [−1%, +1%] | 0% [−2%, +2%] | −70% [−79%, −54%] |
+| `spx-test` | monthlies | 0.189 | 0.204 | +8% [−1%, +16%] | 0.601 | 0.772 | +28% [+17%, +39%] | −7% [−16%, +1%] | −55% [−70%, −36%] |
+| `spx-test` | cycle | 0.243 | 0.229 | −6% [−15%, +3%] | 0.601 | 0.772 | +28% [+17%, +39%] | −13% [−18%, −8%] | −57% [−66%, −47%] |
+| `spx-test` | thin-0.4 | 0.266 | 0.296 | +11% [+7%, +16%] | 0.870 | 0.918 | +5% [+2%, +8%] | −13% [−17%, −9%] | −33% [−39%, −26%] |
+| `spx-test` | thin-0.8 | 1.132 | 1.205 | +6% [+1%, +13%] | 1.509 | 1.659 | +10% [+5%, +15%] | −16% [−19%, −12%] | −16% [−26%, −6%] |
+| `btc-test` | one-out | 0.560 | 0.566 | +1% [−1%, +5%] | 0.349 | 0.351 | 0% [−1%, +2%] | −11% [−15%, −9%] | +4% [−3%, +12%] |
+| `btc-test` | thin-0.4 | 0.619 | 0.627 | +1% [−1%, +4%] | 0.245 | 0.249 | +2% [0%, +3%] | −11% [−14%, −8%] | +3% [−7%, +12%] |
+| `btc-test` | thin-0.8 | 1.184 | 1.153 | −3% [−6%, +1%] | 0.469 | 0.477 | +2% [0%, +4%] | −13% [−16%, −11%] | −5% [−12%, +1%] |
 | `eth-test` | one-out | 0.123 | 0.125 | +2% [−2%, +5%] | 0.377 | 0.378 | 0% [−2%, +4%] | −2% [−6%, +2%] | −4% [−9%, +1%] |
-| `eth-test` | thin-0.4 | 0.140 | 0.142 | +1% [−3%, +7%] | 0.230 | 0.230 | 0% [−3%, +2%] | −2% [−8%, +3%] | −1% [−8%, +6%] |
+| `eth-test` | thin-0.4 | 0.140 | 0.142 | +2% [−3%, +7%] | 0.230 | 0.230 | 0% [−3%, +2%] | −2% [−7%, +3%] | −1% [−8%, +6%] |
 | `eth-test` | thin-0.8 | 0.359 | 0.370 | +3% [−1%, +8%] | 0.428 | 0.434 | +1% [0%, +4%] | −5% [−10%, +2%] | +3% [−5%, +12%] |
+
+Not shown: the errors with the linear level and the hidden expiry's own, and the same table for `greater`. The command prints both.
 
 **Distance to the mid beyond two weeks, in half-spreads, and the change to `rays` by it and by the distance outside the spread**
 
 | Data | Chain | usual | `strike` | `shape` | `white` | `rays` | from usual | outside the spread | from `strike` | outside the spread |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `spx-2026` | one-out | 0.306 | 0.309 | 0.298 | 0.297 | 0.299 | −2% [−3%, −2%] | −10% | −3% [−4%, −2%] | −6% |
-| `spx-2026` | monthlies | 0.697 | 0.717 | 0.555 | 0.561 | 0.573 | −18% [−25%, −10%] | −37% | −20% [−26%, −14%] | −35% |
-| `spx-2026` | thin-0.4 | 1.297 | 1.400 | 0.869 | 0.853 | 0.909 | −30% [−32%, −28%] | −49% | −35% [−36%, −34%] | −55% |
-| `spx-2026` | thin-0.8 | 3.859 | 3.898 | 1.778 | 1.740 | 1.850 | −52% [−54%, −50%] | −64% | −53% [−54%, −51%] | −64% |
-| `spx-2023-24` | one-out | 0.334 | 0.333 | 0.326 | 0.326 | 0.327 | −2% [−3%, −1%] | −6% | −2% [−3%, −1%] | −5% |
-| `spx-2023-24` | monthlies | 0.734 | 0.694 | 0.668 | 0.666 | 0.706 | −4% [−8%, +1%] | −8% | +2% [−1%, +4%] | +4% |
-| `spx-2023-24` | thin-0.4 | 1.271 | 1.242 | 0.942 | 0.933 | 0.973 | −23% [−26%, −21%] | −37% | −22% [−24%, −20%] | −33% |
-| `spx-2023-24` | thin-0.8 | 3.376 | 2.929 | 1.765 | 1.719 | 1.903 | −44% [−46%, −41%] | −55% | −35% [−38%, −32%] | −45% |
-| `ndx` | one-out | 0.406 | 0.398 | 0.389 | 0.389 | 0.391 | −4% [−5%, −3%] | −9% | −2% [−2%, −1%] | −3% |
-| `ndx` | monthlies | 0.751 | 0.778 | 0.681 | 0.685 | 0.670 | −11% [−15%, −7%] | −16% | −14% [−16%, −12%] | −22% |
-| `ndx` | thin-0.4 | 1.059 | 1.044 | 0.857 | 0.858 | 0.857 | −19% [−21%, −17%] | −29% | −18% [−19%, −16%] | −27% |
-| `ndx` | thin-0.8 | 2.366 | 2.282 | 1.480 | 1.474 | 1.517 | −36% [−38%, −33%] | −47% | −33% [−36%, −31%] | −44% |
-| `rut` | one-out | 0.370 | 0.371 | 0.365 | 0.365 | 0.367 | −1% [−2%, 0%] | +3% | −1% [−2%, −1%] | 0% |
-| `rut` | monthlies | 0.507 | 0.489 | 0.448 | 0.450 | 0.459 | −10% [−13%, −5%] | −17% | −6% [−8%, −4%] | −7% |
-| `rut` | thin-0.4 | 0.679 | 0.666 | 0.582 | 0.584 | 0.588 | −13% [−16%, −11%] | −15% | −12% [−13%, −10%] | −11% |
-| `rut` | thin-0.8 | 1.324 | 1.297 | 0.965 | 0.968 | 1.010 | −24% [−28%, −20%] | −33% | −22% [−25%, −19%] | −29% |
-| `btc-2022-24` | one-out | 1.562 | 1.201 | 1.149 | 1.150 | 1.153 | −26% [−31%, −21%] | −41% | −4% [−5%, −3%] | −7% |
-| `btc-2022-24` | thin-0.4 | 1.551 | 1.261 | 1.209 | 1.209 | 1.215 | −22% [−27%, −17%] | −33% | −4% [−5%, −2%] | −5% |
-| `btc-2022-24` | thin-0.8 | 2.992 | 2.096 | 1.810 | 1.815 | 1.819 | −39% [−44%, −33%] | −51% | −13% [−16%, −11%] | −18% |
-| `eth-2022-24` | one-out | 1.546 | 1.276 | 1.210 | 1.211 | 1.215 | −21% [−25%, −17%] | −34% | −5% [−6%, −4%] | −8% |
-| `eth-2022-24` | thin-0.4 | 1.580 | 1.330 | 1.285 | 1.288 | 1.291 | −18% [−22%, −14%] | −28% | −3% [−4%, −2%] | −4% |
-| `eth-2022-24` | thin-0.8 | 3.131 | 2.283 | 2.021 | 2.039 | 2.039 | −35% [−39%, −30%] | −45% | −11% [−12%, −9%] | −14% |
+| `spx-2026` | one-out | 0.296 | 0.299 | 0.288 | 0.287 | 0.289 | −2% [−3%, −2%] | −10% | −3% [−4%, −3%] | −6% |
+| `spx-2026` | monthlies | 0.688 | 0.710 | 0.547 | 0.553 | 0.565 | −18% [−25%, −10%] | −37% | −20% [−26%, −14%] | −36% |
+| `spx-2026` | cycle | 1.196 | 1.194 | 0.731 | 0.737 | 0.743 | −38% [−42%, −34%] | −59% | −38% [−41%, −34%] | −57% |
+| `spx-2026` | thin-0.4 | 1.285 | 1.393 | 0.861 | 0.844 | 0.901 | −30% [−32%, −28%] | −50% | −35% [−37%, −34%] | −56% |
+| `spx-2026` | thin-0.8 | 3.858 | 3.896 | 1.775 | 1.737 | 1.848 | −52% [−54%, −50%] | −64% | −53% [−54%, −51%] | −64% |
+| `spx-2023-24` | one-out | 0.316 | 0.316 | 0.309 | 0.309 | 0.310 | −2% [−3%, −1%] | −3% | −2% [−3%, −1%] | −4% |
+| `spx-2023-24` | monthlies | 0.724 | 0.684 | 0.658 | 0.655 | 0.696 | −4% [−8%, +1%] | −8% | +2% [−1%, +5%] | +4% |
+| `spx-2023-24` | cycle | 1.121 | 1.040 | 0.848 | 0.848 | 0.896 | −20% [−23%, −17%] | −30% | −14% [−17%, −11%] | −18% |
+| `spx-2023-24` | thin-0.4 | 1.251 | 1.230 | 0.932 | 0.922 | 0.962 | −23% [−25%, −21%] | −36% | −22% [−24%, −20%] | −33% |
+| `spx-2023-24` | thin-0.8 | 3.335 | 2.907 | 1.745 | 1.696 | 1.881 | −44% [−46%, −41%] | −55% | −35% [−38%, −33%] | −46% |
+| `ndx` | one-out | 0.372 | 0.365 | 0.356 | 0.355 | 0.357 | −4% [−5%, −3%] | −10% | −2% [−3%, −1%] | −4% |
+| `ndx` | monthlies | 0.735 | 0.762 | 0.665 | 0.669 | 0.654 | −11% [−15%, −7%] | −16% | −14% [−17%, −12%] | −22% |
+| `ndx` | cycle | 0.892 | 0.909 | 0.740 | 0.744 | 0.731 | −18% [−21%, −15%] | −26% | −20% [−22%, −17%] | −30% |
+| `ndx` | thin-0.4 | 1.034 | 1.024 | 0.836 | 0.836 | 0.836 | −19% [−21%, −17%] | −29% | −18% [−20%, −17%] | −28% |
+| `ndx` | thin-0.8 | 2.333 | 2.259 | 1.456 | 1.451 | 1.493 | −36% [−38%, −33%] | −47% | −34% [−36%, −32%] | −44% |
+| `rut` | one-out | 0.344 | 0.345 | 0.339 | 0.339 | 0.340 | −1% [−2%, 0%] | +4% | −1% [−2%, −1%] | −1% |
+| `rut` | monthlies | 0.495 | 0.476 | 0.435 | 0.437 | 0.446 | −10% [−14%, −6%] | −18% | −6% [−8%, −4%] | −7% |
+| `rut` | cycle | 0.623 | 0.595 | 0.527 | 0.529 | 0.543 | −13% [−17%, −8%] | −23% | −9% [−11%, −6%] | −10% |
+| `rut` | thin-0.4 | 0.659 | 0.647 | 0.563 | 0.564 | 0.569 | −14% [−16%, −11%] | −16% | −12% [−14%, −10%] | −11% |
+| `rut` | thin-0.8 | 1.306 | 1.283 | 0.950 | 0.954 | 0.995 | −24% [−28%, −20%] | −33% | −22% [−25%, −20%] | −29% |
+| `btc-2022-24` | one-out | 1.561 | 1.201 | 1.149 | 1.149 | 1.152 | −26% [−31%, −21%] | −41% | −4% [−5%, −3%] | −7% |
+| `btc-2022-24` | thin-0.4 | 1.550 | 1.260 | 1.209 | 1.209 | 1.215 | −22% [−27%, −17%] | −33% | −4% [−5%, −2%] | −5% |
+| `btc-2022-24` | thin-0.8 | 2.992 | 2.096 | 1.811 | 1.816 | 1.819 | −39% [−44%, −33%] | −51% | −13% [−16%, −11%] | −18% |
+| `eth-2022-24` | one-out | 1.525 | 1.265 | 1.199 | 1.200 | 1.204 | −21% [−25%, −17%] | −33% | −5% [−6%, −4%] | −8% |
+| `eth-2022-24` | thin-0.4 | 1.529 | 1.302 | 1.258 | 1.259 | 1.264 | −17% [−21%, −13%] | −27% | −3% [−4%, −2%] | −4% |
+| `eth-2022-24` | thin-0.8 | 3.082 | 2.263 | 2.001 | 2.019 | 2.021 | −34% [−39%, −29%] | −45% | −11% [−12%, −9%] | −14% |
+
+Not shown: `spx-dev`, `spx-test` and the coins of 2025. The command prints all data sets.
 
 **Single stocks, fits to calls by LSCW: `strike`, `rays` and the change, by level, and the change from the usual rule to `rays` with the power of time**
 
@@ -1030,8 +1101,10 @@ Points 1 to 4 were pushed (7fcc9bc, 23:04) before their run. Points 5 and 6 were
 |---|---|---|---|---|---|---|---|
 | before results, next | 0.153 / 0.146 | −5% [−11%, 0%] | 0.181 / 0.185 | +2% [−2%, +6%] | 0.073 / 0.064 | −12% [−18%, −6%] | +20% [−16%, +63%] |
 | before results, ends | 0.182 / 0.161 | −12% [−20%, −4%] | 0.744 / 0.753 | +1% [−2%, +4%] | 0.119 / 0.092 | −23% [−31%, −11%] | +313% [+211%, +456%] |
+| before results, monthly | 0.043 / 0.041 | −5% [−11%, +4%] | 0.067 / 0.066 | −3% [−8%, +3%] | 0.042 / 0.039 | −7% [−14%, −2%] | +52% [−4%, +153%] |
 | ordinary days, next | 0.157 / 0.144 | −8% [−12%, −5%] | 0.164 / 0.151 | −8% [−12%, −5%] | 0.056 / 0.043 | −23% [−32%, −14%] | −4% [−17%, +11%] |
 | ordinary days, ends | 0.292 / 0.243 | −17% [−25%, −7%] | 0.244 / 0.198 | −19% [−26%, −13%] | 0.141 / 0.087 | −39% [−47%, −29%] | −32% [−43%, −20%] |
+| ordinary days, monthly | 0.081 / 0.069 | −15% [−25%, −6%] | 0.075 / 0.062 | −17% [−27%, −9%] | 0.048 / 0.036 | −26% [−35%, −15%] | −24% [−40%, −5%] |
 | before results, across | 3.064 / 3.156 | +3% [+2%, +4%] | 3.601 / 3.690 | +2% [+2%, +3%] | 0.162 / 0.130 | −20% [−31%, −7%] | +20% [+18%, +23%] |
 
 **The same by the distance to the mid**
@@ -1040,106 +1113,296 @@ Points 1 to 4 were pushed (7fcc9bc, 23:04) before their run. Points 5 and 6 were
 |---|---|---|---|---|---|---|---|
 | before results, next | 0.537 / 0.528 | −2% [−3%, 0%] | 0.598 / 0.601 | +1% [−1%, +2%] | 0.407 / 0.396 | −3% [−5%, −1%] | +12% [−1%, +25%] |
 | before results, ends | 0.584 / 0.559 | −4% [−7%, −2%] | 1.300 / 1.308 | +1% [−1%, +2%] | 0.470 / 0.437 | −7% [−11%, −3%] | +124% [+96%, +153%] |
+| before results, monthly | 0.349 / 0.346 | −1% [−2%, 0%] | 0.427 / 0.424 | −1% [−2%, 0%] | 0.332 / 0.327 | −1% [−3%, −1%] | +21% [+11%, +31%] |
 | ordinary days, next | 0.530 / 0.508 | −4% [−5%, −3%] | 0.538 / 0.518 | −4% [−5%, −2%] | 0.370 / 0.346 | −6% [−9%, −4%] | −2% [−7%, +2%] |
 | ordinary days, ends | 0.721 / 0.654 | −9% [−13%, −5%] | 0.655 / 0.595 | −9% [−12%, −6%] | 0.494 / 0.418 | −15% [−19%, −11%] | −18% [−23%, −11%] |
+| ordinary days, monthly | 0.415 / 0.396 | −5% [−7%, −2%] | 0.405 / 0.387 | −4% [−7%, −2%] | 0.348 / 0.328 | −6% [−8%, −3%] | −7% [−11%, −1%] |
 | before results, across | 3.752 / 3.838 | +2% [+1%, +3%] | 4.309 / 4.392 | +2% [+1%, +3%] | 0.544 / 0.503 | −8% [−12%, −3%] | +17% [+15%, +19%] |
+
+**Single stocks with the monthly expiries kept (`monthly`), fits to calls by LSCW: the error of every rule, before results and on ordinary days, by level**
+
+| Rule | linear | power | hidden expiry's | linear | power | hidden expiry's |
+|---|---|---|---|---|---|---|
+| `rays` | 0.041 | 0.066 | 0.039 | 0.069 | 0.062 | 0.036 |
+| `bass` | 0.045 | 0.077 | 0.045 | 0.105 | 0.116 | 0.099 |
+| `blend` | 0.083 | 0.155 | 0.085 | 0.568 | 0.527 | 0.502 |
+| `d1` | 0.041 | 0.067 | 0.039 | 0.071 | 0.063 | 0.036 |
+| `d2` | 0.041 | 0.065 | 0.039 | 0.067 | 0.061 | 0.036 |
+| `diffusion` | 0.045 | 0.061 | 0.047 | 0.111 | 0.124 | 0.114 |
+| `greater` | 0.110 | 0.111 | 0.115 | 0.204 | 0.223 | 0.219 |
+| `implicit` | 0.065 | 0.065 | 0.068 | 0.119 | 0.132 | 0.124 |
+| `normal` | 0.042 | 0.074 | 0.039 | 0.092 | 0.077 | 0.046 |
+| `quantiles` | 0.042 | 0.073 | 0.039 | 0.092 | 0.077 | 0.046 |
+| `rays-log` | 0.041 | 0.066 | 0.039 | 0.071 | 0.063 | 0.036 |
+| `rays-variance` | 0.041 | 0.066 | 0.039 | 0.068 | 0.062 | 0.037 |
+| `shape` | 0.041 | 0.066 | 0.039 | 0.070 | 0.063 | 0.036 |
+| `strike` | 0.043 | 0.067 | 0.042 | 0.081 | 0.075 | 0.048 |
+| `white` | 0.044 | 0.073 | 0.043 | 0.074 | 0.062 | 0.043 |
+
+Of the 718 closes before results 41 have too few monthly expiries and 677 are scored. Of the 540 on ordinary days it is 26 and 514. The command prints the same counts for the options out of the money.
 
 **Violations over all chains, clocks and data sets (11 of 11)**
 
 | Data | Fit | Rule |  | pairs of smiles | distinct | below −0.001 | below −0.01 | of | least |
 |---|---|---|---|---|---|---|---|---|---|
-| indexes and coins | lscw | `strike` | density | 5 | 4 | 0 | 0 | 219,220 | −0.0003 |
-| indexes and coins | lscw | `strike` | density, inside the quotes | 5 | 4 | 0 | 0 | 219,220 | −0.0003 |
-| indexes and coins | cvi | `strike` | density | 97 | 80 | 8 | 0 | 218,537 | −0.0026 |
-| indexes and coins | cvi | `strike` | density, inside the quotes | 28 | 20 | 0 | 0 | 218,537 | −0.00076 |
-| indexes and coins | lscw | `shape` | density | 965 | 674 | 0 | 0 | 219,220 | −0.00068 |
-| indexes and coins | lscw | `shape` | density, inside the quotes | 484 | 324 | 0 | 0 | 219,220 | −0.00068 |
-| indexes and coins | lscw | `shape` | calendar | 15,499 | 9,669 | 9,108 | 5,504 | 219,220 | −1.2 |
-| indexes and coins | lscw | `shape` | calendar, inside the quotes | 552 | 349 | 294 | 152 | 219,220 | −0.36 |
-| indexes and coins | cvi | `shape` | density | 2,543 | 2,143 | 76 | 0 | 218,537 | −0.0036 |
-| indexes and coins | cvi | `shape` | density, inside the quotes | 1,328 | 1,070 | 29 | 0 | 218,537 | −0.0033 |
-| indexes and coins | cvi | `shape` | calendar | 186,487 | 127,967 | 124,862 | 89,589 | 218,537 | −19 |
-| indexes and coins | cvi | `shape` | calendar, inside the quotes | 3,908 | 3,113 | 2,684 | 966 | 218,537 | −1.8 |
-| indexes and coins | lscw | `white` | density | 66 | 57 | 0 | 0 | 219,220 | −0.00025 |
-| indexes and coins | lscw | `white` | density, inside the quotes | 38 | 31 | 0 | 0 | 219,220 | −0.00025 |
-| indexes and coins | lscw | `white` | calendar | 4,884 | 3,350 | 2,853 | 1,156 | 219,220 | −0.43 |
-| indexes and coins | lscw | `white` | calendar, inside the quotes | 727 | 505 | 402 | 207 | 219,220 | −0.18 |
-| indexes and coins | cvi | `white` | density | 1,150 | 971 | 54 | 0 | 218,537 | −0.0043 |
-| indexes and coins | cvi | `white` | density, inside the quotes | 561 | 452 | 22 | 0 | 218,537 | −0.0043 |
-| indexes and coins | cvi | `white` | calendar | 65,328 | 48,779 | 42,367 | 15,421 | 218,537 | −1.2 |
-| indexes and coins | cvi | `white` | calendar, inside the quotes | 3,008 | 2,429 | 1,901 | 529 | 218,537 | −0.22 |
-| stocks | lscw | `strike` | density | 13 | 13 | 7 | 0 | 8,617 | −0.002 |
-| stocks | lscw | `strike` | density, inside the quotes | 7 | 7 | 4 | 0 | 8,617 | −0.0019 |
-| stocks | lscw | `shape` | density | 1 | 1 | 0 | 0 | 8,617 | −5.3e−08 |
-| stocks | lscw | `shape` | calendar | 119 | 119 | 117 | 77 | 8,617 | −0.2 |
-| stocks | lscw | `shape` | calendar, inside the quotes | 5 | 5 | 5 | 1 | 8,617 | −0.014 |
-| stocks | cvi | `shape` | density | 1 | 1 | 0 | 0 | 8,596 | −3.3e−06 |
-| stocks | cvi | `shape` | calendar | 4,446 | 4,446 | 4,405 | 3,881 | 8,596 | −1.7 |
-| stocks | cvi | `shape` | calendar, inside the quotes | 818 | 818 | 809 | 759 | 8,596 | −0.71 |
-| stocks | lscw | `white` | density | 15 | 15 | 4 | 0 | 8,617 | −0.0039 |
-| stocks | lscw | `white` | density, inside the quotes | 7 | 7 | 2 | 0 | 8,617 | −0.0014 |
-| stocks | lscw | `white` | calendar | 388 | 388 | 385 | 343 | 8,617 | −0.28 |
-| stocks | lscw | `white` | calendar, inside the quotes | 267 | 267 | 264 | 242 | 8,617 | −0.26 |
-| stocks | cvi | `white` | density | 1 | 1 | 0 | 0 | 8,596 | −0.00014 |
-| stocks | cvi | `white` | calendar | 2,097 | 2,097 | 2,062 | 1,218 | 8,596 | −0.54 |
-| stocks | cvi | `white` | calendar, inside the quotes | 766 | 766 | 755 | 458 | 8,596 | −0.21 |
+| indexes and coins | lscw | `strike` | density | 8 | 7 | 0 | 0 | 228,167 | −0.0003 |
+| indexes and coins | lscw | `strike` | density, inside the quotes | 5 | 4 | 0 | 0 | 228,167 | −0.0003 |
+| indexes and coins | lscw | `shape` | density | 1,005 | 680 | 1 | 0 | 228,167 | −0.0016 |
+| indexes and coins | lscw | `shape` | density, inside the quotes | 511 | 325 | 1 | 0 | 228,167 | −0.0016 |
+| indexes and coins | lscw | `shape` | calendar | 15,801 | 9,974 | 9,429 | 5,808 | 228,167 | −0.7 |
+| indexes and coins | lscw | `shape` | calendar, inside the quotes | 479 | 300 | 251 | 122 | 228,167 | −0.21 |
+| indexes and coins | lscw | `white` | density | 69 | 58 | 0 | 0 | 228,167 | −0.00097 |
+| indexes and coins | lscw | `white` | density, inside the quotes | 42 | 33 | 0 | 0 | 228,167 | −0.00097 |
+| indexes and coins | lscw | `white` | calendar | 4,723 | 3,290 | 2,834 | 1,188 | 228,167 | −0.36 |
+| indexes and coins | lscw | `white` | calendar, inside the quotes | 526 | 387 | 323 | 186 | 228,167 | −0.18 |
+| indexes and coins | cvi | `strike` | density | 99 | 83 | 8 | 0 | 227,705 | −0.0025 |
+| indexes and coins | cvi | `strike` | density, inside the quotes | 27 | 20 | 0 | 0 | 227,705 | −0.00079 |
+| indexes and coins | cvi | `shape` | density | 2,575 | 2,147 | 79 | 0 | 227,705 | −0.0034 |
+| indexes and coins | cvi | `shape` | density, inside the quotes | 1,340 | 1,065 | 29 | 0 | 227,705 | −0.0031 |
+| indexes and coins | cvi | `shape` | calendar | 190,719 | 130,379 | 127,302 | 91,901 | 227,705 | −13 |
+| indexes and coins | cvi | `shape` | calendar, inside the quotes | 3,881 | 3,077 | 2,641 | 934 | 227,705 | −3.4 |
+| indexes and coins | cvi | `white` | density | 1,182 | 993 | 57 | 0 | 227,705 | −0.0025 |
+| indexes and coins | cvi | `white` | density, inside the quotes | 573 | 460 | 22 | 0 | 227,705 | −0.0025 |
+| indexes and coins | cvi | `white` | calendar | 66,071 | 49,260 | 42,859 | 15,859 | 227,705 | −1.1 |
+| indexes and coins | cvi | `white` | calendar, inside the quotes | 2,812 | 2,280 | 1,808 | 510 | 227,705 | −0.22 |
+| stocks | lscw | `strike` | density | 17 | 17 | 10 | 0 | 9,991 | −0.002 |
+| stocks | lscw | `strike` | density, inside the quotes | 11 | 11 | 6 | 0 | 9,991 | −0.0019 |
+| stocks | lscw | `shape` | density | 1 | 1 | 0 | 0 | 9,991 | −5.3e−08 |
+| stocks | lscw | `shape` | calendar | 144 | 144 | 142 | 100 | 9,991 | −0.2 |
+| stocks | lscw | `shape` | calendar, inside the quotes | 7 | 7 | 7 | 3 | 9,991 | −0.14 |
+| stocks | lscw | `white` | density | 16 | 16 | 4 | 0 | 9,991 | −0.0039 |
+| stocks | lscw | `white` | density, inside the quotes | 7 | 7 | 2 | 0 | 9,991 | −0.0014 |
+| stocks | lscw | `white` | calendar | 441 | 441 | 438 | 388 | 9,991 | −0.28 |
+| stocks | lscw | `white` | calendar, inside the quotes | 304 | 304 | 301 | 274 | 9,991 | −0.26 |
+| stocks | cvi | `strike` | density | 1 | 1 | 0 | 0 | 9,960 | −0.00089 |
+| stocks | cvi | `strike` | density, inside the quotes | 1 | 1 | 0 | 0 | 9,960 | −8e−05 |
+| stocks | cvi | `shape` | density | 1 | 1 | 0 | 0 | 9,960 | −3.3e−06 |
+| stocks | cvi | `shape` | calendar | 4,914 | 4,913 | 4,871 | 4,331 | 9,960 | −1.7 |
+| stocks | cvi | `shape` | calendar, inside the quotes | 843 | 843 | 833 | 780 | 9,960 | −0.71 |
+| stocks | cvi | `white` | density | 1 | 1 | 0 | 0 | 9,960 | −0.00014 |
+| stocks | cvi | `white` | calendar | 2,201 | 2,201 | 2,165 | 1,312 | 9,960 | −0.54 |
+| stocks | cvi | `white` | calendar, inside the quotes | 799 | 799 | 788 | 481 | 9,960 | −0.21 |
+
+Not shown: `d1`, `d2`, `rays-log`, the options out of the money, and the counts by data set. The command prints them. `rays` and `rays-variance` have no violation.
 
 **Share of the days, in percent, on which some pair of neighbors has a violation: LSCW on all expiries, the main clock**
 
 | Data | Rule | Days | density, below 0 | density, below −0.001 | density inside the quotes, below 0 | density inside the quotes, below −0.001 | calendar, below 0 | calendar, below −0.001 | calendar inside the quotes, below 0 | calendar inside the quotes, below −0.001 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `spx-2026` | `shape` | 242 | 31.8 | 0.0 | 17.4 | 0.0 | 89.7 | 86.4 | 20.7 | 15.7 |
-| `spx-2026` | `white` | 242 | 3.7 | 0.0 | 2.5 | 0.0 | 71.5 | 64.5 | 17.4 | 12.8 |
-| `spx-2023-24` | `shape` | 393 | 10.7 | 0.0 | 7.4 | 0.0 | 64.1 | 61.1 | 9.4 | 6.9 |
-| `spx-2023-24` | `white` | 393 | 1.8 | 0.0 | 0.8 | 0.0 | 29.3 | 19.1 | 8.7 | 4.3 |
-| `ndx` | `shape` | 876 | 4.1 | 0.0 | 2.4 | 0.0 | 30.5 | 27.9 | 5.0 | 4.5 |
-| `ndx` | `white` | 876 | 0.3 | 0.0 | 0.0 | 0.0 | 27.3 | 22.4 | 7.9 | 6.3 |
-| `rut` | `shape` | 877 | 0.1 | 0.0 | 0.0 | 0.0 | 13.2 | 12.7 | 2.6 | 2.5 |
-| `rut` | `white` | 877 | 0.0 | 0.0 | 0.0 | 0.0 | 9.0 | 7.0 | 5.0 | 3.5 |
-| `btc-2022-24` | `shape` | 1096 | 0.0 | 0.0 | 0.0 | 0.0 | 8.2 | 8.0 | 0.0 | 0.0 |
+| `spx-2026` | `shape` | 242 | 31.4 | 0.0 | 16.9 | 0.0 | 88.0 | 85.5 | 19.4 | 15.3 |
+| `spx-2026` | `white` | 242 | 4.5 | 0.0 | 3.3 | 0.0 | 69.8 | 64.5 | 16.1 | 12.8 |
+| `spx-2023-24` | `shape` | 393 | 10.4 | 0.0 | 7.6 | 0.0 | 62.6 | 60.6 | 8.4 | 6.1 |
+| `spx-2023-24` | `white` | 393 | 1.0 | 0.0 | 0.5 | 0.0 | 26.0 | 18.1 | 7.1 | 2.8 |
+| `ndx` | `shape` | 876 | 4.2 | 0.0 | 2.4 | 0.0 | 28.1 | 25.7 | 3.7 | 3.2 |
+| `ndx` | `white` | 876 | 0.2 | 0.0 | 0.0 | 0.0 | 22.3 | 18.0 | 3.4 | 2.7 |
+| `rut` | `shape` | 877 | 0.1 | 0.0 | 0.0 | 0.0 | 12.3 | 11.2 | 1.5 | 1.3 |
+| `rut` | `white` | 877 | 0.0 | 0.0 | 0.0 | 0.0 | 6.3 | 5.4 | 2.5 | 1.7 |
+| `btc-2022-24` | `shape` | 1096 | 0.0 | 0.0 | 0.0 | 0.0 | 8.1 | 8.0 | 0.0 | 0.0 |
 | `btc-2022-24` | `white` | 1096 | 0.0 | 0.0 | 0.0 | 0.0 | 0.4 | 0.4 | 0.0 | 0.0 |
 | `eth-2022-24` | `shape` | 1096 | 0.0 | 0.0 | 0.0 | 0.0 | 9.4 | 9.3 | 0.2 | 0.2 |
-| `eth-2022-24` | `white` | 1096 | 0.0 | 0.0 | 0.0 | 0.0 | 1.4 | 1.4 | 0.0 | 0.0 |
-| `spx-dev` | `shape` | 117 | 15.4 | 0.0 | 8.5 | 0.0 | 75.2 | 70.9 | 9.4 | 8.5 |
-| `spx-dev` | `white` | 117 | 0.9 | 0.0 | 0.9 | 0.0 | 55.6 | 53.0 | 12.8 | 9.4 |
-| `spx-test` | `shape` | 126 | 10.3 | 0.0 | 4.0 | 0.0 | 76.2 | 73.0 | 7.9 | 7.1 |
-| `spx-test` | `white` | 126 | 0.8 | 0.0 | 0.0 | 0.0 | 60.3 | 54.8 | 7.1 | 7.1 |
+| `eth-2022-24` | `white` | 1096 | 0.0 | 0.0 | 0.0 | 0.0 | 1.2 | 1.2 | 0.0 | 0.0 |
+| `spx-dev` | `shape` | 117 | 15.4 | 0.0 | 8.5 | 0.0 | 74.4 | 70.9 | 8.5 | 7.7 |
+| `spx-dev` | `white` | 117 | 0.9 | 0.0 | 0.9 | 0.0 | 53.0 | 52.1 | 8.5 | 8.5 |
+| `spx-test` | `shape` | 126 | 10.3 | 0.0 | 4.0 | 0.0 | 80.2 | 73.8 | 10.3 | 7.1 |
+| `spx-test` | `white` | 126 | 0.8 | 0.0 | 0.0 | 0.0 | 59.5 | 54.0 | 7.9 | 7.1 |
 | `btc-test` | `shape` | 184 | 0.0 | 0.0 | 0.0 | 0.0 | 8.2 | 8.2 | 0.0 | 0.0 |
 | `btc-test` | `white` | 184 | 0.0 | 0.0 | 0.0 | 0.0 | 1.6 | 1.6 | 0.0 | 0.0 |
 | `eth-test` | `shape` | 184 | 0.0 | 0.0 | 0.0 | 0.0 | 7.6 | 7.6 | 0.0 | 0.0 |
 | `eth-test` | `white` | 184 | 0.0 | 0.0 | 0.0 | 0.0 | 0.5 | 0.5 | 0.0 | 0.0 |
 
-**`rays` against the other rules that exclude arbitrage, beyond two weeks, the level a power of time (runs of the tag, so without `greater` and with the old strikes)**
+Not shown: the other chains, CVI, the calendar clock of the coins, the other rules and the single stocks. The command prints them.
 
-| Data | Chain | `rays` | `rays-variance` | change | `normal` | change | `quantiles` | change |
-|---|---|---|---|---|---|---|---|---|
-| `spx-2026` | one-out | 0.016 | 0.016 | −1% [−2%, 0%] | 0.016 | −2% [−5%, −1%] | 0.017 | −4% [−8%, −1%] |
-| `spx-2026` | monthlies | 0.178 | 0.221 | −20% [−24%, −15%] | 0.163 | +9% [+4%, +14%] | 0.163 | +9% [+3%, +14%] |
-| `spx-2026` | thin-0.4 | 0.307 | 0.367 | −16% [−18%, −15%] | 0.509 | −40% [−42%, −38%] | 0.557 | −45% [−47%, −43%] |
-| `spx-2026` | thin-0.8 | 1.082 | 1.326 | −18% [−21%, −16%] | 1.925 | −44% [−45%, −42%] | 2.046 | −47% [−49%, −45%] |
-| `spx-2023-24` | one-out | 0.053 | 0.054 | −1% [−2%, −1%] | 0.055 | −4% [−6%, −2%] | 0.056 | −5% [−7%, −2%] |
-| `spx-2023-24` | monthlies | 0.289 | 0.337 | −14% [−17%, −12%] | 0.272 | +6% [+5%, +8%] | 0.270 | +7% [+5%, +9%] |
-| `spx-2023-24` | thin-0.4 | 0.404 | 0.462 | −13% [−15%, −10%] | 0.503 | −20% [−22%, −17%] | 0.530 | −24% [−27%, −21%] |
-| `spx-2023-24` | thin-0.8 | 1.154 | 1.484 | −22% [−25%, −20%] | 1.621 | −29% [−31%, −26%] | 1.714 | −33% [−35%, −30%] |
-| `ndx` | one-out | 0.074 | 0.075 | −1% [−2%, −1%] | 0.075 | −1% [−2%, 0%] | 0.076 | −2% [−4%, 0%] |
-| `ndx` | monthlies | 0.246 | 0.256 | −4% [−6%, −2%] | 0.252 | −3% [−4%, −1%] | 0.253 | −3% [−5%, −1%] |
-| `ndx` | thin-0.4 | 0.338 | 0.349 | −3% [−4%, −2%] | 0.411 | −18% [−20%, −15%] | 0.420 | −19% [−22%, −17%] |
-| `ndx` | thin-0.8 | 0.860 | 0.974 | −12% [−13%, −10%] | 1.242 | −31% [−33%, −29%] | 1.280 | −33% [−35%, −30%] |
-| `rut` | one-out | 0.074 | 0.075 | −1% [−1%, 0%] | 0.075 | −1% [−1%, 0%] | 0.075 | −1% [−1%, 0%] |
-| `rut` | monthlies | 0.130 | 0.140 | −7% [−9%, −5%] | 0.129 | +1% [0%, +2%] | 0.128 | +2% [0%, +3%] |
-| `rut` | thin-0.4 | 0.182 | 0.191 | −5% [−7%, −4%] | 0.188 | −3% [−4%, −2%] | 0.189 | −4% [−5%, −2%] |
-| `rut` | thin-0.8 | 0.442 | 0.529 | −16% [−19%, −14%] | 0.520 | −15% [−18%, −12%] | 0.531 | −17% [−20%, −14%] |
-| `btc-2022-24` | one-out | 0.504 | 0.514 | −2% [−3%, −1%] | 0.794 | −37% [−41%, −32%] | 0.819 | −39% [−44%, −34%] |
-| `btc-2022-24` | thin-0.4 | 0.561 | 0.572 | −2% [−3%, −1%] | 0.829 | −32% [−38%, −27%] | 0.855 | −34% [−40%, −29%] |
-| `btc-2022-24` | thin-0.8 | 1.059 | 1.094 | −3% [−4%, −2%] | 2.187 | −52% [−56%, −47%] | 2.270 | −53% [−58%, −49%] |
-| `eth-2022-24` | one-out | 0.550 | 0.565 | −3% [−3%, −2%] | 0.877 | −37% [−41%, −33%] | 0.917 | −40% [−44%, −36%] |
-| `eth-2022-24` | thin-0.4 | 0.621 | 0.635 | −2% [−3%, −2%] | 0.903 | −31% [−36%, −26%] | 0.940 | −34% [−39%, −29%] |
-| `eth-2022-24` | thin-0.8 | 1.249 | 1.303 | −4% [−5%, −3%] | 2.650 | −53% [−56%, −49%] | 2.781 | −55% [−59%, −52%] |
+**`rays` against the other rules that exclude arbitrage, beyond two weeks, the level a power of time**
 
-- **The control.** `rays`, `strike` and `shape` were scored again on all data, and all rules on the single stocks. All claims of the first four rounds have the outcome that they had. The mean over days of an error changes by at most 0.0004 with LSCW. With CVI it changes by at most 0.002, on NDX, where one day moves by 1.4. The library has a newer version than in the runs of the tag: it accepts a few fits that it refused, and refuses 13 CVI fits of stocks instead of 5.
-- **The largest violations of `white`.** For 20 pairs with the most extreme values of a data set the smiles were fitted again and the values computed with 40 digits. They agree with those of the run. With LSCW, V falls in time at a fixed strike by up to 6.8% on NDX (12 March 2026, between 110 and 554 days, at 6.8 standard deviations from the money, far beyond the quotes), and by 5.3% on ULTA (29 May 2024, at 2.3 standard deviations).
+| Data | Chain | `rays` | `rays-variance` | change | `normal` | change | `quantiles` | change | `greater` | change |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `spx-2026` | one-out | 0.013 | 0.013 | −1% [−2%, 0%] | 0.013 | −3% [−5%, −1%] | 0.013 | −5% [−9%, −2%] | 1.125 | −99% [−99%, −99%] |
+| `spx-2026` | monthlies | 0.175 | 0.218 | −20% [−24%, −15%] | 0.161 | +9% [+4%, +14%] | 0.161 | +9% [+3%, +14%] | 2.711 | −94% [−95%, −92%] |
+| `spx-2026` | cycle | 0.238 | 0.298 | −20% [−24%, −16%] | 0.270 | −12% [−17%, −6%] | 0.277 | −14% [−20%, −9%] | 5.149 | −95% [−96%, −95%] |
+| `spx-2026` | thin-0.4 | 0.300 | 0.360 | −17% [−18%, −15%] | 0.504 | −40% [−42%, −39%] | 0.552 | −46% [−47%, −44%] | 6.560 | −95% [−96%, −95%] |
+| `spx-2026` | thin-0.8 | 1.080 | 1.324 | −18% [−21%, −16%] | 1.923 | −44% [−45%, −42%] | 2.044 | −47% [−49%, −45%] | 10.976 | −90% [−91%, −90%] |
+| `spx-2023-24` | one-out | 0.048 | 0.048 | −1% [−2%, 0%] | 0.049 | −4% [−6%, −2%] | 0.050 | −5% [−8%, −3%] | 0.792 | −94% [−95%, −93%] |
+| `spx-2023-24` | monthlies | 0.288 | 0.336 | −14% [−17%, −12%] | 0.270 | +7% [+5%, +8%] | 0.269 | +7% [+5%, +9%] | 1.833 | −84% [−87%, −81%] |
+| `spx-2023-24` | cycle | 0.386 | 0.467 | −17% [−20%, −15%] | 0.375 | +3% [+1%, +5%] | 0.378 | +2% [0%, +4%] | 3.823 | −90% [−92%, −88%] |
+| `spx-2023-24` | thin-0.4 | 0.384 | 0.441 | −13% [−15%, −11%] | 0.483 | −20% [−23%, −18%] | 0.510 | −25% [−28%, −22%] | 4.925 | −92% [−93%, −91%] |
+| `spx-2023-24` | thin-0.8 | 1.131 | 1.459 | −22% [−25%, −20%] | 1.602 | −29% [−32%, −27%] | 1.696 | −33% [−36%, −31%] | 8.323 | −86% [−87%, −85%] |
+| `ndx` | one-out | 0.059 | 0.060 | −1% [−2%, −1%] | 0.060 | −1% [−3%, 0%] | 0.060 | −2% [−4%, 0%] | 0.725 | −92% [−93%, −90%] |
+| `ndx` | monthlies | 0.241 | 0.251 | −4% [−6%, −2%] | 0.247 | −3% [−5%, −1%] | 0.248 | −3% [−5%, −1%] | 1.705 | −86% [−88%, −84%] |
+| `ndx` | cycle | 0.271 | 0.283 | −4% [−6%, −3%] | 0.298 | −9% [−12%, −7%] | 0.300 | −10% [−12%, −7%] | 2.611 | −90% [−91%, −88%] |
+| `ndx` | thin-0.4 | 0.328 | 0.339 | −3% [−4%, −2%] | 0.401 | −18% [−20%, −16%] | 0.410 | −20% [−22%, −18%] | 2.980 | −89% [−90%, −88%] |
+| `ndx` | thin-0.8 | 0.842 | 0.956 | −12% [−14%, −10%] | 1.223 | −31% [−33%, −29%] | 1.261 | −33% [−36%, −31%] | 5.282 | −84% [−85%, −83%] |
+| `rut` | one-out | 0.061 | 0.061 | −1% [−1%, 0%] | 0.061 | −1% [−1%, 0%] | 0.061 | −1% [−1%, 0%] | 0.384 | −84% [−88%, −80%] |
+| `rut` | monthlies | 0.126 | 0.136 | −7% [−10%, −6%] | 0.124 | +1% [0%, +2%] | 0.124 | +2% [0%, +3%] | 0.752 | −83% [−87%, −79%] |
+| `rut` | cycle | 0.158 | 0.172 | −8% [−11%, −6%] | 0.157 | +1% [−1%, +2%] | 0.156 | +1% [0%, +3%] | 1.050 | −85% [−89%, −81%] |
+| `rut` | thin-0.4 | 0.172 | 0.181 | −5% [−7%, −4%] | 0.178 | −3% [−5%, −2%] | 0.179 | −4% [−5%, −3%] | 1.367 | −87% [−90%, −84%] |
+| `rut` | thin-0.8 | 0.433 | 0.520 | −17% [−19%, −14%] | 0.510 | −15% [−18%, −12%] | 0.521 | −17% [−20%, −14%] | 2.575 | −83% [−85%, −81%] |
+| `btc-2022-24` | one-out | 0.503 | 0.513 | −2% [−3%, −1%] | 0.793 | −37% [−42%, −32%] | 0.819 | −39% [−44%, −34%] | 2.254 | −78% [−81%, −74%] |
+| `btc-2022-24` | thin-0.4 | 0.560 | 0.572 | −2% [−3%, −1%] | 0.829 | −32% [−38%, −27%] | 0.854 | −34% [−40%, −29%] | 2.340 | −76% [−79%, −73%] |
+| `btc-2022-24` | thin-0.8 | 1.060 | 1.094 | −3% [−4%, −2%] | 2.187 | −52% [−56%, −47%] | 2.270 | −53% [−58%, −49%] | 3.677 | −71% [−75%, −68%] |
+| `eth-2022-24` | one-out | 0.539 | 0.554 | −3% [−3%, −2%] | 0.866 | −38% [−42%, −34%] | 0.907 | −41% [−45%, −37%] | 2.542 | −79% [−81%, −76%] |
+| `eth-2022-24` | thin-0.4 | 0.593 | 0.608 | −2% [−3%, −2%] | 0.877 | −32% [−37%, −28%] | 0.914 | −35% [−40%, −30%] | 2.544 | −77% [−80%, −73%] |
+| `eth-2022-24` | thin-0.8 | 1.231 | 1.284 | −4% [−5%, −3%] | 2.634 | −53% [−57%, −50%] | 2.765 | −55% [−59%, −52%] | 4.038 | −70% [−72%, −67%] |
 
-**What the pairs of point 14 show.** These counts come from the smiles that were fitted again on 26 December, with the present forwards and the design `monthly`: 9,991 distinct pairs instead of 8,617. The comparison of the two fits still uses the checks of the run of 25 December. The total variance of `white` falls between quoted strikes for 304 pairs, 300 of them before an announcement.
+Not shown: `spx-dev`, `spx-test` and the coins of 2025. The command prints them. The days are those of the table of the distance to the mid.
+
+**Error of the local volatility beyond two weeks, in points of volatility, the level a power of time**
+
+| Data | Chain | usual | `strike` | `shape` | `white` | `normal` | `d2` | `rays` | from usual |
+|---|---|---|---|---|---|---|---|---|---|
+| `spx-2026` | monthlies | 0.78 | 0.78 | 0.52 | 0.54 | 0.54 | 0.54 | 0.54 | −30% [−35%, −25%] |
+| `spx-2026` | cycle | 0.74 | 0.73 | 0.45 | 0.46 | 0.48 | 0.47 | 0.47 | −37% [−40%, −33%] |
+| `spx-2026` | thin-0.4 | 0.69 | 0.70 | 0.47 | 0.47 | 0.55 | 0.49 | 0.49 | −29% [−32%, −26%] |
+| `spx-2026` | thin-0.8 | 1.25 | 1.26 | 0.72 | 0.72 | 0.87 | 0.77 | 0.77 | −38% [−41%, −36%] |
+| `spx-2023-24` | monthlies | 0.68 | 0.66 | 0.57 | 0.57 | 0.58 | 0.59 | 0.58 | −14% [−17%, −11%] |
+| `spx-2023-24` | cycle | 0.63 | 0.60 | 0.50 | 0.51 | 0.51 | 0.52 | 0.52 | −18% [−21%, −15%] |
+| `spx-2023-24` | thin-0.4 | 0.63 | 0.61 | 0.51 | 0.50 | 0.55 | 0.52 | 0.52 | −18% [−20%, −16%] |
+| `spx-2023-24` | thin-0.8 | 1.05 | 1.00 | 0.70 | 0.68 | 0.79 | 0.73 | 0.73 | −30% [−33%, −27%] |
+| `ndx` | monthlies | 0.82 | 0.82 | 0.69 | 0.69 | 0.69 | 0.68 | 0.68 | −17% [−19%, −14%] |
+| `ndx` | cycle | 0.77 | 0.76 | 0.62 | 0.62 | 0.63 | 0.62 | 0.61 | −20% [−22%, −18%] |
+| `ndx` | thin-0.4 | 0.85 | 0.84 | 0.72 | 0.72 | 0.79 | 0.73 | 0.73 | −14% [−15%, −12%] |
+| `ndx` | thin-0.8 | 1.39 | 1.36 | 0.92 | 0.91 | 1.09 | 0.94 | 0.94 | −32% [−34%, −30%] |
+| `rut` | monthlies | 0.67 | 0.66 | 0.56 | 0.57 | 0.56 | 0.57 | 0.57 | −15% [−18%, −12%] |
+| `rut` | cycle | 0.74 | 0.73 | 0.61 | 0.61 | 0.61 | 0.62 | 0.61 | −17% [−20%, −14%] |
+| `rut` | thin-0.4 | 0.75 | 0.75 | 0.65 | 0.65 | 0.69 | 0.66 | 0.66 | −12% [−15%, −9%] |
+| `rut` | thin-0.8 | 1.17 | 1.17 | 0.91 | 0.91 | 1.05 | 0.95 | 0.94 | −20% [−23%, −16%] |
+| `btc-2022-24` | thin-0.4 | 2.21 | 2.15 | 1.90 | 1.88 | 2.09 | 1.88 | 1.92 | −13% [−16%, −10%] |
+| `btc-2022-24` | thin-0.8 | 3.59 | 3.31 | 2.83 | 2.78 | 4.08 | 2.79 | 2.86 | −21% [−24%, −17%] |
+| `eth-2022-24` | thin-0.4 | 2.80 | 2.76 | 2.34 | 2.32 | 2.57 | 2.33 | 2.36 | −16% [−18%, −13%] |
+| `eth-2022-24` | thin-0.8 | 4.43 | 4.14 | 3.40 | 3.36 | 5.14 | 3.45 | 3.47 | −22% [−25%, −18%] |
+| stocks | monthly, before results | 2.60 | 3.05 | 3.23 | 3.34 | 3.23 | 3.20 | 3.23 | +24% [+20%, +29%] |
+| stocks | monthly, ordinary days | 2.29 | 2.28 | 2.65 | 2.53 | 2.68 | 2.42 | 2.63 | +15% [−4%, +40%] |
+
+Not shown: `spx-dev`, `spx-test` and the coins of 2025. The command prints them, without the column `d2`.
+
+**White's rule with a test, beyond two weeks, the level a power of time**
+
+| Data | Chain | `white` | `rays` | `white-or-rays` | `white-or-rays-log` | from `rays` | from `white` | days that fail | pairs that fail | pairs that change | nights with a change |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| `spx-2026` | all | – | – | – | – | – | – | 70.7% | 3.3% | 4.6% | 73.8% |
+| `spx-2026` | one-out | 0.013 | 0.013 | 0.013 | 0.013 | 0% [−1%, +1%] | 0% [0%, 0%] | 47.5% | 3.0% | 5.4% | 32.1% |
+| `spx-2026` | monthlies | 0.164 | 0.175 | 0.166 | 0.164 | −5% [−14%, +4%] | +1% [0%, +3%] | 36.0% | 3.8% | 4.1% | 39.2% |
+| `spx-2026` | cycle | 0.229 | 0.238 | 0.231 | 0.229 | −3% [−10%, +5%] | +1% [0%, +2%] | 3.6% | 1.3% | 1.7% | 4.3% |
+| `spx-2026` | thin-0.4 | 0.261 | 0.300 | 0.260 | 0.261 | −13% [−15%, −12%] | 0% [0%, 0%] | 14.0% | 2.6% | 3.3% | 6.5% |
+| `spx-2026` | thin-0.8 | 0.986 | 1.080 | 0.986 | 0.987 | −9% [−12%, −5%] | 0% [0%, 0%] | 2.5% | 0.8% | 0.0% | 0.0% |
+| `spx-2023-24` | all | – | – | – | – | – | – | 26.7% | 0.9% | 1.4% | 38.6% |
+| `spx-2023-24` | one-out | 0.047 | 0.048 | 0.047 | 0.047 | −1% [−2%, +1%] | 0% [0%, 0%] | 18.1% | 0.7% | 1.3% | 11.9% |
+| `spx-2023-24` | monthlies | 0.256 | 0.288 | 0.256 | 0.256 | −11% [−15%, −7%] | 0% [0%, 0%] | 5.1% | 0.6% | 1.0% | 8.8% |
+| `spx-2023-24` | cycle | 0.348 | 0.386 | 0.348 | 0.348 | −10% [−13%, −7%] | 0% [0%, 0%] | 1.6% | 0.6% | 0.9% | 2.7% |
+| `spx-2023-24` | thin-0.4 | 0.358 | 0.384 | 0.358 | 0.358 | −7% [−9%, −5%] | 0% [0%, 0%] | 5.1% | 0.9% | 1.7% | 3.4% |
+| `spx-2023-24` | thin-0.8 | 0.964 | 1.131 | 0.964 | 0.965 | −15% [−18%, −12%] | 0% [0%, 0%] | 1.8% | 0.6% | 3.0% | 3.1% |
+| `ndx` | all | – | – | – | – | – | – | 22.4% | 1.0% | 1.6% | 30.5% |
+| `ndx` | one-out | 0.058 | 0.059 | 0.058 | 0.058 | −1% [−1%, 0%] | 0% [0%, 0%] | 14.3% | 0.8% | 1.6% | 11.8% |
+| `ndx` | monthlies | 0.251 | 0.241 | 0.251 | 0.251 | +4% [+2%, +7%] | 0% [0%, 0%] | 8.4% | 1.0% | 1.2% | 10.7% |
+| `ndx` | cycle | 0.281 | 0.271 | 0.281 | 0.281 | +4% [+1%, +6%] | 0% [0%, 0%] | 4.3% | 1.6% | 1.9% | 5.0% |
+| `ndx` | thin-0.4 | 0.328 | 0.328 | 0.328 | 0.328 | 0% [−1%, +1%] | 0% [0%, 0%] | 4.6% | 0.8% | 0.4% | 0.9% |
+| `ndx` | thin-0.8 | 0.801 | 0.842 | 0.802 | 0.801 | −5% [−7%, −3%] | 0% [0%, 0%] | 1.5% | 0.5% | 0.4% | 0.5% |
+| `rut` | all | – | – | – | – | – | – | 6.3% | 0.2% | 0.4% | 9.8% |
+| `rut` | one-out | 0.060 | 0.061 | 0.060 | 0.060 | −1% [−1%, 0%] | 0% [0%, 0%] | 4.0% | 0.2% | 0.5% | 3.7% |
+| `rut` | monthlies | 0.122 | 0.126 | 0.122 | 0.122 | −3% [−5%, −1%] | 0% [0%, 0%] | 0.7% | 0.1% | 0.1% | 1.2% |
+| `rut` | cycle | 0.153 | 0.158 | 0.153 | 0.153 | −3% [−5%, −2%] | 0% [0%, 0%] | 0.0% | 0.0% | 0.0% | 0.0% |
+| `rut` | thin-0.4 | 0.170 | 0.172 | 0.170 | 0.170 | −2% [−3%, −1%] | 0% [0%, 0%] | 0.0% | 0.0% | 0.0% | 0.0% |
+| `rut` | thin-0.8 | 0.402 | 0.433 | 0.402 | 0.402 | −7% [−10%, −5%] | 0% [0%, 0%] | 0.0% | 0.0% | 0.0% | 0.0% |
+| `btc-2022-24` | all | – | – | – | – | – | – | 0.4% | 0.0% | 0.1% | 0.5% |
+| `btc-2022-24` | one-out | 0.502 | 0.503 | 0.502 | 0.502 | 0% [−1%, +1%] | 0% [0%, 0%] | 0.4% | 0.1% | 0.1% | 0.5% |
+| `btc-2022-24` | thin-0.4 | 0.557 | 0.560 | 0.557 | 0.557 | −1% [−2%, 0%] | 0% [0%, 0%] | 0.0% | 0.0% | 0.0% | 0.0% |
+| `btc-2022-24` | thin-0.8 | 1.057 | 1.060 | 1.057 | 1.057 | 0% [−1%, +1%] | 0% [0%, 0%] | 0.0% | 0.0% | 0.0% | 0.0% |
+| `eth-2022-24` | all | – | – | – | – | – | – | 1.2% | 0.2% | 0.2% | 1.6% |
+| `eth-2022-24` | one-out | 0.536 | 0.539 | 0.536 | 0.536 | −1% [−2%, 0%] | 0% [0%, 0%] | 1.1% | 0.2% | 0.4% | 1.8% |
+| `eth-2022-24` | thin-0.4 | 0.591 | 0.593 | 0.591 | 0.591 | 0% [−1%, +1%] | 0% [0%, 0%] | 0.0% | 0.0% | 0.0% | 0.0% |
+| `eth-2022-24` | thin-0.8 | 1.228 | 1.231 | 1.228 | 1.228 | 0% [−2%, +1%] | 0% [0%, 0%] | 0.0% | 0.0% | 0.0% | 0.0% |
+
+**The same within two weeks**
+
+| Data | Chain | `white` | `rays` | `white-or-rays` | `white-or-rays-log` | from `rays` | from `white` |
+|---|---|---|---|---|---|---|---|
+| `spx-2026` | one-out | 0.352 | 0.350 | 0.351 | 0.352 | 0% [0%, +1%] | 0% [0%, 0%] |
+| `spx-2026` | monthlies | 0.790 | 0.903 | 0.792 | 0.790 | −12% [−21%, −1%] | 0% [0%, +1%] |
+| `spx-2026` | cycle | 0.790 | 0.902 | 0.791 | 0.790 | −12% [−21%, −1%] | 0% [0%, 0%] |
+| `spx-2026` | thin-0.4 | 0.975 | 1.079 | 0.981 | 0.976 | −9% [−10%, −8%] | +1% [0%, +1%] |
+| `spx-2026` | thin-0.8 | 1.642 | 1.886 | 1.644 | 1.642 | −13% [−15%, −11%] | 0% [0%, 0%] |
+| `spx-2023-24` | one-out | 0.238 | 0.242 | 0.238 | 0.238 | −1% [−2%, −1%] | 0% [0%, 0%] |
+| `spx-2023-24` | monthlies | 0.489 | 0.626 | 0.489 | 0.489 | −22% [−27%, −17%] | 0% [0%, 0%] |
+| `spx-2023-24` | cycle | 0.489 | 0.626 | 0.489 | 0.489 | −22% [−27%, −17%] | 0% [0%, 0%] |
+| `spx-2023-24` | thin-0.4 | 0.515 | 0.547 | 0.516 | 0.515 | −6% [−8%, −3%] | 0% [0%, 0%] |
+| `spx-2023-24` | thin-0.8 | 0.854 | 1.037 | 0.854 | 0.854 | −18% [−21%, −15%] | 0% [0%, 0%] |
+| `ndx` | one-out | 0.343 | 0.343 | 0.343 | 0.343 | 0% [−1%, +1%] | 0% [0%, 0%] |
+| `ndx` | monthlies | 0.615 | 0.633 | 0.615 | 0.615 | −3% [−7%, +2%] | 0% [0%, 0%] |
+| `ndx` | cycle | 0.615 | 0.633 | 0.615 | 0.615 | −3% [−8%, +2%] | 0% [0%, 0%] |
+| `ndx` | thin-0.4 | 0.624 | 0.642 | 0.624 | 0.624 | −3% [−4%, −2%] | 0% [0%, 0%] |
+| `ndx` | thin-0.8 | 0.970 | 1.051 | 0.970 | 0.970 | −8% [−9%, −6%] | 0% [0%, 0%] |
+| `rut` | one-out | 0.171 | 0.172 | 0.171 | 0.171 | −1% [−1%, 0%] | 0% [0%, 0%] |
+| `rut` | monthlies | 0.340 | 0.357 | 0.340 | 0.340 | −5% [−8%, −1%] | 0% [0%, 0%] |
+| `rut` | cycle | 0.346 | 0.362 | 0.346 | 0.346 | −5% [−8%, −1%] | 0% [0%, 0%] |
+| `rut` | thin-0.4 | 0.367 | 0.370 | 0.367 | 0.367 | −1% [−1%, 0%] | 0% [0%, 0%] |
+| `rut` | thin-0.8 | 0.553 | 0.572 | 0.553 | 0.553 | −3% [−4%, −2%] | 0% [0%, 0%] |
+| `btc-2022-24` | one-out | 0.589 | 0.588 | 0.589 | 0.589 | 0% [−1%, +1%] | 0% [0%, 0%] |
+| `btc-2022-24` | thin-0.4 | 0.522 | 0.521 | 0.522 | 0.522 | 0% [−1%, +1%] | 0% [0%, 0%] |
+| `btc-2022-24` | thin-0.8 | 0.754 | 0.758 | 0.754 | 0.754 | 0% [−1%, +1%] | 0% [0%, 0%] |
+| `eth-2022-24` | one-out | 0.587 | 0.588 | 0.587 | 0.587 | 0% [−1%, +1%] | 0% [0%, 0%] |
+| `eth-2022-24` | thin-0.4 | 0.570 | 0.567 | 0.570 | 0.570 | 0% [0%, +1%] | 0% [0%, 0%] |
+| `eth-2022-24` | thin-0.8 | 0.801 | 0.804 | 0.801 | 0.801 | 0% [−1%, 0%] | 0% [0%, 0%] |
+
+**The same on the single stocks, fits to calls by LSCW, by level**
+
+| Level | Closes | `white` | `rays` | `white-or-rays` | `white-or-rays-log` | from `rays` | from `white` | closes that fail | pairs that fail | pairs that change | nights with a change |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linear | before results, next | 0.145 | 0.146 | 0.152 | 0.153 | +4% [−3%, +12%] | +5% [+3%, +9%] | 26.5% | 6.0% | 5.6% | 24.3% |
+| linear | before results, ends | 0.190 | 0.161 | 0.194 | 0.194 | +21% [+7%, +35%] | +2% [0%, +4%] | 23.7% | 23.7% | 22.6% | 22.6% |
+| linear | before results, monthly | 0.044 | 0.041 | 0.045 | 0.045 | +10% [−3%, +23%] | +3% [0%, +10%] | 7.7% | 6.9% | 5.1% | 5.6% |
+| linear | ordinary days, next | 0.147 | 0.144 | 0.147 | 0.147 | +2% [−1%, +5%] | 0% [0%, 0%] | 2.2% | 0.5% | 1.0% | 3.4% |
+| linear | ordinary days, ends | 0.275 | 0.243 | 0.275 | 0.275 | +13% [+9%, +18%] | 0% [0%, 0%] | 0.0% | 0.0% | 0.0% | 0.0% |
+| linear | ordinary days, monthly | 0.074 | 0.069 | 0.074 | 0.074 | +8% [+1%, +14%] | 0% [0%, 0%] | 0.4% | 0.3% | 0.5% | 0.6% |
+| linear | before results, across | 3.065 | 3.156 | 3.065 | 3.065 | −3% [−3%, −2%] | 0% [0%, 0%] | 0.0% | 0.0% | 0.0% | 0.0% |
+| power | before results, next | 0.212 | 0.185 | 0.204 | 0.204 | +11% [+5%, +19%] | −4% [−7%, −2%] | 26.5% | 6.0% | 5.6% | 24.3% |
+| power | before results, ends | 0.850 | 0.753 | 0.819 | 0.820 | +9% [+7%, +11%] | −4% [−5%, −3%] | 23.7% | 23.7% | 22.6% | 22.6% |
+| power | before results, monthly | 0.073 | 0.066 | 0.070 | 0.069 | +6% [+3%, +9%] | −5% [−11%, −1%] | 7.7% | 6.9% | 5.1% | 5.6% |
+| power | ordinary days, next | 0.153 | 0.151 | 0.153 | 0.153 | +1% [−1%, +3%] | 0% [−1%, 0%] | 2.2% | 0.5% | 1.0% | 3.4% |
+| power | ordinary days, ends | 0.200 | 0.198 | 0.200 | 0.200 | +1% [−2%, +5%] | 0% [0%, 0%] | 0.0% | 0.0% | 0.0% | 0.0% |
+| power | ordinary days, monthly | 0.062 | 0.062 | 0.062 | 0.062 | +1% [−3%, +5%] | 0% [0%, 0%] | 0.4% | 0.3% | 0.5% | 0.6% |
+| power | before results, across | 3.648 | 3.690 | 3.648 | 3.648 | −1% [−1%, −1%] | 0% [0%, 0%] | 0.0% | 0.0% | 0.0% | 0.0% |
+| hidden expiry's | before results, next | 0.076 | 0.064 | 0.076 | 0.076 | +19% [+7%, +33%] | −1% [−5%, +3%] | 26.5% | 6.0% | 5.6% | 24.3% |
+| hidden expiry's | before results, ends | 0.130 | 0.092 | 0.131 | 0.131 | +42% [+21%, +60%] | 0% [−1%, +2%] | 23.7% | 23.7% | 22.6% | 22.6% |
+| hidden expiry's | before results, monthly | 0.043 | 0.039 | 0.044 | 0.044 | +13% [+5%, +23%] | +1% [−1%, +5%] | 7.7% | 6.9% | 5.1% | 5.6% |
+| hidden expiry's | ordinary days, next | 0.059 | 0.043 | 0.059 | 0.060 | +37% [+18%, +61%] | 0% [0%, 0%] | 2.2% | 0.5% | 1.0% | 3.4% |
+| hidden expiry's | ordinary days, ends | 0.103 | 0.087 | 0.103 | 0.103 | +19% [+10%, +30%] | 0% [0%, 0%] | 0.0% | 0.0% | 0.0% | 0.0% |
+| hidden expiry's | ordinary days, monthly | 0.043 | 0.036 | 0.043 | 0.043 | +19% [+8%, +33%] | 0% [0%, 0%] | 0.4% | 0.3% | 0.5% | 0.6% |
+| hidden expiry's | before results, across | 0.670 | 0.130 | 0.670 | 0.670 | +414% [+360%, +483%] | 0% [0%, 0%] | 0.0% | 0.0% | 0.0% | 0.0% |
+
+With `all` nothing is hidden, so it has shares but no errors. A night is a step from one day to the next one with the same pair. Not shown: CVI, `spx-dev`, `spx-test`, the coins of 2025, and the options out of the money of single stocks. The command prints them.
+
+**What point 12 shows.** Beyond two weeks the errors of `white-or-rays` are those of `white` to within 1.3%, and between 15% smaller and 4% larger than those of `rays`. On the full chains the test fails for at least one pair on 71% of the days of `spx-2026`, 27% of `spx-2023-24`, 22% of `ndx` and 6% of `rut`, and from one day to the next the rule of at least one pair changes in 74%, 39%, 31% and 10% of the cases. On the coins both shares are below 2%. On single stocks before results, with the power of time, `white-or-rays` is 4% better than `white` on *next* and 4% on *ends*, and 11% and 9% worse than `rays`.
+
+**Share of the pairs of neighbors that satisfy the condition for averages of log V along rays**
+
+| Data | Fit | all | one-out | monthlies | cycle | thin-0.4 | thin-0.8 |
+|---|---|---|---|---|---|---|---|
+| `spx-2026` | lscw | 91.3% of 13,103 | 90.9% of 8,820 | 71.3% of 3,749 | 75.7% of 2,178 | 81.2% of 1,487 | 74.7% of 724 |
+| `spx-2026` | cvi | 97.5% of 13,103 | 97.0% of 8,820 | 92.4% of 3,749 | 99.1% of 2,178 | 97.2% of 1,487 | 98.5% of 724 |
+| `spx-2023-24` | lscw | 95.4% of 20,841 | 94.3% of 14,028 | 90.7% of 5,947 | 77.7% of 3,528 | 81.8% of 2,351 | 75.2% of 1,162 |
+| `spx-2023-24` | cvi | 94.1% of 20,841 | 94.3% of 14,028 | 85.0% of 5,947 | 99.4% of 3,528 | 95.4% of 2,351 | 96.8% of 1,162 |
+| `ndx` | lscw | 88.4% of 38,264 | 85.6% of 25,796 | 77.0% of 11,998 | 69.6% of 7,845 | 76.4% of 5,242 | 72.5% of 2,620 |
+| `ndx` | cvi | 93.7% of 38,214 | 94.0% of 25,796 | 88.8% of 11,998 | 95.9% of 7,845 | 94.3% of 5,242 | 95.6% of 2,620 |
+| `rut` | lscw | 99.1% of 25,199 | 98.6% of 17,051 | 96.7% of 7,051 | 98.1% of 2,616 | 98.3% of 5,089 | 98.7% of 2,622 |
+| `rut` | cvi | 98.2% of 25,199 | 98.4% of 17,051 | 94.9% of 7,051 | 99.9% of 2,616 | 99.3% of 5,089 | 99.3% of 2,622 |
+| `btc-2022-24` | lscw | 80.2% of 8,369 | 78.1% of 5,987 | – | – | 82.5% of 3,922 | 83.1% of 2,034 |
+| `btc-2022-24` | cvi | 90.4% of 8,369 | 90.8% of 5,987 | – | – | 92.1% of 3,922 | 96.0% of 2,034 |
+| `eth-2022-24` | lscw | 80.7% of 8,165 | 78.0% of 5,839 | – | – | 81.4% of 3,811 | 81.4% of 1,916 |
+| `eth-2022-24` | cvi | 92.5% of 8,165 | 92.7% of 5,839 | – | – | 94.5% of 3,811 | 96.7% of 1,916 |
+| `spx-dev` | lscw | 87.9% of 6,248 | 88.5% of 4,213 | 79.0% of 1,756 | 73.8% of 1,053 | 85.7% of 708 | 79.7% of 350 |
+| `spx-dev` | cvi | 95.0% of 6,248 | 96.0% of 4,213 | 90.8% of 1,756 | 99.3% of 1,053 | 98.2% of 708 | 98.6% of 350 |
+| `spx-test` | lscw | 85.8% of 6,826 | 84.8% of 4,593 | 69.0% of 1,963 | 79.8% of 1,134 | 77.1% of 767 | 70.3% of 377 |
+| `spx-test` | cvi | 98.6% of 6,826 | 98.8% of 4,593 | 97.1% of 1,963 | 98.9% of 1,134 | 98.3% of 767 | 99.2% of 377 |
+| `btc-test` | lscw | 90.3% of 1,563 | 88.3% of 1,110 | – | – | 88.7% of 692 | 93.5% of 368 |
+| `btc-test` | cvi | 95.3% of 1,563 | 95.1% of 1,110 | – | – | 98.3% of 692 | 99.5% of 368 |
+| `eth-test` | lscw | 96.2% of 1,591 | 95.8% of 1,119 | – | – | 94.1% of 694 | 95.7% of 368 |
+| `eth-test` | cvi | 98.7% of 1,591 | 98.7% of 1,119 | – | – | 99.6% of 694 | 100.0% of 368 |
+
+**What point 13 shows.** The condition for averages of V holds on every pair of every data set and chain, with both fits. That for averages of log V holds on 69.0% to 99.1% of the pairs with LSCW and on 85.0% to 100.0% with CVI, by data set and chain. On the single stocks, with LSCW, it holds on 98.3% of 6,346 pairs of *next*, 94.8% of 1,258 pairs of *ends*, 94.5% of 1,380 pairs of *monthly* and 84.7% of 1,013 of *across*, and that for V on all. A pair without the condition need not have an arbitrage: over all chains and clocks, averages of log V have a negative density on 2 distinct pairs only, all with LSCW.
+
+- **The control.** One program scored every rule at one commit, so `rays`, `strike` and `shape` need no separate control. "The final run" says how far their errors moved from the published ones. LSCW accepts every chain. CVI refuses one, that of NDX with all expiries on 16 March 2026, and 17 fits of stocks on 13 closes, 3 of them with the design `monthly`.
+- **The largest violations of `white`.** For 22 pairs, the one with the least growth of each data set and of the single stocks, with LSCW and with CVI, the smiles were fitted again and the values computed with 40 digits. They agree with those of the run. With LSCW, V falls in time at a fixed strike by up to 5.3% on NDX (11 August 2025, a chain of `cycle`, between 39 and 130 days, at 4.6 standard deviations from the money, beyond the quotes), and by 6.7% on ULTA (29 May 2024, between 2 and 51 days, at 2.3 standard deviations, between the quotes).
+
+**What the pairs of point 14 show.** These counts and those of points 13 and 15 come from smiles that were fitted again on 26 December, with the corrected forwards. They are the smiles of the final run: on every data set they give the same pairs with the same largest V² − kVV′, to within 10⁻⁶ with LSCW. With the design `monthly` these are 9,991 distinct pairs. The total variance of `white` falls between quoted strikes for 304 pairs, 300 of them before an announcement.
 
 | θ | Before: pairs | that fail | Ordinary: pairs | that fail |
 |---|---|---|---|---|
@@ -1149,13 +1412,13 @@ Points 1 to 4 were pushed (7fcc9bc, 23:04) before their run. Points 5 and 6 were
 | 0.5 to 1 | 2,604 | 3 | 1,391 | 0 |
 | above 1 | 1,030 | 0 | 2,536 | 2 |
 
-- **The rule and the event.** Both expiries contain the announcement, so the total variance at the money grows much more slowly than time: θ is below 0.5 for 40% of the pairs before an announcement and for 0.5% on ordinary days. The rule moves a fixed strike in units of √t, so the strike that is 1.35 standard deviations of the first expiry away from the money (the median over the pairs that fail) corresponds to one at 2.9 standard deviations of the second. There the smile of the second expiry is steep: its second part, kV′/V, is 0.57 in the median, and at most 0.74. The first part, 0.51 in the median, does not make up for it. In 95% of the cases the growth is least at the date of the second expiry.
+- **The rule and the event.** Both expiries contain the announcement, so the total variance at the money grows much more slowly than time: θ is below 0.5 for 40% of the pairs before an announcement and for 0.5% on ordinary days. The rule moves a fixed strike in units of √t, so the strike that is 1.35 standard deviations of the first expiry away from the money (the median over the pairs that fail) corresponds to one at 2.6 standard deviations of the second. There the smile of the second expiry is steep: its second part, kV′/V, is 0.57 in the median, and at most 0.74. The first part, 0.51 in the median, does not make up for it. In 95% of the cases the growth is least at the date of the second expiry.
 - **Our guess was half right.** θ is small, but not near 0: its median over the pairs that fail is 0.25. And the fall is not close to the money.
-- **The quotes have a share in it.** For 28 of the pairs θ is below 0.1. Most of these are neighboring weekly expiries two to seven weeks away, whose spreads at the money overlap, so the quotes do not tell how much the variance grows. Of the 304 pairs, 184 fail below the money, where the calls are in the money and have wide spreads. The run of 25 December has 164 of these also with the options out of the money, and only 29 of them fail there. Above the money, 97 of 102 do, but there the two fits get the same calls.
-- **No pair fails on the quotes alone.** We asked for each of the 304 pairs whether the total variance of `white` would still fall between two dates at a quoted strike if both smiles were at the bid at the earlier date and the second one at the ask at its own. It never does. So these are violations of the fitted surface, not of every surface inside the spreads.
+- **The quotes have a share in it.** For 28 of the pairs θ is below 0.1. Most of these are neighboring weekly expiries two to seven weeks away, whose spreads at the money overlap, so the quotes do not tell how much the variance grows. Of the 304 pairs, 184 fail below the money, where the calls are in the money and have wide spreads. The run has 183 of these also with the options out of the money, and only 36 of them fail there. Above the money, 114 of 120 do, but there the two fits get the same calls.
+- **No pair fails on the quotes alone.** For 296 of the 304 pairs there are quotes at strikes that allow the question whether the total variance of `white` would still fall between two dates at a quoted strike if both smiles were at the bid at the earlier date and the second one at the ask at its own. It does for none of them. So these are violations of the fitted surface, not of every surface inside the spreads.
 - **Along rays.** For the twelve pairs the total variance at the same strike always grows, by at least 0.05 in the same unit.
 
-**What point 15 shows.** From the smiles that were fitted again on 26 December, with the present forwards. The falls are in points of volatility, at any strike (the first *fail*, *median* and *largest*) and between quoted strikes (the second). *asked* counts the pairs that fail at any strike and have quotes at strikes that allow the question whether the quotes force a fall. This column was added when the results were known. The other pairs are mostly expiries of the same day or of neighboring days.
+**What point 15 shows.** The falls are in points of volatility, at any strike (the first *fail*, *median* and *largest*) and between quoted strikes (the second). *asked* counts the pairs that fail at any strike and have quotes at strikes that allow the question whether the quotes force a fall. This column was added when the results were known. The other pairs are mostly expiries of the same day or of neighboring days.
 
 | Data | Chain | pairs | fail | median | largest | fail | median | largest | half the spread | falls above it | asked | forced by the quotes |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -1217,6 +1480,7 @@ Points 1 to 4 were pushed (7fcc9bc, 23:04) before their run. Points 5 and 6 were
    | `thin-0.4` | 5.511 / 5.537 / 5.234 | 5.511 / 5.537 / 5.234 | 0.849 / 1.267 / 0.837 | 0.413 / 0.392 / 0.245 | 0.404 / 0.382 / 0.235 | 0.633 / 0.598 / 0.404 | 0.633 / 0.598 / 0.404 | 0.621 / 0.587 / 0.393 |
    | `thin-0.8` | – | 33.626 / 35.881 / 35.409 | 3.090 / 3.539 / 0.825 | 2.613 / 2.288 / 0.672 | 2.613 / 2.288 / 0.672 | 2.542 / 2.101 / 1.154 | 2.621 / 2.188 / 1.242 | 2.544 / 2.105 / 1.153 |
    - The numbers of the tag stay as they are. The next run of everything uses the filter.
+11. **The forwards of the coins.** The section "Data" says that all forwards come from put-call parity. For bitcoin and ether the program takes the quoted future of the same expiry where there is one, which is so for 59% to 68% of the expiries, depending on the data set, and put-call parity elsewhere. It did so in every round. A reader of the paper found the difference on 26 December 2026. The text was wrong and not the program, and no number changes.
 
 ## Reproducibility
 

@@ -81,7 +81,7 @@ def mid(tab, spread):
   sets = [x.sort_index() for x in (tab, spread)]
   for at, start in chains(tab):
     far, out = (x.loc[(*at, FAR)] for x in sets)
-    errors = [*far.base[["usual", BASE, "shape", "white"]], far[RULE].iloc[0]]
+    errors = [*far.base[["usual", BASE, "shape", "white"]], far.loc[BASE, RULE]]
     changes = (
       cell
       for other in ("usual", BASE)
@@ -110,7 +110,7 @@ def free(tab):
   tab = tab.sort_index()
   for at, start in chains(tab):
     found = [pair(tab, (*at, FAR, rule)) for rule in FREE]
-    rays = f"{tab.loc[(*at, FAR)][RULE].iloc[0]:.3f}"
+    rays = f"{tab.loc[(*at, FAR, BASE), RULE]:.3f}"
     yield [*start, rays, *(x for error, _, c in found for x in (error, c))]
 
 
