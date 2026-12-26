@@ -736,6 +736,8 @@ def write_log(tabs, out):
   """The files on the tables of rules_log.report by their name."""
   save(out, "condition", condition(tabs["condition"].xs("lscw", level="fit")))
   save(out, "falls", falls(tabs["falls"]))
+  if "falls_cvi" in tabs:
+    save(out, "falls-second", falls(tabs["falls_cvi"]))
   if "stocks_theta" in tabs:
     save(out, "stocks-growth", growth(tabs["stocks_theta"]))
 

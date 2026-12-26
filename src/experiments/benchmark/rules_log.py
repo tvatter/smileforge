@@ -256,10 +256,10 @@ def forced(times, T, quotes):
   return 100 * float(best)
 
 
-def pairs(smiles, T, quotes, sizes):
+def pairs(smiles, T, quotes):
   """A row for each pair of neighbors in `smiles`, whose expiries are the
-  calendar times T away and have the frames `quotes`. With `sizes` also `falls`
-  and `forced` where `white` fails at any strike."""
+  calendar times T away and have the frames `quotes`, with `falls` and `forced`
+  where `white` fails at any strike."""
   rows = []
   for i, (lo, hi) in enumerate(pairwise(smiles)):
     ends, two = T[i : i + 2], quotes[i : i + 2]
@@ -268,7 +268,7 @@ def pairs(smiles, T, quotes, sizes):
     seen = conditions(lo, hi)
     row |= {name: seen[name] for name in ("reach", "ok")}
     row |= dict.fromkeys(SIZED, np.nan)
-    if sizes and row["growth_any"] < -SIZES[0]:
+    if row["growth_any"] < -SIZES[0]:
       two = [q[(q.iv_bid > 0) & (q.iv_ask > 0)].sort_values("k") for q in two]
       if min(map(len, two)) > 1:
         row |= falls(lo, hi, ends, two)
@@ -289,7 +289,7 @@ def fitted(t, tau, T, designs, fits, head):
       except (ValueError, ArithmeticError):  # refused, as in the run
         continue
       at = head | dict(design=design, fit=fit)
-      new = pairs(s, T[e], [quotes[j] for j in e], fit == "lscw")
+      new = pairs(s, T[e], [quotes[j] for j in e])
       rows += [at | row for row in new]
   return rows
 
@@ -462,11 +462,13 @@ def report(out, tex=None):
   by = ["fit", "design"]
   parts = {ds: shares(cycles(g), by) for ds, g in data.items()}
   tables["condition"] = pd.concat(parts, names=["data"])
-  parts = {ds: cycles(g[g.fit == "lscw"]) for ds, g in data.items()}
-  if "stocks" in parts:
-    parts["stocks"] = one_each(parts["stocks"]).assign(design="each pair")
-  parts = {ds: fall_sizes(g, ["design"]) for ds, g in parts.items()}
-  tables["falls"] = pd.concat(parts, names=["data"])
+  for fit, name in zip(FITS, ("falls", "falls_cvi")):
+    parts = {ds: cycles(g[g.fit == fit]) for ds, g in data.items()}
+    if "stocks" in parts:  # with the first fit only
+      parts["stocks"] = one_each(parts["stocks"]).assign(design="each pair")
+    parts = {ds: fall_sizes(g, ["design"]) for ds, g in parts.items() if len(g)}
+    if parts:
+      tables[name] = pd.concat(parts, names=["data"])
   if "stocks" in data:
     g = classes(data["stocks"])
     tables["stocks_designs"] = failures(g, ["window", "design"])

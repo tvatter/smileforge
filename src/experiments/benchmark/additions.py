@@ -387,16 +387,18 @@ def tables(results):
       )
     )
     size = ["fail", "median", "largest"]
-    parts.append(
+    parts += (
       (
         "How far the total variance of White's rule falls, in points of "
-        "volatility: at any strike, then between quoted strikes",
+        f"volatility: at any strike, then between quoted strikes{fit}",
         [
           *("Data", "Chain", "pairs", *size, *size, "half the spread"),
           *("falls above it", "asked", "forced by the quotes"),
         ],
-        falls(read(log, "falls", "data", "design")),
+        falls(read(log, name, "data", "design")),
       )
+      for name, fit in (("falls", ""), ("falls_cvi", ", with CVI"))
+      if (log / f"{name}.csv").exists()
     )
   if (log / "stocks_sides.csv").exists():
     head = ["pairs", "that fail", "share", "theta", "rise", "slide", "growth"]

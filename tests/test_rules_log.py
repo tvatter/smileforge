@@ -187,6 +187,12 @@ def test_a_run_and_its_smiles_again(tmp_path, monkeypatch, capfd):
   assert r.rays == old.ok[(old.fit == "lscw") & (old.design == "all")].mean()
   row = (tex / "condition.tex").read_text()[:-3].split(" & ")
   assert row[1:4] == [str(len(part)), "100.0", f"{100 * r.log:.1f}"]
+  for fit, name in (("lscw", "falls"), ("cvi", "falls_cvi")):
+    sizes = pd.read_csv(tmp_path / "rules-log" / f"{name}.csv")
+    sizes = sizes.set_index("design").loc["all"]
+    part = g[(g.fit == fit) & (g.design == "all")]
+    assert sizes.pairs == len(part)
+    assert sizes["any"] == (part.growth_any < -1e-9).sum()
   # It stops if the smiles are others, but for the accuracy of a solver.
   old.loc[old.fit == "cvi", "reach"] *= 1.001
   assert rules_log.agree(g, old) == pytest.approx(1 - 1 / 1.001)
