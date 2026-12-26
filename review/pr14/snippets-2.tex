@@ -1,0 +1,70 @@
+% Text ready to paste into docs/paper/averaging-smiles.tex at ae333d5, for the
+% points of REVIEW-2.md. All six were typeset inside a copy of the article.
+
+% ---------------------------------------------------------------------------
+% 1. Theorem 2.3 with the condition that its proof uses (REVIEW-2 3.2).
+%    Replaces lines 311-320. The label eq:wing moves here from Appendix A.
+Let $V_0$ and $V_1$ be two smiles without butterfly arbitrage. Suppose that on almost
+every ray, at the points where they meet it, the two smiles both satisfy
+\begin{equation}
+  V^2-k\,V\,V'\le24 ,\tag{\ref{eq:condition}}\label{eq:near}
+\end{equation}
+or both satisfy
+\begin{equation}\label{eq:wing}
+  k\,(V^2)'\ge0\qquad\text{and}\qquad 2g\ge(V^2)''\ge0 .
+\end{equation}
+For $0\le u\le1$ let $v_u=(1-u)v_0+u\,v_1$ on every ray. Then $v_u$ is a smile $V_u$
+without butterfly arbitrage. If $V_0\le V_1$, then $V_u(k)$ is nondecreasing in $u$ at
+every $k$.
+% After the theorem:
+Condition \eqref{eq:wing} is for the wings. It holds wherever $V^2$ is linear in $|k|$
+with a slope $\beta\ge0$, because then $(V^2)''=0$, and $g\ge0$. It also holds far enough
+from the money for a raw SVI smile \citep{gatheral2014arbitrage} that rises on both sides
+with slopes less than $2$ (\cref{app:averages}).
+
+% ---------------------------------------------------------------------------
+% 2. After the discussion of (3.2), before Section 3.3 (REVIEW-2 3.4;
+%    checks-2/white.py).
+White's rule averages $\log V$ at equal $x=k/\sqrt T$. It fails next to flat smiles too,
+at every strike and also at the money. Let two smiles have the same implied volatility
+$c$ and the slopes $\delta$ and $-\delta$ at one $x$, both with density zero there. Then
+their average with equal weights has
+\[
+  g=-\delta^2\Bigl(\frac{x^2}{c^2}+1-\frac{(T_0+T_1)\,c^2}8\Bigr),
+\]
+which is negative unless the volatility is very large.
+
+% ---------------------------------------------------------------------------
+% 3. In Section 5.3, in place of the last two sentences of "Accuracy"
+%    (REVIEW-2 3.3). The numbers are those of Tables 3 and 4.
+One can split the price of the guarantee in two. With the volatility at the money
+\eqref{eq:level-rule}, averages of $\log V$ along rays are a power of time on every ray,
+\[
+  v_t(y)=v_0(y)^{1-s}\,v_1(y)^{s},
+\]
+and White's rule is the same power of time at equal $k/\sqrt T$. The two differ in the
+coordinate only. Between all expiries of SPX in 2026 the coordinate takes the days with
+arbitrage from \nDaysWhiteAll\% to none. The step from $\log V$ to $V$ then removes the
+last failures and gives the theorem. This step is what the guarantee costs, up to
+\nLogBest\% on sparse chains. Averages of $\log V$ need a stronger condition than
+\eqref{eq:condition}, which many market smiles do not satisfy.
+
+% ---------------------------------------------------------------------------
+% 4. At the end of Section 5.3 (REVIEW-2 3.5).
+A user who tests every surface can combine the two: White's rule for the pairs that pass,
+and averages along rays for the others. By \cref{thm:black} this always leads to a
+surface without arbitrage. But the rule for a pair can then change from one day to the
+next, and with it the prices between the two expiries, although the market has not moved.
+
+% ---------------------------------------------------------------------------
+% 5. After (4.1) (REVIEW-2 3.8).
+This level depends on when the clock starts, unlike a variance that is linear in time. So
+it has no parameter only once the clock is fixed.
+
+% ---------------------------------------------------------------------------
+% 6. SIAM asks every author for this statement (REVIEW-2 3.7). Describe what
+%    was really done; the sentence in quotes is SIAM's own wording.
+\section*{Disclosure on AI use}
+% [Which tools, and for what: derivations, proofs, programs, literature
+% search, text. What was checked, how, and by whom.]
+The authors assume responsibility for all content.
