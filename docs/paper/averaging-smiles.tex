@@ -878,15 +878,15 @@ or better. White's rule and averages of the shape are closer to the quotes in \n
 $d_2$ are between \nDeltaBest\% closer and \nDeltaWorst\% farther. On bitcoin and ether all these
 differences are below \nCloseCoin\%.
 
-\paragraph{Where the price comes from.} Averages of $\log V$ along rays lie between White's rule and ours.
-They are the same power of time as White's rule and differ from it only in the coordinate
-(\cref{sec:skew}). So one can go from White's rule to ours in two steps. The first, from $k/\sqrt T$ to
+\paragraph{Where the price comes from.} One can go from White's rule to ours in two steps, by way of averages
+of $\log V$ along rays. These are the same power of time as White's rule and differ from it only in the
+coordinate (\cref{sec:skew}). The first, from $k/\sqrt T$ to
 $k/V$, changes the errors of \cref{tab:loose} by $\nStepCoordLo$\% to $\nStepCoordHi$\% and removes nearly all
 failures, as we see below. The second, from $\log V$ to $V$, changes them by $\nStepLogLo$\% to
 $\nStepLogHi$\% and brings the theorem. For $\log V$ the condition is stronger, with $4$ in place of $24$ at
 the money, and in the wings it depends on both smiles and on the weight (\cref{prop:log}). On the sparse and the
-monthly chains only \nCondLogSparseLo\% to \nCondLogSparseHi\% of the pairs satisfy it on every ray, while all
-satisfy the condition for $V$. The skew explains the price of the second step in part. Between
+monthly chains \nCondLogSparseLo\% to \nCondLogSparseHi\% of the pairs satisfy it on every ray, while all
+satisfy the condition for $V$ (Section~\ref{S-sec:tested} of the supplement). The skew explains the price of the second step in part. Between
 $\gamma=1$ and $\gamma=3/2$ its error has the factor $(\gamma-1)^2$ for $\log V$, and the larger one
 $\gamma(\gamma-1)$ for $V$.
 
