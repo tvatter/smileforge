@@ -2,26 +2,32 @@
 % provisional: spx-2023-24: chains only in the additional run, left out: [['20240709', 'monthlies'], ['20240709', 'thin-0.8']]
 % provisional: spx-2026: chains only in the additional run, left out: []
 % provisional: ndx: from RESULTS/rules-report, the published run
-% provisional: white ndx: 74 days, raw monthlies 0.259/0.242, one-out 0.054/0.054, thin-0.4 0.355/0.354, thin-0.8 0.693/0.724
 % provisional: rut: from RESULTS/rules-report, the published run
-% provisional: white rut: 73 days, raw monthlies 0.163/0.168, one-out 0.125/0.126, thin-0.4 0.234/0.235, thin-0.8 0.459/0.496
 % provisional: btc-2022-24: chains only in the additional run, left out: []
-% provisional: white eth-2022-24: 273 days, raw one-out 0.544/0.544, thin-0.4 0.639/0.641, thin-0.8 1.163/1.172
+% provisional: eth-2022-24: chains only in the additional run, left out: []
 % provisional: closer than rays: spx-2023-24 monthlies: normal -6.1%, quantiles -6.5%
 % provisional: closer than rays: spx-2026 monthlies: normal -8.2%, quantiles -8.1%
 % provisional: closer than rays: rut monthlies: normal -1.2%, quantiles -1.6%
-% provisional: sparse chains of 12 on which a rule is closer than rays: {'white': 11, 'shape': 12, 'rays-log': 11}
+% provisional: sparse chains of 12 on which a rule is closer than rays: {'white': 12, 'shape': 12, 'rays-log': 11}
 % provisional: closest and farthest: (('spx-2023-24', 'thin-0.8'), 'white')(('spx-2026', 'thin-0.8'), 'd1')
 % provisional: the same on the coins: -0.016 to +0.047
 % provisional: surfaces spx-2026 all: 242 days
 % provisional: surfaces spx-2026 thin-0.4: 242 days
 % provisional: surfaces spx-2026 thin-0.8: 242 days
+% provisional: surfaces spx-2023-24 all: 392 days
+% provisional: surfaces spx-2023-24 thin-0.4: 393 days
+% provisional: surfaces ndx all: 876 days
+% provisional: surfaces ndx thin-0.4: 876 days
+% provisional: surfaces rut all: 877 days
+% provisional: surfaces rut thin-0.4: 877 days
 % provisional: surfaces btc-2022-24 all: 1096 days
 % provisional: surfaces btc-2022-24 thin-0.4: 1095 days
 % provisional: surfaces btc-2022-24 thin-0.8: 1017 days
+% provisional: surfaces eth-2022-24 all: 1096 days
+% provisional: surfaces eth-2022-24 thin-0.4: 1094 days
 % provisional: pairs with all expiries kept, first fit, SPX 2026, white: 454 of 13103
 % provisional: pairs with all expiries kept, first fit, SPX 2026, shape: 2068 of 13103
-% provisional: days with arbitrage, equal strike and log V: {}
+% provisional: days with arbitrage, equal strike and log V: {('eth-2022-24', 'all', 'rays-log'): [0.09124087591240876, 0.0], ('eth-2022-24', 'thin-0.4', 'rays-log'): [0.09140767824497258, 0.0]}
 % provisional: without expiries within a day of a kept one: spx-2023-24 thin-0.4 -0.361 -> -0.364
 % provisional: without expiries within a day of a kept one: spx-2023-24 thin-0.8 -0.546 -> -0.546
 % provisional: without expiries within a day of a kept one: spx-2026 thin-0.4 -0.492 -> -0.494
@@ -78,7 +84,7 @@
 \newcommand{\nOwnHi}{\pending{83}}
 \newcommand{\nLogCloser}{\pending{11}}
 \newcommand{\nSparseRows}{12}
-\newcommand{\nScaledCloser}{\pending{23}}
+\newcommand{\nScaledCloser}{\pending{24}}
 \newcommand{\nScaledRows}{24}
 \newcommand{\nLogBest}{\pending{11}}
 \newcommand{\nCloseBest}{\pending{15}}
@@ -181,6 +187,9 @@
 \newcommand{\nDaysDOneFive}{\pending{2}}
 \newcommand{\nDaysDOneFiveQuoted}{\pending{0}}
 \newcommand{\nDaysBtcDOneFive}{\pending{3}}
+\newcommand{\nDaysWhiteOtherLo}{\pending{9}}
+\newcommand{\nDaysWhiteOtherHi}{\pending{30}}
+\newcommand{\nDaysWhiteCoins}{\pending{1}}
 \newcommand{\nPairShareWhite}{\pending{3}}
 \newcommand{\nPairShareShape}{\pending{16}}
 \newcommand{\nLocalGainLo}{\pending{12}}

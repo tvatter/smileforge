@@ -72,11 +72,11 @@ the money \citep{klassen2017arbitrage,ore2026stddevs}. The surface of OptionMetr
 empirical studies use, averages volatilities of options with similar deltas and maturities
 \citep[footnote~1]{ulrich2023implied}. These rules are accurate, but nothing excludes
 arbitrage. \citet[Section~3.1]{white2012local} notes that option prices can decrease in time under this
-rule, and on the market they do. We applied it between all expiries of the S\&P~500 on each
-day of 2026. On \nDaysWhiteAll\% of the days the surface has arbitrage at some date and
-strike, and on \nDaysWhiteAllQuoted\% even between quoted strikes. With only seven of the
-expiries it still is \nDaysWhiteTwo\% and \nDaysWhiteTwoQuoted\% of the days
-(\cref{tab:surfaces}).
+rule, and on the market they do. We applied it between all listed expiries on each day of our
+samples. The worst one is the S\&P~500 in 2026. There the surface has arbitrage at some date and
+strike on \nDaysWhiteAll\% of the days, and on \nDaysWhiteAllQuoted\% even between quoted strikes.
+On the other index samples it has some on \nDaysWhiteOtherLo\% to \nDaysWhiteOtherHi\% of the days,
+and on bitcoin and ether on at most \nDaysWhiteCoins\% (\cref{tab:surfaces}).
 
 The most common rule, which we call the \emph{usual rule}, has neither property. It interpolates the
 total variance linearly in time at fixed $k$. This keeps the order in time, but not the
@@ -90,7 +90,7 @@ zero, on top of lognormal returns with total volatilities of 2\% and 3\% up to t
 expiries.} Both smiles come from a model, so they are free of arbitrage. Halfway between them,
 the usual rule gives a probability of $-0.7\%$ to prices between 77.5\% and 84\% of the forward.
 On market smiles its failures are rare: \nBadUsual{} of the \nPairs{} pairs of neighboring
-smiles that we fitted to quotes. Accuracy is the larger problem. The slope $V'(0)$ of a smile
+smiles that we fitted to quotes of the S\&P~500, bitcoin and ether. Accuracy is the larger problem. The slope $V'(0)$ of a smile
 at the money, its \emph{skew}, changes with the expiry in a regular way, and the usual rule makes it
 too flat in between (\cref{fig:rays}, left).
 
@@ -872,16 +872,19 @@ brackets, the share of the days on which it has some between quoted strikes.}
 
 \paragraph{Failures.} White's rule fails for only \nPairShareWhite\% of the pairs of neighboring
 expiries of SPX in 2026. But a surface has arbitrage as soon as one pair fails, and \cref{tab:surfaces}
-counts the days on which this happens. Between all expiries of SPX in 2026 averages of the
-shape have arbitrage on \nDaysShapeAll\% of the days and White's rule on \nDaysWhiteAll\%, mostly
-because the total variance decreases in time. If only seven expiries are kept, the shares are
-\nDaysShapeTwo\% and \nDaysWhiteTwo\%, and \nDaysDTwoTwo\% at equal $d_2$. On bitcoin White's rule
-hardly ever fails, but averages at equal $d_2$ fail on up to \nDaysBtcDTwoFive\% of the days. Most of these
-failures lie beyond the quotes, where the surface is still needed for a variance swap or a local
-volatility. Those between quoted strikes are on SPX, most of them of the shape and of White's rule.
+counts the days on which this happens. SPX in 2026 is the worst sample. Between all its expiries averages
+of the shape have arbitrage on \nDaysShapeAll\% of the days and White's rule on \nDaysWhiteAll\%, mostly
+because the total variance decreases in time. For White's rule it is \nDaysWhiteOtherLo\% to
+\nDaysWhiteOtherHi\% of the days on the other index samples and at most \nDaysWhiteCoins\% on bitcoin
+and ether. Fewer expiries make fewer failures: with the factor 2.2 White's rule fails on
+\nDaysWhiteTwo\% of the days of SPX in 2026, and hardly ever on the Russell 2000 and the
+cryptocurrencies. Averages at equal $d_2$ are the exception: on bitcoin they fail on
+\nDaysBtcDTwoTwo\% of the days with this factor, and hardly ever between all expiries. Most of these failures lie beyond the quotes, where the
+surface is still needed for a variance swap or a local volatility. Those between quoted strikes are nearly all
+on the indexes.
 
-The usual rule fails rarely on market smiles, in \nBadUsual{} of \nPairs{} pairs over all data and both
-fits, and on none of the days of \cref{tab:surfaces}. Averages of $\log V$ along rays fail in \nBadLog{}
+The usual rule fails rarely on market smiles, in \nBadUsual{} of \nPairs{} pairs of SPX, bitcoin and ether over
+both fits, and on none of the days of \cref{tab:surfaces}. Averages of $\log V$ along rays fail in \nBadLog{}
 of these pairs, beyond the quotes. That is no guarantee, as the example
 at the end of \cref{sec:strike} shows. Averages of $V$ along rays never fail, by \cref{thm:black}.
 

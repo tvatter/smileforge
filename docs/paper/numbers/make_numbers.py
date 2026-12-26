@@ -597,13 +597,19 @@ def surfaces(m, save):
     "thin-0.8": "factor $5$",
   }
   share, lines = {}, []
-  for ds, label in (("spx-2026", "SPX, 2026"), ("btc-2022-24", "Bitcoin")):
-    main, extra = m[ds]["gaps"], m[ds].get("extra gaps")
+  for ds in ("spx-2026", *(d for d in DATA if d != "spx-2026")):
+    label, extra = DATA[ds][0], m[ds].get("extra gaps")
+    main = m[ds].get("gaps", extra)
     if lines:
       lines.append(r"\addlinespace[2pt]")
     for design, chain in chains.items():
       cells, some = [], False
-      if design == "cycle" and ds != "spx-2026":
+      if design in ("cycle", "thin-0.8") and ds not in (
+        "spx-2026",
+        "btc-2022-24",
+      ):
+        continue
+      if design == "cycle" and ds == "btc-2022-24":
         continue
       for r in order:
         g = (
@@ -611,6 +617,9 @@ def surfaces(m, save):
           if f"inner_{r}" in main or extra is None or f"inner_{r}" not in extra
           else extra
         )
+        if f"g_{r}" not in g:  # until the rerun
+          cells.append(pend("--", True))
+          continue
         y = g[(g.fit == "lscw") & (g.clock == rr.main_clock(g))]
         y = (
           y[y.design.str.replace(r"-\d$", "", regex=True) == design]
@@ -650,10 +659,20 @@ def surfaces(m, save):
       put(f"Days{name}{key}", v[0], 0, True)
       put(f"Days{name}{key}Quoted", v[1], 0, True)
       put(f"DaysBtc{name}{key}", share["btc-2022-24", design, r][0], 0, True)
+  # White's rule between all expiries, elsewhere than on SPX in 2026
+  others = [share[d, "all", WHITE][0] for d in ("spx-2023-24", "ndx", "rut")]
+  coins = [share[d, "all", WHITE][0] for d in ("btc-2022-24", "eth-2022-24")]
+  put("DaysWhiteOtherLo", min(others), 0, True)
+  put("DaysWhiteOtherHi", max(others), 0, True)
+  put("DaysWhiteCoins", max(coins), 0, True)
+  assert share["spx-2026", "all", WHITE][0] > max(others) > max(coins)
   assert all(
-    v == [0, 0]
+    v == [0, 0] for (_, _, r), v in share.items() if r in ("rays", "strike")
+  ), "5.3 says so"
+  assert all(
+    v[0] < 0.5 and v[1] == 0
     for (_, _, r), v in share.items()
-    if r in ("rays", "strike", "rays-log")
+    if r == "rays-log"
   ), "5.3 says so"
   g = m["spx-2026"].get("extra gaps", m["spx-2026"]["gaps"])
   g = g[(g.fit == "lscw") & (g.clock == rr.main_clock(g)) & (g.design == "all")]
