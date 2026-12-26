@@ -1,11 +1,19 @@
 """Compare numbers typed in the article and the supplement with their sources.
 
+  make paper-numbers RESULTS=DIR CBOE=DIR
   python -B docs/paper/numbers/check_typed.py RESULTS CBOE
+
+Run it whenever the results change, after make_numbers.py (the first command
+does both), and when a sentence with a typed number changes. No other program
+sees these numbers: a new run changes the macros and the tables, and leaves what
+is typed as it was. It needs the results, so CI cannot run it.
 
 RESULTS is the folder of a run, as for make_numbers.py. CBOE has the two lists
 of Cboe's symbol directory, equity_index_options.csv and weeklys_options.csv.
-Every line of the output has a passage of the text, the value of the source, and
-OK or WRONG. The program fails if a passage is no longer in the text.
+They are not in the repository. Every line of the output has a passage of the
+text, the value of the source, and OK or WRONG. The program fails if one is
+wrong or if a passage is no longer in the text; then change the passage here,
+too.
 """
 
 import math
@@ -17,7 +25,9 @@ import pandas as pd
 from scipy.optimize import brentq
 from scipy.stats import norm
 
-root, cboe = Path(sys.argv[1]), Path(sys.argv[2])
+if len(sys.argv) != 3:
+  sys.exit("usage: check_typed.py RESULTS CBOE (see its docstring)")
+root, cboe = (Path(x).expanduser() for x in sys.argv[1:])
 here = Path(__file__).resolve().parents[1]
 FILES = {"article": "averaging-smiles.tex", "supplement": "supplement.tex"}
 text = {
@@ -162,12 +172,7 @@ check(
 )
 
 # reach of the condition on single stocks
-q = pd.concat(
-  [
-    pd.read_csv(root / d / "reach.csv").assign(run=d)
-    for d in ("stocks", "stocks-2")
-  ]
-)
+q = pd.read_csv(root / "stocks" / "reach.csv")
 first = q[q.fit == "lscw"]
 check(
   "article",
@@ -180,7 +185,7 @@ check(
   "supplement",
   "where it reaches $986$",
   any(abs(second[c].max() - 986) < 1 for c in ("near", "reach")),
-  second[["run", "near", "reach", "pairs"]].values.tolist(),
+  second[["near", "reach", "pairs"]].values.tolist(),
 )
 
 # single years
