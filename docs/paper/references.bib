@@ -1,8 +1,9 @@
 % Numbers, titles and dates were checked against arXiv, Crossref, the pages or
-% the documents themselves (December 25, 2026). The passages that the article
-% cites were read there, except for three texts that are cited from an abstract
-% or through other papers: Andreasen and Huge (2011), Conze and Henry-Labordere
-% (2021), and Guyon and El Amrani (2022).
+% the documents themselves (December 26, 2026). The passages that the article
+% cites were looked up in the documents, mostly in the preprints, with Claude
+% Code. Two texts were not opened: Andreasen and Huge (2011), known from the
+% abstract and through other papers, and French and Roll (1986), known from the
+% abstract.
 @article{acciaio2025calibration,
   author  = {Acciaio, Beatrice and Marini, Antonio and Pammer, Gudmund},
   title   = {Calibration of the {Bass} local volatility model},
@@ -11,7 +12,8 @@
   number  = {3},
   pages   = {803--833},
   year    = {2025},
-  doi     = {10.1137/23M1622660}
+  doi     = {10.1137/23M1622660},
+  note    = {Preprint: arXiv:2311.14567}
 }
 
 % Pages as given by Risk itself; other papers print 76-80 or 86-89.
@@ -36,11 +38,10 @@
   number  = {5},
   pages   = {2258--2289},
   year    = {2020},
-  doi     = {10.1214/20-AOP1422}
+  doi     = {10.1214/20-AOP1422},
+  note    = {Preprint: arXiv:1708.04869}
 }
 
-% Volume, number, pages and DOI: Springer and RePEc pages, through a search.
-% Read in arXiv:2106.12395v1; numbers of theorems are those of the preprint.
 @misc{carr2015game,
   author       = {Carr, Peter and Pelts, Gregory},
   title        = {Game of vols},
@@ -54,7 +55,7 @@
   title        = {Monthly expiration cycles},
   howpublished = {Web page, read on December 25},
   year         = {2026},
-  url          = {https://www.cboe.com/us/options/trading/codes/}
+  url          = {https://www.cboe.com/markets/us/options/trading/codes}
 }
 
 % The two lists as downloaded have 5,384 and 825 different symbols, and every one
@@ -64,7 +65,7 @@
   title        = {Symbol directory of the {Cboe Options Exchange}: equity and index options, weekly options},
   howpublished = {Lists of December 25},
   year         = {2026},
-  url          = {https://www.cboe.com/us/options/symboldir/}
+  url          = {https://www.cboe.com/markets/us/options/symbol-directory/equity-index-options}
 }
 
 @article{chataigner2021beyond,
@@ -88,14 +89,16 @@
   year         = {2026}
 }
 
-% Published as "A new fast local volatility model", Risk, April 2022.
-@misc{conze2021bass,
-  author       = {Conze, Antoine and Henry-Labord{\`e}re, Pierre},
-  title        = {Bass construction with multi-marginals: lightspeed
-                  computation in a new local volatility model},
-  howpublished = {Preprint, SSRN 3853085},
-  year         = {2021},
-  doi          = {10.2139/ssrn.3853085}
+% The preprint has the title "Bass construction with multi-marginals: lightspeed
+% computation in a new local volatility model". Theorem 1 looked up in Risk.
+@article{conze2021bass,
+  author  = {Conze, Antoine and Henry-Labord{\`e}re, Pierre},
+  title   = {A new fast local volatility model},
+  journal = {Risk},
+  month   = apr,
+  year    = {2022},
+  note    = {Preprint: SSRN 3853085 (2021)},
+  url     = {https://www.risk.net/cutting-edge/banking/7944906/a-new-fast-local-volatility-model}
 }
 
 @article{corbetta2019robust,
@@ -108,10 +111,12 @@
   number  = {2},
   pages   = {665--677},
   year    = {2019},
-  doi     = {10.1007/s10203-019-00249-8}
+  doi     = {10.1007/s10203-019-00249-8},
+  note    = {Preprint: arXiv:1804.04924}
 }
 
-% Read in a public copy of the published version.
+% The rule was read in the draft of October 2002 (Section 5.3, eq. (9)). Of the
+% published version only p. 509 (Section 2.3) was seen, in part.
 @article{daglish2007volatility,
   author  = {Daglish, Toby and Hull, John and Suo, Wulin},
   title   = {Volatility surfaces: theory, rules of thumb, and empirical
@@ -148,7 +153,7 @@
 
 @article{french1986stock,
   author  = {French, Kenneth R. and Roll, Richard},
-  title   = {Stock return variances: The arrival of information and the
+  title   = {Stock return variances: the arrival of information and the
              reaction of traders},
   journal = {Journal of Financial Economics},
   volume  = {17},
@@ -167,6 +172,7 @@
   number  = {4},
   pages   = {753--762},
   year    = {2012},
+  doi     = {10.1111/j.1467-9965.2011.00483.x},
   note    = {Preprint: arXiv:1008.5055}
 }
 
@@ -178,7 +184,8 @@
   number  = {1},
   pages   = {59--71},
   year    = {2014},
-  doi     = {10.1080/14697688.2013.819986}
+  doi     = {10.1080/14697688.2013.819986},
+  note    = {Preprint: arXiv:1204.0646}
 }
 
 @article{gatheral2018volatility,
@@ -189,6 +196,7 @@
   number  = {6},
   pages   = {933--949},
   year    = {2018},
+  doi     = {10.1080/14697688.2017.1393551},
   note    = {Preprint: arXiv:1410.3394}
 }
 
@@ -210,16 +218,19 @@
   number  = {1},
   pages   = {619--641},
   year    = {2016},
-  doi     = {10.1137/120900320}
+  doi     = {10.1137/120900320},
+  note    = {Preprint: arXiv:1210.7111}
 }
 
-@misc{guyon2022term,
-  author       = {Guyon, Julien and El Amrani, Mehdi},
-  title        = {Does the term-structure of equity at-the-money skew really
-                  follow a power law?},
-  howpublished = {Preprint, SSRN 4174538},
-  year         = {2022},
-  doi          = {10.2139/ssrn.4174538}
+@article{guyon2022term,
+  author  = {Guyon, Julien and El Amrani, Mehdi},
+  title   = {Does the term structure of the at-the-money skew really follow a
+             power law?},
+  journal = {Risk},
+  month   = aug,
+  year    = {2023},
+  note    = {Preprint: SSRN 4174538 (2022)},
+  url     = {https://www.risk.net/cutting-edge/7957304/does-the-term-structure-of-the-at-the-money-skew-really-follow-a-power-law}
 }
 
 @misc{healy2026linear,
@@ -231,11 +242,13 @@
   url          = {https://jherekhealy.github.io/blog/post/linear_total_variance_butterfly_arbitrage/}
 }
 
+% Section 6.1 was read in version 3; version 1 is of November 10, 2025.
 @misc{jin2025forecasting,
-  author = {Jin, Chen and Agarwal, Ankush},
-  title  = {Forecasting implied volatility surface with generative diffusion models},
-  year   = {2025},
-  note   = {Preprint: arXiv:2511.07571}
+  author       = {Jin, Chen and Agarwal, Ankush},
+  title        = {Forecasting implied volatility surface with generative
+                  diffusion models},
+  howpublished = {Preprint, arXiv:2511.07571, version 3 of October 22},
+  year         = {2026}
 }
 
 @misc{klassen2017arbitrage,
@@ -296,7 +309,8 @@
   volume  = {4},
   number  = {1},
   pages   = {141--183},
-  year    = {1973}
+  year    = {1973},
+  doi     = {10.2307/3003143}
 }
 
 @misc{noguer2026mathematics,
@@ -331,7 +345,7 @@
   howpublished = {Preprint, School of Mathematics and Statistics, The
                   University of Sydney},
   year         = {2010},
-  url          = {https://www.maths.usyd.edu.au/u/pubs/publist/preprints/2010/roper-9.html}
+  url          = {https://web.archive.org/web/20260711204818/https://www.maths.usyd.edu.au/u/pubs/publist/preprints/2010/roper-9.pdf}
 }
 
 @misc{sun2026gaussian,
@@ -360,7 +374,8 @@
   number  = {1},
   pages   = {1--38},
   year    = {2020},
-  doi     = {10.1007/s00780-019-00410-6}
+  doi     = {10.1007/s00780-019-00410-6},
+  note    = {Preprint: arXiv:1701.03897}
 }
 
 @article{ulrich2020option,
@@ -369,6 +384,7 @@
              with it?},
   journal = {Review of Derivatives Research},
   volume  = {23},
+  number  = {3},
   pages   = {323--355},
   year    = {2020},
   doi     = {10.1007/s11147-020-09166-0}
@@ -406,7 +422,6 @@
   doi     = {10.1080/1350486X.2025.2471317}
 }
 
-% Optional. Known to us from its abstract only (EconPapers, IDEAS).
 @misc{white2012local,
   author       = {White, Richard},
   title        = {Local volatility},

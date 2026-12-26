@@ -69,9 +69,9 @@ times as far from the quotes as the rule of this paper.
 Other rules measure the strike in units of the volatility. They interpolate at equal delta, as is common on currency markets
 \citep[p.~2]{lucic2022normalizing}, at equal $k/\sqrt T$
 \citep{daglish2007volatility,white2012local}, or at equal strike relative to the volatility at
-the money \citep{klassen2017arbitrage,ore2026stddevs}. The surface of OptionMetrics, which many
+the money \citep{ore2026stddevs}. The surface of OptionMetrics, which many
 empirical studies use, averages volatilities of options with similar deltas and maturities
-\citep[footnote~1]{ulrich2023implied}. These rules are accurate, but nothing excludes
+\citep[footnote~1 and Section~2.2]{ulrich2023implied}. These rules are accurate, but nothing excludes
 arbitrage. \citet[Section~3.1]{white2012local} notes that option prices can decrease in time under this
 rule, and on the market they do. We applied it between all listed expiries on each day of our
 samples (\cref{tab:surfaces}). In 2025 and 2026 the surface of the S\&P~500 has arbitrage at some
@@ -679,7 +679,7 @@ maturity, when the volatility at the money is about constant, the slope
 $\partial_k\sigma(0,T)$ decays like $T^{\gamma/2-1}$. So averages along rays are better
 when it decays faster than $T^{-1/4}$. For the S\&P~500,
 \citet[Figure~1.2]{gatheral2018volatility} find $T^{-0.4}$, or $\gamma=1.2$, and
-\citet{guyon2022term} find that such a power fits well beyond one month but not at shorter
+\citet{guyon2022term} find that a power fits well beyond one month but not at shorter
 maturities.
 
 At $\gamma=1$ averages of $V$ along rays find the skew exactly. Two other averages do so too:
@@ -973,10 +973,10 @@ $\nLocalPointsRaysFive$ at the factor $5$. Averages of the shape are up to \nLoc
 \subsection{Single stocks and scheduled events}\label{sec:stocks}
 
 Every quarter a company announces its results, and the smiles of all later expiries contain the
-variance of this event \citep{dubinsky2019option}. We take \nStockNames{} of the most traded stocks
+variance of this event \citep[equation~(3)]{dubinsky2019option}. We take \nStockNames{} of the most traded stocks
 without dividends from June 2023 to December 2025, on \nStockBefore{} days before \nStockAnn{}
 announcements and on \nStockOrdinary{} ordinary days. Their options are American, so we use calls, which
-are worth European ones \citep{merton1973theory}. They have weekly expiries. We take those of the ten weeks
+are worth European ones \citep[Theorem~2]{merton1973theory}. They have weekly expiries. We take those of the ten weeks
 after the announcement and hide the second one, or all between the first and the last
 (Section~\ref{S-sec:stocks} of the supplement).
 

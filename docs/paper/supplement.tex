@@ -614,7 +614,7 @@ have?}{Section~\ref{A-sec:stocks}}%
 The chains of single stocks are sparse by themselves at short maturities. Their expiries are
 a week apart, so the second one is usually at least twice as far away as the first. Every
 quarter the company announces its results, and the smiles of all later expiries contain the
-variance of this event \citep{dubinsky2019option}. No clock knows its size. So here every
+variance of this event \citep[equation~(3)]{dubinsky2019option}. No clock knows its size. So here every
 rule has the hidden level, which nobody knows in practice, and the errors compare the
 coordinates only. Table~\ref{A-tab:stock-levels} of the article has the errors with the levels that can be computed.
 
@@ -628,7 +628,7 @@ close. An earlier trial had used 21 of these announcements, among them all ten o
 we left them out. This leaves 181 announcements of 19 companies.
 
 \paragraph{Quotes and expiries.} The options are American. A call on a stock without a
-dividend is worth as much as a European one \citep{merton1973theory}, but a put can be worth
+dividend is worth as much as a European one \citep[Theorem~2]{merton1973theory}, but a put can be worth
 more. So the claims are about calls, at all strikes. Their forward comes from put--call
 parity after the value of early exercise, from a binomial tree, is taken off the puts. The
 quotes are the last ones of a day, on the four days before each announcement and on three
