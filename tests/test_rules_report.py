@@ -823,6 +823,12 @@ def test_tables_of_the_additions(reported, tmp_path):
       tmp_path / "rules-log" / f"stocks_{name}.csv"
     )
 
+  size = dict(pairs=9, any=3, any_median=0.1, any_max=0.2, inner=0)
+  size |= dict.fromkeys(("inner_median", "inner_max", "half", "above"), np.nan)
+  at = pd.MultiIndex.from_tuples([("ndx", "all")], names=["data", "design"])
+  pd.DataFrame(size | dict(forced=0), at).to_csv(
+    tmp_path / "rules-log" / "falls.csv"
+  )
   count = pd.DataFrame(
     dict(window="before", side=["above", "below"], fail=[4, 9])
   )
@@ -831,7 +837,7 @@ def test_tables_of_the_additions(reported, tmp_path):
   )
 
   parts = additions.tables(tmp_path).split("**")
-  assert len(parts) == 1 + 2 * (15 + 5 + 5)
+  assert len(parts) == 1 + 2 * (15 + 5 + 6)
   rows = {}
   for title, text in zip(parts[1::2], parts[2::2], strict=True):
     lines = [x for x in text.splitlines() if x]
@@ -916,6 +922,10 @@ def test_tables_of_the_additions(reported, tmp_path):
     ["`ndx`", "`lscw`", "`all`", "1,234", "100.0%", "87.5%"]
   ]
   row = [*("9", "3", "33.3%", "0.25", "0.50"), *("\u22120.55", "\u22120.05")]
+  title = "How far the total variance of White's rule falls"
+  assert rows[title] == [
+    ["`ndx`", "`all`", "9", "3", "0.100", "0.200", "0", *4 * ["\u2013"], "0"]
+  ]
   assert rows["Where it fails"] == [
     ["before", "above", "4", "3", "3"],
     ["before", "below", "9", "8", "1"],

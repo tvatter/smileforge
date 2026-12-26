@@ -85,6 +85,13 @@ For several data sets, if the report has them all:
   chain that hides nothing, and the share of them in percent that satisfies the
   condition for averages of V along rays, then a column per chain with the share
   that satisfies the one for averages of log V;
+- falls: with LSCW, for each index the chain that hides nothing, `cycle` and
+  the denser of the sparse chains, then the single stocks with each pair of
+  expiries once: the pairs of neighbors; those on which the total variance of
+  White's rule falls in time, the median and the largest fall in points of
+  volatility; the same three between quoted strikes, half the spread there, the
+  share of the falls in percent that are larger, and the pairs on which the
+  quotes force a fall;
 - stocks-growth: the pairs of single stocks by theta, the growth of the total
   variance at the money. Before results, then on ordinary days: the pairs, and
   those on which the total variance of White's rule falls between quoted
@@ -692,6 +699,30 @@ def condition(tab):
       )
 
 
+def falls(tab):
+  """tab: the sizes of the falls of rules_log.py."""
+  data = [ds for ds in NAMES if ds.startswith(("spx", "ndx", "rut"))]
+  rows = {(ds, "all"): (NAMES[ds], "nothing hidden") for ds in data}
+  rows |= {
+    (ds, d): ("", CHAINS[d]) for ds in data for d in ("cycle", SPARSE[0])
+  }
+  rows["stocks", "each pair"] = "Single stocks", "all"
+  for ds in [*data, "stocks"]:
+    for at, start in rows.items():
+      if at[0] == ds and at in tab.index:
+        r = tab.loc[at]
+        yield cells(
+          *start,
+          f"{r.pairs:,.0f}",
+          f"{r['any']:,.0f}",
+          *fixed(r[["any_median", "any_max"]], 2),
+          f"{r.inner:,.0f}",
+          *fixed(r[["inner_median", "inner_max", "half"]], 2),
+          *fixed([100 * r.above], 0),
+          f"{r.forced:,.0f}",
+        )
+
+
 def growth(tab):
   """tab: the pairs of single stocks by window and theta (rules_log.py)."""
   at = [(c, w) for w in ("before", "ordinary") for c in ("pairs", "fail")]
@@ -704,6 +735,7 @@ def growth(tab):
 def write_log(tabs, out):
   """The files on the tables of rules_log.report by their name."""
   save(out, "condition", condition(tabs["condition"].xs("lscw", level="fit")))
+  save(out, "falls", falls(tabs["falls"]))
   if "stocks_theta" in tabs:
     save(out, "stocks-growth", growth(tabs["stocks_theta"]))
 

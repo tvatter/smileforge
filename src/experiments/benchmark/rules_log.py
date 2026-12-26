@@ -1,4 +1,4 @@
-"""The smiles of the runs once more: points 13 and 14 of the additions to
+"""The smiles of the runs once more: points 13 to 15 of the additions to
 docs/paper/protocol.md, which need more of them than a run stores.
 
 `run` fits every chain again as rules_run.py and stocks.py do, in the main
@@ -9,13 +9,15 @@ into RESULTS/rules-log-DATASET.parquet:
   of rules.conditions, that for averages of V;
 - `slowest`, where the total variance of the rule `white` grows least between
   quoted strikes, and why;
+- with LSCW, `falls`, by how much it falls, and `forced`, whether the quotes
+  alone say so;
 - the number of quotes of both, `n0` and `n1`.
 
-`report` writes the shares of the pairs that satisfy each condition, and the
-counts of the pairs of single stocks on which `white` fails, into
-RESULTS/rules-log, and with --tex the rows of the paper's tables. If RESULTS
-has the run of a data set too, both must have the same pairs with the same
-`reach` (`agree`).
+`report` writes the shares of the pairs that satisfy each condition, the sizes
+of the falls, and the counts of the pairs of single stocks on which `white`
+fails, into RESULTS/rules-log, and with --tex the rows of the paper's tables.
+If RESULTS has the run of a data set too, both must have the same pairs with
+the same `reach` (`agree`).
 
     python -m experiments.benchmark.rules_log run DATASET ... [--workers N]
         [--out RESULTS] [--limit N]
@@ -44,6 +46,8 @@ from .rules_run import chains, clocks, smiles_of
 FITS = ("lscw", "cvi")
 FAR = np.geomspace(1, 60, 500)  # beyond the last knot, in multiples of it
 CONVEX = 1e-6  # half of (V^2)'' may be this far below 0: the solver of CVI
+# The columns of `falls` and `forced`.
+SIZED = ("fall_any", "fall_any_z", "fall", "fall_z", "half", "forced")
 # The classes of point 14: theta, and the days to both expiries.
 THETA = (
   [-np.inf, 0.1, 0.25, 0.5, 1, np.inf],
@@ -108,25 +112,35 @@ def condition(lo, hi):
   return float(np.minimum(bell, np.where(wings, wing, np.inf)).max())
 
 
+def growth(x, lo, hi):
+  """The two parts of d log V^2 / d log t of the rule `white` at a fixed
+  strike, for each x = k / sqrt(t): the growth of V^2 from lo to hi at equal x
+  in log t, and -x/2 d log V^2 / dx, a row for each of the weights s = 0 and
+  s = 1, in between which it is affine."""
+  root = [np.sqrt(q.time) for q in (lo, hi)]
+  (v0, p0, _), (v1, p1, _) = (q.jet(x * r) for q, r in zip((lo, hi), root))
+  rise = 2 * np.log(v1 / v0) / np.log(hi.time / lo.time)
+  return rise, np.array([-x * root[0] * p0 / v0, -x * root[1] * p1 / v1])
+
+
 def slowest(lo, hi):
   """Where d log V^2 / d log t of the rule `white` is least at a fixed strike,
   over all weights s and the x = k / sqrt(t) at which both strikes are quoted.
-  It is the sum of `rise`, the growth of V^2 from lo to hi at equal x in log t,
-  and `slide`, -x/2 d log V^2 / dx, which is affine in s, so the least one is
-  at s = 0 or s = 1. `z` is k / V(0) of lo at this x, and `theta` the `rise` at
-  the money."""
+  It is the sum of `rise` and `slide`, the two parts of `growth`. `z` is
+  k / V(0) of lo at this x, and `theta` the `rise` at the money. `growth_any`
+  is the least one at any strike."""
   root = [np.sqrt(q.time) for q in (lo, hi)]
-  length = np.log(hi.time / lo.time)
-  out = dict(theta=2 * np.log(hi.atm / lo.atm) / length)
+  x = np.concatenate([grid(q) / r for q, r in zip((lo, hi), root)])
+  out = dict(
+    theta=2 * np.log(hi.atm / lo.atm) / np.log(hi.time / lo.time),
+    growth_any=np.add(*growth(x, lo, hi)).min(),
+  )
   first, last = np.array([q.quoted / r for q, r in zip((lo, hi), root)]).T
   first, last = first.max(), last.min()
   if first > last:
     return out | dict(growth=np.inf)
-  x = np.concatenate([grid(q) / r for q, r in zip((lo, hi), root)])
   x = np.r_[x[(x > first) & (x < last)], np.linspace(first, last, 801)]
-  (v0, p0, _), (v1, p1, _) = (q.jet(x * r) for q, r in zip((lo, hi), root))
-  rise = 2 * np.log(v1 / v0) / length
-  slides = np.array([-x * root[0] * p0 / v0, -x * root[1] * p1 / v1])
+  rise, slides = growth(x, lo, hi)
   j, i = np.unravel_index((rise + slides).argmin(), slides.shape)
   return out | dict(
     growth=rise[i] + slides[j, i],
@@ -137,22 +151,136 @@ def slowest(lo, hi):
   )
 
 
-def pairs(smiles, T, n):
-  """A row for each pair of neighbors in `smiles`, whose expiries are the
-  calendar times T away and have n quotes."""
-  return [
-    dict(T0=T[i], T1=T[i + 1], n0=n[i], n1=n[i + 1])
-    | dict(log=condition(lo, hi))
-    | {k: x for k, x in conditions(lo, hi).items() if k in ("reach", "ok")}
-    | slowest(lo, hi)
-    for i, (lo, hi) in enumerate(pairwise(smiles))
+class Rule:
+  """V of the rule `white` between two expiries with the clock times `times`
+  and the calendar times T, from their V as functions of k, at the weight s of
+  the second one and a fixed strike k."""
+
+  def __init__(self, times, T, v0, v1):
+    self.times, self.T, self.both = times, T, (v0, v1)
+
+  def strikes(self, s, k):
+    """The strikes at which it reads the two expiries."""
+    t = self.times[0] ** (1 - s) * self.times[1] ** s
+    return [k * np.sqrt(x / t) for x in self.times]
+
+  def __call__(self, s, k):
+    a, b = (np.log(v(x)) for v, x in zip(self.both, self.strikes(s, k)))
+    return np.exp((1 - s) * a + s * b)
+
+  def root(self, s):
+    """The square root of the calendar time at s, which is taken to be linear
+    in the clock between the two expiries."""
+    t0, t1 = self.times
+    u = (t0 ** (1 - s) * t1**s - t0) / (t1 - t0)
+    return np.sqrt((1 - u) * self.T[0] + u * self.T[1])
+
+
+def lines(q, T, side):
+  """V of the quotes q of an expiry at one side of the spread, `iv_bid` or
+  `iv_ask`, joined by straight lines, and nan beyond them."""
+  k, v = q.k.to_numpy(), q[side].to_numpy() * np.sqrt(T)
+
+  def at(x):
+    inside = (x > k[0] - 1e-12) & (x < k[-1] + 1e-12)
+    return np.where(inside, np.interp(x, k, v), np.nan)
+
+  return at
+
+
+def falls(lo, hi, T, quotes):
+  """The largest fall of the total variance of `white` between two dates of the
+  gap at a fixed strike, in points of volatility at the later date:
+  (V(t, k) - V(t', k)) / sqrt(t') for t < t'. `fall_any` is over all strikes and
+  `fall` over those at which both expiries are read between their quotes, at
+  both dates, nan if there are none. `fall_any_z` and `fall_z` are their strikes
+  over the V(0) of the rule at the later date, and `half` is half the distance
+  between the rule with both smiles at the ask and at the bid, where `fall`
+  is."""
+  times = lo.time, hi.time
+  rule = Rule(times, T, *(lambda k, q=q: q.jet(k)[0] for q in (lo, hi)))
+  s, out = np.linspace(0, 1, 65)[:, None], {}
+  ends = [k * f for q in (lo, hi) for k in q.quoted for f in (0.5, 1, 2)]
+  k = np.r_[grid(lo), grid(hi), np.linspace(min(ends), max(ends), 1601)]
+  v = rule(s, k)
+  inside = [
+    (q.quoted[0] <= x) & (x <= q.quoted[1])
+    for q, x in zip((lo, hi), rule.strikes(s, k))
   ]
+  for name, use in (("fall_any", True), ("fall", inside[0] & inside[1])):
+    seen = np.where(use, v, -np.inf)
+    drop = (np.maximum.accumulate(seen) - v) / rule.root(s)
+    drop = np.where(use, drop, -np.inf)
+    i, j = np.unravel_index(drop.argmax(), drop.shape)
+    if np.isfinite(drop[i, j]):
+      z = k[j] / rule(s[i], np.zeros(1))
+      out |= {name: 100 * drop[i, j], f"{name}_z": z[0]}
+      if name == "fall":
+        ask, bid = (
+          Rule(times, T, *(lines(q, x, side) for q, x in zip(quotes, T)))
+          for side in ("iv_ask", "iv_bid")
+        )
+        spread = ask(s[i], k[j : j + 1]) - bid(s[i], k[j : j + 1])
+        out["half"] = 50 * (spread / rule.root(s[i]))[0]
+  return out
+
+
+def forced(times, T, quotes):
+  """The largest fall, in the unit of `falls`, that remains with the rule at the
+  bid at the earlier date and at the ask at the later one, positive if every
+  pair of smiles between bid and ask has one. One date is that of an expiry
+  and the strike k one of its quotes. At the other date the rule reads the
+  same expiry at another of its quotes, further out for an earlier date, and
+  the other expiry between its quotes, by straight lines. -inf without such
+  strikes."""
+  bid, ask = (
+    Rule(times, T, *(lines(q, x, side) for q, x in zip(quotes, T)))
+    for side in ("iv_bid", "iv_ask")
+  )
+  length, best = np.log(times[1] / times[0]), -np.inf
+  for end, q in enumerate(quotes):
+    for side in (-1, 1):
+      k = q.k.to_numpy()[side * q.k.to_numpy() > 0]
+      k, other = k[:, None], k[None]
+      # The date at which the rule reads this expiry at `other`.
+      s = end + 2 * np.log(k / other) / length
+      ok = (s >= 0) & (s <= 1) & (k != other)
+      if ok.any():
+        k, s = np.broadcast_to(k, s.shape)[ok], s[ok]
+        at = np.full(len(s), float(end))
+        if end:
+          drop = (bid(s, k) - ask(at, k)) / np.sqrt(T[1])
+        else:
+          drop = (bid(at, k) - ask(s, k)) / bid.root(s)
+        best = np.fmax(best, np.fmax.reduce(drop, initial=-np.inf))
+  return 100 * float(best)
+
+
+def pairs(smiles, T, quotes, sizes):
+  """A row for each pair of neighbors in `smiles`, whose expiries are the
+  calendar times T away and have the frames `quotes`. With `sizes` also `falls`
+  and `forced` where `white` fails at any strike."""
+  rows = []
+  for i, (lo, hi) in enumerate(pairwise(smiles)):
+    ends, two = T[i : i + 2], quotes[i : i + 2]
+    row = dict(T0=ends[0], T1=ends[1], n0=len(two[0]), n1=len(two[1]))
+    row |= dict(log=condition(lo, hi)) | slowest(lo, hi)
+    seen = conditions(lo, hi)
+    row |= {name: seen[name] for name in ("reach", "ok")}
+    row |= dict.fromkeys(SIZED, np.nan)
+    if sizes and row["growth_any"] < -SIZES[0]:
+      two = [q[(q.iv_bid > 0) & (q.iv_ask > 0)].sort_values("k") for q in two]
+      if min(map(len, two)) > 1:
+        row |= falls(lo, hi, ends, two)
+        row["forced"] = forced((lo.time, hi.time), ends, two)
+    rows.append(row)
+  return rows
 
 
 def fitted(t, tau, T, designs, fits, head):
   """The rows of `pairs` for the chains `designs`, {name: expiries kept}, from
   the quotes t, the clock times tau and the calendar times T by expiry."""
-  rows, n = [], t.groupby("e").size()
+  rows, quotes = [], dict(iter(t.groupby("e")))
   for design, e in designs.items():
     q = t[t.e.isin(e)]
     for fit in fits:
@@ -161,7 +289,8 @@ def fitted(t, tau, T, designs, fits, head):
       except (ValueError, ArithmeticError):  # refused, as in the run
         continue
       at = head | dict(design=design, fit=fit)
-      rows += [at | row for row in pairs(s, T[e], n.loc[e].to_numpy())]
+      new = pairs(s, T[e], [quotes[j] for j in e], fit == "lscw")
+      rows += [at | row for row in new]
   return rows
 
 
@@ -222,6 +351,27 @@ def shares(g, by):
   averages of log V (`log`)."""
   each = g.assign(rays=g.ok, log=g.log <= 1).groupby(by, observed=True)
   return each[["rays", "log"]].mean().assign(pairs=each.size())
+
+
+def fall_sizes(g, by):
+  """By level of the columns `by` of the pairs g: how many there are and on how
+  many the total variance of `white` falls, at any strike (`any`) and between
+  quoted strikes (`inner`); the median and the largest of the falls of these
+  pairs, in points of volatility; for those between quoted strikes also the
+  median of half the spread there (`half`) and the share of the falls that are
+  larger (`above`); and the pairs on which the quotes force a fall."""
+  low = -SIZES[0]
+  g = g.assign(
+    any=g.growth_any < low, inner=g.growth < low, above=g.fall > g.half
+  )
+  each = g.groupby(by, observed=True)
+  out = each[["any", "inner"]].sum().assign(pairs=each.size())
+  for name, value in (("any", "fall_any"), ("inner", "fall")):
+    size = g[g[name]].groupby(by, observed=True)[value]
+    out[f"{name}_median"], out[f"{name}_max"] = size.median(), size.max()
+  inner = g[g.inner & g.half.notna()].groupby(by, observed=True)
+  out = out.join(inner[["half"]].median()).join(inner[["above"]].mean())
+  return out.assign(forced=(g.forced > 0).groupby([g[c] for c in by]).sum())
 
 
 def one_each(g):
@@ -308,6 +458,11 @@ def report(out, tex=None):
   by = ["fit", "design"]
   parts = {ds: shares(cycles(g), by) for ds, g in data.items()}
   tables["condition"] = pd.concat(parts, names=["data"])
+  parts = {ds: cycles(g[g.fit == "lscw"]) for ds, g in data.items()}
+  if "stocks" in parts:
+    parts["stocks"] = one_each(parts["stocks"]).assign(design="each pair")
+  parts = {ds: fall_sizes(g, ["design"]) for ds, g in parts.items()}
+  tables["falls"] = pd.concat(parts, names=["data"])
   if "stocks" in data:
     g = classes(data["stocks"])
     tables["stocks_designs"] = failures(g, ["window", "design"])

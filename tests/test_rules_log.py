@@ -83,6 +83,85 @@ def test_where_the_variance_grows_least(gaps):
     assert r["theta"] == pytest.approx(theta)
 
 
+def slow_pair(gaps):
+  """Two smiles whose expiries are so far apart on the clock that the total
+  variance hardly grows, and the quotes that lie on them exactly."""
+  lo, hi = gaps[1][2]
+  hi = rules.Smile(hi.family, [hi.a, *hi.b], hi.quoted, 40 * lo.time)
+  T = 1.5 * lo.time, 50 * lo.time
+  quotes = []
+  for q, t in zip((lo, hi), T):
+    k = np.linspace(*q.quoted, 81)
+    iv = q(k)[0] / np.sqrt(t)
+    quotes.append(pd.DataFrame(dict(k=k, iv_bid=iv, iv_ask=iv)))
+  return lo, hi, T, quotes
+
+
+def test_the_size_of_a_fall(gaps):
+  """The falls of the rule's own prices on a coarse grid."""
+  lo, hi, T, quotes = slow_pair(gaps)
+  r = rules_log.falls(lo, hi, T, quotes)
+  s = np.linspace(0, 1, 33)
+  t = lo.time * (hi.time / lo.time) ** s
+  u = (t - lo.time) / (hi.time - lo.time)
+  years = (1 - u) * T[0] + u * T[1]
+  k = np.linspace(-1.5, 1.5, 401)
+  level = lo.atm ** (2 * (1 - s)) * hi.atm ** (2 * s)
+  at = zip(u, level, strict=True)
+  o = np.array([rules.white(lo, hi, x, w, k) for x, w in at])
+  v = np.sqrt(rules.black.implied_w(np.broadcast_to(k, o.shape), o))
+  inside = [
+    (q.quoted[0] <= x) & (x <= q.quoted[1])
+    for q in (lo, hi)
+    for x in [k * np.sqrt(q.time / t)[:, None]]
+  ]
+  everywhere = np.ones(v.shape, bool)
+  for name, use in (("fall_any", everywhere), ("fall", inside[0] & inside[1])):
+    worst = max(
+      100
+      * np.nanmax(np.where(use[i] & use[j], v[i] - v[j], 0))
+      / years[j] ** 0.5
+      for j in range(1, 33)
+      for i in range(j)
+    )
+    assert 0.1 < worst <= r[name] + 1e-6
+    assert r[name] == pytest.approx(worst, rel=0.03)
+  assert r["half"] == pytest.approx(0, abs=1e-9)
+  # With a spread, half of it: here a tenth of every volatility.
+  wide = [
+    q.assign(iv_bid=0.9 * q.iv_bid, iv_ask=1.1 * q.iv_ask) for q in quotes
+  ]
+  s = rules_log.falls(lo, hi, T, wide)
+  assert s["fall"] == r["fall"]
+  root = s["half"] / 10  # the volatility there, in units of 1
+  assert 0 < root < 5
+
+
+def test_a_fall_that_the_quotes_force(gaps):
+  lo, hi, T, quotes = slow_pair(gaps)
+  times, r = (lo.time, hi.time), rules_log.falls(lo, hi, T, quotes)
+  # Quotes without a spread are the smiles, up to the lines between them.
+  exact = rules_log.forced(times, T, quotes)
+  assert 0.5 * r["fall"] < exact < 1.05 * r["fall"]
+  best = -np.inf
+  for size in (0.001, 0.01, 0.5):
+    wide = [
+      q.assign(iv_bid=(1 - size) * q.iv_bid, iv_ask=(1 + size) * q.iv_ask)
+      for q in quotes
+    ]
+    found = rules_log.forced(times, T, wide)
+    assert found < exact
+    exact, best = found, max(best, found)
+  assert exact < 0 < best
+  # Nothing is forced where the total variance grows like time.
+  lo, hi = gaps[1][2]
+  T = lo.time, hi.time
+  quotes = [
+    quotes[0].assign(iv_bid=lambda q: 0.2, iv_ask=lambda q: 0.2) for _ in T
+  ]
+  assert rules_log.forced(T, T, quotes) < 1e-9
+
+
 def test_a_run_and_its_smiles_again(tmp_path, monkeypatch, capfd):
   from experiments.benchmark import __main__ as cli
 
@@ -118,6 +197,39 @@ def test_a_run_and_its_smiles_again(tmp_path, monkeypatch, capfd):
   old[1:].to_parquet(path)
   with pytest.raises(ValueError, match="differ"):
     rules_log.report(tmp_path)
+
+
+def test_the_table_of_the_falls():
+  from experiments.benchmark import additions, rules_tex
+
+  nan = np.nan
+  g = pd.DataFrame(
+    dict(
+      design="all",
+      growth_any=[-0.1, -0.2, -0.3, 0.1],
+      growth=[-0.1, -0.2, 0.2, 0.3],
+      fall_any=[1.0, 2.0, 6.0, nan],
+      fall=[0.5, 1.5, 0.0, nan],
+      half=[1.0, 1.0, 3.0, nan],
+      forced=[-1.0, 0.25, -2.0, nan],
+    )
+  )
+  tab = rules_log.fall_sizes(g, ["design"])
+  assert tab.loc["all"].to_dict() == {
+    **dict(pairs=4, any=3, any_median=2.0, any_max=6.0, inner=2),
+    **dict(inner_median=1.0, inner_max=1.5, half=1.0, above=0.5, forced=1),
+  }
+  tab = pd.concat({"ndx": tab}, names=["data"])
+  row = ["4", "3", "2.00", "6.00", "2", "1.00", "1.50", "1.00", "50", "1"]
+  assert [*rules_tex.falls(tab)] == [
+    " & ".join(["Nasdaq-100, 2023--2026", "nothing hidden", *row]) + r"\\"
+  ]
+  assert [*additions.falls(tab)] == [
+    [
+      *("`ndx`", "`all`", "4", "3", "2.000", "6.000"),
+      *("2", "1.000", "1.500", "1.000", "50.0%", "1"),
+    ]
+  ]
 
 
 def test_counts_on_single_stocks():
