@@ -162,8 +162,8 @@ Each has to satisfy
 \begin{equation}\label{eq:condition}
   V^2-k\,V\,V'\le24
 \end{equation}
-up to the ray beyond which both are in their wings, where the total variance is linear in $k$, as for
-many splines, or rises and is convex, as in the SVI family. So one check of each listed smile replaces a test of the surface. In our data on
+up to the ray beyond which both have wings of a common form, for instance a total variance that is linear
+in $k$, or the wings of raw SVI. So one check of each listed smile replaces a test of the surface. In our data on
 indexes and cryptocurrencies, the left side is at most $\nReachSecond$ there. The theorem holds
 because, along a ray and under \eqref{eq:condition}, the density is a positive factor times a concave
 function of the smile and its derivatives. So nonnegative densities stay nonnegative.
@@ -171,7 +171,7 @@ function of the smile and its derivatives. So nonnegative densities stay nonnega
 Both ingredients are needed (\cref{sec:sharp}). Above 24 the theorem is false. At equal
 strike or equal delta, two smiles can be as close to flat as we like, in value and slope, and
 their average can still have a negative density, whichever smooth monotone function of $V$ is
-averaged. White's rule fails in the same way. And consider any smooth rule that computes the price at
+averaged. The same holds for White's rule, at every strike and also at the money. And consider any smooth rule that computes the price at
 each strike from the two prices at that strike, excludes arbitrage for all ordered smiles, and turns
 two constant smiles into a constant one. It does not interpolate: it always returns the earlier smile,
 or always the later one (\cref{thm:strike}).
