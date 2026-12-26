@@ -31,10 +31,54 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
+from pandas.tseries.holiday import (
+  AbstractHolidayCalendar,
+  GoodFriday,
+  Holiday,
+  USLaborDay,
+  USMartinLutherKingJr,
+  USMemorialDay,
+  USPresidentsDay,
+  USThanksgivingDay,
+  nearest_workday,
+  sunday_to_monday,
+)
 
 from . import black
 
 YEAR = 365 * 86400.0
+
+
+class Holidays(AbstractHolidayCalendar):
+  """Scheduled full-day closings of the New York Stock Exchange from 2022
+  on. A New Year's Day on a Saturday is not observed."""
+
+  rules = [  # noqa: RUF012  (pandas reads this class attribute)
+    Holiday("New Year", month=1, day=1, observance=sunday_to_monday),
+    USMartinLutherKingJr,
+    USPresidentsDay,
+    GoodFriday,
+    USMemorialDay,
+    Holiday("Juneteenth", month=6, day=19, observance=nearest_workday),
+    Holiday("Independence", month=7, day=4, observance=nearest_workday),
+    USLaborDay,
+    USThanksgivingDay,
+    Holiday("Christmas", month=12, day=25, observance=nearest_workday),
+  ]
+
+
+# The one unscheduled closing since 2023, announced on 2024-12-30: a trading
+# day for the snapshots up to that date.
+CLOSED = pd.Timestamp("2025-01-09")
+CLOSED_KNOWN = pd.Timestamp("2024-12-31")
+# A trading day is a night and a session; its night counts for this much.
+NIGHT = 0.6
+TRADING_DAYS = 252
+# The coins trade around the clock but move less at weekends: a Saturday or a
+# Sunday, UTC, counts for this much of a weekday.
+INDEXES = ("SPX", "NDX", "RUT")
+COINS = ("BTC", "ETH")
+WEEKEND = 0.4
 
 
 @dataclass
@@ -66,6 +110,13 @@ def build_market(df, min_days=2.0, max_years=3.0, truth=None):
   keep = (df["T"] >= min_days / 365) & (df["T"] <= max_years)
   excluded["maturity_range"] = int((~keep).sum())
   df = df[keep]
+  if df.underlying.iloc[0] in INDEXES:
+    # Their strikes are multiples of 5 points. On rare days the source has
+    # records on other strikes, which belong to no contract: for SPX on
+    # 2023-08-16 and 2024-07-09.
+    listed = df.strike % 5 == 0
+    excluded["no_contract"] = int((~listed).sum())
+    df = df[listed]
   # Expiry key: the exercise time. T per expiry is the median over its rows
   # (yfinance quote times differ by seconds within an expiry).
   exp = (
@@ -119,6 +170,46 @@ def build_market(df, min_days=2.0, max_years=3.0, truth=None):
     excluded,
     truth,
   )
+
+
+def trading_time(market):
+  """Trading time to each expiry, in years of TRADING_DAYS, from a snapshot
+  at New York's close.
+
+  Every trading day after the snapshot's counts 1, its night NIGHT and its
+  session the rest; weekends and holidays count 0. An expiry that settles on
+  the opening print has the night of its day but not the session."""
+  ny = "America/New_York"
+  snap = market.snapshot.tz_convert(ny)
+  if snap.hour < 13:
+    raise ValueError("The trading clock starts at a close")
+  day = snap.tz_localize(None).normalize()
+  expiry = market.expiries.expiry_utc.dt.tz_convert(ny).dt.tz_localize(None)
+  closed = Holidays().holidays(day, expiry.max())
+  if day >= CLOSED_KNOWN:
+    closed = closed.append(pd.DatetimeIndex([CLOSED]))
+  days = np.busday_count(
+    np.datetime64(day, "D"),
+    expiry.to_numpy().astype("datetime64[D]"),
+    holidays=closed.to_numpy().astype("datetime64[D]"),
+  )
+  morning = (expiry.dt.hour < 12).to_numpy()
+  return (days - (1 - NIGHT) * morning) / TRADING_DAYS
+
+
+def weekends(t):
+  """Days of weekend, UTC, from Monday, 5 January 1970 to the times t."""
+  d = (t - pd.Timestamp("1970-01-05", tz="UTC")) / pd.Timedelta(days=1)
+  return 2 * (d // 7) + np.maximum(d % 7 - 5, 0)
+
+
+def weekend_time(market):
+  """Time to each expiry of a coin, in years, on a clock that runs at the
+  speed WEEKEND at weekends. A whole week counts as much as on the calendar."""
+  t = market.expiries.expiry_utc
+  days = (t - market.snapshot) / pd.Timedelta(days=1)
+  days -= (1 - WEEKEND) * (weekends(t) - weekends(market.snapshot))
+  return days.to_numpy() / (365 * (5 + 2 * WEEKEND) / 7)
 
 
 def _huber_line(x, y, w, iters=6):
@@ -273,17 +364,23 @@ def prepare(market, train, iv_floor=1e-4):
   return Prepared(market, train, T, F, D, scale, sig, src, t)
 
 
-def price_of(prep, idx, iv):
-  """Model premium of target rows idx for model IVs, in premium units."""
+def premium(prep, idx, o):
+  """Premium of target rows idx, in premium units, from normalized prices o
+  of the option out of the money against the forward."""
   t = prep.t.iloc[idx]
-  k, T = t.k.to_numpy(), t["T"].to_numpy()
-  w = T * np.asarray(iv) ** 2
-  o = black.otm(k, w)
+  k = t.k.to_numpy()
   call_side = (t.side == "C").to_numpy()
   intrinsic = np.where(
     call_side, np.maximum(-np.expm1(k), 0), np.maximum(np.expm1(k), 0)
   )
   return prep.scale[t.e.to_numpy()] * (o + intrinsic)
+
+
+def price_of(prep, idx, iv):
+  """Model premium of target rows idx for model IVs, in premium units."""
+  t = prep.t.iloc[idx]
+  w = t["T"].to_numpy() * np.asarray(iv) ** 2
+  return premium(prep, idx, black.otm(t.k.to_numpy(), w))
 
 
 def from_iv(T, k, iv, err, F=None):

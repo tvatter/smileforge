@@ -7,6 +7,12 @@
     python -m experiments.benchmark stability DATASET ... [--models SPEC]
         [--workers N]
     python -m experiments.benchmark report [DATASET ...]
+    python -m experiments.benchmark rules DATASET [--workers N] [--name NAME]
+        [--rules RULE ...]
+    python -m experiments.benchmark rules-report DATASET ... [--out DIR]
+        [--tex DIR]
+    python -m experiments.benchmark rules-money DATASET [--workers N]
+    python -m experiments.benchmark rules-local DATASET [--workers N]
 
 `run` fits the models of SPEC (models.build_models: `default`, the four fits)
 to every snapshot of the data set, and resumes where it stopped (run.py).
@@ -16,10 +22,23 @@ core (timing.py) and `stability` measures how far they move when the quotes
 do (stability.py), by default without the P-splines. `report` makes the
 tables of the note (report.py).
 
+`rules` scores the rules between expiries (rules_run.py), on snapshots that
+match data/manifest.csv, into the new directory results/rules-NAME (default
+DATASET), and with --rules only some of them, which is much faster.
+`rules-report` writes the tables and claims of such runs (rules_report.py) into
+results/rules-report, and the rows of the paper's tables (rules_tex.py) into
+the directory --tex; DATASET:calendar takes the rows in calendar time only.
+`rules-money` prices digitals, variance swaps, forward starts and local
+volatilities under these rules (rules_money.py) into
+results/rules-money-DATASET.parquet and their summary into the .csv next to
+it. `rules-local` compares the local volatility of sparse chains with that of
+the full chain, into results/rules-local-DATASET.parquet.
+
 Snapshots are read from $SMILEFORGE_DATA (default: the repository's data/) and
 must be those of data/manifest.csv; results go to $SMILEFORGE_DATA/results.
---limit N takes N snapshots only, spread evenly over the data set, to try a
-command. Thread pools are capped at one thread.
+--limit N takes N snapshots only, to try a command: spread evenly over the
+data set, but the first N for `rules`, `rules-money` and `rules-local`. Thread
+pools are capped at one thread.
 """
 
 import argparse
@@ -61,6 +80,8 @@ EARLY_CLOSE = (
   *("20230703", "20231124", "20240703", "20241129", "20241224"),
   *("20250703", "20251128", "20251224", "20261127", "20261224"),
 )
+# Days on which no expiry of an index has enough quotes for a forward.
+NO_FORWARD = {"ndx": ("20240425",), "rut": ()}
 # Whole ISO weeks on each side, like the weekly blocks of the bootstrap.
 SPX_TEST_FROM = pd.Timestamp("2025-06-30")  # Monday of ISO week 2025-W27
 
@@ -102,6 +123,14 @@ def keys(dataset):
     return rel(
       p for p in spx(snap, 2026) if p.stem.split("_")[-1][:8] <= "20261218"
     )
+  # From 2 June 2023, after the day that tested the access to the source.
+  if dataset in ("ndx", "rut"):
+    return rel(
+      p
+      for p in (snap / dataset).glob("*thetadata_*")
+      if "20230602" <= (d := p.stem.split("_")[-1][:8]) <= "20261218"
+      and d not in (*EARLY_CLOSE, *NO_FORWARD[dataset])
+    )
   coin, _, part = dataset.partition("-")
   coins = {"btc": ["btc"], "eth": ["eth"], "crypto": ["btc", "eth"]}
   if coin in ("btc", "eth") and part == "2022-24":  # every day
@@ -134,6 +163,8 @@ DATASETS = (
   "spx-test",
   "spx-2023-24",
   "spx-2026",
+  "ndx",
+  "rut",
 )
 
 
@@ -197,6 +228,21 @@ def main(argv=None):
     p.add_argument("--workers", type=int, default=6)
   for p in (r, t, s):
     p.add_argument("--limit", type=int)
+  b = sub.add_parser("rules")
+  b.add_argument("dataset")
+  b.add_argument("--workers", type=int, default=6)
+  b.add_argument("--name", help="results/rules-NAME, default: the data set")
+  b.add_argument("--rules", nargs="+", help="names of rules.RULES")
+  b.add_argument("--limit", type=int)
+  c = sub.add_parser("rules-report")
+  c.add_argument("datasets", nargs="+")
+  c.add_argument("--out", help="default: $SMILEFORGE_DATA/results/rules-report")
+  c.add_argument("--tex", help="directory for the rows of the paper's tables")
+  for name in ("rules-money", "rules-local"):
+    m = sub.add_parser(name)
+    m.add_argument("dataset")
+    m.add_argument("--workers", type=int, default=6)
+    m.add_argument("--limit", type=int)
   a = ap.parse_args(argv)
   out = ROOT / "results"
 
@@ -241,6 +287,33 @@ def main(argv=None):
     from .report import report
 
     report(out, a.datasets)
+  elif a.cmd == "rules":
+    from .rules_run import run
+
+    ks = keys(a.dataset)[: a.limit]
+    if a.dataset != "synthetic":
+      check_manifest(ks)
+    dest = out / f"rules-{a.name or a.dataset}"
+    print(f"{len(ks)} snapshots -> {dest}", flush=True)
+    run(load, ks, dest, a.workers, a.rules)
+  elif a.cmd == "rules-report":
+    from .rules_report import main as rules_report
+
+    rules_report(out, a.datasets, a.out, a.tex)
+  elif a.cmd in ("rules-money", "rules-local"):
+    from . import rules_money
+
+    ks = keys(a.dataset)[: a.limit]
+    if a.dataset != "synthetic":
+      check_manifest(ks)
+    dest = out / f"{a.cmd}-{a.dataset}.parquet"
+    if a.cmd == "rules-local":
+      rules_money.run(load, ks, dest, a.workers, rules_money.local)
+    else:
+      rules_money.run(load, ks, dest, a.workers)
+      tab = rules_money.summary(pd.read_parquet(dest))
+      tab.to_csv(dest.with_suffix(".csv"))
+      print(tab.round(3).to_string())
 
 
 if __name__ == "__main__":
