@@ -36,6 +36,8 @@ from .note_figure import FIT, QUOTE, TEXT, TRUTH, style
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+matplotlib.rcParams["pdf.fonttype"] = 42  # no Type 3 fonts
+
 DESIGN = "thin-0.8"
 DAYS = 252  # trading days in a year of the clock
 TICKS = [2, 5, 10, 20, 50, 100, 200]
@@ -131,7 +133,7 @@ def main(argv=None):
   title = f"A hidden expiry, {365 * T:.0f} days away"
   b.set_title(title, fontsize=8.5, color=TEXT, pad=4)
 
-  a.plot([], [], "o", color=TEXT, ms=3.5, label="expiry in the fit")
+  a.plot([], [], "o", color=TEXT, ms=3.5, label="kept expiry")
   a.plot([], [], ".", color=QUOTE, ms=3.5, label="hidden expiry")
   a.legend(frameon=False, fontsize=7, loc="best", handlelength=1.4)
   b.plot([], [], color=QUOTE, lw=0.7, label="bid-ask")
