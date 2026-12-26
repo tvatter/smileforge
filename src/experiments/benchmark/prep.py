@@ -139,7 +139,7 @@ def _parity(g, forward_units, spot):
   they do not say: a robust line through call less put at the strikes within
   12% of the spot, weighted by the spreads. A narrower band would leave the
   slope, the discount, to a few wide quotes at the long expiries. Pairs whose
-  two spreads add up to more than 5% of the spot are left out, as they would
+  two spreads add up to more than 3% of the spot are left out, as they would
   decide alone where a fold hides the others."""
   spread = g.cask - g.cbid + g.pask - g.pbid
   near = g[
@@ -147,7 +147,7 @@ def _parity(g, forward_units, spot):
     & (g.cask > g.cbid)
     & (g.pbid > 0)
     & (g.pask > g.pbid)
-    & (spread * (spot if forward_units else 1.0) <= 0.05 * spot)
+    & (spread * (spot if forward_units else 1.0) <= 0.03 * spot)
     & (np.abs(np.log(g.strike / spot)) <= 0.12)
   ]
   if len(near) < (2 if forward_units else 3):

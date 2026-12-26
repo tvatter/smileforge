@@ -144,10 +144,10 @@ def test_an_implausible_discount_is_replaced():
 def test_wide_pairs_give_no_forward():
   df = usd_market(S=102.0)
   want = everything(build_market(df))
-  # At the fourth expiry, all puts have an ask 6 above their bid.
+  # At the fourth expiry, all puts have an ask 3.5 above their bid.
   e = df.expiry_utc == want.market.expiries.expiry_utc[3]
   put = df.option_type == "P"
-  df.loc[e & put, "ask"] = df.bid + 6.0
+  df.loc[e & put, "ask"] = df.bid + 3.5
   p = everything(build_market(df))
   assert p.forward_source[3] == "interpolated"
   np.testing.assert_allclose(p.F, want.F, rtol=2e-3)
