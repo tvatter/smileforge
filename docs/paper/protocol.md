@@ -1155,6 +1155,35 @@ Points 1 to 4 were pushed (7fcc9bc, 23:04) before their run. Points 5 and 6 were
 - **No pair fails on the quotes alone.** We asked for each of the 304 pairs whether the total variance of `white` would still fall between two dates at a quoted strike if both smiles were at the bid at the earlier date and the second one at the ask at its own. It never does. So these are violations of the fitted surface, not of every surface inside the spreads.
 - **Along rays.** For the twelve pairs the total variance at the same strike always grows, by at least 0.05 in the same unit.
 
+**What point 15 shows.** From the smiles that were fitted again on 26 December, with the present forwards. The falls are in points of volatility, at any strike (the first *fail*, *median* and *largest*) and between quoted strikes (the second). *asked* counts the pairs that fail at any strike and have quotes at strikes that allow the question whether the quotes force a fall. This column was added when the results were known. The other pairs are mostly expiries of the same day or of neighboring days.
+
+| Data | Chain | pairs | fail | median | largest | fail | median | largest | half the spread | falls above it | asked | forced by the quotes |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `spx-dev` | `all` | 6,248 | 207 | 0.001 | 0.108 | 12 | 0.005 | 0.049 | 1.204 | 0.0% | 201 | 0 |
+| `spx-dev` | `cycle` | 1,053 | 24 | 0.043 | 0.180 | 3 | 0.009 | 0.009 | 3.019 | 0.0% | 24 | 0 |
+| `spx-dev` | `thin-0.4` | 708 | 28 | 0.074 | 0.351 | 1 | 0.039 | 0.039 | 1.752 | 0.0% | 28 | 0 |
+| `spx-test` | `all` | 6,826 | 221 | 0.001 | 0.061 | 12 | 0.002 | 0.018 | 0.894 | 0.0% | 219 | 0 |
+| `spx-test` | `cycle` | 1,134 | 19 | 0.040 | 0.076 | 0 | – | – | – | – | 19 | 0 |
+| `spx-test` | `thin-0.4` | 767 | 26 | 0.099 | 0.364 | 1 | 0.018 | 0.018 | 0.845 | 0.0% | 26 | 0 |
+| `spx-2026` | `all` | 13,103 | 421 | 0.001 | 0.090 | 57 | 0.002 | 0.042 | 1.069 | 0.0% | 406 | 0 |
+| `spx-2026` | `cycle` | 2,178 | 26 | 0.044 | 0.277 | 7 | 0.028 | 0.059 | 0.917 | 0.0% | 26 | 0 |
+| `spx-2026` | `thin-0.4` | 1,487 | 37 | 0.025 | 0.557 | 11 | 0.018 | 0.101 | 1.086 | 0.0% | 37 | 0 |
+| `spx-2023-24` | `all` | 20,841 | 176 | 0.000 | 0.043 | 36 | 0.000 | 0.043 | 0.707 | 0.0% | 143 | 0 |
+| `spx-2023-24` | `cycle` | 3,528 | 19 | 0.033 | 0.083 | 0 | – | – | – | – | 19 | 0 |
+| `spx-2023-24` | `thin-0.4` | 2,351 | 19 | 0.040 | 0.186 | 0 | – | – | – | – | 19 | 0 |
+| `ndx` | `all` | 38,264 | 376 | 0.001 | 0.229 | 34 | 0.000 | 0.052 | 1.346 | 0.0% | 330 | 0 |
+| `ndx` | `cycle` | 7,845 | 124 | 0.059 | 0.824 | 6 | 0.145 | 0.255 | 3.550 | 0.0% | 124 | 0 |
+| `ndx` | `thin-0.4` | 5,242 | 40 | 0.078 | 0.419 | 2 | 0.160 | 0.248 | 3.346 | 0.0% | 40 | 0 |
+| `rut` | `all` | 25,199 | 60 | 0.001 | 0.059 | 22 | 0.000 | 0.034 | 1.041 | 0.0% | 50 | 1 |
+| `rut` | `cycle` | 2,616 | 0 | – | – | 0 | – | – | – | – | 0 | 0 |
+| `rut` | `thin-0.4` | 5,089 | 0 | – | – | 0 | – | – | – | – | 0 | 0 |
+| `stocks` | `each pair` | 9,991 | 441 | 0.151 | 21.723 | 304 | 0.077 | 9.670 | 8.567 | 0.0% | 430 | 0 |
+
+- **Between quoted strikes the falls on the indexes are very small.** On the full chains 173 pairs fail there. Their median fall is at most 0.005 points in every sample, 22 of the falls are above 0.01, and the largest is 0.052, next to half-spreads of about one point. No fall is above 5.2% of its half-spread. On the chains `cycle` and `thin-0.4` fewer pairs fail but the falls are larger, up to 0.26 points and 14% of the half-spread.
+- **The quotes do not force them.** Of the 204 index pairs of the table that fail between quoted strikes, 170 allow the question, and the quotes force a fall on none of them. So the failures come from the rule together with our fitted smiles, and other smiles inside the spreads may not have them. The one forced fall in the table is on a pair of RUT whose smiles fail only beyond the quotes. It comes from a single quote: on 4 November 2024 the call of 15 November at 2500 has a higher bid, 1.75, than the one at 2450, 1.70.
+- **How to read the share of the days.** On the full chains the total variance falls between quoted strikes on 16.1% of the days of `spx-2026`, 8.5% of `spx-dev`, 7.9% of `spx-test`, 7.1% of `spx-2023-24`, 3.4% of `ndx` and 2.5% of `rut`. These shares say how often a surface of this rule has an arbitrage, not that somebody could trade on it. With the failures of the density they are 18.6%, 9.4%, 7.9% and 7.6% on the four samples of SPX, and there the least g is −5·10⁻⁵.
+- **On the single stocks the falls are larger.** Between quoted strikes the median is 0.077 points and the largest 9.7. Only 124 of the 304 pairs have a bid and an ask there. For these the median is 0.049, the largest fall 2.2, and the largest share of the half-spread 72%. The largest falls of all are at calls deep in the money whose bid has no implied volatility.
+
 ## Deviations
 
 1. **Index closes of 2023.** Decided on 24 December 2026, before the option quotes were requested (the access test above apart). ThetaData's free plan has option chains from June 2023 but the index from January 2024 only. The closes of June to December 2023 come from FRED's series SP500 instead, with 3 July and 24 November 2023 as early closes. The two sources agree to the cent on all 502 trading days of 2024 and 2025. The close decides only which side of a strike is read, put or call, and which strikes near the money give the forward. As a check, the claims are also reported for 2023 and 2024 apart.
