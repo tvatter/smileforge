@@ -874,12 +874,21 @@ intervals in brackets.}
 
 \paragraph{Accuracy.} The rules that scale the strike by the volatility are about as accurate as ours
 or better. White's rule and averages of the shape are closer to the quotes in \nScaledCloser{} of
-\nScaledRows{} comparisons on sparse chains, by up to \nCloseBest\%. Averages of $\log V$ along rays are
-closer on \nLogCloser{} of \nSparseRows{} sparse chains, by up to \nLogBest\%. Those at equal $d_1$ or
+\nScaledRows{} comparisons on sparse chains, by up to \nCloseBest\%. Averages at equal $d_1$ or
 $d_2$ are between \nDeltaBest\% closer and \nDeltaWorst\% farther. On bitcoin and ether all these
-differences are below \nCloseCoin\%. This is the price of the guarantee, and \cref{sec:skew}
-explains it in part. Between $\gamma=1$ and $\gamma=3/2$ the error of the skew has the factor
-$(\gamma-1)^2$ for the shape and for $\log V$, and the larger one $\gamma(\gamma-1)$ for $V$ along rays.
+differences are below \nCloseCoin\%.
+
+\paragraph{Where the price comes from.} Averages of $\log V$ along rays lie between White's rule and ours.
+They are the same power of time as White's rule and differ from it only in the coordinate
+(\cref{sec:skew}). So one can go from White's rule to ours in two steps. The first, from $k/\sqrt T$ to
+$k/V$, changes the errors of \cref{tab:loose} by $\nStepCoordLo$\% to $\nStepCoordHi$\% and removes nearly all
+failures, as we see below. The second, from $\log V$ to $V$, changes them by $\nStepLogLo$\% to
+$\nStepLogHi$\% and brings the theorem. For $\log V$ the condition is stronger, with $4$ in place of $24$ at
+the money, and in the wings it depends on both smiles and on the weight (\cref{prop:log}). On the sparse and the
+monthly chains only \nCondLogSparseLo\% to \nCondLogSparseHi\% of the pairs satisfy it on every ray, while all
+satisfy the condition for $V$. The skew explains the price of the second step in part. Between
+$\gamma=1$ and $\gamma=3/2$ its error has the factor $(\gamma-1)^2$ for $\log V$, and the larger one
+$\gamma(\gamma-1)$ for $V$.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -899,25 +908,29 @@ brackets, the share of the days on which it has some between quoted strikes.}
 
 \paragraph{Failures.} White's rule fails for only \nPairShareWhite\% of the pairs of neighboring
 expiries of SPX in 2026. But a surface has arbitrage as soon as one pair fails, and \cref{tab:surfaces}
-counts the days on which this happens. SPX in 2026 is the worst sample. Between all its expiries averages
-of the shape have arbitrage on \nDaysShapeAll\% of the days and White's rule on \nDaysWhiteAll\%, mostly
-because the total variance decreases in time. For White's rule it is \nDaysWhiteOtherLo\% to
-\nDaysWhiteOtherHi\% of the days on the other index samples and at most \nDaysWhiteCoins\% on bitcoin
-and ether. Fewer expiries make fewer failures: with the factor 2.2 White's rule fails on
-\nDaysWhiteTwo\% of the days of SPX in 2026, and hardly ever on the Russell 2000 and the
-cryptocurrencies. Averages at equal $d_2$ are the exception: on bitcoin they fail on
-\nDaysBtcDTwoTwo\% of the days with this factor, and hardly ever between all expiries. Most of these failures lie beyond the quotes, where the
+counts the days on which this happens. Between all expiries of SPX White's rule fails on
+\nDaysWhiteOldAll\% of the days in 2023 and 2024 and on \nDaysWhiteSpxLo\% to \nDaysWhiteSpxHi\% in
+2025 and 2026, and averages of the shape on more, mostly because the total variance decreases in time. The two
+other indexes have fewer failures, and bitcoin and ether hardly any. Fewer expiries also make fewer failures.
+Averages at equal $d_2$ are the exception: on bitcoin they fail on \nDaysBtcDTwoTwo\% of the days with the
+factor $2.2$, and hardly ever between all expiries. Most of these failures lie beyond the quotes, where the
 surface is still needed for a variance swap or a local volatility. Those between quoted strikes are nearly all
-on the indexes.
+on the indexes.%%QUOTES-ALONE%%
 
-The usual rule fails rarely on market smiles, in \nBadUsual{} of \nPairs{} pairs of SPX, bitcoin and ether over
-both fits, and on none of the days of \cref{tab:surfaces}. Averages of $\log V$ along rays fail in \nBadLog{}
-of these pairs, beyond the quotes. That is no guarantee, as the example
-at the end of \cref{sec:strike} shows. Averages of $V$ along rays never fail, by \cref{thm:black}.
+The usual rule fails rarely on market smiles, in \nBadUsual{} of \nPairs{} pairs over both fits, and averages of
+$\log V$ along rays in \nBadLog{}, beyond the quotes. Averages of $V$ along rays never fail, by
+\cref{thm:black}.
 
-So a rule without a guarantee is up to \nCloseBest\% closer on SPX and hardly closer on bitcoin and
-ether, and its user has to test every surface at all dates and strikes and to repair those that fail. With
-averages of $V$ along rays, one check of each listed smile settles all dates.
+\paragraph{A test before the rays.} One can also use White's rule for each pair of expiries on which it passes a
+test at all dates and strikes, and averages along rays for the others. The errors are then within
+\nTestedWhite\% of those of White's rule in every row of \cref{tab:loose}, and the surface is free of arbitrage
+as far as the test can see (Section~\ref{S-sec:tested} of the supplement). It needs the theorem all the same,
+because the rule for the other pairs must not fail. The accuracy has two costs. Every pair has to be tested again
+whenever its smiles or the volatility at the money change. And the rule of a pair can change overnight.
+Between all expiries of an index some pair changes its rule on \nNightsAllLo\% to \nNightsAllHi\% of the
+nights, and on the cycle on \nNightsCycleLo\% to \nNightsCycleHi\%. The prices between these two expiries then
+move by the difference of the two rules. With averages of $V$ along rays alone, one check of each listed smile
+settles all dates, and the rule stays the same.
 
 \subsection{What do the rays bring over the usual rule, and where?}\label{sec:maturity}
 
@@ -1043,7 +1056,13 @@ along rays with it, with 95\% intervals in brackets.}
 \label{tab:stock-levels}
 \end{table}
 
-%%WHITE-STOCKS%%
+White's rule has most of its failures before announcements. Its total variance decreases in time between quoted
+strikes for \nWhiteStockFail{} of \nWhiteStockPairs{} pairs of expiries, and \nWhiteStockFailBefore{} of
+these pairs lie before an announcement. Both expiries then contain the event, and the total variance at the money
+grows slowly, for \nWhiteStockSlowBefore\% of the pairs more slowly than $\sqrt T$, against
+\nWhiteStockSlowOrdinary\% on ordinary days. But at a fixed strike $k/\sqrt T$ moves toward the money at the same pace as
+ever, and the smile is lower there. The coordinate $k/V$ moves only as fast as the volatility grows, so
+averages along rays keep the order.
 
 \section{Discussion}\label{sec:discussion}
 
