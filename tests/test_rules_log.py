@@ -211,23 +211,25 @@ def test_the_table_of_the_falls():
       fall_any=[1.0, 2.0, 6.0, nan],
       fall=[0.5, 1.5, 0.0, nan],
       half=[1.0, 1.0, 3.0, nan],
-      forced=[-1.0, 0.25, -2.0, nan],
+      forced=[-np.inf, 0.25, -2.0, nan],
     )
   )
   tab = rules_log.fall_sizes(g, ["design"])
   assert tab.loc["all"].to_dict() == {
     **dict(pairs=4, any=3, any_median=2.0, any_max=6.0, inner=2),
-    **dict(inner_median=1.0, inner_max=1.5, half=1.0, above=0.5, forced=1),
+    **dict(
+      inner_median=1.0, inner_max=1.5, half=1.0, above=0.5, asked=2, forced=1
+    ),
   }
   tab = pd.concat({"ndx": tab}, names=["data"])
-  row = ["4", "3", "2.00", "6.00", "2", "1.00", "1.50", "1.00", "50", "1"]
+  row = ["4", "3", "2.000", "6.000", "2", "1.000", "1.500", "1.000", "50", "1"]
   assert [*rules_tex.falls(tab)] == [
     " & ".join(["Nasdaq-100, 2023--2026", "nothing hidden", *row]) + r"\\"
   ]
   assert [*additions.falls(tab)] == [
     [
       *("`ndx`", "`all`", "4", "3", "2.000", "6.000"),
-      *("2", "1.000", "1.500", "1.000", "50.0%", "1"),
+      *("2", "1.000", "1.500", "1.000", "50.0%", "2", "1"),
     ]
   ]
 

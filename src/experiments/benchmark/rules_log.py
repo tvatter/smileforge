@@ -359,7 +359,9 @@ def fall_sizes(g, by):
   quoted strikes (`inner`); the median and the largest of the falls of these
   pairs, in points of volatility; for those between quoted strikes also the
   median of half the spread there (`half`) and the share of the falls that are
-  larger (`above`); and the pairs on which the quotes force a fall."""
+  larger (`above`), both over the pairs that have a spread there; the pairs
+  with quotes at strikes that allow the question of `forced` (`asked`), and
+  those on which the quotes force a fall."""
   low = -SIZES[0]
   g = g.assign(
     any=g.growth_any < low, inner=g.growth < low, above=g.fall > g.half
@@ -371,7 +373,8 @@ def fall_sizes(g, by):
     out[f"{name}_median"], out[f"{name}_max"] = size.median(), size.max()
   inner = g[g.inner & g.half.notna()].groupby(by, observed=True)
   out = out.join(inner[["half"]].median()).join(inner[["above"]].mean())
-  return out.assign(forced=(g.forced > 0).groupby([g[c] for c in by]).sum())
+  g = g.assign(asked=np.isfinite(g.forced), forced=g.forced > 0)
+  return out.join(g.groupby(by, observed=True)[["asked", "forced"]].sum())
 
 
 def one_each(g):
@@ -451,7 +454,8 @@ def report(out, tex=None):
     if (folder / "gaps.parquet").exists():
       old = pd.read_parquet(folder / "gaps.parquet")
       off = agree(g, old)
-      print(f"{ds}: the {len(g)} pairs of the run, CVI within {off:.1%}")
+      cvi = "" if np.isnan(off) else f", CVI within {off:.1%}"
+      print(f"{ds}: the {len(g)} pairs of the run{cvi}")
       if ds == "stocks":
         g = classes(one_each(g))
         tables["stocks_sides"] = sides(g, old)

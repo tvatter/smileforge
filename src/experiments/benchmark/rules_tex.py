@@ -715,9 +715,9 @@ def falls(tab):
           *start,
           f"{r.pairs:,.0f}",
           f"{r['any']:,.0f}",
-          *fixed(r[["any_median", "any_max"]], 2),
+          *fixed(r[["any_median", "any_max"]]),
           f"{r.inner:,.0f}",
-          *fixed(r[["inner_median", "inner_max", "half"]], 2),
+          *fixed(r[["inner_median", "inner_max", "half"]]),
           *fixed([100 * r.above], 0),
           f"{r.forced:,.0f}",
         )

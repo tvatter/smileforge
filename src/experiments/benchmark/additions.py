@@ -186,7 +186,7 @@ def falls(tab):
       *sizes[1],
       DASH if pd.isna(r.half) else f"{r.half:.3f}",
       share(r.above),
-      f"{r.forced:,.0f}",
+      *(f"{r[c]:,.0f}" for c in ("asked", "forced")),
     ]
 
 
@@ -393,7 +393,7 @@ def tables(results):
         "volatility: at any strike, then between quoted strikes",
         [
           *("Data", "Chain", "pairs", *size, *size, "half the spread"),
-          *("falls above it", "forced by the quotes"),
+          *("falls above it", "asked", "forced by the quotes"),
         ],
         falls(read(log, "falls", "data", "design")),
       )

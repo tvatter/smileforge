@@ -826,7 +826,7 @@ def test_tables_of_the_additions(reported, tmp_path):
   size = dict(pairs=9, any=3, any_median=0.1, any_max=0.2, inner=0)
   size |= dict.fromkeys(("inner_median", "inner_max", "half", "above"), np.nan)
   at = pd.MultiIndex.from_tuples([("ndx", "all")], names=["data", "design"])
-  pd.DataFrame(size | dict(forced=0), at).to_csv(
+  pd.DataFrame(size | dict(asked=2, forced=0), at).to_csv(
     tmp_path / "rules-log" / "falls.csv"
   )
   count = pd.DataFrame(
@@ -924,7 +924,18 @@ def test_tables_of_the_additions(reported, tmp_path):
   row = [*("9", "3", "33.3%", "0.25", "0.50"), *("\u22120.55", "\u22120.05")]
   title = "How far the total variance of White's rule falls"
   assert rows[title] == [
-    ["`ndx`", "`all`", "9", "3", "0.100", "0.200", "0", *4 * ["\u2013"], "0"]
+    [
+      "`ndx`",
+      "`all`",
+      "9",
+      "3",
+      "0.100",
+      "0.200",
+      "0",
+      *4 * ["\u2013"],
+      "2",
+      "0",
+    ]
   ]
   assert rows["Where it fails"] == [
     ["before", "above", "4", "3", "3"],
