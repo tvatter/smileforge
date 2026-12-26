@@ -343,6 +343,58 @@ construction. A negative change means a smaller error along rays. Numbers in gra
 \label{tab:intervals}
 \end{table}
 
+\section{White's rule with a test, and the condition for the logarithm}\label{sec:tested}
+
+\question{Can a rule without a guarantee be used where it passes a test?}{Section~\ref{A-sec:cost}}%
+Here White's rule prices a pair of neighboring expiries if its average passes a test: over all weights and
+strikes, quoted or not, neither $g$ nor the growth of the total variance in time is below $-10^{-9}$. For
+the other pairs averages of $V$ along rays take its place. We defined this rule, and what we would report about it, before
+we computed its errors, but a reader who proposed it had done so on some of the days.
+
+\Cref{tab:tested} has the results. The errors are those of White's rule, up to small differences. The last two
+columns show what this costs. For the share of nights we follow each pair of expiries that are neighbors on two
+consecutive days, at most four calendar days apart, and count the nights on which at least one pair changes its rule.
+
+% tested.tex of make_numbers.py (tested.csv and tested_days.csv of rules-report).
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llccccrr@{}}
+\toprule
+ & & White's & with the & $V$ along & change (\%), & days with a & nights with\\
+options on & chain & rule & test & rays & from rays & failure (\%) & a change (\%)\\
+\midrule
+\rows{tested}
+\bottomrule
+\end{tabular}
+\caption{White's rule, used where it passes the test, and averages of $V$ along rays elsewhere: errors in
+half-spreads beyond two weeks, with 95\% intervals for the change from averages along rays alone, the share of the
+days on which a pair fails the test, and the share of the nights on which a pair changes its rule.}
+\label{tab:tested}
+\end{table}
+
+\Cref{tab:condition} counts the pairs that satisfy the conditions for averages along rays. That for $V$ is the one of
+Theorem~\ref{A-thm:black}, with straight wings, and that for $\log V$ the one of Proposition~\ref{A-prop:log}.
+Neither is necessary. Averages of $\log V$ have a negative density for only \nBadLog{} of our pairs.
+
+% condition.tex of rules_tex.py.
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrccccccc@{}}
+\toprule
+ & & for $V$ & \multicolumn{6}{c}{for $\log V$}\\
+\cmidrule(lr){3-3}\cmidrule(l){4-9}
+quotes & pairs & all & all & full & monthly & cycle & $2.2$ & $5$\\
+\midrule
+\rows{condition}
+\bottomrule
+\end{tabular}
+\caption{Share of the pairs of neighboring expiries (\%) whose smiles satisfy the condition for averages along rays
+on every ray, with the first fit.}
+\label{tab:condition}
+\end{table}
+
 \section{The level and the coordinate}\label{sec:all-data}
 
 \question{How much of the gain over the usual rule comes from the level, and how much from the
