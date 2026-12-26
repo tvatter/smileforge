@@ -1131,6 +1131,22 @@ Points 1 to 4 were pushed (7fcc9bc, 23:04) before their run. Points 5 and 6 were
 - **The control.** `rays`, `strike` and `shape` were scored again on all data, and all rules on the single stocks. All claims of the first four rounds have the outcome that they had. The mean over days of an error changes by at most 0.0004 with LSCW. With CVI it changes by at most 0.002, on NDX, where one day moves by 1.4. The library has a newer version than in the runs of the tag: it accepts a few fits that it refused, and refuses 13 CVI fits of stocks instead of 5.
 - **The largest violations of `white`.** For 20 pairs with the most extreme values of a data set the smiles were fitted again and the values computed with 40 digits. They agree with those of the run. With LSCW, V falls in time at a fixed strike by up to 6.8% on NDX (12 March 2026, between 110 and 554 days, at 6.8 standard deviations from the money, far beyond the quotes), and by 5.3% on ULTA (29 May 2024, at 2.3 standard deviations).
 
+**What the pairs of point 14 show.** These counts come from the smiles that were fitted again on 26 December, with the present forwards and the design `monthly`: 9,991 distinct pairs instead of 8,617. The comparison of the two fits still uses the checks of the run of 25 December. The total variance of `white` falls between quoted strikes for 304 pairs, 300 of them before an announcement.
+
+| θ | Before: pairs | that fail | Ordinary: pairs | that fail |
+|---|---|---|---|---|
+| below 0.1 | 26 | 26 | 4 | 2 |
+| 0.1 to 0.25 | 313 | 122 | 1 | 0 |
+| 0.25 to 0.5 | 2,072 | 149 | 14 | 0 |
+| 0.5 to 1 | 2,604 | 3 | 1,391 | 0 |
+| above 1 | 1,030 | 0 | 2,536 | 2 |
+
+- **The rule and the event.** Both expiries contain the announcement, so the total variance at the money grows much more slowly than time: θ is below 0.5 for 40% of the pairs before an announcement and for 0.5% on ordinary days. The rule moves a fixed strike in units of √t, so the strike that is 1.35 standard deviations of the first expiry away from the money (the median over the pairs that fail) corresponds to one at 2.9 standard deviations of the second. There the smile of the second expiry is steep: its second part, kV′/V, is 0.57 in the median, and at most 0.74. The first part, 0.51 in the median, does not make up for it. In 95% of the cases the growth is least at the date of the second expiry.
+- **Our guess was half right.** θ is small, but not near 0: its median over the pairs that fail is 0.25. And the fall is not close to the money.
+- **The quotes have a share in it.** For 28 of the pairs θ is below 0.1. Most of these are neighboring weekly expiries two to seven weeks away, whose spreads at the money overlap, so the quotes do not tell how much the variance grows. Of the 304 pairs, 184 fail below the money, where the calls are in the money and have wide spreads. The run of 25 December has 164 of these also with the options out of the money, and only 29 of them fail there. Above the money, 97 of 102 do, but there the two fits get the same calls.
+- **No pair fails on the quotes alone.** We asked for each of the 304 pairs whether the total variance of `white` would still fall between two dates at a quoted strike if both smiles were at the bid at the earlier date and the second one at the ask at its own. It never does. So these are violations of the fitted surface, not of every surface inside the spreads.
+- **Along rays.** For the twelve pairs the total variance at the same strike always grows, by at least 0.05 in the same unit.
+
 ## Deviations
 
 1. **Index closes of 2023.** Decided on 24 December 2026, before the option quotes were requested (the access test above apart). ThetaData's free plan has option chains from June 2023 but the index from January 2024 only. The closes of June to December 2023 come from FRED's series SP500 instead, with 3 July and 24 November 2023 as early closes. The two sources agree to the cent on all 502 trading days of 2024 and 2025. The close decides only which side of a strike is read, put or call, and which strikes near the money give the forward. As a check, the claims are also reported for 2023 and 2024 apart.
