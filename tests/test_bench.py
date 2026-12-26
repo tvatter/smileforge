@@ -144,13 +144,26 @@ def test_an_implausible_discount_is_replaced():
 def test_wide_pairs_give_no_forward():
   df = usd_market(S=102.0)
   want = everything(build_market(df))
-  # At the fourth expiry, all puts have an ask 3.5 above their bid.
+  # At the fourth expiry, all puts have an ask 6 above their bid.
   e = df.expiry_utc == want.market.expiries.expiry_utc[3]
   put = df.option_type == "P"
-  df.loc[e & put, "ask"] = df.bid + 3.5
+  df.loc[e & put, "ask"] = df.bid + 6.0
   p = everything(build_market(df))
   assert p.forward_source[3] == "interpolated"
   np.testing.assert_allclose(p.F, want.F, rtol=2e-3)
+
+
+def test_two_pairs_give_no_forward():
+  df = usd_market(D=1.0, S=102.0).assign(premium_unit="BTC")
+  df[["bid", "ask"]] /= 102.0
+  market = build_market(df)
+  e = df.expiry_utc == market.expiries.expiry_utc[3]
+  K = market.groups.strike[market.groups.e == 3]
+  K = K[abs(K - 102) < 8].iloc[:3]
+  for n, source in ((3, "parity"), (2, "interpolated")):
+    # At the fourth expiry, n strikes alone have a put.
+    lone = df[~e | (df.option_type == "C") | df.strike.isin(K[:n])]
+    assert everything(build_market(lone)).forward_source[3] == source
 
 
 def test_a_short_expiry_does_not_set_the_rate():
