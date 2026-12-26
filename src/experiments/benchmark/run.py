@@ -1,189 +1,132 @@
-"""Run every model on every split of a snapshot; record per-target and per-fit
-rows.
+"""Fit every model on every design of a snapshot, score each stage of each fit
+at the held-out quotes, and audit the fits to all quotes.
 
-A failed fit (exception or Fitted.ok False) yields no predictions: its test
-targets count as unavailable, never as predictions from another surface.
+A run writes three tables per snapshot into its directory:
+
+- fits: one row per fit, with the check that refused it (refused, "" for
+  none), the one that rejected its slices as fitted (fitted_check), the
+  repair's steps and the time of each step;
+- errors: one row per fit, stage (stages.STAGES) and held-out expiry, with
+  its quotes, those that the stage prices, and the sum of their errors. A
+  refused fit has none, at any stage;
+- audits: one row per fit to all quotes, as fitted and after the steps: the
+  audit (audit.audit), and how close the surface is to these quotes (misfit).
 """
 
-from __future__ import annotations
-
-import contextlib
-import json
-import os
-import time
 import traceback
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
 
 from smileforge.exact import clear_cache
 
-from . import audit as audit_mod
-from . import splits as splits_mod
-from .models import plain
+from .audit import audit
+from .models import build_models
 from .prep import prepare, price_of
+from .splits import all_splits
+from .stages import drafts
 
-MATURITY = [0, 7, 30, 90, 365, 1e9]
-MLABEL = ["<7d", "7-30d", "30-90d", "90d-1y", ">1y"]
-
-
-def _strata(prep_full):
-  t = prep_full.t
-  sig = prep_full.sigma_star[t.e]
-  z = t.k.to_numpy() / (sig * np.sqrt(t["T"].to_numpy()))
-  region = np.where(
-    np.abs(z) <= 1, "core", np.where(np.abs(z) <= 2.5, "shoulder", "wing")
-  )
-  side = np.where(t.k.to_numpy() < 0, "put", "call")
-  mat = pd.cut(t["T"] * 365, MATURITY, labels=MLABEL, right=False).astype(str)
-  return (
-    z,
-    np.char.add(np.char.add(side.astype(str), "-"), region.astype(str)),
-    mat,
-  )
+STEPS = ("fit_ms", "certify_fitted_ms", "repair_ms", "certify_repaired_ms")
+KEPT = ("refused", "fitted_check", "repairs", "ms", *STEPS, "solve_ms")
+DESIGNS = ("full", "strike_block", "wing", "expiry")
 
 
-def pillar_sigma(prep, fitted):
-  """ATM vol at each fitted expiry, for the audit's grid. A model may skip
-  expiries (the comparators need five training quotes), so its pillars can
-  be fewer than the expiries with a training quote."""
-  p = np.asarray(fitted.pillars, float)
-  return prep.sigma_star[np.abs(prep.T[:, None] - p[None, :]).argmin(axis=0)]
+def predict(s, prep, idx):
+  """Implied volatility of the surface s at the quotes idx, NaN where it has
+  none: outside its expiries, or where a slice has no positive variance."""
+  t = prep.t.iloc[idx]
+  e, k = t.e.to_numpy(), t.k.to_numpy()
+  iv = np.full(len(idx), np.nan)
+  for i in np.unique(e):
+    if s.times[0] <= prep.T[i] <= s.times[-1]:
+      iv[e == i] = s.iv(prep.T[i], k[e == i])
+  return iv
 
 
-def run_snapshot(market, models, snapshot_id, splits=None, do_audit=True):
-  g = market.groups
-  full = prepare(market, np.ones(len(g), bool))
-  z, region, mat = _strata(full)
-  designs = [("full", 0, np.zeros(len(g), bool))]
-  designs += (
-    splits_mod.all_splits(g, market.expiries) if splits is None else splits
-  )
-  targets, fits = [], []
-  for name, fold, test in designs:
-    t0 = time.perf_counter()
-    prep = prepare(market, ~test)
-    prep_ms = (time.perf_counter() - t0) * 1e3
-    idx = np.flatnonzero(test)
+def half_spread(t):
+  """The unit of the errors: half the spread, at least half a tick."""
+  return np.maximum(t.ask - t.bid, t.tick).to_numpy() / 2
+
+
+def errors(prep, idx, iv, truth=None):
+  """The errors of iv at the quotes idx: how far its price is outside the
+  spread, in half-spreads, or the squared difference to the true volatility,
+  in basis points, if there is one."""
+  if truth is not None:
+    return (1e4 * (iv - truth)) ** 2
+  t = prep.t.iloc[idx]
+  P = np.where(np.isfinite(iv), price_of(prep, idx, iv), np.nan)
+  out = np.maximum(t.bid.to_numpy() - P, P - t.ask.to_numpy())
+  return np.maximum(out, 0) / half_spread(t)
+
+
+def misfit(s, prep):
+  """At all quotes of prep that s prices: the mean error, and the share of
+  prices inside the spread, in percent."""
+  every = np.arange(len(prep.t))
+  x = errors(prep, every, predict(s, prep, every))
+  x = x[np.isfinite(x)]
+  return dict(misfit=x.mean(), inside=100 * np.mean(x == 0))
+
+
+def run_snapshot(market, models, designs=DESIGNS):
+  """The tables of a run on one snapshot."""
+  fits, scores, audits = [], [], []
+  none = np.zeros(len(market.groups), bool)
+  splits = [("full", 0, none), *all_splits(market.groups, market.expiries)]
+  for split, fold, test in splits:
+    if split not in designs:
+      continue
+    prep, idx = prepare(market, ~test), np.flatnonzero(test)
+    t, truth = prep.t.iloc[idx], None
+    if market.truth is not None:
+      s = SimpleNamespace(times=(0, np.inf), iv=market.truth.iv)
+      truth = predict(s, prep, idx)
     for model in models:
-      rec = dict(
-        snapshot=snapshot_id,
-        source=market.source,
-        underlying=market.underlying,
-        split=name,
-        fold=fold,
-        model=model.name,
-        family=model.family,
-        guarantee=model.guarantee,
-        time_interp=model.time_interp,
-        n_train=int((~test).sum()),
-        n_test=len(idx),
-        prep_ms=prep_ms,
-      )
-      clear_cache()  # no model reuses another's proofs
-      t1 = time.perf_counter()
-      try:
-        fitted = model.fit(prep)
-        rec["fit_ms"] = (time.perf_counter() - t1) * 1e3
-        rec["ok"] = bool(fitted.ok)
-        rec["status"] = json.dumps(plain(fitted.status), default=str)
-      except Exception as exc:
-        rec["fit_ms"] = (time.perf_counter() - t1) * 1e3
-        rec["ok"], fitted = False, None
-        rec["error"] = f"{type(exc).__name__}: {exc}"[:300]
-        rec["error_class"] = type(exc).__name__
-      iv = np.full(len(idx), np.nan)
-      if fitted is not None and rec["ok"] and len(idx):
-        t = prep.t.iloc[idx]
-        for e in np.unique(t.e):
-          m = (t.e == e).to_numpy()
-          with np.errstate(all="ignore"), contextlib.suppress(Exception):
-            iv[m] = fitted.iv(prep.T[e], t.k.to_numpy()[m])
-      rec["n_pred"] = int(np.isfinite(iv).sum())
-      if name == "full" and do_audit and rec["ok"]:
-        t2 = time.perf_counter()
-        try:
-          a = audit_mod.audit(fitted, pillar_sigma(prep, fitted))
-          for c in ("bounds", "slope", "convexity", "calendar"):
-            rec[f"audit_{c}_n"] = a[c]["count"]
-            rec[f"audit_{c}_worst"] = a[c]["worst"]
-            rec[f"audit_{c}_checks"] = a[c]["checks"]
-          rec["audit_unavailable"] = a["unavailable"]
-          rec["audit_points"] = a["points"]
-        except Exception as exc:
-          rec["audit_error"] = f"{type(exc).__name__}: {exc}"[:200]
-        rec["audit_ms"] = (time.perf_counter() - t2) * 1e3
-      fits.append(rec)
-      if not len(idx):
-        continue
-      t = prep.t.iloc[idx]
-      with np.errstate(all="ignore"):
-        P = price_of(prep, idx, np.where(np.isfinite(iv), iv, 0.0))
-      P = np.where(np.isfinite(iv), P, np.nan)
-      B, A, tick = t.bid.to_numpy(), t.ask.to_numpy(), t.tick.to_numpy()
-      half = np.maximum((A - B) / 2, tick / 2)
-      row = dict(
-        snapshot=snapshot_id,
-        split=name,
-        fold=fold,
-        model=model.name,
-        e=t.e.to_numpy(),
-        T=t["T"].to_numpy(),
-        k=t.k.to_numpy(),
-        z=z[idx],
-        region=region[idx],
-        maturity=mat[idx],
-        side=t.side.to_numpy(),
-        bid=B,
-        ask=A,
-        pred=P,
-        mid_iv=t.mid_iv.to_numpy(),
-        pred_iv=iv,
-        inside=(P >= B) & (P <= A),
-        dist=np.maximum.reduce([B - P, np.zeros_like(P), P - A]) / half,
-      )
-      if market.truth is not None:
-        tv = np.full(len(idx), np.nan)
-        for e in np.unique(t.e):
-          m = (t.e == e).to_numpy()
-          tv[m] = market.truth.iv(prep.T[e], t.k.to_numpy()[m])
-        row["true_iv"] = tv
-      targets.append(pd.DataFrame(row))
-  return (
-    pd.concat(targets, ignore_index=True) if targets else pd.DataFrame(),
-    pd.DataFrame(fits),
+      clear_cache()  # no fit takes the proofs of another
+      f = model.fit(prep)
+      row = dict(split=split, fold=fold, model=model.name)
+      fits.append(row | dict(quotes=len(idx)) | {c: f.get(c) for c in KEPT})
+      for stage, s in drafts(f).items():
+        if split == "full" and stage in ("fit", "final"):
+          found = audit(s, prep) | misfit(s, prep)
+          audits.append(row | dict(stage=stage) | found)
+        elif split != "full" and not f["refused"]:
+          x = errors(prep, idx, predict(s, prep, idx), truth)
+          g = pd.Series(x).groupby([t.e.to_numpy(), t["T"].to_numpy()])
+          x = g.agg(["size", "count", "sum"]).reset_index()
+          x.columns = ["e", "T", "quotes", "priced", "error"]
+          scores.append(x.assign(**row, stage=stage))
+  return dict(
+    errors=pd.concat(scores, ignore_index=True) if scores else pd.DataFrame(),
+    audits=pd.DataFrame(audits),
+    fits=pd.DataFrame(fits),
   )
 
 
 def _worker(args):
-  load, key, out, model_spec = args
-  os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
-  from .models import build_models
-
+  load, key, out, spec, designs = args
   try:
-    market = load(key)
-    t, f = run_snapshot(market, build_models(model_spec), key)
-    stem = Path(out) / key.replace("/", "_")
-    t.to_parquet(f"{stem}.targets.parquet", index=False)
-    f.to_parquet(f"{stem}.fits.parquet", index=False)
-    return key, len(t), None
+    tables = run_snapshot(load(key), build_models(spec), designs)
   except Exception:
-    return key, 0, traceback.format_exc()[-800:]
+    return key, traceback.format_exc()
+  for name, x in tables.items():  # fits last: it says that the key is done
+    x.assign(snapshot=key).to_parquet(_path(out, key, name), index=False)
+  return key, None
 
 
-def run_many(load, keys, out, model_spec="default", workers=6):
+def _path(out, key, name):
+  return Path(out) / f"{key.replace('/', '_')}.{name}.parquet"
+
+
+def run_many(load, keys, out, spec="default", workers=6, designs=DESIGNS):
+  """Run the snapshots that `out` does not have yet, and yield each key with
+  its error, None if it went well."""
   Path(out).mkdir(parents=True, exist_ok=True)
-  todo = [
-    k
-    for k in keys
-    if not (Path(out) / f"{k.replace('/', '_')}.fits.parquet").exists()
-  ]
-  jobs = [(load, k, out, model_spec) for k in todo]
-  if workers <= 1:
-    for j in jobs:
-      yield _worker(j)
-    return
+  todo = [k for k in keys if not _path(out, k, "fits").exists()]
+  jobs = [(load, k, out, spec, designs) for k in todo]
   with ProcessPoolExecutor(workers) as ex:
     yield from ex.map(_worker, jobs)

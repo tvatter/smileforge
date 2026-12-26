@@ -14,41 +14,25 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 
-from smileforge import parameter_names
-from smileforge.surface import basis
+from smileforge import Natural
+from smileforge.family import basis
 
 from . import REPO
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from .note_figure import AXIS, FIT, TEXT, TRUTH
+from .note_figure import FIT, TEXT, TRUTH, style
 
 GRID = (-4.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 4.0)
 
 
 def draw(out):
-  plt.rcParams.update(
-    {
-      # Computer Modern, as in the note (cmr10 ships with matplotlib).
-      "font.family": "serif",
-      "font.serif": ["cmr10"],
-      "mathtext.fontset": "cm",
-      "axes.formatter.use_mathtext": True,
-      "font.size": 8,
-      "axes.edgecolor": AXIS,
-      "axes.linewidth": 0.6,
-      "axes.labelcolor": TEXT,
-      "xtick.color": AXIS,
-      "ytick.color": AXIS,
-      "xtick.major.width": 0.6,
-      "ytick.major.width": 0.6,
-    }
-  )
+  style()
   z = np.linspace(-6, 6, 1201)
   phi = basis(GRID).at(z)[0]
   at = basis(GRID).at(np.array(GRID))[0]  # basis-function values at the knots
-  names = parameter_names(GRID)[1:]
+  names = Natural(GRID).names()[1:]
   knots = np.array(GRID)
 
   def polyline(j):

@@ -1,137 +1,183 @@
-# smileforge: certified arbitrage-free European volatility surfaces
+# smileforge: arbitrage-free volatility surfaces from spline slices
 
-The smileforge package fits implied-volatility surfaces for European options. Each expiry is a natural cubic spline in normalized moneyness with a few interpretable parameters. A numerical solver proposes the fit. An independent check in exact rational arithmetic then certifies that the surface has no static arbitrage at any strike, from time zero to the last expiry, before the fit is published.
+smileforge turns fitted volatility smiles, one per expiry, into a surface free of static arbitrage, at every strike and every date up to the last expiry. It works with any fit whose slices are cubic splines of the variance with straight wings:
 
-## Model
+- **Repair** moves slices that have arbitrage, in small steps, until they have none.
+- **Certify** proves it for the stored numbers, at every strike and not on a grid. Without a proof, you get an exception and no surface.
+- **Interpolate** averages the slices between two expiries so that the guarantee holds at every date.
 
-Let $k=\log(K/F_T)$, $a_i=\sigma_{\mathrm{ATM},i}\sqrt{T_i}$ (ATM at the forward, $k=0$) and $z=k/a_i$. Each expiry has total variance
+Two fits come with it, for those who start from quotes: LSCW (level, skew, curvature, wing), our own, and CVI (convex volatility interpolation). The note [*Fit, Repair, Certify, Interpolate*](docs/note/certified-surfaces.tex) has the mathematics and the evidence on market data.
 
-$$w_i(k)=T_i\,\sigma_i(k)^2=a_i^2 f_i(z),\qquad f_i(z)=1+\sum_r\beta_{i,r}\,\varphi_r(z).$$
-
-The basis functions $\varphi_r$ are fixed functions of a grid of normalized knots shared by all expiries, one per cell, and the shape parameters $\beta$ weight them. A row of parameters is `[level, skew, curv, put1, call1, ...]`:
-
-- `level` is $a_i$.
-- `skew` and `curv` are the central finite differences of $f$ at zero.
-- `put*` and `call*` are the successive outward secant slopes of the wings.
-
-So the shape parameters set the slope of $f$ on each cell. The basis functions are natural cubic splines, continued along their tangent lines outside the knots, which smooth the corners; on each cell, $f$ is a cubic whose coefficients are affine in $\beta$.
-
-`parameter_names(grid)` gives the column order. By default `fit` builds the grid from the quotes with `coverage_grid(quotes)`: knots at 0 and ±0.5, then doubling (±1, ±2, ±4, ...) out to an outer knot on each side that covers the most extreme quoted $z$ of any expiry, rounded up to 2, 3, 4, 6, 8, 12, 16, 24 or 32 (32 is a cap). The knots at ±0.5 follow tight long-dated quotes (SPX) whose curvature lies within $|z|<1$; without them the fit bends the inner cells by moving unquoted outer knots. Any custom grid also works if it increases strictly, contains zero, has at least two knots on each side, and has its two knots nearest zero placed symmetrically.
-
-## Install and run
-
-The package needs Python 3.11 or later, with NumPy and SciPy only:
+## Install
 
 ```sh
 pip install git+https://github.com/tvatter/smileforge
+# with Clarabel, the solver of the CVI fit:
+pip install "smileforge[cvi] @ git+https://github.com/tvatter/smileforge"
 ```
 
-For development, [uv](https://docs.astral.sh/uv/) installs the locked environment, which includes the test, lint and benchmark tools:
+It needs Python 3.11 or later, NumPy and SciPy.
 
-```sh
-uv sync                                  # or: make sync (also installs the git hooks)
-uv run python -m experiments.demo
-uv run pytest                            # or: make test
-make replay                              # the regression benchmark
-```
+## Quick start
 
-The reference measurements in `data/fixtures/replay_measured.json` used Python 3.12.11, NumPy 2.3.5 and SciPy 1.17.0, with timings from one pinned core of an AMD Threadripper 2990WX. `uv.lock` pins those versions on Python 3.12.
+### From your own slices
+
+A slice is the total variance of one expiry, $w(k)=T\sigma(k)^2$ with $k=\log(K/F)$, written as $a^2f(k/a)$. The level $a$ is a scale, such as the at-the-money volatility times $\sqrt T$, which makes $f$ about one at the money; $f$ is a cubic spline with the same knots at every expiry, here given by its B-spline weights:
 
 ```python
-from experiments.demo import synthetic
-from smileforge import fit, parameter_names, certify
+from smileforge import Clamped, build_surface
 
-truth, quotes, _ = synthetic("event")
-r = fit(quotes)
-s = r.surface  # certified, with 4 inserted slices per gap
-print(parameter_names(s.grid), r.fitted.parameters[0])
-print(r.steps, r.repairs, r.iv_rmse, r.within_error, r.max_error_units)
-print(s.iv(0.25, [-0.15, 0.0, 0.15]))
-print(s.call(0.25, 0.0))  # C / (D_T F_T)
-assert certify(s.grid, s.parameters)
-print(r.refinement.rejected)  # gaps left on the plain blend, usually none
+times = [0.25, 0.5]  # years
+family = Clamped([-4, -2, 0, 2, 4])  # the knots, in units of k / a
+rows = [  # one slice per expiry: a, then the weights of f
+  [0.10, 3.2, 2.8, 1.8, 1.0, 0.7, 0.8, 0.9],
+  [0.14, 1.9, 1.6, 1.3, 1.0, 0.8, 0.8, 0.9],
+]
+r = build_surface(times, rows, family)
+print(r.repairs)  # 1: the smiles crossed, and one repair step moved them
+print(r.surface.iv(0.4, [-0.2, 0.0, 0.2]))  # any date up to 0.5, any k
 ```
 
-### Input
+### From quotes
 
-Each input row is `[T, log(K/F), IV, IV error]`:
+```python
+from smileforge import fit
 
-- T is a positive year fraction.
-- F is the forward for that expiry.
-- IV and its error are decimals. An error of 0.001 is 10 IV basis points.
+quotes = [  # T, log(K/F), implied volatility, its error
+  [T, k, 0.2 - 0.1 * k / T**0.5 + 0.1 * k**2 / T, 0.002]
+  for T in (0.25, 0.5, 1.0)
+  for k in (-0.3, -0.2, -0.1, 0.0, 0.1, 0.2)
+]
+r = fit(quotes)  # LSCW; fit(quotes, "cvi") for CVI
+print(dict(zip(r.surface.family.names(), r.surface.parameters[0])))
+```
 
-Each observation enters the loss on its own.
+T is in years, F the forward of the expiry, and volatilities are decimals. The error, such as half the bid-ask spread, says how closely to follow a quote.
 
-### Fitting options
+## The steps
 
-- `fit` minimizes a Huber loss on total-variance residuals $(w_i(k)-T\sigma^2)/(2T\sigma\,\delta\sigma)$. The parameters have Gaussian priors, with scales set by `prior_sd` in (log-level, shape) coordinates: 0.15 on the log-level and a weak 3 on the shape parameters by default. By default the fit starts from, and centers the prior on, a flat shape at each expiry's central total variance, interpolated from its quotes at $k=0$; an expiry quoted on one side of the forward only takes instead the central variance rate $w/T$ interpolated in time from the expiries quoted on both sides.
-- `roughness_sd` (default 3) adds a prior on the roughness of each smile, $\int f''(z)^2\,dz$ over the knots, divided by twice its square. It is the quantity the natural spline minimizes between its knots, and it lets unquoted outer cells continue the trend of the quoted ones instead of flattening. `roughness_sd=inf` turns it off.
-- `grid` defaults to the grid of a `previous`, `start` or `prior_center` surface, so that a sequence of fits keeps one grid, and otherwise to `coverage_grid(quotes)`.
-- A matched `previous` surface sets both the starting point and the prior center. To separate the two, pass `start` (numerical initialization only) or `prior_center` (prior only).
-- `term_sd` (default 0.35) penalizes differences in shape between adjacent expiries as a random walk in time: the scale between two expiries is `term_sd` times the square root of their gap in years, about 0.1 over a month. Set an entry to `inf` at an event, and expiries on either side of it are no longer smoothed together. Calendar constraints still apply there.
-- `slices` (default 4) sets how many slices `fit` inserts between adjacent expiries (see below); `slices=0` returns the fitted expiries only. `r.surface` is the published surface, `r.fitted` the fitted expiries alone and `r.refinement` the report of the insertion (`None` when `slices=0`). A refined surface can serve as `previous`, `start` or `prior_center`: its rows at the expiries are used.
-- `project(times, parameters, grid)` corrects a set of supplied parameters locally until they are feasible, and returns `(surface, steps)`: a certified surface and the number of correction steps.
+`build_surface`, with which both fits end, certifies the slices as given and publishes them unchanged if they pass. If not, it repairs them together and certifies the result.
 
-### Evaluating the surface
+**The certificate** proves that every slice has a positive variance, a nonnegative density and valid wings, that none falls below the one before, and that the averages between them are free of arbitrage. These are the signs of finitely many polynomials. Floating point accepts a density that is clearly positive, under a proven bound on its errors; exact integer arithmetic decides everything else, and only it can reject. [docs/certificate.md](docs/certificate.md) has the conditions and the proofs.
 
-- `s.iv(T, k)`, `s.call(T, k)` and `s.otm(T, k)` accept any $0<T\le T_{\text{last}}$. `otm` returns the out-of-the-money normalized price (put for $k<0$). It is computed in log space, so it keeps full relative precision in the wings.
-- Before the first expiry, total variance scales linearly in time at fixed $k$.
-- Between expiries, the surface interpolates normalized calls at fixed $K/F_T$. The weight does not depend on the strike. This is the construction of Gatheral–Jacquier Lemma 5.1 (§5.3), whose weight is linear in the ATM total standard deviation and nearly ATM-consistent; ours makes ATM total variance exactly linear in time, and reduces to theirs at short maturity. The IV accessor inverts the prices numerically.
-- When expiries are far apart, that blend is dominated in the wings by the later expiry's price, which inflates the wing implied volatilities between them. `fit` therefore calls `refine(s, slices=4)`, which inserts slices in each gap, with ATM total variance linear in time and the shape linear in time plus the least correction that makes both outward wing slopes linear in time too (so they stay in order), and certifies the refined surface. A gap whose inserted slices fail the certificate is repaired, with the fitted slices held fixed, and certified again. It returns `Refined(surface, expiries, rejected, checks, repairs)`; a gap that still fails keeps the plain blend and is listed in `rejected`, with the failed check in `checks` (`"spacing"` when the gap is too narrow to hold inserted times); `repairs` has one entry per gap.
+**A rejection** is the exception `Rejected`, raised if the slices fail even after their repair. Keep the last surface then; never publish the slices. `check`, `slice` and `k` say what failed and where, and the class says why: `Violation` if there is arbitrage, `Inconclusive` if there is no proof either way, and `Rejected` itself if a step of the repair or the solver of CVI fails. A wrong argument, such as a missing number or expiries out of order, is a plain `ValueError`.
+
+`certify(family, rows)` checks slices without moving them, and raises the same exceptions; `Rejected` itself then says that the rows or the family are invalid.
+
+## Your own fit
+
+Slices qualify if they are cubic splines of total or implied variance in $z=k/a$, on the same knots at every expiry and straight beyond the end knots. A spline of the volatility does not: its square is not a cubic. A *family* holds the knots and says what follows $a$ in a row:
+
+- `Clamped(knots)`: the weights of $f$ in cubic B-splines, each end knot repeated four times: `c` in SciPy's `BSpline`. For a spline in another basis, take the weights that give its values at many points: `np.linalg.lstsq(family.at(z)[0], f(z))[0]`.
+- `Natural(knots)`, or the bare knots: the parameters of [LSCW](#lscw), for natural splines with $f(0)=1$.
+- Your own, with the interface in the docstring of `smileforge.Family`: for slices whose knots differ between expiries, for example, on the union of these knots.
+
+Knots that are multiples of 1/64 make the exact tests much faster. Two options of `build_surface` describe the fit:
+
+- `fixed_level=True`: $a$ is data, not a parameter, and the repair holds it.
+- `metric`: what a move of each slice costs. Pass the Hessian of the fit in $\log a$ and the rest of the row: the repair then moves least where the quotes say most. It must be positive definite: add a small multiple of the identity where no quote informs a parameter. If the fit ties the expiries, leave the tie out. Without a metric, the repair keeps the center of each smile, and errors at the quotes can grow.
+
+P-splines, for example, fit each expiry on its own, with a penalty on the second derivative of $f$ at the knots:
+
+```python
+import numpy as np
+from scipy.linalg import block_diag
+from smileforge import Clamped, build_surface, coverage_grid
+
+quotes = np.array(quotes)  # those of the quick start
+family = Clamped(coverage_grid(quotes))
+penalty = family.at(np.array(family.knots), second=True)[2]
+times, rows, metric = np.unique(quotes[:, 0]), [], []
+for T in times:
+  k, iv, error = quotes[quotes[:, 0] == T, 1:].T
+  atm = np.interp(0, k, iv)
+  a = atm * np.sqrt(T)
+  f, sd = (iv / atm) ** 2, 2 * iv * error / atm**2  # at the quotes
+  A = np.r_[family.at(k / a)[0] / sd[:, None], penalty]
+  y = np.r_[f / sd, np.zeros(len(penalty))]
+  rows.append([a, *np.linalg.lstsq(A, y, rcond=None)[0]])
+  metric.append(block_diag(1, A.T @ A))  # 1 for the level, which is held
+
+r = build_surface(times, rows, family, metric, fixed_level=True)
+```
+
+As fitted, these smiles fall to zero beyond the last call. The repair levels them off and hardly moves them at the quotes. Compare `r.surface.iv(T, k)` with your fit at one expiry: a row in the wrong units can still be free of arbitrage.
+
+**Not every slice can be saved.** The repair takes 30 steps at most, which can last minutes on a surface of 50 expiries, and a wing that runs off too far stays rejected. A repaired slice also says little where there are no quotes. And if one expiry is far off, because of a wrong forward for example, the repair moves its neighbors to meet it: compare the errors at the quotes before and after. Keep the knots near them, as `coverage_grid` does, penalize what they do not determine, and leave expiries with few quotes to the interpolation. On 108 synthetic markets of the benchmark (seeds 0 to 8), the fit above is always saved, and all but twice with two more knots at ±8 and a hundredth of the penalty.
+
+## The two fits
+
+`fit(quotes, model="lscw", **options)` calls `fit_lscw` or `fit_cvi`, whose docstrings say more. Both return the `surface`, the number of `repairs` and the errors at the quotes.
+
+### LSCW
+
+The parameters `[level, skew, curv, put1, call1, ...]` are read off the smile: the at-the-money volatility times $\sqrt T$, the slope and the curvature of $f$ around the money, and its outward slopes from knot to knot in the wings. The fit, a robust least squares without constraints, is fast. `project` repairs parameters changed by hand.
+
+- `grid=coverage_grid(quotes)`: the knots, at 0, ±0.5, ±1, then doubling, out to the last quotes, at least to ±2 and at most to ±32.
+- `previous=None`: a surface for the same expiries, to start from and center the prior on.
+- `prior_sd`: standard deviations of the prior, 0.15 on $\log a$ and 30 on the other parameters.
+- `term_sd=0.35`: ties consecutive expiries, with this standard deviation of a parameter's change per square root of a year; `inf` across an event.
+- `roughness_sd=3`: scale of a penalty on $\int f''^2$, which continues the trend of the quotes into the wings.
+- `huber=3`: beyond this many quote errors, a residual counts linearly.
+- `max_steps=30`: at most so many Gauss–Newton steps, halvings included. The fit usually ends after 3 to 7, later where quotes are far off the smile.
+
+### CVI
+
+`fit_cvi` is written from Deschatres, "Convex volatility interpolation" (Risk, February 2026). One quadratic program fits all expiries, under constraints against arbitrage at finitely many strikes; the repair sees to the others. It reads an error as half a spread, or takes rows `[T, log(K/F), mid, bid, ask]` of volatilities, with NaN for a missing side.
+
+- `knots=15`: their number, or the knots themselves.
+- `anchor`: the at-the-money volatility in $a$, by default from the quotes. The repair holds it.
+- `smoothing=0.05`: weight of the penalty on the total variation of $f''$.
+- `term_sd=inf`: as in LSCW; not in the paper, and off.
+- `strikes=20`: how many for each constraint.
+- `passes=2`: programs solved in turn, the first without the density condition.
+
+The defaults follow the paper. The evidence in our note also uses the knots of LSCW, less smoothing and tied expiries. This makes CVI much more accurate, about as much as LSCW:
+
+```python
+import numpy as np
+from smileforge import coverage_grid, fit_cvi
+
+T, k, mid_iv, _ = np.transpose(quotes)
+grid = coverage_grid(np.c_[T, k, mid_iv])  # takes no NaN: no bid, no ask
+r = fit_cvi(quotes, knots=grid, smoothing=0.005, term_sd=0.5)
+```
+
+## Evaluating the surface
+
+A surface `s` has `s.iv(T, k)`, `s.call(T, k)` and `s.otm(T, k)`, for one date and any number of log-strikes. Prices are in units of the discounted forward. `otm` is the put for $k<0$ and the call otherwise, precise far in the wings.
+
+Between two expiries, the surface averages total volatilities $V=\sigma\sqrt T$ along rays from the origin: at the same $k/V$, not at the same $k$. At the money, total variance is a power of time: a constant volatility stays constant. Before the first expiry, the smile keeps the shape $f$ and the at-the-money volatility of the first slice.
+
+To store a surface, keep `s.times`, `s.parameters` and the knots, unrounded: `Surface(times, parameters, family)` certifies them again.
 
 ## Scope of the guarantee
 
-The certificate covers static arbitrage for European options under these assumptions:
-
-- deterministic discounting;
-- proportional carry;
-- positive forwards.
-
-It holds for every positive strike, from time zero to the last fitted expiry. It concerns the mathematical spline defined by the stored binary64 parameters. Floating-point evaluation and IV inversion are tested separately.
-
-- The `Surface` constructor reruns the exact certificate. Proofs are cached per slice and per pair of adjacent slices, keyed on the exact stored numbers, so a slice already proven (for example a fitted expiry inside a refined surface) is not proven again. That certificate checks four things in integer Bernstein arithmetic:
-    - variance stays positive;
-    - the density stays nonnegative on every polynomial segment;
-    - both infinite affine wings are valid;
-    - total variance does not decrease between adjacent expiries, at common $k$ over the merged knot partitions and the tails.
-- A failed obligation raises a subclass of `Rejected`:
-    - `Violation` when the exact spline provably breaks the condition. The exception's `k` attribute is a witness strike for a failed cell (the polynomial is negative there) and $\pm\infty$ for reversed tail slopes; for a failed wing (Lee bound, outward slope or wing quadratic) it is the end knot where the wing starts, which is not itself a witness.
-    - `Inconclusive` when the sufficient test runs out of subdivisions (depth nine) without finding a witness, for example at a tangency.
-
-  The certificate is sound but not complete: a rejection is not a proof of arbitrage. Invalid input raises plain `Rejected`. In every case, treat the exception as a failed update and never publish a fallback surface. [docs/certificate.md](docs/certificate.md) maps each obligation to the arbitrage conditions it enforces.
-- A certified fit can still fit the quotes poorly, especially where few strikes are quoted. The method is a bounded local search, with no guarantee of a global optimum.
-
-The criterion follows Gatheral and Jacquier, [Arbitrage-free SVI volatility surfaces](https://arxiv.org/abs/1204.0646).
+- It covers static arbitrage in European options, under deterministic discounting, proportional carry and positive forwards.
+- It is about the spline that the stored numbers define. Evaluating it adds rounding errors, which are tested, not proved.
+- The certificate can reject a surface without arbitrage. With several expiries, slices that pass the bound $w-\tfrac12kw'\le24$ before both neighbors are on their straight wings (an at-the-money $\sigma\sqrt T$ of about 4.9, less for some shapes) get no surface, and the repair does not aim at it.
+- It promises no good fit: a certified surface can be far from the quotes, above all where they are few.
 
 ## Code map
 
-- `src/smileforge/surface.py`: spline basis, smile evaluation, normalized calls and interpolation in time.
-- `src/smileforge/fit.py`: robust Gauss–Newton fit, priors, banded term smoothing (on by default), and projection.
-- `src/smileforge/repair.py`: numerical proposals. It linearizes the active constraints and solves for corrections with a dual NNLS step.
-- `src/smileforge/exact.py`: the independent all-strike certificate, in Python integers and fractions, with proofs cached per slice and per adjacent pair.
-- `src/smileforge/refine.py`: certified refinement in time.
+In `src/smileforge/`:
 
-Everything else supports the research and is never imported by `smileforge`:
+- `build.py`: the steps in sequence.
+- `_repair.py`, `exact.py`, `surface.py`: repair, certify, interpolate.
+- `filter.py`: the signs of the certificate that floating point can prove.
+- `family.py`: the interface of the families; `natural.py`, `bspline.py`: `Natural` and `Clamped`.
+- `lscw.py`, `cvi.py`: the two fits.
 
-- `src/experiments/`: data collection and benchmarks ([src/experiments/README.md](src/experiments/README.md)).
-    - `collect/`: snapshot collectors (SPX from Yahoo and ThetaData, Deribit public API, frozen quote caches).
-    - `benchmark/`: the comparison against CVI and fast-vollib, run in the same locked environment (the `bench` group).
-    - `demo.py`: controlled synthetic markets; `replay.py`: the regression benchmark.
-- `docs/`: [certificate.md](docs/certificate.md) (the obligations and the arbitrage conditions they enforce) and [note/certified-surfaces.tex](docs/note/certified-surfaces.tex) (a short LaTeX note with the mathematics of the method and the benchmark findings; `make note` builds the PDF, and `python -m experiments.note_figure` and `python -m experiments.note_basis` regenerate its figures, `docs/figures/note-smiles.pdf` and `docs/figures/note-basis.pdf`).
-- `data/`: `fixtures/` (regression fixtures, tracked) and `manifest.csv` (every frozen snapshot with its SHA-256, tracked). `snapshots/` and `results/` hold the snapshots and raw benchmark outputs; they stay out of git.
+The rest is not in the wheel: [src/experiments](src/experiments/README.md) collects option chains and takes P-splines, CVI, CVI-optimized and LSCW through the steps.
 
 ## Development
 
-- `make check` runs ruff (lint and format check), codespell and ty; `make format` applies ruff's fixes and formatting.
-- `make test` runs pytest with coverage, `make test-lowest` runs it against the lowest supported NumPy and SciPy.
-- The pre-commit hooks (`make sync` installs them) run the same checks on every commit, and CI runs them on every pull request.
-- [AGENTS.md](AGENTS.md) holds the conventions and the invariants a change must keep.
+`make sync` installs the locked environment with [uv](https://docs.astral.sh/uv/) and the git hooks, `make check` runs the linters and the type checker, and `make test` the tests. [AGENTS.md](AGENTS.md) has the other commands, the conventions and the invariants.
 
 ## Regression fixtures
 
-`data/fixtures/replay_bars.csv` is a total-variance snapshot of SPY with error bars, measured from a published figure. Each row is `term rank, k, w, error`. Ranks stand in for maturities, so the IVs it implies are not observed market IVs. `replay_parameters_{a,b,c,d}.csv` hold fitted parameter rows for four published smile families. Only `b` passes the certificate. The other three fail it on purpose:
+In `data/fixtures/`:
 
-- `a` fails on tail-slope order;
-- `c` and `d` fail on the butterfly condition.
-
-The replay withholds successive pairs of strikes within each term, over five folds, and fits all terms jointly.
+- `replay_bars.csv`: total variances of SPY with error bars, measured from a published figure, as `rank, k, w, error`. Ranks stand in for expiries.
+- `replay_parameters_{a,b,c,d}.csv`: four published families of smiles. Only `b` passes the certificate: `a` fails on purpose on the order of the tail slopes, `c` and `d` on the butterfly condition.
+- `replay_measured.json`: what `make replay` must print, times and versions excepted.

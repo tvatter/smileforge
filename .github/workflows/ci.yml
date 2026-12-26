@@ -58,7 +58,7 @@ jobs:
           enable-cache: true
       - name: Install (core and test only)
         if: matrix.groups == 'core'
-        run: uv sync --no-default-groups --group test
+        run: uv sync --no-default-groups --group test --extra cvi
       - name: Install (all groups)
         if: matrix.groups == 'all'
         run: uv sync --all-groups
@@ -104,7 +104,7 @@ jobs:
         with:
           enable-cache: true
       - name: Run the core tests with the lowest direct dependencies
-        run: uv run --python 3.11 --isolated --no-default-groups --group test --resolution lowest-direct pytest
+        run: make test-lowest
 
   build:
     name: Build

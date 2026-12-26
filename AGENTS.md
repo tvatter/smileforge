@@ -2,27 +2,31 @@
 
 Conventions and invariants for contributors and coding agents. The method and
 its guarantee are in [README.md](README.md) and
-[docs/certificate.md](docs/certificate.md); the benchmark findings are in the
-note [docs/note/certified-surfaces.tex](docs/note/certified-surfaces.tex).
+[docs/certificate.md](docs/certificate.md); the evidence is in the note
+[docs/note/certified-surfaces.tex](docs/note/certified-surfaces.tex).
 
 ## Layout
 
-- `src/smileforge/`: the method only. It depends on NumPy and SciPy and never
-  imports `experiments`. It is the only package in the wheel.
+- `src/smileforge/`: the method, the only package in the wheel. It depends on
+  NumPy and SciPy and never imports `experiments`; `fit_cvi` imports Clarabel,
+  the extra `cvi`, when it runs. `build.py` runs the steps: `exact.py` (with
+  `filter.py`), `_repair.py` and `surface.py`. They take any spline family
+  (interface: `family.py`), such as `natural.py` and `bspline.py`. Only
+  `lscw.py` is specific to LSCW and only `cvi.py` to CVI.
 - `src/experiments/`: research support: snapshot collectors (`collect/`), the
-  comparison harness (`benchmark/`), the demo and the replay benchmark.
-- `tests/`: pytest suite. `test_bench.py` needs the `bench` dependency group
-  and skips without it.
-- `data/`: `fixtures/` and `manifest.csv` are tracked. `snapshots/` and
-  `results/` are not; `$SMILEFORGE_DATA` points elsewhere when needed (for
-  example from a worktree to the main checkout's `data/`).
+  benchmark (`benchmark/`), the demo, the replay and the note's figures.
+- `tests/`: `test_bench.py` skips without the `bench` group,
+  `test_cvi.py` without the extra `cvi`.
+- `data/`: `fixtures/` and `manifest.csv` are tracked, `snapshots/` and
+  `results/` are not. `$SMILEFORGE_DATA` points elsewhere, for example
+  from a worktree to the main checkout's `data/`.
 
 ## Environment and commands
 
 [uv](https://docs.astral.sh/uv/) manages the environment from `uv.lock`.
 The default groups (`dev`, `bench`) give one environment for tests, lint and
 benchmarks. On Python 3.12 the lock reproduces the reference stack (NumPy
-2.3.5, SciPy 1.17.0, the pinned comparators).
+2.3.5, SciPy 1.17.0, Clarabel 0.11.1).
 
 | Command | What it runs |
 |---|---|
@@ -30,7 +34,7 @@ benchmarks. On Python 3.12 the lock reproduces the reference stack (NumPy
 | `make check` | ruff check, ruff format check, codespell, ty |
 | `make format` | ruff fixes and formatting |
 | `make test` | pytest with coverage |
-| `make test-lowest` | core tests against the lowest allowed NumPy and SciPy |
+| `make test-lowest` | core tests against the lowest allowed NumPy, SciPy and Clarabel |
 | `make replay` | the regression benchmark |
 | `make build` | sdist and wheel |
 | `make note` | typesets the note `docs/note/certified-surfaces.tex` (latexmk) |
@@ -44,24 +48,27 @@ Add or change a dependency with `uv add` (with `--group` for a group) so that
 
 ## Invariants
 
-- **The certificate is the contract.** A `Surface` exists only if the exact
-  check passed. On `Rejected`, never publish a fallback surface; do not add a
-  code path that returns an uncertified one.
+- **The certificate is the contract.** A `Surface` exists only if its
+  certificate passed. On `Rejected`, never publish a fallback surface; do not
+  add a code path that returns an uncertified one.
 - **`src/smileforge/exact.py` stays exact.** It works in Python integers and
-  fractions; no floating point enters a decision there.
+  fractions, on coefficients that a family computes in the same way. Floating
+  point decides in `filter.py` only: it may accept a sign, under an error bound
+  proved in [docs/certificate.md](docs/certificate.md), and never rejects one.
+  A change there needs a new proof.
 - **Numerical changes are deliberate.** Formatting, lint and type fixes must
   not move any number: the non-timing output of `make replay` must stay
   identical. A change that does move numbers says why, regenerates
   `data/fixtures/replay_measured.json` and any expected values in the tests,
-  and never widens a tolerance to pass.
-- **Benchmarks compare like with like.** Every model gets the same frozen
-  observations; adapters keep each implementation's own objective,
-  constraints and diagnostics. The one exception is CVI: its pinned
-  implementation is not its author's, so the adapter follows the paper
-  where the two differ (knots spanning the quotes, calendar order at fixed
-  K/F, linear extrapolation beyond the edge knots, a failed last solve
-  counted as a failure). Snapshots are never overwritten, and
-  `data/manifest.csv` records each one with its SHA-256.
+  and never widens a tolerance to pass. The replay sees only LSCW at its
+  fitted expiries; the tests and the benchmark cover the rest.
+- **Benchmarks compare like with like.** Every fit gets the same frozen
+  observations. LSCW and CVI run with the defaults of `fit_lscw` and
+  `fit_cvi`; P-splines and CVI with optimized settings may run next to them.
+  Settings are chosen on development data only, by one rule for every fit.
+  CVI is our own implementation, written from the paper; the docstring of
+  `fit_cvi` lists the choices that the paper leaves open. Snapshots are never
+  overwritten, and `data/manifest.csv` records each one with its SHA-256.
 - **Generated results stay out of git**, except what the note and the paper
   need to be typeset: their figures (`docs/figures/note-*.pdf`,
   `docs/figures/paper-*.pdf`), and `docs/paper/numbers.tex` and
@@ -85,7 +92,7 @@ Add or change a dependency with `uv add` (with `--group` for a group) so that
 
 - Work on a branch; change `main` only through pull requests. One request,
   one pull request; follow-ups go to the one still open.
-- Commit subjects are `type(scope): subject`, e.g. `fix(fit): ...`,
+- Commit subjects are `type(scope): subject`, e.g. `fix(repair): ...`,
   `build: ...`, `docs: ...`, `ci: ...`, `test: ...`.
 - Pull requests are squashed on merge, so the squashed message has to stand
   on its own.

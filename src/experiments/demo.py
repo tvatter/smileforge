@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from smileforge import Surface, fit, parameter_names
+from smileforge import Surface, fit_lscw
 
 # The knots of the synthetic truth.
 TRUTH_GRID = (-3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25)
@@ -38,9 +38,9 @@ def synthetic(kind="smooth", n=12, seed=17):
 
 if __name__ == "__main__":
   _, quotes, _ = synthetic()
-  result = fit(quotes)
+  result = fit_lscw(quotes)
   s = result.surface
-  print("Per-expiry parameters", parameter_names(s.grid))
+  print("Per-expiry parameters", s.family.names())
   print("Input IV RMSE in basis points", round(10000 * result.iv_rmse, 2))
   print("One-month IV at k = -0.10, 0 and 0.10", s.iv(1 / 12, [-0.1, 0.0, 0.1]))
   print("One-month normalized ATM call", s.call(1 / 12, 0.0))

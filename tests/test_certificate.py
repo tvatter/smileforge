@@ -4,6 +4,7 @@ priors."""
 import copy
 import pickle
 from fractions import Fraction as F
+from itertools import pairwise
 
 import numpy as np
 import pytest
@@ -19,10 +20,17 @@ from smileforge import (
   Violation,
   certify,
   coverage_grid,
-  fit,
+  fit_lscw,
 )
-from smileforge.exact import _scan, _tail, basis_coefficients, clear_cache
-from smileforge.surface import _log_time_value, basis
+from smileforge.exact import (
+  _bounded,
+  _pair,
+  _scan,
+  _slice,
+  _tail,
+  clear_cache,
+)
+from smileforge.natural import basis, basis_coefficients, parameter_names
 
 
 def replay(panel="b"):
@@ -113,20 +121,39 @@ def test_outer_cells_are_checked():
 
 
 def test_invalid_input_is_neither():
-  with pytest.raises(Rejected) as ctx:
-    certify(FIXTURE_GRID, [[-0.1] + [0] * 7])
-  assert not isinstance(ctx.value, (Violation, Inconclusive))
+  for level in (-0.1, 0.0):
+    with pytest.raises(Rejected) as ctx:
+      certify(FIXTURE_GRID, [[level] + [0] * 7])
+    assert not isinstance(ctx.value, (Violation, Inconclusive))
 
 
 def test_lee_boundary():
   # Scaled tail test with h = g = den = ad = 1 and level a: a*m = 2 is
-  # rejected.
+  # rejected, however high the variance at the end knot.
   assert not _tail(1, 1, 1, 1, 1, 1, 2, 1)
+  assert not _tail(100, 1, 1, 1, 1, 1, 2, 1)
   assert _tail(4, 1, 1, 1, 1, 1, 1, 1)
   # A steep call wing fails as an exact violation, never as inconclusive.
   row = [0.2] + [0] * 6 + [12.0]
   with pytest.raises(Violation):
     certify(FIXTURE_GRID, [row])
+
+
+@pytest.mark.parametrize(
+  ("rows", "check", "k"),
+  [
+    ([[1.7e308, 0, 0, 0, 0, 0, -5e-309, 0]], "wing", np.inf),
+    ([[1.7e308, 0, 0, 0, 0, 0.5, 0, 0]], "butterfly", -np.inf),
+    ([[1.7e308] + [0] * 7, [1e307] + [0] * 7], "calendar", -np.inf),
+  ],
+)
+def test_failure_beyond_binary64_is_still_a_violation(rows, check, k):
+  # With a huge level the reported strike a z overflows binary64. The
+  # failure must stay a Rejected, which callers catch, located at +-inf.
+  clear_cache()
+  with pytest.raises(Violation) as ctx:
+    certify(FIXTURE_GRID, rows)
+  assert (ctx.value.check, ctx.value.k) == (check, k)
 
 
 def test_surface_refuses_both():
@@ -173,7 +200,7 @@ def test_linear_scaling_keeps_density():
   # lambda, so g >= 0 at lambda = 0 and 1 implies it on [0, 1].
   k = np.linspace(-1.5, 1.5, 3001)
   _, q, _ = synthetic("event")
-  fits = [fit(to_iv(bars())).surface, fit(q).surface]
+  fits = [fit_lscw(to_iv(bars())).surface, fit_lscw(q).surface]
   for grid, rows in (
     (FIXTURE_GRID, replay("b")),
     *((s.grid, s.parameters) for s in fits),
@@ -199,6 +226,39 @@ def test_short_end_prices():
 
 
 # Numerics
+def test_natural_coefficients_define_the_basis_of_the_note():
+  # Cubic on each cell, C^2 at the interior knots, f'' = 0 at the end knots
+  # and the note's knot values (a step for the skew, a bump for the
+  # curvature, one ramp per wing parameter): these determine a natural
+  # spline, so exact equality here is a check independent of its solver.
+  for grid in (FIXTURE_GRID, (-2.0, -0.75, 0.0, 0.75, 1.75, 3.0)):
+    g, ticks, div, rows = basis_coefficients(grid)
+    z = [F(t, g) for t in ticks]
+    assert z == [F(x) for x in grid]
+    o, n = z.index(F(0)), len(z) - 1
+    h = [v - u for u, v in pairwise(z)]
+    want = {
+      "skew": [z[o + 1] * ((x > 0) - (x < 0)) for x in z],
+      "curv": [z[o + 1] ** 2 / 2 * (x != 0) for x in z],
+    }
+    for r in range(1, o):
+      want[f"put{r}"] = [h[o - r - 1] * (j < o - r) for j in range(n + 1)]
+    for r in range(1, n - o):
+      want[f"call{r}"] = [h[o + r] * (j > o + r) for j in range(n + 1)]
+    names = parameter_names(grid)[1:]
+    assert set(names) == set(want)
+    for r, name in enumerate(names):
+      cells = [[F(rows[4 * j + p][r], div) for p in range(4)] for j in range(n)]
+      left = [(a, b / w, 2 * c / w**2) for (a, b, c, _), w in zip(cells, h)]
+      right = [
+        (a + b + c + d, (b + 2 * c + 3 * d) / w, (2 * c + 6 * d) / w**2)
+        for (a, b, c, d), w in zip(cells, h)
+      ]
+      assert [v[0] for v in left] + [right[-1][0]] == want[name], name
+      assert right[:-1] == left[1:], name
+      assert left[0][2] == right[-1][2] == 0, name
+
+
 def test_float_matches_rational_spline():
   rng = np.random.default_rng(3)
   g, ticks, div, rows = basis_coefficients(FIXTURE_GRID)
@@ -232,7 +292,7 @@ def test_float_matches_rational_spline():
 
 
 def test_iv_price_round_trip():
-  s = fit(to_iv(bars()), term_sd=0.15).surface
+  s = fit_lscw(to_iv(bars()), term_sd=0.15).surface
   for t in (0.5, 1.0, 2.5, 7.3, 11.0):
     k = np.linspace(-0.25, 0.25, 41)
     iv = s.iv(t, k)
@@ -263,15 +323,6 @@ def test_iv_price_round_trip():
       assert abs(np.sqrt(w / t) / vv - 1.0) <= 1e-12
 
 
-def test_times_next_to_an_expiry():
-  # One ulp beyond an expiry the weight rounds to 0 or 1: price that slice.
-  s = fit(to_iv(bars()), term_sd=0.15).surface
-  k = np.linspace(-0.25, 0.25, 11)
-  for T in s.times[1:-1]:
-    for t in (np.nextafter(T, 0), np.nextafter(T, 2 * T)):
-      np.testing.assert_allclose(s.iv(t, k), s.iv(T, k), rtol=1e-9)
-
-
 def test_far_wings_stay_in_bounds():
   # Log-space time values keep far wings finite, positive and below bounds.
   s = Surface((0.01,), [[0.01] + [0.0] * 7], FIXTURE_GRID)
@@ -285,16 +336,18 @@ def test_far_wings_stay_in_bounds():
 # Priors
 def test_start_and_prior_separate():
   _, q, _ = synthetic("smooth")
-  r = fit(q, term_sd=0.15)
-  both = fit(q, previous=r.surface, term_sd=0.15).surface
-  split = fit(q, start=r.surface, prior_center=r.surface, term_sd=0.15).surface
+  r = fit_lscw(q, term_sd=0.15)
+  both = fit_lscw(q, previous=r.surface, term_sd=0.15).surface
+  split = fit_lscw(
+    q, start=r.surface, prior_center=r.surface, term_sd=0.15
+  ).surface
   assert both.parameters == split.parameters
-  cold = fit(q, term_sd=0.15).surface
-  init = fit(q, start=r.surface, term_sd=0.15).surface
+  cold = fit_lscw(q, term_sd=0.15).surface
+  init = fit_lscw(q, start=r.surface, term_sd=0.15).surface
   assert init.parameters != both.parameters
   assert cold.parameters == r.surface.parameters
   with pytest.raises(ValueError, match="not both"):
-    fit(q, previous=r.surface, start=r.surface)
+    fit_lscw(q, previous=r.surface, start=r.surface)
 
 
 def test_unsmoothed_event_keeps_calendar():
@@ -304,7 +357,7 @@ def test_unsmoothed_event_keeps_calendar():
   ts[n // 2] = np.inf
   # The fit is certified; the infinite entry frees the change in shape
   # across the event gap only.
-  free, tied = (fit(q, term_sd=x, slices=0).surface for x in (ts, 0.15))
+  free, tied = (fit_lscw(q, term_sd=x).surface for x in (ts, 0.15))
   jump = [
     abs(np.diff(np.array(s.parameters)[:, 1:], axis=0)).max(1)
     for s in (free, tied)
@@ -315,19 +368,19 @@ def test_unsmoothed_event_keeps_calendar():
   for bad in (None, 0.0, np.nan, [0.15, -1.0]):
     for rows in (q, one):
       with pytest.raises(ValueError, match="term scales"):
-        fit(rows, term_sd=bad)
+        fit_lscw(rows, term_sd=bad)
   # roughness_sd=inf turns the roughness prior off: the limit of large
   # scales, and not the default.
   _, smooth, _ = synthetic("smooth")
   off, big, rough = (
-    np.array(fit(smooth, slices=0, roughness_sd=r).surface.parameters)
+    np.array(fit_lscw(smooth, roughness_sd=r).surface.parameters)
     for r in (np.inf, 1e12, 3.0)
   )
   np.testing.assert_allclose(off, big, rtol=0, atol=1e-12)
   assert abs(off - rough).max() > 1e-5
   for bad in (None, np.nan, 0.0, -1.0, [3.0]):
     with pytest.raises(ValueError, match="roughness scale"):
-      fit(q, roughness_sd=bad)
+      fit_lscw(q, roughness_sd=bad)
 
 
 # Cached proofs
@@ -371,6 +424,14 @@ def test_fixture_outcomes_pinned():
     assert outcome(replay(panel)) == want  # with the cache warm
 
 
+def test_clear_cache_forgets_every_proof():
+  proofs = _slice, _pair, _bounded
+  certify(FIXTURE_GRID, replay())
+  assert all(proof.cache_info().currsize for proof in proofs)
+  clear_cache()
+  assert not any(proof.cache_info().currsize for proof in proofs)
+
+
 def test_cached_failures_name_their_position():
   # A failing row or pair reports the index where it sits in this call.
   good, bad = replay("b")[0], replay("d")[0]
@@ -391,7 +452,7 @@ def test_cached_failures_name_their_position():
 
 def test_cached_and_fresh_agree():
   _, q, _ = synthetic("event")
-  s = fit(q).surface  # refined by default
+  s = fit_lscw(q).surface
   p = np.array(s.parameters)
   tiny = p.copy()
   tiny[::7, 3] += 1e-300  # huge per-row denominators
@@ -401,29 +462,3 @@ def test_cached_and_fresh_agree():
     clear_cache()
     assert outcome(rows, s.grid) == warm
   assert outcome(tiny, s.grid) is True
-
-
-# Inversion between expiries
-def bisect_w(s, t, k):
-  """Reference: plain bisection of the blended log time value."""
-  lo, hi, tv = s._slice(t, k)
-  for _ in range(60):
-    mid = 0.5 * (lo + hi)
-    under = _log_time_value(k, mid) < tv
-    lo, hi = np.where(under, mid, lo), np.where(under, hi, mid)
-  return 0.5 * (lo + hi)
-
-
-def test_iv_between_expiries_matches_bisection():
-  _, q, _ = synthetic("event")
-  for s in (
-    fit(to_iv(bars()), term_sd=0.15, slices=0).surface,
-    fit(q, term_sd=0.15).surface,
-  ):
-    for i in range(len(s.times) - 1):
-      a = s.parameters[i][0]
-      k = a * np.linspace(-8.0, 6.0, 701)
-      for u in (1e-12, 1e-6, 0.01, 0.5, 0.99, 1 - 1e-6, 1 - 1e-12):
-        t = s.times[i] + u * (s.times[i + 1] - s.times[i])
-        ref = np.sqrt(bisect_w(s, t, k) / t)
-        np.testing.assert_allclose(s.iv(t, k), ref, rtol=3e-13, atol=0)

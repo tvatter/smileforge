@@ -1,27 +1,49 @@
 """Benchmark CLI. Run in the project environment (`uv run`).
 
-    python -m experiments.benchmark controls  # reproducibility controls
-    python -m experiments.benchmark calendar  # CVI calendar convention
     python -m experiments.benchmark run DATASET [--models SPEC] [--workers N]
-        [--name NAME]
-    python -m experiments.benchmark timing [--reps N]
-    python -m experiments.benchmark report [DATASET ...] [--out DIR]
-    python -m experiments.benchmark diagnose [DATASET ...] [--workers N]
-        [--max-iter N] [--out DIR]
+    python -m experiments.benchmark settings
+    python -m experiments.benchmark timing DATASET ... [--models SPEC]
+        [--reps N]
+    python -m experiments.benchmark stability DATASET ... [--models SPEC]
+        [--workers N]
+    python -m experiments.benchmark report [DATASET ...]
+    python -m experiments.benchmark rules DATASET [--workers N] [--name NAME]
+        [--rules RULE ...]
+    python -m experiments.benchmark rules-report DATASET ... [--out DIR]
+        [--tex DIR]
+    python -m experiments.benchmark rules-money DATASET [--workers N]
+    python -m experiments.benchmark rules-local DATASET [--workers N]
 
-DATASET: synthetic, btc-dev, btc-test, crypto-dev, crypto-test, spx-dev,
-spx-dev3, spx-test. Snapshots are read from $SMILEFORGE_DATA (default: the
-repository's data/), results go to $SMILEFORGE_DATA/results/NAME (default
-DATASET-SPEC), the CVI diagnosis to results/cvi-diagnosis and the report
-to $SMILEFORGE_DATA/results/report. Thread
+`run` fits the models of SPEC (models.build_models: `default`, the four fits)
+to every snapshot of the data set, and resumes where it stopped (run.py).
+`settings` applies the rule that chooses their settings (report.settings) to
+the runs of `tuning` on spx-dev and crypto-dev. `timing` times the fits on one
+core (timing.py) and `stability` measures how far they move when the quotes
+do (stability.py), by default without the P-splines. `report` makes the
+tables of the note (report.py).
+
+`rules` scores the rules between expiries (rules_run.py), on snapshots that
+match data/manifest.csv, into the new directory results/rules-NAME (default
+DATASET), and with --rules only some of them, which is much faster.
+`rules-report` writes the tables and claims of such runs (rules_report.py) into
+results/rules-report, and the rows of the paper's tables (rules_tex.py) into
+the directory --tex; DATASET:calendar takes the rows in calendar time only.
+`rules-money` prices digitals, variance swaps, forward starts and local
+volatilities under these rules (rules_money.py) into
+results/rules-money-DATASET.parquet and their summary into the .csv next to
+it. `rules-local` compares the local volatility of sparse chains with that of
+the full chain, into results/rules-local-DATASET.parquet.
+
+Snapshots are read from $SMILEFORGE_DATA (default: the repository's data/) and
+must be those of data/manifest.csv; results go to $SMILEFORGE_DATA/results.
+--limit N takes N snapshots only, to try a command: spread evenly over the
+data set, but the first N for `rules`, `rules-money` and `rules-local`. Thread
 pools are capped at one thread.
 """
 
 import argparse
-import json
 import os
 import sys
-from pathlib import Path
 
 for _v in (
   "OPENBLAS_NUM_THREADS",
@@ -31,11 +53,11 @@ for _v in (
 ):
   os.environ.setdefault(_v, "1")
 
-# Thread caps must precede the NumPy import.
-import numpy as np  # noqa: E402
+# Thread caps must precede the NumPy import (pandas imports it).
 import pandas as pd  # noqa: E402
 
 from .. import DATA as ROOT  # noqa: E402
+from .. import REPO  # noqa: E402
 
 KINDS = ("smooth", "skew", "event")
 MODES = ("base", "sparse", "outliers", "no_call_wing")
@@ -54,16 +76,23 @@ def load(key):
 
 
 # Early-close sessions (13:00 ET): their end-of-day chains are near empty.
-EARLY_CLOSE = ("20250703", "20251128", "20251224")
+EARLY_CLOSE = (
+  *("20230703", "20231124", "20240703", "20241129", "20241224"),
+  *("20250703", "20251128", "20251224", "20261127", "20261224"),
+)
+# Days on which no expiry of an index has enough quotes for a forward.
+NO_FORWARD = {"ndx": ("20240425",), "rut": ()}
 # Whole ISO weeks on each side, like the weekly blocks of the bootstrap.
 SPX_TEST_FROM = pd.Timestamp("2025-06-30")  # Monday of ISO week 2025-W27
 
 
-def spx_2025(snap):
-  """ThetaData SPX end-of-day chains of 2025, early-close days excluded."""
+def spx(snap, *years):
+  """ThetaData SPX end-of-day chains of the years, early-close days
+  excluded."""
   return [
     p
-    for p in (snap / "spx").glob("*thetadata_2025*")
+    for year in years
+    for p in (snap / "spx").glob(f"*thetadata_{year}*")
     if p.stem.split("_")[-1][:8] not in EARLY_CLOSE
   ]
 
@@ -84,16 +113,31 @@ def keys(dataset):
   def rel(ps):
     return sorted(str(p.relative_to(ROOT)) for p in ps)
 
-  if dataset == "spx-dev3":  # every third development day, for comparators
-    return keys("spx-dev")[::3]
   if dataset in ("spx-dev", "spx-test"):
-    return rel(p for p in spx_2025(snap) if (dataset == "spx-dev") == dev(p))
+    return rel(p for p in spx(snap, 2025) if (dataset == "spx-dev") == dev(p))
+  if dataset == "spx-2023-24":  # from June 2023 on, where the source starts
+    return rel(spx(snap, 2023, 2024))
+  # Chains of 21 December 2026 on were looked at before the protocol's second
+  # round, so its data stop on the Friday before.
+  if dataset == "spx-2026":
+    return rel(
+      p for p in spx(snap, 2026) if p.stem.split("_")[-1][:8] <= "20261218"
+    )
+  # From 2 June 2023, after the day that tested the access to the source.
+  if dataset in ("ndx", "rut"):
+    return rel(
+      p
+      for p in (snap / dataset).glob("*thetadata_*")
+      if "20230602" <= (d := p.stem.split("_")[-1][:8]) <= "20261218"
+      and d not in (*EARLY_CLOSE, *NO_FORWARD[dataset])
+    )
   coin, _, part = dataset.partition("-")
-  if coin not in ("btc", "crypto") or part not in ("dev", "test"):
+  coins = {"btc": ["btc"], "eth": ["eth"], "crypto": ["btc", "eth"]}
+  if coin in ("btc", "eth") and part == "2022-24":  # every day
+    return rel((snap / coin).glob("*ome-cache_202[234]*"))
+  if coin not in coins or part not in ("dev", "test"):
     raise SystemExit(f"Unknown dataset {dataset}")
-  files = list((snap / "btc").glob("*ome-cache_2025*"))
-  if coin == "crypto":
-    files += list((snap / "eth").glob("*ome-cache_2025*"))
+  files = [p for c in coins[coin] for p in (snap / c).glob("*ome-cache_2025*")]
 
   def day(p):
     return pd.Timestamp(p.stem.split("_")[-1])
@@ -109,12 +153,58 @@ DATASETS = (
   "synthetic",
   "btc-dev",
   "btc-test",
+  "eth-dev",
+  "eth-test",
   "crypto-dev",
   "crypto-test",
+  "btc-2022-24",
+  "eth-2022-24",
   "spx-dev",
-  "spx-dev3",
   "spx-test",
+  "spx-2023-24",
+  "spx-2026",
+  "ndx",
+  "rut",
 )
+
+
+def check_manifest(keys):
+  """Refuse a snapshot that is not the one the tracked manifest records."""
+  from ..collect.common import sha256
+
+  want = pd.read_csv(REPO / "data" / "manifest.csv").set_index("file").sha256
+  bad = [k for k in keys if want.get(k) != sha256(ROOT / k)]
+  if bad:
+    raise SystemExit(f"Not the snapshots of data/manifest.csv: {bad[:3]} ...")
+
+
+# The snapshots that a complete data set has.
+SIZES = {
+  "synthetic": 60,
+  "btc-dev": 13,
+  "crypto-dev": 26,
+  "spx-dev": 121,
+  "btc-test": 184,
+  "spx-test": 126,
+  "btc-2022-24": 1096,
+  "spx-2026": 242,
+}
+# Days whose hidden expiries belong to the paper on averages along rays.
+NO_EXPIRIES = ("btc-2022-24", "spx-2026")
+
+
+def snapshots(dataset, limit=None):
+  """The keys of a complete data set, or `limit` of them, evenly spread. The
+  longest ones first, so that no worker is left alone with one."""
+  ks = keys(dataset)
+  if len(ks) != SIZES.get(dataset, len(ks)):
+    raise SystemExit(f"{dataset}: {len(ks)} of {SIZES[dataset]} snapshots")
+  if limit:
+    ks = ks[:: max(1, len(ks) // limit)][:limit]
+  if dataset != "synthetic":
+    check_manifest(ks)
+    ks.sort(key=lambda k: -(ROOT / k).stat().st_size)
+  return ks
 
 
 def main(argv=None):
@@ -122,84 +212,108 @@ def main(argv=None):
     prog="python -m experiments.benchmark", description=__doc__.splitlines()[0]
   )
   sub = ap.add_subparsers(dest="cmd", required=True)
-  sub.add_parser("controls")
-  c = sub.add_parser("calendar")
-  c.add_argument("--seeds", type=int, default=10)
+  sub.add_parser("settings")
+  sub.add_parser("report").add_argument("datasets", nargs="*")
   r = sub.add_parser("run")
   r.add_argument("dataset")
   r.add_argument("--models", default="default")
-  r.add_argument("--workers", type=int, default=6)
-  r.add_argument("--name")
-  r.add_argument("--limit", type=int)
   t = sub.add_parser("timing")
-  t.add_argument("--reps", type=int, default=15)
-  p = sub.add_parser("report")
-  p.add_argument("datasets", nargs="*", default=None)
-  p.add_argument("--out", help="default: $SMILEFORGE_DATA/results/report")
-  d = sub.add_parser("diagnose")
-  d.add_argument("datasets", nargs="*", default=None)
-  d.add_argument("--workers", type=int, default=6)
-  d.add_argument("--max-iter", type=int, default=5)
-  d.add_argument("--limit", type=int)
-  d.add_argument("--out", help="default: $SMILEFORGE_DATA/results/report")
+  t.add_argument("datasets", nargs="+")
+  t.add_argument("--models", default="default")
+  t.add_argument("--reps", type=int, default=3)
+  s = sub.add_parser("stability")
+  s.add_argument("datasets", nargs="+")
+  s.add_argument("--models", default="CVI,CVI-optimized,LSCW")
+  for p in (r, s):
+    p.add_argument("--workers", type=int, default=6)
+  for p in (r, t, s):
+    p.add_argument("--limit", type=int)
+  b = sub.add_parser("rules")
+  b.add_argument("dataset")
+  b.add_argument("--workers", type=int, default=6)
+  b.add_argument("--name", help="results/rules-NAME, default: the data set")
+  b.add_argument("--rules", nargs="+", help="names of rules.RULES")
+  b.add_argument("--limit", type=int)
+  c = sub.add_parser("rules-report")
+  c.add_argument("datasets", nargs="+")
+  c.add_argument("--out", help="default: $SMILEFORGE_DATA/results/rules-report")
+  c.add_argument("--tex", help="directory for the rows of the paper's tables")
+  for name in ("rules-money", "rules-local"):
+    m = sub.add_parser(name)
+    m.add_argument("dataset")
+    m.add_argument("--workers", type=int, default=6)
+    m.add_argument("--limit", type=int)
   a = ap.parse_args(argv)
   out = ROOT / "results"
-  out.mkdir(parents=True, exist_ok=True)
 
-  if a.cmd == "controls":
-    from . import controls
-    from .models import CVI, SSVI, Smileforge
+  if a.cmd == "run":
+    from .run import DESIGNS, run_many
 
-    res = controls.run([Smileforge("smileforge"), CVI(), SSVI()])
-    (out / "controls.json").write_text(json.dumps(res, indent=1, default=str))
-    for case, v in res.items():
-      print(case, "truth", np.round(v["truth"], 8))
-      for name, x in v.items():
-        if isinstance(x, dict):
-          print(f"  {name:12s} {x.get('errors_bp', x.get('error'))}")
-      if "convex_bound_bp" in v:
-        print(f"  SSVI convexity bound: {v['convex_bound_bp']:.2f} bp")
-  elif a.cmd == "calendar":
-    from . import calendar
-
-    frames = [
-      calendar.run(range(a.seeds), mu=mu).assign(mu=mu) for mu in (0.3, 1.0)
+    designs = [
+      d
+      for d in DESIGNS
+      if not (d == "expiry" and a.dataset in NO_EXPIRIES)
+      and not (d == "full" and a.models == "tuning")
     ]
-    df = pd.concat(frames)
-    df.to_csv(out / "calendar.csv", index=False)
-    print(
-      df.groupby(["mu", "case", "model"])
-      .mean(numeric_only=True)
-      .drop(columns="seed")
-      .to_string()
-    )
-  elif a.cmd == "run":
-    from .run import run_many
+    ks = snapshots(a.dataset, a.limit)
+    dest = out / f"{a.dataset}-{a.models}".replace("/", "_")
+    print(f"{len(ks)} snapshots -> {dest}", flush=True)
+    failed = 0
+    for key, error in run_many(load, ks, dest, a.models, a.workers, designs):
+      print(key, error or "", flush=True)
+      failed += error is not None
+    return f"{failed} snapshots failed" if failed else 0
+  if a.cmd == "settings":
+    from .report import fmt, settings
+
+    t = settings(out)
+    (out / "report").mkdir(exist_ok=True)
+    t.to_csv(out / "report" / "settings.csv")
+    print(fmt(t.reset_index()))
+  elif a.cmd == "timing":
+    from .models import build_models
+    from .timing import timing
+
+    for ds in a.datasets:
+      path = out / "timing" / f"{ds}.parquet"
+      timing(load, snapshots(ds, a.limit), build_models(a.models), path, a.reps)
+  elif a.cmd == "stability":
+    from .stability import stability
+
+    for ds in a.datasets:
+      path = out / "stability" / f"{ds}.parquet"
+      stability(load, snapshots(ds, a.limit), a.models, path, a.workers)
+  elif a.cmd == "report":
+    from .report import report
+
+    report(out, a.datasets)
+  elif a.cmd == "rules":
+    from .rules_run import run
 
     ks = keys(a.dataset)[: a.limit]
-    dest = out / (a.name or f"{a.dataset}-{a.models}")
+    if a.dataset != "synthetic":
+      check_manifest(ks)
+    dest = out / f"rules-{a.name or a.dataset}"
     print(f"{len(ks)} snapshots -> {dest}", flush=True)
-    for key, n, err in run_many(load, ks, dest, a.models, a.workers):
-      print(f"{key}: {n} target rows" + (f"\n{err}" if err else ""), flush=True)
-  elif a.cmd == "timing":
-    from .timing import main as timing
+    run(load, ks, dest, a.workers, a.rules)
+  elif a.cmd == "rules-report":
+    from .rules_report import main as rules_report
 
-    timing(out, a.reps)
-  elif a.cmd == "report":
-    from .report import main as report
+    rules_report(out, a.datasets, a.out, a.tex)
+  elif a.cmd in ("rules-money", "rules-local"):
+    from . import rules_money
 
-    report(out, a.datasets or None, a.out)
-  elif a.cmd == "diagnose":
-    from .diagnose import diagnose, table
-    from .report import DATASETS, fmt
-
-    for ds in a.datasets or DATASETS:
-      diagnose(ds, a.workers, a.max_iter, a.limit)
-    dest = Path(a.out) if a.out else out / "report"
-    dest.mkdir(parents=True, exist_ok=True)
-    tab = table(out)
-    tab.to_csv(dest / "cvi_diagnosis.csv")
-    print(fmt(tab.T))
+    ks = keys(a.dataset)[: a.limit]
+    if a.dataset != "synthetic":
+      check_manifest(ks)
+    dest = out / f"{a.cmd}-{a.dataset}.parquet"
+    if a.cmd == "rules-local":
+      rules_money.run(load, ks, dest, a.workers, rules_money.local)
+    else:
+      rules_money.run(load, ks, dest, a.workers)
+      tab = rules_money.summary(pd.read_parquet(dest))
+      tab.to_csv(dest.with_suffix(".csv"))
+      print(tab.round(3).to_string())
 
 
 if __name__ == "__main__":

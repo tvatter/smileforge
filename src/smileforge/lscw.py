@@ -1,26 +1,23 @@
-"""Robust direct fit in normalized smile parameters, with exact final checks."""
+"""LSCW: a robust direct fit in normalized smile parameters, with exact final
+checks."""
 
-from dataclasses import dataclass
+import time
 
 import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 
-from .exact import Rejected, validate_grid
-from .refine import Refined, _count, refine
-from .repair import repair
-from .surface import Surface, basis
-
-
-@dataclass(frozen=True)
-class Result:
-  surface: Surface  # published: refined between expiries unless slices=0
-  steps: int
-  repairs: int
-  iv_rmse: float
-  within_error: float
-  max_error_units: float
-  fitted: Surface  # the fitted expiries only (surface itself if slices=0)
-  refinement: Refined | None  # None if slices=0
+from ._repair import _checked
+from .build import (
+  _build,
+  _central,
+  _lap,
+  _result,
+  _term_weights,
+  build_surface,
+)
+from .family import family_of
+from .natural import Natural, basis, validate_grid
+from .surface import Surface
 
 
 def _decode(x):
@@ -29,63 +26,36 @@ def _decode(x):
   return out
 
 
-def _proposal(grid, x, metric):
-  try:
-    y, it = repair(grid, x, metric)
-  except (
-    ValueError,
-    RuntimeError,
-    np.linalg.LinAlgError,
-    FloatingPointError,
-  ) as exc:
-    raise Rejected("Could not solve the local projection") from exc
-  return _decode(y), it
+def _grid(grid):
+  """The knots of a natural-spline family or of a bare grid (which means
+  that family). fit_lscw and project only know LSCW's natural spline."""
+  family = family_of(grid)
+  if not isinstance(family, Natural):
+    raise ValueError(
+      "fit_lscw and project support natural-spline grids only, not "
+      + type(family).__name__
+    )
+  return family.knots
 
 
 def project(times, parameters, grid, scale=None):
-  """Repair existing parameters, measured in log-level and shape scales.
+  """Certified surface from existing parameters, repaired if need be.
 
-  Returns (verified Surface, number of correction steps). No optimality claim.
+  grid is a knot grid or a Natural family. Parameters that certify are kept
+  as they are; others are repaired, with moves measured in the scales `scale`
+  of the log level and of the shape, and certified again (build_surface).
+  Returns (Surface, number of repair steps). No optimality claim.
   """
-  grid = validate_grid(grid)
-  x = np.array(parameters, dtype=float, copy=True)
-  if (
-    x.ndim != 2
-    or not len(x)
-    or x.shape[1] != len(grid)
-    or (x[:, 0] <= 0).any()
-    or not np.isfinite(x).all()
-  ):
-    raise ValueError("Expected finite parameters with positive levels")
-  x[:, 0] = np.log(x[:, 0])
+  grid = _grid(grid)
+  rows = _checked(Natural(grid), parameters)
   sd = np.broadcast_to(
-    [0.01] + [0.1] * (len(grid) - 1) if scale is None else scale, x.shape
+    [0.01] + [0.1] * (len(grid) - 1) if scale is None else scale, rows.shape
   )
   if np.any(sd <= 0) or not np.isfinite(sd).all():
     raise ValueError("Invalid projection scale")
-  metric = np.eye(x.shape[1])[None, :, :] / sd[:, :, None] ** 2
-  out, it = _proposal(grid, x, metric)
-  return Surface(times, out, grid), it
-
-
-def _central(t, k, w):
-  """Central total variance, the ATM a^2, of each expiry.
-
-  t, k and w are the quotes' times, log-moneyness and total variances,
-  sorted by (t, k); the result follows np.unique(t). The variance at k = 0
-  is interpolated from each expiry's quotes. An expiry quoted on one side
-  of the forward only says little about its central variance: its rate
-  w/T is interpolated in time from the expiries quoted on both sides, flat
-  beyond them. With no such expiry, the nearest quote's variance is kept.
-  Both fit's start and coverage_grid use it."""
-  times, split = np.unique(t, return_index=True)
-  ends = list(zip(split, np.r_[split[1:], len(t)]))
-  central = np.array([np.interp(0.0, k[a:b], w[a:b]) for a, b in ends])
-  both = np.array([k[a] <= 0 <= k[b - 1] for a, b in ends])
-  if both.any():
-    rate = np.interp(times, times[both], central[both] / times[both])
-    central = np.where(both, central, times * rate)
-  return central
+  metric = np.eye(rows.shape[1])[None, :, :] / sd[:, :, None] ** 2
+  r = build_surface(times, rows, grid, metric)
+  return r.surface, r.repairs
 
 
 RUNGS = (2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0)
@@ -98,10 +68,11 @@ def coverage_grid(quotes, h=0.5):
   each side: the most extreme quoted z = k/a over all expiries, rounded up
   to the next of RUNGS. The outer knot is capped at the last rung, 32:
   quotes beyond z = +-32 lie on the affine wing past it. a is each
-  expiry's ATM total standard deviation, estimated as fit's start does,
+  expiry's ATM total standard deviation, estimated as fit_lscw's start does,
   so that an expiry quoted on one side of the forward takes its level from
-  the others. Rows are [T, k, IV, ...], as for fit: finite, with T and IV
-  positive.
+  the others. Rows are [T, k, IV, ...], as for fit_lscw: finite, with T and IV
+  positive. The default h suits tight, long-dated SPX quotes, whose curvature
+  lies within |z| < 1.
   """
   rows = np.asarray(quotes, float)
   if (
@@ -140,7 +111,7 @@ def roughness(grid):
   f'' is linear on each cell and zero beyond the end knots, so the integral
   is exact: h (a^2 + a b + b^2) / 3 on a cell of width h with end values a
   and b. Linear shapes are in its null space."""
-  B = basis(validate_grid(grid))
+  B = basis(_grid(grid))
   z = B.z
   c = B.at(z, second=True)[2]  # f'' at the knots, zero at both ends
   a, b, h = c[:-1], c[1:], np.diff(z)
@@ -167,7 +138,9 @@ def _loss(grid, x, idx, k, w, err, split, prior, sd, huber, rough):
   grad = np.add.reduceat(Y * u[:, None], split, axis=0) + (x - prior) / sd**2
   hess += rough  # on the shape itself, whatever the prior center
   grad += x @ rough
-  return hess, grad
+  near = np.minimum(abs(u), huber)
+  cost = np.sum(near * (2 * abs(u) - near)) + np.sum((x @ rough) * x)
+  return hess, grad, (cost + np.sum(((x - prior) / sd) ** 2)) / 2
 
 
 def _term_step(x, h, g, weight):
@@ -189,16 +162,11 @@ def _term_step(x, h, g, weight):
 
 
 def _matched(source, grid, times):
-  """Parameters of a Surface or (terms, knots) array, as [log(level), shape].
-
-  A Surface may hold more slices than the expiries, as a refined one does;
-  its rows at the expiries are used."""
+  """Parameters of a Surface or (terms, knots) array, as [log(level), shape]."""
   if isinstance(source, Surface):
-    times = tuple(map(float, times))
-    rows = dict(zip(source.times, source.parameters))
-    if source.grid != grid or not all(t in rows for t in times):
+    if source.family != Natural(grid) or source.times != tuple(times):
       raise ValueError("Warm start requires matching maturities and grid")
-    source = [rows[t] for t in times]
+    source = source.parameters
   x = np.array(source, dtype=float)
   if (
     x.shape != (len(times), len(grid))
@@ -212,22 +180,23 @@ def _matched(source, grid, times):
   return x
 
 
-def fit(
+def fit_lscw(
   quotes,
   grid=None,
   previous=None,
   prior_sd=None,
-  max_steps=6,
+  max_steps=30,
   huber=3.0,
   term_sd=0.35,
   start=None,
   prior_center=None,
-  slices=4,
   roughness_sd=3.0,
+  trace=None,
 ):
   """Fit rows [time in years, log(K/F), Black IV, one-sigma IV error].
 
-  All vols are absolute decimals. grid defaults to the grid of a previous,
+  All vols are absolute decimals. grid, a knot grid or a Natural family
+  (fit_lscw only fits natural splines), defaults to the grid of a previous,
   start or prior_center Surface, so that a sequence of fits keeps one grid,
   and otherwise to coverage_grid(quotes). The optional previous surface,
   with identical expiries and grid, supplies the initial parameters and
@@ -240,7 +209,7 @@ def fit(
   both sides.
 
   prior_sd broadcasts to (terms, knots) in [log(level), skew, curv, ...]
-  coordinates; by default 0.15 on log(level) and 3 on the shape
+  coordinates; by default 0.15 on log(level) and 30 on the shape
   parameters. roughness_sd adds a prior on the roughness of each shape,
   the integral of f''(z)^2 over the knots divided by 2 roughness_sd^2;
   +inf turns it off. term_sd penalizes changes in shape between adjacent
@@ -249,11 +218,20 @@ def fit(
   over a month. It broadcasts to (terms-1, knots-1); +inf turns it off,
   and an entry of +inf allows an event discontinuity in that gap.
 
-  slices certified slices are inserted between adjacent expiries by
-  `refine` (0 keeps the plain blend between fitted expiries); a warm start
-  from a refined surface uses its rows at the expiries.
+  A residual beyond huber errors counts linearly instead of quadratically.
+  The Gauss-Newton steps end with one that changes no parameter by 1e-4 or
+  more. One that raises the objective is taken again, half as long, until it
+  does not.
+  max_steps bounds the number of steps, each halving included: a result with
+  that many `steps` may not have converged.
+
   The returned surface is always certified. A poor fit to quotes is possible.
+
+  trace, a dict, records for benchmarks the wall time (ms) of each stage:
+  fit_ms (from the call to the fitted parameters), then what
+  `build_surface` records. It changes no result.
   """
+  t0 = time.perf_counter()
   rows = np.asarray(quotes, float)
   if (
     rows.ndim != 2
@@ -272,13 +250,14 @@ def fit(
     or max_steps < 1
   ):
     raise ValueError("Expected positive Huber threshold and step budget")
-  slices = _count(slices)
+  given = [s for s in (previous, start, prior_center) if isinstance(s, Surface)]
+  if any(not isinstance(s.family, Natural) for s in given):
+    raise ValueError(
+      "A warm start needs a natural-spline surface: fit_lscw only fits Natural"
+    )
   if grid is None:
-    given = [
-      s for s in (previous, start, prior_center) if isinstance(s, Surface)
-    ]
-    grid = given[0].grid if given else coverage_grid(rows)
-  grid = validate_grid(grid)
+    grid = given[0].family.knots if given else coverage_grid(rows)
+  grid = _grid(grid)
   t, k, iv, e = rows[np.lexsort((rows[:, 1], rows[:, 0]))].T
   times, split, idx = np.unique(t, return_index=True, return_inverse=True)
   idx = idx.reshape(-1)
@@ -298,7 +277,7 @@ def fit(
     x = _matched(previous, grid, times)
     prior = x.copy()
   sd = np.broadcast_to(
-    [0.15] + [3.0] * (m - 1) if prior_sd is None else prior_sd, x.shape
+    [0.15] + [30.0] * (m - 1) if prior_sd is None else prior_sd, x.shape
   )
   if not np.isfinite(sd).all() or (sd <= 0).any():
     raise ValueError("Expected positive, finite prior scales")
@@ -308,45 +287,35 @@ def fit(
   rough = np.zeros((m, m))
   if np.isfinite(roughness_sd):  # +inf: no roughness prior
     rough[1:, 1:] = roughness(grid) / roughness_sd**2
-  # Check term_sd before broadcasting: with one expiry it broadcasts to an
-  # empty array, on which any test passes.
-  ts = np.asarray(term_sd, float)
-  if np.isnan(ts).any() or (ts <= 0).any():
-    raise ValueError("Expected positive term scales")
-  ts = np.broadcast_to(ts, (n - 1, m - 1))
-  if n > 1:
-    ts = ts * np.sqrt(np.diff(times))[:, None]
-    wt = np.column_stack([np.zeros(n - 1), 1 / ts**2])
-  else:
-    wt = None
+  term = _term_weights(term_sd, times, m - 1)
+  term = np.column_stack([np.zeros(n - 1), term])  # none on the level
   with np.errstate(over="raise", invalid="raise", divide="raise"):
+    least, best, step, share = np.inf, x, np.zeros_like(x), 1.0
     for iteration in range(1, int(max_steps) + 1):  # noqa: B007 (read after the loop)
-      h, g = _loss(grid, x, idx, k, w, err, split, prior, sd, huber, rough)
-      if wt is not None:
-        h, step = _term_step(x, h, g, wt)
+      H, g, cost = _loss(
+        grid, x, idx, k, w, err, split, prior, sd, huber, rough
+      )
+      cost += np.sum(term * np.diff(x, axis=0) ** 2) / 2
+      if cost > least:  # too far: half as far, now alike for all expiries
+        share /= 2
+        x = best - share * step
+        continue
+      least, best = cost, x
+      if n > 1:
+        h, step = _term_step(x, H, g, term)
       else:
-        step = np.linalg.solve(h, g[..., None])[..., 0]
+        h, step = H, np.linalg.solve(H, g[..., None])[..., 0]
       damp = np.maximum(
         1, np.maximum(abs(step[:, 0]) / 0.20, abs(step[:, 1:]).max(1) / 1.0)
       )
-      x -= step / damp[:, None]
-      if abs(step).max() < 2e-7:
+      # Tied expiries damped each on its own need not go downhill together.
+      share = 1 / damp.max()
+      x = x - step / damp[:, None]
+      if abs(step).max() < 1e-4:
         break
-    # Hold the local curvature from the last iteration fixed during repair.
-    out, repairs = _proposal(grid, x, h)
-    surface = Surface(times, out, grid)
-    a = out[idx, 0]
-    H = basis(grid).at(k / a)[0]
-    f = 1 + np.einsum("ij,ij->i", H, out[idx, 1:])
-    residual = a * np.sqrt(f / t) - iv
-  refined = refine(surface, slices) if slices else None
-  return Result(
-    refined.surface if refined else surface,
-    iteration,
-    repairs,
-    float(np.mean(residual**2) ** 0.5),
-    float(np.mean(abs(residual) <= e)),
-    float(np.max(abs(residual) / e)),
-    surface,
-    refined,
-  )
+    fitted = _decode(x)
+    _lap(trace, "fit_ms", t0)
+  # A repair holds the local curvature from the last iteration fixed.
+  # It couples the expiries (term smoothing), as a banded factor.
+  built = _build(times, fitted, x, Natural(grid), h, False, trace)
+  return _result(built, iteration, idx, t, k, iv, e)
