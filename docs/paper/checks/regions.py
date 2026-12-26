@@ -1,10 +1,11 @@
 """Random averages of V along a ray, in exact arithmetic (thm:black).
 
 At one ray y, the average of jets (v, v', v'') without negative density has no
-negative density if all satisfy V^2 - k V V' <= 24, or if all lie on straight
-wings. Here the jets are random rational numbers at the edge of what each
-condition allows, and every sign is decided exactly. The proof does not rest
-on this script: it is a check against slips.
+negative density if all satisfy V^2 - k V V' <= 24, or if all satisfy k (V^2)'
+>= 0 and 2 g >= (V^2)'' >= 0, the condition for the wings. Here the jets are
+random rational numbers at the edge of what each condition allows, and every
+sign is decided exactly. The proof does not rest on this script: it is a check
+against slips.
 """
 
 import random
@@ -29,7 +30,7 @@ def bounded(y, v, p):
 
 
 def wing(y, v, p):
-  """The jet of V^2 = al + be |k| with be >= 0, or None if g < 0."""
+  """The jet with (V^2)'' = 0 and k (V^2)' >= 0, or None if g < 0."""
   p = abs(p) if y > 0 else -abs(p)
   if v**2 * (1 - p**2 / 4) < p**2 or not v:
     return None
@@ -41,7 +42,7 @@ def wing(y, v, p):
 
 for condition, name in (
   (bounded, "V^2 - k V V' <= 24"),
-  (wing, "straight wings"),
+  (wing, "k (V^2)' >= 0, 2 g >= (V^2)'' >= 0"),
 ):
   for size in (2, 3):
     done = beyond = 0
