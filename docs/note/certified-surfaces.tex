@@ -868,14 +868,15 @@ Hessian of \cref{eq:objective}, coupling included.
 
 \section{Numerical Evidence} \label{sec:evidence}
 
-% Every number of this section comes from results/report/ of the run tree
-% sf-lscw-conv (~/rx-results/sf-lscw-conv), and the comments name the file. It
-% holds P-splines and CVI as run at 5cd21c6 (sf-update), and LSCW as run at
-% 5c3a9bb, where its fit iterates until it converges. All times are of the same
-% machine.
+% Every number of this section comes from results/report/ of the run tree sf-adv
+% (~/rx-results/sf-adv/run), and the comments name the file. It was run at
+% 18f58a1. The SPX days of 2025, but one, and the settings on SPX were run at
+% d8a043f, which gives the same numbers (checked on two days). All times are of
+% the same machine, at 18f58a1.
 % The fits are called P-splines, CVI, CVI-optimized and LSCW there. The stages
-% of *_stage_accuracy.csv are fit (as fitted), repair, linear (certified slices
-% joined by total variance linear in time) and final (after the steps).
+% of *_stage_accuracy.csv are fit (as fitted), repair (the certified slices) and
+% final (after the steps). Total variance linear in time joins the slices of the
+% first two between the expiries, averages along rays those of the last.
 % The three tables are declared here so that they float to the pages of the
 % results. The report prints their rows, bold included, to note_tables.tex.
 \begin{table*}[t]
@@ -887,20 +888,20 @@ Hessian of \cref{eq:objective}, coupling included.
 \cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(l){9-10}
 & & Before & After & Before & After & Before & After & Before & After \\
 \midrule
-Synthetic & P-splines & 173 & 113 & 339 & 211 & 369 & 219 & 0.0 & 100.0 \\
-& CVI & 87 & 87 & 125 & 125 & 351 & 212 & 75.8 & 100.0 \\
-& CVI, optimized & 85 & 84 & 137 & 137 & \textbf{347} & 198 & \textbf{83.8} & 100.0 \\
-& LSCW & \textbf{60} & \textbf{55} & \textbf{105} & \textbf{97} & \textbf{347} & \textbf{194} & 39.1 & 100.0 \\
+Synthetic & P-splines & 173 & 113 & 339 & 211 & 289 & 219 & 0.0 & 100.0 \\
+& CVI & 87 & 87 & 125 & 125 & 232 & 212 & 75.8 & 100.0 \\
+& CVI, optimized & 85 & 84 & 137 & 137 & 220 & 198 & \textbf{83.8} & 100.0 \\
+& LSCW & \textbf{60} & \textbf{55} & \textbf{105} & \textbf{97} & \textbf{217} & \textbf{194} & 39.1 & 100.0 \\
 \addlinespace
-BTC & P-splines & 0.241 & 0.203 & 0.645 & 0.486 & \textbf{4.190} & 0.592 & 0.0 & 100.0 \\
-& CVI & 0.160 & 0.159 & 0.370 & 0.370 & 4.231 & 0.571 & 44.8 & 100.0 \\
-& CVI, optimized & \textbf{0.093} & \textbf{0.093} & \textbf{0.228} & \textbf{0.228} & 4.264 & \textbf{0.537} & \textbf{87.4} & 100.0 \\
-& LSCW & 0.112 & 0.109 & 0.299 & 0.270 & 4.265 & 0.539 & 69.0 & 100.0 \\
+BTC & P-splines & 0.241 & 0.203 & 0.646 & 0.487 & 1.023 & 0.591 & 0.0 & 100.0 \\
+& CVI & 0.159 & 0.159 & 0.370 & 0.370 & 0.925 & 0.570 & 44.6 & 100.0 \\
+& CVI, optimized & \textbf{0.093} & \textbf{0.093} & \textbf{0.228} & \textbf{0.228} & \textbf{0.901} & \textbf{0.536} & \textbf{87.4} & 100.0 \\
+& LSCW & 0.112 & 0.108 & 0.299 & 0.270 & 0.910 & 0.539 & 68.9 & 100.0 \\
 \addlinespace
-SPX & P-splines & 0.0096 & 0.0012 & 1.121 & 0.616 & 0.400 & \textbf{0.354} & 0.0 & 100.0 \\
-& CVI & 0.0015 & 0.0015 & 0.558 & 0.547 & 0.398 & 0.355 & 0.0 & 100.0 \\
-& CVI, optimized & \textbf{0.0008} & \textbf{0.0009} & \textbf{0.222} & \textbf{0.222} & \textbf{0.396} & \textbf{0.354} & \textbf{0.7} & 100.0 \\
-& LSCW & 0.0019 & 0.0011 & 0.337 & 0.290 & \textbf{0.396} & \textbf{0.354} & 0.0 & 100.0 \\
+SPX & P-splines & 0.0096 & 0.0012 & 1.122 & 0.617 & 0.357 & \textbf{0.354} & 0.0 & 100.0 \\
+& CVI & 0.0015 & 0.0015 & 0.557 & 0.547 & 0.354 & 0.355 & 0.0 & 100.0 \\
+& CVI, optimized & \textbf{0.0008} & \textbf{0.0010} & \textbf{0.222} & \textbf{0.222} & \textbf{0.353} & \textbf{0.354} & \textbf{0.8} & 100.0 \\
+& LSCW & 0.0019 & 0.0011 & 0.337 & 0.290 & \textbf{0.353} & \textbf{0.354} & 0.0 & 100.0 \\
 \bottomrule
 \end{tabular}
 \caption{Errors at held-out quotes as fitted (Before) and after the steps
@@ -966,19 +967,19 @@ certificate, which is fast when it rejects.}
 \multicolumn{5}{@{}l}{\emph{Synthetic, 60 surfaces}} \\
 P-splines & 59 & 60 & 11 & 150 \\
 CVI & 12 & 12 & 4 & 0.027 \\
-CVI, optimized & 6 & 9 & 5 & 0.32 \\
+CVI, optimized & 7 & 9 & 5 & 0.32 \\
 LSCW & 13 & 38 & 0 & 1.1 \\
 \addlinespace
 \multicolumn{5}{@{}l}{\emph{BTC, 184 surfaces}} \\
 P-splines & 184 & 184 & 31 & 6.3 \\
-CVI & 92 & 111 & 17 & 0.031 \\
+CVI & 88 & 110 & 17 & 0.031 \\
 CVI, optimized & 10 & 20 & 2 & 0.022 \\
 LSCW & 44 & 59 & 8 & 1.1 \\
 \addlinespace
 \multicolumn{5}{@{}l}{\emph{SPX, 126 surfaces}} \\
-P-splines & 126 & 126 & 126 & 77 \\
-CVI & 126 & 126 & 115 & 0.33 \\
-CVI, optimized & 126 & 126 & 90 & 0.14 \\
+P-splines & 126 & 126 & 126 & 76 \\
+CVI & 126 & 126 & 115 & 1.5 \\
+CVI, optimized & 126 & 126 & 91 & 0.71 \\
 LSCW & 126 & 126 & 119 & 4.0 \\
 \bottomrule
 \end{tabular}
@@ -1136,10 +1137,12 @@ fixed $K/F$, to $10^{-10}$. The certificate rejects every surface that the audit
 flags, and others that its grid or tolerance misses (\cref{tab:audit}).
 
 % The audit, sets btc-test and spx-test, conv_over_cost_surfaces and
-% conv_over_cost_quoted_surfaces: LSCW, 9 on SPX, 1 on BTC, 1 synthetic.
+% conv_over_cost_quoted_surfaces: LSCW, 9 on SPX, 1 on BTC, 1 synthetic. CVI:
+% cal_over_cost_max, 17 December.
 Few violations are worth their trading cost, a half-spread per option, except
-those of the P-splines, worth up to 150 times that cost. CVI has none here, and
-LSCW has a butterfly on 11 surfaces, on one of them within the quotes.
+those of the P-splines, worth up to 150 times that cost. CVI has a calendar
+inversion on one SPX surface, beyond the quotes, and LSCW a butterfly on 11
+surfaces, on one of them within the quotes.
 
 What suffers, on SPX, is the local volatility, the square root of
 $\partial_tw/g$ \citep{dupire1994pricing}. Where a slice has a negative density
@@ -1147,7 +1150,7 @@ or falls below the slice before it, there is none at some date, however the
 slices are joined in time.
 % The audit, spx-test: local_surfaces, local_pct and local_above4_pct.
 As fitted, this happens between the quotes on most SPX surfaces of every fit, at
-0.03 to 1.0\% of the strikes; after the steps, nowhere. It is still not smooth:
+0.04 to 1.0\% of the strikes; after the steps, nowhere. It is still not smooth:
 halfway between two SPX expiries, it is above four times the implied one at 1.5
 to 3.3\% of the strikes.
 
@@ -1158,14 +1161,17 @@ The repair costs almost no accuracy: at strikes and wings, no error rises by
 more than 0.0002 half-spreads. It even helps the P-splines, which run off beyond
 their last quote: their error in the wings falls by 45\% on SPX, where it stays
 2.8 times that of the best fit, and by 25\% on BTC.
-% TO FILL IN: DATASET_slices.csv, the variant that repairs the four fits from
-% their slices alone (since bbeb4c0).
-Repaired from their slices alone, without the Hessian, the fits lose more, up to
-\textbf{XX} half-spreads at strikes and \textbf{XX} in the wings.
-% TO FILL IN: fits to all quotes, share of the fitted quotes priced inside the
-% spread, smallest and largest of the four fits, before and after the steps.
-On SPX, the four fits price \textbf{XX} to \textbf{XX}\% of their own quotes
-inside the bid-ask spread, and \textbf{XX} to \textbf{XX}\% after the steps.
+% spx-test_slices.csv, stage repair, columns strike_block and wing: P-splines,
+% P-splines/slices, LSCW, LSCW/slices. synthetic_slices.csv, fits less certified.
+The Hessian matters. Repaired from their slices alone, both fits of CVI lose at
+most 0.01 half-spreads, but on SPX the error of LSCW in the wings rises from
+0.29 to 0.36, and that of the P-splines from 0.62 to 0.89, with 0.22 at strikes,
+where it was 0.001. On the synthetic markets, two of the 780 fits of the
+P-splines are then rejected.
+
+% spx-test_audit.csv, columns inside_fit and inside_final: 99.84 at least.
+On SPX, each fit prices at least 99.8\% of its own quotes inside the bid-ask
+spread, before the steps and after them.
 
 % timing.csv. 0.1 ms: Surface.iv at 100 strikes and one date, on the hub.
 The repair and the certificate after it take milliseconds on the smaller sets
@@ -1187,18 +1193,18 @@ about the same, but the solver took three times longer on SPX, and 28 of the
 The solver takes 58 to 80\% of our fits of CVI; its paper reports 0.152\,s for
 46 SPX expiries, on another processor.
 
-% TO FILL IN: *_stage_accuracy.csv, stages repair (the certified slices joined
-% by total variance linear in time) and final (by rays), column expiry; column <7d on BTC.
+% *_stage_accuracy.csv, stages repair (the certified slices joined by total
+% variance linear in time) and final (by rays), column expiry; and <7d on BTC.
 \paragraph{Between the expiries} At held-out BTC expiries, averages along rays
-lower the error of all four fits by \textbf{XX} to \textbf{XX}\% against the same
-slices joined by total variance linear in time, though not within a week of expiry; on SPX, the two are
-about as accurate. \citet{vatter2026averaging} compares the rules on more data,
-and finds that most of the gain on coins comes from the ATM total variance.
+lower the error of all four fits by 38 to 41\% against the same slices joined by
+total variance linear in time, though not within a week of expiry; on SPX, the
+two are about as accurate. \citet{vatter2026averaging} compares the rules on more
+data, and finds that most of the gain on coins comes from the ATM total variance.
 
 % spx-test_paired.csv, LSCW against CVI-optimized, stratum split, level wing;
 % *_stage_accuracy.csv, stage final.
 \paragraph{LSCW} Our fit is nearly as accurate as CVI with optimized
-settings. On market data, its errors at strikes and wings are 15 to 31\% larger,
+settings. On market data, its errors at strikes and wings are 14 to 31\% larger,
 by at most 0.07 half-spreads, in the wings of SPX (95\% interval: 0.04 to 0.09),
 and the two are within 0.003 at held-out expiries. On the same knots, all fits
 choose among nearly the same curves (\cref{sec:lscw}): what separates them is
