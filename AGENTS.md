@@ -34,6 +34,9 @@ benchmarks. On Python 3.12 the lock reproduces the reference stack (NumPy
 | `make replay` | the regression benchmark |
 | `make build` | sdist and wheel |
 | `make note` | typesets the note `docs/note/certified-surfaces.tex` (latexmk) |
+| `make paper` | typesets the article and its supplement in `docs/paper/` |
+| `make paper-checks` | the scripts in `docs/paper/checks` |
+| `make paper-numbers RESULTS=...` | writes the numbers and tables of the paper from a complete run |
 
 Add or change a dependency with `uv add` (with `--group` for a group) so that
 `uv.lock` follows; the `uv-lock` hook and CI refuse a stale lock.
@@ -58,8 +61,12 @@ Add or change a dependency with `uv add` (with `--group` for a group) so that
   K/F, linear extrapolation beyond the edge knots, a failed last solve
   counted as a failure). Snapshots are never overwritten, and
   `data/manifest.csv` records each one with its SHA-256.
-- **Generated results stay out of git**, except the figures that the note and
-  the paper use (`docs/figures/note-*.pdf`, `docs/figures/paper-*.pdf`).
+- **Generated results stay out of git**, except what the note and the paper
+  need to be typeset: their figures (`docs/figures/note-*.pdf`,
+  `docs/figures/paper-*.pdf`), and `docs/paper/numbers.tex` and
+  `docs/paper/tables/`, which `make paper-numbers` writes in one go from one
+  run at one commit. Their first lines name both and have to agree
+  (`docs/paper/checks/headers.py`). Never edit these files by hand.
 
 ## Style
 
