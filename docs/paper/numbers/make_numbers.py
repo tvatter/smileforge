@@ -554,10 +554,16 @@ def asterisks(m):
     ours, other = ({k for k, v in of.items() if v == s} for s in (1, -1))
     put(f"Test{name}Ours", len(ours))
     put(f"Test{name}Other", len(other))
+    neither = {*of} - ours - other
+    names = (
+      ", ".join(" ".join(k) for k in sorted(rows)) or "none"
+      for rows in (other, neither)
+    )
     notes.append(
-      f"test, {r}: rays closer in {len(ours)} rows, farther in {len(other)} "
-      f"({', '.join(' '.join(k) for k in sorted(other))}), no difference in "
-      f"{', '.join(' '.join(k) for k in sorted({*of} - ours - other))}"
+      f"test, {r}: rays closer in {len(ours)} rows, farther in {len(other)}, "
+      "no difference in {1} (farther: {0}; no difference: {2})".format(
+        next(names), len(neither), next(names)
+      )
     )
     if r in (*PUBLISHED[1:], "rays-variance"):
       says(
