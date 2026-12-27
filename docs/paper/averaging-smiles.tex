@@ -30,8 +30,8 @@ surface between them is free of static arbitrage, for every weight that increase
 constant $24$ is sharp. At equal strike or equal delta, the average of two almost flat smiles can already have arbitrage. We
 hide expiries of index and cryptocurrency options and price them from their neighbors. Where few expiries are kept, our errors on three stock indexes are \nUsualIndexAllLo\% to \nUsualIndexAllHi\% below those of
 linear interpolation of the total variance at equal strike, at expiries more than two weeks away. They are \nCycleLo\% to
-\nCycleHi\% below if we keep the four monthly expiries that most underlyings have. The guarantee costs little accuracy: our errors are about
-those of averages at equal delta, and on average \nPoolWhite\% above those of interpolation at equal $k/\sqrt T$, at most \nCostWhiteMost\%.
+\nCycleHi\% below if we keep the four monthly expiries that most underlyings have. The guarantee costs little: on average
+our errors are slightly below those at equal delta and \nPoolWhite\% above those at equal $k/\sqrt T$, at most \nCostWhiteMost\%.
 \end{abstract}
 
 \noindent\textbf{Key words.} implied volatility surface, static arbitrage, interpolation in time, butterfly arbitrage,
@@ -1029,7 +1029,7 @@ fail for only \nBadLog{} of \nPairs{} pairs of neighboring smiles, but each pair
 
 \paragraph{What it buys.} A surface has arbitrage as soon as one pair of neighboring expiries fails. Between all expiries of an index, White's rule fails on
 \nDaysWhiteIndexLo\% to \nDaysWhiteSpxHi\% of the days with the first fit, and on \nDaysSecondLo\% to \nDaysSecondHi\% with the second, mostly because the total variance decreases in time. On the cycle these are at most
-\nDaysWhiteCycleMost\% and \nDaysWhiteCycleMostSecond\%. The failures are tiny, and most of them lie beyond the quotes. Between quoted strikes, the implied volatility at the later date is never more than
+\nDaysWhiteCycleMost\% and \nDaysWhiteCycleMostSecond\%. The failures are tiny, and most of them lie beyond the quotes. Between quoted strikes of the indexes, the implied volatility at the later date is never more than
 \nFallsFewSecond{} points too low, which is less than half the bid--ask spread. So nobody could trade on them. But where the total variance decreases, the square of the local volatility is
 negative. Averages of $V$ along rays never fail, by \cref{thm:black}. Section~\ref{S-sec:tested} of the supplement has all counts, and the use of White's rule wherever it passes a test.
 
