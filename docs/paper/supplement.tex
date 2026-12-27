@@ -26,7 +26,7 @@
 \title{Supplement to ``Interpolating Volatility Smiles between Expiries without
 Arbitrage''}
 \author{Thibault Vatter}
-\date{December 26, 2026}
+\date{December 27, 2026}
 
 \begin{document}
 \maketitle
@@ -304,7 +304,7 @@ the usual rule, of equal strike and of rays on two clocks.}
 
 \question{Does the choice of the rule matter if few expiries are
 hidden?}{Sections~\ref{A-sec:guarantee} and~\ref{A-sec:cost}}%
-The tables of the article have the cycle, the monthly chains and the sparse ones. \Cref{tab:rules} has the
+The tables of the article and \cref{tab:loose,tab:loose-second} have the cycle, the monthly chains and the sparse ones. \Cref{tab:rules} has the
 full chains, for the same rules. On the indexes all averages of
 volatilities, and those of strikes at equal probability, have about the same error. The
 three models of the price and averages of call prices have larger ones. On bitcoin and
@@ -353,10 +353,125 @@ construction. A negative change means a smaller error along rays. $\dagger$: use
 \label{tab:intervals}
 \end{table}
 
+\section{The rules without a guarantee}\label{sec:loose}
+
+\question{How much closer to the quotes are the rules without a guarantee, and is the difference more than chance?}{Section~\ref{A-sec:cost}}%
+\Cref{tab:loose,tab:loose-second} have the errors of these rules and of ours, with either fit. On the cycle the best of them has errors \nCycleCostOld\% and
+\nCycleCostSpx\% below those of $V$ along rays on SPX in the two periods and \nCycleCostRut\% on the Russell~2000, and on the Nasdaq-100 none of them is closer. On all sparse chains the errors of White's rule and of
+averages of the shape are equal to ours or lower, by up to \nCloseBest\%. Averages at equal $d_1$ or $d_2$ are between \nDeltaBest\% closer and
+\nDeltaWorst\% farther. On bitcoin and ether all these differences are below \nCloseCoin\%.
+
+\paragraph{The confidence sets.} A star marks the rules in the 95\% model confidence set of a row \citep{hansen2011model}. We start with all eight rules and test whether they have the same mean error.
+If the test rejects at 5\%, the rule with the largest error leaves, relative to its standard error, and we test again. The statistic is the largest difference of a rule from the mean of all rules left, in standard
+errors. Its distribution comes from $10{,}000$ resamples of whole weeks, as for our intervals.
+
+Averages of $V$ along rays are outside the set in \nSetOut{} of the \nSetRows{} rows with the first fit, and in \nSetOutSecond{} with the second. If we resample blocks of four weeks, they are outside in
+\nSetOutFour{} and \nSetOutSecondFour. So the difference from the closest rules is small, but it is more than chance. In the other rows our rule is inside. This does not show that it is as close as the others, because the days may be too few to
+tell. On the cycle and the monthly chain of the Nasdaq-100 our rule is in the set and White's rule is not, with either fit.
+
+Table~\ref{A-tab:free} of the article has the sets of the rules that exclude arbitrage, with the first fit and single weeks. With the second fit our rule also leaves this set on the cycle of SPX in 2023 and
+2024. With blocks of four weeks it is in the set on the monthly chain of the Russell~2000. Nothing changes for our rule in the other rows.
+
+\paragraph{All rows together.} Over the \nSetRows{} rows, the geometric mean of the ratios of the errors is \nPoolWhite\% above one against White's rule, \nPoolShape\% against averages of the shape and \nPoolLog\% against those of $\log V$
+along rays. It is \nPoolOne\% below one at equal $d_1$ and \nPoolTwo\% below at equal $d_2$. With the second fit these five numbers are \nPoolWhiteSecond\%, \nPoolShapeSecond\%, \nPoolLogSecond\%, \nPoolOneSecond\% and
+\nPoolTwoSecond\%. No 95\% interval contains zero. Against White's rule and with the first fit, it is \nPoolWhiteIndex\% above one on the indexes alone, because the rules hardly differ on bitcoin and ether, and \nPoolWhiteOut\% without SPX in 2023
+and 2024. All rows count alike, although they share days and markets. The intervals take this into account, because the weeks of the calendar are drawn for all rows together.
+
+We added the confidence sets and the last row of Table~\ref{A-tab:cost} of the article after we had seen all results, and they carry no claim.
+
+\paragraph{Where the cost comes from.} One can go from White's rule to ours in two steps, by way of averages
+of $\log V$ along rays. These and White's rule average $\log V$ with the same weight, the $s$ of \eqref{A-eq:level-rule}, and differ only in the
+coordinate. The first step, from $k/\sqrt T$ to
+$k/V$, changes the errors of \cref{tab:loose} by between $\nStepCoordLo$\% and $\nStepCoordHi$\% and removes nearly all
+failures (\cref{tab:surfaces}). The second, from $\log V$ to $V$, changes them by between $\nStepLogLo$\% and
+$\nStepLogHi$\% and brings the guarantee. For $\log V$ the condition is stronger, with $4$ in place of $24$ at
+the money, and in the wings it depends on both smiles (Proposition~\ref{A-prop:log} of the article). The skew explains a part of this cost. For
+a constant $\gamma$ between $1$ and $3/2$, the error of the skew has the factor $(\gamma-1)^2$ for $\log V$ and a larger one,
+$\gamma(\gamma-1)$, for $V$ (Appendix~\ref{A-app:skews} of the article).
+
+% loose.tex and loose-second.tex of make_numbers.py.
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llcccccccc@{}}
+\toprule
+ & & $V$ along & usual & equal & White's & equal & equal & & $\log V$\\
+options on & chain & rays & rule & strike & rule & $d_1$ & $d_2$ & shape & along rays\\
+\midrule
+\rows{loose}
+\bottomrule
+\end{tabular}
+\caption{Our rule, the usual rule and the rules without a guarantee, with the first fit: errors in half-spreads beyond two weeks. The smallest error of each row is in bold, and a star
+marks the rules in the 95\% confidence set. $\dagger$: used to choose the level.}
+\label{tab:loose}
+\end{table}
+
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llcccccccc@{}}
+\toprule
+ & & $V$ along & usual & equal & White's & equal & equal & & $\log V$\\
+options on & chain & rays & rule & strike & rule & $d_1$ & $d_2$ & shape & along rays\\
+\midrule
+\rows{loose-second}
+\bottomrule
+\end{tabular}
+\caption{The same as \cref{tab:loose}, with the second fit.}
+\label{tab:loose-second}
+\end{table}
+
 \section{How White's rule fails, and its use with a test}\label{sec:tested}
 
 \question{How large are the failures of a rule without a guarantee, and can one use it where it passes a test?}{Section~\ref{A-sec:cost}}%
-Here White's rule prices a pair of neighboring expiries if its average passes a test: over all weights and
+\paragraph{How often the rules fail.} A surface has arbitrage as soon as one pair of neighboring expiries fails.
+\Cref{tab:surfaces} counts the days on which this happens, with the first fit. Between all expiries of SPX, White's rule fails on
+\nDaysWhiteOldAll\% to \nDaysWhiteSpxHi\% of the days, mostly because the total variance decreases in time, although only
+\nPairShareWhite\% of the pairs fail in 2026. It fails on fewer days on the two other indexes, and hardly ever on bitcoin and ether. Averages of the
+shape fail more often in every row, and averages at equal $d_2$ mostly on the sparse chains.
+
+These counts depend on the fit, and the first one is the more favorable to White's rule. With the second, White's rule fails between all expiries on
+\nDaysSecondLo\% to \nDaysSecondHi\% of the days of every index sample, and for \nPairShareWhiteSecond\% of the pairs of SPX in 2026. Between quoted strikes it fails on
+\nDaysSecondQuotedLo\% to \nDaysSecondQuotedHi\% of the days. For bitcoin and ether it is \nDaysSecondCoinLo\% to \nDaysSecondCoinHi\% of the days, nearly always beyond the quotes
+(\cref{tab:surfaces-second}). In nearly every row, White's rule and averages of the shape fail on more days than with the first
+fit. At the factor $2.2$ averages at equal $d_2$ fail on fewer days or on about as many. The usual rule fails on up to \nDaysUsualSecond\% of the days, and averages of $V$ along rays never do.
+
+Between all expiries of an index one does not need White's rule, because the usual rule is about as accurate as White's there (\cref{tab:rules}) and fails on few days or none.
+Where fewer expiries are kept, the choice of the rule matters, and White's rule fails on fewer days than between all expiries. With the first fit these are at most
+\nDaysWhiteCycleMost\% of the days on the cycle of an index, \nDaysWhiteSparseMost\% on the sparse chains and \nDaysWhiteMonthlyMost\% on the monthly chain
+(\cref{tab:tested}). With the second fit they are at most \nDaysWhiteCycleMostSecond\%, \nDaysWhiteSparseMostSecond\% and
+\nDaysWhiteMonthlyMostSecond\%.
+
+Over all chains and both fits, the usual rule fails for \nBadUsual{} of \nPairs{} pairs of smiles of the indexes, bitcoin and ether, averages of $\log V$ along
+rays for \nBadLog{}, and averages of $V$ along rays for none, by Theorem~\ref{A-thm:black} of the article.
+
+\paragraph{How large the failures are.} They are small, and most of them lie beyond the quotes. Where the total variance of White's rule falls between two dates, we ask by how many
+points the implied volatility at the later date is too low. Between all expiries of an index the median is at most $\nFallsMedian$ points with the
+first fit and $\nFallsMedianSecond$ with the second. On the cycle and at the factor $2.2$ it is larger, at most $\nFallsFewMedian$ and $\nFallsFewMedianSecond$ points.
+Between quoted strikes the largest fall is \nFallsFew{} points with the first fit and \nFallsFewSecond{} with the second. None is larger than half the bid--ask spread at the
+same place (\cref{tab:falls,tab:falls-second}). So nobody could trade on them. They matter for a local volatility, whose square is
+negative where the total variance decreases.
+
+% surfaces.tex of make_numbers.py.
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llccccccc@{}}
+\toprule
+ & & $V$ along & usual & White's & equal & equal & & $\log V$\\
+options on & expiries kept & rays & rule & rule & $d_1$ & $d_2$ & shape & along rays\\
+\midrule
+\rows{surfaces}
+\bottomrule
+\end{tabular}
+\caption{Share of the days (\%) on which the surface has arbitrage at some date between the first and
+the last kept expiry: a negative density, or a total variance that decreases in time at some
+strike. In brackets, the share of the days with arbitrage between quoted strikes. All smiles come from the first fit. The
+rows of the cycle are means over its three cases. \Cref{tab:tested} has White's rule on the other chains. $\dagger$: used to choose the level.}
+\label{tab:surfaces}
+\end{table}
+
+\paragraph{White's rule with a test.} Here White's rule prices a pair of neighboring expiries if its average passes a test: over all weights and
 strikes, quoted or not, neither $g$ nor the growth of the total variance in time is below $-10^{-9}$. For
 the other pairs, averages of $V$ along rays take its place. A reader of an earlier version proposed this rule and had computed its errors on some of the days. We then fixed its definition, and what we would report about it, before
 we computed its errors ourselves.
@@ -364,11 +479,18 @@ we computed its errors ourselves.
 \Cref{tab:tested} has the results with the first fit. The errors are within \nTestedWhite\% of those of White's rule. The rows of the cycle
 are means over its three cases. The last two columns show how often the test decides: the share of the days on which at least one pair fails it, and the share of the nights on which at least one pair changes its rule.
 For the nights we follow each pair of expiries that are neighbors on two consecutive days, at most four calendar days apart.
-With the second fit the errors are within \nTestedWhiteSecond\% of those of White's rule, and a pair changes its rule on \nNightsAllSecondLo\% to
-\nNightsAllSecondHi\% of the nights between all expiries of an index and on \nNightsCycleSecondLo\% to \nNightsCycleSecondHi\% on the cycle.
+With the second fit the errors are within \nTestedWhiteSecond\%.
 
-\Cref{tab:surfaces-second} is Table~\ref{A-tab:surfaces} of the article with the second fit. In nearly every row, White's rule and averages of the shape fail on more days than with the first
-fit. At the factor $2.2$ averages at equal $d_2$ fail on fewer days or on about as many. The usual rule fails on up to \nDaysUsualSecond\% of the days, and averages of $V$ along rays never do.
+But the rule of a pair can change overnight, and the prices between its two expiries then
+move by the difference of the two rules. On the cycle of the indexes this happens to at least one pair on \nNightsCycleLo\% to \nNightsCycleHi\% of the nights with the first fit and on
+\nNightsCycleSecondLo\% to \nNightsCycleSecondHi\% with the second. Between all expiries it happens on \nNightsAllLo\% to \nNightsAllHi\% of the
+nights with the first, and on \nNightsAllSecondLo\% to \nNightsAllSecondHi\% with the second.
+
+Averages of $\log V$ along rays hardly have this problem. They fail for \nBadLog{} of \nPairs{} pairs, so with a test the rule
+would almost never change, and the errors would be those of \cref{tab:loose}, up to \nLogBest\% below ours. What
+remains is the test itself. Every pair has to be tested at all dates and strikes, and again whenever its smiles or
+the volatility at the money change, because the condition of Proposition~\ref{A-prop:log} of the article covers only a part of the pairs (\cref{tab:condition}). With averages of
+$V$ along rays, one check of each listed smile settles all dates.
 
 % tested.tex of make_numbers.py (tested.csv and tested_days.csv of rules-report).
 \begin{table}[tbp]

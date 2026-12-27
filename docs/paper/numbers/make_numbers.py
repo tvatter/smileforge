@@ -33,6 +33,7 @@ import math
 import re
 import subprocess
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -41,6 +42,7 @@ import pyarrow.parquet as pq
 
 try:
   from experiments.benchmark import rules_report as rr
+  from experiments.benchmark import rules_sets as rs
   from experiments.benchmark import stocks as st
 except ImportError as error:
   sys.exit(
@@ -81,7 +83,7 @@ CH = {
   "thin-0.8": "Five",
 }
 SPARSE = ("thin-0.4", "thin-0.8")
-# The chains of each data set in Table 5.
+# The chains of each data set in tab:surfaces of the supplement.
 SURFACES = {
   "spx-2023-24": ("all", "cycle", "thin-0.4"),
   "spx-dev": ("all", "cycle", "thin-0.4"),
@@ -116,6 +118,7 @@ FREE = (
   "blend",
 )
 LOOSE = ("usual", "strike", WHITE, "d1", "d2", "shape", "rays-log")
+COST = ("d1", "d2", WHITE)  # in the article, the others in the supplement
 RULES = {*FREE, *LOOSE} - {"usual"}  # `usual` is `strike` with another level
 LABELS = {ds: label for ds, (label, _) in DATA.items()} | {
   "spx-test": r"SPX, July--Dec.\ 2025",
@@ -132,7 +135,7 @@ CASES = {
   "since July 2025": "From July 2025 on",
   **{year: year for year in ("2023", "2024", "2025", "2026")},
 }
-# The rules whose averages can have arbitrage, in the order of Table 5.
+# The rules whose averages can have arbitrage, in the order of tab:surfaces.
 CHECKED = ("rays", "strike", WHITE, "d1", "d2", "shape", "rays-log")
 COLS = [
   "snapshot",
@@ -176,8 +179,11 @@ STOCKS = {
 # The tables that this program computes.
 OWN = (
   "samples",
+  "usual",
   "free",
+  "cost",
   "loose",
+  "loose-second",
   "surfaces",
   "surfaces-second",
   "stocks-monthly",
@@ -323,9 +329,9 @@ def header(root, files):
   )
 
 
-def load(root, ds):
-  """The errors (LSCW, main clock) and the smiles of a data set."""
-  d, f = root / f"rules-{ds}", [("fit", "=", "lscw")]
+def load(root, ds, fit="lscw"):
+  """The errors (main clock) and the smiles of a data set with one fit."""
+  d, f = root / f"rules-{ds}", [("fit", "=", fit)]
   s = pq.read_table(d / "smiles.parquet", filters=f).to_pandas()
   s = s[s.clock == rr.main_clock(s)]
   f += [("clock", "=", rr.main_clock(s)), ("rule", "in", RULES)]
@@ -352,6 +358,21 @@ def far(x):
       }
     out.append(pd.DataFrame(parts).T)
   return out
+
+
+def by_day(x):
+  """The errors of the rules on each day, beyond two weeks: a table for each
+  chain of tab:loose, with `usual` as a column."""
+  out = {}
+  for design, g in x[x.beyond].groupby("design", observed=True):
+    if design in CHAIN:
+      usual = rr.daily(g, "err")["strike"]
+      out[design] = rr.daily(g, "power").assign(usual=usual)
+  return out
+
+
+def second_fit(root, ds):
+  return by_day(load(root, ds, "cvi")[0])
 
 
 def level(x):
@@ -391,6 +412,7 @@ def market(root, ds):
     sys.exit(f"rules-report/ is of another run than rules-{ds}/: other days")
   out = dict(days=days[ds], expiries=s.groupby("snapshot").size().mean())
   out["err"], out["vol"] = far(x)
+  out["days_lscw"] = by_day(x)
   pairs, free = {}, {}
   for design, t in x[x.beyond].groupby("design", observed=True):
     for k, v in PAIRS.items():
@@ -432,18 +454,18 @@ def share(x):
   return "$<1$" if 0 < x < 0.005 else f"{100 * x:.0f}"
 
 
-def percent(x):
+def percent(x, digits=0):
   """A change in percent with its sign, but zero without one."""
-  n = round(100 * x)
-  return f"${n:+d}$" if n else "$0$"
+  t = f"{100 * x:+.{digits}f}"
+  return f"${t if t.strip('+-0.') else t[1:]}$"
 
 
-def interval(c):
+def interval(c, digits=0):
   """A change with its 95% interval."""
   if not math.isfinite(c["change"]):
     return "--"
-  ends = (percent(c[f"change_{end}"]) for end in ("lo95", "hi95"))
-  return f"{percent(c['change'])} [{', '.join(ends)}]"
+  ends = (percent(c[f"change_{end}"], digits) for end in ("lo95", "hi95"))
+  return f"{percent(c['change'], digits)} [{', '.join(ends)}]"
 
 
 def by_market(cells, chains=CHAIN, sets=DATA):
@@ -479,24 +501,196 @@ def samples(root):
   yield row("19 stocks", period, days, f"{c.mean():.0f}", "claims")
 
 
-def errors(m, rules, last=None):
-  """Rows of Tables 2 and 4: the errors of the rules, the smallest in bold.
-  With `last`, a last cell with the change from the usual rule."""
+def errors(m, rules, last=None, sets=None, fit="lscw"):
+  """Rows with the errors of the rules, the smallest in bold. With `last`, a
+  last cell with the change from the usual rule. With `sets`, the rules of the
+  confidence set of a row have a star."""
 
   def cells(ds, d):
-    if d not in m[ds]["err"].index:
+    if d not in m[ds][f"days_{fit}"]:
       return None
-    r = m[ds]["err"].loc[d, list(rules)].astype(float)
+    r = m[ds][f"days_{fit}"][d][list(rules)].mean()
     xs = [cell(v, bold=f"{v:.3f}" == f"{r.min():.3f}") for v in r]
+    if sets:
+      star = r"\rlap{$^*$}"
+      xs = [x + star * (k in sets[ds, d]) for k, x in zip(r.index, xs)]
     return xs + ([interval(m[ds]["pairs"].loc[(d, "usual")])] if last else [])
 
   return by_market(cells)
 
 
+def confidence_sets(m):
+  """The tables of 5.3 and of the supplement with the confidence sets, and how
+  often averages along rays are in them."""
+  rows = [(ds, d) for ds in DATA for d in CHAIN if d in m[ds]["days_lscw"]]
+  loose = ("rays", *LOOSE)
+
+  def sets(rules, fit="lscw", block=1):
+    return {
+      (ds, d): rs.members(m[ds][f"days_{fit}"][d][list(rules)], block)
+      for ds, d in rows
+    }
+
+  def note(name, found):
+    out = [f"{ds} {d}" for (ds, d), s in found.items() if "rays" not in s]
+    alone = [f"{ds} {d}" for (ds, d), s in found.items() if s == ["rays"]]
+    notes.append(
+      f"confidence sets, {name}: without rays in {len(out)} of {len(found)} "
+      f"rows ({', '.join(out)}), with rays alone in {len(alone)} "
+      f"({', '.join(alone)})"
+    )
+    return len(out), len(alone)
+
+  free = sets(FREE)
+  tables["free"] = errors(m, FREE, sets=free)
+  out, alone = note("rules with a guarantee, first fit", free)
+  put("FreeAlone", alone)
+  put("FreeOut", out)
+  says(
+    all(s == ["rays"] for (_, d), s in free.items() if d in SPARSE),
+    "5.3: rays are the only member of the set on every sparse chain",
+  )
+  says(
+    {k for k, s in free.items() if "rays" not in s}
+    == {(ds, "monthlies") for ds in (*SPX, "rut")},
+    "5.3: rays are outside the set on the monthly chains of SPX and the "
+    "Russell 2000 only",
+  )
+  says(
+    all(free[ds, "cycle"] == ["rays"] for ds in ("spx-2026", "ndx"))
+    and all(
+      free[ds, "cycle"] == ["rays", "normal", "quantiles"]
+      for ds in ("spx-2023-24", "rut")
+    ),
+    "5.3: the sets on the cycle",
+  )
+  second = sets(FREE, "cvi")
+  note("rules with a guarantee, second fit", second)
+  says(
+    {k for k in rows if ("rays" in free[k]) != ("rays" in second[k])}
+    == {("spx-2023-24", "cycle")},
+    "supplement: with the second fit rays leave the set of the rules with a "
+    "guarantee on the cycle of 2023 and 2024, and no other row changes",
+  )
+  four = sets(FREE, block=4)
+  note("rules with a guarantee, first fit, 4 weeks", four)
+  says(
+    {k for k in rows if ("rays" in free[k]) != ("rays" in four[k])}
+    == {("rut", "monthlies")},
+    "supplement: with blocks of 4 weeks rays come into the set of the rules "
+    "with a guarantee on the monthly chain of the Russell 2000, and no other "
+    "row changes",
+  )
+
+  first = sets(loose)
+  tables["loose"] = errors(m, loose, sets=first)
+  second = sets(loose, "cvi")
+  tables["loose-second"] = errors(m, loose, sets=second, fit="cvi")
+  put("SetRows", len(rows))
+  put("SetOut", note("all rules without a guarantee, first fit", first)[0])
+  put("SetOutSecond", note("the same, second fit", second)[0])
+  four = sets(loose, block=4)
+  put("SetOutFour", note("the same, first fit, 4 weeks", four)[0])
+  four = sets(loose, "cvi", 4)
+  put("SetOutSecondFour", note("the same, second fit, 4 weeks", four)[0])
+  for found in (first, second):
+    says(
+      {k for k in rows if WHITE not in found[k] and "rays" in found[k]}
+      == {("ndx", "cycle"), ("ndx", "monthlies")},
+      "supplement: White's rule is outside the set and rays are inside on the "
+      "cycle and the monthly chain of the Nasdaq-100 only",
+    )
+
+
+def cost(m):
+  """5.4: the change of the error from the rules without a guarantee to averages
+  along rays, by row and over all rows."""
+  pairs = {
+    (ds, d, r): rr.versus(t["rays"], t[r])
+    for ds in DATA
+    for d, t in m[ds]["days_lscw"].items()
+    for r in COST
+  }
+  pool = {
+    (fit, r): rs.pooled(
+      [t for ds in DATA for t in m[ds][f"days_{fit}"].values()], "rays", r
+    )
+    for fit in ("lscw", "cvi")
+    for r in (*COST, "shape", "rays-log")
+  }
+
+  def cells(ds, d):
+    if (ds, d, WHITE) in pairs:
+      return [interval(pairs[ds, d, r], 1) for r in COST]
+    return None
+
+  tables["cost"] = [
+    *by_market(cells),
+    r"\midrule",
+    row("All rows", "", *(interval(pool["lscw", r], 1) for r in COST)),
+  ]
+  names = dict(zip(COST, ("One", "Two", "White")))
+  for r, name in (names | {"shape": "Shape", "rays-log": "Log"}).items():
+    # rays are closer than averages at equal delta, and farther than the others
+    side = -1 if r in ("d1", "d2") else 1
+    for fit, end in (("lscw", ""), ("cvi", "Second")):
+      c = pool[fit, r]
+      pct(f"Pool{name}{end}", side * c["change"], digits=1)
+      notes.append(f"all rows, {fit}, from {r}: {interval(c, 1)}")
+      says(
+        min(side * c["change_lo95"], side * c["change_hi95"]) > 0,
+        f"5.4: the interval over all rows excludes zero ({fit}, {r})",
+      )
+  for name, drop in (("Index", COINS), ("Out", ("spx-2023-24",))):
+    part = [
+      t for ds in DATA if ds not in drop for t in m[ds]["days_lscw"].values()
+    ]
+    pct(f"PoolWhite{name}", rs.pooled(part, "rays", WHITE)["change"], digits=1)
+  delta = [c["change"] for (*_, r), c in pairs.items() if r != WHITE]
+  pct("CostDeltaBest", -min(delta))
+  pct("CostDeltaWorst", max(delta))
+  white = {k[:2]: c for k, c in pairs.items() if k[2] == WHITE}
+  pct("CostWhiteMost", max(c["change"] for c in white.values()))
+  put("CostWhiteAbove", sum(c["change_lo95"] > 0 for c in white.values()))
+  below = [k for k, c in white.items() if c["change_hi95"] < 0]
+  says(
+    {*below} == {("ndx", "cycle"), ("ndx", "monthlies")},
+    f"5.4: rays are closer than White's rule on two chains of NDX ({below})",
+  )
+  says(
+    all(
+      c["change_lo95"] <= 0 <= c["change_hi95"]
+      for (ds, _), c in white.items()
+      if ds in COINS
+    ),
+    "5.4: on bitcoin and ether all intervals from White's rule contain zero",
+  )
+  worst = {
+    k: m[k[0]]["days_lscw"][k[1]].mean()[list(LOOSE)].min() for k in white
+  }
+  worst = {
+    k: m[k[0]]["err"].loc[k[1], "rays"] / v - 1 for k, v in worst.items()
+  }
+  says(
+    max(worst.values()) <= max(c["change"] for c in white.values()) + 1e-12,
+    "1, 5.4: no rule without a guarantee is closer than White's at its best",
+  )
+
+
 def comparisons(m):
-  """Tables 2 and 4, and the numbers of 5.1 to 5.4 on the six markets."""
-  tables["free"] = errors(m, FREE)
-  tables["loose"] = errors(m, ("rays", *LOOSE), last=True)
+  """Table 2, and the numbers of 5.1 to 5.4 on the six markets."""
+  tables["usual"] = errors(m, ("rays", "usual", "strike"), last=True)
+  says(
+    {
+      (ds, d)
+      for ds, q in m.items()
+      for d in CHAIN
+      if d in q["err"].index
+      and q["err"].loc[d, "strike"] <= q["err"].loc[d, "rays"]
+    }
+    == {("spx-2023-24", "monthlies")},
+    "5.2: equal strike is closer than rays on one chain of the table only",
+  )
 
   def ratio(ds, d, rule, base="rays"):
     return float(m[ds]["err"].loc[d, rule] / m[ds]["err"].loc[d, base])
@@ -572,7 +766,7 @@ def comparisons(m):
     others = {r: 1 - ratio(ds, d, r) for r in scaled}
     says(
       ds != "ndx" or max(others.values()) < 0.005,
-      "5.4: on the cycle of the Nasdaq-100 no accurate rule is closer",
+      "supplement: on the cycle of the Nasdaq-100 none is closer",
     )
     if ds != "ndx":
       pct(f"CycleCost{KEY[ds]}", max(others.values()))
@@ -597,7 +791,7 @@ def comparisons(m):
   pct("SpxLevelBest", max(v))
   pct("SpxLevelWorst", -min(v))
   span("Own", [gain(*k, "own") for k in sparse])
-  # 5.4, against the accurate rules without a guarantee
+  # supplement, against the accurate rules without a guarantee
   close = {
     (k, r): 1 - ratio(*k, r)
     for k in sparse
@@ -614,7 +808,7 @@ def comparisons(m):
   pct("LogBest", max(logs.values()))
   notes.append(
     f"averages of log V along rays are closer than those of V in "
-    f"{sum(v > 0 for v in logs.values())} of {len(logs)} rows of Table 2"
+    f"{sum(v > 0 for v in logs.values())} of {len(logs)} rows of tab:loose"
   )
   best, worst = max(close, key=close.get), min(close, key=close.get)
   notes.append(f"closest and farthest: {best}, {worst}")
@@ -727,7 +921,7 @@ def surface_rows(gaps, fit):
 
 
 def surfaces(gaps):
-  """Table 5, with the first fit, and the same with the second one."""
+  """tab:surfaces of the supplement, with either fit."""
   found, tables["surfaces"] = surface_rows(gaps, "lscw")
   other, tables["surfaces-second"] = surface_rows(gaps, "cvi")
   second = {ds: other[ds, "all", WHITE] for ds in SURFACES}
@@ -739,6 +933,9 @@ def surfaces(gaps):
   span("DaysWhiteSpx", every[["spx-2026", *LATE]])
   span("DaysWhiteSpxQuoted", quoted[["spx-2026", *LATE]])
   pct("DaysWhiteOldAll", every["spx-2023-24"])
+  index = every[[*SPX, *LATE, *INDEXES]]
+  pct("DaysWhiteIndexLo", index.min())
+  says(index.max() == every.max(), "5.4: SPX in 2026 has the most days")
   says(
     every.idxmax() == "spx-2026",
     "5.4: SPX in 2026 is the worst sample for White's rule",
@@ -765,12 +962,12 @@ def surfaces(gaps):
     ("strike", "the usual rule", 0.015),
   ):
     bad = [k[:2] for k, v in found.items() if k[2] == r and v[0] > most]
-    says(not bad, f"5.4: hardly any failures of {name} in Table 5 (but {bad})")
+    says(not bad, f"supplement: {name} hardly ever fails (but {bad})")
   logs = {k[:2]: v for k, v in found.items() if k[2] == "rays-log" and v[0]}
   notes.append(f"share of the days with arbitrage, log V: {logs}")
   says(
     all(v[0] < 0.005 and v[1] == 0 for v in logs.values()),
-    "5.4: averages of log V fail on nearly no day, and beyond the quotes",
+    "supplement: averages of log V fail on nearly no day, beyond the quotes",
   )
   # the pairs of SPX in 2026, all expiries kept
   g = gaps["spx-2026"]
@@ -782,8 +979,8 @@ def surfaces(gaps):
 
 
 def with_test(root):
-  """5.4: White's rule where it passes a test between two expiries, and averages
-  along rays elsewhere (fallback.py)."""
+  """Supplement: White's rule where it passes a test between two expiries, and
+  averages along rays elsewhere (fallback.py)."""
   t = pd.read_csv(root / "rules-report" / "tested.csv")
   t = t[(t.span == "beyond 14d") & (t.rule == "white-or-rays")]
   same = t[(t.fit == "cvi") & (t.against == WHITE)]
@@ -1287,12 +1484,17 @@ def main():
   if lost := missing(root, files):
     sys.exit("\n  ".join([f"{root} is not a complete run. It lacks", *lost]))
   m = {ds: market(root, ds) for ds in DATA}
+  with ProcessPoolExecutor(4) as pool:
+    for ds, days in zip(DATA, pool.map(second_fit, [root] * len(DATA), DATA)):
+      m[ds]["days_cvi"] = days
   gaps = {
     ds: pd.read_parquet(root / f"rules-{ds}" / "gaps.parquet")
     for ds in (*DATA, *OTHERS)
   }
   tables["samples"] = samples(root)
   comparisons(m)
+  confidence_sets(m)
+  cost(m)
   expiries_near(m)
   violations(gaps)
   surfaces(gaps)

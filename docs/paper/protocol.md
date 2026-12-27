@@ -898,7 +898,7 @@ Deviation 5 announces it. It ran on 25 December 2026, from 14:08 to 15:20, for a
 
 ## The final run
 
-On 26 December 2026 everything ran once more, with the forwards corrected: all data sets of rounds one to four, `spx-test`, the single stocks, and the prices in money. **These are the numbers of the paper.** The runs are those of commit 0da45ee. The smiles of points 13 to 15 below were fitted again at 4665802, and the tables were made at 22b9159. The tag `paper-evidence-2026-12-26` has the three commits. The two later commits add reports and do not change how anything is scored. The result files were written between 02:22 and 04:17, local time. Point 16 came after that: the smiles of the indexes and coins were fitted once more at 2a4a597, between 05:09 and 05:32. This gave every number of points 13 to 15 again without a change. The paper now takes its tables from c75dc31, and nothing in them changed but the new table of point 16. The tag `paper-evidence-2026-12-26-falls` has both commits.
+On 26 December 2026 everything ran once more, with the forwards corrected: all data sets of rounds one to four, `spx-test`, the single stocks, and the prices in money. **These are the numbers of the paper.** The runs are those of commit 0da45ee. The smiles of points 13 to 15 below were fitted again at 4665802, and the tables were made at 22b9159. The tag `paper-evidence-2026-12-26` has the three commits. The two later commits add reports and do not change how anything is scored. The result files were written between 02:22 and 04:17, local time. Point 16 came after that: the smiles of the indexes and coins were fitted once more at 2a4a597, between 05:09 and 05:32. This gave every number of points 13 to 15 again without a change. The paper now takes its tables from c75dc31, and nothing in them changed but the new table of point 16. The tag `paper-evidence-2026-12-26-falls` has both commits. On 27 December 2026 the numbers of the paper were written once more from the same results, with the tables of point 17 (tag `paper-evidence-2026-12-27-sets`). No other number changed.
 
 **What stays as it was.** The old results of the rounds, of the money part and of the run at one commit stay in the text above. They record what was known at the time. The claims, the predictions, the points below and the deviations are not changed either, and nothing in this section carries a claim.
 
@@ -1012,6 +1012,15 @@ Points 1 to 4 were pushed (7fcc9bc, 23:04) before their run. Points 5 and 6 were
 **And one more, after the final run.** Decided on 26 December 2026. Point 15 measures the falls with the smiles of LSCW only, but `white` fails on many more pairs with CVI, on nearly every day of the indexes between all expiries. A reader measured the falls with CVI on 36 surfaces of the indexes, chosen where a bound on the fall is largest, and found falls of up to 0.42 points between quoted strikes, at most 17% of half the spread there. Nobody has looked at the other surfaces. Nothing here is a claim, and this text was committed before the run.
 
 16. **The size of the failures with CVI.** The same numbers as in point 15, with the smiles of CVI, on the data sets of the indexes and coins. The single stocks have the first fit only, as before.
+
+**And paired tests between the rules, last of all.** Decided on 27 December 2026, when every result above was known and the paper was written. The question was how sure one can be that `rays` is farther from the quotes than the closest rules without a guarantee. The answer was known in outline from the intervals above. Nothing here is a claim, and nothing has a pass rule.
+
+17. **Confidence sets, and all chains together.** Errors are those of the tables of the paper: the mean over the hidden quotes of a day, beyond two weeks, with the level a power of time (the usual rule has the linear one), in the main clock of the data set. A row is a data set and one of the chains `cycle`, `monthlies`, `thin-0.4` and `thin-0.8`, 20 in all.
+    - **The set.** For each row, the model confidence set of Hansen, Lunde and Nason (2011) at 95%, with their statistic T_max. The rule with the largest mean error relative to its standard error leaves, as long as the test rejects that all rules still in the set have the same mean error. Two families are tested: (a) `rays` with the seven rules that can create arbitrage, `usual`, `strike`, `white`, `d1`, `d2`, `shape` and `rays-log`, and (b) `rays` with the other seven rules that exclude it. A day counts if every rule of the family has an error.
+    - **The draws.** 10,000 resamples of whole ISO weeks, with days counting alike, as for all intervals here, and once more with blocks of four weeks. The errors of neighboring days depend on each other, so the days cannot be drawn one by one. No rule has a parameter that is fitted on the days that score it, so there is no training set whose overlap a test would have to correct.
+    - **All rows together.** The mean over the 20 rows of the log of the ratio of the two errors, as a change in percent. The weeks of the calendar are drawn for all rows at once, because the rows share days and markets.
+    - **How to read a set.** A rule outside it has a larger error than others, beyond chance. A rule inside it need not be as close as the others: the days may be too few to tell. With 95% for each row, one of 20 sets can be wrong by chance.
+    - The program is `src/experiments/benchmark/rules_sets.py`. On three simulated samples its p-values agree with those of the package `arch`, which draws its own resamples, to within 0.01 (`tests/test_rules_sets.py`). We also shifted the errors of six rules to the same mean on `cycle` of `spx-2026` and `rut`, and drew their weeks 400 times. The test then excluded some rule in 7% to 9% of the samples, where 5% are right, and `rays` in 2% to 3%.
 
 **The numbers of this section.** They come from the final run (see "The final run"): all rules, data sets and designs, with the corrected forwards. They replace those of a run of 25 December 2026, which had wrong forwards at some expiries and neither `greater` nor the designs `cycle` and `monthly`. Changes are from the other rule to `rays`, with 95% intervals. A positive one means that `rays` has the larger error. In the tables of the test of point 12 they go from the rule named to `white-or-rays`. If a table does not say otherwise, it shows LSCW and the main clock of the data set.
 
@@ -1482,6 +1491,75 @@ With `all` nothing is hidden, so it has shares but no errors. A night is a step 
 - **At any strike, thus also beyond the quotes,** the medians of the indexes on `cycle` and `thin-0.4` are 0.01 to 0.18 points, and the largest falls 1.3 and 1.5.
 - **What was known before.** The reader named in point 16 had measured 36 surfaces, and another one 56. Both had found 0.34 points on the full chains and 0.42 on `thin-0.4`. The run has no larger ones.
 - **The quotes force a fall on three pairs, all of RUT, and all three come from a gap or an error in the quotes.** One is the pair of 4 November 2024 of point 15, with its single quote out of line. The two others are of 24 March 2026, between the expiries of 7, 8 and 10 April. That of 7 April has no quote with −0.17 < k < 0.07 and that of 10 April none with −0.21 < k < 0.08. So the straight line between their quotes, which stands for the smile in this test, runs across the money, far above the fitted smile.
+
+**What point 17 shows.** The sets come from the tables of the paper, at the tag `paper-evidence-2026-12-27-sets`. *p* is the p-value of `rays`: it is in the set if p is at least 0.05.
+
+(a) With the rules that can create arbitrage:
+
+| Data | Chain | set, LSCW | p | p, 4 weeks | set, CVI | p | p, 4 weeks |
+|---|---|---|---|---|---|---|---|
+| `spx-2023-24` | cycle | `white`, `shape`, `rays-log` | <0.001 | <0.001 | `white`, `shape`, `rays-log` | <0.001 | <0.001 |
+| `spx-2023-24` | monthlies | `white`, `rays-log` | 0.012 | 0.077 | `white`, `rays-log` | 0.010 | 0.072 |
+| `spx-2023-24` | thin-0.4 | `white` | <0.001 | <0.001 | `white` | <0.001 | <0.001 |
+| `spx-2023-24` | thin-0.8 | `white` | <0.001 | <0.001 | `white` | <0.001 | <0.001 |
+| `spx-2026` | cycle | `rays`, `white`, `d1`, `shape`, `rays-log` | 0.189 | 0.331 | `rays`, `white`, `d1`, `shape`, `rays-log` | 0.208 | 0.356 |
+| `spx-2026` | monthlies | `rays`, `white`, `d1`, `shape`, `rays-log` | 0.068 | 0.196 | `rays`, `white`, `d1`, `shape`, `rays-log` | 0.078 | 0.217 |
+| `spx-2026` | thin-0.4 | `white` | <0.001 | <0.001 | `white` | <0.001 | <0.001 |
+| `spx-2026` | thin-0.8 | `white`, `d2` | <0.001 | <0.001 | `white`, `d2` | <0.001 | <0.001 |
+| `ndx` | cycle | `rays`, `d1`, `d2` | 1.000 | 1.000 | `rays`, `d1`, `d2` | 1.000 | 1.000 |
+| `ndx` | monthlies | `rays`, `d1`, `d2` | 0.637 | 0.703 | `rays`, `d1`, `d2` | 0.570 | 0.652 |
+| `ndx` | thin-0.4 | `rays`, `white`, `d2`, `shape` | 0.086 | 0.323 | `d2`, `rays-log` | <0.001 | 0.022 |
+| `ndx` | thin-0.8 | `white`, `d2`, `shape`, `rays-log` | <0.001 | <0.001 | `white` | <0.001 | <0.001 |
+| `rut` | cycle | `shape`, `rays-log` | <0.001 | 0.010 | `shape`, `rays-log` | 0.001 | 0.012 |
+| `rut` | monthlies | `shape`, `rays-log` | 0.005 | 0.038 | `shape`, `rays-log` | 0.007 | 0.048 |
+| `rut` | thin-0.4 | `white`, `shape`, `rays-log` | <0.001 | 0.001 | `rays-log` | <0.001 | 0.005 |
+| `rut` | thin-0.8 | `shape`, `rays-log` | <0.001 | <0.001 | `shape`, `rays-log` | <0.001 | <0.001 |
+| `btc-2022-24` | thin-0.4 | `rays`, `white`, `shape`, `rays-log` | 0.074 | 0.119 | `white`, `shape`, `rays-log` | 0.020 | 0.027 |
+| `btc-2022-24` | thin-0.8 | `rays`, `white`, `d2`, `shape`, `rays-log` | 0.441 | 0.555 | `rays`, `white`, `d2`, `shape`, `rays-log` | 0.160 | 0.335 |
+| `eth-2022-24` | thin-0.4 | `rays`, `white`, `shape`, `rays-log` | 0.201 | 0.230 | `white`, `shape`, `rays-log` | 0.019 | 0.028 |
+| `eth-2022-24` | thin-0.8 | `rays`, `white`, `shape`, `rays-log` | 0.081 | 0.192 | `shape`, `rays-log` | 0.009 | 0.095 |
+
+(b) With the other rules that exclude arbitrage:
+
+| Data | Chain | set, LSCW | p | p, 4 weeks | set, CVI | p | p, 4 weeks |
+|---|---|---|---|---|---|---|---|
+| `spx-2023-24` | cycle | `rays`, `normal`, `quantiles` | 0.051 | 0.241 | `normal` | 0.046 | 0.226 |
+| `spx-2023-24` | monthlies | `quantiles` | <0.001 | <0.001 | `normal`, `quantiles` | <0.001 | <0.001 |
+| `spx-2023-24` | thin-0.4 | `rays` | 1.000 | 1.000 | `rays` | 1.000 | 1.000 |
+| `spx-2023-24` | thin-0.8 | `rays` | 1.000 | 1.000 | `rays` | 1.000 | 1.000 |
+| `spx-2026` | cycle | `rays` | 1.000 | 1.000 | `rays` | 1.000 | 1.000 |
+| `spx-2026` | monthlies | `normal`, `quantiles` | 0.007 | 0.042 | `normal`, `quantiles` | 0.005 | 0.037 |
+| `spx-2026` | thin-0.4 | `rays` | 1.000 | 1.000 | `rays` | 1.000 | 1.000 |
+| `spx-2026` | thin-0.8 | `rays` | 1.000 | 1.000 | `rays` | 1.000 | 1.000 |
+| `ndx` | cycle | `rays` | 1.000 | 1.000 | `rays` | 1.000 | 1.000 |
+| `ndx` | monthlies | `rays`, `rays-variance`, `normal`, `quantiles` | 1.000 | 1.000 | `rays`, `rays-variance`, `normal`, `quantiles` | 1.000 | 1.000 |
+| `ndx` | thin-0.4 | `rays` | 1.000 | 1.000 | `rays` | 1.000 | 1.000 |
+| `ndx` | thin-0.8 | `rays` | 1.000 | 1.000 | `rays` | 1.000 | 1.000 |
+| `rut` | cycle | `rays`, `normal`, `quantiles` | 0.171 | 0.392 | `rays`, `normal`, `quantiles` | 0.141 | 0.354 |
+| `rut` | monthlies | `quantiles` | 0.016 | 0.123 | `quantiles` | 0.013 | 0.110 |
+| `rut` | thin-0.4 | `rays` | 1.000 | 1.000 | `rays` | 1.000 | 1.000 |
+| `rut` | thin-0.8 | `rays` | 1.000 | 1.000 | `rays` | 1.000 | 1.000 |
+| `btc-2022-24` | thin-0.4 | `rays` | 1.000 | 1.000 | `rays` | 1.000 | 1.000 |
+| `btc-2022-24` | thin-0.8 | `rays` | 1.000 | 1.000 | `rays` | 1.000 | 1.000 |
+| `eth-2022-24` | thin-0.4 | `rays` | 1.000 | 1.000 | `rays` | 1.000 | 1.000 |
+| `eth-2022-24` | thin-0.8 | `rays` | 1.000 | 1.000 | `rays` | 1.000 | 1.000 |
+
+- **The guarantee has a price, and it is more than chance.** In (a) `rays` is outside the set in 11 of the 20 rows with LSCW and in 15 with CVI. With blocks of four weeks these are 10 and 13. Where it is inside, p is often small: below 0.1 in 4 of the 9 rows with LSCW.
+- **Not in every row, and not against every rule.** On `cycle` and `monthlies` of `ndx`, `rays` is in the set and `white` is not, with both fits.
+- **Among the rules that exclude arbitrage** `rays` is alone in the set in 14 rows, with both fits: on every sparse chain, and on `cycle` of `spx-2026` and `ndx`. It is outside on `monthlies` of both SPX samples and of `rut`, and with CVI also on `cycle` of `spx-2023-24`. There the p-value is 0.051 with LSCW and 0.046 with CVI, so this row can go either way. With blocks of four weeks `rays` is inside there and on `monthlies` of `rut`.
+- **All rows together**, the change of the error from the rule named to `rays`:
+
+| Rule | LSCW | CVI | LSCW, without `spx-2023-24` | LSCW, indexes only |
+|---|---|---|---|---|
+| `d1` | −0.9% [−1.2%, −0.7%] | −0.8% [−1.1%, −0.6%] | −1.3% [−1.6%, −1.0%] | −0.4% [−0.7%, −0.2%] |
+| `d2` | −0.7% [−1.0%, −0.4%] | −0.7% [−1.0%, −0.4%] | −0.4% [−0.7%, −0.1%] | −0.6% [−0.9%, −0.3%] |
+| `white` | +4.8% [+3.5%, +6.1%] | +5.0% [+3.7%, +6.3%] | +3.0% [+1.7%, +4.4%] | +5.9% [+4.3%, +7.6%] |
+| `shape` | +4.6% [+3.5%, +5.7%] | +4.8% [+3.7%, +6.0%] | +3.3% [+2.2%, +4.4%] | +5.6% [+4.2%, +7.0%] |
+| `rays-log` | +4.7% [+3.5%, +5.9%] | +5.1% [+3.8%, +6.3%] | +3.3% [+2.0%, +4.5%] | +5.6% [+4.2%, +7.2%] |
+| `strike` | −29.1% [−31.3%, −27.0%] | −28.1% [−30.2%, −26.1%] | −30.0% [−32.3%, −27.8%] | −33.1% [−35.7%, −30.8%] |
+| `usual` | −37.0% [−39.8%, −34.3%] | −36.0% [−38.7%, −33.3%] | −37.7% [−40.7%, −34.7%] | −36.4% [−39.2%, −33.4%] |
+
+- So over all rows `rays` is slightly closer to the quotes than averages at equal delta, and about 5% farther than `white`, `shape` and `rays-log`. No interval contains zero. The rows of bitcoin and ether, where the rules hardly differ, make the numbers smaller. On the indexes alone they are 6%.
 
 ## Deviations
 
