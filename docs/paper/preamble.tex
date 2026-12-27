@@ -1,0 +1,49 @@
+% What averaging-smiles.tex and supplement.tex share.
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=2.6cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{placeins}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage[round]{natbib}
+\setcitestyle{aysep={}}
+\usepackage[colorlinks,allcolors=blue!50!black]{hyperref}
+\usepackage[noabbrev,capitalize,nameinlink]{cleveref}
+
+\setlist{nosep}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{remark}[theorem]{Remark}
+\numberwithin{equation}{section}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+
+% \rows{NAME} puts the rows of tables/NAME.tex into a table. The program that
+% computes the errors writes these files, so that no number of a table is typed.
+% It uses the primitive \@@input, because a row can start with \multicolumn or
+% \addlinespace. A missing file stops the typesetting.
+\makeatletter
+\newcommand{\rows}[1]{\@@input tables/#1.tex }
+\makeatother
+
+% The head of the tables with three volatilities at the money.
+\newcommand{\levelshead}{%
+  & & \multicolumn{6}{c}{error, by the volatility at the money} &
+  \multicolumn{2}{c}{change along rays (\%), from}\\
+  \cmidrule(lr){3-8}\cmidrule(l){9-10}
+  & & \multicolumn{2}{c}{linear} & \multicolumn{2}{c}{power of time} &
+  \multicolumn{2}{c}{hidden} & equal strike, & usual\\
+  data & chain & strike & rays & strike & rays & strike & rays & same level &
+  rule\\}
