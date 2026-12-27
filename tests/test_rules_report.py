@@ -62,6 +62,31 @@ def test_standard_errors():
   assert c["hi95"] - c["lo95"] == pytest.approx(3.92 * standard_error(a), 0.05)
 
 
+def test_diebold_mariano():
+  from scipy import stats
+
+  from experiments.benchmark.rules_report import diebold_mariano
+
+  x = paired_errors(200)
+  c = diebold_mariano(x.a, x.b)
+  # The blocks have as many days each, so the resampled standard error is close
+  # to that of the mean of 50 independent blocks, which the t test of one sample
+  # has with 49 in place of 50 in the variance.
+  mean = (x.a - x.b).to_numpy().reshape(50, 4).mean(axis=1)
+  t = stats.ttest_1samp(mean, 0)
+  assert c["df"] == t.df == 49
+  assert c["diff"] == pytest.approx(mean.mean())
+  assert c["t"] == pytest.approx(t.statistic * np.sqrt(50 / 49), rel=0.03)
+  assert c["p"] == pytest.approx(2 * stats.t.cdf(-abs(c["t"]), 49))
+  # The other way round only the sign changes, and a day that one of the rules
+  # misses counts for neither.
+  again = diebold_mariano(x.b, x.a.where(x.index != x.index[3]))
+  one = diebold_mariano(x.b.drop(x.index[3]), x.a.drop(x.index[3]))
+  assert again == one
+  assert diebold_mariano(x.b, x.a)["t"] == pytest.approx(-c["t"])
+  assert np.isnan(diebold_mariano(x.a, x.a)["p"])
+
+
 def test_pooled_change():
   """One chain gives the change and the interval of `versus`, and two give the
   geometric mean of their ratios."""

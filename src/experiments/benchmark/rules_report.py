@@ -21,6 +21,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 from .report import fmt
 from .rules import RULES
@@ -177,6 +178,19 @@ def standard_error(a, block=WEEKS, n=BOOT, seed=SEED):
   total, days = np.bincount(w, a), np.bincount(w)
   draw = np.random.default_rng(seed).integers(0, len(days), (n, len(days)))
   return float((total[draw].sum(axis=1) / days[draw].sum(axis=1)).std())
+
+
+def diebold_mariano(a, b, block=WEEKS):
+  """The test of Diebold and Mariano (1995) that two rules have the same mean
+  error, from their errors a and b by day, on the days with both. The statistic
+  is the mean difference over its `standard_error`, and `p` is two-sided, from
+  Student's t with one degree of freedom less than there are blocks."""
+  d = (a - b).dropna()
+  se = standard_error(d, block) if len(d) else np.nan
+  df = len(set(blocks(d.index, block))) - 1 if len(d) else 0
+  t = d.mean() / se if se > 0 else np.nan
+  p = 2 * stats.t.sf(abs(t), df) if df > 0 else np.nan
+  return dict(diff=d.mean(), se=se, t=t, df=df, p=p)
 
 
 def versus(a, b, block=WEEKS):

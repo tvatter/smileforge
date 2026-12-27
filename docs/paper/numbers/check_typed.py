@@ -251,6 +251,31 @@ check(
   "largest change and same below zero",
 )
 
+z = y[y.design.isin(["thin-0.4", "thin-0.8"])]
+z = z[z.data.isin(["spx-2023-24", "ndx", "rut", "btc-2022-24", "eth-2022-24"])]
+none = {
+  (over, r.data, r.design, r.case)
+  for over, hi in (("usual", "change_hi95"), ("strike", "same_hi95"))
+  for r in z[z[hi] > 0].itertuples()
+}
+check(
+  "supplement",
+  "over both rules on the Russell~2000 in 2024, and at the factor $2.2$ also "
+  "over equal strike for bitcoin in 2023 and for ether in 2022 and 2023",
+  none
+  == {
+    *(
+      (over, "rut", d, "2024")
+      for over in ("usual", "strike")
+      for d in ("thin-0.4", "thin-0.8")
+    ),
+    ("strike", "btc-2022-24", "thin-0.4", "2023"),
+    ("strike", "eth-2022-24", "thin-0.4", "2022"),
+    ("strike", "eth-2022-24", "thin-0.4", "2023"),
+  },
+  sorted(none),
+)
+
 # exponents and the two failures of the prediction
 x = pd.read_csv(report / "exponents.csv").set_index(["data", "maturity"])
 v = x.loc[("spx-test", "0-14d")]
@@ -323,7 +348,7 @@ check(
 )
 v = pd.read_csv(report / "power_far.csv").set_index(["data", "design"])
 v = v.loc[[("rut", "cycle"), ("rut", "monthlies")]]
-v = 100 * (1 - v[["normal", "quantiles"]].div(v.rays, axis=0)).stack()
+v = 100 * (1 - v["quantiles"] / v.rays)
 check(
   "supplement",
   "by 1\\% to 2\\% on the cycle and the monthly chain of the Russell~2000",
