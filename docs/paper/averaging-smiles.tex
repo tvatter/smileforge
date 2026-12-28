@@ -209,13 +209,15 @@ along rays need no such family.
 
 \section{Averages along rays}\label{sec:averages}
 
-This section defines averages along rays, proves that they exclude static arbitrage under a condition on each listed smile, says what the
-condition means on market smiles, and extends the rule to all dates. Proofs that are not given here are in \cref{app:averages}.
+If the listed smiles are free of static arbitrage and satisfy one condition, averages along rays are free of it, too. We
+describe smiles ray by ray (\cref{sec:rays}), prove this result (\cref{sec:black}), say what the condition asks of market smiles
+(\cref{sec:condition}), and extend the rule to all dates (\cref{sec:surface}). Proofs that are not given here are in
+\cref{app:averages}.
 
 \subsection{Smiles and rays}\label{sec:rays}
 
-This subsection describes smiles, and tests them for arbitrage, ray by ray.
-Prices are in units of the forward, and the strike is $K=e^k$. We write $N$ and
+One usually reads a smile, and tests it for arbitrage, strike by strike. Both can be done ray by ray as well. Prices are in
+units of the forward, and the strike is $K=e^k$. We write $N$ and
 $\varphi$ for the standard normal distribution function and density. A \emph{smile} is
 a function $V\colon\R\to(0,\infty)$. Its value $V(k)$ is the total volatility
 $\sigma\sqrt T$ at the log-moneyness $k$, and its call prices are
@@ -251,11 +253,10 @@ vertical axis, where the smile is at the money.
 \end{enumerate}
 \end{lemma}
 
-So a smile meets every ray exactly once, and it can be tabulated by $k/V$ as well as by
-strike. The reason is a bound on the slope. The probability that $S$ exceeds $K$ and the
-part of the mean of $S$ that comes from this event lie between 0 and 1. Both can be written in terms of $V$ and
-$V'$, and this bounds $V'$ from both sides, just enough for $k/V$ to increase. A ray meets
-the higher of two smiles farther from the origin, so the order in time can be tested ray by ray. The statements on $d_1$ and $d_2$ are due to
+So a smile meets every ray exactly once, and it can be tabulated by $k/V$ as well as by strike. The order in time can be
+tested ray by ray, too, because a ray meets the higher of two smiles farther from the origin. That $k/V$ increases comes from a bound on the slope. The probability that $S$ exceeds $K$ and the part of the mean of $S$ that comes from this event lie between 0
+and 1. Both can be written in terms of $V$ and $V'$, and this bounds $V'$ from both sides, just enough for $k/V$ to
+increase. The statements on $d_1$ and $d_2$ are due to
 \citet[Section~2]{fukasawa2012normalizing}, and \citet[Theorem~3.1]{lucic2022normalizing}
 has a proof of the monotonicity without derivatives. The monotonicity of $y$ follows from
 $2y=-(d_1+d_2)$ \citep[see also][Theorem~4.3]{sun2026monotonicity}. At equal $d_1$ in
@@ -286,8 +287,8 @@ call prices are convex in strike if and only if
 \end{enumerate}
 \end{lemma}
 
-So butterfly arbitrage can be tested on each ray, from the volatility there and its
-first two derivatives. In strikes the density of $S$ is
+So butterfly arbitrage can be tested on each ray, from the volatility there and its first two derivatives. To compare,
+the density of $S$ in terms of the strike is
 \begin{equation}\label{eq:durrleman}
   C''(K)=\frac{\varphi(d_2)}{K\,V}\,g,\qquad
   g=\Bigl(1-\frac{kV'}V\Bigr)^2-\frac{V^2V'^2}4+VV'' ,
@@ -295,9 +296,8 @@ first two derivatives. In strikes the density of $S$ is
 with the function $g$ of the smile \citep[eq.~(2.1), written there with
 $w=V^2$]{gatheral2014arbitrage}. In terms of $d_1$ and $d_2$ the condition $g\ge0$ is
 eq.~(2.10) of \citet{lucic2022normalizing}, and \citet[Theorem~4.2]{sun2026gaussian} reads $g$ as
-a density relative to the normal one. The functions $g$ and $\Psi$ are related by
-$g=v^2\Psi/J^3$. The square in $g$ has become the factor $J$ in $\Psi$, which is linear
-in $v$ and $v'$. This is what makes averages along rays work.
+a density relative to the normal one. The functions $g$ and $\Psi$ are related by $g=v^2\Psi/J^3$. The first term of $g$ is a square, and in $\Psi$ it has become
+the factor $J$, which is linear in $v$ and $v'$. This is what makes averages along rays work.
 
 \subsection{The main theorem}\label{sec:black}
 
@@ -325,9 +325,10 @@ arbitrage. It also holds beyond some strike on each side for a raw SVI smile
 \citep{gatheral2014arbitrage} whose wings have slopes strictly between $0$ and $2$
 (\cref{app:averages}).
 
-Both conditions concern each smile by itself and do not contain the weight. The other smile matters
-only for the ray from which \eqref{eq:wing} can take over. So two ordered smiles that pass can be
-joined with any increasing weight.
+For somebody who prices options, this means one check of each listed smile. Both conditions concern each smile by itself
+and do not contain the weight. The other smile matters only for the ray from which \eqref{eq:wing} can take over. So if two
+ordered smiles pass, no butterfly and no calendar spread between them has a negative price, whatever increasing weight
+joins them.
 
 \begin{proof}[Proof on the rays with \eqref{eq:near}]
 \emph{The average is a smile.} On the ray $y$ the log-moneyness is proportional to the
@@ -353,63 +354,58 @@ is at least the average of its two values. These are nonnegative by \cref{lem:de
 \Cref{app:averages} treats the rest: the rays with \eqref{eq:wing}, kinks, large strikes and the order.
 \end{proof}
 
-The proof shows what the rays contribute. Where two smiles have the same value and different
-slopes, an average at a fixed strike averages $1-kV'/V$ before it is squared in
-\eqref{eq:durrleman}, which gives less than the average of the squares. Along a ray the corresponding
-term is $J$, which is linear, and the condition makes the other terms concave. The same proof covers averages of any
+The proof shows what the rays contribute. The density \eqref{eq:durrleman} contains the square of $1-kV'/V$. Where two
+smiles have the same value and different slopes, an average at a fixed strike averages $1-kV'/V$ before it is squared,
+and this gives less than the average of the two squares. Along a ray the corresponding term is $J$, which is
+linear, so nothing is lost there, and the condition makes the other terms concave. The same proof covers averages of any
 number of smiles.
 
 \paragraph{Why $24$.} At the money \eqref{eq:psi} is $v-p^2/R(v)+q$ with
 $R(v)=4v/(v^2+8)$. The function $p^2/R(v)$ of $(v,p)$ is convex as long as $R$ is
-concave, and $R$ is concave exactly up to $v^2=24$. \Cref{sec:sharp} shows that above
-this bound averages can fail.
+concave, and $R$ is concave exactly up to $v^2=24$. \Cref{sec:sharp} shows that no greater constant will do.
 
-\paragraph{Why $V$.} One can also average other quantities along rays (\cref{app:other}). For $V^2$ a weaker condition is
-enough. It holds for every smile that rises on both sides of the money. \emph{Normal volatility}, the standard deviation of the price itself rather than of its logarithm, as in Bachelier's model,
-needs no condition. For $\log V$ the condition is stronger, with $4$ in place of $24$ at the money. We average $V$
-because the first two are less accurate between distant expiries, and the third can fail where
-\eqref{eq:near} holds.
+\paragraph{Why $V$.} One can also average other quantities along rays (\cref{app:other}). For $V^2$ a weaker condition is enough, and every
+smile that rises on both sides of the money satisfies it. \emph{Normal volatility}, the standard deviation of the price
+itself rather than of its logarithm, as in Bachelier's model, needs no condition. For $\log V$ the condition is stronger,
+with $4$ in place of $24$ at the money. We average $V$ because the first two are less accurate between distant expiries,
+and because averages of $\log V$ can have arbitrage where \eqref{eq:near} holds.
 
 \subsection{The condition on market smiles}\label{sec:condition}
 
-At usual volatilities condition \eqref{eq:near} asks for little, as one can read from a picture. At any strike, draw the tangent to
-the smile of the implied volatility $\sigma$ and read its value at the money. The
-condition says that $\sigma$ times this value times the time to expiry is at most $24$.
-For an expiry in one year, $\sigma$ and this value can both be as high as about $490\%$, and for one in one month as high as about
-$1{,}700\%$.
+At usual volatilities condition \eqref{eq:near} asks for little. One can read it from a picture. At any strike, draw the
+tangent to the smile of the implied volatility $\sigma$ and follow it to the money. The condition says that $\sigma$ times
+the value of the tangent there times the time to expiry is at most $24$. For an expiry in one year, both volatilities can
+be as high as about $490\%$, and for one in one month as high as about $1{,}700\%$.
 
-Far from the money the total variance is often continued by straight lines, which is the
-fastest growth that a smile allows \citep{lee2004moment}. There the left-hand side of
-\eqref{eq:near} is $\alpha+\beta|k|/2$, which grows beyond every bound if $\beta>0$. But there
-\eqref{eq:wing} holds, whatever the slope. So \eqref{eq:near} has to hold only from the money out to
-the ray beyond which both smiles are straight. If
-the total variance of a listed smile is a cubic spline in $k$ with straight wings, the
-condition is a cubic inequality between any two knots. It can then be decided in rational
-arithmetic (Section~\ref{S-sec:spline} of the supplement).
+Far from the money the total variance is often continued by straight lines, the fastest growth that a smile allows
+\citep{lee2004moment}. There the left-hand side of \eqref{eq:near} is $\alpha+\beta|k|/2$, which grows beyond every bound if
+$\beta>0$. But there \eqref{eq:wing} holds, whatever the slope. So \eqref{eq:near} has to hold only from the money out to
+the ray beyond which both smiles are straight. If the total variance of a listed smile is a cubic spline in $k$ with
+straight wings, the condition is a cubic inequality between any two knots, and rational arithmetic can decide it
+(Section~\ref{S-sec:spline} of the supplement).
 
-All pairs of neighboring smiles in our data satisfy the condition. We computed the left side of \eqref{eq:near} up to this ray,
-with the two fits of \cref{sec:design}. On the indexes and the cryptocurrencies it is far below the bound,
+All pairs of neighboring smiles in our data satisfy the condition. We computed the left side of \eqref{eq:near} up to this
+ray, with the two fits of \cref{sec:design}. On the indexes and the cryptocurrencies it is far below the bound,
 at most $\nReachFirst$ with the first fit and $\nReachSecond$ with the second. On single stocks it is at most
 $2.5$ with the first and $\nReachStock$ with the second. This last value is close to the bound, but it comes
-from strikes far beyond the quotes. Not every fit satisfies the condition, so one has to check it. In an earlier run, whose check of the smiles was less strict, 11 of 8,603 pairs of
-the second fit on single stocks were above 24. Now this fit gives no smiles that pass our check in 17 of 4,720 cases, and we left these out.
+from strikes far beyond the quotes. Still, one has to check, because not every fit satisfies the condition. In an earlier
+run, whose check of the smiles was less strict, 11 of 8,603 pairs of the second fit on single stocks were above 24. Now
+this fit gives no smiles that pass our check in 17 of 4,720 cases, and we left these out.
 
-Models with events satisfy \eqref{eq:near} too, as long as the volatility is not extreme. Let a price be
-lognormal with the total volatility $s$, apart from some events before the expiry,
-such as reports or rulings, which are independent of the rest.
-There can be any number of them, of any size, and one can be a default, after which the price is
-zero. By \cref{lem:events} in the appendix, the smile $V$ of
-this price satisfies \eqref{eq:near} wherever $V^3\le24\,s$. For an expiry in two weeks and a
-volatility of $20\%$ without the events, this allows an implied volatility of about $500\%$. With a default $V$ tends to infinity as
-$k\to-\infty$, so \eqref{eq:near} holds only down to some strike. Far below it \eqref{eq:wing} can fail too, and
-the theorem says nothing about an average of two such smiles there.
+Models with events satisfy \eqref{eq:near} too, as long as the volatility is not extreme. Let a price be lognormal with the
+total volatility $s$, apart from some events before the expiry, such as reports or rulings, which are independent of the
+rest. There can be any number of them, of any size, and one can be a default, after which the price is zero. By
+\cref{lem:events} in the appendix, the smile $V$ of this price satisfies \eqref{eq:near} wherever $V^3\le24\,s$. For an
+expiry in two weeks and a volatility of $20\%$ without the events, this allows an implied volatility of about $500\%$. A
+default is the exception. With it $V$ tends to infinity as $k\to-\infty$, so \eqref{eq:near} holds only down to some strike.
+Far below it \eqref{eq:wing} can fail too, and the theorem says nothing about an average of two such smiles there.
 
 \subsection{All dates}\label{sec:surface}
 
 Let $V_1\le\dots\le V_n$ be the smiles at the listed expiries $T_1<\dots<T_n$. Between
 two expiries the surface is an average along rays. Before the first expiry we shrink the
 smile along the rays to the origin, and after the last one we add a constant on every
-ray. Neither of the two needs a condition.
+ray. Neither of these two steps needs a condition.
 
 \begin{corollary}[the surface]\label{cor:surface}
 Let $V_1\le\dots\le V_n$ be smiles without butterfly arbitrage, $V_i$ the one at the
@@ -436,21 +432,19 @@ $\lambda$ or a larger constant $\delta$ can only help the density. The pieces ag
 the listed expiries, so $V_t(k)$ is nondecreasing in $t$ on $(0,\infty)$.
 \end{proof}
 
-In practice one chooses the total volatility at the money $V_t(0)$. Let it be positive and nondecreasing
-on $(0,\infty)$, and equal to the listed values at the expiries. As $V_t(0)=v_t(0)$, it fixes the
-functions $\lambda$ and $\delta$ and, between two expiries, the weight
+In practice one chooses the total volatility at the money $V_t(0)$, and the rest follows. Let it be positive and
+nondecreasing on $(0,\infty)$, and equal to the listed values at the expiries. As $V_t(0)=v_t(0)$, it fixes the functions
+$\lambda$ and $\delta$ and, between two expiries, the weight
 \begin{equation}\label{eq:weight}
   u_i(t)=\frac{V_t(0)-V_i(0)}{V_{i+1}(0)-V_i(0)}
 \end{equation}
-if $V_i(0)<V_{i+1}(0)$. If the two listed values are equal, every nondecreasing weight will do. The
-choice can change without a new test as long as the listed smiles stay the same. It can also contain
-a jump, which places the variance of a scheduled event on its date. \Cref{sec:skew} makes
-our choice.
+if $V_i(0)<V_{i+1}(0)$. If the two listed values are equal, every nondecreasing weight will do. As long as the listed smiles stay the same, a
+trader can change the volatility at the money without a new test. It can also contain a jump, which places the variance of
+a scheduled event on its date. \Cref{sec:skew} makes our choice.
 
-The functions $v_i$ are found once for each listed smile. After that the whole smile at
-any date is explicit, since on the ray $y$ it has the volatility $v_t(y)$ at the
-log-moneyness $y\,v_t(y)$. At a given $k$ the ray is the one with $y\,v_t(y)=k$, the root
-of one increasing function. For the average of $V_0$ and $V_1$ with the weight $u$ this
+The functions $v_i$ are found once for each listed smile. After that the whole smile at any date is explicit: on the ray
+$y$ it has the volatility $v_t(y)$ at the log-moneyness $y\,v_t(y)$. For a given $k$ one looks for the ray with
+$y\,v_t(y)=k$, which is the root of one increasing function. For the average of $V_0$ and $V_1$ with the weight $u$ this
 means
 \begin{equation}\label{eq:evaluate}
   V_u(k)=(1-u)V_0(k_0)+u\,V_1(k_1),\qquad
@@ -467,7 +461,7 @@ means
 \item at the log-moneyness $k$, find the ray on which $(1-u)k_0+uk_1=k$ and average the two volatilities
   there, as in \eqref{eq:evaluate}.
 \end{enumerate}
-The first two steps are done once for each listed smile, and the measure of time enters only in the third.
+The first two steps are done once for each listed smile. The measure of time enters only in the third.
 
 \paragraph{The local volatility.} It is explicit too. Suppose that the weights have a derivative at $t$,
 and let $\dot v$ be the derivative of $v_t$ in time on a fixed ray, which is
