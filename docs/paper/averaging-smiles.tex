@@ -705,16 +705,18 @@ For the S\&P~500 we therefore expect a clear gain over equal strike at long matu
 
 \section{Tests on hidden expiries}\label{sec:data}
 
-We hide some of the listed expiries, price their quotes from the two neighbors that are left, and
-measure the distance to the market. After the design of the tests, we ask what averages along rays bring over the usual rule
-(\cref{sec:maturity}), which rule with a guarantee is the closest to the quotes (\cref{sec:guarantee}), and what the guarantee costs
-(\cref{sec:cost}). \Cref{sec:stocks} is about maturities within two weeks, where other rules are closer, and about scheduled events, where the result depends on the volatility at the money.
+Where options are listed, one can see how good a rule is. We hide some of the listed expiries, price their quotes from the
+two neighbors that are left, and measure the distance to the market. After the design of the tests, we ask what averages
+along rays bring over the usual rule (\cref{sec:maturity}), which rule with a guarantee is the closest to the quotes
+(\cref{sec:guarantee}), and what the guarantee costs (\cref{sec:cost}). \Cref{sec:stocks} is about the cases in which the
+rays help less: maturities within two weeks, where other rules are closer, and scheduled events, where the result depends on the
+volatility at the money.
 
 \subsection{Design}\label{sec:design}
 
-\paragraph{Quotes.} \Cref{tab:data} lists the quotes, all of European options. Those on the
-S\&P~500 index (SPX), the Nasdaq-100 and the Russell~2000 are the last quotes of each day,
-from ThetaData. Those on bitcoin and ether were taken at noon UTC on the exchange Deribit.
+\paragraph{Quotes.} \Cref{tab:data} lists the quotes. The options are European, except those on single stocks (\cref{sec:stocks}). The quotes on the
+S\&P~500 index (SPX), the Nasdaq-100 and the Russell~2000 are the last ones of each day, from ThetaData. Those on bitcoin and
+ether were taken at noon UTC on the exchange Deribit.
 Each strike gives one quote: that of the put if the strike is below the price of the underlying, and that of the call if it is above. We
 use the quote if its bid is positive and below its ask. We keep the expiries between two days and three years with at least
 twelve such quotes. Every expiry, hidden or not, has its own forward, because the rules interpolate volatilities and not
@@ -768,51 +770,54 @@ The last group has a guarantee, and so do averages of $V$, $V^2$ and normal vola
 condition on each smile. For all other rules nothing excludes arbitrage. For an average of $f(V)$ along rays or at equal strike, the
 weight is \eqref{eq:weight} with $f(V)$ in place of $V$. For the others we solve for the weight.
 
-\paragraph{Chains.} A \emph{chain} says which expiries of a day we keep and which we hide. In the \emph{full} chain we hide every third expiry. The two \emph{sparse}
-chains keep the first expiry, then each time the next one whose maturity is longer by a factor of at
-least $e^{0.8}\approx2.2$, or $e^{1.6}\approx5$. For SPX these are about seven and four expiries. For
-the indexes, the \emph{monthly} chain keeps the standard monthly contracts, and the \emph{cycle} only the four of them that an underlying without
-weekly expiries has. These are the contracts of the next two months, and after them the next two in a fixed sequence of months, one every quarter. The
-sequence can start in January, February or March, and we take the mean over the three cases. The
-Russell~2000 has contracts for the last case only. In these four chains we hide every second one of the other
-expiries.
+\paragraph{Chains.} A \emph{chain} says which expiries of a day we keep and which we hide. In the \emph{full} chain we hide every third expiry.
+The other four keep fewer expiries. The two \emph{sparse} chains keep the first expiry, then each time the next one whose
+maturity is longer by a factor of at least $e^{0.8}\approx2.2$, or $e^{1.6}\approx5$. For SPX these are about seven and four
+expiries. The last two are for the indexes. The \emph{monthly} chain keeps the standard monthly contracts, and the
+\emph{cycle} only the four of them that an underlying without weekly expiries has. These are the contracts of the next two
+months, and after them the next two in a fixed sequence of months, one every quarter. The sequence can start in January,
+February or March, and we take the mean over the three cases. The Russell~2000 has contracts for the last case only. In
+these four chains we hide every second one of the other expiries.
 
-\paragraph{Errors.} The error of a price is its distance to the bid--ask spread, and zero inside the spread. We give it in \emph{half-spreads}, that is, in units of
-half the spread. A rule is $x\%$ closer to the quotes than another one if its error is $x\%$ lower.
+\paragraph{Errors.} The error of a price is its distance to the bid--ask spread, and it is zero inside the spread. We give it in
+\emph{half-spreads}, that is, in units of half the spread. A rule is $x\%$ closer to the quotes than another one if its error
+is $x\%$ lower.
 For SPX in 2026 half a spread at the money is about
 $\nHalfSpread$ points of volatility, that is, percentage points of implied volatility, on average over the hidden expiries. The error of a day is the mean over its hidden quotes. We
-report means over days with their standard errors, and changes from one rule to another with 95\% intervals. Both come from a bootstrap that resamples blocks of four weeks.
-The reason is that the difference between two rules in one week has a correlation of about $0.5$ with that in the next. SPX in 2026
-has only \nBlocksSpx{} blocks, so its intervals are rough. Unless we say
+report means over days with their standard errors, and changes from one rule to another with 95\% intervals. Both come from a bootstrap that resamples blocks of four weeks, because the difference between two rules in one week has a
+correlation of about $0.5$ with that in the next. SPX in 2026 has only \nBlocksSpx{} blocks, so its intervals are rough. Unless we say
 otherwise, the hidden expiries are more than two weeks away. \Cref{tab:usual,tab:free,tab:cost} leave out SPX in 2025, whose quotes we had used
 before the tests. Tables~\ref{S-tab:tested} and~\ref{S-tab:levels-used} of the supplement have its errors, but not for the other rules of \cref{tab:free,tab:cost}.
 
-\paragraph{Tests of the differences.} Two standard errors cannot be used to compare two rules, because their errors rise and fall together. We use the test of
-\citet{diebold1995comparing} instead. It divides the mean of the daily differences between the errors of a rule and of ours by the standard error of this mean, which we take from the same
-blocks of four weeks. An asterisk at an error in our tables means that this ratio is significant at the 5\% level, by Student's $t$ with one degree of freedom less than there are blocks. We call such a
-difference \emph{significant}. Each asterisk is for one comparison by itself, without a correction for the number of comparisons.
+\paragraph{Tests of the differences.} The standard errors do not tell whether two rules differ, because the errors of two rules rise and fall together. For this we
+use the test of \citet{diebold1995comparing}. It takes the daily differences between the errors of a rule and of ours, and
+divides their mean by its standard error, from the same blocks of four weeks. An asterisk at an error in our tables means that
+this ratio is significant at the 5\% level, by Student's $t$ with one degree of freedom less than there are blocks. We call
+such a difference \emph{significant}. Each asterisk is for one comparison by itself, without a correction for the number of
+comparisons.
 
-\paragraph{Claims fixed in advance.} We published our rule, our claims and their pass marks before we requested or exported the quotes, and also all chains except the cycle and the
-monthly chain of the single stocks. There are two exceptions, both on bitcoin and ether. In the quotes from 2022 to 2024 we had searched for negative densities of the
-usual rule, without computing an error. To those from July to December 2025 we had already fitted smiles, and compared averages along rays with the quotes of bitcoin. These
-last quotes are not in \cref{tab:data}. They have 7 of our 54 tests, and all of these passed (Section~\ref{S-sec:claims} of the supplement).\footnote{File
+\paragraph{Claims fixed in advance.} Before we requested or exported the quotes, we published our rule, our claims and their pass marks, and also all chains except
+the cycle and the monthly chain of the single stocks.\footnote{File
 \texttt{docs/paper/protocol.md} in the repository of the title page. It also lists the days that are
-left out and what we had done with some of the quotes before.} The claims compare our rule with the
-usual rule and with equal strike, and the main ones ask for an error that is at least 10\% lower.
+left out and what we had done with some of the quotes before.} The claims compare our rule with the usual rule and with equal
+strike, and the main ones ask for an error that is at least 10\% lower. Two sets of quotes were not entirely new to us, both on bitcoin and ether. In the quotes from 2022 to 2024 we had searched for negative densities of the usual rule, without computing an error. To those
+from July to December 2025 we had already fitted smiles, and compared averages along rays with the quotes of bitcoin. These
+last quotes are not in \cref{tab:data}. They have 7 of our 54 tests, and all of these passed (Section~\ref{S-sec:claims} of the
+supplement).
 
-Four claims failed, in 7 of the other 47 tests. One changed the
-rule. With a variance at the money that is linear in time, averages along rays had errors \nFirstTwo\%
-and \nFirstFive\% above those of the usual rule on the sparse chains of SPX in 2023 and 2024. We
-replaced it by \eqref{eq:level-rule}, so these two years are in sample, and we have not changed the
-rule since. The other three concern full chains. For bitcoin and ether the gain over equal strike was only
-\nCoinFullBtc\% and \nCoinFullEth\%, and slower weekends brought no gain within two weeks. On the
-Russell~2000 the error was \nRutFull{} half-spreads above that of the usual rule, where we had allowed
-$0.005$.
+Four claims failed, in 7 of the other 47 tests. One of them changed the rule. With a variance at the money that is linear in
+time, averages along rays had errors \nFirstTwo\% and \nFirstFive\% above those of the usual rule on the sparse chains of SPX
+in 2023 and 2024. We replaced it by \eqref{eq:level-rule}, so these two years are in sample, and we have not changed the rule
+since. The other three claims concern full chains. For bitcoin and ether the gain over equal strike was only
+\nCoinFullBtc\% and \nCoinFullEth\%, and slower weekends brought no gain within two weeks. On the Russell~2000 the error was
+\nRutFull{} half-spreads above that of the usual rule, where we had allowed $0.005$.
 
-The comparisons with all other rules carry no claim, nor does what we added later. After the results on SPX, bitcoin and ether we added four rules (averages of
-normal volatility, constant local volatility, the implicit step and Bass). After all results we added White's rule, its use with a test (Section~\ref{S-sec:tested} of the supplement), the volatilities at the money of \cref{tab:stock-levels} and the cycle, which we defined before any error on it was computed. The blocks of four weeks,
-the standard errors, the tests of the differences and the averages over all rows in \cref{sec:cost} came last, after we had seen all results. We also corrected two errors in
-the preparation of the quotes and ran everything again. One claim, on the
+We made no claim about the other rules, nor about what we added later. After the results on SPX, bitcoin and ether we added
+four rules (averages of normal volatility, constant local volatility, the implicit step and Bass). After all results we added
+White's rule, its use with a test (Section~\ref{S-sec:tested} of the supplement), the volatilities at the money of
+\cref{tab:stock-levels}, and the cycle, which we defined before any error on it was computed. The blocks of four weeks, the
+standard errors, the tests of the differences and the averages over all rows in \cref{sec:cost} came last, after we had seen
+all results. We also corrected two errors in the preparation of the quotes and ran everything again. One claim, on the
 Russell~2000 with the second fit, had failed and now passes (Section~\ref{S-sec:claims} of the supplement).
 
 \subsection{What do the rays bring over the usual rule, and where?}\label{sec:maturity}
