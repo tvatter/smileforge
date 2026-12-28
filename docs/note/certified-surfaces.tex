@@ -134,13 +134,14 @@ slices of our implementation of CVI allow no local volatility at some strikes
 between the quotes, however the slices are joined in time; over all days, these
 are $0.1\%$ of the strikes. Those of LSCW do so on 117 days.
 
-This paper turns fitted spline slices into a surface free of static arbitrage,
-whatever their parametrization and the method of their fit. The fit is the usual
-first step, and stays as it is; the arbitrage is removed after it. On spline
-slices, the conditions need not be sampled: at the expiries, they are the signs
+This paper turns spline slices into a surface free of static arbitrage,
+whatever their parametrization and fitting method, as arbitrage opportunities are repaired afterwards. Additionally, on spline
+slices, the absence of arbitrage can be certified on the entire smile instead of checking finitely many strikes, as it amounts at verifying the signs
 of finitely many polynomials, of degree ten at most, between the knots and along
-the wings (\cref{sec:slice,sec:surface}). Three steps, \emph{the steps} below,
-lead from the slices to such a surface, or to a rejection (\cref{sec:repair}):
+the wings (\cref{sec:slice,sec:surface}).
+Finally, the dates between the expiries are filled in by averages of total volatility along rays, which maintain the arbitrage-free guarantees (\cref{sec:interpolate}).
+To summarize, the three steps, \emph{the steps} below,
+lead from the slices to a surface, or to a rejection (\cref{sec:repair}):
 \begin{itemize}
   \item \emph{Repair} restores the signs that the fit breaks. Small quadratic
     programs move the slices of all expiries together. Each makes the smallest
