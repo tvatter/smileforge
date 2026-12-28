@@ -729,7 +729,7 @@ between \nGammaShortLo{} and \nGammaShortHi{} in three earlier samples
 We hide some of the listed expiries, price their quotes from the two neighbors that are left, and
 measure the distance to the market. After the design of the tests, we ask what averages along rays bring over the usual rule
 (\cref{sec:maturity}), which rule with a guarantee is the closest to the quotes (\cref{sec:guarantee}), and what the guarantee costs
-(\cref{sec:cost}). \Cref{sec:stocks} is about maturities within two weeks and scheduled events, where averages along rays bring little or lose.
+(\cref{sec:cost}). \Cref{sec:stocks} is about maturities within two weeks, where other rules are closer, and about scheduled events, where the result depends on the volatility at the money.
 
 \subsection{Design}\label{sec:design}
 
@@ -1033,44 +1033,46 @@ fail rarely, for \nBadUsual{} and for \nBadLog{} of the \nPairs{} pairs of neigh
 
 \subsection{Within two weeks and around scheduled events}\label{sec:stocks}
 
-On the full chains of the indexes there is little to gain (\cref{sec:maturity}). There are two more cases in which averages along rays bring little, or lose to another rule: maturities within two weeks, and
-expiries around scheduled events.
+On the full chains of the indexes averages along rays bring little (\cref{sec:maturity}). There are two more cases that need care. Within two weeks other rules are closer. Around scheduled events
+the result depends on the volatility at the money, and averages along rays lose if the event lies between the two kept expiries.
 
-\paragraph{Within two weeks.} At these maturities the exponent $\gamma$ of SPX is near $3/2$ in 2026 (\cref{tab:maturity}). For this value \cref{sec:skew} expects no gain over equal
-strike with the same volatility at the money. On the cycle and the sparse chains of SPX, in all four periods of \cref{tab:data}, the errors along rays are even \nShortSameLo\% to \nShortSameHi\% higher.
+\paragraph{Within two weeks.} At these maturities \cref{sec:skew} expects little from the rays, because the exponent $\gamma$ of SPX is near $3/2$ in 2026 (\cref{tab:maturity}). On the cycle and the sparse chains of SPX, in all four periods of \cref{tab:data}, the errors along rays are even \nShortSameLo\% to \nShortSameHi\% higher than those at equal
+strike with the same volatility at the money.
 Against the usual rule there is still a gain on the cycle of the indexes, of \nShortCycleLo\% to \nShortCycleHi\%. On their sparse chains the errors along rays are between \nShortSparseBest\% lower and
 \nShortSparseWorst\% higher.
 
-On all these chains White's rule is closer than ours, by up to \nShortWhite\%, also where it is used with a test (Section~\ref{S-sec:tested} of the supplement). So are averages of strikes at equal
-probability, which exclude arbitrage, by up to \nShortFree\%. Averages of $\log V$ along rays are
-within \nShortLogWhite\% of White's rule. But here the measure of time matters more than the rule. On the full chain of SPX in 2026, averages along rays have an error of
+On all these chains White's rule is closer than ours, by up to \nShortWhite\%, also where it is used with a test (Section~\ref{S-sec:tested} of the supplement). Averages of $\log V$ along rays are closer by up to \nShortLog\%, and averages of strikes at equal
+probability, which have a guarantee, by up to \nShortFree\%. But here the measure of time matters more than the rule. On the full chain of SPX in 2026, averages along rays have an error of
 $\nClockCalendar$ half-spreads within two weeks if we measure time in calendar days, and of $\nClockTrading$ in trading days, both with a linear variance at the money.
 
 \paragraph{Single stocks.} Every quarter a company announces its results, and the smiles of all later expiries contain the
 variance of this event \citep[equation~(3)]{dubinsky2019option}. We take \nStockNames{} of the most traded stocks
 without dividends from June 2023 to December 2025, on \nStockBefore{} days before \nStockAnn{}
 announcements and on \nStockOrdinary{} ordinary days, counted for each company by itself. Their options are American, so we use calls, which
-without dividends are worth as much as European ones \citep[Theorem~2]{merton1973theory}. Here the hidden expiries can be less than two weeks away. The stocks have weekly expiries. We take those that come after the announcement and
-within ten weeks of the day of the quotes. In a first design we hide the second one, and in another all between the first and the last
-(Section~\ref{S-sec:stocks} of the supplement). In a third design, which we added after the results, we keep only the monthly expiries, because most
-stocks have no others.
+without dividends are worth as much as European ones \citep[Theorem~2]{merton1973theory}. Here the hidden expiries can be less than two weeks away.
 
-No measure of time knows the size of the event. In the test that we had fixed, each average therefore
-gets the volatility at the money of the hidden expiry itself. With this help, in the first two designs, the errors along rays are
+The stocks have weekly expiries, and we test four designs (Section~\ref{S-sec:stocks} of the supplement). In the first two all expiries come after the announcement and
+within ten weeks of the day of the quotes, and we hide either the second one or all between the first and the last.
+In a third design, which we added after the results, we keep only the monthly ones of these expiries, because most
+stocks have no others. In the last one the announcement lies between the two kept expiries.
+
+No measure of time knows the size of the event. In the test that we had fixed, on the first two designs, each average therefore
+gets the volatility at the money of the hidden expiry itself. With this help, the errors along rays are
 \nOrdinaryNext\% and \nOrdinaryEnds\% below those at equal strike on ordinary days, and \nBeforeNext\%
-and \nBeforeEnds\% lower before announcements. Without Tesla the gain before announcements is only \nBeforeNextRest\% and \nBeforeEndsRest\%,
-less than the 10\% of our claims. Before announcements, averages of strikes at equal probability are \nBeforeProbLo\% to \nBeforeProbHi\% closer than ours in these two designs.
+and \nBeforeEnds\% before announcements. Without Tesla the gain before announcements is only \nBeforeNextRest\% and \nBeforeEndsRest\%,
+less than the 10\% of our claims. Averages of strikes at equal probability are \nBeforeProbLo\% to \nBeforeProbHi\% closer than ours before announcements.
 
-Without this help the result depends on the choice of the volatility at the money (\cref{tab:stock-levels}). Before announcements the
-power of time \eqref{eq:level-rule} fails, most of all if only the first and the last expiry are kept. The
-rays are not the cause, since equal strike fails with it in the same way. After the event its variance is a
+Without this help the result depends on the choice of the volatility at the money (\cref{tab:stock-levels}). After the event its variance is a
 constant part of the total variance, and only the rest grows with time. A variance that is linear in time
-can follow this, and a power of time cannot. \Cref{thm:black} allows both. With the linear variance,
-averages along rays are closer to the quotes than the usual rule in every case of the table, though before
+can follow this, and a power of time cannot. So before announcements the
+power of time \eqref{eq:level-rule} fails, most of all if only the first and the last expiry are kept. The
+rays are not the cause, since equal strike fails with it in the same way, and \cref{thm:black} allows both choices. With the linear variance,
+averages along rays are closer to the quotes than the usual rule in every case of the table. But before
 announcements two of the three intervals reach zero, and without Tesla the gain there is only \nLinearRestLo\% to
-\nLinearRestHi\%. If the announcement itself lies between the two expiries that are kept, averages along rays are farther from the quotes than the usual rule, by
-\nLinearAcross\% with the linear variance and by \nCompleteAcross\% with the power of time (Section~\ref{S-sec:stocks} of the
-supplement).
+\nLinearRestHi\%.
+
+If the announcement lies between the two kept expiries, averages along rays are farther from the quotes than the usual rule, by
+\nLinearAcross\% with the linear variance and by \nCompleteAcross\% with the power of time. No average of the two smiles knows on which day the variance of the event enters.
 
 % stocks-levels.tex of make_numbers.py (levels.csv of the report on stocks).
 \begin{table}[t]
@@ -1085,16 +1087,16 @@ days & expiries & strike & rays & strike & rays & with linear variance & with po
 \rows{stocks-levels}
 \bottomrule
 \end{tabular}
-\caption{Calls on single stocks before announcements of results and on ordinary days, in the three designs of \cref{sec:stocks}: errors, in half-spreads at all hidden expiries, of averages of $V^2$ at equal strike and of $V$ along rays with two
+\caption{Calls on single stocks before announcements of results and on ordinary days, in the first three designs of \cref{sec:stocks}: errors, in half-spreads at all hidden expiries, of averages of $V^2$ at equal strike and of $V$ along rays with two
 volatilities at the money, that of a total variance linear in time and that of \eqref{eq:level-rule}. The first column of errors is the
 usual rule. The last two columns compare averages along rays with it, with 95\% intervals in brackets. Table~\ref{S-tab:stocks} of
 the supplement has the errors with the volatility at the money of the hidden expiry.}
 \label{tab:stock-levels}
 \end{table}
 
-Averages along rays bring no gain for the local volatility of single stocks. We keep only the monthly expiries and measure the distance to the local volatility
-of all expiries. Before announcements this distance is larger along rays than with the usual rule, by \nLocalStockBefore\% with the linear variance and by \nLocalStockPower\% with the power of time. On
-ordinary days it is \nLocalStockOrdinary\% larger with the linear variance, but the interval contains zero (Table~\ref{S-tab:stock-local} of the supplement).
+For the local volatility of single stocks averages along rays bring no gain. If only the monthly expiries are kept, its distance to the local volatility
+of all expiries is larger along rays than with the usual rule before announcements, by \nLocalStockBefore\% with the linear variance and by \nLocalStockPower\% with the power of time. On
+ordinary days it is larger, too, but the intervals contain zero (Table~\ref{S-tab:stock-local} of the supplement).
 
 \section{Discussion}\label{sec:discussion}
 
@@ -1107,16 +1109,18 @@ supplement). Where all expiries of an index are listed, the choice hardly change
 The case for averages along rays does not rest on how often other rules fail, which depends on the fit, or on the size of
 the failures, which is small on the indexes. It is that one check of each listed smile
 settles every date, every strike and every weight, and that nothing has to be tested again when the volatility at the money
-changes. A user who can test every surface may prefer averages of $\log V$ along rays, which are often closer to the quotes, and take
-those of $V$ where they fail (\cref{sec:cost}). Within two weeks this pays most on the indexes. There the errors of these averages and of White's rule are up to \nShortLog\% and \nShortWhite\% below ours (\cref{sec:stocks}).
+changes. A user who can test every surface may prefer averages of $\log V$ along rays, which are often closer to the quotes, most of all within two weeks (\cref{sec:stocks}), and take
+those of $V$ where they fail (\cref{sec:cost}).
 
 The volatility at the money is a separate choice, and the guarantee does not depend on it. For indexes the linear variance is the
-worse choice. With it, averages along rays have errors \nCycleLinearOld\% and \nCycleLinearSpx\% above those of the usual
-rule on the cycle of the S\&P~500 in the two periods. For a single name whose events one does not know, the linear variance is the safer choice. With it,
-averages along rays are closer to the quotes of our stocks than the usual rule, both before announcements and on ordinary days, but not closer to
-the local volatility. Also, most single names
+worse choice. With it, averages along rays are farther from the quotes than the usual
+rule on the cycle of the S\&P~500 (\cref{sec:maturity}). For a single stock whose events one does not know, the linear variance is the safer choice. With it,
+averages along rays are closer to the quotes of our stocks than the usual rule on ordinary days and where both expiries come after the announcement, but not closer to
+the local volatility.
+
+Our gains on the cycle are evidence for indexes, not for single stocks. Most single stocks
 have only the four monthly expiries of a cycle, the last two of them three months apart. An announcement of quarterly results nearly
-always lies between these two, and there averages along rays have no gain over the usual rule (\cref{sec:stocks}). So our gains on the cycle are evidence for indexes, not for single names.
+always lies between these two, and there averages along rays are farther from the quotes than the usual rule (\cref{sec:stocks}).
 
 If one knows the events, their variance belongs on their dates. Let $E(t)$ be the variance of the events scheduled up to $t$, estimated for example from
 the expiries around them. One can take $V_t(0)^2=E(t)+A(t)$, where $A$ is the power of time between $V_i(0)^2-E(T_i)$ and $V_{i+1}(0)^2-E(T_{i+1})$. If both values are
