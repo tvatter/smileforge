@@ -72,14 +72,23 @@ def cvi(t, trace, **options):
   return fit_cvi(quotes, **options, trace=trace)
 
 
-def cvi_optimized(t, trace, smoothing=SMOOTHING, term_sd=TERM_SD):
+def cvi_optimized(t, trace, smoothing=SMOOTHING, term_sd=TERM_SD, **options):
   """CVI on LSCW's knots, with less smoothing and consecutive expiries tied."""
   t0 = time.perf_counter()
   knots = coverage_grid(t[["T", "k", "mid_iv"]])
   ms = 1e3 * (time.perf_counter() - t0)
-  r = cvi(t, trace, knots=knots, smoothing=smoothing, term_sd=term_sd)
+  options |= dict(knots=knots, smoothing=smoothing, term_sd=term_sd)
+  r = cvi(t, trace, **options)
   trace["fit_ms"] += ms
   return r
+
+
+def anchored(run, t, trace):
+  """run, a fit of CVI, with the volatility at the money of a first one as its
+  anchor. With a few quotes per expiry, the default, interpolated between two
+  of them, is off, and so are the shapes that the coupling ties."""
+  first = cvi(t, {}).surface
+  return run(t, trace, anchor=[first.iv(T, 0.0) for T in first.times])
 
 
 def lscw(t, trace, **options):

@@ -35,7 +35,13 @@ from experiments.benchmark.run import (  # noqa: E402
 )
 from experiments.benchmark.stages import STAGES, drafts  # noqa: E402
 from experiments.benchmark.synthetic import market, ssvi_w  # noqa: E402
-from smileforge import Clamped, Rejected, Surface, exact  # noqa: E402
+from smileforge import (  # noqa: E402
+  Clamped,
+  Natural,
+  Rejected,
+  Surface,
+  exact,
+)
 
 FITS = {m.name: m for m in models.default()}
 
@@ -715,11 +721,47 @@ def test_a_thin_market_keeps_wide_quotes_around_the_tight_ones():
   assert np.allclose(new.err, thin.WIDE * old.err)
   assert (new.iv_bid > 0).all()
   # Both ends of an expiry are kept, unless they have lost their bid.
-  k = prep.t.groupby("e").k.agg(["min", "max"])
-  ends = new.groupby("e").k.agg(["min", "max"])
-  assert (ends["max"] == k["max"][ends.index]).any()
+  k = prep.t.reset_index(drop=True).groupby("e").k
+  ends = np.r_[k.idxmin(), k.idxmax()]
+  lost = t.iv_bid.to_numpy()[ends] <= 0
+  assert np.array_equal(np.isin(ends, kept), ~lost)
   # The quotes left out are those of the same expiries, untouched in prep.
   assert set(prep.t.e.iloc[left]) >= set(new.e)
+
+
+def test_the_error_in_a_thin_market(monkeypatch):
+  # A surface that is flat at 30%, against the mids that it did not see.
+  def flat(t, trace, **options):
+    T = np.unique(t["T"])
+    rows = np.c_[0.3 * np.sqrt(T), np.zeros((len(T), 4))]
+    seen.append((t, options))
+    return SimpleNamespace(surface=Surface(T, rows, Natural((-2, -1, 0, 1, 2))))
+
+  seen, key = [], "syn/skew/base/1"
+  fits = [models.Model(name, flat) for name in ("flat", "CVI")]
+  monkeypatch.setattr(thin, "build_models", lambda _: fits)
+  rows = thin.thinning(cli.load, "", key)
+  # Only CVI has an anchor from a first fit.
+  assert [list(o) for _, o in seen] == [[], ["anchor"]] * 3
+  assert [r["kept"] for r in rows] == [0, 0, 5, 5, 10, 10]
+  assert all((r["slices"], r["peaked"]) == (12, 0) for r in rows)
+  t = everything(cli.load(key)).t
+  for row, (own, _) in zip(rows[2:], seen[2:], strict=True):
+    x = t.merge(own.groupby("T").k.agg(["min", "max"]), on="T")
+    new = ~x.k.isin(own.k)
+    x = x[new & (x.k > x["min"]) & (x.k < x["max"])]
+    assert row["error"] == pytest.approx(1e4 * (x.mid_iv - 0.3).abs().mean())
+
+
+def test_cvi_at_the_anchor_of_a_first_fit():
+  prep = everything(cli.load("syn/skew/base/1"))
+  t = models._train(thin.thin(prep, 5, np.random.default_rng(0))[0])
+  first = models.cvi(t, {}).surface
+  second = models.anchored(models.cvi, t, {}).surface
+  # The levels of CVI are its anchor.
+  want = [first.iv(T, 0.0) * T**0.5 for T in first.times]
+  assert np.allclose([row[0] for row in second.parameters], want)
+  assert not np.allclose([row[0] for row in first.parameters], want)
 
 
 @pytest.mark.parametrize(("wave", "number"), [(0.0, 1), (0.6, 2)])

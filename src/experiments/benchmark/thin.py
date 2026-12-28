@@ -17,6 +17,8 @@ the expiries of the fit and between the outermost quotes that it saw:
   smile without an event shows; more are wiggles that the quotes do not
   settle.
 
+Both fits of CVI take their anchor from a first fit (models.anchored).
+
 Next to them, for kept = 0, the fits to the whole chain: peaks alone.
 """
 
@@ -30,7 +32,7 @@ import pandas as pd
 from scipy.signal import find_peaks
 
 from .audit import density
-from .models import build_models
+from .models import anchored, build_models
 from .prep import prepare
 from .report import fmt, thinned
 from .run import predict
@@ -80,11 +82,15 @@ def thinning(load, spec, key):
   rng = np.random.default_rng([1, zlib.crc32(key.encode())])
   cases = [(0, whole, np.array([], int))]
   cases += [(n, *thin(whole, n, rng)) for n in KEPT]
+  models = [
+    replace(m, run=partial(anchored, m.run)) if "CVI" in m.name else m
+    for m in build_models(spec)
+  ]
   rows = []
   for n, prep, left in cases:
     t = prep.t[prep.train & np.isfinite(prep.t.mid_iv.to_numpy())]
     ends = t.groupby("T").k.agg(["min", "max"])
-    for model in build_models(spec) if len(t) else ():
+    for model in models if len(t) else ():
       f = model.fit(prep)
       row = dict(snapshot=key, kept=n, model=model.name, refused=f["refused"])
       if not f["refused"]:
