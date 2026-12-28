@@ -119,13 +119,14 @@ which we propose, is a least squares over all expiries, with parameters that are
 read off the smile.
 
 As fitted, these slices lack the fourth. P-splines know nothing of arbitrage.
-CVI imposes a linearized butterfly condition and the calendar condition, but at
-finitely many strikes: more strikes leave smaller violations, but take time, and
-do not prove that none is left between them. Between expiries, which the paper
-of CVI leaves to future work, the usual total variance linear in time can create
-butterfly arbitrage from slices that have none \citep{lefloch2026linear}. We
-know of no flexible method in implied variance that proves the conditions for
-the surface that it returns.
+CVI imposes a linearized butterfly condition and the calendar condition, but,
+between the wings, at finitely many strikes: more strikes leave smaller
+violations, but take time, and do not prove that none is left between them.
+Between expiries, which the paper of CVI leaves to future work, the usual total
+variance linear in time can create butterfly arbitrage from slices that have
+none \citep{lefloch2026linear}. We know of no flexible method in implied
+variance that proves the conditions for the surface that it returns.
+
 Other methods meet the fourth, but give up something else. \emph{Stochastic
 Volatility Inspired} (SVI) slices \citep{gatheral2004parsimonious} and
 \emph{Surface SVI} (SSVI) \citep{gatheral2014arbitrage} have analytic
@@ -134,14 +135,17 @@ and can be built into a fit \citep{buehler2026sanos,roos2026convex}, but small
 errors in the prices of far options are large ones in volatility
 \citep{deschatres2026convex}.
 
-% The audit of the run tree (see Numerical Evidence), set spx-test, fits CVI and
-% LSCW, column local_surfaces.
-Few violations that we found in the fits of CVI and LSCW are worth their trading
-cost. But a local volatility needs a nonnegative density and a total variance
-that never decreases in time. On 115 of 126 days of S\&P 500 options, the fitted
-slices of our implementation of CVI allow no local volatility at some strikes
-between the quotes, however the slices are joined in time; over all days, these
-are $0.1\%$ of the strikes. Those of LSCW do so on 117 days.
+% The audits of the run tree (see Numerical Evidence). Worth its cost: days in
+% conv_over_cost_surfaces and cal_over_cost_surfaces, on SPX at most 11 of 126
+% and 46 of 242, both of LSCW; none on BTC. Local volatility: set spx-test, fits
+% CVI and LSCW, column local_surfaces.
+On most days, no violation that we found in the fits of CVI and LSCW is worth
+its trading cost. But a local volatility needs a nonnegative density and a total
+variance that never decreases in time. On 115 of 126 days of S\&P 500 options,
+the fitted slices of our implementation of CVI allow no local volatility at some
+strikes between the quotes, however the slices are joined in time; over all
+days, these are $0.1\%$ of the strikes. Those of LSCW do so on 117 days. The
+repair leaves no such strike.
 
 This paper turns spline slices into a surface free of static arbitrage, whatever
 their parametrization and fitting method, as the arbitrage is repaired after the
@@ -160,14 +164,15 @@ a rejection (\cref{sec:repair}):
   \item \emph{Certify} proves the conditions for the stored numbers, at
     every strike, or rejects the surface. The guarantee rests on the code of the
     certificate alone, not on rounding, nor on the code of the fit and of the
-    repair.
+    repair. It also runs before the repair, which a fit that passes does not
+    need.
   \item \emph{Interpolate} averages the total volatilities of two consecutive
     slices, the square roots of their total variances, not at equal strike but
     along rays: at equal ratio of log-strike to total volatility.
     \citet{vatter2026averaging} proves that such averages of two slices without
     arbitrage have none, under a bound on the total variance: at the money, an
     implied volatility of 490\% at one year. For spline slices, finitely many
-    tests at the expiries then cover every date.
+    tests at the expiries, part of the certificate, then cover every date.
 \end{itemize}
 
 New here are the repair, the certificate and, for the interpolation, the tests
@@ -184,16 +189,19 @@ the number of expiries.
 % Table of times: CVI-optimized over LSCW, column Fit, and LSCW, column Total,
 % on SPX. The 42,816 fits: see Other days.
 \Cref{sec:evidence} takes four fits through these steps: P-splines, CVI as in
-its paper, CVI with optimized settings, and LSCW. The data are six months of
-daily option chains on the S\&P 500 index (SPX) and on bitcoin (BTC), and
-synthetic markets. As fitted, almost no SPX surface certifies; after the steps,
-all do, and so do all 42,816 fits to further days, three of them on some
-processors only. This costs almost no accuracy at held-out quotes. P-splines
-even gain: in the wings of SPX, their mean distance outside the bid-ask spread
-falls from 1.12 to 0.62 \emph{half-spreads}, halves of that spread. After the
-steps, LSCW is within 0.05 half-spreads of CVI with optimized
-settings on market data; on SPX, its fit takes half the time of CVI's solver
-alone, and a certified surface 103\,ms, against 141.
+its paper, CVI with optimized settings and a coupling between expiries that we
+add, and LSCW. The data are six months of daily option chains on the S\&P 500
+index (SPX) and on bitcoin (BTC), and synthetic markets. As fitted, almost no
+SPX surface certifies; after the steps, all do, and so do all 42,816 surfaces
+fitted to further days, three of them on some processors only. The repair costs
+almost no accuracy at held-out quotes. P-splines even gain, although their
+repair takes about a second on SPX: in the wings, their mean distance outside
+the bid-ask spread falls from 1.12 to 0.62 \emph{half-spreads}, halves of that
+spread. At held-out BTC expiries, averages along rays lower the errors by 38 to
+40\% against total variance linear in time; on SPX, the two are about as
+accurate. After the steps, LSCW is within 0.05 half-spreads of CVI with
+optimized settings on market data. On SPX, its fit takes half the time of CVI's
+solver alone, and a certified surface 103\,ms in the median, against 141.
 
 \paragraph{Related work} In price space, the conditions are linear in the
 prices. \citet{kahale2004arbitrage} interpolates call prices that are already
@@ -657,9 +665,10 @@ other, a penalized compromise replaces them.
 % The evidence for the last sentence: the variant that repairs the four fits
 % from their slices alone (DATASET_slices.csv), in What they cost.
 The \emph{metric} $M$ is the Hessian of the objective of the fit at the fitted
-slices, or its Gauss--Newton form. If the fit gives none, $M$ measures the
-squared change of $f$, weighted toward the money, and the repair costs some
-accuracy at the quotes (\cref{sec:evidence}).
+slices, or its Gauss--Newton form; where the objective is not smooth, as in CVI,
+a quadratic form close to it takes its place (\cref{sec:evidence}). If the fit
+gives none, $M$ measures the squared change of $f$, weighted toward the money,
+and the repair costs some accuracy at the quotes (\cref{sec:evidence}).
 
 Whatever the basis of the shape, $\bgamma$ stacks, computed in floating point:
 \begin{itemize}
@@ -1215,8 +1224,9 @@ a fit without a Hessian, for the directions that no quote informs.
 % *_stage_accuracy.csv, stages fit and final, columns certified and fits, the
 % four fits on the three data sets: 4 x (780 + 2,392 + 1,638) = 19,240 fits.
 \paragraph{What the steps remove} As fitted, almost no SPX surface certifies
-(\cref{tab:results}). Constraints in the fit are not enough: of the fits of CVI,
-45\% certify on BTC, and none on SPX.
+(\cref{tab:results}). Constraints in the fit are not enough: on BTC, 45\% of the
+fits of CVI certify, and 87\% of those with optimized settings; on SPX, none and
+0.8\%.
 % Both fits of CVI to all quotes of the synthetic, BTC and SPX test sets: the
 % condition of CVI fails at 1,933 of the 37,820 end knots (5.1%), where Q_0 < 0.
 Even CVI's butterfly condition at the end knots (\cref{sec:slice}), imposed
@@ -1265,6 +1275,11 @@ on SPX rises from 0.62 to 0.89 in the wings and from 0.001 to 0.22 at strikes.
 % spx-test_audit.csv, columns inside_fit and inside_final: 99.84 at least.
 On SPX, each fit prices at least 99.8\% of its own quotes inside the bid-ask
 spread, before the steps and after them.
+% synthetic_strata.csv, column event over the larger of skew and smooth: -1.1%,
+% -6.7%, +2.0% and +6.5% for the four fits; 60 markets, after the steps.
+The shapes of events cost little more: on the synthetic markets with a jump,
+whose slices after it are not convex, the error of each fit at strikes and wings
+is at most 7\% above that on the harder of the two other truths.
 
 % timing.csv. 0.1 ms: Surface.iv at 100 strikes and one date, on the hub.
 The repair and the certificate after it take milliseconds on the smaller sets
@@ -1304,9 +1319,9 @@ the coupling together take the error of CVI in the wings of SPX from 0.55 to
 0.22.
 
 % timing.csv, column fit, CVI-optimized over LSCW, on the three data sets.
-What LSCW adds is speed (\cref{tab:time}). Its fit is 2.8 to 8.1 times faster
-than the whole fit of the optimized CVI, and 2.1 to 4.8 times faster than the
-solver alone.
+Besides its readable parameters, LSCW brings speed (\cref{tab:time}). Its fit is
+2.8 to 8.1 times faster than the whole fit of the optimized CVI, and 2.1 to 4.8
+times faster than the solver alone.
 % The raw tables of times, medians over the three fits of a snapshot: fit_ms of
 % LSCW is below solve_ms of both fits of CVI on every one, SPX 2026 included.
 On every snapshot, it is faster than the solver alone, in both fits of CVI.
@@ -1319,8 +1334,8 @@ optimized CVI.
 % spx-2026.
 But both fits need the repair, and on SPX that of LSCW takes longer and varies
 more from day to day: the 95th percentile of the total is above that of the
-optimized CVI, which gives the certified surface first on 10\% of the test days,
-and on 18\% of the days of 2026.
+optimized CVI. From the quotes to the certified surface, that CVI is then faster
+than LSCW on 10\% of the test days, and on 18\% of the days of 2026.
 
 % stability.csv, column all: LSCW, CVI and CVI-optimized.
 LSCW is as stable as CVI: when every mid price is drawn again inside its spread,
@@ -1338,8 +1353,8 @@ this loss too.
 % thin.csv; benchmark/thin.py, run at 67e36ea. The error of 72: thin-first of the
 % run tree, CVI-optimized with the default anchor. The earlier form of LSCW:
 % sf-smooth/final.
-\paragraph{Thin markets} The chains above are liquid. To see the fits with
-little information, we keep 5 or 10 quotes of each expiry that has at least
+\paragraph{Thin markets} The chains above are liquid; here, the same fits have
+little information. We keep 5 or 10 quotes of each expiry that has at least
 twice as many, evenly spread over its strikes, make their spreads three times as
 wide, draw each mid price again so that the wide spread contains the original
 one, and compare the certified surfaces with the quotes left out
@@ -1386,15 +1401,15 @@ spline slices, a desk can keep it: three steps, repair, certify and interpolate,
 turn them into a surface proved free of static arbitrage at every strike and
 date up to the last expiry, or reject them. In our tests, with the Hessian of
 the fit, the steps cost almost no accuracy. A desk without a fit can take LSCW,
-which is read off the smile, fast to fit and, once repaired, nearly as accurate
-as CVI with the best settings that we found.
+whose parameters are read off the smile, and which is fast to fit and, once
+repaired, nearly as accurate as CVI with the best settings that we found.
 
 The guarantee is for European options, deterministic rates, proportional carry
 and the spline of the stored numbers. Options on single stocks, whose slices
 bend before earnings, are American: we tested such shapes on synthetic markets
 only. Nor is a certified surface always a good one: it can be poor where quotes
-are few, and some slices are beyond repair. Its local volatility is not smooth:
-a repair that makes it so is an open question.
+are few, and some slices are beyond repair. Its local volatility exists, but is
+not smooth: a repair that makes it so is an open question.
 
 {\small\raggedright\setlength{\bibsep}{0.2ex plus 0.3ex}
 \bibliographystyle{plainnat}
