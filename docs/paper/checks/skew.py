@@ -7,9 +7,10 @@ the factors of the error when b is a function b(a) (eq:skew), for these rules
 and for the others in the text (eq:factor, eq:normal-factor). The last two rest
 on expansions of nearly flat smiles, where a is small and b of the order of a^2:
 of their normal volatility, their strikes at a given probability, and their
-moments. Last, the script solves the forward equation for a local variance that
+moments. Then the script solves the forward equation for a local variance that
 does not change in time, and finds a^2 b on its chord in a^4, with an error of
-the order of a^2.
+the order of a^2. Last, it averages the strikes of two flat smiles at equal
+probability, for the example in the text (sec:guarantee).
 """
 
 import numpy as np
@@ -17,7 +18,7 @@ import sympy as sp
 from scipy.sparse import diags
 from scipy.sparse.linalg import expm_multiply
 from scipy.special import ndtr, ndtri
-from tools import along, call, prove, var
+from tools import along, call, prove, solve, var
 
 # A smile near the money is V = a + m k with b = a m. On the ray y it is the
 # solution of v = a + m y v, so v(0) = a and v'(0) = a m.
@@ -164,3 +165,32 @@ print(
 )
 if large > 0.01 or not 3.5 < large / small < 4.5 or min(usual, rays) < 0.03:
   raise SystemExit("FAILED: local volatility constant in time")
+
+
+def tilt(sigma, start, end, date, strikes):
+  """The implied volatilities at a date between two smiles that are flat at
+  sigma, if strikes are averaged at equal probability. The weight s keeps the
+  volatility at the money. With a normal Z, the strikes exp(a Z - a^2/2) are
+  exceeded with equal probability at both expiries."""
+  first, last, total = (sigma * np.sqrt(t) for t in (start, end, date))
+
+  def strike(s, z):
+    low, high = (np.exp(a * z - a * a / 2) for a in (first, last))
+    return (1 - s) * low + s * high
+
+  def price(s, K):
+    z = solve(lambda z: strike(s, z) - K, -9.0, 9.0)
+    return (1 - s) * ndtr(first - z) + s * ndtr(last - z) - K * ndtr(-z)
+
+  s = solve(lambda s: price(s, 1.0) - call(0.0, total), 0.0, 1.0)
+  C = price(s, strikes)
+  return solve(lambda V: call(np.log(strikes), V) - C, 0.01, 1.0) / np.sqrt(
+    date
+  )
+
+
+flat = tilt(0.2, 1 / 12, 1, 1 / 3, np.array([0.8, 1.0, 1.2]))
+example = " ".join(f"{v:.1%}" for v in flat)
+print(f"equal probability, 20% flat at 1 and 12 months: {example} at 4 months")
+if example != "19.2% 20.0% 20.7%":
+  raise SystemExit("FAILED: the example for equal probability")
