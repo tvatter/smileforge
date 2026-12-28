@@ -482,16 +482,22 @@ def interval(c, digits=0):
   return f"{percent(c['change'], digits)} [{', '.join(ends)}]"
 
 
-def by_market(cells, chains=CHAIN, sets=DATA):
+def by_market(cells, chains=CHAIN, sets=DATA, narrow=False):
   """Rows: market and chain, those that a market has. `cells` gives the other
-  cells of a row."""
+  cells of a row. If `narrow`, the market has a line of its own above its
+  chains, which saves a column."""
   for i, ds in enumerate(sets):
     label = LABELS[ds]
     if i:
       yield r"\addlinespace[2pt]"
     for d, chain in chains.items():
       if xs := cells(ds, d):
-        yield row(label, chain, *xs)
+        if not narrow:
+          yield row(label, chain, *xs)
+        else:
+          if label:
+            yield rf"\multicolumn{{{len(xs) + 1}}}{{@{{}}l}}{{{label}}}\\"
+          yield row(rf"\enspace {chain}", *xs)
         label = ""
 
 
@@ -515,24 +521,42 @@ def samples(root):
   yield row("19 stocks", period, days, f"{c.mean():.0f}", "claims")
 
 
-def errors(m, rules, fit="lscw", noise=True):
-  """Rows with the errors of the rules, the smallest in bold. With `noise` they
-  have the standard error of each in parentheses, and an asterisk at each rule
-  that differs from the first one (`tested`)."""
+def error_cells(t, rules, noise=True):
+  """The errors of the rules on one chain, the smallest in bold. With `noise`
+  they have the standard error of each in parentheses, and an asterisk at each
+  rule that differs from the first one (`tested`)."""
+  r = t[[*rules]].mean()
+  xs = [cell(v, bold=f"{v:.3f}" == f"{r.min():.3f}") for v in r]
+  if noise:
+    each = [f"{rr.standard_error(t[k]):.2f}" for k in rules]
+    star = [""] + ["$^*$" if tested(t, k, "rays") else GAP for k in rules[1:]]
+    xs = [f"{x}{s}\\,({e})" for x, s, e in zip(xs, star, each)]
+  return xs
+
+
+def errors(m, rules, fit="lscw", noise=True, narrow=False):
+  """Rows with the errors of the rules, by market and chain."""
 
   def cells(ds, d):
-    if d not in m[ds][f"days_{fit}"]:
-      return None
-    t = m[ds][f"days_{fit}"][d]
-    r = t[[*rules]].mean()
-    xs = [cell(v, bold=f"{v:.3f}" == f"{r.min():.3f}") for v in r]
-    if noise:
-      each = [f"{rr.standard_error(t[k]):.2f}" for k in rules]
-      star = [""] + ["$^*$" if tested(t, k, "rays") else GAP for k in rules[1:]]
-      xs = [f"{x}{s}\\,({e})" for x, s, e in zip(xs, star, each)]
-    return xs
+    t = m[ds][f"days_{fit}"].get(d)
+    return None if t is None else error_cells(t, rules, noise)
 
-  return by_market(cells)
+  return by_market(cells, narrow=narrow)
+
+
+def errors_across(m, rules):
+  """The same with the rules, a dictionary with their names, below each other
+  and the chains side by side."""
+  for i, ds in enumerate(DATA):
+    if i:
+      yield r"\addlinespace[2pt]"
+    days = m[ds]["days_lscw"]
+    chains = [
+      error_cells(days[d], (*rules,)) if d in days else ["--"] * len(rules)
+      for d in CHAIN
+    ]
+    for j, name in enumerate(rules.values()):
+      yield row("" if j else LABELS[ds], name, *(c[j] for c in chains))
 
 
 def tested(t, rule, ours):
@@ -611,7 +635,7 @@ def asterisks(m):
   notes.append(f"interval without zero, but no asterisk: {apart}")
 
 
-def changes(m, rules):
+def changes(m, rules, narrow=False):
   """The change of the error from each of the rules to rays, by data set, chain
   and rule, and the rows of a table with their intervals."""
   found = {
@@ -626,7 +650,7 @@ def changes(m, rules):
       return [interval(found[ds, d, r]) for r in rules]
     return None
 
-  return found, by_market(cells)
+  return found, by_market(cells, narrow=narrow)
 
 
 def dependence(m):
@@ -656,9 +680,9 @@ def dependence(m):
 def guaranteed(m):
   """5.3, the appendix on other averages and the supplement: averages of V along
   rays against the other rules that exclude arbitrage."""
-  tables["free"] = errors(m, ("rays", SQUARE, *PUBLISHED))
-  tables["variants"] = errors(m, ("rays", "normal"))
-  change, tables["intervals"] = changes(m, (SQUARE, *PUBLISHED))
+  tables["free"] = errors(m, ("rays", SQUARE, *PUBLISHED), narrow=True)
+  tables["variants"] = errors_across(m, {"rays": "$V$", "normal": "normal"})
+  change, tables["intervals"] = changes(m, (SQUARE, *PUBLISHED), True)
   change |= changes(m, ("normal",))[0]
   up = {k for k, c in change.items() if c["change_lo95"] > 0}
   down = {k for k, c in change.items() if c["change_hi95"] < 0}
@@ -730,6 +754,13 @@ def squares(m):
   sparse = [k for k in days if k[1] in SPARSE]
   span("SquareStrike", [gain(k, "strike") for k in sparse])
   pct("SquareStrikeOld", -gain(old, "strike"))
+  # how many times the errors of averages of V and of V^2 along rays the errors
+  # of the last four published rules are
+  for name, ours in (("Cycle", "rays"), ("Square", SQUARE)):
+    e = [m[ds]["err"].loc[d] for ds, d in cycle]
+    rest = [t[r] / t[ours] for t in e for r in PUBLISHED[1:]]
+    put(f"{name}RestLo", min(rest), 1)
+    put(f"{name}RestHi", max(rest), 1)
   # the usual rule with rays in place of strikes, and nothing else changed
   linear = [gain(k, "usual", "usual-rays") for k in cycle]
   pct("SquareLinearBest", max(linear))
@@ -769,6 +800,10 @@ def squares(m):
     == {(ds, d) for ds in (*SPX, "rut") for d in ("cycle", "monthlies")}
     - {("spx-2026", "cycle")},
     "5.3: where equal probability is closer than V^2 along rays",
+  )
+  says(
+    all(v < 1 for r in COST for v in found[r].values()),
+    "5.4: V^2 along rays is nowhere closer than the rules without a guarantee",
   )
   for r, name in (
     ("rays", ""),
@@ -1463,6 +1498,7 @@ def single_stocks(root):
       )
   span("BeforeProb", others)
   span("BeforeSquare", squares)
+  says(min(squares) > 0, "5.5: V^2 along rays is closer before announcements")
   # with the linear level and without Tesla
   rest = x[(x.window == "before") & (x.symbol != "TSLA")]
   rest = [
