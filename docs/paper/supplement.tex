@@ -63,12 +63,11 @@ that resamples blocks of four weeks, but single weeks for the claims of \cref{se
 \section{Claims and results}\label{sec:claims}
 
 \question{What did we claim before we saw the quotes, and which claims failed?}{Section~\ref{A-sec:design}}%
-We made five sets of claims. The rule, the chains, the claims and their pass marks were
-published before the quotes of the set were requested or exported, except for short tests
-of the access to the data, in which we saw no error of a rule, and except for bitcoin and ether. In their quotes from 2022 to 2024 we had searched for negative densities of the usual rule, but computed no error. Those from July to December
-2025 we had used before, as \cref{tab:used} says. They have 7 of the 54 tests, and all of these passed. The file
-\texttt{docs/paper/protocol.md} in the repository of the article has the full text and the
-times. \Cref{tab:used} lists the quotes.
+We made five sets of claims. For each set we published the rule, the chains, the claims and their pass marks before we requested or
+exported its quotes (\cref{tab:used}). There are three exceptions. In short tests of the access to the data we saw no error of a rule. In the quotes of bitcoin and ether from 2022 to 2024 we had searched for negative densities of the usual
+rule, but computed no error. Those from July to December 2025 we had used before, as \cref{tab:used} says. They have 7 of the 54
+tests, and all of these passed. The file \texttt{docs/paper/protocol.md} in the repository of the article has the full text and
+the times.
 
 % typed: protocol.md, "Data" of each round and deviation 5.
 \begin{table}[tbp]
@@ -224,8 +223,8 @@ all four hold.}
 
 \question{How did we choose the level, and why does a linear one fail?}{Sections~\ref{A-sec:skew}
 and~\ref{A-sec:design}}%
-\Cref{tab:level-choice} compares levels on the quotes of SPX that we had used when set 1
-failed. The power of time is the best of the five levels that use the two neighbors only, or
+With the linear level the main claim of set 1 failed for SPX. \Cref{tab:level-choice} compares this level with others, on the
+quotes of SPX that we had used by then. The power of time is the best of the five levels that use the two neighbors only, or
 within $0.01$ percentage points of the best. Six smooth curves through all kept expiries
 are mostly a little better on the sparse chains and worse on the full one.
 
@@ -307,11 +306,10 @@ the usual rule, of equal strike and of rays on two clocks.}
 
 \question{Does the choice of the rule matter if few expiries are
 hidden?}{Sections~\ref{A-sec:maturity}, \ref{A-sec:guarantee} and~\ref{A-sec:cost}}%
-The tables of the article and \cref{tab:loose,tab:loose-second} have the cycle, the monthly chains and the sparse ones. \Cref{tab:rules} has the
-full chains, for the same rules. On the indexes all averages of
-volatilities, and those of strikes at equal probability, have about the same error. The
-three models of the price and averages of call prices have larger ones. On bitcoin and
-ether the order of the rules is about that of the sparse chains.
+On the full chains of the indexes the choice among averages hardly matters: all averages of volatilities, and those of strikes
+at equal probability, have about the same error (\cref{tab:rules}). The three models of the price and averages
+of call prices have larger ones. On bitcoin and ether the order of the rules is about that of the sparse chains. The tables of the
+article and \cref{tab:loose,tab:loose-second} have the other chains.
 
 \Cref{tab:intervals} has the changes from the five published rules that exclude arbitrage to averages of $V$ along rays. On the sparse chains all intervals are below zero. Averages of strikes at equal probability are
 closer than ours on the monthly chains of SPX, on its cycle in 2023 and 2024, and by 1\% to 2\% on the cycle and the monthly chain of the Russell~2000. Only on the monthly chains of SPX are these intervals above zero. For the other
@@ -364,11 +362,13 @@ construction: the paired changes for Table~\ref{A-tab:free} of the article, with
 \section{The rules without a guarantee}\label{sec:loose}
 
 \question{How much closer to the quotes are the rules without a guarantee, and is the difference more than chance?}{Section~\ref{A-sec:cost}}%
-\Cref{tab:changes} has the changes of the error to ours from the usual rule and from three rules without a guarantee, with intervals, and
-\cref{tab:loose,tab:loose-second} have the errors of all rules without a guarantee, with either fit. On the cycle the best of them has errors \nCycleCostOld\% and
-\nCycleCostSpx\% below those of $V$ along rays on SPX in the two periods and \nCycleCostRut\% on the Russell~2000, and on the Nasdaq-100 none of them is closer. On all sparse chains the errors of White's rule and of
-averages of the shape are equal to ours or lower, by up to \nCloseBest\%. Averages at equal $d_1$ or $d_2$ are between \nDeltaBest\% closer and
-\nDeltaWorst\% farther. On bitcoin and ether all these differences are below \nCloseCoin\%.
+On the sparse chains the errors of White's rule and of averages of the shape are equal to ours or lower, by up to \nCloseBest\%.
+Averages at equal $d_1$ or $d_2$ are between \nDeltaBest\% closer and \nDeltaWorst\% farther. On bitcoin and ether all these
+differences are below \nCloseCoin\%. On the cycle the best rule without a guarantee has errors \nCycleCostOld\% and
+\nCycleCostSpx\% below those of $V$ along rays on SPX in the two periods and \nCycleCostRut\% on the Russell~2000, and on the
+Nasdaq-100 none of them is closer. \Cref{tab:changes} has the changes of the error to ours from the usual rule and from three
+rules without a guarantee, with intervals, and \cref{tab:loose,tab:loose-second} have the errors of all rules without a
+guarantee, with either fit.
 
 \paragraph{All rows together.} Over the \nRows{} rows, the geometric mean of the ratios of the errors is \nPoolWhite\% above one against White's rule (95\% interval from \nPoolWhiteLo\% to \nPoolWhiteHi\%), \nPoolShape\% against averages of the shape
 (\nPoolShapeLo\% to \nPoolShapeHi\%) and \nPoolLog\% against those of $\log V$ along rays (\nPoolLogLo\% to \nPoolLogHi\%). It is \nPoolOne\% below one at equal $d_1$ (\nPoolOneLo\% to \nPoolOneHi\%) and \nPoolTwo\% below at equal $d_2$
@@ -720,13 +720,12 @@ along rays, both with the same level.}
 \question{Do the results depend on the fit, on the weights, on the year, on the strikes or on
 the unit of the error?}{Sections~\ref{A-sec:design}
 and~\ref{A-sec:maturity}}%
-\Cref{tab:robust,tab:robust-coins} repeat the two main comparisons on the sparse chains with
-other choices, and for each year alone. One weight for each hidden expiry takes the place of
-one weight for each quote, the intervals resample single weeks or blocks of 13 weeks, the smiles come from
-the second fit, or there is no fit at all, only straight lines through the middle of the
-quoted spreads. On these chains no choice and no year turns a gain into a loss. But in some years the gain
-is so small that its interval contains zero: over both rules on the Russell~2000 in 2024, and at the factor $2.2$ also over equal
-strike for bitcoin in 2023 and for ether in 2022 and 2023.
+On the sparse chains no choice and no year turns a gain into a loss. \Cref{tab:robust,tab:robust-coins} repeat the two main
+comparisons there with other choices, and for each year alone. One weight for each hidden expiry takes the place of one weight
+for each quote, the intervals resample single weeks or blocks of 13 weeks, the smiles come from the second fit, or there is no
+fit at all, only straight lines through the middle of the quoted spreads. But in some years the gain is so small that its
+interval contains zero: over both rules on the Russell~2000 in 2024, and at the factor $2.2$ also over equal strike for bitcoin
+in 2023 and for ether in 2022 and 2023.
 % typed: robust.csv of rules-report, cases 2023 and 2024.
 On the other chains of the indexes there are losses against the usual rule in single years. On the monthly
 chain the change is $+62\%$ [$-7$, $+207$] on the Russell~2000 in 2023, $+11\%$ [$-19$, $+45$] on the
@@ -1060,14 +1059,12 @@ $\max(V_0,\lambda V_1)$ has the largest $\lambda\le1$ at which its volatility at
 
 \question{At which maturities do the rays help, and does the skew at the money explain
 it?}{Sections~\ref{A-sec:skew}, \ref{A-sec:maturity} and~\ref{A-sec:stocks}}%
-By Proposition~\ref{A-prop:chord}, averages of $V$ along rays find the skew exactly if
-$V(0)V'(0)$ is an affine function of $V(0)$ over the expiries, and averages of $V^2$ at equal
-strike if it is one of $V(0)^2$. \Cref{tab:lines} tests both for all data. Beyond two weeks
-the points of the three indexes are close to a line in $V(0)$ and far from one in $V(0)^2$.
-For them the second line is the closer one within two weeks on most days, except for SPX in
-2026. For bitcoin and ether, beyond two weeks, both lines miss by about the same, and for ether in 2025 the second one is
-closer on most days. So the skew at the money agrees with the gain on the indexes and does not
-explain the one on bitcoin and ether.
+The skew at the money agrees with the gain on the indexes. It does not explain the one on bitcoin and ether. By
+Proposition~\ref{A-prop:chord}, averages of $V$ along rays find the skew exactly if $V(0)V'(0)$ is an affine function of $V(0)$
+over the expiries, and averages of $V^2$ at equal strike if it is one of $V(0)^2$. \Cref{tab:lines} tests both for all data. Beyond
+two weeks the points of the three indexes are close to a line in $V(0)$ and far from one in $V(0)^2$. Within two weeks the second
+line is the closer one for them on most days, except for SPX in 2026. For bitcoin and ether, beyond two weeks, both lines miss by
+about the same, and for ether in 2025 the second one is closer on most days.
 
 % typed: exponents.csv, power_maturity.csv of rules-report.
 The prediction from the exponent, that the rays are closer than equal strike below $3/2$ and farther above, fails in four of the 20 classes of
