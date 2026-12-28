@@ -745,10 +745,13 @@ intervals in brackets. $\dagger$: used to choose the level.}
 \end{table}
 
 % typed: protocol.md, "Reproducibility".
-The default prior of the first fit on the shape of a smile is now ten times weaker than in
-our tests, for which we keep the earlier one. On a sample of 74 days of SPX, bitcoin and
-ether and on all closes of the single stocks, the weaker prior changes no mean error along rays or at
-equal strike by more than $0.014$.
+The library's first fit has changed since our tests, for which we keep the earlier version. That version
+penalizes the integral of $(f'')^2$ with a scale of $3$, where $f$ is $V^2/V(0)^2$ as a function of $k/V(0)$, and changes of $f$ between
+neighboring expiries with a scale of $0.35$ per square root of a year. The library now penalizes the
+changes of $f''$ from one knot to the next, with a scale of $0.7$, and its second scale is $0.5$. Its prior on $f$ is
+ten times weaker. On a sample of 74 days of SPX, bitcoin and
+ether and on all closes of the single stocks, the weaker prior alone changes no mean error along rays or at
+equal strike by more than $0.014$. We have not measured the effect of the other changes.
 
 \Cref{tab:regions} splits the quotes by $|k|/V(0)$, the distance of their strike from the
 money in standard deviations, with the $V(0)$ of the hidden expiry. On all these data but
