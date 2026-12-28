@@ -107,10 +107,11 @@ USES = {
 }
 CLOSE = ["symbol", "announcement", "day", "design"]
 WHITE = "white"
-# The other rules that exclude arbitrage: variants of ours, and published ones.
-VARIANTS = ("rays-variance", "normal")
+# The averages of V^2 along rays, next to those of V in Tables 2, 4 and 5, and
+# the other rules that exclude arbitrage.
+SQUARE = "rays-variance"
 PUBLISHED = ("quantiles", "diffusion", "implicit", "bass", "blend")
-FREE = ("rays", *VARIANTS, *PUBLISHED)
+FREE = ("rays", SQUARE, "normal", *PUBLISHED)
 LOOSE = ("usual", "strike", WHITE, "d1", "d2", "shape", "rays-log")
 COST = ("d1", "d2", WHITE)  # in the article, the others in the supplement
 # The rules that the article tests against ours, and the level of the test.
@@ -125,7 +126,7 @@ TESTED = {
   "d1": "One",
   "d2": "Two",
   WHITE: "White",
-  "rays-variance": "Square",
+  SQUARE: "Square",
   "normal": "Normal",
 }
 SIZE = 0.05
@@ -359,15 +360,17 @@ def load(root, ds, fit="lscw"):
 
 
 def far(x):
-  """Mean errors beyond two weeks by design and rule, `usual` included, and
-  the same for points of volatility."""
+  """Mean errors beyond two weeks by design and rule, and the same for points of
+  volatility. `usual` and `usual-rays` average V^2 with the linear level, at
+  equal strike and along rays."""
   out = []
   for unit in ("", "vol_"):
     parts = {}
     for design, g in x[x.beyond].groupby("design", observed=True):
       p, e = rr.daily(g, unit + "power"), rr.daily(g, unit + "err")
       parts[design] = p.mean().rename({}).to_dict() | {
-        "usual": e["strike"].mean()
+        "usual": e["strike"].mean(),
+        "usual-rays": e[SQUARE].mean(),
       }
     out.append(pd.DataFrame(parts).T)
   return out
@@ -525,18 +528,18 @@ def errors(m, rules, fit="lscw", noise=True):
     xs = [cell(v, bold=f"{v:.3f}" == f"{r.min():.3f}") for v in r]
     if noise:
       each = [f"{rr.standard_error(t[k]):.2f}" for k in rules]
-      star = [""] + ["$^*$" if tested(t, k) else GAP for k in rules[1:]]
+      star = [""] + ["$^*$" if tested(t, k, "rays") else GAP for k in rules[1:]]
       xs = [f"{x}{s}\\,({e})" for x, s, e in zip(xs, star, each)]
     return xs
 
   return by_market(cells)
 
 
-def tested(t, rule):
-  """The test of Diebold and Mariano between a rule and rays at the level SIZE,
-  from their errors by day: 1 if the rule is farther from the quotes, -1 if it
-  is closer, and 0 if the test does not tell them apart."""
-  c = rr.diebold_mariano(t[rule], t["rays"])
+def tested(t, rule, ours):
+  """The test of Diebold and Mariano between a rule and one of ours at the level
+  SIZE, from their errors by day: 1 if the rule is farther from the quotes, -1
+  if it is closer, and 0 if the test does not tell them apart."""
+  c = rr.diebold_mariano(t[rule], t[ours])
   return int(np.sign(c["t"])) if c["p"] < SIZE else 0
 
 
@@ -544,7 +547,7 @@ def asterisks(m):
   """5.2 to 5.4 and the appendix on other averages: the rows of the tables in
   which rays are closer than a rule, or farther, by the test of `tested`."""
   found = {
-    (ds, d, r): tested(t, r)
+    (ds, d, r): tested(t, r, "rays")
     for ds in DATA
     for d, t in m[ds]["days_lscw"].items()
     for r in TESTED
@@ -565,7 +568,7 @@ def asterisks(m):
         next(names), len(neither), next(names)
       )
     )
-    if r in (*PUBLISHED[1:], "rays-variance"):
+    if r in (*PUBLISHED[1:], SQUARE):
       says(
         len(ours) == len(of), f"5.3, C: rays are closer than {r} in all rows"
       )
@@ -594,16 +597,16 @@ def asterisks(m):
     "1, 5.2: the usual rule on the monthly chains",
   )
   # the paired intervals of the supplement
-  apart = []
+  apart, paired = [], ("usual", SQUARE, *COST, *PUBLISHED)
   for (ds, d, r), sign in found.items():
-    if r in ("usual", *COST, *PUBLISHED):
+    if r in paired:
       t = m[ds]["days_lscw"][d]
       c = rr.versus(t["rays"], t[r])
       side = int(c["change_hi95"] < 0) - int(c["change_lo95"] > 0)
       if side != sign:
         apart.append((ds, d, r))
         says(sign == 0, f"supplement: test without interval ({ds} {d} {r})")
-  put("TestPairs", sum(k[2] in ("usual", *COST, *PUBLISHED) for k in found))
+  put("TestPairs", sum(k[2] in paired for k in found))
   put("TestApart", len(apart))
   notes.append(f"interval without zero, but no asterisk: {apart}")
 
@@ -651,12 +654,12 @@ def dependence(m):
 
 
 def guaranteed(m):
-  """5.3, the appendix on other averages and the supplement: rays against the
-  other rules that exclude arbitrage, published ones and variants of rays."""
-  tables["free"] = errors(m, ("rays", *PUBLISHED))
-  tables["variants"] = errors(m, ("rays", *VARIANTS))
-  change, tables["intervals"] = changes(m, PUBLISHED)
-  change |= changes(m, VARIANTS)[0]
+  """5.3, the appendix on other averages and the supplement: averages of V along
+  rays against the other rules that exclude arbitrage."""
+  tables["free"] = errors(m, ("rays", SQUARE, *PUBLISHED))
+  tables["variants"] = errors(m, ("rays", "normal"))
+  change, tables["intervals"] = changes(m, (SQUARE, *PUBLISHED))
+  change |= changes(m, ("normal",))[0]
   up = {k for k, c in change.items() if c["change_lo95"] > 0}
   down = {k for k, c in change.items() if c["change_hi95"] < 0}
   for (ds, d, r), c in change.items():
@@ -688,13 +691,13 @@ def guaranteed(m):
   )
   says(
     {k[:2] for k in up if k[2] == "normal"} == spx
-    and not any(k[2] == "rays-variance" for k in {*change} - down),
-    "supplement: the intervals of the two variants",
+    and not any(k[2] == SQUARE for k in {*change} - down),
+    "supplement: the intervals of V^2 and of normal volatility",
   )
-  # the variants, in errors relative to those of rays
+  # in errors relative to those of V along rays
   ratio = {k: 1 / (1 + c["change"]) - 1 for k, c in change.items()}
   square, normal = (
-    [v for k, v in ratio.items() if k[2] == r] for r in VARIANTS
+    [v for k, v in ratio.items() if k[2] == r] for r in (SQUARE, "normal")
   )
   put("Rows", len(square))
   says(min(square) > 0, "2.2, 5.3: averages of V^2 are farther in every row")
@@ -704,10 +707,91 @@ def guaranteed(m):
   pct("NormalWorst", max(normal))
 
 
+def squares(m):
+  """5.2 to 5.4: averages of V^2 along rays against the other rules."""
+  days = {(ds, d): t for ds in DATA for d, t in m[ds]["days_lscw"].items()}
+
+  def gain(k, rule, ours=SQUARE):
+    """How much lower the error of V^2 along rays is."""
+    e = m[k[0]]["err"].loc[k[1]]
+    return 1 - e[ours] / e[rule]
+
+  # against the usual rule, and against V^2 at equal strike with the same level
+  cycle, monthly = (
+    [k for k in days if k[1] == d] for d in ("cycle", "monthlies")
+  )
+  span("SquareCycle", [gain(k, "usual") for k in cycle])
+  old = ("spx-2023-24", "monthlies")
+  span("SquareMonthly", [gain(k, "usual") for k in monthly if k != old])
+  pct("SquareMonthlyOld", -gain(old, "usual"))
+  for name, coins in (("Index", False), ("Coin", True)):
+    sparse = [k for k in days if k[1] in SPARSE and (k[0] in COINS) == coins]
+    span(f"Square{name}", [gain(k, "usual") for k in sparse])
+  sparse = [k for k in days if k[1] in SPARSE]
+  span("SquareStrike", [gain(k, "strike") for k in sparse])
+  pct("SquareStrikeOld", -gain(old, "strike"))
+  # the usual rule with rays in place of strikes, and nothing else changed
+  linear = [gain(k, "usual", "usual-rays") for k in cycle]
+  pct("SquareLinearBest", max(linear))
+  pct("SquareLinearWorst", -min(linear))
+  found = {
+    r: {k: tested(t, r, SQUARE) for k, t in days.items()}
+    for r in ("usual", "strike", *COST, *PUBLISHED)
+  }
+  for r, name in TESTED.items():
+    if r in found:
+      ours, other = (
+        {k for k, v in found[r].items() if v == s} for s in (1, -1)
+      )
+      put(f"Square{name}Ours", len(ours))
+      put(f"Square{name}Other", len(other))
+      neither = {*days} - ours - other
+      notes.append(
+        f"test, V^2 along rays and {r}: closer in {len(ours)} rows, farther in "
+        f"{len(other)} {sorted(other)}, no difference: {sorted(neither)}"
+      )
+  usual = found["usual"]
+  says(
+    {k for k, v in usual.items() if v < 1} == {*monthly, ("rut", "cycle")}
+    and not any(v < 0 for v in usual.values()),
+    "5.2: where V^2 along rays is not closer than the usual rule by the test",
+  )
+  says(
+    {k for k, v in found["strike"].items() if v < 0} == {old},
+    "5.2: equal strike is closer than V^2 along rays by the test in one row",
+  )
+  says(
+    all(v == 1 for r in PUBLISHED[1:] for v in found[r].values()),
+    "5.3: V^2 along rays is closer than four published rules in every row",
+  )
+  says(
+    {k for k, v in found["quantiles"].items() if v < 0}
+    == {(ds, d) for ds in (*SPX, "rut") for d in ("cycle", "monthlies")}
+    - {("spx-2026", "cycle")},
+    "5.3: where equal probability is closer than V^2 along rays",
+  )
+  for r, name in (
+    ("rays", ""),
+    ("usual", "Usual"),
+    ("quantiles", "Prob"),
+    ("d1", "One"),
+    ("d2", "Two"),
+    (WHITE, "White"),
+  ):
+    c = rr.pooled([*days.values()], SQUARE, r)
+    pct(f"PoolSquare{name}", abs(c["change"]))
+    notes.append(f"all rows, V^2 along rays from {r}: {interval(c, 1)}")
+    says(
+      (c["change"] < 0) == (r in ("usual", "quantiles"))
+      and c["change_lo95"] * c["change_hi95"] > 0,
+      f"5.2 to 5.4: V^2 along rays over all rows, from {r}",
+    )
+
+
 def cost(m):
   """5.4: rays against the rules without a guarantee, by row and over all
   rows."""
-  tables["cost"] = errors(m, ("rays", *COST))
+  tables["cost"] = errors(m, ("rays", SQUARE, *COST))
   loose = ("rays", *LOOSE)
   tables["loose"] = errors(m, loose, noise=False)
   tables["loose-second"] = errors(m, loose, "cvi", noise=False)
@@ -768,7 +852,7 @@ def cost(m):
 
 def comparisons(m):
   """Table 2, and the numbers of 5.1 to 5.4 on the six markets."""
-  tables["usual"] = errors(m, ("rays", "usual", "strike"))
+  tables["usual"] = errors(m, ("rays", SQUARE, "usual", "strike"))
   says(
     {
       (ds, d)
@@ -1262,6 +1346,10 @@ def within_two_weeks(root, span_of):
     "5.5: White's rule and equal probability are closer than rays within two "
     "weeks",
   )
+  says(
+    (few[SQUARE] > few.rays).all(),
+    "5.5: averages of V are closer than those of V^2 within two weeks",
+  )
   gain = 1 - few.rays / few.usual
   cycle = gain.xs("cycle", level="design")
   span("ShortCycle", cycle)
@@ -1357,7 +1445,7 @@ def single_stocks(root):
   for w, name in (("before", "Before"), ("ordinary", "Ordinary")):
     t = x[(x.window == w) & (x.design == "next")]
     put(f"Stock{name}", len(t.drop_duplicates(["announcement", "day"])))
-  others = []
+  others, squares = [], []
   for (w, d), name in STOCKS.items():
     t = x[(x.window == w) & (x.design == d)]
     pct(name, -st.compare(t).get("change", math.nan))
@@ -1365,14 +1453,16 @@ def single_stocks(root):
       rest = st.compare(t[t.symbol != "TSLA"])
       pct(f"{name}Rest", -rest.get("change", math.nan))
       day = st.daily(t)
-      e = {r: day[r].mean() for r in ("rays-variance", "normal", "quantiles")}
+      e = {r: day[r].mean() for r in (SQUARE, "normal", "quantiles")}
       e = {r: 1 - v / day["rays"].mean() for r, v in e.items()}
       others.append(e["quantiles"])
+      squares.append(e[SQUARE])
       notes.append(
         f"stocks {name}: other rules that exclude arbitrage, from rays: "
         + ", ".join(f"{r} {-100 * v:+.1f}%" for r, v in e.items())
       )
   span("BeforeProb", others)
+  span("BeforeSquare", squares)
   # with the linear level and without Tesla
   rest = x[(x.window == "before") & (x.symbol != "TSLA")]
   rest = [
@@ -1550,6 +1640,7 @@ def main():
   comparisons(m)
   dependence(m)
   guaranteed(m)
+  squares(m)
   cost(m)
   asterisks(m)
   expiries_near(m)
