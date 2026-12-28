@@ -776,8 +776,7 @@ averages $V^2$ at equal strike, with a total variance at the money that is linea
 volatility at the money \eqref{eq:level-rule}. They are
 \begin{itemize}
 \item averages along rays of $V$. This is our rule, and we mean it where we name no other quantity. \Cref{app:other} has three
-  variants, averages of $V^2$, of $\log V$ and of \emph{normal volatility}, which is the standard deviation of the price itself rather than
-  of its logarithm, as in Bachelier's model (\cref{sec:normal});
+  variants, averages of $V^2$, of $\log V$ and of normal volatility;
 \item averages at another coordinate: of $V^2$ at \emph{equal strike}, of $V$ at equal $d_1$ or $d_2$, and of $\log V$ at equal
   $k/\sqrt T$, which is White's rule \eqref{eq:white}. The supplement also has the \emph{shape} $V^2/V(0)^2$ at equal
   $k/V(0)$ \citep[as in][]{klassen2017arbitrage};
@@ -786,8 +785,8 @@ volatility at the money \eqref{eq:level-rule}. They are
   \citep{andreasen2011volatility}, the Bass martingale \citep{conze2021bass}, and averages of call prices
   \citep{gatheral2014arbitrage}.
 \end{itemize}
-The last group excludes arbitrage, and so do averages of $V$, $V^2$ and normal volatility along rays, the first two under a
-condition on each smile. The other rules can create arbitrage. For an average of $f(V)$ along rays or at equal strike, the
+The last group has a guarantee, and so do averages of $V$, $V^2$ and normal volatility along rays, the first two under a
+condition on each smile. For all other rules nothing excludes arbitrage. For an average of $f(V)$ along rays or at equal strike, the
 weight is \eqref{eq:weight} with $f(V)$ in place of $V$. For the others we solve for the weight.
 
 \paragraph{Chains.} A \emph{chain} says which expiries of a day we keep and which we hide. In the \emph{full} chain we hide every third expiry. The two \emph{sparse}
@@ -806,8 +805,8 @@ $\nHalfSpread$ points of volatility, that is, percentage points of implied volat
 report means over days with their standard errors, and changes from one rule to another with 95\% intervals. Both come from a bootstrap that resamples blocks of four weeks.
 The reason is that the difference between two rules in one week has a correlation of about $0.5$ with that in the next. Single weeks would give standard errors that are about 30\% too small. SPX in 2026
 has only \nBlocksSpx{} blocks, so its intervals are rough. Unless we say
-otherwise, the hidden expiries are more than two weeks away. Section~\ref{S-sec:robust} of the
-supplement has the errors in points of volatility.
+otherwise, the hidden expiries are more than two weeks away. \Cref{tab:usual,tab:free,tab:cost} leave out SPX in 2025, because we had used these quotes
+before the tests. The supplement has their errors for our rule, the usual rule and equal strike (Table~\ref{S-tab:levels-used}) and for White's rule (Table~\ref{S-tab:tested}).
 
 \paragraph{Tests of the differences.} Two standard errors cannot be used to compare two rules, because their errors rise and fall together. We use the test of
 \citet{diebold1995comparing} instead. It divides the mean of the daily differences between the errors of a rule and of ours by the standard error of this mean, which we take from the same
@@ -831,13 +830,12 @@ rule since. The other three concern full chains. For bitcoin and ether the gain 
 Russell~2000 the error was \nRutFull{} half-spreads above that of the usual rule, where we had allowed
 $0.005$.
 
-The
-comparisons with all other rules carry no claim. We added four rules (averages of
-normal volatility, constant local volatility, the implicit step and Bass) after the results on SPX,
-bitcoin and ether, and White's rule, its use with a test (Section~\ref{S-sec:tested} of the supplement), the cycle and the volatilities at the money of \cref{tab:stock-levels} after all results. We defined the cycle before any error on it was computed. Then we corrected two errors in
-the preparation of the quotes and ran everything again. With the first fit no claim changed its outcome. With the second fit, one claim on the
-Russell~2000 had failed and now passes. The claims have intervals from single weeks, as we had fixed. With blocks of four weeks none of
-them changes its outcome. These blocks, the standard errors, the tests of the differences and the averages over all rows in \cref{sec:cost} came last, after we had seen all results.
+The comparisons with all other rules carry no claim, nor does what we added later. After the results on SPX, bitcoin and ether we added four rules (averages of
+normal volatility, constant local volatility, the implicit step and Bass). After all results we added White's rule, its use with a test (Section~\ref{S-sec:tested} of the supplement), the volatilities at the money of \cref{tab:stock-levels} and the cycle, which we defined before any error on it was computed. The blocks of four weeks,
+the standard errors, the tests of the differences and the averages over all rows in \cref{sec:cost} came last. The claims have intervals from single weeks, as we had fixed, and
+with blocks of four weeks none of them changes its outcome. We also corrected two errors in
+the preparation of the quotes and ran everything again. This changed the outcome of one claim, on the
+Russell~2000 with the second fit, which had failed and now passes.
 
 \subsection{What do the rays bring over the usual rule, and where?}\label{sec:maturity}
 
