@@ -214,6 +214,7 @@ condition means on market smiles, and extends the rule to all dates. Proofs that
 
 \subsection{Smiles and rays}\label{sec:rays}
 
+This subsection describes smiles, and tests them for arbitrage, ray by ray.
 Prices are in units of the forward, and the strike is $K=e^k$. We write $N$ and
 $\varphi$ for the standard normal distribution function and density. A \emph{smile} is
 a function $V\colon\R\to(0,\infty)$. Its value $V(k)$ is the total volatility
@@ -364,14 +365,14 @@ concave, and $R$ is concave exactly up to $v^2=24$. \Cref{sec:sharp} shows that 
 this bound averages can fail.
 
 \paragraph{Why $V$.} One can also average other quantities along rays (\cref{app:other}). For $V^2$ a weaker condition is
-enough. It holds for every smile that rises on both sides of the money. Normal volatility, that of the price itself rather than of its logarithm, as in Bachelier's model,
+enough. It holds for every smile that rises on both sides of the money. \emph{Normal volatility}, the standard deviation of the price itself rather than of its logarithm, as in Bachelier's model,
 needs no condition. For $\log V$ the condition is stronger, with $4$ in place of $24$ at the money. We average $V$
 because the first two are less accurate between distant expiries, and the third can fail where
 \eqref{eq:near} holds.
 
 \subsection{The condition on market smiles}\label{sec:condition}
 
-Condition \eqref{eq:near} can be read from a picture. At any strike, draw the tangent to
+At usual volatilities condition \eqref{eq:near} asks for little, as one can read from a picture. At any strike, draw the tangent to
 the smile of the implied volatility $\sigma$ and read its value at the money. The
 condition says that $\sigma$ times this value times the time to expiry is at most $24$.
 For an expiry in one year, $\sigma$ and this value can both be as high as about $490\%$, and for one in one month as high as about
@@ -386,12 +387,12 @@ the total variance of a listed smile is a cubic spline in $k$ with straight wing
 condition is a cubic inequality between any two knots. It can then be decided in rational
 arithmetic (Section~\ref{S-sec:spline} of the supplement).
 
-All pairs of neighboring smiles in our data satisfy the condition. We computed the left side up to this ray,
+All pairs of neighboring smiles in our data satisfy the condition. We computed the left side of \eqref{eq:near} up to this ray,
 with the two fits of \cref{sec:design}. On the indexes and the cryptocurrencies it is far below the bound,
 at most $\nReachFirst$ with the first fit and $\nReachSecond$ with the second. On single stocks it is at most
 $2.5$ with the first and $\nReachStock$ with the second. This last value is close to the bound, but it comes
-from strikes far beyond the quotes. Not every fit satisfies the condition, so one has to check it. In an earlier run, whose test of the smiles was less strict, 11 of 8,603 pairs of
-the second fit on single stocks were above 24. Now this fit gives no smiles that pass our test in 17 of 4,720 cases, and we left these out.
+from strikes far beyond the quotes. Not every fit satisfies the condition, so one has to check it. In an earlier run, whose check of the smiles was less strict, 11 of 8,603 pairs of
+the second fit on single stocks were above 24. Now this fit gives no smiles that pass our check in 17 of 4,720 cases, and we left these out.
 
 Models with events satisfy \eqref{eq:near} too, as long as the volatility is not extreme. Let a price be
 lognormal with the total volatility $s$, apart from some events before the expiry,
@@ -468,7 +469,7 @@ means
 \end{enumerate}
 The first two steps are done once for each listed smile, and the measure of time enters only in the third.
 
-The local volatility is explicit too. Suppose that the weights have a derivative at $t$,
+\paragraph{The local volatility.} It is explicit too. Suppose that the weights have a derivative at $t$,
 and let $\dot v$ be the derivative of $v_t$ in time on a fixed ray, which is
 $(v_{i+1}-v_i)\,u_i'(t)$ between two expiries. As $V_t(k)=v_t(y)$ with $k=yV_t(k)$, the
 derivative of $V_t(k)$ in time at a fixed strike is $\dot v\,v/J$. With
@@ -514,10 +515,10 @@ only where $-kV'/V=599$.
 
 \subsection{Equal strike and equal delta}\label{sec:deltas}
 
-One could also average at equal strike, or at equal $d_1$ or $d_2$, that is, at equal
-forward delta $N(d_1)$ or at equal $N(d_2)$.\footnote{$N(d_2)$ is the probability of exercise
+Averages at equal strike or at equal delta can have arbitrage however close to flat the two smiles are. By equal delta we mean equal $d_1$ or
+equal $d_2$, that is, equal forward delta $N(d_1)$ or equal $N(d_2)$.\footnote{$N(d_2)$ is the probability of exercise
 $\Prob(S>K)$ only where the smile is flat. Averages of strikes at equal probability of exercise
-are another rule (\cref{sec:data}).} We call both an average at equal delta. They
+are another rule (\cref{sec:data}).} The two
 belong to a family of coordinates with the ray in the middle:
 \begin{equation}\label{eq:theta}
   y_\theta=\frac kV+\theta V
@@ -637,13 +638,12 @@ $V=\max(V_0,\lambda V_1)$ with $0<\lambda<1$ satisfies (a) and (b) (\cref{app:sh
 derivative where $V_0=\lambda V_1$, so the smile can have a kink there. And where $V_1$ is only a little above
 $V_0$, it returns $V_0$.
 
-Averages of $V$ along rays are smooth, keep flat smiles flat, and need only the bound
-\eqref{eq:condition}.
+Averages of $V$ along rays are smooth, keep flat smiles flat, and need only the condition of \cref{thm:black}.
 
 \section{The skew between two expiries}\label{sec:skew}
 
 \Cref{thm:black} leaves the volatility at the money free. We now choose it and compute the skew that
-each rule then gives. This predicts at which maturities averages along rays help.
+each rule then gives. This predicts at which maturities averages along rays help, and \cref{sec:maturity} tests it.
 
 \paragraph{The volatility at the money.} Let $V_0$ and $V_1$ be the smiles at two
 neighboring expiries $T_0<T_1$. At a time $t$ in between we set
@@ -731,7 +731,7 @@ between \nGammaShortLo{} and \nGammaShortHi{} in three earlier samples
 We hide some of the listed expiries, price their quotes from the two neighbors that are left, and
 measure the distance to the market. After the design of the tests, we ask what averages along rays bring over the usual rule
 (\cref{sec:maturity}), which rule with a guarantee is the closest to the quotes (\cref{sec:guarantee}), and what the guarantee costs
-(\cref{sec:cost}). \Cref{sec:stocks} is about maturities within two weeks and scheduled events, where averages along rays bring little or lose.
+(\cref{sec:cost}). \Cref{sec:stocks} is about maturities within two weeks, where other rules are closer, and about scheduled events, where the result depends on the volatility at the money.
 
 \subsection{Design}\label{sec:design}
 
@@ -778,8 +778,7 @@ averages $V^2$ at equal strike, with a total variance at the money that is linea
 volatility at the money \eqref{eq:level-rule}. They are
 \begin{itemize}
 \item averages along rays of $V$. This is our rule, and we mean it where we name no other quantity. \Cref{app:other} has three
-  variants, averages of $V^2$, of $\log V$ and of \emph{normal volatility}, which is the standard deviation of the price itself rather than
-  of its logarithm, as in Bachelier's model (\cref{sec:normal});
+  variants, averages of $V^2$, of $\log V$ and of normal volatility;
 \item averages at another coordinate: of $V^2$ at \emph{equal strike}, of $V$ at equal $d_1$ or $d_2$, and of $\log V$ at equal
   $k/\sqrt T$, which is White's rule \eqref{eq:white}. The supplement also has the \emph{shape} $V^2/V(0)^2$ at equal
   $k/V(0)$ \citep[as in][]{klassen2017arbitrage};
@@ -788,8 +787,8 @@ volatility at the money \eqref{eq:level-rule}. They are
   \citep{andreasen2011volatility}, the Bass martingale \citep{conze2021bass}, and averages of call prices
   \citep{gatheral2014arbitrage}.
 \end{itemize}
-The last group excludes arbitrage, and so do averages of $V$, $V^2$ and normal volatility along rays, the first two under a
-condition on each smile. The other rules can create arbitrage. For an average of $f(V)$ along rays or at equal strike, the
+The last group has a guarantee, and so do averages of $V$, $V^2$ and normal volatility along rays, the first two under a
+condition on each smile. For all other rules nothing excludes arbitrage. For an average of $f(V)$ along rays or at equal strike, the
 weight is \eqref{eq:weight} with $f(V)$ in place of $V$. For the others we solve for the weight.
 
 \paragraph{Chains.} A \emph{chain} says which expiries of a day we keep and which we hide. In the \emph{full} chain we hide every third expiry. The two \emph{sparse}
@@ -806,10 +805,10 @@ half the spread. A rule is $x\%$ closer to the quotes than another one if its er
 For SPX in 2026 half a spread at the money is about
 $\nHalfSpread$ points of volatility, that is, percentage points of implied volatility, on average over the hidden expiries. The error of a day is the mean over its hidden quotes. We
 report means over days with their standard errors, and changes from one rule to another with 95\% intervals. Both come from a bootstrap that resamples blocks of four weeks.
-The reason is that the difference between two rules in one week has a correlation of about $0.5$ with that in the next. Single weeks would give standard errors that are about 30\% too small. SPX in 2026
+The reason is that the difference between two rules in one week has a correlation of about $0.5$ with that in the next. SPX in 2026
 has only \nBlocksSpx{} blocks, so its intervals are rough. Unless we say
-otherwise, the hidden expiries are more than two weeks away. Section~\ref{S-sec:robust} of the
-supplement has the errors in points of volatility.
+otherwise, the hidden expiries are more than two weeks away. \Cref{tab:usual,tab:free,tab:cost} leave out SPX in 2025, whose quotes we had used
+before the tests. Tables~\ref{S-tab:tested} and~\ref{S-tab:levels-used} of the supplement have its errors, but not for the other rules of \cref{tab:free,tab:cost}.
 
 \paragraph{Tests of the differences.} Two standard errors cannot be used to compare two rules, because their errors rise and fall together. We use the test of
 \citet{diebold1995comparing} instead. It divides the mean of the daily differences between the errors of a rule and of ours by the standard error of this mean, which we take from the same
@@ -818,17 +817,11 @@ difference \emph{significant}. Each asterisk is for one comparison by itself, wi
 
 \paragraph{Claims fixed in advance.} We published our rule, our claims and their pass marks before we requested or exported the quotes, and also all chains except the cycle and the
 monthly chain of the single stocks. There are two exceptions, both on bitcoin and ether. In the quotes from 2022 to 2024 we had searched for negative densities of the
-usual rule, without computing an error. To those from July to December 2025 we had already fitted smiles, and compared averages along rays with the quotes of bitcoin. The
-quotes of 2025 are not in \cref{tab:data}. They have 7 of our 54 tests, and all of these passed (Section~\ref{S-sec:claims} of the supplement).\footnote{File
+usual rule, without computing an error. To those from July to December 2025 we had already fitted smiles, and compared averages along rays with the quotes of bitcoin. These
+last quotes are not in \cref{tab:data}. They have 7 of our 54 tests, and all of these passed (Section~\ref{S-sec:claims} of the supplement).\footnote{File
 \texttt{docs/paper/protocol.md} in the repository of the title page. It also lists the days that are
 left out and what we had done with some of the quotes before.} The claims compare our rule with the
-usual rule and with equal strike, and the main ones ask for an error that is at least 10\% lower. The
-comparisons with all other rules carry no claim. We added four rules (averages of
-normal volatility, constant local volatility, the implicit step and Bass) after the results on SPX,
-bitcoin and ether, and White's rule, its use with a test (Section~\ref{S-sec:tested} of the supplement), the cycle and the volatilities at the money of \cref{tab:stock-levels} after all results. We defined the cycle before any error on it was computed. Then we corrected two errors in
-the preparation of the quotes and ran everything again. With the first fit no claim changed its outcome. With the second fit, one claim on the
-Russell~2000 had failed and now passes. The claims have intervals from single weeks, as we had fixed. With blocks of four weeks none of
-them changes its outcome. These blocks, the standard errors, the tests of the differences and the averages over all rows in \cref{sec:cost} came last, after we had seen all results.
+usual rule and with equal strike, and the main ones ask for an error that is at least 10\% lower.
 
 Four claims failed, in 7 of the other 47 tests. One changed the
 rule. With a variance at the money that is linear in time, averages along rays had errors \nFirstTwo\%
@@ -839,9 +832,16 @@ rule since. The other three concern full chains. For bitcoin and ether the gain 
 Russell~2000 the error was \nRutFull{} half-spreads above that of the usual rule, where we had allowed
 $0.005$.
 
+The comparisons with all other rules carry no claim, nor does what we added later. After the results on SPX, bitcoin and ether we added four rules (averages of
+normal volatility, constant local volatility, the implicit step and Bass). After all results we added White's rule, its use with a test (Section~\ref{S-sec:tested} of the supplement), the volatilities at the money of \cref{tab:stock-levels} and the cycle, which we defined before any error on it was computed. The blocks of four weeks,
+the standard errors, the tests of the differences and the averages over all rows in \cref{sec:cost} came last, after we had seen all results. We also corrected two errors in
+the preparation of the quotes and ran everything again. One claim, on the
+Russell~2000 with the second fit, had failed and now passes (Section~\ref{S-sec:claims} of the supplement).
+
 \subsection{What do the rays bring over the usual rule, and where?}\label{sec:maturity}
 
-\Cref{tab:usual} compares averages along rays with the usual rule, and with averages of $V^2$ at equal strike that have our volatility at the money.
+Where few expiries are kept, averages along rays with our volatility at the money \eqref{eq:level-rule} are much closer to the quotes than the usual rule (\cref{tab:usual}).
+The last column of the table has averages of $V^2$ at equal strike with the same volatility at the money, and so shows what the rays add.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -860,33 +860,29 @@ changes with 95\% intervals. $\dagger$: used to choose \eqref{eq:level-rule}.}
 \label{tab:usual}
 \end{table}
 
-\paragraph{The gain.} Averages along rays are much closer to the quotes than the usual rule where few expiries are kept. On the cycle their errors are \nCycleLo\% to \nCycleHi\% lower. On the sparse chains they are
-\nUsualIndexAllLo\% to \nUsualIndexAllHi\% lower on the indexes and \nUsualCoinLo\% to \nUsualCoinHi\% on bitcoin and ether. On the
-monthly chains they are \nMonthlyLo\% to \nMonthlyHi\% lower. For SPX in 2023 and 2024 and for the Nasdaq-100 this difference is not significant, and in the first case equal strike is closer than our rule, but not significantly.
-Of the \nRows{} rows of \cref{tab:usual}, our rule is significantly closer to the quotes than the usual rule in \nTestUsualOurs{} and than equal strike in \nTestStrikeOurs, and it is significantly farther in none.
-On the full chains of the indexes there is next to nothing to gain: the two rules differ by at most \nFullIndex{} half-spreads.
+\paragraph{The gain.} On the cycle, the errors along rays are \nCycleLo\% to \nCycleHi\% below those of the usual rule. They are also significantly below those at equal strike with the same
+volatility at the money. On the sparse chains they are
+\nUsualIndexAllLo\% to \nUsualIndexAllHi\% below those of the usual rule on the indexes and \nUsualCoinLo\% to \nUsualCoinHi\% on bitcoin and ether. On the
+monthly chains they are \nMonthlyLo\% to \nMonthlyHi\% lower, but not significantly for SPX in 2023 and 2024 and for the Nasdaq-100. In the first of these two cases equal strike is even closer than our rule, but not significantly.
+Over the \nRows{} rows, our rule is significantly closer to the quotes than the usual rule in \nTestUsualOurs{} and than equal strike in \nTestStrikeOurs, and it is significantly farther in none.
+On the full chains of the indexes there is next to nothing to gain: our rule and the usual rule differ by at most \nFullIndex{} half-spreads (Table~\ref{S-tab:rules} of the supplement).
 
-In absolute terms the gain is small on the cycle. The mean distance to the spread falls from $\nPointsCycleUsualLo$ or
-$\nPointsCycleUsualHi$ to $\nPointsCycleRaysLo$ or $\nPointsCycleRaysHi$ points of volatility. At the factor $5$ it falls from
-$\nPointsUsualFive$ to $\nPointsRaysFive$ for SPX in 2026 (Section~\ref{S-sec:robust} of the supplement). Measured to the
-middle of the spread, the errors are \nMidCycleLo\% to \nMidCycleHi\% lower on the cycle, and \nMidTwo\% and \nMidFive\% lower on the
-sparse chains of SPX in 2026.
+In points of volatility the gain on the cycle is small. The mean distance to the spread falls from $\nPointsCycleUsualLo$ or
+$\nPointsCycleUsualHi$ to $\nPointsCycleRaysLo$ or $\nPointsCycleRaysHi$ points. Measured to the
+middle of the spread, the errors are \nMidCycleLo\% to \nMidCycleHi\% lower.
 
-Single years differ (Section~\ref{S-sec:robust} of the supplement). On the monthly chains of 2023 the errors along rays were above those of the usual rule, by \nRutYearMonthly\% on
-the Russell~2000, \nNdxYearMonthly\% on the Nasdaq-100 and \nSpxYearMonthly\% on SPX. All three intervals contain zero. On the cycle of the Russell~2000 they were \nRutYearCycle\% above in
-2023, with an interval that contains zero, and in 2024 there was no clear gain. On the sparse chains rays were closer in every year, but on the Russell~2000 in 2024 only by
-\nRutYearSparseLo\% to \nRutYearSparseHi\%.
+Single years differ. On the monthly chains of 2023 the errors along rays were above those of the usual rule on all three
+indexes, by up to \nRutYearMonthly\%. On the cycle of the Russell~2000 they were \nRutYearCycle\% above in 2023, and in 2024 there was no clear gain. All these intervals contain zero. On the sparse chains rays were closer in every year, but on the Russell~2000 in 2024 only by
+\nRutYearSparseLo\% to \nRutYearSparseHi\% (Section~\ref{S-sec:robust} of the supplement).
 
 \paragraph{The two sources of the gain.} The usual rule has two errors that partly cancel. Its volatility at the
-money is too high and its skew too flat. \Cref{fig:hidden} (right) shows both for one hidden expiry. The usual rule is about $0.7$ points too high at the money and almost $1$ point
-too high above it, but too low at small strikes. Averages along rays are at most about $0.2$ points away from the middle of the spread.
+money is too high and its skew too flat. \Cref{fig:hidden} (right) shows both for one hidden expiry. The usual rule is too high at the money and above it, but too low at small strikes. Averages along rays are at most about $0.2$ points away from the middle of the spread.
 
-Averages of $V^2$ at equal strike with \eqref{eq:level-rule} correct only the volatility at the money, and averages along rays with a linear variance at the money correct only the
-skew. On the sparse chains of SPX, correcting only one of the two
+So on SPX it helps little to correct only one of the two errors. On the sparse chains this
 changes the error by between $-\nSpxLevelBest$\% and $+\nSpxLevelWorst$\%, and correcting both lowers it
 by \nUsualSpxLo\% to \nUsualSpxHi\%. On the cycle of SPX, correcting only the skew even raises it, by \nCycleLinearOld\% in 2023 and 2024 and by
 \nCycleLinearSpx\% in 2026. On bitcoin and ether most of the gain comes from the volatility at
-the money, and the rays lower the error by a further \nCoinRaysLo\% to \nCoinRaysHi\%. If averages along rays and at equal strike both get
+the money. The rays matter on all data, though. If averages along rays and at equal strike both get
 the volatility at the money of the hidden expiry itself, those along rays are closer on every
 sparse chain, by \nOwnLo\% to \nOwnHi\% (Section~\ref{S-sec:all-data} of the supplement).
 
@@ -902,12 +898,12 @@ spread, in points of volatility.}
 \label{fig:hidden}
 \end{figure}
 
-\paragraph{The skew.} \Cref{prop:chord} can be tested without hiding an expiry. On every day we fitted $b=V(0)V'(0)$ at the expiries beyond two
+\paragraph{The skew.} \Cref{sec:skew} explains the gain of the rays by the skew. By \cref{prop:chord} one can test this without hiding an expiry. On every day we fitted $b=V(0)V'(0)$ at the expiries beyond two
 weeks by a line in $V(0)$, as for averages of $V$ along rays, and by a line in $V(0)^2$, as for averages of $V^2$ at equal strike. On SPX in 2026 the points are $\nLineRaysSpx$\% away from the first line and
 $\nLineStrikeSpx$\% from the second one, and the first is closer on \nLineDaysSpx\% of the
 days.\footnote{The distance is the root mean square of the residuals, divided by that of $b$. We give
-its median over days.} \Cref{fig:hidden} shows one day. On bitcoin and ether from 2022 to 2024 both
-lines miss by about the same, \nLineRaysBtc\% against \nLineStrikeEth\% to \nLineStrikeBtc\%. There the
+its median over days.} \Cref{fig:hidden} shows one day. On bitcoin and ether both
+lines miss by about the same, so there the
 skew does not explain the gain (Section~\ref{S-sec:maturities} of the supplement has all data).
 
 \begin{table}[t]
@@ -927,31 +923,25 @@ prices in half-spreads. Equal strike and rays have the volatility at the money
 \label{tab:maturity}
 \end{table}
 
-\paragraph{Maturities.} In \cref{tab:maturity} the exponent $\gamma$ falls from $\nGammaShort$ within two
-weeks to about $\nGammaLong$ beyond 180 days. This is close to the value at which averages along rays find the skew exactly.
-In our other samples of the indexes it falls with the maturity, too, but in four classes of maturity it does not tell which rule is closer, rays or equal strike
-(Section~\ref{S-sec:maturities} of the supplement). Beyond 60 days their errors are \nLongUsualLo\% to \nLongUsualHi\% below those of the usual rule, and
+\paragraph{Maturities.} \Cref{sec:skew} expects a clear gain at long maturities, and on SPX in 2026 there is one. The exponent $\gamma$ falls from $\nGammaShort$ within two
+weeks to about $\nGammaLong$ beyond 180 days (\cref{tab:maturity}), close to the value at which averages along rays find the skew exactly. Beyond 60 days their errors are \nLongUsualLo\% to \nLongUsualHi\% below those of the usual rule, and
 \nLongSameLo\% to \nLongSameHi\% below those at equal strike with the same volatility at the money.
+In our other samples of the indexes $\gamma$ falls with the maturity, too. But in four of their 20 classes of maturity the rule that it favors, rays or equal strike, is not the closer one
+(Section~\ref{S-sec:maturities} of the supplement).
 \Cref{sec:stocks} treats the maturities within two weeks.
 
-\paragraph{Local volatility.} The market does not quote the local volatility, so we compare that of a
-sparse chain with that of the smiles fitted to all expiries (Table~\ref{S-tab:local} of the
+\paragraph{Local volatility.} The rays also improve the local volatility. The market does not quote it, so we compare that of a
+chain with few expiries with that of the smiles fitted to all expiries (Table~\ref{S-tab:local} of the
 supplement). The local volatility along rays is closer to it than that of the usual rule, by
-\nLocalGainLo\% to \nLocalGainHi\% on the sparse chains and by \nLocalCycleLo\% to \nLocalCycleHi\% on the cycle. On SPX in 2026 the mean error falls from $\nLocalPointsUsualCycle$ to
-$\nLocalPointsRaysCycle$ points on the cycle, from $\nLocalPointsUsualTwo$ to $\nLocalPointsRaysTwo$ at the factor $2.2$, and from $\nLocalPointsUsualFive$ to
-$\nLocalPointsRaysFive$ at the factor $5$. On the sparse chains a rule without a guarantee, averages of the shape, is \nLocalShapeLo\% to \nLocalShapeHi\% closer still.
+\nLocalGainLo\% to \nLocalGainHi\% on the sparse chains and by \nLocalCycleLo\% to \nLocalCycleHi\% on the cycle. On the sparse chains a rule without a guarantee, averages of the shape, is \nLocalShapeLo\% to \nLocalShapeHi\% closer still.
 
 \subsection{Which rule with a guarantee is closest to the quotes?}\label{sec:guarantee}
 
-\Cref{tab:free} compares averages of $V$ along rays, under \eqref{eq:condition}, with five published rules that exclude arbitrage by construction.
-These ask for little more than ordered smiles. The Bass martingale needs a
-finite second moment of the later distribution, and the implicit step a positive density wherever the later price is higher. We leave out the rule with the
-maximum of \cref{sec:strike}, whose errors are $\nGreaterLo$ to $\nGreaterHi$ times ours. Section~\ref{S-sec:models} of the
-supplement describes how we compute the last four rules.
-
-Two variants of our rule exclude arbitrage, too, and \cref{tab:variants} in the appendix has their errors. Averages of $V^2$ along rays need a weaker condition, but they are
-farther from the quotes than those of $V$ in all \nRows{} rows. Averages of normal volatility along rays, that is, of the standard deviation of the price itself rather than of its logarithm, need no
-condition. They are closer in \nNormalCloser{} of the \nRows{} rows, by at most \nNormalBest\%, and up to \nNormalWorst\% farther in the others.
+\Cref{tab:free} compares our rule with five published rules that have a guarantee. Averages along rays are the closest to the quotes, or nearly so: of the five, only averages of strikes at equal probability are closer in some cases.
+The five ask for little more than ordered smiles: the Bass martingale for a
+finite second moment of the later distribution, and the implicit step for a positive density wherever the later price is higher. Section~\ref{S-sec:models} of the
+supplement describes how we compute the last four rules. We leave out the rule with the
+maximum of \cref{sec:strike}, whose errors are $\nGreaterLo$ to $\nGreaterHi$ times ours.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -964,7 +954,7 @@ options on & chain & rays & probability & volatility & step & Bass & prices\\
 \rows{free}
 \bottomrule
 \end{tabular}
-\caption{Our rule and the published rules that exclude arbitrage by construction: errors, standard errors and chains as in \cref{tab:usual}.
+\caption{Our rule and five published rules with a guarantee: errors, standard errors and chains as in \cref{tab:usual}.
 An asterisk marks an error that differs significantly from that of our rule, in either direction (\cref{sec:design}). ``Local volatility'' is the rule with a local volatility
 that is constant in time between the two expiries. The Bass model gave no
 price at some hidden expiries, and its errors leave out the days of these. Table~\ref{S-tab:intervals} of the supplement has the paired
@@ -972,11 +962,13 @@ changes with 95\% intervals. $\dagger$: used to choose \eqref{eq:level-rule}.}
 \label{tab:free}
 \end{table}
 
+Over the \nRows{} rows, our rule is significantly closer to the quotes than averages at equal probability in \nTestProbOurs{} and significantly farther in one. It is significantly closer than the other four rules in every row.
+
 On the cycle, our rule is the closest to the quotes on SPX in 2026 and on the
 Nasdaq-100, where the next one has errors \nCycleFreeSpx\% and \nCycleFreeNdx\% higher. On SPX in 2023 and 2024,
 averages of strikes at equal probability are \nCycleFreeOld\% closer, and on the Russell~2000 they are about as close as ours. Neither difference is significant.
 
-On the sparse chains, our rule has the smallest error in every row. Averages of strikes at equal
+On the sparse chains, our rule has the smallest error in every row. Averages at equal
 probability have errors \nFreeProbLo\% to \nFreeProbHi\% higher, and the last four rules
 $\nFreeRestLo$ to $\nFreeRestHi$ times the error. All these differences are significant. The skew gives a reason (\cref{app:skews}). A local
 volatility that is constant in time between two expiries makes it even flatter than the usual rule
@@ -985,15 +977,17 @@ additional error that grows with the maturity.
 
 The order is different where all monthly expiries are kept. On the monthly
 chains of SPX, averages at equal probability have errors
-\nMonSpxLo\% to \nMonSpxHi\% below ours, but the difference is significant only in 2023 and 2024. They are \nMonRut\% closer than ours on the Russell~2000 and
-\nMonNdx\% farther on the Nasdaq-100, and neither difference is significant.
+\nMonSpxLo\% to \nMonSpxHi\% below ours, but the difference is significant only in 2023 and 2024. On the two other indexes it is at most \nMonNdx\%, in either direction, and not significant.
+Averages at equal probability are also closer than ours within two weeks and, on single stocks, before announcements (\cref{sec:stocks}).
 
-Over the \nRows{} rows, our rule is significantly closer to the quotes than averages at equal probability in \nTestProbOurs{} and significantly farther in one. It is significantly closer than the other four rules in every row.
+Two variants of our rule have a guarantee, too (\cref{tab:variants} in the appendix). Averages of $V^2$ along rays need a weaker condition, but they are
+farther from the quotes than those of $V$ in all \nRows{} rows. Averages of normal volatility along rays need no
+condition. They are closer in \nNormalCloser{} of the \nRows{} rows, by at most \nNormalBest\%, and up to \nNormalWorst\% farther in the others.
 
 \subsection{What does the guarantee cost?}\label{sec:cost}
 
-Rules without a guarantee are not an alternative where the surface has to be free of arbitrage. But they show how much accuracy the guarantee
-costs. \Cref{tab:cost} has the errors of averages at equal delta, as on currency markets, and of White's rule. All three average between different strikes, as ours does.
+The guarantee costs little. We measure its cost with rules that have none. They are not an alternative where the surface has to be free of arbitrage, but they show how much closer to the quotes a rule can be
+without the guarantee. \Cref{tab:cost} has the errors of averages at equal delta, as on currency markets, and of White's rule.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -1005,67 +999,77 @@ options on & chain & $V$ along rays & equal $d_1$ & equal $d_2$ & White's rule\\
 \rows{cost}
 \bottomrule
 \end{tabular}
-\caption{The price of the guarantee: our rule and three rules that can create arbitrage. Errors, standard errors and chains as in \cref{tab:usual}.
+\caption{The cost of the guarantee: our rule and three rules without one. Errors, standard errors and chains as in \cref{tab:usual}.
 An asterisk marks an error that differs significantly from that of our rule, in either direction (\cref{sec:design}). Table~\ref{S-tab:changes} of the
 supplement has the paired changes with 95\% intervals. $\dagger$: used to choose \eqref{eq:level-rule}.}
 \label{tab:cost}
 \end{table}
 
-\paragraph{The price.} Against averages at equal delta, the guarantee costs nothing on average. We take the ratio of our error to that of the other rule in each of the \nRows{} rows, and the geometric mean of these ratios.
+\paragraph{The cost.} Against averages at equal delta, the guarantee costs nothing on average. We take the ratio of our error to that of the other rule in each of the \nRows{} rows, and the geometric mean of these ratios.
 Our errors are then \nPoolOne\% below those at equal $d_1$ and \nPoolTwo\% below those at equal $d_2$. In single rows they are between \nCostDeltaBest\% below and \nCostDeltaWorst\% above.
-Our rule is significantly closer than equal $d_1$ in \nTestOneOurs{} rows and significantly farther in \nTestOneOther. For equal $d_2$ these are \nTestTwoOurs{} and \nTestTwoOther{} rows.
 
 White's rule is closer to the quotes. Our errors are \nPoolWhite\% above its errors on average, with a 95\% interval from \nPoolWhiteLo\% to \nPoolWhiteHi\%, and \nPoolWhiteIndex\% on the indexes alone. In single rows they are at most \nCostWhiteMost\%
 above. White's rule is significantly closer in \nTestWhiteOther{} rows, and ours in \nTestWhiteOurs, the cycle and the monthly chain of the Nasdaq-100. In the other rows, among them
-all of bitcoin and ether, the difference is not significant. So the price is small but real. Averages of $\log V$ along rays are usually closer than those of $V$, too, by about as much as White's rule. They
-fail for only \nBadLog{} of \nPairs{} pairs of neighboring smiles, but each pair has to be tested, because their condition in \cref{prop:log} covers only a part of the pairs.
+all of bitcoin and ether, the difference is not significant. So the cost is small but real. Averages of $\log V$ along rays are usually closer than those of $V$, too, by about as much as White's rule.
 
-\paragraph{What it buys.} A surface has arbitrage as soon as one pair of neighboring expiries fails. Between all expiries of an index, White's rule fails on
+\paragraph{What it buys.} Averages of $V$ along rays never fail, by \cref{thm:black}. White's rule does, and a surface has arbitrage as soon as one pair of neighboring expiries fails. Between all expiries of an index, White's rule fails on
 \nDaysWhiteIndexLo\% to \nDaysWhiteSpxHi\% of the days with the first fit, and on \nDaysSecondLo\% to \nDaysSecondHi\% with the second, mostly because the total variance decreases in time. On the cycle these are at most
-\nDaysWhiteCycleMost\% and \nDaysWhiteCycleMostSecond\%. The failures are tiny, and most of them lie beyond the quotes. Between quoted strikes of the indexes, the implied volatility at the later date is never more than
-\nFallsFewSecond{} points too low, which is less than half the bid--ask spread. So nobody could trade on them. But where the total variance decreases, the square of the local volatility is
-negative. Averages of $V$ along rays never fail, by \cref{thm:black}. Section~\ref{S-sec:tested} of the supplement has all counts, and the use of White's rule wherever it passes a test.
+\nDaysWhiteCycleMost\% and \nDaysWhiteCycleMostSecond\%.
+
+The failures are tiny, and most of them lie beyond the quotes. Between quoted strikes, White's rule fails on \nDaysWhiteSpxQuotedLo\% to \nDaysWhiteSpxQuotedHi\% of the days of the S\&P~500 in 2025 and 2026, with the first fit and all expiries. There the implied volatility at the later date is never more than
+\nFallsFewSecond{} points too low on any index, with either fit, which is less than half the bid--ask spread. So nobody could trade on these failures. But where the total variance decreases, the square of the local volatility is
+negative.
+
+On the single stocks of \cref{sec:stocks} White's rule fails more often. With the first fit, its total variance decreases in time between quoted
+strikes for \nWhiteStockShare\% of the pairs of expiries, against \nFallsShareIndex\% between all expiries of the indexes, and nearly all of these pairs come from days before an announcement.
+Both expiries then contain the event, so the total variance at the
+money grows slowly. But at a fixed strike $k/\sqrt T$ moves toward the money as fast as without the event, to where the smile is lower.
+
+Averages at equal delta fail, too, but between all expiries of an index on fewer days than White's rule. The usual rule and averages of $\log V$ along rays
+fail rarely, for \nBadUsual{} and for \nBadLog{} of the \nPairs{} pairs of neighboring smiles of the indexes, bitcoin and ether. But one has to test each pair to know. Section~\ref{S-sec:tested} of the supplement has all counts, and the use of White's rule wherever it passes a test.
 
 \subsection{Within two weeks and around scheduled events}\label{sec:stocks}
 
-On the full chains of the indexes there is little to gain (\cref{sec:maturity}). There are two more cases in which averages along rays bring little, or lose to another rule: maturities within two weeks, and
-expiries around scheduled events.
+On the full chains of the indexes averages along rays bring little (\cref{sec:maturity}). There are two more cases that need care. Within two weeks other rules are closer. Around scheduled events
+the result depends on the volatility at the money.
 
-\paragraph{Within two weeks.} At these maturities the exponent $\gamma$ of SPX is near $3/2$ in 2026 (\cref{tab:maturity}). For this value \cref{sec:skew} expects no gain over equal
-strike with the same volatility at the money. On the cycle and the sparse chains of SPX, in all four periods of \cref{tab:data}, the errors along rays are even \nShortSameLo\% to \nShortSameHi\% higher.
+\paragraph{Within two weeks.} At these maturities \cref{sec:skew} expects little from the rays, because the exponent $\gamma$ of SPX is near $3/2$ in 2026 (\cref{tab:maturity}). On the cycle and the sparse chains of SPX, in all four periods of \cref{tab:data}, the errors along rays are even \nShortSameLo\% to \nShortSameHi\% higher than those at equal
+strike with the same volatility at the money.
 Against the usual rule there is still a gain on the cycle of the indexes, of \nShortCycleLo\% to \nShortCycleHi\%. On their sparse chains the errors along rays are between \nShortSparseBest\% lower and
 \nShortSparseWorst\% higher.
 
-On all these chains White's rule is closer than ours, by up to \nShortWhite\%, also where it is used with a test (Section~\ref{S-sec:tested} of the supplement). So are averages of strikes at equal
-probability, which exclude arbitrage, by up to \nShortFree\%. Averages of $\log V$ along rays are
-within \nShortLogWhite\% of White's rule. But here the measure of time matters more than the rule. On the full chain of SPX in 2026, averages along rays have an error of
+On all these chains White's rule is closer than ours, by up to \nShortWhite\%, also where it is used with a test (Section~\ref{S-sec:tested} of the supplement). Averages of $\log V$ along rays are closer by up to \nShortLog\%, and averages of strikes at equal
+probability, which have a guarantee, by up to \nShortFree\%. But here the measure of time matters more than the rule. On the full chain of SPX in 2026, averages along rays have an error of
 $\nClockCalendar$ half-spreads within two weeks if we measure time in calendar days, and of $\nClockTrading$ in trading days, both with a linear variance at the money.
 
 \paragraph{Single stocks.} Every quarter a company announces its results, and the smiles of all later expiries contain the
 variance of this event \citep[equation~(3)]{dubinsky2019option}. We take \nStockNames{} of the most traded stocks
 without dividends from June 2023 to December 2025, on \nStockBefore{} days before \nStockAnn{}
 announcements and on \nStockOrdinary{} ordinary days, counted for each company by itself. Their options are American, so we use calls, which
-without dividends are worth as much as European ones \citep[Theorem~2]{merton1973theory}. Here the hidden expiries can be less than two weeks away. The stocks have weekly expiries. We take those that come after the announcement and
-within ten weeks of the day of the quotes. In a first design we hide the second one, and in another all between the first and the last
-(Section~\ref{S-sec:stocks} of the supplement). In a third design, which we added after the results, we keep only the monthly expiries, because most
-stocks have no others.
+without dividends are worth as much as European ones \citep[Theorem~2]{merton1973theory}. Here the hidden expiries can be less than two weeks away.
 
-No measure of time knows the size of the event. In the test that we had fixed, each average therefore
-gets the volatility at the money of the hidden expiry itself. With this help, in the first two designs, the errors along rays are
+The stocks have weekly expiries, and we test four designs (Section~\ref{S-sec:stocks} of the supplement). In the first two all expiries come after the announcement and
+within ten weeks of the day of the quotes, and we hide either the second one or all between the first and the last.
+In a third design, which we added after the results, we keep only the monthly ones of these expiries, because most
+stocks have no others. In the last one the announcement lies between the two kept expiries.
+
+No measure of time knows the size of the event. In the test that we had fixed, on the first two designs, each average therefore
+gets the volatility at the money of the hidden expiry itself. With this help, the errors along rays are
 \nOrdinaryNext\% and \nOrdinaryEnds\% below those at equal strike on ordinary days, and \nBeforeNext\%
-and \nBeforeEnds\% lower before announcements. Without Tesla the gain before announcements is only \nBeforeNextRest\% and \nBeforeEndsRest\%,
-less than the 10\% of our claims. Before announcements, averages of strikes at equal probability are \nBeforeProbLo\% to \nBeforeProbHi\% closer than ours in these two designs.
+and \nBeforeEnds\% before announcements. Without Tesla the gain before announcements is only \nBeforeNextRest\% and \nBeforeEndsRest\%,
+less than the 10\% of our claims. Averages of strikes at equal probability are \nBeforeProbLo\% to \nBeforeProbHi\% closer than ours before announcements.
 
-Without this help the result depends on the choice of the volatility at the money (\cref{tab:stock-levels}). Before announcements the
-power of time \eqref{eq:level-rule} fails, most of all if only the first and the last expiry are kept. The
-rays are not the cause, since equal strike fails with it in the same way. After the event its variance is a
+Without this help the result depends on the choice of the volatility at the money (\cref{tab:stock-levels}). After the event its variance is a
 constant part of the total variance, and only the rest grows with time. A variance that is linear in time
-can follow this, and a power of time cannot. \Cref{thm:black} allows both. With the linear variance,
-averages along rays are closer to the quotes than the usual rule in every case of the table, though before
+can follow this, and a power of time cannot. So before announcements the
+power of time \eqref{eq:level-rule} fails, most of all if only the first and the last expiry are kept. The
+rays are not the cause, since equal strike fails with it in the same way, and \cref{thm:black} allows both choices. With the linear variance,
+averages along rays are closer to the quotes than the usual rule in every case of the table. But before
 announcements two of the three intervals reach zero, and without Tesla the gain there is only \nLinearRestLo\% to
-\nLinearRestHi\%. If the announcement itself lies between the two expiries that are kept, averages along rays are farther from the quotes than the usual rule, by
-\nLinearAcross\% with the linear variance and by \nCompleteAcross\% with the power of time (Section~\ref{S-sec:stocks} of the
-supplement).
+\nLinearRestHi\%.
+
+If the announcement lies between the two kept expiries, averages along rays are farther from the quotes than the usual rule, by
+\nLinearAcross\% with the linear variance and by \nCompleteAcross\% with the power of time. No average of the two smiles knows on which day the variance of the event enters.
 
 % stocks-levels.tex of make_numbers.py (levels.csv of the report on stocks).
 \begin{table}[t]
@@ -1080,33 +1084,18 @@ days & expiries & strike & rays & strike & rays & with linear variance & with po
 \rows{stocks-levels}
 \bottomrule
 \end{tabular}
-\caption{Calls on single stocks before announcements of results and on ordinary days, in the three designs of \cref{sec:stocks}: errors, in half-spreads at all hidden expiries, of averages of $V^2$ at equal strike and of $V$ along rays with two
+\caption{Calls on single stocks before announcements of results and on ordinary days, in the first three designs of \cref{sec:stocks}: errors, in half-spreads at all hidden expiries, of averages of $V^2$ at equal strike and of $V$ along rays with two
 volatilities at the money, that of a total variance linear in time and that of \eqref{eq:level-rule}. The first column of errors is the
 usual rule. The last two columns compare averages along rays with it, with 95\% intervals in brackets. Table~\ref{S-tab:stocks} of
 the supplement has the errors with the volatility at the money of the hidden expiry.}
 \label{tab:stock-levels}
 \end{table}
 
-Averages along rays bring no gain for the local volatility of single stocks. We keep only the monthly expiries and measure the distance to the local volatility
-of all expiries. Before announcements this distance is larger along rays than with the usual rule, by \nLocalStockBefore\% with the linear variance and by \nLocalStockPower\% with the power of time. On
-ordinary days it is \nLocalStockOrdinary\% larger with the linear variance, but the interval contains zero (Table~\ref{S-tab:stock-local} of the supplement).
-
-White's rule also fails on single stocks. With the first fit, its total variance decreases in time between quoted
-strikes for \nWhiteStockShare\% of the pairs of expiries, against \nFallsShareIndex\% between all expiries of the indexes. The falls are larger than on the indexes, $\nFallsStockMedian$ points in the median and up to $\nFallsStock$ points
-for calls deep in the money, but none is larger than half the spread where both sides of the spread have an implied volatility (Table~\ref{S-tab:falls} of the supplement). Of these
-\nWhiteStockFail{} pairs, \nWhiteStockFailBefore{} come from days before an announcement.
-Both expiries then contain the event, so the total variance at the
-money grows slowly. But at a fixed strike $k/\sqrt T$ moves toward the money as fast as without the event, to where the smile is lower. The coordinate
-$k/V$ moves only as fast as the volatility grows, and averages along rays keep the order. With the second fit the total variance decreases between quoted strikes for \nWhiteStockSecond\% of the pairs, and for about as many on ordinary days. So with this fit the event is not the
-reason.
+For the local volatility of single stocks averages along rays bring no gain. If only the monthly expiries are kept, its distance to the local volatility
+of all expiries is larger along rays than with the usual rule before announcements, by \nLocalStockBefore\% with the linear variance and by \nLocalStockPower\% with the power of time. On
+ordinary days it is larger, too, but the intervals contain zero (Table~\ref{S-tab:stock-local} of the supplement).
 
 \section{Discussion}\label{sec:discussion}
-
-The case for averages along rays does not rest on how often other rules fail, which depends on the fit, or on the size of
-the failures, which is small on the indexes. It is that one check of each listed smile
-settles every date, every strike and every weight, and that nothing has to be tested again when the volatility at the money
-changes. A user who can test every surface may prefer averages of $\log V$ along rays, which are often closer to the quotes, and take
-those of $V$ where they fail (\cref{sec:cost}). Within two weeks this pays most on the indexes. There the errors of these averages and of White's rule are up to \nShortLog\% and \nShortWhite\% below ours (\cref{sec:stocks}).
 
 The choice of the rule matters when listed expiries are far apart and the whole surface between them is needed, as for the local volatility of an index.
 On the chain of the S\&P~500 with the factor $2.2$, the error of the local volatility is $\nLocalPointsUsualTwo$ points with the usual rule
@@ -1114,13 +1103,21 @@ and $\nLocalPointsRaysTwo$ with ours, on average over 2026. For a price at one d
 variance swap, when half the spread of the options that replicate it is worth $\nSwapHalf$ points (Table~\ref{S-tab:money} of the
 supplement). Where all expiries of an index are listed, the choice hardly changes a price.
 
+The case for averages along rays does not rest on how often other rules fail, which depends on the fit, or on the size of
+the failures, which is small on the indexes. It is that one check of each listed smile
+settles every date, every strike and every weight, and that nothing has to be tested again when the volatility at the money
+changes. A user who can test every surface may prefer averages of $\log V$ along rays, which are often closer to the quotes, on the indexes most of all within two weeks (\cref{sec:stocks}), and take
+those of $V$ where they fail (\cref{sec:cost}).
+
 The volatility at the money is a separate choice, and the guarantee does not depend on it. For indexes the linear variance is the
-worse choice. With it, averages along rays have errors \nCycleLinearOld\% and \nCycleLinearSpx\% above those of the usual
-rule on the cycle of the S\&P~500 in the two periods. For a single name whose events one does not know, the linear variance is the safer choice. With it,
-averages along rays are closer to the quotes of our stocks than the usual rule, both before announcements and on ordinary days, but not closer to
-the local volatility. Also, most single names
+worse choice. With it, averages along rays are farther from the quotes than the usual
+rule on the cycle of the S\&P~500 (\cref{sec:maturity}). For a single stock whose events one does not know, the linear variance is the safer choice. With it,
+averages along rays are closer to the quotes of our stocks than the usual rule on ordinary days and where both expiries come after the announcement, but not closer to
+the local volatility.
+
+Most single stocks
 have only the four monthly expiries of a cycle, the last two of them three months apart. An announcement of quarterly results nearly
-always lies between these two, and there averages along rays have no gain over the usual rule (\cref{sec:stocks}). So our gains on the cycle are evidence for indexes, not for single names.
+always lies between these two, and there averages along rays are farther from the quotes than the usual rule (\cref{sec:stocks}). So our gains on the cycle are evidence for indexes, not for single stocks.
 
 If one knows the events, their variance belongs on their dates. Let $E(t)$ be the variance of the events scheduled up to $t$, estimated for example from
 the expiries around them. One can take $V_t(0)^2=E(t)+A(t)$, where $A$ is the power of time between $V_i(0)^2-E(T_i)$ and $V_{i+1}(0)^2-E(T_{i+1})$. If both values are
@@ -1141,6 +1138,8 @@ scale with the forward, and an order of the smiles at equal $k$ no longer exclud
 
 \appendix
 \section{Averages along rays: proofs}\label{app:averages}
+
+This appendix proves the statements of \cref{sec:averages}.
 
 \paragraph{Slopes and probabilities.} Let $V$ be a smile without butterfly arbitrage.
 The Black price $N(d_1)-KN(d_2)$ is a smooth function of $k$ and $V$ with the positive
@@ -1297,7 +1296,7 @@ value of $-d_1$ on the ray $y$ is at least $y-v/2$ minus a constant, which tends
 infinity with $y$. The order follows from \cref{lem:order}.
 \end{proof}
 
-By \eqref{eq:scaling}, a factor $\lambda>1$ creates butterfly arbitrage as soon as
+By \eqref{eq:scaling}, the smile $\lambda v$ with a factor $\lambda>1$ has butterfly arbitrage as soon as
 $(\lambda^2-1)(VV')^2>4g$ on a set of strikes of positive length. This happens at a finite
 $\lambda$ unless the smile is flat. The proposition also shows that a flat smile can be
 averaged with every smile $V_1$ without butterfly arbitrage, at any volatility. If $v_0$ is
@@ -1305,8 +1304,7 @@ constant, then $(1-u)v_0+u\,v_1$ is $u\,v_1$ plus a constant.
 
 After the last expiry a constant can be added on every ray without any condition. It keeps $V(0)V'(0)$ fixed,
 so the slope of the implied volatility at the money decays like $1/T$, which is faster than on the market
-(\cref{sec:skew}). A factor $c>1$ on every ray keeps $V'(0)$ fixed, which is closer to the market. But unless the
-smile is flat, a large factor creates arbitrage (\cref{app:averages}). The theorem tells how far one can go. The
+(\cref{sec:skew}). A factor $c>1$ on every ray keeps $V'(0)$ fixed, which is closer to the market. But unless the smile is flat, $c$ cannot be arbitrarily large, as we have just seen. \Cref{thm:black} tells how far one can go. The
 smile $V_n$ with the factor $c$ is $cV_n(k/c)$ in strikes. If it is free of butterfly arbitrage and satisfies the condition of
 \cref{thm:black} together with $V_n$, then so do all factors between $1$ and $c$, because they are the averages of these two
 smiles along rays. At equal strike, a constant added to $V^2$ needs a check
@@ -1380,7 +1378,7 @@ functions converge to $C'(K)$, and those of the smiles to $V'$. Both statements 
 
 \section{Why rays: proofs}\label{app:sharp}
 
-Write $C_s(K)$ for the call prices at a constant volatility $s$. All examples are built
+This appendix proves the statements of \cref{sec:sharp}. Write $C_s(K)$ for the call prices at a constant volatility $s$. All examples are built
 from flat smiles and from straight lines of call prices.
 
 \begin{lemma}[lines of prices]\label{lem:completion}
@@ -1667,8 +1665,8 @@ than \cref{thm:black}, normal volatility needs none, and the logarithm of $V$ ne
 \Cref{tab:variants} has the errors of the first two on the
 hidden expiries of \cref{sec:data}, and Table~\ref{S-tab:loose} of the supplement those of the third.
 
-Averages of $V^2$ along rays have errors \nVarianceLo\% to \nVarianceHi\% above those of $V$, and the difference is significant in every row. Averages of normal volatility along rays are closer than those of $V$ in
-\nNormalCloser{} of the \nRows{} rows. Only one of these differences is significant, that on the monthly chain of SPX in 2023 and 2024. In \nTestNormalOurs{} rows, among them all sparse chains, they are significantly farther.
+Averages of $V^2$ along rays have errors \nVarianceLo\% to \nVarianceHi\% above those of $V$, and the difference is significant in every row. Averages of normal volatility along rays are significantly closer than those of $V$ in one row only,
+the monthly chain of SPX in 2023 and 2024. In \nTestNormalOurs{} rows, among them all sparse chains, they are significantly farther.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -1682,7 +1680,7 @@ options on & chain & $V$ & $V^2$ & normal volatility\\
 \rows{variants}
 \bottomrule
 \end{tabular}
-\caption{Our rule and two variants that exclude arbitrage, too: errors, standard errors and chains as in \cref{tab:usual}.
+\caption{Our rule and two variants that have a guarantee, too: errors, standard errors and chains as in \cref{tab:usual}.
 An asterisk marks an error that differs significantly from that of our rule, in either direction (\cref{sec:design}). $\dagger$: used to choose \eqref{eq:level-rule}.}
 \label{tab:variants}
 \end{table}
