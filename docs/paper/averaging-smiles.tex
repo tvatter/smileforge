@@ -29,8 +29,8 @@ the strike in units of the volatility, at equal delta or equal $k/\sqrt T$ with 
 again fail to exclude arbitrage.
 Conversely, most rules that exclude it, such as averages of call prices, one implicit step of the forward equation, a local volatility constant in time, or the Bass martingale, are even less accurate than the usual rule.
 In this paper, we propose to average the total volatility $V=\sigma\sqrt T$ or the total variance $V^2$ of two neighboring smiles along \emph{rays}, that is, at equal $k/V$. We prove that this excludes
-arbitrage if each fitted smile satisfies a condition. For $V$, it is $V^2\le24$ at the money, that is, an implied volatility of $490\%$ at
-one year. For $V^2$, it is weaker, and always holds at the money. At equal strike or equal delta, we show that no such bound can work, as the average of two nearly flat smiles can have
+arbitrage if the fitted smiles are free of it and satisfy $V^2-kVV'\le24$ for averages of $V$, or $-k(V^2)'\le24$ for averages of $V^2$.
+At the money, the first condition allows an implied volatility of up to $490\%$ at one year, and the second one always holds. At equal strike or equal delta, we show that no such bound can work, as the average of two nearly flat smiles can have
 arbitrage.
 In numerical experiments, to measure interpolation accuracy, we keep only the four monthly expiries that most underlyings have, and compare the prices
 at the others with their quotes. On the S\&P~500, Nasdaq-100 and Russell~2000, our errors are 16\% to \nCycleHi\% below those of the usual rule, and well below those of most rules that exclude arbitrage.
