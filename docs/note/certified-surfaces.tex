@@ -67,30 +67,32 @@
 \begin{document}
 \maketitle
 
-% The numbers: spx-test_stage_accuracy.csv, fits CVI and P-splines, stages fit
-% and final, columns certified and fits. A tenth: Table of errors, After, BTC and SPX, LSCW
-% against CVI, optimized.
+% The numbers: spx-test_stage_accuracy.csv, all four fits, stages fit and final,
+% columns certified and fits: as fitted, 13 of 6,552 certify, all of CVI with
+% optimized settings. Table of times: CVI, optimized, over LSCW, columns Solver
+% (over Fit) and Total. Nearly as accurate: Table of errors, After.
 \begin{abstract}
 A \emph{spline slice} describes the total implied variance at one expiry by a
 cubic spline in log-strike with straight wings. Such slices follow the quotes
 closely and are fast to \emph{fit}. Examples are P-splines, \emph{Convex
-Volatility Interpolation} \citep[CVI,][]{deschatres2026convex}, or our \emph{Level, Skew, Curvature, Wing} (LSCW) proposal, whose parameters are read off the
-smile. But nothing
-guarantees that such slices are free of arbitrage at every strike, nor between
-expiries when interpolated. Three steps turn them into an arbitrage-free surface, up to the last expiry,
-whatever their parametrization and fitting method:
+Volatility Interpolation} \citep[CVI,][]{deschatres2026convex}, and our own
+\emph{Level, Skew, Curvature, Wing} (LSCW), whose parameters are read off the
+smile. But nothing guarantees that such slices are free of arbitrage at every
+strike, nor between expiries when interpolated. Three steps turn them into an
+arbitrage-free surface, up to the last expiry, whatever their parametrization
+and fitting method:
 \begin{itemize}
-\item \emph{Repair}: small
-quadratic programs remove the arbitrage opportunities that the fit leaves.
-\item \emph{Certify}: absence of arbitrage at every strike is verified by checking the signs of finitely many
-polynomials.
-\item \emph{Interpolate}: averages of total volatility along rays
-keep the guarantee between two expiries.
+  \item \emph{Repair}: small quadratic programs remove the arbitrage
+    opportunities that the fit leaves.
+  \item \emph{Certify}: the absence of arbitrage at every strike is proved by
+    checking the signs of finitely many polynomials, or the surface is rejected.
+  \item \emph{Interpolate}: averages of total volatility along rays keep the
+    guarantee between two expiries.
 \end{itemize}
-On S\&P 500 chains in 2025 for instance, no surface
-certifies as fitted; once repaired however, all do, at almost no cost in accuracy. Against CVI with the best settings that we
-found, LSCW fitting takes half to a fifth of the time, the
-certified surface comes 1.4 to 3 times faster and are nearly as accurate.
+On six months of S\&P 500 chains, almost no surface certifies as fitted; once
+repaired, all do, at almost no cost in accuracy. With the best settings that we
+found for CVI, the fit of LSCW is 2 to 5 times faster than CVI's solver alone,
+and its certified surface comes 1.4 to 3 times faster and is nearly as accurate.
 \end{abstract}
 
 \section{Introduction} \label{sec:intro}
