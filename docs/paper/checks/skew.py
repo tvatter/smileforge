@@ -77,15 +77,29 @@ for name, s, f, factor in (
   ("local volatility", a**4, a**2 * B, g**2 - 4),
 ):
   prove(f"error, {name}", constant(s, f), factor + g1)
-# The example at gamma = 1.2: local volatility, equal strike, along rays.
+# The example at gamma = 1.2: a local volatility that is constant in time.
 at = sp.Rational(6, 5)
-for name, factor, value in (
-  ("local volatility", g**2 - 4, "-2.6"),
-  ("V^2 at equal strike", g * (g - 2), "-1.0"),
-  ("V along rays", g * (g - 1), "0.2"),
-):
-  if f"{float(factor.subs(g, at)):.1f}" != value:
-    raise SystemExit(f"FAILED: the example for {name}")
+if f"{float((g**2 - 4).subs(g, at)):.1f}" != "-2.6":
+  raise SystemExit("FAILED: the example for the local volatility")
+# The two rules along rays and equal strike (sec:skew), by the squares of their
+# factors: for g > 0 the skew of averages of V^2 along rays is farther than that
+# of averages of V, except at g = 1, and closer than equal strike for g between
+# 1/2 and (1 + 3^(1/2)) / 2 = 1.37.
+volatility, variance, strike = g * (g - 1), g**2 - 1, g * (g - 2)
+prove(
+  "V^2 and V along rays",
+  variance**2 - volatility**2,
+  (g - 1) ** 2 * (2 * g + 1),
+)
+root = (1 + sp.sqrt(3)) / 2
+prove(
+  "V^2 along rays and at equal strike",
+  strike**2 - variance**2,
+  4 * (g - sp.Rational(1, 2)) * (root - g) * (g - 1 + root),
+)
+three = [f"{float(f.subs(g, at)):.2f}" for f in (volatility, variance, strike)]
+if [*three, f"{float(root):.2f}"] != ["0.24", "0.44", "-0.96", "1.37"]:
+  raise SystemExit("FAILED: the factors at gamma = 1.2")
 
 # Nearly flat smiles: V = a + r a k, so that b = r a^2.
 r, z = var("r z")

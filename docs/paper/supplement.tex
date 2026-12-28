@@ -313,7 +313,7 @@ at equal probability, have about the same error (\cref{tab:rules}). The three mo
 of call prices have larger ones. On bitcoin and ether the order of the rules is about that of the sparse chains. The tables of the
 article and \cref{tab:loose,tab:loose-second} have the other chains.
 
-\Cref{tab:intervals} has the changes from the five published rules that exclude arbitrage to averages of $V$ along rays. On the sparse chains all intervals are below zero. Averages of strikes at equal probability are
+\Cref{tab:intervals} has the changes from averages of $V^2$ along rays, and from the five published rules that exclude arbitrage, to averages of $V$ along rays. Against averages of $V^2$ every interval is below zero. Against the published rules all intervals on the sparse chains are below zero. Averages of strikes at equal probability are
 closer than ours on the monthly chains of SPX, on its cycle in 2023 and 2024, and by 1\% to 2\% on the cycle and the monthly chain of the Russell~2000. Only on the monthly chains of SPX are these intervals above zero. For the other
 four rules every interval is below zero.
 
@@ -345,19 +345,18 @@ gave no price at some hidden expiries, and its errors leave out the days of thes
 % intervals.tex of make_numbers.py.
 \begin{table}[tbp]
 \centering\footnotesize
-\setlength{\tabcolsep}{2.5pt}
-\begin{tabular}{@{}llccccc@{}}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lcccccc@{}}
 \toprule
- & & \multicolumn{5}{c}{change (\%) of the error to averages of $V$ along rays, from}\\
-\cmidrule(l){3-7}
- & & equal & local & implicit & & call\\
-options on & chain & probability & volatility & step & Bass & prices\\
+ & \multicolumn{6}{c}{change (\%) of the error to averages of $V$ along rays, from}\\
+\cmidrule(l){2-7}
+options on, & $V^2$ along & equal & local & implicit & & call\\
+\enspace chain & rays & probability & volatility & step & Bass & prices\\
 \midrule
 \rows{intervals}
 \bottomrule
 \end{tabular}
-\caption{Averages of $V$ along rays against the published rules that exclude arbitrage by
-construction: the paired changes for Table~\ref{A-tab:free} of the article, with 95\% intervals. A negative change means a smaller error along rays. $\dagger$: used to choose the level.}
+\caption{Averages of $V$ along rays against the other rules of Table~\ref{A-tab:free} of the article, which exclude arbitrage, too: the paired changes, with 95\% intervals. A negative change means a smaller error along rays. $\dagger$: used to choose the level.}
 \label{tab:intervals}
 \end{table}
 
