@@ -23,14 +23,13 @@ Options are listed at few expiries, so an implied volatility surface needs a \em
 between them. It should be free of static arbitrage: if the two listed smiles are, no butterfly or calendar
 spread in between should have a negative price. It should also be accurate: close to the quotes that options in
 between would have. The usual rule, a total variance linear in time at equal strike, has neither property. Rules that
-measure the strike in units of the volatility, such as interpolation at equal delta, are accurate, but nothing excludes
-arbitrage. Most rules that exclude it are inaccurate where the expiries are far apart. We propose to average the total
-volatility $V=\sigma\sqrt T$ of the two smiles along \emph{rays}, that is, at equal $k/V$, where $k$ is the
-log-moneyness. We prove that the surface in between is free of static arbitrage if each of the two smiles satisfies a
+measure the strike in units of the volatility, at equal delta or at equal $k/\sqrt T$ with the log-moneyness $k$, are
+accurate, but nothing excludes arbitrage. Most rules that exclude it are inaccurate where the expiries are far apart. We
+propose to average the total volatility $V=\sigma\sqrt T$ of the two smiles along \emph{rays}, that is, at equal $k/V$. We prove that the surface in between is free of arbitrage if each of the two smiles satisfies a
 condition. At the money it is $V^2\le24$, an implied volatility of $490\%$ at one year. At equal strike or
-equal delta, even the average of two nearly flat smiles can have arbitrage. To measure accuracy, we hide listed expiries
-and price their options from the neighbors. On three stock indexes with the four monthly expiries that most underlyings have, our errors are
-\nCycleLo\% to \nCycleHi\% below those of the usual rule. The guarantee costs little: on average our errors are close to
+equal delta, the average of two nearly flat smiles can have arbitrage. To measure accuracy, we hide listed expiries
+beyond two weeks and price their options from the neighbors. If we keep only four monthly expiries of three stock indexes, our errors are
+\nCycleLo\% to \nCycleHi\% below those of the usual rule. The guarantee costs little: over all tests, our errors are on average close to
 those at equal delta, and \nPoolWhite\% above those at equal $k/\sqrt T$.
 \end{abstract}
 
@@ -81,8 +80,9 @@ delta, as is common on currency markets \citep[p.~2]{lucic2022normalizing}, at e
 \citep{ore2026stddevs}. The surface of OptionMetrics, which many empirical studies use, averages volatilities of options
 with similar deltas and maturities \citep[footnote~1 and Section~2.2]{ulrich2023implied}.
 \citet[Section~3.1]{white2012local} notes that option prices can decrease in time at equal $k/\sqrt T$, and on the
-market they do. Between all listed expiries of the S\&P~500, this surface has arbitrage at some date and strike on
-\nDaysWhiteSpxLo\% to \nDaysWhiteSpxHi\% of the days in our samples of 2025 and 2026 (\cref{sec:cost}). These violations
+market they do. Between all listed expiries of the S\&P~500, White's rule gives a surface with arbitrage at some date and
+strike on \nDaysWhiteOldAll\% to \nDaysWhiteSpxHi\% of the days in our samples, and on nearly every day with a second fit
+of the smiles (\cref{sec:cost}). These violations
 are too small to trade on, but where they occur there is no local volatility. One can test the surface at all dates and
 strikes, and again whenever the smiles change. But where it fails, one still needs a rule that cannot fail.
 
@@ -90,8 +90,8 @@ Other rules cannot fail, but most of them are inaccurate. They average call pric
 (\citealt[Lemma~5.1]{gatheral2014arbitrage}; \citealt[equation~(8)]{buehler2026sanos};
 \citealt[Proposition~2]{vandenberg2026mixture}) or strikes at equal probability of exercise
 \citep[Section~3]{gope2011arbitrage}, solve one implicit step of the forward equation \citep{andreasen2011volatility},
-or connect the two distributions by a Bass martingale \citep{conze2021bass}. They ask for little more than two smiles
-without arbitrage, and we say that they have a \emph{guarantee}. But if each expiry of S\&P~500 options is at
+or connect the two distributions by a Bass martingale \citep{conze2021bass}. If the listed smiles
+are free of arbitrage, nothing has to be tested in between. We call this a \emph{guarantee}. But if each expiry of S\&P~500 options is at
 least $2.2$ times as far away as the one before it, their errors are $\nMoreLo$ to $\nMoreHi$ times those of the rule of
 this paper (\cref{tab:free}).
 
@@ -136,8 +136,8 @@ weights (dashed), which is the midpoint on each ray.}
 \label{fig:rays}
 \end{figure}
 
-This paper proposes a rule that has the guarantee and is nearly as accurate as the rules without one: \emph{averages
-along rays}. Plot the total volatility $V$ against $k$. The points with a given value of $k/V$ form a ray from the
+This paper proposes a rule that has a guarantee, under one condition on each listed smile, and is nearly as accurate as
+the rules without one: \emph{averages along rays}. Plot the total volatility $V$ against $k$. The points with a given value of $k/V$ form a ray from the
 origin, and a smile without butterfly arbitrage meets every ray exactly once (\cref{fig:rays}, right). Let $v_0(y)$ and
 $v_1(y)$ be the total volatilities at which the smiles of two neighboring expiries meet the ray $k/V=y$. At a date $t$
 between them, our smile meets this ray at the total volatility
@@ -166,29 +166,35 @@ work there. White's rule can fail in the same way at any strike, also at the mon
 two prices at the same strike cannot exclude arbitrage, keep flat smiles flat, and interpolate (\cref{thm:strike}). Nor
 can the constant 24 be raised.
 
-\emph{The rays also explain the accuracy} (\cref{sec:skew}). They reproduce the skew exactly if $V(0)V'(0)$ is an affine
-function of $V(0)$ over the expiries. Beyond two weeks this is nearly so on the S\&P~500.
+\emph{The rays also explain much of the accuracy} (\cref{sec:skew}). They reproduce the skew exactly if $V(0)V'(0)$ is an affine
+function of $V(0)$ over the expiries. Beyond two weeks this is nearly so on the S\&P~500, but not on
+bitcoin and ether.
 
 \Cref{sec:data} measures the accuracy where the answer is known. We hide listed expiries, price their options from the
 two neighbors, and measure the distance to the bid--ask spread. We ask three questions, at hidden expiries more than two
 weeks away.
 \begin{itemize}
-\item \emph{What do the rays bring over the usual rule?} With the four monthly expiries that most underlyings have, our
-  errors are \nCycleLo\% to \nCycleHi\% lower on three stock indexes. The gain falls as more expiries are listed. If all
-  expiries of an index are listed, the choice of the rule hardly matters (\cref{sec:maturity}).
-\item \emph{Which rule with a guarantee is the closest to the quotes?} Averages along rays, or nearly so. Only averages of
-  strikes at equal probability are closer in some tests, by up to \nMonSpxHi\% (\cref{sec:guarantee}).
-\item \emph{What does the guarantee cost?} Little. On average our errors are slightly below those at equal delta and
-  \nPoolWhite\% above those of White's rule (\cref{sec:cost}).
+\item \emph{What do the rays bring over the usual rule?} If we keep only four monthly expiries of three stock indexes, as
+  most underlyings have them, our errors are \nCycleLo\% to \nCycleHi\% lower. This takes the rays and a better volatility
+  at the money together: on the S\&P~500, the rays alone do not beat the usual rule. In points of volatility the gain is
+  small, but the local volatility is \nLocalCycleLo\% to \nLocalCycleHi\% closer to that of all expiries. If all expiries
+  of an index are listed, the choice of the rule hardly matters (\cref{sec:maturity}).
+\item \emph{Which rule with a guarantee is the closest to the quotes?} Averages along rays, or nearly so. Of the published
+  rules, only averages of strikes at equal probability are closer in some tests, by up to \nMonSpxHi\%
+  (\cref{sec:guarantee}).
+\item \emph{What does the guarantee cost?} Little. On average over all tests, our errors are slightly below those at equal
+  delta and \nPoolWhite\% above those of White's rule (\cref{sec:cost}).
 \end{itemize}
-Averages along rays do not always help. Within two weeks and around scheduled events, other rules can be closer
-(\cref{sec:stocks}). We fixed our claims about the usual rule and about equal strike before we computed an error of any
-rule on the quotes, with one exception, and we report the claims that failed (\cref{sec:design}).
+Averages along rays do not always help (\cref{sec:stocks}). Within two weeks other rules can be closer. And if a scheduled
+event, such as the quarterly results of a company, lies between the two expiries, the usual rule is closer. So the gain with
+four monthly expiries is evidence for indexes, not for single stocks. We fixed our claims about the usual rule and about
+equal strike before we computed an error of any rule on the quotes, with one exception, and we report the claims that failed
+(\cref{sec:design}).
 
 To use the rule, one needs only the fitted smiles, of any form, and there are methods that fit smiles without arbitrage,
 for example in the SVI family \citep{martini2022no}. \Cref{sec:surface} lists the steps and extends the surface to the
-dates before the first and after the last expiry. \Cref{sec:discussion} says when the choice of the rule matters, and
-what is left open.
+dates before the first and after the last expiry. \Cref{sec:discussion} says when the choice of the rule matters, when
+one may prefer another rule, and what is left open.
 
 \paragraph{Related work.} The coordinate $k/V$ is known. That it increases with the strike goes back to
 \citet{fukasawa2012normalizing} (\cref{sec:rays}). What we add is the average in this coordinate: the condition under
