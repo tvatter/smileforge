@@ -379,7 +379,7 @@ def test_a_refused_fit_is_counted_and_never_scored(monkeypatch):
   monkeypatch.setattr(
     "smileforge.build._proposal", lambda _, rows, *a: (rows, 0)
   )
-  mk = cli.load("syn/smooth/outliers/0")
+  mk = cli.load("syn/skew/outliers/0")
   r = run_snapshot(mk, [FITS["CVI"], FITS["LSCW"]])
   f = r["fits"].set_index(["model", "split", "fold"])
   assert (f.loc["CVI"].refused == "solver").all()
@@ -457,7 +457,7 @@ def fitted(key, model, checks, ms=(1.0, 1.0, 1.0, 1.0)):
 
 
 def test_the_rule_against_a_calculation_by_hand(tmp_path):
-  names = ["A/1", "A/2", "A/3", "B/1", "B/2"]
+  names = ["A/1", "A/2", "A/3", "B/1", "B/2", "B/3"]
 
   def run(dataset, day, **errors):
     key = f"{dataset}_{day}T160000Z"
@@ -476,27 +476,45 @@ def test_the_rule_against_a_calculation_by_hand(tmp_path):
     for name, x in tables.items():
       x.to_parquet(folder / f"{key}.{name}.parquet")
 
-  run("spx", "20250106", wing=(2, 1, 1, 50, 60), expiry=(1, 0.5, 3, 1, 1))
+  x = (2, 1, 1, 50, 60, 60.5)
+  run("spx", "20250106", wing=x, expiry=(1, 0.5, 3, 1, 1, 1))
   # A/3 has no price at the second expiry, because its fit was refused: this
   # one counts with the largest error of A/1 and A/2, 6, and not with B's.
-  wing = ([2, 6], [1, 1], [0, np.nan], [50, 99], [60, 60])
-  run("spx", "20250107", wing=wing, expiry=(3, 1.5, 3, 1, 1))
+  wing = ([2, 6], [1, 1], [0, np.nan], [50, 99], [60, 60], [60.5, 60.5])
+  run("spx", "20250107", wing=wing, expiry=(3, 1.5, 3, 1, 1, 1))
   for coin, day, x in (("btc", "01", 4), ("eth", "01", 2), ("btc", "15", 1)):
     run(
       "crypto",
       f"{coin}_202501{day}",
-      wing=(1, 1.5, 1, 1, 1),
-      strike_block=(1, 3, 1, 1, 1),
-      expiry=(5, x, 5, 1, 1),
+      wing=(1, 1.5, 1, 1, 1, 1),
+      strike_block=(1, 3, 1, 1, 1, 1),
+      expiry=(5, x, 5, 1, 1, 1),
     )
+
+  (tmp_path / "thin").mkdir()
+  row = dict(kept=report.THIN, slices=4, refused="")
+  # A/3 is refused in the second thin market, and counts with A/2's 2. B/1
+  # and B/3 have the smoothest slices, and B/3 is within TIE of B/2.
+  smooth = "B/1", "B/3"
+  for dataset, two in dict(spx=[1, 2, np.nan, 1, 1, 1], crypto=[1] * 6).items():
+    x = [
+      row | dict(snapshot=s, model=m, error=v, peaked=i * (m not in smooth))
+      for i, (s, e) in enumerate((("x", [1] * 6), ("y", two)))
+      for m, v in zip(names, e)
+    ]
+    other = [y | dict(kept=10, error=99.0) for y in x]  # not in the rule
+    x = pd.DataFrame(x + other)
+    x.to_parquet(tmp_path / "thin" / f"{dataset}-dev-tuning.parquet")
 
   t = report.settings(tmp_path)
   a = t.loc[names[:3]]
+  assert list(a.spx_thin) == [1, 1.5, 1.5]
+  assert list(t.crypto_peaked_pct) == [12.5, 12.5, 12.5, 0, 12.5, 0]
   assert list(a.spx_wing) == [3, 1, 2]
   assert list(a.crypto_wing) == [1, 1.5, 1]
   assert list(a.crypto_strike_block) == [1, 3, 1]
   assert list(a.worst_ratio) == [3, 3, 2]
-  assert list(t.index[t.chosen]) == ["A/3", "B/2"]
+  assert list(t.index[t.chosen]) == ["A/3", "B/3"]
   # The mean and the standard error of the daily differences to A/1: -0.5
   # and -1.5 on SPX, the mean of -1 and -3 and then -4 on the coins.
   b = t.loc["A/2"]
@@ -540,6 +558,7 @@ def test_note_tables_against_a_calculation_by_hand():
     [(9.0, 2, no, no), (9.4, 2.2, no, no), (30, 2.4, no, no)],
   )
   time = [fitted("x", m, [ok], t) for m, x in zip(error, ms) for t in x]
+  time[3:6] = [t.assign(solve_ms=60.0) for t in time[3:6]]
   shape = dict(strikes=200, gaps=100, above4=1, bound=2.0)
   shape |= dict(cells=9, exact_cells=1, misfit=0.5, inside=90.0)
   shape |= dict.fromkeys(("butterfly_quoted", "inversion_quoted"), 0.0)
@@ -571,7 +590,11 @@ def test_note_tables_against_a_calculation_by_hand():
   assert aud.misfit_fit.eq(0.5).all()
   assert list(aud.misfit_final) == [1, 3, 1, 3]
   assert aud.inside_final.eq(90).all()
-  text = report.note_tables(tables)
+  thin = pd.DataFrame(
+    dict(error=[90.4, 80, 70, 70.3], peaked_pct=[0, 0, 0.04, 9.0]),
+    index=pd.MultiIndex.from_product([[report.THIN], error]),
+  )
+  text = report.note_tables(tables, {"btc-test": thin, "spx-test": 2 * thin})
   # The root of the mean over all quotes, (10 v + 40 3 v) / 50 = 2.6 v.
   for row in (
     r"Synthetic & P-splines & 28 & 20 & 88 & 62 & \textbf{102} & \textbf{72} "
@@ -583,9 +606,11 @@ def test_note_tables_against_a_calculation_by_hand():
     r"& \textbf{0.200} & 12.000 & 6.000 & \textbf{100.0} & \textbf{100.0} \\",
     r"& LSCW & \textbf{0.200} & \textbf{0.100} & \textbf{0.400} "
     r"& \textbf{0.200} & 14.000 & 7.000 & 75.0 & \textbf{100.0} \\",
-    r"P-splines & 17 & 5.0 & 2100 & 8.0 & 2131 \\",
-    r"CVI & 101 & 3.0 & 40 & \textbf{3.0} & 106 \\",
-    r"LSCW & \textbf{9.4} & 2.2 & -- & -- & \textbf{12} \\",
+    r"P-splines & 17 & -- & 5.0 & 2100 & 8.0 & 2131 & 2222 \\",
+    r"CVI & 101 & 60 & 3.0 & 40 & \textbf{3.0} & 106 & 143 \\",
+    r"LSCW & \textbf{9.4} & -- & 2.2 & -- & -- & \textbf{12} & \textbf{30} \\",
+    r"P-splines & 90 & \textbf{0.0} & 181 & \textbf{0.0} \\",
+    r"CVI, optimized & \textbf{70} & \textbf{0.0} & \textbf{140} & 0.1 \\",
     r"\multicolumn{5}{@{}l}{\emph{BTC, 2 surfaces}} \\",
     r"P-splines & 2 & 4 & 2 & 130 \\",
     r"CVI & 1 & 0 & 1 & 0.13 \\",
@@ -789,4 +814,4 @@ def test_from_the_run_to_the_report(tmp_path, monkeypatch, capsys):
   assert (few.refused == 0).all()
   move = pd.read_csv(out / "stability.csv", index_col=[0, 1])
   assert 0 < move.loc[("synthetic", "LSCW"), "all"] < 0.5
-  assert (out / "note_tables.tex").read_text().count("LSCW") == 3
+  assert (out / "note_tables.tex").read_text().count("LSCW") == 4

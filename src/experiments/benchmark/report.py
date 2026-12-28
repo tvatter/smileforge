@@ -53,6 +53,8 @@ FITS["CVI-optimized"] = "CVI, optimized"
 MATURITY = [0, 7, 30, 90, 365, np.inf]
 MLABEL = ["<7d", "7-30d", "30-90d", "90d-1y", ">1y"]
 BOOT, SEED = 2000, 0
+THIN = 5  # the thin markets (thin.KEPT) of the rule and of the note
+TIE = 0.01  # settings this close are as good (settings)
 
 
 def load(results, dataset, *specs):
@@ -269,18 +271,24 @@ def settings(results):
   """The rule. A candidate (models.tuning) has three errors after the steps:
   at the held-out wings of SPX, and at the held-out wings and strikes of BTC
   and ETH, each a mean per snapshot, then over snapshots. An error is divided
-  by the smallest among the candidates of the same fit, and the candidate
-  whose largest ratio is smallest wins, the first one if several tie. A
-  held-out expiry that a candidate does not price, because its fit was
-  refused, counts with the largest error of the others on it, so that a
-  refusal never helps.
+  by the smallest among the candidates of the same fit, and the smallest of
+  the largest ratios wins. Candidates within TIE of it are as good: among
+  them, the one with the fewest slices of several peaks in thin markets
+  (thin.py, THIN quotes per expiry; the two shares of SPX and of BTC and ETH
+  added) is chosen, the first one if several are level. A held-out expiry that
+  a candidate does not price, because its fit was refused, counts with the
+  largest error of the others on it, so that a refusal never helps.
 
   Next to it, to see that nothing else is lost, for SPX and for BTC and ETH
-  (crypto): the error at hidden expiries, its mean daily difference to the
-  first candidate and the standard error of this mean; the share of
-  the fits that certify before and after the steps; the median time of the
-  steps in the run (ms); and the most repair steps of a fit."""
+  (crypto): the error in thin markets (bp) and the slices with several peaks
+  (%); the error at hidden expiries, its mean daily difference to the first
+  candidate and the standard error of this mean; the share of the fits that
+  certify before and after the steps; the median time of the steps in the run
+  (ms); and the most repair steps of a fit."""
   runs = {m: load(results, f"{m}-dev", "tuning") for m in ("spx", "crypto")}
+  for m, r in runs.items():
+    x = pd.read_parquet(results / "thin" / f"{m}-dev-tuning.parquet")
+    r.thin = x[x.kept == THIN]
   names = pd.Series(runs["spx"].fits.model.unique())
   fits = names.groupby(names.str.split("/").str[0], sort=False)
   return pd.concat([choose(runs, list(g)) for _, g in fits])
@@ -304,8 +312,13 @@ def choose(runs, names):
     e = e.where(e.notna(), e.max(axis=1), axis=0)
     t[f"{market}_{design}"] = per_snapshot(e, n).mean()
   t["worst_ratio"] = (t / t.min()).max(axis=1)
-  t["chosen"] = t.index == t.worst_ratio.idxmin()
+  t["chosen"] = False
   for market, run in runs.items():
+    x = run.thin[run.thin.model.isin(names)]
+    e = x.pivot(index="snapshot", columns="model", values="error")
+    t[f"{market}_thin"] = e.where(e.notna(), e.max(axis=1), axis=0).mean()
+    g = x.groupby("model")[["peaked", "slices"]].sum()
+    t[f"{market}_peaked_pct"] = 100 * g.peaked / g.slices
     e, n = errors(market, "expiry")
     t[f"{market}_expiry"] = per_snapshot(e, n).mean()
     d = per_snapshot(e.sub(e[names[0]], axis=0), n)
@@ -317,6 +330,10 @@ def choose(runs, names):
     ms = f[list(STEPS[1:])].sum(axis=1).groupby(f.model)
     t[f"{market}_steps_ms"] = ms.median()
     t[f"{market}_repairs"] = f.groupby("model").repairs.max()
+  good = t[t.worst_ratio <= (1 + TIE) * t.worst_ratio.min()]
+  t.loc[(good.spx_peaked_pct + good.crypto_peaked_pct).idxmin(), "chosen"] = (
+    True
+  )
   return t
 
 
@@ -348,10 +365,11 @@ def rows(first, *columns):
   return "\n".join(" & ".join(r) + r" \\" for r in zip(first, *columns))
 
 
-def note_tables(tables):
-  """The rows of the note's three tables, from the stage_accuracy, the timing
-  and the audit of each data set. It stops if a fit to all quotes was refused:
-  the audits then cover fewer surfaces of it."""
+def note_tables(tables, thin=None):
+  """The rows of the note's tables, from the stage_accuracy, the timing and
+  the audit of each data set, and from the thin markets of those that have
+  them (a column of errors and one of peaks for each). It stops if a fit to
+  all quotes was refused: the audits then cover fewer surfaces of it."""
   errors, times, counts = [], [], []
   for dataset, (acc, time, aud) in tables.items():
     name = dataset.split("-")[0]
@@ -368,13 +386,15 @@ def note_tables(tables):
       f"{'' if i else name + ' '}& {x}" for i, x in enumerate(FITS.values())
     ]
     errors.append(rows(first, *columns))
-    head = rf"\multicolumn{{6}}{{@{{}}l}}{{\emph{{{name}}}}} \\"
-    columns = [*(s.removesuffix("_ms") for s in STEPS), "total"]
+    head = rf"\multicolumn{{8}}{{@{{}}l}}{{\emph{{{name}}}}} \\"
+    columns = [s.removesuffix("_ms") for s in STEPS]
+    columns = [columns[0], "cvi_solve", *columns[1:], "total", "p95_total"]
     time = time.reindex(index=FITS, columns=columns)
-    # A certificate that rejects is quick: no best one before the repair.
+    # A certificate that rejects is quick: no best one before the repair. And
+    # only CVI has a solver.
+    plain = "certify_fitted", "cvi_solve"
     columns = [
-      cells(time[c], milliseconds, None if c == "certify_fitted" else min)
-      for c in columns
+      cells(time[c], milliseconds, None if c in plain else min) for c in columns
     ]
     times.append(f"{head}\n{rows(FITS.values(), *columns)}")
     aud = aud.reindex(FITS)
@@ -389,12 +409,18 @@ def note_tables(tables):
     cost = aud[["conv_over_cost_max", "cal_over_cost_max"]].max(axis=1)
     columns.append(cells(cost, two_digits))
     counts.append(f"{head}\n{rows(FITS.values(), *columns)}")
+  few = []
+  for x in (thin or {}).values():
+    x = x.loc[THIN].reindex(FITS)
+    show = "{:.0f}".format, "{:.1f}".format
+    few += [cells(x[c], f, min) for c, f in zip(("error", "peaked_pct"), show)]
   return "\n".join(
     f"% {table}\n" + "\n\\addlinespace\n".join(parts) + "\n"
     for table, parts in (
       ("tab:results", errors),
       ("tab:time", times),
       ("tab:audit", counts),
+      ("tab:thin", [rows(FITS.values(), *few)] if few else []),
     )
   )
 
@@ -464,5 +490,5 @@ def report(results, datasets=()):
     if x:
       put(name, pd.concat(x, names=["dataset"]))
   (out / "RESULTS.md").write_text("\n".join(md))
-  (out / "note_tables.tex").write_text(note_tables(tables))
+  (out / "note_tables.tex").write_text(note_tables(tables, others["thin"]))
   print(f"wrote {out}")
