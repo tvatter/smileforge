@@ -55,7 +55,6 @@ bench() { uv run python -m experiments.benchmark "$@"; }
 # 1. The settings of the fits, on January to June 2025 -> results/report/settings.csv
 bench run spx-dev --models tuning
 bench run crypto-dev --models tuning
-bench thin spx-dev crypto-dev --models tuning
 bench settings
 # 2. The four fits
 bench run synthetic
@@ -95,7 +94,7 @@ How it scores:
 - `benchmark/stages.py`: each fit is scored as fitted, after the repair, and as published. Averages along rays need slices that certify, so the slices as fitted, and those repaired, are joined by the usual rule, total variance linear in time.
 - All fits and stages are scored at the same held-out expiries, those that every fit prices. A fit that the certificate still rejects after the repair counts as refused and prices none; P-splines leave expiries with fewer than five quotes to the interpolation, so they have no price before the second expiry if the first one is that short. `DATASET_left_out.csv` has the share of the quotes that this leaves out, by design.
 - `benchmark/audit.py` looks at a surface from outside: arbitrage on a grid, its value over its trading cost, and strikes without a local volatility. `report` stops if it finds anything in a certified surface. For the same fits to all quotes, `run.misfit` gives the error at these quotes and the share priced inside the spread.
-- The settings follow a rule, `report.settings`: among the candidates `models.tuning`, the one whose errors after the steps are never far from the best on SPX wings and on BTC and ETH wings and strikes; between candidates within 1% of each other, the one with the smoothest slices in thin markets.
+- The settings follow a rule, `report.settings`: among the candidates `models.tuning`, the one whose errors after the steps are never far from the best on SPX wings and on BTC and ETH wings and strikes.
 - `benchmark/thin.py` makes these: five or ten quotes per expiry out of a chain, three times as wide. It gives the error against the quotes left out, and the share of the slices whose density has several peaks.
 
 ### Rules between expiries
@@ -136,5 +135,5 @@ uv run python -m experiments.benchmark.additions
 Implementation notes:
 
 - `benchmark/prep.py` also holds the trading clock of the indexes (`trading_time`), with the exchange's holidays, and that of the coins (`weekend_time`). `between` in `benchmark/splits.py` hides the expiries.
-- `rules_run.lscw` is `fit_lscw` with the settings that the protocol fixed; the library's defaults have changed since.
+- `rules_run.lscw` is `fit_lscw` with the settings and the penalty that the protocol fixed; the library's have changed since.
 - `benchmark/rules.py` defines these rules on its own, without the library's interpolation, and checks the conditions and the densities of the averages. `rules_run.py` runs them, `rules_money.py` prices products and local volatilities, `rules_report.py` writes the tables and evaluates the claims, and `rules_tex.py` turns tables into rows for the paper. The intervals of the tables resample blocks of four weeks, and those of the claims single weeks, as the protocol fixed them. `fallback.py` scores White's rule where its pair of expiries passes a test and rays elsewhere, from the errors and checks of a run.

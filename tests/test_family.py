@@ -118,7 +118,7 @@ def test_repair_can_hold_levels():
   x = np.array(s.parameters[3:6])
   x[1] = 0.5 * (x[0] + x[2])
   x[1, 0] = np.sqrt(0.5 * (x[0, 0] ** 2 + x[2, 0] ** 2))
-  x[1, 2] = x[1, 2] - 4.0  # far too little curvature: butterfly fails
+  x[1, 2] = x[1, 2] - 2.0  # far too little curvature: butterfly fails
   with pytest.raises(Rejected):
     certify(g, x)
   x[:, 0] = np.log(x[:, 0])

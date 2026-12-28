@@ -131,7 +131,7 @@ def tuning():
     for s in scales:
       run = partial(cvi_optimized, smoothing=x, term_sd=s)
       out.append(Model(f"CVI-optimized/{x}/{s}", run))
-  for x in (3, 2, 1.5, 1):
+  for x in (0.7, 0.5, 1, 1.4):
     for s in scales:
       run = partial(lscw, roughness_sd=x, term_sd=s)
       out.append(Model(f"LSCW/{x}/{s}", run))

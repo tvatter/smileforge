@@ -356,8 +356,10 @@ def test_unsmoothed_event_keeps_calendar():
   ts = np.full((n - 1, len(coverage_grid(q)) - 1), 0.15)
   ts[n // 2] = np.inf
   # The fit is certified; the infinite entry frees the change in shape
-  # across the event gap only.
-  free, tied = (fit_lscw(q, term_sd=x).surface for x in (ts, 0.15))
+  # across the event gap only. Nothing else holds the shapes.
+  free, tied = (
+    fit_lscw(q, term_sd=x, roughness_sd=np.inf).surface for x in (ts, 0.15)
+  )
   jump = [
     abs(np.diff(np.array(s.parameters)[:, 1:], axis=0)).max(1)
     for s in (free, tied)

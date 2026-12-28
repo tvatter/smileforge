@@ -49,11 +49,14 @@ from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from itertools import product
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 import pandas as pd
 
+import smileforge.lscw
 from smileforge import coverage_grid, fit_cvi, fit_lscw
+from smileforge.natural import basis
 
 from . import black
 from .models import _train
@@ -72,11 +75,26 @@ from .splits import between
 # The settings of LSCW: the scales of its prior on the log of the level and on
 # the shape, those of its coupling and of its roughness, and the most steps of
 # the fit. The protocol fixed the fit before the new data was requested, with
-# the library's defaults of that time. The scales on the shape, of the coupling
-# and of the roughness are 30, 0.5 and 1.5 now.
+# the library's defaults of that time. The library's penalty on the roughness
+# was then on f'' itself (curvature), and is on its changes now.
 PRIOR_SD = 0.15, 3.0
 SCALES = dict(term_sd=0.35, roughness_sd=3.0)
 MAX_STEPS = 6
+
+
+def curvature(grid):
+  """Matrix R with beta @ R @ beta the integral of f''(z)^2 over the knots.
+
+  f'' is linear on each cell and zero beyond the end knots, so the integral
+  is exact: h (a^2 + a b + b^2) / 3 on a cell of width h with end values a
+  and b."""
+  B = basis(grid)
+  c = B.at(B.z, second=True)[2]
+  a, b, h = c[:-1], c[1:], np.diff(B.z)
+  return (
+    np.einsum("j,ji,jk->ik", h, 2 * a + b, a)
+    + np.einsum("j,ji,jk->ik", h, a + 2 * b, b)
+  ) / 6
 
 
 def lscw(quotes):
@@ -84,7 +102,8 @@ def lscw(quotes):
   level, shape = PRIOR_SD
   grid = coverage_grid(quotes)
   prior = [level] + [shape] * (len(grid) - 1)
-  return fit_lscw(quotes, grid, prior_sd=prior, max_steps=MAX_STEPS, **SCALES)
+  with mock.patch.object(smileforge.lscw, "roughness", curvature):
+    return fit_lscw(quotes, grid, prior_sd=prior, max_steps=MAX_STEPS, **SCALES)
 
 
 FITS = {

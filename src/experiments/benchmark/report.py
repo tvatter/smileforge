@@ -53,8 +53,7 @@ FITS["CVI-optimized"] = "CVI, optimized"
 MATURITY = [0, 7, 30, 90, 365, np.inf]
 MLABEL = ["<7d", "7-30d", "30-90d", "90d-1y", ">1y"]
 BOOT, SEED = 2000, 0
-THIN = 5  # the thin markets (thin.KEPT) of the rule and of the note
-TIE = 0.01  # settings this close are as good (settings)
+THIN = 5, 10  # the thin markets (thin.KEPT) of the note
 
 
 def load(results, dataset, *specs):
@@ -231,8 +230,8 @@ def thinned(t):
   mean error per snapshot, and the share of slices with several peaks (%)."""
   ok = t.refused.eq("").groupby([t.snapshot, t.kept]).transform("all")
   g = t[ok].groupby(["kept", "model"], sort=False)
-  out = g[["error"]].mean()
-  out["peaked_pct"] = 100 * g.peaked.sum() / g.slices.sum()
+  out = g[["error"]].mean().join(g[["slices", "peaked"]].sum())
+  out["peaked_pct"] = 100 * out.peaked / out.slices
   out["snapshots"] = g.size()
   return out.join(
     t.groupby(["kept", "model"]).refused.agg(lambda x: x.ne("").sum())
@@ -271,24 +270,18 @@ def settings(results):
   """The rule. A candidate (models.tuning) has three errors after the steps:
   at the held-out wings of SPX, and at the held-out wings and strikes of BTC
   and ETH, each a mean per snapshot, then over snapshots. An error is divided
-  by the smallest among the candidates of the same fit, and the smallest of
-  the largest ratios wins. Candidates within TIE of it are as good: among
-  them, the one with the fewest slices of several peaks in thin markets
-  (thin.py, THIN quotes per expiry; the two shares of SPX and of BTC and ETH
-  added) is chosen, the first one if several are level. A held-out expiry that
-  a candidate does not price, because its fit was refused, counts with the
-  largest error of the others on it, so that a refusal never helps.
+  by the smallest among the candidates of the same fit, and the candidate
+  whose largest ratio is smallest wins, the first one if several tie. A
+  held-out expiry that a candidate does not price, because its fit was
+  refused, counts with the largest error of the others on it, so that a
+  refusal never helps.
 
   Next to it, to see that nothing else is lost, for SPX and for BTC and ETH
-  (crypto): the error in thin markets (bp) and the slices with several peaks
-  (%); the error at hidden expiries, its mean daily difference to the first
-  candidate and the standard error of this mean; the share of the fits that
-  certify before and after the steps; the median time of the steps in the run
-  (ms); and the most repair steps of a fit."""
+  (crypto): the error at hidden expiries, its mean daily difference to the
+  first candidate and the standard error of this mean; the share of
+  the fits that certify before and after the steps; the median time of the
+  steps in the run (ms); and the most repair steps of a fit."""
   runs = {m: load(results, f"{m}-dev", "tuning") for m in ("spx", "crypto")}
-  for m, r in runs.items():
-    x = pd.read_parquet(results / "thin" / f"{m}-dev-tuning.parquet")
-    r.thin = x[x.kept == THIN]
   names = pd.Series(runs["spx"].fits.model.unique())
   fits = names.groupby(names.str.split("/").str[0], sort=False)
   return pd.concat([choose(runs, list(g)) for _, g in fits])
@@ -312,13 +305,8 @@ def choose(runs, names):
     e = e.where(e.notna(), e.max(axis=1), axis=0)
     t[f"{market}_{design}"] = per_snapshot(e, n).mean()
   t["worst_ratio"] = (t / t.min()).max(axis=1)
-  t["chosen"] = False
+  t["chosen"] = t.index == t.worst_ratio.idxmin()
   for market, run in runs.items():
-    x = run.thin[run.thin.model.isin(names)]
-    e = x.pivot(index="snapshot", columns="model", values="error")
-    t[f"{market}_thin"] = e.where(e.notna(), e.max(axis=1), axis=0).mean()
-    g = x.groupby("model")[["peaked", "slices"]].sum()
-    t[f"{market}_peaked_pct"] = 100 * g.peaked / g.slices
     e, n = errors(market, "expiry")
     t[f"{market}_expiry"] = per_snapshot(e, n).mean()
     d = per_snapshot(e.sub(e[names[0]], axis=0), n)
@@ -330,10 +318,6 @@ def choose(runs, names):
     ms = f[list(STEPS[1:])].sum(axis=1).groupby(f.model)
     t[f"{market}_steps_ms"] = ms.median()
     t[f"{market}_repairs"] = f.groupby("model").repairs.max()
-  good = t[t.worst_ratio <= (1 + TIE) * t.worst_ratio.min()]
-  t.loc[(good.spx_peaked_pct + good.crypto_peaked_pct).idxmin(), "chosen"] = (
-    True
-  )
   return t
 
 
@@ -368,8 +352,9 @@ def rows(first, *columns):
 def note_tables(tables, thin=None):
   """The rows of the note's tables, from the stage_accuracy, the timing and
   the audit of each data set, and from the thin markets of those that have
-  them (a column of errors and one of peaks for each). It stops if a fit to
-  all quotes was refused: the audits then cover fewer surfaces of it."""
+  them (the errors for each number of quotes, and one share of peaks). It
+  stops if a fit to all quotes was refused: the audits then cover fewer
+  surfaces of it."""
   errors, times, counts = [], [], []
   for dataset, (acc, time, aud) in tables.items():
     name = dataset.split("-")[0]
@@ -411,9 +396,13 @@ def note_tables(tables, thin=None):
     counts.append(f"{head}\n{rows(FITS.values(), *columns)}")
   few = []
   for x in (thin or {}).values():
-    x = x.loc[THIN].reindex(FITS)
-    show = "{:.0f}".format, "{:.1f}".format
-    few += [cells(x[c], f, min) for c, f in zip(("error", "peaked_pct"), show)]
+    few += [
+      cells(x.loc[n].reindex(FITS).error, "{:.0f}".format, min) for n in THIN
+    ]
+    n = x.loc[list(THIN)].groupby("model")[["peaked", "slices"]].sum()
+    few.append(
+      cells((100 * n.peaked / n.slices).reindex(FITS), "{:.1f}".format, min)
+    )
   return "\n".join(
     f"% {table}\n" + "\n\\addlinespace\n".join(parts) + "\n"
     for table, parts in (
