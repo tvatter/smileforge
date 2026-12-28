@@ -627,8 +627,8 @@ Averages of $V$ along rays are smooth, keep flat smiles flat, and need only the 
 
 \section{The skew between two expiries}\label{sec:skew}
 
-\Cref{thm:black} leaves the volatility at the money free. We now choose it and compute the skew that
-each rule then gives. This predicts at which maturities averages along rays help, and \cref{sec:maturity} tests it.
+\Cref{thm:black} leaves the volatility at the money free. We now choose it, and compute the skew that each rule then
+gives. The result predicts at which maturities averages along rays help, and \cref{sec:maturity} tests this prediction.
 
 \paragraph{The volatility at the money.} Let $V_0$ and $V_1$ be the smiles at two
 neighboring expiries $T_0<T_1$. At a time $t$ in between we set
@@ -636,23 +636,19 @@ neighboring expiries $T_0<T_1$. At a time $t$ in between we set
   V_t(0)=V_0(0)^{1-s}\,V_1(0)^{s},\qquad
   s=\frac{\log(t/T_0)}{\log(T_1/T_0)} .
 \end{equation}
-So the total variance at the money is a power of time between the two expiries. This
-choice increases with time and is exact if the implied volatility at
-the money is constant between the two expiries. It has no parameter, but it depends on how time is measured and
-on the date from which it is counted, here that of the quotes.
-\citet[footnote~4]{ulrich2020option} suggest a volatility that is
-linear in $\log t$, which is close to it. The usual rule takes a total
-variance at the money that is linear in time, which does not depend on this date. The two
-choices differ where the
-listed expiries are far apart. For the S\&P~500 in 2026, between expiries that are spaced by a
-factor of at least five, the linear variance misses the volatility at the money by
-\nLevelLinearFive\% of its value on average, and the power of time by \nLevelPowerFive\%
-(Section~\ref{S-sec:level} of the supplement compares more choices).
+So the total variance at the money is a power of time between the two expiries. This choice increases with time, and it is
+exact if the implied volatility at the money is constant between the two expiries. It has no parameter, but it depends on
+how time is measured and on the date from which it is counted, here that of the quotes.
+\citet[footnote~4]{ulrich2020option} suggest a volatility that is linear in $\log t$, which is close to it. The usual rule
+takes a total variance at the money that is linear in time, which does not depend on this date. The two choices differ
+where the listed expiries are far apart. For the S\&P~500 in 2026, between expiries that are spaced by a factor of at least
+five, the linear variance misses the volatility at the money by \nLevelLinearFive\% of its value on average, and the power
+of time by \nLevelPowerFive\% (Section~\ref{S-sec:level} of the supplement compares more choices).
 
 \paragraph{The skew.} Let
 $a=V(0)$ be the total volatility of a smile at the money and $b=V(0)V'(0)$ half the slope
-of its total variance there. As the expiry moves, the smiles of a market trace a curve in
-the plane $(a,b)$. A rule replaces a piece of this curve by a chord.
+of its total variance there. As the expiry moves, the smiles of a market trace a curve in the plane $(a,b)$. Between two listed expiries only the end points are known, and an average replaces the curve by a chord, in coordinates
+that depend on the rule.
 
 \begin{proposition}\label{prop:chord}
 Let $V_0$ and $V_1$ be two smiles that are differentiable at $k=0$, with the
@@ -674,12 +670,11 @@ $v(0)=a$ and $v'(0)=b$, that of $v^2$ for $a^2$ and $2ab$, and that of $V^2$
 at equal strike for $a^2$ and $2b$.
 \end{proof}
 
-So averages of $V$ along rays find the skew exactly where $b$ is an affine function of the
-volatility $a$, and averages of $V^2$ at equal strike where $b$ is an affine function of the variance
-$a^2$. A plot of the listed expiries shows which of the two is closer to a given market
-(\cref{fig:hidden}, left). If the implied volatility at the money is the same at all
-expiries, the first means that the slope $\partial_k\sigma(0,T)=V'(0)/\sqrt T$ is a sum of the powers
-$T^{-1/2}$ and $T^{-1}$, and the second that it is a constant plus a multiple of $T^{-1}$.
+So averages of $V$ along rays find the skew exactly where $b$ is an affine function of the volatility $a$, and averages of
+$V^2$ at equal strike where $b$ is an affine function of the variance $a^2$. One can plot the listed expiries of a market
+and see which of the two is closer (\cref{fig:hidden}, left). If the implied volatility at the money is the same at all
+expiries, the first means that the slope $\partial_k\sigma(0,T)=V'(0)/\sqrt T$ is a sum of multiples of $T^{-1/2}$ and
+$T^{-1}$, and the second that it is a constant plus a multiple of $T^{-1}$.
 
 \paragraph{The error of a chord.} Along the curve let $b$ be a function of $a$ that is not
 zero and has three continuous derivatives, and let $\gamma(a)=a\,b'(a)/b(a)$ be its slope on
@@ -693,22 +688,19 @@ $a=a_0^{1-\mu}a_1^\mu$ in between, the relative errors of $b$, and thus of the s
   \bigl(\gamma(\gamma-2)+a\gamma'\bigr)
 \end{equation}
 up to terms of order $x^3$, for averages of $V$ along rays and of $V^2$ at equal strike
-(\cref{app:skews}). Let $b$ be a power of $a$, so that $\gamma$ is constant. Unless $\gamma=0$, the error along
-rays is smaller than at equal strike if and only if $\gamma<3/2$. In terms of
-maturity, when the volatility at the money is about constant, the slope
-$\partial_k\sigma(0,T)$ decays like $T^{\gamma/2-1}$. So averages along rays are better
-when it decays faster than $T^{-1/4}$. For the S\&P~500,
-\citet[Figure~1.2]{gatheral2018volatility} find $T^{-0.4}$, or $\gamma=1.2$, and
-\citet{guyon2022term} find that a power fits well beyond one month but not at shorter
-maturities.
+(\cref{app:skews}). Let $b$ be a power of $a$, so that $\gamma$ is constant. Unless $\gamma=0$, the error along rays is smaller than at equal
+strike if and only if $\gamma<3/2$. This can be read in terms of maturity. When the volatility at the money is about
+constant, the slope $\partial_k\sigma(0,T)$ decays like $T^{\gamma/2-1}$. So averages along rays are better when it decays
+faster than $T^{-1/4}$. For the S\&P~500 it does: \citet[Figure~1.2]{gatheral2018volatility} find $T^{-0.4}$, or
+$\gamma=1.2$, and \citet{guyon2022term} find that a power fits well beyond one month but not at shorter maturities.
 
 At $\gamma=1$, averages of $V$ along rays find the skew exactly. So do averages of $V^2$ and of $\log V$ along rays, and
-averages of the shape $V^2/V(0)^2$ at equal $k/V(0)$ (\cref{app:skews}). At equal strike the factor is $-1$. So what matters at long
-maturities is that the strike is scaled by the volatility, and less which function of the smile is averaged.
+averages of the shape $V^2/V(0)^2$ at equal $k/V(0)$ (\cref{app:skews}). At equal strike the factor is $-1$. So at long
+maturities it matters that the strike is scaled by the volatility, and it matters less which function of the smile is
+averaged.
 
-For the S\&P~500 we therefore expect a clear gain over equal strike at long maturities. In the first two
-weeks we expect little, because there $\gamma$ is near $3/2$, where the two rules have the same error. The exponent $\gamma$ is \nGammaShort{} in 2026 and
-between \nGammaShortLo{} and \nGammaShortHi{} in three earlier samples
+For the S\&P~500 we therefore expect a clear gain over equal strike at long maturities. Within the first two weeks we expect little: there $\gamma$ is near $3/2$, where the two rules have errors of the same size. It is \nGammaShort{} in
+2026 and between \nGammaShortLo{} and \nGammaShortHi{} in three earlier samples
 (Table~\ref{S-tab:maturity-other} of the supplement).
 
 \section{Tests on hidden expiries}\label{sec:data}
