@@ -20,9 +20,9 @@
 \begin{abstract}
 \noindent
 Options are listed at few expiries, so a volatility surface needs a \emph{rule} for the smiles in between. Even if the
-listed smiles are free of static arbitrage, the prices in between may not be: a butterfly can have a negative price, or an
-option can cost less than one that expires earlier. The rule should exclude this and come close to the quotes that options
-in between would have. The usual rule, a total variance linear in time at equal strike, does neither. Rules that measure
+listed smiles are free of static arbitrage, the rule can introduce it: at its prices, a butterfly can cost less than
+zero, or an option less than one that expires earlier. A good rule excludes this, and comes close to the quotes of
+expiries that it has not seen. The usual rule, a total variance linear in time at equal strike, does neither. Rules that measure
 the strike in units of the volatility, at equal delta or equal $k/\sqrt T$ with the log-moneyness $k$, are accurate, but
 nothing excludes arbitrage. Most rules that exclude it are inaccurate between distant expiries. We propose to average the total volatility $V=\sigma\sqrt T$ of the two smiles along \emph{rays}, that is, at equal $k/V$. We prove that this excludes
 arbitrage if each listed smile satisfies a condition. At the money it is $V^2\le24$, an implied volatility of $490\%$ at
