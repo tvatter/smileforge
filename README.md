@@ -116,14 +116,14 @@ The parameters `[level, skew, curv, put1, call1, ...]` are read off the smile: t
 - `grid=coverage_grid(quotes)`: the knots, at 0, ±0.5, ±1, then doubling, out to the last quotes, at least to ±2 and at most to ±32.
 - `previous=None`: a surface for the same expiries, to start from and center the prior on.
 - `prior_sd`: standard deviations of the prior, 0.15 on $\log a$ and 30 on the other parameters.
-- `term_sd=0.35`: ties consecutive expiries, with this standard deviation of a parameter's change per square root of a year; `inf` across an event.
-- `roughness_sd=3`: scale of a penalty on $\int f''^2$, which continues the trend of the quotes into the wings.
+- `term_sd=0.5`: ties consecutive expiries, with this standard deviation of a parameter's change per square root of a year; `inf` across an event.
+- `roughness_sd=0.7`: keeps a slice from wiggling where its quotes are few and wide: the standard deviation of the change of $f''$ from a knot to the next. A smaller one smooths more.
 - `huber=3`: beyond this many quote errors, a residual counts linearly.
 - `max_steps=30`: at most so many Gauss–Newton steps, halvings included. The fit usually ends after 3 to 7, later where quotes are far off the smile.
 
 ### CVI
 
-`fit_cvi` is written from Deschatres, "Convex volatility interpolation" (Risk, February 2026). One quadratic program fits all expiries, under constraints against arbitrage at finitely many strikes; the repair sees to the others. It reads an error as half a spread, or takes rows `[T, log(K/F), mid, bid, ask]` of volatilities, with NaN for a missing side.
+`fit_cvi` is written from Deschâtres, "Convex volatility interpolation" (Risk, February 2026). One quadratic program fits all expiries, under constraints against arbitrage at finitely many strikes; the repair sees to the others. It reads an error as half a spread, or takes rows `[T, log(K/F), mid, bid, ask]` of volatilities, with NaN for a missing side.
 
 - `knots=15`: their number, or the knots themselves.
 - `anchor`: the at-the-money volatility in $a$, by default from the quotes. The repair holds it.

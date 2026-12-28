@@ -20,6 +20,7 @@ from experiments.benchmark import (  # noqa: E402
   report,
   splits,
   stability,
+  thin,
 )
 from experiments.benchmark.prep import (  # noqa: E402
   _fill,
@@ -34,7 +35,13 @@ from experiments.benchmark.run import (  # noqa: E402
 )
 from experiments.benchmark.stages import STAGES, drafts  # noqa: E402
 from experiments.benchmark.synthetic import market, ssvi_w  # noqa: E402
-from smileforge import Rejected, Surface, exact  # noqa: E402
+from smileforge import (  # noqa: E402
+  Clamped,
+  Natural,
+  Rejected,
+  Surface,
+  exact,
+)
 
 FITS = {m.name: m for m in models.default()}
 
@@ -378,7 +385,7 @@ def test_a_refused_fit_is_counted_and_never_scored(monkeypatch):
   monkeypatch.setattr(
     "smileforge.build._proposal", lambda _, rows, *a: (rows, 0)
   )
-  mk = cli.load("syn/smooth/outliers/0")
+  mk = cli.load("syn/skew/outliers/0")
   r = run_snapshot(mk, [FITS["CVI"], FITS["LSCW"]])
   f = r["fits"].set_index(["model", "split", "fold"])
   assert (f.loc["CVI"].refused == "solver").all()
@@ -539,6 +546,7 @@ def test_note_tables_against_a_calculation_by_hand():
     [(9.0, 2, no, no), (9.4, 2.2, no, no), (30, 2.4, no, no)],
   )
   time = [fitted("x", m, [ok], t) for m, x in zip(error, ms) for t in x]
+  time[3:6] = [t.assign(solve_ms=60.0) for t in time[3:6]]
   shape = dict(strikes=200, gaps=100, above4=1, bound=2.0)
   shape |= dict(cells=9, exact_cells=1, misfit=0.5, inside=90.0)
   shape |= dict.fromkeys(("butterfly_quoted", "inversion_quoted"), 0.0)
@@ -570,7 +578,16 @@ def test_note_tables_against_a_calculation_by_hand():
   assert aud.misfit_fit.eq(0.5).all()
   assert list(aud.misfit_final) == [1, 3, 1, 3]
   assert aud.inside_final.eq(90).all()
-  text = report.note_tables(tables)
+  # Peaks: 0, 0, 1 and 90 of 200 slices with five quotes, none of 800 with ten.
+  thin = pd.DataFrame(
+    dict(
+      error=[90.4, 80, 70, 70.3, 9, 8, 7, 7], peaked=[0, 0, 1, 90] + [0] * 4
+    ),
+    index=pd.MultiIndex.from_product(
+      [report.THIN, error], names=["kept", "model"]
+    ),
+  ).assign(slices=[200] * 4 + [800] * 4)
+  text = report.note_tables(tables, {"btc-test": thin, "spx-test": thin * 2})
   # The root of the mean over all quotes, (10 v + 40 3 v) / 50 = 2.6 v.
   for row in (
     r"Synthetic & P-splines & 28 & 20 & 88 & 62 & \textbf{102} & \textbf{72} "
@@ -582,9 +599,13 @@ def test_note_tables_against_a_calculation_by_hand():
     r"& \textbf{0.200} & 12.000 & 6.000 & \textbf{100.0} & \textbf{100.0} \\",
     r"& LSCW & \textbf{0.200} & \textbf{0.100} & \textbf{0.400} "
     r"& \textbf{0.200} & 14.000 & 7.000 & 75.0 & \textbf{100.0} \\",
-    r"P-splines & 17 & 5.0 & 2100 & 8.0 & 2131 \\",
-    r"CVI & 101 & 3.0 & 40 & \textbf{3.0} & 106 \\",
-    r"LSCW & \textbf{9.4} & 2.2 & -- & -- & \textbf{12} \\",
+    r"P-splines & 17 & -- & 5.0 & 2100 & 8.0 & 2131 & 2222 \\",
+    r"CVI & 101 & 60 & 3.0 & 40 & \textbf{3.0} & 106 & 143 \\",
+    r"LSCW & \textbf{9.4} & -- & 2.2 & -- & -- & \textbf{12} & \textbf{30} \\",
+    r"P-splines & 90 & 9 & \textbf{0.0} & 181 & 18 & \textbf{0.0} \\",
+    r"CVI, optimized & \textbf{70} & \textbf{7} & 0.1 & \textbf{140} "
+    r"& \textbf{14} & 0.1 \\",
+    r"LSCW & \textbf{70} & \textbf{7} & 9.0 & 141 & \textbf{14} & 9.0 \\",
     r"\multicolumn{5}{@{}l}{\emph{BTC, 2 surfaces}} \\",
     r"P-splines & 2 & 4 & 2 & 130 \\",
     r"CVI & 1 & 0 & 1 & 0.13 \\",
@@ -686,6 +707,91 @@ def test_a_surface_through_every_mid_moves_by_half_a_half_spread(monkeypatch):
   assert list(m.failed) == [0, 10]
 
 
+def test_a_thin_market_keeps_wide_quotes_around_the_tight_ones():
+  prep = everything(cli.load("syn/skew/base/1"))
+  thinned, left = thin.thin(prep, 5, np.random.default_rng(0))
+  t, kept = thinned.t, np.flatnonzero(thinned.train)
+  assert not set(kept) & set(left)
+  assert (t.iloc[kept].groupby("e").size() <= 5).all()
+  # The original spread is inside, and the new one is WIDE times as wide.
+  old = prep.t.iloc[kept]
+  new = t.iloc[kept]
+  assert (new.iv_bid <= old.mid_iv - old.err + 1e-12).all()
+  assert (new.iv_ask >= old.mid_iv + old.err - 1e-12).all()
+  assert np.allclose(new.err, thin.WIDE * old.err)
+  assert (new.iv_bid > 0).all()
+  # Both ends of an expiry are kept, unless they have lost their bid.
+  k = prep.t.reset_index(drop=True).groupby("e").k
+  ends = np.r_[k.idxmin(), k.idxmax()]
+  lost = t.iv_bid.to_numpy()[ends] <= 0
+  assert np.array_equal(np.isin(ends, kept), ~lost)
+  # The quotes left out are those of the same expiries, untouched in prep.
+  assert set(prep.t.e.iloc[left]) >= set(new.e)
+
+
+def test_the_error_in_a_thin_market(monkeypatch):
+  # A surface that is flat at 30%, against the mids that it did not see.
+  def flat(t, trace, **options):
+    T = np.unique(t["T"])
+    rows = np.c_[0.3 * np.sqrt(T), np.zeros((len(T), 4))]
+    seen.append((t, options))
+    return SimpleNamespace(surface=Surface(T, rows, Natural((-2, -1, 0, 1, 2))))
+
+  seen, key = [], "syn/skew/base/1"
+  fits = [models.Model(name, flat) for name in ("flat", "CVI")]
+  monkeypatch.setattr(thin, "build_models", lambda _: fits)
+  rows = thin.thinning(cli.load, "", key)
+  # Only CVI has an anchor from a first fit.
+  assert [list(o) for _, o in seen] == [[], ["anchor"]] * 3
+  assert [r["kept"] for r in rows] == [0, 0, 5, 5, 10, 10]
+  assert all((r["slices"], r["peaked"]) == (12, 0) for r in rows)
+  t = everything(cli.load(key)).t
+  for row, (own, _) in zip(rows[2:], seen[2:], strict=True):
+    x = t.merge(own.groupby("T").k.agg(["min", "max"]), on="T")
+    new = ~x.k.isin(own.k)
+    x = x[new & (x.k > x["min"]) & (x.k < x["max"])]
+    assert row["error"] == pytest.approx(1e4 * (x.mid_iv - 0.3).abs().mean())
+
+
+def test_cvi_at_the_anchor_of_a_first_fit():
+  prep = everything(cli.load("syn/skew/base/1"))
+  t = models._train(thin.thin(prep, 5, np.random.default_rng(0))[0])
+  first = models.cvi(t, {}).surface
+  second = models.anchored(models.cvi, t, {}).surface
+  # The levels of CVI are its anchor.
+  want = [first.iv(T, 0.0) * T**0.5 for T in first.times]
+  assert np.allclose([row[0] for row in second.parameters], want)
+  assert not np.allclose([row[0] for row in first.parameters], want)
+
+
+@pytest.mark.parametrize(("wave", "number"), [(0.0, 1), (0.6, 2)])
+def test_peaks_of_the_density(wave, number):
+  # A flat smile has a lognormal density, with one peak; raising the middle of
+  # f and lowering its sides splits it in two.
+  family = Clamped((-4.0, -2.0, -1.0, 0.0, 1.0, 2.0, 4.0))
+  z = np.linspace(-4, 4, 200)
+  f = 1 + wave * np.exp(-2 * z**2)
+  c = np.linalg.lstsq(family.at(z)[0], f)[0]
+  s = SimpleNamespace(parameters=np.array([[0.2, *c]]), family=family)
+  assert thin.peaks(s, 0, -0.6, 0.6) == number
+
+
+def test_the_thin_table_leaves_out_days_with_a_refused_fit():
+  row = dict(kept=5, refused="", error=1.0, slices=10, peaked=1)
+  t = pd.DataFrame(
+    [
+      row | dict(snapshot="x", model="A"),
+      row | dict(snapshot="x", model="B", error=3.0, peaked=0),
+      row | dict(snapshot="y", model="A", error=9.0),
+      dict(snapshot="y", model="B", kept=5, refused="wing"),
+    ]
+  )
+  out = report.thinned(t).loc[5]
+  assert list(out.error) == [1, 3]
+  assert list(out.peaked_pct) == [10, 0]
+  assert list(out.refused) == [0, 1]
+
+
 def test_a_data_set_is_complete_and_that_of_the_manifest(tmp_path, monkeypatch):
   names = [f"{i}.parquet" for i in range(13)]
   for name in names:
@@ -708,6 +814,7 @@ def test_from_the_run_to_the_report(tmp_path, monkeypatch, capsys):
   assert files == {p: p.stat().st_mtime_ns for p in files}
   cli.main(["timing", *one, "--reps", "2"])
   cli.main(["stability", *one, "--models", "LSCW", "--workers", "1"])
+  cli.main(["thin", *one, "--workers", "1"])
   cli.main(["report", "synthetic"])
   assert "0 of 52 fits refused" in capsys.readouterr().out
 
@@ -731,6 +838,11 @@ def test_from_the_run_to_the_report(tmp_path, monkeypatch, capsys):
   for m, g in raw.groupby("model"):
     assert ms.total[m] == pytest.approx(g.ms.median())
     assert ms.repair[m] == pytest.approx(g.repair_ms.median(), nan_ok=True)
+    assert ms.p95_total[m] >= ms.total[m]
+  assert ms.slower_pct["LSCW"] == 0
+  few = pd.read_csv(out / "thin.csv", index_col=[0, 1, 2]).loc["synthetic"]
+  assert few.index.unique("kept").tolist() == [0, 5, 10]
+  assert (few.refused == 0).all()
   move = pd.read_csv(out / "stability.csv", index_col=[0, 1])
   assert 0 < move.loc[("synthetic", "LSCW"), "all"] < 0.5
-  assert (out / "note_tables.tex").read_text().count("LSCW") == 3
+  assert (out / "note_tables.tex").read_text().count("LSCW") == 4

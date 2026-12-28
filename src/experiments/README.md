@@ -25,7 +25,7 @@ Everything is read from and written to `$SMILEFORGE_DATA`, which defaults to the
 - `snapshots/{spx,ndx,rut,btc,eth}/*.parquet`, and a folder for each single stock: frozen snapshots, one file each, never overwritten;
 - `manifest.csv`: each snapshot with its SHA-256 (tracked in git);
 - `announcements.csv`: the quarterly results of the round on single stocks, with the source of each date and how it was checked (tracked in git);
-- `results/DATASET-SPEC/`: the tables of a run, three files per snapshot; `results/timing/`, `results/stability/`: one table per data set; `results/report/`: the tables of the note. The commands on the rules between expiries, below, name their own.
+- `results/DATASET-SPEC/`: the tables of a run, three files per snapshot; `results/timing/`, `results/stability/`, `results/thin/`: one table per data set; `results/report/`: the tables of the note. The commands on the rules between expiries, below, name their own.
 
 `snapshots/` and `results/` are not tracked. The harness reads snapshots and never fetches data itself.
 
@@ -68,7 +68,9 @@ bench run btc-2022-24                 # new days, at held-out strikes and wings 
 bench run spx-2026
 # 3. Single-core times, on an idle machine, and the moves of the surfaces when the quotes move
 taskset -c 2 uv run python -m experiments.benchmark timing synthetic btc-test spx-test
+taskset -c 2 uv run python -m experiments.benchmark timing spx-2026 --models CVI,CVI-optimized,LSCW
 bench stability synthetic btc-test spx-test
+bench thin btc-test spx-test          # a few wide quotes per expiry
 bench report                          # results/report: note_tables.tex, RESULTS.md, CSV files
 # 4. The certified surfaces of January to June 2025, all quotes used: the largest
 # w - k w'/2 between the end knots (bound), and the cells left to the exact test
@@ -93,6 +95,7 @@ How it scores:
 - All fits and stages are scored at the same held-out expiries, those that every fit prices. A fit that the certificate still rejects after the repair counts as refused and prices none; P-splines leave expiries with fewer than five quotes to the interpolation, so they have no price before the second expiry if the first one is that short. `DATASET_left_out.csv` has the share of the quotes that this leaves out, by design.
 - `benchmark/audit.py` looks at a surface from outside: arbitrage on a grid, its value over its trading cost, and strikes without a local volatility. `report` stops if it finds anything in a certified surface. For the same fits to all quotes, `run.misfit` gives the error at these quotes and the share priced inside the spread.
 - The settings follow a rule, `report.settings`: among the candidates `models.tuning`, the one whose errors after the steps are never far from the best on SPX wings and on BTC and ETH wings and strikes.
+- `benchmark/thin.py` makes these: five or ten quotes per expiry out of a chain, three times as wide. It gives the error against the quotes left out, and the share of the slices whose density has several peaks.
 
 ### Rules between expiries
 
@@ -132,5 +135,5 @@ uv run python -m experiments.benchmark.additions
 Implementation notes:
 
 - `benchmark/prep.py` also holds the trading clock of the indexes (`trading_time`), with the exchange's holidays, and that of the coins (`weekend_time`). `between` in `benchmark/splits.py` hides the expiries.
-- `rules_run.lscw` is `fit_lscw` with the prior that the protocol fixed; the library's default is weaker now.
+- `rules_run.lscw` is `fit_lscw` with the settings and the penalty that the protocol fixed; the library's have changed since.
 - `benchmark/rules.py` defines these rules on its own, without the library's interpolation, and checks the conditions and the densities of the averages. `rules_run.py` runs them, `rules_money.py` prices products and local volatilities, `rules_report.py` writes the tables and evaluates the claims, and `rules_tex.py` turns tables into rows for the paper. The intervals of the tables resample blocks of four weeks, and those of the claims single weeks, as the protocol fixed them. `fallback.py` scores White's rule where its pair of expiries passes a test and rays elsewhere, from the errors and checks of a run.

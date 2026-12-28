@@ -401,7 +401,7 @@ def test_error_between_expiries_on_a_known_surface():
   for t in np.sqrt(T[:-1] * T[1:]):
     k = np.sqrt(t) * z
     errors.append(1e4 * np.mean((s.iv(t, k) - truth(t, k)) ** 2) ** 0.5)
-  pinned = [2.8217, 4.4204, 6.9702, 10.6791, 15.2615]
+  pinned = [2.8303, 4.4273, 6.9750, 10.6829, 15.2677]
   np.testing.assert_allclose(errors, pinned, rtol=1e-4)
 
 

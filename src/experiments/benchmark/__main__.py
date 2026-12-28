@@ -224,9 +224,12 @@ def main(argv=None):
   s = sub.add_parser("stability")
   s.add_argument("datasets", nargs="+")
   s.add_argument("--models", default="CVI,CVI-optimized,LSCW")
-  for p in (r, s):
+  h = sub.add_parser("thin")
+  h.add_argument("datasets", nargs="+")
+  h.add_argument("--models", default="default")
+  for p in (r, s, h):
     p.add_argument("--workers", type=int, default=6)
-  for p in (r, t, s):
+  for p in (r, t, s, h):
     p.add_argument("--limit", type=int)
   b = sub.add_parser("rules")
   b.add_argument("dataset")
@@ -283,6 +286,13 @@ def main(argv=None):
     for ds in a.datasets:
       path = out / "stability" / f"{ds}.parquet"
       stability(load, snapshots(ds, a.limit), a.models, path, a.workers)
+  elif a.cmd == "thin":
+    from .thin import run as thin
+
+    for ds in a.datasets:
+      name = ds if a.models == "default" else f"{ds}-{a.models}"
+      path = out / "thin" / f"{name}.parquet"
+      thin(load, snapshots(ds, a.limit), a.models, path, a.workers)
   elif a.cmd == "report":
     from .report import report
 

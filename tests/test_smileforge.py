@@ -1,5 +1,4 @@
 from fractions import Fraction as F
-from itertools import pairwise
 
 import numpy as np
 import pytest
@@ -243,7 +242,7 @@ def test_fit_matches_independent_least_squares():
   # One expiry: no term smoothing, and the quotes stay within the Huber
   # threshold, so the default fit minimizes plain least squares in total
   # variance plus the default priors (sd 0.15 on log level and 30 on the
-  # shape around the start, roughness scale 3). scipy solves it directly.
+  # shape around the start, roughness scale 0.7). scipy solves it directly.
   T = 0.25
   k = 0.5 * np.sqrt(T) * np.linspace(-3.0, 2.5, 30)
   iv = ssvi_iv(T, k) * (1 + 0.003 * np.sin(14 * k))
@@ -254,7 +253,7 @@ def test_fit_matches_independent_least_squares():
   start = np.r_[0.5 * np.log(np.interp(0.0, k, w)), np.zeros(len(g) - 1)]
   sd = np.r_[0.15, np.full(len(g) - 1, 30.0)]
   e, V = np.linalg.eigh(roughness(g))
-  root = (V * np.sqrt(e.clip(0))).T / 3.0  # root.T @ root = R / 3^2
+  root = (V * np.sqrt(e.clip(0))).T / 0.7  # root.T @ root = R / 0.7^2
 
   def residuals(x):
     a = np.exp(x[0])
@@ -295,9 +294,9 @@ def test_a_fit_that_overshoots_goes_back():
   error = [0.0161, 0.01536, 0.01509, 0.00549]
   error += [0.00377, 0.00372, 0.00396, 0.00553]
   q = np.c_[np.full(8, 0.02656), k, iv, error]
-  r = fit_lscw(q)
+  r = fit_lscw(q, roughness_sd=2)
   assert r.steps < 30
-  best = fit_lscw(q, max_steps=1000)
+  best = fit_lscw(q, roughness_sd=2, max_steps=1000)
   assert r.steps == best.steps
   assert r.surface.parameters == best.surface.parameters
 
@@ -360,7 +359,7 @@ def test_term_scale_grows_with_the_square_root_of_the_gap():
   # bit (every factor is a power of 2); the default term_sd does not.
   q = to_iv(bars())
   q4 = q * [4.0, 1.0, 0.5, 0.5]
-  r, r4 = fit_lscw(q), fit_lscw(q4, term_sd=0.35 / 2)
+  r, r4 = fit_lscw(q), fit_lscw(q4, term_sd=0.5 / 2)
   assert r4.surface.parameters == r.surface.parameters
   assert r4.surface.times == tuple(4 * np.array(r.surface.times))
   moved = np.array(fit_lscw(q4).surface.parameters) - np.array(
@@ -381,7 +380,7 @@ def test_unsmoothed_fit_is_separate_fits(ssvi_rows):
     for t in r.surface.times
   ]
   np.testing.assert_allclose(r.surface.parameters, alone, rtol=0, atol=1e-12)
-  smooth = np.array(fit_lscw(q).surface.parameters)
+  smooth = np.array(fit_lscw(q, term_sd=0.1).surface.parameters)
   assert abs(smooth - alone).max() > 1e-3
 
 
@@ -454,7 +453,7 @@ def test_coverage_grid_knots():
     coverage_grid([*rows[:9], [1.0, 0.1, 0.0, 0.01]])
 
 
-def test_roughness_is_the_integral_of_curvature():
+def test_roughness_adds_up_the_squared_changes_of_curvature():
   rng = np.random.default_rng(12)
   for grid in (
     FIXTURE_GRID,
@@ -465,14 +464,9 @@ def test_roughness_is_the_integral_of_curvature():
     R = roughness(grid)
     for _ in range(3):
       beta = rng.normal(size=len(grid) - 1)
-      # Independent: scipy's natural spline through the knot values, and
-      # Gauss-Legendre on each cell (exact for the quadratic integrand).
+      # Independent: scipy's natural spline through the knot values.
       cs = CubicSpline(z, basis(grid).at(z)[0] @ beta, bc_type="natural")
-      t, wq = np.polynomial.legendre.leggauss(3)
-      total = 0.0
-      for lo, hi in pairwise(z):
-        x = (lo + hi) / 2 + (hi - lo) / 2 * t
-        total += (hi - lo) / 2 * wq @ cs(x, 2) ** 2
+      total = np.sum(np.diff(cs(z, 2)) ** 2)
       np.testing.assert_allclose(beta @ R @ beta, total, rtol=1e-11)
     # A straight line f = 1 + z is not rough: skew 1, curvature 0, outward
     # slopes -1 on the put cells and +1 on the call cells.

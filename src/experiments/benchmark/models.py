@@ -72,23 +72,28 @@ def cvi(t, trace, **options):
   return fit_cvi(quotes, **options, trace=trace)
 
 
-def cvi_optimized(t, trace, smoothing=SMOOTHING, term_sd=TERM_SD):
+def cvi_optimized(t, trace, smoothing=SMOOTHING, term_sd=TERM_SD, **options):
   """CVI on LSCW's knots, with less smoothing and consecutive expiries tied."""
   t0 = time.perf_counter()
   knots = coverage_grid(t[["T", "k", "mid_iv"]])
   ms = 1e3 * (time.perf_counter() - t0)
-  r = cvi(t, trace, knots=knots, smoothing=smoothing, term_sd=term_sd)
+  options |= dict(knots=knots, smoothing=smoothing, term_sd=term_sd)
+  r = cvi(t, trace, **options)
   trace["fit_ms"] += ms
   return r
 
 
-def lscw(t, trace, prior=None, **options):
-  """LSCW with the defaults of fit_lscw, or with another standard deviation
-  of its prior on the shape."""
+def anchored(run, t, trace):
+  """run, a fit of CVI, with the volatility at the money of a first one as its
+  anchor. With a few quotes per expiry, the default, interpolated between two
+  of them, is off, and so are the shapes that the coupling ties."""
+  first = cvi(t, {}).surface
+  return run(t, trace, anchor=[first.iv(T, 0.0) for T in first.times])
+
+
+def lscw(t, trace, **options):
+  """LSCW with the defaults of fit_lscw."""
   rows = t[["T", "k", "mid_iv", "err"]].to_numpy()
-  if prior is not None:
-    grid = coverage_grid(rows)
-    options.update(grid=grid, prior_sd=[0.15] + [prior] * (len(grid) - 1))
   return fit_lscw(rows, **options, trace=trace)
 
 
@@ -130,13 +135,16 @@ def tuning():
     Model(f"P-splines/{x}", partial(p_splines, penalty=x))
     for x in (1, 0.1, 0.3, 3, 10)
   ]
+  scales = 0.35, 0.125, 0.25, 0.5, 1
   for x in (0.005, 0.05, 0.0005):
-    for s in (0.35, 0.125, 0.25, 0.5, 1):
+    for s in scales:
       run = partial(cvi_optimized, smoothing=x, term_sd=s)
       out.append(Model(f"CVI-optimized/{x}/{s}", run))
-  return out + [
-    Model(f"LSCW/{x}", partial(lscw, prior=x)) for x in (3, 5, 7, 10, 30)
-  ]
+  for x in (0.7, 0.5, 1, 1.4):
+    for s in scales:
+      run = partial(lscw, roughness_sd=x, term_sd=s)
+      out.append(Model(f"LSCW/{x}/{s}", run))
+  return out
 
 
 def squared():

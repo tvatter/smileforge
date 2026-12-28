@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from scipy.interpolate import CubicSpline
 from scipy.special import ndtr
 
 pd = pytest.importorskip("pandas", reason="benchmark group not installed")
@@ -16,6 +17,7 @@ from experiments.benchmark import black, splits  # noqa: E402
 from experiments.benchmark.prep import build_market, prepare  # noqa: E402
 from experiments.benchmark.synthetic import market  # noqa: E402
 from smileforge import Rejected  # noqa: E402
+from smileforge.natural import basis  # noqa: E402
 
 
 def close_market(day, expiries):
@@ -826,7 +828,8 @@ def test_densities_at_quoted_strikes(gaps):
   assert some.items() <= every.items()
   for rule in AVERAGES:
     # Quotes everywhere, on some strikes, and on no common ones.
-    for ends, order in (((-99, 99), "=="), ((-0.7, 0.4), ">="), ((8, 9), "")):
+    everywhere = -np.inf, np.inf
+    for ends, order in ((everywhere, "=="), ((-0.7, 0.4), ">="), ((8, 9), "")):
       lo.quoted, hi.quoted = lo.atm * np.array(ends), hi.atm * np.array(ends)
       if not order:
         hi.quoted = -hi.quoted[::-1]
@@ -997,6 +1000,30 @@ def test_the_fit_is_the_one_that_the_protocol_fixed():
   ]
   got = np.array(s.parameters)[:, :3]
   np.testing.assert_allclose(got, want, rtol=0, atol=1e-6)
+
+
+def test_the_penalty_of_the_protocol_is_the_integral_of_curvature():
+  from experiments.benchmark.rules_run import curvature
+
+  rng = np.random.default_rng(12)
+  for grid in (
+    (-3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25),
+    (-6.0, -4.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0),
+    (-12.0, -8.0, -4.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0),
+  ):
+    z = np.array(grid)
+    R = curvature(grid)
+    for _ in range(3):
+      beta = rng.normal(size=len(grid) - 1)
+      # Independent: scipy's natural spline through the knot values, and
+      # Gauss-Legendre on each cell (exact for the quadratic integrand).
+      cs = CubicSpline(z, basis(grid).at(z)[0] @ beta, bc_type="natural")
+      t, wq = np.polynomial.legendre.leggauss(3)
+      total = 0.0
+      for lo, hi in pairwise(z):
+        x = (lo + hi) / 2 + (hi - lo) / 2 * t
+        total += (hi - lo) / 2 * wq @ cs(x, 2) ** 2
+      np.testing.assert_allclose(beta @ R @ beta, total, rtol=1e-11)
 
 
 def test_the_longest_increasing_part_of_a_sequence():

@@ -1,8 +1,9 @@
 """Tables of the note's numerical evidence, from the runs of the benchmark.
 
-`report` reads the runs of each data set (run.py), its times (timing.py) and its
-moves (stability.py), and writes CSV files, the same tables in RESULTS.md and
-the rows of the note's tables, note_tables.tex. For each data set:
+`report` reads the runs of each data set (run.py), its times (timing.py), its
+moves (stability.py) and its thin markets (thin.py), and writes CSV files, the
+same tables in RESULTS.md and the rows of the note's tables, note_tables.tex.
+For each data set:
 
 - stage_accuracy: per fit and stage (stages.STAGES), the error at held-out
   quotes over all designs, by design and by maturity class. The error is the
@@ -29,7 +30,7 @@ the rows of the note's tables, note_tables.tex. For each data set:
 - steps: the median time of each step in the run, under its parallel load;
 - refused: the refused fits, with the check that refused them.
 
-timing and stability have one table for all data sets.
+timing, stability and thin have one table for all data sets.
 
 `settings` is the rule that chooses the settings of the fits, on development
 data.
@@ -52,6 +53,7 @@ FITS["CVI-optimized"] = "CVI, optimized"
 MATURITY = [0, 7, 30, 90, 365, np.inf]
 MLABEL = ["<7d", "7-30d", "30-90d", "90d-1y", ">1y"]
 BOOT, SEED = 2000, 0
+THIN = 5, 10  # the thin markets (thin.KEPT) of the note
 
 
 def load(results, dataset, *specs):
@@ -195,15 +197,23 @@ def paired(x, base="LSCW"):
   )
 
 
-def steps(f):
+def steps(f, base="LSCW"):
   """The median ms of each step over the fits that take it, of the total, and
-  of CVI's solver, a part of its fit; and the mean of the total. Without the
-  refused fits."""
-  g = f[f.refused == ""].groupby("model")
+  of CVI's solver, a part of its fit; the mean and the 95th percentile of the
+  total; and slower_pct, the share of snapshots on which the total of `base`
+  is longer (medians of the fits of a snapshot, which run gives one of, to all
+  quotes). Without the refused fits."""
+  f = f[f.refused == ""]
+  g = f.groupby("model")
   out = g[[*STEPS, "ms", "solve_ms"]].median()
   out.columns = [*(s.removesuffix("_ms") for s in STEPS), "total", "cvi_solve"]
-  out = out.assign(mean_total=g.ms.mean(), fits=g.size())
-  return out.reindex(ordered(f.model))
+  out = out.assign(mean_total=g.ms.mean(), p95_total=g.ms.quantile(0.95))
+  full = f[f.split == "full"] if "split" in f else f
+  ms = full.groupby(["snapshot", "model"]).ms.median().unstack()
+  if base in ms:
+    both = ms.sub(ms[base], axis=0).dropna()
+    out["slower_pct"] = 100 * (both < 0).mean()
+  return out.assign(fits=g.size()).reindex(ordered(f.model))
 
 
 def moves(t):
@@ -213,6 +223,19 @@ def moves(t):
   g = t[whole].groupby("model")
   out = g[["all", "wing"]].mean().assign(snapshots=g.size())
   return out.join(t.groupby("model").failed.sum()).reindex(ordered(t.model))
+
+
+def thinned(t):
+  """Thin markets (thin.py), over the snapshots where no fit is refused: the
+  mean error per snapshot, and the share of slices with several peaks (%)."""
+  ok = t.refused.eq("").groupby([t.snapshot, t.kept]).transform("all")
+  g = t[ok].groupby(["kept", "model"], sort=False)
+  out = g[["error"]].mean().join(g[["slices", "peaked"]].sum())
+  out["peaked_pct"] = 100 * out.peaked / out.slices
+  out["snapshots"] = g.size()
+  return out.join(
+    t.groupby(["kept", "model"]).refused.agg(lambda x: x.ne("").sum())
+  )
 
 
 def audits(a, f):
@@ -326,10 +349,12 @@ def rows(first, *columns):
   return "\n".join(" & ".join(r) + r" \\" for r in zip(first, *columns))
 
 
-def note_tables(tables):
-  """The rows of the note's three tables, from the stage_accuracy, the timing
-  and the audit of each data set. It stops if a fit to all quotes was refused:
-  the audits then cover fewer surfaces of it."""
+def note_tables(tables, thin=None):
+  """The rows of the note's tables, from the stage_accuracy, the timing and
+  the audit of each data set, and from the thin markets of those that have
+  them (the errors for each number of quotes, and one share of peaks). It
+  stops if a fit to all quotes was refused: the audits then cover fewer
+  surfaces of it."""
   errors, times, counts = [], [], []
   for dataset, (acc, time, aud) in tables.items():
     name = dataset.split("-")[0]
@@ -346,13 +371,15 @@ def note_tables(tables):
       f"{'' if i else name + ' '}& {x}" for i, x in enumerate(FITS.values())
     ]
     errors.append(rows(first, *columns))
-    head = rf"\multicolumn{{6}}{{@{{}}l}}{{\emph{{{name}}}}} \\"
-    columns = [*(s.removesuffix("_ms") for s in STEPS), "total"]
+    head = rf"\multicolumn{{8}}{{@{{}}l}}{{\emph{{{name}}}}} \\"
+    columns = [s.removesuffix("_ms") for s in STEPS]
+    columns = [columns[0], "cvi_solve", *columns[1:], "total", "p95_total"]
     time = time.reindex(index=FITS, columns=columns)
-    # A certificate that rejects is quick: no best one before the repair.
+    # A certificate that rejects is quick: no best one before the repair. And
+    # only CVI has a solver.
+    plain = "certify_fitted", "cvi_solve"
     columns = [
-      cells(time[c], milliseconds, None if c == "certify_fitted" else min)
-      for c in columns
+      cells(time[c], milliseconds, None if c in plain else min) for c in columns
     ]
     times.append(f"{head}\n{rows(FITS.values(), *columns)}")
     aud = aud.reindex(FITS)
@@ -367,12 +394,22 @@ def note_tables(tables):
     cost = aud[["conv_over_cost_max", "cal_over_cost_max"]].max(axis=1)
     columns.append(cells(cost, two_digits))
     counts.append(f"{head}\n{rows(FITS.values(), *columns)}")
+  few = []
+  for x in (thin or {}).values():
+    few += [
+      cells(x.loc[n].reindex(FITS).error, "{:.0f}".format, min) for n in THIN
+    ]
+    n = x.loc[list(THIN)].groupby("model")[["peaked", "slices"]].sum()
+    few.append(
+      cells((100 * n.peaked / n.slices).reindex(FITS), "{:.1f}".format, min)
+    )
   return "\n".join(
     f"% {table}\n" + "\n\\addlinespace\n".join(parts) + "\n"
     for table, parts in (
       ("tab:results", errors),
       ("tab:time", times),
       ("tab:audit", counts),
+      ("tab:thin", [rows(FITS.values(), *few)] if few else []),
     )
   )
 
@@ -391,7 +428,7 @@ def report(results, datasets=()):
   out.mkdir(parents=True, exist_ok=True)
   (out / "note_tables.tex").unlink(missing_ok=True)
   md = ["# Benchmark evidence (`python -m experiments.benchmark report`)\n"]
-  tables, others = {}, dict(timing={}, stability={})
+  tables, others = {}, dict(timing={}, stability={}, thin={})
 
   def put(name, x):
     x.to_csv(out / f"{name}.csv")
@@ -428,7 +465,11 @@ def report(results, datasets=()):
       r = load(results, ds, "default", "slices")
       put(f"{ds}_slices", stage_accuracy(shared(r.errors), r.fits))
       put(f"{ds}_slices_audit", audits(r.audits, r.fits))
-    for name, table in (("timing", steps), ("stability", moves)):
+    for name, table in (
+      ("timing", steps),
+      ("stability", moves),
+      ("thin", thinned),
+    ):
       path = results / name / f"{ds}.parquet"
       if path.exists():
         others[name][ds] = table(pd.read_parquet(path))
@@ -438,5 +479,5 @@ def report(results, datasets=()):
     if x:
       put(name, pd.concat(x, names=["dataset"]))
   (out / "RESULTS.md").write_text("\n".join(md))
-  (out / "note_tables.tex").write_text(note_tables(tables))
+  (out / "note_tables.tex").write_text(note_tables(tables, others["thin"]))
   print(f"wrote {out}")

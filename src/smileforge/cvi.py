@@ -1,4 +1,4 @@
-"""Convex volatility interpolation (CVI): Deschatres, "Convex volatility
+"""Convex volatility interpolation (CVI): Deschâtres, "Convex volatility
 interpolation", Risk, February 2026. The fit is written from the paper.
 
 With an anchor sigma*, an ATM volatility estimated before the fit, CVI's
@@ -451,7 +451,9 @@ def fit_cvi(
     per expiry in increasing order. By default it is that of fit_lscw's start:
     the total variance of the mids interpolated at k = 0, or, at an expiry
     quoted on one side of the forward only, its rate interpolated in time
-    from the expiries quoted on both sides.
+    from the expiries quoted on both sides. With a few quotes per expiry,
+    the volatility at the money of a first fit serves better, above all with
+    a term_sd.
   - knots is the number of knots, the same for every expiry, or the knots
     themselves in z = k / (sigma* sqrt(T)). The paper asks for 0 among them,
     for a range that spans the strikes to fit, and for more of them near the

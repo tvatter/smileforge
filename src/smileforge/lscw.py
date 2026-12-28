@@ -106,19 +106,12 @@ def coverage_grid(quotes, h=0.5):
 
 
 def roughness(grid):
-  """Matrix R with beta @ R @ beta the integral of f''(z)^2 over the knots.
-
-  f'' is linear on each cell and zero beyond the end knots, so the integral
-  is exact: h (a^2 + a b + b^2) / 3 on a cell of width h with end values a
-  and b. Linear shapes are in its null space."""
+  """Matrix R with beta @ R @ beta the sum of the squared changes of f'' from
+  each knot to the next. CVI adds up their absolute values. f'' is zero at the
+  end knots, so only straight lines cost nothing."""
   B = basis(_grid(grid))
-  z = B.z
-  c = B.at(z, second=True)[2]  # f'' at the knots, zero at both ends
-  a, b, h = c[:-1], c[1:], np.diff(z)
-  return (
-    np.einsum("j,ji,jk->ik", h, 2 * a + b, a)
-    + np.einsum("j,ji,jk->ik", h, a + 2 * b, b)
-  ) / 6
+  jump = np.diff(B.at(B.z, second=True)[2], axis=0)
+  return jump.T @ jump
 
 
 def _loss(grid, x, idx, k, w, err, split, prior, sd, huber, rough):
@@ -187,10 +180,10 @@ def fit_lscw(
   prior_sd=None,
   max_steps=30,
   huber=3.0,
-  term_sd=0.35,
+  term_sd=0.5,
   start=None,
   prior_center=None,
-  roughness_sd=3.0,
+  roughness_sd=0.7,
   trace=None,
 ):
   """Fit rows [time in years, log(K/F), Black IV, one-sigma IV error].
@@ -210,11 +203,11 @@ def fit_lscw(
 
   prior_sd broadcasts to (terms, knots) in [log(level), skew, curv, ...]
   coordinates; by default 0.15 on log(level) and 30 on the shape
-  parameters. roughness_sd adds a prior on the roughness of each shape,
-  the integral of f''(z)^2 over the knots divided by 2 roughness_sd^2;
+  parameters. roughness_sd keeps each shape from wiggling: it is the
+  standard deviation of the change of f'' from a knot to the next, and
   +inf turns it off. term_sd penalizes changes in shape between adjacent
   expiries as a random walk in time: the scale between T_i and T_(i+1) is
-  term_sd * sqrt(T_(i+1) - T_i), so 0.35 per square-root year is about 0.1
+  term_sd * sqrt(T_(i+1) - T_i), so 0.5 per square-root year is about 0.14
   over a month. It broadcasts to (terms-1, knots-1); +inf turns it off,
   and an entry of +inf allows an event discontinuity in that gap.
 
