@@ -75,10 +75,16 @@ check(
 top = [math.sqrt(24) * 100, math.sqrt(24 * 12) * 100]
 check(
   "article",
-  "as high as about $490\\%$, and for one in one month as high as about "
-  "$1{,}700\\%$",
+  "as high as about $490\\%$, and for one in one month about $1{,}700\\%$",
   [round(x, -1) for x in top] == [490, 1700],
   top,
+)
+check(
+  "article",
+  "allows an implied volatility of up to $490\\%$ at one year, and "
+  "\\eqref{eq:variance} always holds",
+  round(top[0], -1) == 490,
+  top[0],
 )
 check(
   "article",
@@ -110,11 +116,24 @@ check(
 g = 1.2
 check(
   "article",
-  "this is $-2.6$, against $-1.0$ for averages of $V^2$ at equal strike "
-  "and $0.2$ for those of $V$ along rays",
-  [round(x, 1) for x in (g * g - 4, g * (g - 2), g * (g - 1))]
-  == [-2.6, -1.0, 0.2],
-  [g * g - 4, g * (g - 2), g * (g - 1)],
+  "the factors are $0.24$ for $V$ along rays, $0.44$ for $V^2$ along rays, and "
+  "$-0.96$ at equal strike",
+  [round(x, 2) for x in (g * (g - 1), g * g - 1, g * (g - 2))]
+  == [0.24, 0.44, -0.96],
+  [g * (g - 1), g * g - 1, g * (g - 2)],
+)
+check(
+  "article",
+  "for $\\gamma$ between $0.5$ and about $1.37$ it is smaller than at equal "
+  "strike",
+  round((1 + math.sqrt(3)) / 2, 2) == 1.37,
+  (1 + math.sqrt(3)) / 2,
+)
+check(
+  "article",
+  "it is $-2.6$ (equal strike: $-0.96$)",
+  round(g * g - 4, 1) == -2.6,
+  g * g - 4,
 )
 
 
