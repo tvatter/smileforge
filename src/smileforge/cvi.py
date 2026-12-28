@@ -1,4 +1,4 @@
-"""Convex volatility interpolation (CVI): Deschatres, "Convex volatility
+"""Convex volatility interpolation (CVI): Deschâtres, "Convex volatility
 interpolation", Risk, February 2026. The fit is written from the paper.
 
 With an anchor sigma*, an ATM volatility estimated before the fit, CVI's

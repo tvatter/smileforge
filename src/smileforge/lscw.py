@@ -187,10 +187,10 @@ def fit_lscw(
   prior_sd=None,
   max_steps=30,
   huber=3.0,
-  term_sd=0.35,
+  term_sd=0.5,
   start=None,
   prior_center=None,
-  roughness_sd=3.0,
+  roughness_sd=1.5,
   trace=None,
 ):
   """Fit rows [time in years, log(K/F), Black IV, one-sigma IV error].
@@ -214,7 +214,7 @@ def fit_lscw(
   the integral of f''(z)^2 over the knots divided by 2 roughness_sd^2;
   +inf turns it off. term_sd penalizes changes in shape between adjacent
   expiries as a random walk in time: the scale between T_i and T_(i+1) is
-  term_sd * sqrt(T_(i+1) - T_i), so 0.35 per square-root year is about 0.1
+  term_sd * sqrt(T_(i+1) - T_i), so 0.5 per square-root year is about 0.14
   over a month. It broadcasts to (terms-1, knots-1); +inf turns it off,
   and an entry of +inf allows an event discontinuity in that gap.
 
