@@ -215,6 +215,19 @@ def moves(t):
   return out.join(t.groupby("model").failed.sum()).reindex(ordered(t.model))
 
 
+def thinned(t):
+  """Thin markets (thin.py), over the snapshots where no fit is refused: the
+  mean error per snapshot, and the share of slices with several peaks (%)."""
+  ok = t.refused.eq("").groupby([t.snapshot, t.kept]).transform("all")
+  g = t[ok].groupby(["kept", "model"], sort=False)
+  out = g[["error"]].mean()
+  out["peaked_pct"] = 100 * g.peaked.sum() / g.slices.sum()
+  out["snapshots"] = g.size()
+  return out.join(
+    t.groupby(["kept", "model"]).refused.agg(lambda x: x.ne("").sum())
+  )
+
+
 def audits(a, f):
   full = f[f.split == "full"]
   bad = a[(a.stage == "final") & (a.flagged | (a.local > 0))]

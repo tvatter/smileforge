@@ -139,6 +139,16 @@ def tuning():
   ]
 
 
+def smoothing():
+  """LSCW with other scales of its penalty on the roughness and of its
+  coupling."""
+  return [
+    Model(f"LSCW/{x}/{s}", partial(lscw, roughness_sd=x, term_sd=s))
+    for s in (0.35, 0.25, 0.5)
+    for x in (3, 2.5, 2, 1.5, 1.25, 1)
+  ]
+
+
 def squared():
   """LSCW with a squared loss, to see what its robust loss brings."""
   return [Model("LSCW-squared", partial(lscw, huber=1e9))]
@@ -163,6 +173,7 @@ def slices():
 SPECS = {
   "default": default,
   "tuning": tuning,
+  "smoothing": smoothing,
   "squared": squared,
   "slices": slices,
 }
