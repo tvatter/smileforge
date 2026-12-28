@@ -1142,6 +1142,8 @@ scale with the forward, and an order of the smiles at equal $k$ no longer exclud
 \appendix
 \section{Averages along rays: proofs}\label{app:averages}
 
+This appendix proves the statements of \cref{sec:averages}. It starts with bounds on the slope of a smile, which the proofs use.
+
 \paragraph{Slopes and probabilities.} Let $V$ be a smile without butterfly arbitrage.
 The Black price $N(d_1)-KN(d_2)$ is a smooth function of $k$ and $V$ with the positive
 derivative $\varphi(d_1)$ in $V$, so $V(k)$ is a smooth function of $k$ and $C(e^k)$. As
@@ -1297,7 +1299,7 @@ value of $-d_1$ on the ray $y$ is at least $y-v/2$ minus a constant, which tends
 infinity with $y$. The order follows from \cref{lem:order}.
 \end{proof}
 
-By \eqref{eq:scaling}, a factor $\lambda>1$ creates butterfly arbitrage as soon as
+By \eqref{eq:scaling}, the smile $\lambda v$ with a factor $\lambda>1$ has butterfly arbitrage as soon as
 $(\lambda^2-1)(VV')^2>4g$ on a set of strikes of positive length. This happens at a finite
 $\lambda$ unless the smile is flat. The proposition also shows that a flat smile can be
 averaged with every smile $V_1$ without butterfly arbitrage, at any volatility. If $v_0$ is
@@ -1305,8 +1307,7 @@ constant, then $(1-u)v_0+u\,v_1$ is $u\,v_1$ plus a constant.
 
 After the last expiry a constant can be added on every ray without any condition. It keeps $V(0)V'(0)$ fixed,
 so the slope of the implied volatility at the money decays like $1/T$, which is faster than on the market
-(\cref{sec:skew}). A factor $c>1$ on every ray keeps $V'(0)$ fixed, which is closer to the market. But unless the
-smile is flat, a large factor creates arbitrage (\cref{app:averages}). The theorem tells how far one can go. The
+(\cref{sec:skew}). A factor $c>1$ on every ray keeps $V'(0)$ fixed, which is closer to the market. But unless the smile is flat, $c$ cannot be arbitrarily large, as we have just seen. \Cref{thm:black} tells how far one can go. The
 smile $V_n$ with the factor $c$ is $cV_n(k/c)$ in strikes. If it is free of butterfly arbitrage and satisfies the condition of
 \cref{thm:black} together with $V_n$, then so do all factors between $1$ and $c$, because they are the averages of these two
 smiles along rays. At equal strike, a constant added to $V^2$ needs a check
@@ -1380,7 +1381,7 @@ functions converge to $C'(K)$, and those of the smiles to $V'$. Both statements 
 
 \section{Why rays: proofs}\label{app:sharp}
 
-Write $C_s(K)$ for the call prices at a constant volatility $s$. All examples are built
+This appendix proves the statements of \cref{sec:sharp}. Write $C_s(K)$ for the call prices at a constant volatility $s$. All examples are built
 from flat smiles and from straight lines of call prices.
 
 \begin{lemma}[lines of prices]\label{lem:completion}
@@ -1667,8 +1668,8 @@ than \cref{thm:black}, normal volatility needs none, and the logarithm of $V$ ne
 \Cref{tab:variants} has the errors of the first two on the
 hidden expiries of \cref{sec:data}, and Table~\ref{S-tab:loose} of the supplement those of the third.
 
-Averages of $V^2$ along rays have errors \nVarianceLo\% to \nVarianceHi\% above those of $V$, and the difference is significant in every row. Averages of normal volatility along rays are closer than those of $V$ in
-\nNormalCloser{} of the \nRows{} rows. Only one of these differences is significant, that on the monthly chain of SPX in 2023 and 2024. In \nTestNormalOurs{} rows, among them all sparse chains, they are significantly farther.
+Averages of $V^2$ along rays have errors \nVarianceLo\% to \nVarianceHi\% above those of $V$, and the difference is significant in every row. Averages of normal volatility along rays are significantly closer than those of $V$ in one row only,
+the monthly chain of SPX in 2023 and 2024. In \nTestNormalOurs{} rows, among them all sparse chains, they are significantly farther.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -1682,7 +1683,7 @@ options on & chain & $V$ & $V^2$ & normal volatility\\
 \rows{variants}
 \bottomrule
 \end{tabular}
-\caption{Our rule and two variants that exclude arbitrage, too: errors, standard errors and chains as in \cref{tab:usual}.
+\caption{Our rule and two variants that have a guarantee, too: errors, standard errors and chains as in \cref{tab:usual}.
 An asterisk marks an error that differs significantly from that of our rule, in either direction (\cref{sec:design}). $\dagger$: used to choose \eqref{eq:level-rule}.}
 \label{tab:variants}
 \end{table}
