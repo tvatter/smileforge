@@ -926,11 +926,11 @@ shape, is \nLocalShapeLo\% to \nLocalShapeHi\% closer still.
 
 \subsection{Which rule with a guarantee is closest to the quotes?}\label{sec:guarantee}
 
-\Cref{tab:free} compares our rule with five published rules that have a guarantee. Averages along rays are the closest to the quotes, or nearly so: of the five, only averages of strikes at equal probability are closer in some cases.
-The five ask for little more than ordered smiles: the Bass martingale for a
-finite second moment of the later distribution, and the implicit step for a positive density wherever the later price is higher. Section~\ref{S-sec:models} of the
-supplement describes how we compute the last four rules. We leave out the rule with the
-maximum of \cref{sec:strike}, whose errors are $\nGreaterLo$ to $\nGreaterHi$ times ours.
+Averages along rays are the closest to the quotes, or nearly so. \Cref{tab:free} compares our rule with five published rules
+that have a guarantee. Of the five, only averages of strikes at equal probability are closer in some rows. All five ask for little more than ordered smiles: the Bass martingale for a
+finite second moment of the later distribution, and the implicit step for a positive density wherever the later price is
+higher. Section~\ref{S-sec:models} of the supplement describes how we compute the last four rules. We leave out the rule
+with the maximum of \cref{sec:strike}, whose errors are $\nGreaterLo$ to $\nGreaterHi$ times ours.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -951,32 +951,33 @@ changes with 95\% intervals. $\dagger$: used to choose \eqref{eq:level-rule}.}
 \label{tab:free}
 \end{table}
 
-Over the \nRows{} rows, our rule is significantly closer to the quotes than averages at equal probability in \nTestProbOurs{} and significantly farther in one. It is significantly closer than the other four rules in every row.
+Over the \nRows{} rows, our rule is significantly closer to the quotes than averages at equal probability in \nTestProbOurs{}
+and significantly farther in one. Against each of the other four rules it is significantly closer in every row.
 
-On the cycle, our rule is the closest to the quotes on SPX in 2026 and on the
-Nasdaq-100, where the next one has errors \nCycleFreeSpx\% and \nCycleFreeNdx\% higher. On SPX in 2023 and 2024,
-averages of strikes at equal probability are \nCycleFreeOld\% closer, and on the Russell~2000 they are about as close as ours. Neither difference is significant.
+On the cycle, our rule is the closest to the quotes on SPX in 2026 and on the Nasdaq-100. Averages of strikes at equal
+probability come next, with errors \nCycleFreeSpx\% and \nCycleFreeNdx\% higher. On SPX in 2023 and 2024 they are
+\nCycleFreeOld\% closer than ours, and on the Russell~2000 about as close. Neither difference is significant.
 
-On the sparse chains, our rule has the smallest error in every row. Averages at equal
-probability have errors \nFreeProbLo\% to \nFreeProbHi\% higher, and the last four rules
-$\nFreeRestLo$ to $\nFreeRestHi$ times the error. All these differences are significant. The skew gives a reason (\cref{app:skews}). A local
-volatility that is constant in time between two expiries makes it even flatter than the usual rule
-does. With averages at equal probability, a negative skew has an
-additional error that grows with the maturity.
+On the sparse chains, our rule has the smallest error in every row. Averages at equal probability have errors \nFreeProbLo\%
+to \nFreeProbHi\% higher, and the last four rules $\nFreeRestLo$ to $\nFreeRestHi$ times the error. All these differences are
+significant. For two of the rules the skew gives a reason (\cref{app:skews}). A local volatility that is constant in time
+between two expiries makes it even flatter than the usual rule does. Averages at equal probability add an error to a negative
+skew, and this error grows with the maturity.
 
-The order is different where all monthly expiries are kept. On the monthly
-chains of SPX, averages at equal probability have errors
-\nMonSpxLo\% to \nMonSpxHi\% below ours, but the difference is significant only in 2023 and 2024. On the two other indexes it is at most \nMonNdx\%, in either direction, and not significant.
+The order is different where all monthly expiries are kept. On the monthly chains of SPX, averages at equal probability have
+errors \nMonSpxLo\% to \nMonSpxHi\% below ours, but the difference is significant only in 2023 and 2024. On the two other
+indexes the difference is at most \nMonNdx\%, in either direction, and not significant.
 Averages at equal probability are also closer than ours within two weeks and, on single stocks, before announcements (\cref{sec:stocks}).
 
-Two variants of our rule have a guarantee, too (\cref{tab:variants} in the appendix). Averages of $V^2$ along rays need a weaker condition, but they are
-farther from the quotes than those of $V$ in all \nRows{} rows. Averages of normal volatility along rays need no
-condition. They are closer in \nNormalCloser{} of the \nRows{} rows, by at most \nNormalBest\%, and up to \nNormalWorst\% farther in the others.
+Two variants of our rule have a guarantee, too (\cref{tab:variants} in the appendix). Averages of $V^2$ along rays need a weaker condition than those of $V$, but they are farther from the quotes in all
+\nRows{} rows. Averages of normal volatility along rays need no condition. They are closer in \nNormalCloser{} of the \nRows{}
+rows, by at most \nNormalBest\%, and up to \nNormalWorst\% farther in the others.
 
 \subsection{What does the guarantee cost?}\label{sec:cost}
 
-The guarantee costs little. We measure its cost with rules that have none. They are not an alternative where the surface has to be free of arbitrage, but they show how much closer to the quotes a rule can be
-without the guarantee. \Cref{tab:cost} has the errors of averages at equal delta, as on currency markets, and of White's rule.
+The guarantee costs little. To measure this we compare our rule with rules that have none. They are not an alternative where the
+surface has to be free of arbitrage, but they show how much closer to the quotes a rule can be without the guarantee.
+\Cref{tab:cost} has averages at equal delta, as on currency markets, and White's rule.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -994,28 +995,40 @@ supplement has the paired changes with 95\% intervals. $\dagger$: used to choose
 \label{tab:cost}
 \end{table}
 
-\paragraph{The cost.} Against averages at equal delta, the guarantee costs nothing on average. We take the ratio of our error to that of the other rule in each of the \nRows{} rows, and the geometric mean of these ratios.
-Our errors are then \nPoolOne\% below those at equal $d_1$ and \nPoolTwo\% below those at equal $d_2$. In single rows they are between \nCostDeltaBest\% below and \nCostDeltaWorst\% above.
+\paragraph{The cost.} Against averages at equal delta, the guarantee costs nothing on average. In each of the \nRows{} rows we take the ratio of our
+error to that of the other rule, and then the geometric mean of these ratios. By this measure our errors are \nPoolOne\% below
+those at equal $d_1$ and \nPoolTwo\% below those at equal $d_2$. In single rows they are between \nCostDeltaBest\% below and
+\nCostDeltaWorst\% above.
 
-White's rule is closer to the quotes. Our errors are \nPoolWhite\% above its errors on average, with a 95\% interval from \nPoolWhiteLo\% to \nPoolWhiteHi\%, and \nPoolWhiteIndex\% on the indexes alone. In single rows they are at most \nCostWhiteMost\%
-above. White's rule is significantly closer in \nTestWhiteOther{} rows, and ours in \nTestWhiteOurs, the cycle and the monthly chain of the Nasdaq-100. In the other rows, among them
-all of bitcoin and ether, the difference is not significant. So the cost is small but real. Averages of $\log V$ along rays are usually closer than those of $V$, too, by about as much as White's rule.
+White's rule is closer to the quotes. On average our errors are \nPoolWhite\% above its errors, with a 95\% interval from
+\nPoolWhiteLo\% to \nPoolWhiteHi\%, and \nPoolWhiteIndex\% above them on the indexes alone. In single rows they are at most
+\nCostWhiteMost\% above. White's rule is significantly closer in \nTestWhiteOther{} rows, and ours in \nTestWhiteOurs, the cycle
+and the monthly chain of the Nasdaq-100. In the other rows, among them all of bitcoin and ether, the difference is not
+significant. So the cost is small but real. Averages of $\log V$ along rays are usually closer than those of $V$, too, by about
+as much as White's rule.
 
-\paragraph{What it buys.} Averages of $V$ along rays never fail, by \cref{thm:black}. White's rule does, and a surface has arbitrage as soon as one pair of neighboring expiries fails. Between all expiries of an index, White's rule fails on
-\nDaysWhiteIndexLo\% to \nDaysWhiteSpxHi\% of the days with the first fit, and on \nDaysSecondLo\% to \nDaysSecondHi\% with the second, mostly because the total variance decreases in time. On the cycle these are at most
-\nDaysWhiteCycleMost\% and \nDaysWhiteCycleMostSecond\%.
+\paragraph{What it buys.} We say that a rule fails between two neighboring expiries if its prices there have arbitrage. Averages of $V$ along rays never
+fail on our smiles, by \cref{thm:black}. White's rule does, and one pair of expiries is enough to give the whole surface
+arbitrage. Between all expiries of an index, White's rule fails on \nDaysWhiteIndexLo\% to \nDaysWhiteSpxHi\% of the days with
+the first fit, and on \nDaysSecondLo\% to \nDaysSecondHi\% with the second. Mostly an option then costs less than one that expires
+earlier. On the cycle the rule fails on at most \nDaysWhiteCycleMost\% and \nDaysWhiteCycleMostSecond\% of the days.
 
-The failures are tiny, and most of them lie beyond the quotes. Between quoted strikes, White's rule fails on \nDaysWhiteSpxQuotedLo\% to \nDaysWhiteSpxQuotedHi\% of the days of the S\&P~500 in 2025 and 2026, with the first fit and all expiries. There the implied volatility at the later date is never more than
-\nFallsFewSecond{} points too low on any index, with either fit, which is less than half the bid--ask spread. So nobody could trade on these failures. But where the total variance decreases, the square of the local volatility is
-negative.
+The failures are tiny, and most of them lie beyond the quotes. Between quoted strikes, White's rule fails on
+\nDaysWhiteSpxQuotedLo\% to \nDaysWhiteSpxQuotedHi\% of the days of the S\&P~500 in 2025 and 2026, with the first fit and all
+expiries. There the implied volatility at the later date is never more than \nFallsFewSecond{} points too low on any index, with
+either fit, and this is less than half the bid--ask spread. So nobody could trade on these failures. But where the total variance
+decreases, the square of the local volatility is negative, and there is no local volatility.
 
-On the single stocks of \cref{sec:stocks} White's rule fails more often. With the first fit, its total variance decreases in time between quoted
-strikes for \nWhiteStockShare\% of the pairs of expiries, against \nFallsShareIndex\% between all expiries of the indexes, and nearly all of these pairs come from days before an announcement.
-Both expiries then contain the event, so the total variance at the
-money grows slowly. But at a fixed strike $k/\sqrt T$ moves toward the money as fast as without the event, to where the smile is lower.
+On the single stocks of \cref{sec:stocks} White's rule fails more often. With the first fit, its total variance decreases in time
+between quoted strikes for \nWhiteStockShare\% of the pairs of expiries, against \nFallsShareIndex\% between all expiries of the
+indexes, and nearly all of these pairs come from days before an announcement. The event explains this. Both expiries contain it, so
+the total variance at the money grows slowly from one to the other. But at a fixed strike $k/\sqrt T$ moves toward the money as
+fast as without the event, to where the smile is lower.
 
-Averages at equal delta fail, too, but between all expiries of an index on fewer days than White's rule. The usual rule and averages of $\log V$ along rays
-fail rarely, for \nBadUsual{} and for \nBadLog{} of the \nPairs{} pairs of neighboring smiles of the indexes, bitcoin and ether. But one has to test each pair to know. Section~\ref{S-sec:tested} of the supplement has all counts, and the use of White's rule wherever it passes a test.
+Averages at equal delta fail, too, but between all expiries of an index on fewer days than White's rule. The usual rule and
+averages of $\log V$ along rays fail rarely, for \nBadUsual{} and for \nBadLog{} of the \nPairs{} pairs of neighboring smiles of
+the indexes, bitcoin and ether. But one has to test each pair to know. Section~\ref{S-sec:tested} of the supplement has all
+counts, and it also uses White's rule wherever it passes a test.
 
 \subsection{Within two weeks and around scheduled events}\label{sec:stocks}
 
