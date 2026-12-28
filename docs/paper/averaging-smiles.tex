@@ -20,7 +20,7 @@
 \begin{abstract}
 \noindent
 Options are listed at few expiries, but implied volatilities are needed at all strikes and maturities.
-Such a surface should be free of static arbitrage and accurate. 
+Such a surface should be free of static arbitrage and accurate.
 To build it, one can either parametrize the full surface, or use a slice parametrization along with a rule to interpolate in time.
 Because the former is either slow to calibrate, lacks flexibility, or both, trading desks often use the latter, and interpolate the total variance linearly in time at equal strike.
 While this \emph{usual rule} is free of calendar arbitrage, it does not exclude butterfly arbitrage, and we show that it is also inaccurate.
