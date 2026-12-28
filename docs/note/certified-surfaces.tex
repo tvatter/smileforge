@@ -67,26 +67,28 @@
 \begin{document}
 \maketitle
 
-% The numbers: spx-test_stage_accuracy.csv, fit CVI, stages fit and final,
-% columns certified and fits. A tenth: Table of errors, After, BTC and SPX, LSCW
+% The numbers: spx-test_stage_accuracy.csv, fits CVI and P-splines, stages fit
+% and final, columns certified and fits. A tenth: Table of errors, After, BTC and SPX, LSCW
 % against CVI, optimized.
 \begin{abstract}
-We build spline-based implied volatility surfaces free of static arbitrage at
-every strike and time up to the last expiry, in four steps. \emph{Fit}: each
-slice of total variance is a cubic spline with straight wings, in any
-parametrization and by any method. \emph{Repair}: the conditions against arbitrage are the signs of
-finitely many polynomials, and small quadratic programs restore those that the
-fit breaks. \emph{Certify}: a test proves the conditions for the stored numbers,
-or rejects the surface. \emph{Interpolate}: averages of total volatility along
-rays keep the guarantee between two expiries. The last three apply to
-\emph{Convex Volatility Interpolation} \citep[CVI,][]{deschatres2026convex}: of
-1,638 fits of our implementation to S\&P 500 chains, none certifies as fitted
-and all do once repaired, at almost no cost in accuracy. They apply as well to
-P-splines fitted to each expiry alone, and to the slices that we propose,
-\emph{Level, Skew, Curvature, Wing} (LSCW). Their parameters are read off the
-smile, and their fit needs no constraints. Against CVI with the best settings
-that we found, it takes half to a fifth of the time of CVI's solver alone, and
-the certified surface comes 1.4 to 3 times faster and is nearly as accurate: on
+A \emph{spline slice} describes the total implied variance at one expiry by a
+cubic spline in log-strike with straight wings. Such slices follow the quotes
+closely and are fast to \emph{fit}, for instance by P-splines or by \emph{Convex
+Volatility Interpolation} \citep[CVI,][]{deschatres2026convex}, but nothing
+guarantees that they are free of arbitrage at every strike, nor between the
+expiries. We turn them into an arbitrage-free surface, up to the last expiry,
+whatever their parametrization and fitting method. \emph{Repair}: small
+quadratic programs remove the arbitrage that the fit leaves. \emph{Certify}: on
+spline slices, the absence of arbitrage amounts to the signs of finitely many
+polynomials, and a test proves them for the stored numbers, at every strike, or
+rejects the surface. \emph{Interpolate}: averages of total volatility along rays
+keep the guarantee between two expiries. On S\&P 500 chains, no surface
+certifies as fitted, out of 1,638 fits of CVI, in our implementation, and as
+many of P-splines; once repaired, all do, at almost no cost in accuracy. We also
+propose a fit, \emph{Level, Skew, Curvature, Wing} (LSCW), whose parameters are read off the
+smile and which needs no constraints. Against CVI with the best settings that we
+found, it takes half to a fifth of the time of CVI's solver alone, and the
+certified surface comes 1.4 to 3 times faster and is nearly as accurate: on
 market data, within 0.05 half-spreads.
 \end{abstract}
 
@@ -112,11 +114,12 @@ quadratic program over all expiries. \emph{Level, Skew, Curvature, Wing} (LSCW),
 which we propose, is a least squares over all expiries, with parameters that are
 read off the smile.
 
-As fitted, these slices lack the fourth. P-splines know nothing of arbitrage. CVI imposes a
-linearized butterfly condition and the calendar condition, but at finitely many
-strikes: more strikes remove smaller violations, but take time. Its paper leaves
-the dates between the expiries to future work. We know of no flexible method in
-implied variance that proves the conditions for the surface that it returns.
+As fitted, these slices lack the fourth. P-splines know nothing of arbitrage.
+CVI imposes a linearized butterfly condition and the calendar condition, but at
+finitely many strikes: more strikes leave smaller violations, but take time, and
+do not prove that none is left between them. The dates between the expiries are
+left to future work in its paper. We know of no flexible method in implied
+variance that proves the conditions for the surface that it returns.
 Other methods meet the fourth, but give up something else. \emph{Stochastic
 Volatility Inspired} (SVI) slices \citep{gatheral2004parsimonious} and
 \emph{Surface SVI} (SSVI) \citep{gatheral2014arbitrage} have analytic
@@ -134,14 +137,16 @@ slices of our implementation of CVI allow no local volatility at some strikes
 between the quotes, however the slices are joined in time; over all days, these
 are $0.1\%$ of the strikes. Those of LSCW do so on 117 days.
 
-This paper turns spline slices into a surface free of static arbitrage,
-whatever their parametrization and fitting method, as arbitrage opportunities are repaired afterwards. Additionally, on spline
-slices, the absence of arbitrage can be certified on the entire smile instead of checking finitely many strikes, as it amounts at verifying the signs
-of finitely many polynomials, of degree ten at most, between the knots and along
-the wings (\cref{sec:slice,sec:surface}).
-Finally, the dates between the expiries are filled in by averages of total volatility along rays, which maintain the arbitrage-free guarantees (\cref{sec:interpolate}).
-To summarize, the three steps, \emph{the steps} below,
-lead from the slices to a surface, or to a rejection (\cref{sec:repair}):
+This paper turns spline slices into a surface free of static arbitrage, whatever
+their parametrization and fitting method, as the arbitrage is repaired after the
+fit. Additionally, on spline slices, the absence of arbitrage can be certified
+on the entire smile instead of checked at finitely many strikes, as it amounts
+to verifying the signs of finitely many polynomials, of degree ten at most,
+between the knots and along the wings (\cref{sec:slice}). Finally, the dates
+between the expiries are filled in by averages of total volatility along rays,
+which maintain the guarantee (\cref{sec:surface}). To summarize, three steps,
+\emph{the steps} below, lead from the slices to an arbitrage-free surface, or to
+a rejection (\cref{sec:repair}):
 \begin{itemize}
   \item \emph{Repair} restores the signs that the fit breaks. Small quadratic
     programs move the slices of all expiries together. Each makes the smallest
@@ -175,13 +180,12 @@ the number of expiries.
 \Cref{sec:evidence} takes four fits through these steps: P-splines, CVI as in
 its paper, CVI with optimized settings, and LSCW. The data are six months of
 daily option chains on the S\&P 500 index (SPX) and on bitcoin (BTC), and
-synthetic markets.
-As fitted, almost no SPX surface certifies; after the steps, all do, and so do
-all 42,816 fits to further days, three of them on some processors only. This
-costs almost no accuracy at held-out quotes. P-splines
-even gain: in the wings of SPX, their mean distance outside the
-bid-ask spread falls from 1.12 to 0.62 \emph{half-spreads}, halves of that
-spread. After the steps, LSCW is within 0.05 half-spreads of CVI with optimized
+synthetic markets. As fitted, almost no SPX surface certifies; after the steps,
+all do, and so do all 42,816 fits to further days, three of them on some
+processors only. This costs almost no accuracy at held-out quotes. P-splines
+even gain: in the wings of SPX, their mean distance outside the bid-ask spread
+falls from 1.12 to 0.62 \emph{half-spreads}, halves of that spread. After the
+steps, LSCW is within 0.05 half-spreads of CVI with optimized
 settings on market data; on SPX, its fit takes half the time of CVI's solver
 alone, and a certified surface 103\,ms, against 141.
 
