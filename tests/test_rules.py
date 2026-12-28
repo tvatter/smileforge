@@ -828,7 +828,8 @@ def test_densities_at_quoted_strikes(gaps):
   assert some.items() <= every.items()
   for rule in AVERAGES:
     # Quotes everywhere, on some strikes, and on no common ones.
-    for ends, order in (((-99, 99), "=="), ((-0.7, 0.4), ">="), ((8, 9), "")):
+    everywhere = -np.inf, np.inf
+    for ends, order in ((everywhere, "=="), ((-0.7, 0.4), ">="), ((8, 9), "")):
       lo.quoted, hi.quoted = lo.atm * np.array(ends), hi.atm * np.array(ends)
       if not order:
         hi.quoted = -hi.quoted[::-1]
