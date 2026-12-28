@@ -117,7 +117,7 @@ The parameters `[level, skew, curv, put1, call1, ...]` are read off the smile: t
 - `previous=None`: a surface for the same expiries, to start from and center the prior on.
 - `prior_sd`: standard deviations of the prior, 0.15 on $\log a$ and 30 on the other parameters.
 - `term_sd=0.5`: ties consecutive expiries, with this standard deviation of a parameter's change per square root of a year; `inf` across an event.
-- `roughness_sd=1.5`: scale of a penalty on $\int f''^2$, which continues the trend of the quotes into the wings. A smaller one smooths more, for thin markets.
+- `roughness_sd=0.7`: keeps a slice from wiggling where its quotes are few and wide: the standard deviation of the change of $f''$ from a knot to the next. A smaller one smooths more.
 - `huber=3`: beyond this many quote errors, a residual counts linearly.
 - `max_steps=30`: at most so many Gauss–Newton steps, halvings included. The fit usually ends after 3 to 7, later where quotes are far off the smile.
 
