@@ -73,23 +73,24 @@
 \begin{abstract}
 A \emph{spline slice} describes the total implied variance at one expiry by a
 cubic spline in log-strike with straight wings. Such slices follow the quotes
-closely and are fast to \emph{fit}, for instance by P-splines or by \emph{Convex
-Volatility Interpolation} \citep[CVI,][]{deschatres2026convex}, but nothing
-guarantees that they are free of arbitrage at every strike, nor between the
-expiries. We turn them into an arbitrage-free surface, up to the last expiry,
-whatever their parametrization and fitting method. \emph{Repair}: small
-quadratic programs remove the arbitrage that the fit leaves. \emph{Certify}: on
-spline slices, the absence of arbitrage amounts to the signs of finitely many
-polynomials, and a test proves them for the stored numbers, at every strike, or
-rejects the surface. \emph{Interpolate}: averages of total volatility along rays
-keep the guarantee between two expiries. On S\&P 500 chains, no surface
-certifies as fitted, out of 1,638 fits of CVI, in our implementation, and as
-many of P-splines; once repaired, all do, at almost no cost in accuracy. We also
-propose a fit, \emph{Level, Skew, Curvature, Wing} (LSCW), whose parameters are read off the
-smile and which needs no constraints. Against CVI with the best settings that we
-found, it takes half to a fifth of the time of CVI's solver alone, and the
-certified surface comes 1.4 to 3 times faster and is nearly as accurate: on
-market data, within 0.05 half-spreads.
+closely and are fast to \emph{fit}. Examples are P-splines, \emph{Convex
+Volatility Interpolation} \citep[CVI,][]{deschatres2026convex}, or our \emph{Level, Skew, Curvature, Wing} (LSCW) proposal, whose parameters are read off the
+smile. But nothing
+guarantees that such slices are free of arbitrage at every strike, nor between
+expiries when interpolated. Three steps turn them into an arbitrage-free surface, up to the last expiry,
+whatever their parametrization and fitting method:
+\begin{itemize}
+\item \emph{Repair}: small
+quadratic programs remove the arbitrage opportunities that the fit leaves.
+\item \emph{Certify}: absence of arbitrage at every strike is verified by checking the signs of finitely many
+polynomials.
+\item \emph{Interpolate}: averages of total volatility along rays
+keep the guarantee between two expiries.
+\end{itemize}
+On S\&P 500 chains in 2025 for instance, no surface
+certifies as fitted; once repaired however, all do, at almost no cost in accuracy. Against CVI with the best settings that we
+found, LSCW fitting takes half to a fifth of the time, the
+certified surface comes 1.4 to 3 times faster and are nearly as accurate.
 \end{abstract}
 
 \section{Introduction} \label{sec:intro}
