@@ -1,8 +1,9 @@
 """Tables of the note's numerical evidence, from the runs of the benchmark.
 
-`report` reads the runs of each data set (run.py), its times (timing.py) and its
-moves (stability.py), and writes CSV files, the same tables in RESULTS.md and
-the rows of the note's tables, note_tables.tex. For each data set:
+`report` reads the runs of each data set (run.py), its times (timing.py), its
+moves (stability.py) and its thin markets (thin.py), and writes CSV files, the
+same tables in RESULTS.md and the rows of the note's tables, note_tables.tex.
+For each data set:
 
 - stage_accuracy: per fit and stage (stages.STAGES), the error at held-out
   quotes over all designs, by design and by maturity class. The error is the
@@ -29,7 +30,7 @@ the rows of the note's tables, note_tables.tex. For each data set:
 - steps: the median time of each step in the run, under its parallel load;
 - refused: the refused fits, with the check that refused them.
 
-timing and stability have one table for all data sets.
+timing, stability and thin have one table for all data sets.
 
 `settings` is the rule that chooses the settings of the fits, on development
 data.
@@ -195,15 +196,23 @@ def paired(x, base="LSCW"):
   )
 
 
-def steps(f):
+def steps(f, base="LSCW"):
   """The median ms of each step over the fits that take it, of the total, and
-  of CVI's solver, a part of its fit; and the mean of the total. Without the
-  refused fits."""
-  g = f[f.refused == ""].groupby("model")
+  of CVI's solver, a part of its fit; the mean and the 95th percentile of the
+  total; and slower_pct, the share of snapshots on which the total of `base`
+  is longer (medians of the fits of a snapshot, which run gives one of, to all
+  quotes). Without the refused fits."""
+  f = f[f.refused == ""]
+  g = f.groupby("model")
   out = g[[*STEPS, "ms", "solve_ms"]].median()
   out.columns = [*(s.removesuffix("_ms") for s in STEPS), "total", "cvi_solve"]
-  out = out.assign(mean_total=g.ms.mean(), fits=g.size())
-  return out.reindex(ordered(f.model))
+  out = out.assign(mean_total=g.ms.mean(), p95_total=g.ms.quantile(0.95))
+  full = f[f.split == "full"] if "split" in f else f
+  ms = full.groupby(["snapshot", "model"]).ms.median().unstack()
+  if base in ms:
+    both = ms.sub(ms[base], axis=0).dropna()
+    out["slower_pct"] = 100 * (both < 0).mean()
+  return out.assign(fits=g.size()).reindex(ordered(f.model))
 
 
 def moves(t):
@@ -404,7 +413,7 @@ def report(results, datasets=()):
   out.mkdir(parents=True, exist_ok=True)
   (out / "note_tables.tex").unlink(missing_ok=True)
   md = ["# Benchmark evidence (`python -m experiments.benchmark report`)\n"]
-  tables, others = {}, dict(timing={}, stability={})
+  tables, others = {}, dict(timing={}, stability={}, thin={})
 
   def put(name, x):
     x.to_csv(out / f"{name}.csv")
@@ -441,7 +450,11 @@ def report(results, datasets=()):
       r = load(results, ds, "default", "slices")
       put(f"{ds}_slices", stage_accuracy(shared(r.errors), r.fits))
       put(f"{ds}_slices_audit", audits(r.audits, r.fits))
-    for name, table in (("timing", steps), ("stability", moves)):
+    for name, table in (
+      ("timing", steps),
+      ("stability", moves),
+      ("thin", thinned),
+    ):
       path = results / name / f"{ds}.parquet"
       if path.exists():
         others[name][ds] = table(pd.read_parquet(path))

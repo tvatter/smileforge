@@ -82,13 +82,9 @@ def cvi_optimized(t, trace, smoothing=SMOOTHING, term_sd=TERM_SD):
   return r
 
 
-def lscw(t, trace, prior=None, **options):
-  """LSCW with the defaults of fit_lscw, or with another standard deviation
-  of its prior on the shape."""
+def lscw(t, trace, **options):
+  """LSCW with the defaults of fit_lscw."""
   rows = t[["T", "k", "mid_iv", "err"]].to_numpy()
-  if prior is not None:
-    grid = coverage_grid(rows)
-    options.update(grid=grid, prior_sd=[0.15] + [prior] * (len(grid) - 1))
   return fit_lscw(rows, **options, trace=trace)
 
 
@@ -130,23 +126,16 @@ def tuning():
     Model(f"P-splines/{x}", partial(p_splines, penalty=x))
     for x in (1, 0.1, 0.3, 3, 10)
   ]
+  scales = 0.35, 0.125, 0.25, 0.5, 1
   for x in (0.005, 0.05, 0.0005):
-    for s in (0.35, 0.125, 0.25, 0.5, 1):
+    for s in scales:
       run = partial(cvi_optimized, smoothing=x, term_sd=s)
       out.append(Model(f"CVI-optimized/{x}/{s}", run))
-  return out + [
-    Model(f"LSCW/{x}", partial(lscw, prior=x)) for x in (3, 5, 7, 10, 30)
-  ]
-
-
-def smoothing():
-  """LSCW with other scales of its penalty on the roughness and of its
-  coupling."""
-  return [
-    Model(f"LSCW/{x}/{s}", partial(lscw, roughness_sd=x, term_sd=s))
-    for s in (0.35, 0.25, 0.5)
-    for x in (3, 2.5, 2, 1.5, 1.25, 1)
-  ]
+  for x in (3, 2, 1.5, 1):
+    for s in scales:
+      run = partial(lscw, roughness_sd=x, term_sd=s)
+      out.append(Model(f"LSCW/{x}/{s}", run))
+  return out
 
 
 def squared():
@@ -173,7 +162,6 @@ def slices():
 SPECS = {
   "default": default,
   "tuning": tuning,
-  "smoothing": smoothing,
   "squared": squared,
   "slices": slices,
 }

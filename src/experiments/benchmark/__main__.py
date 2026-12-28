@@ -290,7 +290,8 @@ def main(argv=None):
     from .thin import run as thin
 
     for ds in a.datasets:
-      path = out / "thin" / f"{ds}-{a.models}.parquet"
+      name = ds if a.models == "default" else f"{ds}-{a.models}"
+      path = out / "thin" / f"{name}.parquet"
       thin(load, snapshots(ds, a.limit), a.models, path, a.workers)
   elif a.cmd == "report":
     from .report import report
