@@ -466,6 +466,16 @@ Between quoted strikes the largest fall is \nFallsFew{} points with the first fi
 same place (\cref{tab:falls,tab:falls-second}). So nobody could trade on them. They matter for a local volatility, whose square is
 negative where the total variance decreases.
 
+\Cref{tab:falls,tab:falls-second} show how far the total variance of White's rule falls, with the first and with the second fit. For two dates and a fixed strike, the fall is
+the number of points by which the implied volatility at the later date is too low for the total variance to stay the same. We also asked
+whether the quotes force it: whether a fall remains at a quoted strike if both smiles take the side of the spread that
+favors the rule. With the first fit this happens for one pair only, where a single quote is out of line. With the second it happens for two more pairs. Each has an expiry without quotes near the money, and in this test a
+straight line across the money stands for its smile. So the failures belong to the rule together
+with our fitted smiles, and other smiles inside the spreads may not have them. On the single stocks the falls are larger, up to $\nFallsStock$ points between quoted strikes. The largest are at calls deep in the money whose bid has no implied
+volatility. Where both sides of the spread have one, no fall is larger than half the spread. Of the \nWhiteStockFail{} pairs that fail there, \nWhiteStockBelow{} fail below the money, where the calls have wide spreads.
+For \nWhiteStockBelowOtm{} of these we also have smiles fitted to the options out of the money, and with these smiles only
+\nWhiteStockBelowBoth{} fail. Of the \nWhiteStockAbove{} pairs that fail above the money, \nWhiteStockAboveBoth{} also fail with these smiles.
+
 % surfaces.tex of make_numbers.py.
 \begin{table}[tbp]
 \centering\footnotesize
@@ -541,16 +551,6 @@ the last kept expiry, with the second fit. In brackets, the share of the days wi
 rows of the cycle are means over its three cases. $\dagger$: used to choose the level.}
 \label{tab:surfaces-second}
 \end{table}
-
-\Cref{tab:falls,tab:falls-second} show how far the total variance of White's rule falls, with the first and with the second fit. For two dates and a fixed strike, the fall is
-the number of points by which the implied volatility at the later date is too low for the total variance to stay the same. We also asked
-whether the quotes force it: whether a fall remains at a quoted strike if both smiles take the side of the spread that
-favors the rule. With the first fit this happens for one pair only, where a single quote is out of line. With the second it happens for two more pairs. Each has an expiry without quotes near the money, and in this test a
-straight line across the money stands for its smile. So the failures belong to the rule together
-with our fitted smiles, and other smiles inside the spreads may not have them. On the single stocks the falls are larger, up to $\nFallsStock$ points between quoted strikes. The largest are at calls deep in the money whose bid has no implied
-volatility. Where both sides of the spread have one, no fall is larger than half the spread. Of the \nWhiteStockFail{} pairs that fail there, \nWhiteStockBelow{} fail below the money, where the calls have wide spreads.
-For \nWhiteStockBelowOtm{} of these we also have smiles fitted to the options out of the money, and with these smiles only
-\nWhiteStockBelowBoth{} fail. Of the \nWhiteStockAbove{} pairs that fail above the money, \nWhiteStockAboveBoth{} also fail with these smiles.
 
 % falls.tex of rules_tex.py.
 \begin{table}[tbp]
