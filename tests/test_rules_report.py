@@ -30,6 +30,94 @@ def test_rule_intervals_resample_whole_weeks():
   assert r["change_lo95"] < r["change"] < r["change_hi95"]
 
 
+def mondays(n):
+  return pd.date_range("2024-01-01", periods=n, freq="7D").strftime("%Y%m%d")
+
+
+def paired_errors(weeks=60):
+  """Errors of two rules that share a part of each day."""
+  rng = np.random.default_rng(0)
+  own = rng.normal([2.0, 2.1], 0.3, (weeks, 2))
+  return pd.DataFrame(
+    rng.gamma(4, 0.25, (weeks, 1)) + own, mondays(weeks), ["a", "b"]
+  )
+
+
+def test_standard_errors():
+  from experiments.benchmark.rules_report import standard_error, versus
+
+  a = paired_errors(400).a
+  each = a.std() / np.sqrt(len(a))
+  assert standard_error(a, block=1) == pytest.approx(each, rel=0.03)
+  # Weeks that repeat four times are no more evidence than one of them, and a
+  # day without an error counts for nothing.
+  again = a.loc[a.index.repeat(4)].set_axis(mondays(4 * len(a)))
+  assert standard_error(again) == pytest.approx(standard_error(a, block=1))
+  assert standard_error(again, block=1) < 0.6 * each
+  days = pd.date_range("2024-01-02", periods=9, freq="7D").strftime("%Y%m%d")
+  lost = pd.concat([a, pd.Series(np.nan, days)]).sort_index()
+  assert standard_error(lost) == pytest.approx(standard_error(a))
+  # An interval of a mean is about four standard errors wide.
+  c = versus(a, (0 * a).rename("b"))
+  assert c["hi95"] - c["lo95"] == pytest.approx(3.92 * standard_error(a), 0.05)
+
+
+def test_diebold_mariano():
+  from scipy import stats
+
+  from experiments.benchmark.rules_report import diebold_mariano
+
+  x = paired_errors(200)
+  c = diebold_mariano(x.a, x.b)
+  # The blocks have as many days each, so the resampled standard error is close
+  # to that of the mean of 50 independent blocks, which the t test of one sample
+  # has with 49 in place of 50 in the variance.
+  mean = (x.a - x.b).to_numpy().reshape(50, 4).mean(axis=1)
+  t = stats.ttest_1samp(mean, 0)
+  assert c["df"] == t.df == 49
+  assert c["diff"] == pytest.approx(mean.mean())
+  assert c["t"] == pytest.approx(t.statistic * np.sqrt(50 / 49), rel=0.03)
+  assert c["p"] == pytest.approx(2 * stats.t.cdf(-abs(c["t"]), 49))
+  # The other way round only the sign changes, and a day that one of the rules
+  # misses counts for neither.
+  again = diebold_mariano(x.b, x.a.where(x.index != x.index[3]))
+  one = diebold_mariano(x.b.drop(x.index[3]), x.a.drop(x.index[3]))
+  assert again == one
+  assert diebold_mariano(x.b, x.a)["t"] == pytest.approx(-c["t"])
+  assert np.isnan(diebold_mariano(x.a, x.a)["p"])
+
+
+def test_pooled_change():
+  """One chain gives the change and the interval of `versus`, and two give the
+  geometric mean of their ratios."""
+  from experiments.benchmark.rules_report import pooled, versus
+
+  x = paired_errors()
+  for block in (1, 4):
+    one, c = pooled([x], "a", "b", block), versus(x.a, x.b, block)
+    assert one == pytest.approx({k: c[k] for k in one}, abs=1e-6)
+    two = pooled([x, x.assign(a=1.2 * x.b)], "a", "b", block)
+    # A constant ratio adds no noise: the ends are those of half the logarithm.
+    for k in one:
+      assert 1 + two[k] == pytest.approx(np.sqrt(1.2 * (1 + one[k])))
+
+
+def test_pooled_chains_of_other_weeks():
+  """The weeks are those of the calendar: a chain that is the mirror image of
+  another one cancels it if both have the same weeks, and not otherwise."""
+  from experiments.benchmark.rules_report import pooled
+
+  x = paired_errors()
+  mirror = x.rename(columns={"a": "b", "b": "a"})
+  same = pooled([x, mirror], "a", "b")
+  assert [*same.values()] == pytest.approx([0, 0, 0], abs=1e-12)
+  later = mirror.set_axis(mondays(3 * len(x))[-len(x) :])
+  other = pooled([x, later], "a", "b")
+  assert other["change"] == pytest.approx(0, abs=1e-12)
+  assert other["change_lo95"] < -0.005
+  assert other["change_hi95"] > 0.005
+
+
 def test_exponents_of_the_skew():
   from experiments.benchmark.rules_report import MATURITY, exponents
 
@@ -240,7 +328,7 @@ def test_levels_and_robustness(run):
   lscw, main = every.fit == "lscw", every.clock == "trading"
   for case, y in {
     "as scored": every[lscw & main],
-    "blocks of 4 weeks": every[lscw & main],
+    "single weeks": every[lscw & main],
     "CVI": every[(every.fit == "cvi") & main],
     "no fit": every[(every.fit == "none") & main],
     "other clock": every[lscw & ~main],
@@ -258,7 +346,10 @@ def test_levels_and_robustness(run):
   r = tab.loc[("thin-0.4", "one weight per expiry")]
   assert r.rays == pytest.approx((each.power / each.n).mean(), rel=1e-12)
   blocks = tab.loc["thin-0.4"].blocks
-  assert blocks["as scored"] == 4 * blocks["blocks of 4 weeks"] == 16
+  assert blocks["single weeks"] == 4 * blocks["as scored"] == 16
+  # The intervals of the claims draw single weeks, as the protocol says.
+  for tab in (report.claims(x, run[1]), report.second(x, run[1])):
+    assert set(tab.weeks.dropna()) == {16}
 
 
 RAYS_D2 = "rays", "d2"

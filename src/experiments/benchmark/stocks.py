@@ -424,25 +424,25 @@ def daily(x, value="own"):
   return (g[value] / g[n]).unstack("rule")
 
 
-def compare(x, base=BASE, value="own", against=None):
+def compare(x, base=BASE, value="own", against=None, block=rules_report.WEEKS):
   """RULE against the rule `base` on the rows x, both with the errors `value`,
   or the second one with the errors `against`: means over the snapshots that
-  both price, and intervals that resample whole weeks of announcements, since
-  many companies report in the same week. `better` counts the announcements on
-  which RULE has the smaller error."""
+  both price, and intervals that resample blocks of `block` whole weeks of
+  announcements, since many companies report in the same week. `better` counts
+  the announcements on which RULE has the smaller error."""
   both = (RULE, value), (base, against or value)
   d = pd.concat([daily(x[x.rule == r], c) for r, c in both], axis=1).dropna()
   if d.empty:  # the rest is nan, and no claim passes
     return dict(snapshots=0, announcements=0, better=0)
   a, b = d[RULE].to_numpy(), d[base].to_numpy()
   name = d.index.get_level_values("announcement")  # it ends with the day
-  week = pd.to_datetime(name.str[-10:]).strftime("%G-%V")
+  week = rules_report.blocks(name.str[-10:].str.replace("-", ""), block)
   each = d.groupby(name).mean()
   return dict(
     {RULE: a.mean(), "base": b.mean()},
     **rules_report.bootstrap(a, b, week),
     snapshots=len(d),
-    weeks=week.nunique(),
+    weeks=len(set(week)),
     announcements=len(each),
     better=int((each[RULE] < each[base]).sum()),
   )
@@ -458,7 +458,8 @@ def by(x, columns, **what):
 def claims(x):
   """The four claims, by fit: before announcements and on ordinary days, with
   `next` and `ends`, RULE is GAIN better than BASE."""
-  c = by(x[x.design.isin(["next", "ends"])], ["fit", "window", "design"])
+  x, at = x[x.design.isin(["next", "ends"])], ["fit", "window", "design"]
+  c = by(x, at, block=rules_report.CLAIM_WEEKS)
   return c.assign(passed=(c.change <= -GAIN) & (c.hi95 < 0))
 
 
@@ -632,7 +633,8 @@ def report(out, tex=None):
     "hidden quotes of a snapshot, then over snapshots, with the hidden "
     f"expiry's own at-the-money variance. diff and change: {RULE} against the "
     f"rule in the column base, {BASE} if no other is named, with 95% intervals "
-    "over resamples of whole weeks of announcements.\n",
+    f"over resamples of blocks of {rules_report.WEEKS} weeks of announcements, "
+    "and of single weeks for the claims.\n",
   ]
   for name, (title, table) in tables.items():
     table.to_csv(out / f"{name}.csv")

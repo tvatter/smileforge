@@ -352,11 +352,11 @@ def test_means_over_snapshots_and_blocks_of_weeks():
   d = stocks.daily(x)
   np.testing.assert_allclose(d.rays, [1.0, 0.5, 0.5])
   np.testing.assert_allclose(d.strike, [1.0, 1.5, 0.25])
-  c = stocks.compare(x)
+  c = stocks.compare(x, block=1)
   # The same rule with other errors, as between two levels.
   y = x.assign(other=x.own.where(x.rule == "strike", 1e9))
   pd.testing.assert_series_equal(
-    pd.Series(stocks.compare(y, against="other")), pd.Series(c)
+    pd.Series(stocks.compare(y, against="other", block=1)), pd.Series(c)
   )
   assert (c["snapshots"], c["announcements"], c["better"]) == (3, 2, 1)
   assert c["weeks"] == 2
@@ -367,10 +367,12 @@ def test_means_over_snapshots_and_blocks_of_weeks():
   assert c["lo95"] == pytest.approx(-0.5)
   assert c["hi95"] == pytest.approx(0.25)
 
-  # Two announcements of one week are one block: nothing to resample.
-  c = stocks.compare(x.replace(B, "B 2024-02-02"))
-  assert (c["announcements"], c["weeks"]) == (2, 1)
-  assert c["lo95"] == c["hi95"] == pytest.approx(c["diff"])
+  # Two announcements of one week, or of one block of four weeks, are drawn
+  # together: nothing to resample.
+  for y, block in ((x.replace(B, "B 2024-02-02"), 1), (x, 4)):
+    c = stocks.compare(y, block=block)
+    assert (c["announcements"], c["weeks"]) == (2, 1)
+    assert c["lo95"] == c["hi95"] == pytest.approx(c["diff"])
 
   # A rule without a price in one region has no error on that snapshot.
   def lost(rows):

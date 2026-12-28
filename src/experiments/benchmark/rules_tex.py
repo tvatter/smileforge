@@ -160,9 +160,9 @@ THREE = {
   RULE: "$V$ along rays",
 }
 CASES = {
-  "as scored": "As in the other tables",
+  "as scored": "As in the other tables, blocks of 4 weeks",
   "one weight per expiry": "One weight for each hidden expiry",
-  "blocks of 4 weeks": "Blocks of 4 weeks",
+  "single weeks": "Single weeks",
   "blocks of 13 weeks": "Blocks of 13 weeks",
   "CVI": "Smiles fitted by CVI",
   "no fit": "Smiles without a fit",

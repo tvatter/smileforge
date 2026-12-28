@@ -12,16 +12,18 @@ run has no columns is left out.
 The error of a rule on one day is its mean over the held-out quotes of that
 day, the coins of one date together, and a table averages it over days. A
 paired difference is the mean over days of the daily differences. Intervals
-are 95% percentile intervals over BOOT resamples of whole ISO weeks, each
-drawn from its own numpy default_rng(SEED).
+are 95% percentile intervals over BOOT resamples of blocks of WEEKS whole ISO
+weeks, each drawn from its own numpy default_rng(SEED). Those of the claims
+draw single weeks, as the protocol fixed them.
 """
 
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
-from .report import fmt, iso_week
+from .report import fmt
 from .rules import RULES
 from .rules_money import summary
 from .rules_run import INDEXES, TABLES
@@ -32,6 +34,11 @@ DESIGNS = ["one-out", "monthlies", "cycle", "thin-0.4", "thin-0.8"]
 # The other rules that never give arbitrage between free smiles.
 FREE = ("rays-variance", "normal", "quantiles", "greater")
 BOOT, SEED = 10_000, 0
+# Weeks that the resamples draw together. The differences between two rules in
+# neighboring weeks have correlations of about 0.5, so single weeks give
+# standard errors that are too small. The claims keep them (point 17 of the
+# protocol says which outcomes depend on it).
+WEEKS, CLAIM_WEEKS = 4, 1
 # Pass rules of the claims.
 GAIN = 0.10  # (a) thinned chains, beyond SHORT: this share below BASE
 TIE = 0.005  # (b) full chain: half-spreads from BASE
@@ -133,10 +140,11 @@ def far_errors(x):
   return out.join(pd.DataFrame(c).T[keep])
 
 
-def bootstrap(a, b, weeks, n=BOOT, seed=SEED):
+def bootstrap(a, b, block, n=BOOT, seed=SEED):
   """The mean of a - b and the change mean(a) / mean(b) - 1 over days, with
-  their 95% percentile intervals from resampled whole weeks."""
-  w = np.unique(weeks, return_inverse=True)[1]
+  their 95% percentile intervals from resampled whole blocks. `block` numbers
+  that of each day (`blocks`)."""
+  w = np.unique(block, return_inverse=True)[1]
   sums = np.array([np.bincount(w, x) for x in (a, b, np.ones(len(a)))])
   m = sums.shape[1]
   draw = np.random.default_rng(seed).integers(0, m, (n, m))
@@ -162,7 +170,30 @@ def blocks(days, size=1):
   return ((week - week.min()) // size).to_numpy()
 
 
-def versus(a, b, block=1):
+def standard_error(a, block=WEEKS, n=BOOT, seed=SEED):
+  """The standard error of the mean of the errors a by day: its standard
+  deviation over resamples like those of `versus`."""
+  a = a.dropna()
+  w = np.unique(blocks(a.index, block), return_inverse=True)[1]
+  total, days = np.bincount(w, a), np.bincount(w)
+  draw = np.random.default_rng(seed).integers(0, len(days), (n, len(days)))
+  return float((total[draw].sum(axis=1) / days[draw].sum(axis=1)).std())
+
+
+def diebold_mariano(a, b, block=WEEKS):
+  """The test of Diebold and Mariano (1995) that two rules have the same mean
+  error, from their errors a and b by day, on the days with both. The statistic
+  is the mean difference over its `standard_error`, and `p` is two-sided, from
+  Student's t with one degree of freedom less than there are blocks."""
+  d = (a - b).dropna()
+  se = standard_error(d, block) if len(d) else np.nan
+  df = len(set(blocks(d.index, block))) - 1 if len(d) else 0
+  t = d.mean() / se if se > 0 else np.nan
+  p = 2 * stats.t.sf(abs(t), df) if df > 0 else np.nan
+  return dict(diff=d.mean(), se=se, t=t, df=df, p=p)
+
+
+def versus(a, b, block=WEEKS):
   """The paired comparison of two rules by their errors a and b by day, on the
   days with both. `weeks` counts the blocks that the intervals resample, of
   `block` weeks each. Without such a day all is nan, and no claim passes."""
@@ -182,7 +213,29 @@ def versus(a, b, block=1):
   )
 
 
-def compare(x, rule=RULE, base=BASE, value="err", against=None, block=1):
+def pooled(chains, rule, base, block=WEEKS, n=BOOT, seed=SEED):
+  """The change of the error from `base` to `rule` over several chains: the
+  geometric mean of the ratios of their mean errors, minus 1, with its 95%
+  percentile interval. `chains` is a list of tables with a row for each day
+  and a column for each rule. The blocks of the calendar are drawn for all of
+  them together, since the chains share days and markets."""
+  chains = [c[[rule, base]].dropna() for c in chains]
+  where = blocks(np.concatenate([c.index for c in chains]), block)
+  m = where.max() + 1
+  draw = np.random.default_rng(seed).integers(0, m, (n, m))
+  log, resampled, start = 0.0, 0.0, 0
+  for c in chains:
+    w = where[start : start + len(c)]
+    start += len(c)
+    a, b = (np.bincount(w, c[r], m) for r in (rule, base))
+    log += np.log(a.sum() / b.sum()) / len(chains)
+    ratio = a[draw].sum(axis=1) / b[draw].sum(axis=1)
+    resampled += np.log(ratio) / len(chains)
+  low, high = np.expm1(np.percentile(resampled, [2.5, 97.5]))
+  return dict(change=np.expm1(log), change_lo95=low, change_hi95=high)
+
+
+def compare(x, rule=RULE, base=BASE, value="err", against=None, block=WEEKS):
   """`versus` for two rules on the rows x, both with the level `value`, or the
   second one with the level `against`."""
   d = daily(x, value)
@@ -256,7 +309,7 @@ def against(x, unit="", level="power"):
   return pd.DataFrame(rows.values(), names)
 
 
-def gains(x, block=1):
+def gains(x, block=WEEKS):
   """RULE with the level a power of the clock (`rays`), against BASE with the
   linear one (`usual`: `change`, `better`) and with the same one (`strike`:
   `same`, `same_better`)."""
@@ -284,19 +337,19 @@ def robust(x, clock):
   at, fit = x.clock == clock, x.fit
   main = x[at & (fit == "lscw")]
   cases = {
-    "as scored": (main, 1),
-    "one weight per expiry": (one_each(main), 1),
-    "blocks of 4 weeks": (main, 4),
+    "as scored": (main, WEEKS),
+    "one weight per expiry": (one_each(main), WEEKS),
+    "single weeks": (main, 1),
     "blocks of 13 weeks": (main, 13),
-    "CVI": (x[at & (fit == "cvi")], 1),
-    "no fit": (x[at & (fit == "none")], 1),
-    "other clock": (x[~at & (fit == "lscw")], 1),
+    "CVI": (x[at & (fit == "cvi")], WEEKS),
+    "no fit": (x[at & (fit == "none")], WEEKS),
+    "other clock": (x[~at & (fit == "lscw")], WEEKS),
   }
   years, late = main.day.str[:4], main.day >= SINCE
   if years.nunique() > 1:
-    cases |= {y: (main[years == y], 1) for y in sorted(years.unique())}
+    cases |= {y: (main[years == y], WEEKS) for y in sorted(years.unique())}
   if late.nunique() > 1:
-    cases["since July 2025"] = main[late], 1
+    cases["since July 2025"] = main[late], WEEKS
   rows = {
     (design, case): gains(g, block)
     for case, (part, block) in cases.items()
@@ -455,14 +508,19 @@ def every_rule(x, g):
   return out
 
 
-def clocks(x, value="err"):
+def clocks(x, value="err", block=WEEKS):
   """RULE on the full chain under both clocks, on the days with both."""
   x = x[(x.design == "one-out") & (x.fit == "lscw") & (x.rule == RULE)]
   x = x.assign(rule=x.clock.map({"trading": RULE, "calendar": BASE}))
-  c = compare(x, value=value)
+  c = compare(x, value=value, block=block)
   return {
     {RULE: "trading", BASE: "calendar"}.get(k, k): v for k, v in c.items()
   }
+
+
+def scored(x, **level):
+  """`compare` for a claim."""
+  return compare(x, block=CLAIM_WEEKS, **level)
 
 
 def line(claim, on, c, rule, ok):
@@ -476,7 +534,7 @@ def gain(claim, main, index, **level):
   """On thinned chains, beyond SHORT: RULE is GAIN better than BASE."""
   # Chains that trade around the clock are spaced by about 0.3 as they are.
   for design in ("thin-0.4", "thin-0.8") if index else ("thin-0.8",):
-    c = compare(main[(main.design == design) & main.beyond], **level)
+    c = scored(main[(main.design == design) & main.beyond], **level)
     ok = c["change"] <= -GAIN and c["hi95"] < 0
     rule = f"change <= -{GAIN:.0%} and hi95 < 0"
     yield line(claim, f"{design}, beyond 14 days", c, rule, ok)
@@ -496,13 +554,13 @@ def claims(x, g, fit="lscw"):
   index = is_index(x)
   main = x[(x.clock == main_clock(x)) & (x.fit == fit)]
   rows = list(gain("a", main, index))
-  c = compare(main[main.design == "one-out"])
+  c = scored(main[main.design == "one-out"])
   ok = abs(c["diff"]) <= TIE if index else c["diff"] <= TIE
   rule = f"|diff| <= {TIE}" if index else f"diff <= {TIE}"
   rows.append(line("b", "full chain", c, rule, ok))
   rows.append(safe("c", g[g.fit == fit]))
   if index and fit == "lscw":
-    c = clocks(x)
+    c = clocks(x, block=CLAIM_WEEKS)
     ok = c["trading"] <= CLOCK * c["calendar"]
     c = {RULE: c["trading"], BASE: c["calendar"], **c}
     rule = f"trading <= {CLOCK} x calendar"
@@ -525,7 +583,7 @@ def second(x, g, fit="lscw"):
   full, on = main[main.design == "one-out"], "full chain"
   if not index:
     full, on = full[full.beyond], "full chain, beyond 14 days"
-  c = compare(full, **usual)
+  c = scored(full, **usual)
   rows.append(line("2c", on, c, f"diff <= {TIE}", c["diff"] <= TIE))
   rows.append(safe("2d", g[g.fit == fit]))
   return pd.DataFrame(rows)
@@ -545,13 +603,13 @@ def third(x, g, fit="lscw"):
 
   rows = []
   if fit == "lscw":  # (3a) is about this fit
-    c = clocks(x[~x.beyond], "power")
+    c = clocks(x[~x.beyond], "power", CLAIM_WEEKS)
     c = {RULE: c["trading"], BASE: c["calendar"], **c}
     on = "full chain, within 14 days, trading against calendar time"
     rows.append(better("3a", on, c))
   for claim, against in (("3b", "err"), ("3c", "power")):
     for design, on in (("one-out", "full chain"), ("thin-0.8", "thin-0.8")):
-      c = compare(main[main.design == design], value="power", against=against)
+      c = scored(main[main.design == design], value="power", against=against)
       rows.append(better(claim, on, c))
   rows.append(safe("3d", g[g.fit == fit]))
   return pd.DataFrame(rows)
@@ -568,7 +626,7 @@ def fourth(x, g, v, fit="lscw"):
   for value, name in (("power", "new level"), ("own", "own level")):
     for row in gain("4b", main, True, value=value):
       rows.append(dict(row, on=f"{row['on']}, {name}"))
-  c = compare(main[main.design == "one-out"], **usual)
+  c = scored(main[main.design == "one-out"], **usual)
   rows.append(line("4c", "full chain", c, f"diff <= {TIE}", c["diff"] <= TIE))
   rows.append(safe("4d", g[g.fit == fit]))
   if fit == "lscw":
@@ -609,7 +667,7 @@ def exponents(s, fit="lscw"):
   d = d.dropna().rename("g").reset_index()
   rows = {}
   for key, t in d.groupby(by[:2], observed=True):
-    b = bootstrap(t.g, 0 * t.g, iso_week([f"_{day}T" for day in t.day]))
+    b = bootstrap(t.g, 0 * t.g, blocks(t.day, WEEKS))
     ends = {k: b[k] for k in ("lo95", "hi95")}
     rows[key] = dict(g=t.g.mean(), **ends, below=(t.g < EVEN).mean())
     rows[key]["days"] = len(t)
@@ -730,7 +788,7 @@ def main(results, datasets, dest=None, tex=None):
     "Errors: distance outside the spread in half-spreads, mean over the "
     "held-out quotes of a day, then over days. Differences: "
     f"`{RULE}` minus the other rule, 95% intervals over {BOOT} resamples "
-    "of whole weeks.\n",
+    f"of blocks of {WEEKS} weeks, and of single weeks for the claims.\n",
   ]
 
   tabs = {}
