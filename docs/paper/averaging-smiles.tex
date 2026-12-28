@@ -480,8 +480,8 @@ jumps, as it does at equal strike.
 
 \section{Why rays}\label{sec:sharp}
 
-The bound and the rays are not artifacts of our proof. This section shows what goes wrong with a bound above 24, with averages at
-equal strike, equal delta or equal $k/\sqrt T$, and with other rules that work at equal strike. The proofs are in \cref{app:sharp}.
+Neither the bound nor the rays are artifacts of our proof. With a bound above 24, or with averages at equal strike, equal
+delta or equal $k/\sqrt T$, a butterfly between two arbitrage-free smiles can have a negative price. Other smooth interpolations that work strike by strike can avoid this only by bending flat smiles. The proofs are in \cref{app:sharp}.
 
 \subsection{The constant}\label{sec:constant}
 
@@ -495,25 +495,22 @@ butterfly arbitrage, constant outside a compact set, with
 whose average with equal weights along rays has butterfly arbitrage.
 \end{theorem}
 
-So no constant above 24 works for averages of $V$, at any volatility up to $V^2=24$.
-The reason is the formula \eqref{eq:squares}. Where $V^2-kVV'>24$ and the slope is not zero, the part of the
-density that depends on the value and the slope is strictly convex in some direction.
-Take two points on one ray whose values and slopes differ a little in this direction,
-and let both smiles have density zero there. Then the density of the average is
-negative. A smile has density zero where its call prices are a straight line in the
+So no constant above 24 works for averages of $V$, at any volatility up to $V^2=24$. The reason is the formula
+\eqref{eq:squares}. Where $V^2-kVV'>24$ and the slope is not zero, the part of the density that depends on the value and
+the slope is strictly convex in some direction. Take two points on one ray whose values and slopes differ a little in this
+direction, and let both smiles have density zero there. Then the density of the average is negative. A smile has density zero where its call prices are a straight line in the
 strike. The maximum of such a line and the call prices of a flat smile is
-again a convex price function. This extends each of the two points to a whole smile.
+again a convex price function. In this way each of the two points extends to a whole smile.
 
 Market smiles are rarely that steep. At a total volatility of $20\%$, a smile reaches the bound
 only where $-kV'/V=599$.
 
 \subsection{Equal strike and equal delta}\label{sec:deltas}
 
-Averages at equal strike or at equal delta can have arbitrage however close to flat the two smiles are. By equal delta we mean equal $d_1$ or
-equal $d_2$, that is, equal forward delta $N(d_1)$ or equal $N(d_2)$.\footnote{$N(d_2)$ is the probability of exercise
-$\Prob(S>K)$ only where the smile is flat. Averages of strikes at equal probability of exercise
-are another rule (\cref{sec:data}).} The two
-belong to a family of coordinates with the ray in the middle:
+At equal strike or at equal delta, the average can have arbitrage however close to flat the two smiles are. By equal delta
+we mean equal $d_1$ or equal $d_2$, that is, equal forward delta $N(d_1)$ or equal $N(d_2)$.\footnote{$N(d_2)$ is the
+probability of exercise $\Prob(S>K)$ only where the smile is flat. Averages of strikes at equal probability of exercise
+are another rule (\cref{sec:data}).} The two belong to a family of coordinates with the ray in the middle:
 \begin{equation}\label{eq:theta}
   y_\theta=\frac kV+\theta V
   =-\Bigl(\frac12-\theta\Bigr)d_1-\Bigl(\frac12+\theta\Bigr)d_2,
@@ -523,8 +520,8 @@ Here $y_{-1/2}=-d_1$, $y_0$ is the ray and $y_{1/2}=-d_2$. By \cref{lem:coordina
 $y_\theta$ is strictly increasing in $k$ along every smile without butterfly arbitrage. For
 $\theta=\frac12$ its values are bounded below if $S$ can vanish, and the average is then defined only
 where both smiles have the value $y$. On rays this does not happen.
-At equal delta, \citet[Theorem~4.6]{lucic2022normalizing} studies when averages keep option prices
-increasing in time. The next theorem is about the other half, their convexity in the strike. Let
+At equal delta, \citet[Theorem~4.6]{lucic2022normalizing} studies when averages keep option prices increasing in time.
+The next theorem is about the other form of arbitrage, prices that are not convex in the strike. Let
 $v_i(y)$ be the volatility of $V_i$ at the value $y$ of $y_\theta$. For a continuous
 and strictly monotone function $f$, the average of $f(V)$ at equal $y_\theta$ with the
 weight $u$ is the curve with $f(v_u(y))=(1-u)f(v_0(y))+u\,f(v_1(y))$ and
@@ -546,33 +543,30 @@ strike except the money. For averages of a power or of the logarithm of $V$ at
 equal $y_\theta$ it can have $g<0$ at any given value of $y_\theta$.
 \end{theorem}
 
-So at equal strike or equal delta no bound on the value and the slope helps, unless it excludes all
-nearly flat smiles. If $\bar v^2<24$ and $\varepsilon$ is small, both smiles satisfy
-\eqref{eq:condition}, and their averages along rays are free of butterfly arbitrage. Averages of $V^2$
-at equal strike never fail at the money \citep[Corollary~1]{lefloch2026linear}. At every other strike
-they can.
+So at equal strike or equal delta, no check of the value and the slope of each smile is enough, unless it rejects all nearly
+flat smiles. Along rays the check \eqref{eq:condition} is enough: if $\bar v^2<24$ and $\varepsilon$ is small, both smiles of
+the theorem satisfy it, and their averages along rays are free of butterfly arbitrage. Averages of $V^2$ at equal strike
+never have a negative density at the money \citep[Corollary~1]{lefloch2026linear}. At every other strike they can.
 
-Here is an example for the usual rule. Let a stock rise by 5\% or fall by 25\% on a report before the first expiry, and rise by
-24\% or fall by 12\% on a court ruling between the two.\footnote{Independent moves with mean
+Here is an example for the usual rule. Before the first expiry a report moves a stock up by 5\% or down by 25\%. Between the
+two expiries a court ruling moves it up by 24\% or down by 12\%.\footnote{Independent moves with mean
 zero, on top of lognormal returns with total volatilities of 2\% and 3\% up to the two
-expiries.} Both smiles come from a model, so they are free of arbitrage. Halfway between them,
+expiries.} Both smiles come from a model, so they are free of arbitrage. But halfway between them,
 the usual rule gives a probability of $-0.7\%$ to prices between 77.5\% and 84\% of the forward.
 
-Two smiles with opposite slopes show the difference. Let both have density zero at the
-same strike or on the same ray, with the same volatility there and the slopes $\delta$
-and $-\delta$ in the coordinate of the average: $V'$ at equal strike and $v'$ along
-rays. In the average of $f(V)$ with equal weights the slopes cancel, and at this point
+Two smiles with opposite slopes show why the coordinate matters. Let both have density zero at the same strike or on the
+same ray, with the same volatility there and the slopes $\delta$ and $-\delta$ in the coordinate of the average: $V'$ at
+equal strike and $v'$ along rays. In the average of $f(V)$ with equal weights the slopes cancel, and at this point
 \begin{equation}\label{eq:opposite}
   g=-\delta^2\Bigl(\frac{k^2}{V^2}-\frac{V^2}4-\frac{V f''(V)}{f'(V)}\Bigr)
   \qquad\text{and}\qquad
   \Psi=\delta^2\Bigl(\frac v4+\frac2v+\frac{f''(v)}{f'(v)}\Bigr) ,
 \end{equation}
-at equal strike and along rays. Far from the money a slope of either sign adds density at equal strike,
-and this is lost where the two slopes cancel. For averages of $V^2$ the density is negative from about
-one standard deviation on, $|k|/V>(1+V^2/4)^{1/2}$. Along rays a slope costs density, so the average
-gains some. At equal delta and at market volatilities, this effect appears only far from the money. But for averages of a
-power or of the logarithm of $V$, a small difference in value together with a much smaller one in slope
-is enough for a failure at any delta.
+at equal strike and along rays. At equal strike and far from the money, a slope of either sign adds density. Where the two slopes cancel, this density is
+lost. For averages of $V^2$ the density is negative from about one standard deviation on, $|k|/V>(1+V^2/4)^{1/2}$. Along
+rays a slope costs density, so the average gains some. At equal delta and at market volatilities, two opposite slopes
+do harm only far from the money. But for averages of a power or of the logarithm of $V$, a small difference in value
+together with a much smaller one in slope is enough for a negative density at any delta.
 
 \paragraph{Equal $k/\sqrt T$.} If there are only two expiries, White's rule
 \citep[Section~3.1]{white2012local} averages $\log V$ at equal $x=k/\sqrt T$. Let $\sigma_i(x)=V_i(x\sqrt{T_i})/\sqrt{T_i}$ be the implied volatilities of two
@@ -589,18 +583,18 @@ $\sigma_i$ outside an interval of length $\varepsilon$, such that for every $0<s
 \eqref{eq:white} has $g<0$ at $x_0$.
 \end{proposition}
 
-So this rule can fail at every strike, also at the money, even if both smiles are nearly flat. Where $\sigma'=0$, the
-condition $g\ge0$ says that $(\log\sigma)''\ge-1/\sigma^2$. This bound is strictly concave in
-$\log\sigma$. So the average of two smiles that attain it with different volatilities violates it. Along
-rays the bound is $v''\ge-v$, and averages of $V$ keep it. White notes that the order in time can fail
-too. On the market this is the more common failure (\cref{sec:cost}).
+So with White's rule a butterfly can have a negative price at any strike, also at the money, even if both smiles are
+nearly flat. Where $\sigma'=0$, the condition $g\ge0$ says that $(\log\sigma)''\ge-1/\sigma^2$. This bound is strictly
+concave in $\log\sigma$. So the average of two smiles that attain it with different volatilities violates it. Along rays
+the bound is $v''\ge-v$, and averages of $V$ keep it. White notes that an option can also cost less than one that expires
+earlier. On the market this is the more common failure (\cref{sec:cost}).
 
 \subsection{Any rule at equal strike}\label{sec:strike}
 
-\Cref{thm:deltas} is about averages, and it holds for every weight, also for one that depends on the
-volatilities at the money as in \eqref{eq:weight} (\cref{app:sharp}). We now leave averages and take any fixed function
-$P$ of the strike $K$ and of the two prices at $K$. Its value has to lie between the two prices, or
-the calendar order fails.
+\Cref{thm:deltas} is about averages. It holds for every weight, also for one that depends on the volatilities at the
+money as in \eqref{eq:weight} (\cref{app:sharp}). Another rule at equal strike could still do better. So we now take any
+fixed function $P$ of the strike $K$ and of the two prices at $K$. Its value has to lie between the two prices, or an
+option costs less than one that expires earlier.
 
 \begin{theorem}[rules at equal strike]\label{thm:strike}
 Let $P(K,c_0,c_1)$ be a function of $K>0$ and $(1-K)^+<c_0\le c_1<1$ with
@@ -615,22 +609,19 @@ $c_1$ in an interval $(c_0,c_*)$ with $c_*>c_0$. If $P$ has a derivative in $c_1
 $P=c_1$ everywhere or $P=c_0$ everywhere.
 \end{theorem}
 
-So no such rule lies strictly between the two prices at all points with $c_0<c_1$. A smooth one
-returns the earlier smile for every pair or the later one for every pair, so it does not interpolate.
+So no such rule lies strictly between the two prices at all points with $c_0<c_1$. A smooth one returns the earlier smile
+for every pair, or the later one for every pair. It does not interpolate at all.
 
-The idea of the proof is as follows. Flat smiles determine the rule: by (b) it is
-$V=m(V_0,V_1)$ with the same function $m$ at every strike. Now let the first smile
-be flat, and let the call prices of the second one be a straight line between two large
-strikes. A call with the volatility $v$ costs about $e^{-k^2/(2v^2)}$ there. In the
-limit of large strikes, convexity becomes an inequality between the numbers
-$m^{-2}-V_1^{-2}$ at two volatilities $V_1$. If $m>V_0$ as soon as $V_1>V_0$, it forces $m=V_1$.
-Otherwise $m$ stays at $V_0$ at first, and it can leave $V_0$ only with a kink or a jump.
+The idea of the proof is that flat smiles determine the rule: by (b) it is $V=m(V_0,V_1)$ with the same function $m$ at every
+strike. Now let the first smile be flat, and let the call prices of the second one be a straight line between two large
+strikes. A call with the volatility $v$ costs about $e^{-k^2/(2v^2)}$ there. In the limit of large strikes, convexity
+becomes an inequality between the numbers $m^{-2}-V_1^{-2}$ at two volatilities $V_1$. If $m>V_0$ as soon as $V_1>V_0$, it
+forces $m=V_1$. Otherwise $m$ stays at $V_0$ at first, and it can leave $V_0$ only with a kink or a jump.
 
-So at equal strike one has to give something up. Averages of the call prices bend flat smiles, and
-averages of $V$ or of $V^2$ need more than a bound on the value and the slope. The rule
-$V=\max(V_0,\lambda V_1)$ with $0<\lambda<1$ satisfies (a) and (b) (\cref{app:sharp}). But it has no
-derivative where $V_0=\lambda V_1$, so the smile can have a kink there. And where $V_1$ is only a little above
-$V_0$, it returns $V_0$.
+So at equal strike one has to give something up. Averages of the call prices bend flat smiles. Averages of $V$ or of $V^2$
+need more than a bound on the value and the slope. The rule $V=\max(V_0,\lambda V_1)$ with $0<\lambda<1$ satisfies (a) and
+(b) (\cref{app:sharp}), but the smile can have a kink where $V_0=\lambda V_1$. And where $V_1$ is only a little above $V_0$,
+the rule returns $V_0$.
 
 Averages of $V$ along rays are smooth, keep flat smiles flat, and need only the condition of \cref{thm:black}.
 
