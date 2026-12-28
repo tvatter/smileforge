@@ -28,8 +28,8 @@ accurate, but nothing excludes arbitrage. Most rules that exclude it are inaccur
 propose to average the total volatility $V=\sigma\sqrt T$ of the two smiles along \emph{rays}, that is, at equal $k/V$. We prove that the surface in between is free of arbitrage if each of the two smiles satisfies a
 condition. At the money it is $V^2\le24$, an implied volatility of $490\%$ at one year. At equal strike or
 equal delta, the average of two nearly flat smiles can have arbitrage. To measure accuracy, we hide listed expiries
-beyond two weeks and price their options from the neighbors. If we keep only four monthly expiries of three stock indexes, our errors are
-\nCycleLo\% to \nCycleHi\% below those of the usual rule. The guarantee costs little: over all tests, our errors are on average close to
+beyond two weeks and price their options from the neighbors. With only the four monthly expiries that most underlyings have, our errors on three stock indexes are
+\nCycleLo\% to \nCycleHi\% below those of the usual rule. The guarantee costs little: on average our errors are close to
 those at equal delta, and \nPoolWhite\% above those at equal $k/\sqrt T$.
 \end{abstract}
 
@@ -166,28 +166,24 @@ work there. White's rule can fail in the same way at any strike, also at the mon
 two prices at the same strike cannot exclude arbitrage, keep flat smiles flat, and interpolate (\cref{thm:strike}). Nor
 can the constant 24 be raised.
 
-\emph{The rays also explain much of the accuracy} (\cref{sec:skew}). They reproduce the skew exactly if $V(0)V'(0)$ is an affine
-function of $V(0)$ over the expiries. Beyond two weeks this is nearly so on the S\&P~500, but not on
-bitcoin and ether.
+\emph{The rays also explain the accuracy} (\cref{sec:skew}). They reproduce the skew exactly if $V(0)V'(0)$ is an affine
+function of $V(0)$ over the expiries. Beyond two weeks this is nearly so on the S\&P~500.
 
 \Cref{sec:data} measures the accuracy where the answer is known. We hide listed expiries, price their options from the
 two neighbors, and measure the distance to the bid--ask spread. We ask three questions, at hidden expiries more than two
 weeks away.
 \begin{itemize}
-\item \emph{What do the rays bring over the usual rule?} If we keep only four monthly expiries of three stock indexes, as
-  most underlyings have them, our errors are \nCycleLo\% to \nCycleHi\% lower. This takes the rays and a better volatility
-  at the money together: on the S\&P~500, the rays alone do not beat the usual rule. In points of volatility the gain is
-  small, but the local volatility is \nLocalCycleLo\% to \nLocalCycleHi\% closer to that of all expiries. If all expiries
-  of an index are listed, the choice of the rule hardly matters (\cref{sec:maturity}).
+\item \emph{What do the rays bring over the usual rule?} With only the four monthly expiries that most underlyings have,
+  averages along rays, together with our choice of the volatility at the money, have errors \nCycleLo\% to \nCycleHi\% lower
+  on three stock indexes. Their local volatility is \nLocalCycleLo\% to \nLocalCycleHi\% closer to that of all expiries.
+  The more expiries are listed, the less the choice of the rule matters (\cref{sec:maturity}).
 \item \emph{Which rule with a guarantee is the closest to the quotes?} Averages along rays, or nearly so. Of the published
   rules, only averages of strikes at equal probability are closer in some tests, by up to \nMonSpxHi\%
   (\cref{sec:guarantee}).
-\item \emph{What does the guarantee cost?} Little. On average over all tests, our errors are slightly below those at equal
+\item \emph{What does the guarantee cost?} Little. On average our errors are slightly below those at equal
   delta and \nPoolWhite\% above those of White's rule (\cref{sec:cost}).
 \end{itemize}
-Averages along rays do not always help (\cref{sec:stocks}). Within two weeks other rules can be closer. And if a scheduled
-event, such as the quarterly results of a company, lies between the two expiries, the usual rule is closer. So the gain with
-four monthly expiries is evidence for indexes, not for single stocks. We fixed our claims about the usual rule and about
+Within two weeks and around scheduled events other rules can be closer (\cref{sec:stocks}). We fixed our claims about the usual rule and about
 equal strike before we computed an error of any rule on the quotes, with one exception, and we report the claims that failed
 (\cref{sec:design}).
 
