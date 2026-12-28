@@ -1309,9 +1309,10 @@ $\lambda$ unless the smile is flat. The proposition also shows that a flat smile
 averaged with every smile $V_1$ without butterfly arbitrage, at any volatility. If $v_0$ is
 constant, then $(1-u)v_0+u\,v_1$ is $u\,v_1$ plus a constant.
 
-After the last expiry a constant can be added on every ray without any condition. It keeps $V(0)V'(0)$ fixed,
-so the slope of the implied volatility at the money decays like $1/T$, which is faster than on the market
-(\cref{sec:skew}). A factor $c>1$ on every ray keeps $V'(0)$ fixed, which is closer to the market. But unless the smile is flat, $c$ cannot be arbitrarily large, as we have just seen. \Cref{thm:black} tells how far one can go. The
+After the last expiry one can add a constant on every ray, without any condition. It keeps $V(0)V'(0)$ fixed, so the slope of
+the implied volatility at the money decays like $1/T$, which is faster than on the market (\cref{sec:skew}). A factor $c>1$ on
+every ray keeps $V'(0)$ fixed, which is closer to the market. But as we have just seen, $c$ cannot be arbitrarily large unless
+the smile is flat. \Cref{thm:black} tells how far one can go. The
 smile $V_n$ with the factor $c$ is $cV_n(k/c)$ in strikes. If it is free of butterfly arbitrage and satisfies the condition of
 \cref{thm:black} together with $V_n$, then so do all factors between $1$ and $c$, because they are the averages of these two
 smiles along rays. At equal strike, a constant added to $V^2$ needs a check
@@ -1331,7 +1332,7 @@ The factor $Z$ can contain any number of events, of any size, and it is zero aft
 smile satisfies
 \eqref{eq:near} wherever $V\le(24\,s)^{1/3}$. The right side is $0.62$ for $s=1\%$, $0.78$ for $2\%$
 and $0.99$ for $4\%$. If a default is possible, a put is worth at least $K$ times its probability. So $d_2$ is bounded above,
-$V\to\infty$ as $k\to-\infty$, and the bound on $V$ holds only down to some strike. The reason is a bound on the probability of exercise. For $k\ge0$ it is at most $V/s$
+$V\to\infty$ as $k\to-\infty$, and the bound on $V$ holds only down to some strike. The lemma comes from a bound on the probability of exercise. For $k\ge0$ it is at most $V/s$
 times $N(d_2)$, and \eqref{eq:digitals} turns this into a bound on the slope.
 
 \begin{proof}[Proof of \cref{lem:events}]
@@ -1385,8 +1386,8 @@ functions converge to $C'(K)$, and those of the smiles to $V'$. Both statements 
 
 \section{Why rays: proofs}\label{app:sharp}
 
-This appendix proves the statements of \cref{sec:sharp}. Write $C_s(K)$ for the call prices at a constant volatility $s$. All examples are built
-from flat smiles and from straight lines of call prices.
+This appendix proves the statements of \cref{sec:sharp}. Write $C_s(K)$ for the call prices at a constant volatility $s$. All examples are built in the same way: we start from the call prices of a flat smile and replace them by straight lines where
+these are higher.
 
 \begin{lemma}[lines of prices]\label{lem:completion}
 \begin{enumerate}[label=(\alph*)]
@@ -1667,13 +1668,15 @@ convex.
 
 \section{Averages of other quantities}\label{app:other}
 
-This appendix averages three other quantities along rays. The total variance needs a weaker condition
-than \cref{thm:black}, normal volatility needs none, and the logarithm of $V$ needs a stronger one.
-\Cref{tab:variants} has the errors of the first two on the
-hidden expiries of \cref{sec:data}, and Table~\ref{S-tab:loose} of the supplement those of the third.
+Three other quantities can be averaged along rays, too. The total variance needs a weaker condition than that of
+\cref{thm:black}, normal volatility needs none, and the logarithm of $V$ needs a stronger one. \Cref{tab:variants} has the
+errors of the first two on the hidden expiries of \cref{sec:data}, and Table~\ref{S-tab:loose} of the supplement those of the
+third.
 
-Averages of $V^2$ along rays have errors \nVarianceLo\% to \nVarianceHi\% above those of $V$, and the difference is significant in every row. Averages of normal volatility along rays are significantly closer than those of $V$ in one row only,
-the monthly chain of SPX in 2023 and 2024. In \nTestNormalOurs{} rows, among them all sparse chains, they are significantly farther.
+Neither of the first two is closer to the quotes than averages of $V$ on the sparse chains. Averages of $V^2$ along rays have
+errors \nVarianceLo\% to \nVarianceHi\% above those of $V$, and the difference is significant in every row. Averages of normal
+volatility along rays are significantly closer than those of $V$ in one row only, the monthly chain of SPX in 2023 and 2024. In
+\nTestNormalOurs{} rows, among them all sparse chains, they are significantly farther.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -1923,9 +1926,10 @@ $X_i''=-3r_i^3$, and the average with equal weights has $\Psi/v=-0.14$.
 
 \section{The error of the skew}\label{app:skews}
 
-This appendix derives \eqref{eq:skew}, and the error of the skew for three rules that exclude arbitrage
-without a condition like \eqref{eq:condition}. With $a$, $b$, $\gamma$, $x$ and $\mu$ as in \cref{sec:skew}, the
-relative error of $b$ is $\frac12\mu(1-\mu)x^2$ times a factor, up to terms of order $x^3$.
+How far a rule misses the skew depends on how it interpolates the pairs $(a,b)$ of \cref{sec:skew}. This appendix derives
+\eqref{eq:skew}, and then the error of the skew for three rules that exclude arbitrage without a condition like
+\eqref{eq:condition}. With $a$, $b$, $\gamma$, $x$ and $\mu$ as in \cref{sec:skew}, the relative error of $b$ is
+$\frac12\mu(1-\mu)x^2$ times a factor, up to terms of order $x^3$.
 
 \paragraph{Chords.} Let a rule put the points $(a^q,z)$ with $z=a^pb$ on a chord, or $(\log a,z)$ if
 $q=0$. With derivatives in $\log a$, the chord exceeds the curve by $\frac12\mu(1-\mu)x^2(z''-qz')$ to
