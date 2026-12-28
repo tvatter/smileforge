@@ -71,10 +71,10 @@
 % columns certified and fits. A tenth: Table of errors, After, BTC and SPX, LSCW
 % against CVI, optimized.
 \begin{abstract}
-We build implied volatility surfaces free of static arbitrage at every strike
-and time up to the last expiry, in four steps. \emph{Fit}: each slice of total
-variance is a cubic spline with straight wings, in any parametrization and by
-any method. \emph{Repair}: the conditions against arbitrage are the signs of
+We build spline-based implied volatility surfaces free of static arbitrage at
+every strike and time up to the last expiry, in four steps. \emph{Fit}: each
+slice of total variance is a cubic spline with straight wings, in any
+parametrization and by any method. \emph{Repair}: the conditions against arbitrage are the signs of
 finitely many polynomials, and small quadratic programs restore those that the
 fit breaks. \emph{Certify}: a test proves the conditions for the stored numbers,
 or rejects the surface. \emph{Interpolate}: averages of total volatility along
