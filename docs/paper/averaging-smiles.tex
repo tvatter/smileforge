@@ -116,9 +116,7 @@ two distributions by the Bass martingale, the martingale between them that is cl
 (\citealt{conze2021bass}; \citealt[Lemma~1 in Section~2]{qin2024robust}). But most of them are inaccurate where the
 expiries are far apart. If one keeps only expiries of the S\&P~500 that are at least $2.2$ times as far away as the one before, the errors of
 these rules are $\nMoreLo$ to $\nMoreHi$ times those of the rule that we recommend (\cref{tab:free}). All but the averages at
-equal probability are even less accurate than the usual rule (\cref{sec:guarantee}). One more rule represents each smile by a
-function and averages the inverses of these functions \citep[Section~9]{carr2015game}. It needs functions with log-concave
-densities and a further condition.
+equal probability are even less accurate than the usual rule (\cref{sec:guarantee}).
 
 \begin{figure}[t]
 \begin{minipage}[c]{0.45\textwidth}
@@ -730,8 +728,9 @@ Some known approaches exclude arbitrage and keep flat smiles flat, too. One is a
 between the two expiries. Another is the Bass martingale. It asks only for ordered smiles, the later one with a finite second
 moment \citep[Theorem~1.5]{backhoff2020martingale}. But for each pair of expiries one has to solve a fixed-point equation, or
 several if the pair splits into components \citep{conze2021bass,acciaio2025calibration}. A third is the rule of
-\citet[Section~9]{carr2015game}. If its functions differ only in their scale, the surfaces are those of
-\citet[Section~3]{tehranchi2020black}.
+\citet[Section~9]{carr2015game}, which represents each smile by a function and averages the inverses of these functions. It
+needs functions with log-concave densities and a further condition. If the functions differ only in their scale, the surfaces
+are those of \citet[Section~3]{tehranchi2020black}.
 
 \section{The skew between two expiries}\label{sec:skew}
 
