@@ -7,7 +7,8 @@ It needs the evaluation code, experiments.benchmark, on the path. RESULTS is the
 folder of one complete run: every data set in rules-DATASET/, the tables of
 `bench rules-report` in rules-report/, the products in rules-money-spx-2026.csv,
 the single stocks with their report in stocks/, the tables of `rules_log report`
-in rules-log/, and in tables/ the rows that these reports write with --tex
+in rules-log/, those of svi_report.py on the smiles of raw SVI in svi/, and in
+tables/ the rows that these reports write with --tex
 (rules_tex.py). The program names what is missing and stops. The errors, the
 means over days and the bootstrap by blocks of weeks are those of
 rules_report.py.
@@ -44,7 +45,7 @@ import pyarrow.parquet as pq
 try:
   from experiments.benchmark import rules_report as rr
   from experiments.benchmark import stocks as st
-  from experiments.benchmark.rules_run import MAIN, SECOND
+  from experiments.benchmark.rules_run import MAIN, SECOND, THIRD
 except ImportError as error:
   sys.exit(
     f"no evaluation code ({error}): put the folder src with "
@@ -200,6 +201,7 @@ OWN = (
   "changes",
   "loose",
   "loose-second",
+  "svi",
   "surfaces",
   "surfaces-second",
   "stocks-monthly",
@@ -286,6 +288,7 @@ def needed(rows):
       for t in ("gaps", "fits")
     ),
     "repair.csv",
+    *(f"svi/{t}" for t in ("days.parquet", "smiles.csv")),
     *REPORTS,
     "rules-money-spx-2026.csv",
     *(f"stocks/{t}.parquet" for t in ("errors", "gaps", "chains")),
@@ -397,6 +400,18 @@ def by_day(x):
 
 def second_fit(root, ds):
   return by_day(load(root, ds, SECOND)[0])
+
+
+def third_fit(root):
+  """The same for raw SVI, from the table of svi_report.py, by data set."""
+  t = pd.read_parquet(root / "svi" / "days.parquet")
+  return {
+    ds: {
+      design: y.pivot(index="day", columns="rule", values="error")
+      for design, y in x.groupby("design")
+    }
+    for ds, x in t.groupby("data")
+  }
 
 
 def level(x):
@@ -889,6 +904,68 @@ def cost(m):
     max(best.values()) - 1 <= max(c["change"] for c in white.values()) + 1e-12,
     "1, 5.4: no rule without a guarantee is closer than White's at its best",
   )
+
+
+def svi(root, m):
+  """The supplement: the paper's conclusions with the smiles of raw SVI, as
+  protocol.md states them ("A third fit"), and these smiles themselves."""
+  days = f"days_{THIRD}"
+  tables["svi"] = errors(m, ("rays", SQUARE, "usual", "strike"), THIRD)
+  e = {(ds, d): t.mean() for ds in DATA for d, t in m[ds][days].items()}
+  few = [k for k in e if k[0] not in COINS and k[1] != "monthlies"]
+  gains = {
+    (k, r): 1 - e[k][r] / e[k]["usual"] for k in e for r in ("rays", SQUARE)
+  }
+  says(len(few) == 12, "supplement: twelve cases with few expiries")
+  says(
+    min(gains[k, r] for k in few for r in ("rays", SQUARE)) > 0,
+    "supplement: SVI, both averages along rays beat the usual rule",
+  )
+  for name, chains in (("Cycle", ("cycle",)), ("Sparse", SPARSE)):
+    for square, r in (("", "rays"), ("Square", SQUARE)):
+      v = [gains[k, r] for k in few if k[1] in chains]
+      span(f"Svi{square}{name}", v)
+  rest = {(k, r): e[k][r] / e[k]["usual"] for k in few for r in PUBLISHED[1:]}
+  says(
+    min(rest.values()) > 1,
+    "supplement: SVI, four rules with a guarantee are behind the usual one",
+  )
+  put("SviFreeLo", min(rest.values()), 1)
+  put("SviFreeHi", max(rest.values()), 1)
+  names = dict(zip(COST, ("One", "Two", "White")))
+  for r, name in names.items():
+    c = rr.pooled([t for ds in DATA for t in m[ds][days].values()], "rays", r)
+    pct(f"SviPool{name}", c["change"], digits=1, sign=True)
+    notes.append(f"all rows, SVI, from {r}: {interval(c, 1)}")
+    says(c["change"] <= 0.1, f"supplement: SVI, the cost against {r}")
+  # the test on every row, and where it has another outcome than with CVI
+  test = {
+    (fit, k, r): tested(m[k[0]][f"days_{fit}"][k[1]], r, "rays")
+    for fit in (MAIN, THIRD)
+    for k in e
+    for r in ("usual", "strike", SQUARE, *COST, *PUBLISHED)
+  }
+  usual = [test[THIRD, k, "usual"] for k in e]
+  put("SviRows", len(e))
+  put("SviTest", sum(v == 1 for v in usual))
+  says(min(usual) >= 0, "supplement: SVI, nowhere behind the usual rule")
+  turned = [x[1:] for x, v in test.items() if v * test[MAIN, x[1], x[2]] == -1]
+  notes.append(f"SVI, a significant difference of the other sign: {turned}")
+  put("SviTurned", len(turned))
+  put("SviTests", len(test) // 2)
+  s = pd.read_csv(root / "svi" / "smiles.csv").set_index("data").loc[[*DATA]]
+  says(not s.without.any(), "supplement: SVI, the conditions of all smiles")
+  put("SviSmiles", (s.smiles_all + s.smiles_few).sum())
+  put("SviFits", s.fits.sum())
+  put("SviRefused", s.refused.sum())
+  one, cvi = s.loc["spx-2026"], pd.read_csv(root / "repair.csv").iloc[0]
+  put("SviOff", one.off)
+  put("SviOffMain", cvi.off)
+  pct("SviInside", one.inside)
+  pct("SviInsideMain", cvi.inside, digits=1)
+  pct("SviCrossed", one.crossed_all)
+  put("SviChange", one.change50)
+  put("SviChangeFew", math.ceil(one.change95))
 
 
 def comparisons(m):
@@ -1733,6 +1810,8 @@ def main():
   with ProcessPoolExecutor(4) as pool:
     for ds, days in zip(DATA, pool.map(second_fit, [root] * len(DATA), DATA)):
       m[ds][f"days_{SECOND}"] = days
+  for ds, days in third_fit(root).items():
+    m[ds][f"days_{THIRD}"] = days
   gaps = {
     ds: pd.read_parquet(root / f"rules-{ds}" / "gaps.parquet")
     for ds in (*DATA, *OTHERS)
@@ -1743,6 +1822,7 @@ def main():
   guaranteed(m)
   squares(m)
   cost(m)
+  svi(root, m)
   asterisks(m)
   expiries_near(m)
   violations(gaps)
