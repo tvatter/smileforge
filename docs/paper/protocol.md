@@ -1587,6 +1587,54 @@ Decided on 29 December 2026, when every result above was known. SVI is the smile
 
 We make no claim on the size of the gains, which we expect to be smaller than with CVI, on `monthly`, where the usual rule is close to ours with CVI too, or on the coins. The Diebold–Mariano tests of the paper are reported in every case. If one of the four fails, the paper says so, and nothing in the fit or in the comparison is changed to repair it.
 
+### Results with raw SVI
+
+Run on 29 December 2026 at a56d83b, after the text above was committed (e863ee1) and pushed. The errors by day come from `svi_report.py`, with the functions of the other fits. CVI and LSCW are on the same days as SVI here.
+
+**The conclusions are the same: all four points hold.**
+
+| Point | SVI | CVI | LSCW |
+|---|---|---|---|
+| 1. Smiles that meet neither condition | 0 of 289,257 | 0 | 0 |
+| 2. Cases of 12 in which both averages along rays beat the usual rule | 12 | 12 | 12 |
+| – their change from the usual rule, V | −11% to −49% | −14% to −63% | −15% to −64% |
+| – the same, V² | −7% to −44% | −10% to −55% | −10% to −56% |
+| 3. Errors of `blend`, `implicit`, `diffusion`, `bass` over that of the usual rule | 1.3 to 5.4 | 1.4 to 5.7 | 1.4 to 5.9 |
+| 4. Change of `rays` over all rows, from `d1` | −0.6% | −0.8% | −0.9% |
+| – from `d2` | −0.8% | −0.7% | −0.7% |
+| – from `white` | +2.7% | +5.0% | +4.8% |
+
+Mean errors with SVI beyond two weeks, in half-spreads, and the changes from the usual rule with each fit:
+
+| Data | Chain | `rays` | usual rule | V: SVI | V: CVI | V: LSCW | V²: SVI | V²: CVI | V²: LSCW |
+|---|---|---|---|---|---|---|---|---|---|
+| `spx-2023-24` | cycle | 0.826 | 0.988 | −16% | −30% | −30% | −10% | −15% | −16% |
+| `spx-2023-24` | monthlies | 0.754 | 0.795 | −5% | −7% | −8% | −1% | +8% | +8% |
+| `spx-2023-24` | thin-0.4 | 0.879 | 1.049 | −16% | −35% | −36% | −11% | −26% | −27% |
+| `spx-2023-24` | thin-0.8 | 1.484 | 2.669 | −44% | −54% | −55% | −33% | −40% | −42% |
+| `spx-2026` | cycle | 1.235 | 1.487 | −17% | −59% | −59% | −14% | −48% | −49% |
+| `spx-2026` | monthlies | 1.287 | 1.372 | −6% | −36% | −37% | −4% | −20% | −22% |
+| `spx-2026` | thin-0.4 | 1.244 | 1.445 | −14% | −49% | −49% | −11% | −39% | −39% |
+| `spx-2026` | thin-0.8 | 1.735 | 3.398 | −49% | −63% | −64% | −44% | −55% | −56% |
+| `ndx` | cycle | 0.466 | 0.546 | −15% | −26% | −26% | −12% | −22% | −23% |
+| `ndx` | monthlies | 0.416 | 0.449 | −7% | −16% | −16% | −5% | −12% | −13% |
+| `ndx` | thin-0.4 | 0.573 | 0.685 | −16% | −22% | −29% | −13% | −19% | −27% |
+| `ndx` | thin-0.8 | 1.057 | 1.726 | −39% | −44% | −47% | −32% | −35% | −40% |
+| `rut` | cycle | 0.218 | 0.261 | −16% | −22% | −23% | −11% | −15% | −16% |
+| `rut` | monthlies | 0.177 | 0.200 | −12% | −17% | −18% | −7% | −10% | −11% |
+| `rut` | thin-0.4 | 0.236 | 0.265 | −11% | −14% | −15% | −7% | −10% | −10% |
+| `rut` | thin-0.8 | 0.511 | 0.702 | −27% | −31% | −33% | −16% | −17% | −19% |
+| `btc-2022-24` | thin-0.4 | 0.590 | 0.859 | −31% | −33% | −33% | −29% | −31% | −32% |
+| `btc-2022-24` | thin-0.8 | 1.092 | 2.170 | −50% | −51% | −51% | −48% | −49% | −49% |
+| `eth-2022-24` | thin-0.4 | 0.634 | 0.826 | −23% | −27% | −27% | −20% | −25% | −25% |
+| `eth-2022-24` | thin-0.8 | 1.300 | 2.281 | −43% | −45% | −45% | −40% | −42% | −43% |
+
+- **The gains are smaller with SVI, most of all on SPX in 2026**, where they are 17% instead of 59% on `cycle`. SVI is farthest from the quotes there: its smile is inside the spread for 36% of the quotes that it is fitted to, against 99.9% with CVI, and its median distance from the mid is 16 basis points against 1, over all quotes beyond two weeks. On the other data sets the smile is inside for 58% to 96%. (The 26 to 27 basis points for `spx-dev` above, and the 13 of CVI, are means over the expiries of the median of each one.)
+- **Tests.** With SVI, `rays` is significantly closer than the usual rule in 18 of the 20 rows, against 17 with CVI. The other two are `monthlies` of `ndx` and `rut`. For `rays-variance` the test is not significant on `cycle` of `rut`. No difference between `rays` and another rule that is significant with CVI is significant with the other sign.
+- **The pairs of smiles.** The theorem on averages of V needs the same one of its two conditions for both smiles on every ray. 396 of 263,585 pairs fail that, on rays beyond the quotes. There, too, no average of V has a negative density.
+- **Fits refused by the check:** 202 of 25,874, of which 158 of 6,995 on `ndx`, most often because two smiles still cross somewhere. All the comparisons leave out these days and chains. On `ndx` they are 25 of 876 days for `monthlies` and 16 for `thin-0.4`, and without them no mean error with CVI changes by more than 0.007.
+- **Crossings.** With all expiries kept, 57% to 64% of the pairs of neighboring smiles of the indexes cross at some strike after the first step, and 36% of those of the coins. The second step changes the volatility at a quote by 0.6 to 2.1 basis points in the median, by 18 to 63 at the 95% quantile and by 65 to 266 at the 99% quantile.
+
 ## Deviations
 
 1. **Index closes of 2023.** Decided on 24 December 2026, before the option quotes were requested (the access test above apart). ThetaData's free plan has option chains from June 2023 but the index from January 2024 only. The closes of June to December 2023 come from FRED's series SP500 instead, with 3 July and 24 November 2023 as early closes. The two sources agree to the cent on all 502 trading days of 2024 and 2025. The close decides only which side of a strike is read, put or call, and which strikes near the money give the forward. As a check, the claims are also reported for 2023 and 2024 apart.

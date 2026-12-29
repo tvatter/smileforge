@@ -797,6 +797,51 @@ those of bitcoin and on \nRepairEth\% of those of ether, if all expiries are kep
 volatility at a quote is below $\nRepairMedian$ basis points. The largest is \nRepairLargest{} basis points, and
 \nRepairSmiles\% of the smiles change by more than one at some quote.
 
+\paragraph{Raw SVI.} Many practitioners fit the raw SVI formula \citep{gatheral2014arbitrage}, which has five parameters for each
+expiry and makes $V^2$ a hyperbola in $k$. We fit each expiry on its own. Among the smiles without butterfly arbitrage we take the
+one closest to the middle of the quoted spreads, in least squares with the weights of CVI, and we start from the
+method of \citet{demarco2009quasi}. Smiles that are fitted one by one can cross. So a second step changes those that do by as little as
+needed, until the later one is nowhere below the earlier one. A program then checks all smiles of a day in rational arithmetic, as
+for the other fits. It refused \nSviRefused{} of \nSviFits{} fits.
+
+For example, take SPX in 2026 with all expiries kept. After the first step \nSviCrossed\% of the pairs of neighboring smiles cross at some
+strike. At expiries more than two weeks away, the second step changes the volatility at a quote by \nSviChange{} basis point in the median,
+and by less than \nSviChangeFew{} at 95\% of the quotes. There the median distance from the smile to the middle of the spread is \nSviOff{} basis
+points, against \nSviOffMain{} with CVI, and the smile is inside the spread for \nSviInside\% of the quotes, against \nSviInsideMain\%: five
+parameters cannot follow every quote. Our other samples are easier, with \nSviInsideRestLo\% to \nSviInsideRestHi\% of the quotes. This error
+of the fit is there under every rule, so with raw SVI the rules differ less.
+
+But the conclusions are the same. We fixed what this means before we ran raw SVI on these data, though after all other results.
+At every strike each of the \nSviSmiles{} smiles satisfies the condition of Theorem~\ref{A-thm:variance}, and one of the two of
+Theorem~\ref{A-thm:black}. On each ray this theorem needs the same one of the two for both smiles, and \nSviPairsFail{} of \nSviPairs{} pairs
+fail that on some rays beyond the quotes. Even there the averages of $V$ have no negative density.
+
+\Cref{tab:svi} is Table~\ref{A-tab:usual} of the article with raw SVI. On the cycle of the indexes the errors of averages of $V$ along rays are \nSviCycleLo\% to
+\nSviCycleHi\% below those of the usual rule, and on their sparse chains \nSviSparseLo\% to \nSviSparseHi\%. For averages of $V^2$ along
+rays these numbers are \nSviSquareCycleLo\% to \nSviSquareCycleHi\% and \nSviSquareSparseLo\% to \nSviSquareSparseHi\%. On the same
+chains the rules with a constant local volatility, one implicit step, the Bass martingale or averages of call prices have \nSviFreeLo{} to
+\nSviFreeHi{} times the errors of the usual rule. Over all rows of the table, the errors of averages of $V$ along rays are
+\nSviPoolOne\% below those at equal $d_1$, \nSviPoolTwo\% below those at equal $d_2$ and \nSviPoolWhite\% above those of White's rule.
+Where they differ significantly from another rule of the article's tables with CVI, they never differ significantly in the other
+direction with raw SVI.
+
+% svi.tex of make_numbers.py (days.parquet of svi_report.py).
+\begin{table}[tbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+options on & chain & $V$ along rays & $V^2$ along rays & usual rule & equal strike\\
+\midrule
+\rows{svi}
+\bottomrule
+\end{tabular}
+\caption{The same as Table~\ref{A-tab:usual} of the article, with smiles of raw SVI: errors with standard errors in parentheses, the
+smallest error of each row in bold, and an asterisk where an error differs significantly from that in the first column.
+$\dagger$: used to choose the level.}
+\label{tab:svi}
+\end{table}
+
 \Cref{tab:regions} splits the quotes by $|k|/V(0)$, the distance of their strike from the
 money in standard deviations, with the $V(0)$ of the hidden expiry. On all these data but
 the Russell~2000, the gain over the usual rule is greatest within one standard deviation,
