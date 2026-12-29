@@ -559,14 +559,13 @@ butterfly arbitrage, constant outside a compact set, with
 whose average with equal weights along rays has butterfly arbitrage.
 \end{theorem}
 
-So no constant above 24 works for averages of $V$, at any volatility up to $V^2=24$. For averages of $V^2$ we have no such
-result, and their condition may be weakened further. The reason is the formula
-\eqref{eq:squares}. Where $V^2-kVV'>24$ and the slope is not zero, the part of the density that depends on the value and
-the slope is strictly convex in some direction. Take two points on one ray whose values and slopes differ a little in this
+So no constant above 24 works for averages of $V$, at any volatility up to $V^2=24$. The reason is the formula
+\eqref{eq:squares}. Where $V^2-kVV'>24$ and the slope is not zero, the part of the density that depends on the value and the
+slope is strictly convex in some direction. Take two points on one ray whose values and slopes differ a little in this
 direction, and let both smiles have density zero there. Then the density of the average is negative. A smile has density zero
-where its call prices are a straight line in the
-strike. The maximum of such a line and the call prices of a flat smile is
-again a convex price function. In this way each of the two points extends to a whole smile.
+where its call prices are a straight line in the strike. The maximum of such a line and the call prices of a flat smile is
+again a convex price function. In this way each of the two points extends to a whole smile. For averages of $V^2$ we have no
+such result, and their condition may be weakened further.
 
 Market smiles are rarely that steep. At a total volatility of $20\%$, a smile reaches the bound
 only where $-kV'/V=599$.
@@ -609,10 +608,11 @@ strike except the money. For averages of a power or of the logarithm of $V$ at
 equal $y_\theta$ it can have $g<0$ at any given value of $y_\theta$.
 \end{theorem}
 
-So at equal strike or equal delta, a check of the value and the slope of each smile is enough only if it rejects some
-smiles that are as close to flat as we like. Along rays this is not needed. If $\varepsilon$ is small, both smiles of the theorem satisfy \eqref{eq:variance}, and also
-\eqref{eq:condition} if $\bar v^2<24$. Then their averages of $V^2$ and of $V$ along rays are free of butterfly arbitrage. Averages of $V^2$ at equal strike
-never have a negative density at the money \citep[Corollary~1]{lefloch2026linear}. Elsewhere they can.
+So at equal strike or equal delta, no check of the value and the slope of each smile is enough, unless it rejects some smiles
+that are as close to flat as we like. The conditions for rays accept such smiles: if $\varepsilon$ is small, both smiles of
+the theorem satisfy \eqref{eq:variance}, and also \eqref{eq:condition} if $\bar v^2<24$. Then their averages of $V^2$ and of
+$V$ along rays are free of butterfly arbitrage. Averages of $V^2$ at equal strike never have a negative density at the money
+\citep[Corollary~1]{lefloch2026linear}, but elsewhere they can.
 
 Here is an example for the usual rule. Before the first expiry a report moves a stock up by 5\% or down by 25\%. Between the
 two expiries a court ruling moves it up by 24\% or down by 12\%.\footnote{Independent moves with mean
@@ -628,12 +628,12 @@ equal strike and $v'$ along rays. In the average of $f(V)$ with equal weights th
   \qquad\text{and}\qquad
   \Psi=\delta^2\Bigl(\frac v4+\frac2v+\frac{f''(v)}{f'(v)}\Bigr) ,
 \end{equation}
-at equal strike and along rays. At equal strike and far from the money, a slope of either sign adds density. Where the two
-slopes cancel, this density is
-lost. For averages of $V^2$ the density is negative from about one standard deviation on, $|k|/V>(1+V^2/4)^{1/2}$. Along
-rays a slope costs density, so the average gains some. At equal delta and at market volatilities, two opposite slopes
-do harm only far from the money. But for averages of a power or of the logarithm of $V$, a small difference in value
-together with a much smaller one in slope is enough for a negative density at any delta.
+the first at equal strike and the second along rays. At equal strike and far from the money, a slope of either sign adds
+density, and where the two slopes cancel, this density is lost. For averages of $V^2$ the density is negative from about one
+standard deviation on, $|k|/V>(1+V^2/4)^{1/2}$. Along rays a slope costs density, so the average gains some. At equal delta
+and at market volatilities, two opposite slopes do harm only far from the money. But for averages of a power or of the
+logarithm of $V$, a small difference in value together with a much smaller one in slope is enough for a negative density at
+any delta.
 
 \paragraph{Equal $k/\sqrt T$.} If there are only two expiries, White's rule
 \citep[Section~3.1]{white2012local} averages $\log V$ at equal $x=k/\sqrt T$. Let $\sigma_i(x)=V_i(x\sqrt{T_i})/\sqrt{T_i}$ be the implied volatilities of two
@@ -690,8 +690,8 @@ need more than a bound on the value and the slope. The rule $V=\max(V_0,\lambda 
 (b) (\cref{app:sharp}), but the smile can have a kink where $V_0=\lambda V_1$. And where $V_1$ is only a little above $V_0$,
 the rule returns $V_0$.
 
-Averages of $V$ or of $V^2$ along rays are smooth, keep flat smiles flat, and need only the condition of \cref{thm:black} or
-of \cref{thm:variance}.
+Along rays one gives up little: averages of $V$ or of $V^2$ are smooth, keep flat smiles flat, and need only the condition of
+\cref{thm:black} or of \cref{thm:variance}.
 
 \section{The skew between two expiries}\label{sec:skew}
 
