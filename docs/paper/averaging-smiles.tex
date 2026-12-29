@@ -445,10 +445,10 @@ All pairs of neighboring smiles in our data satisfy the condition of \cref{thm:b
 too. We computed the left side of \eqref{eq:near} up to the ray beyond which both smiles are straight, with the two fits of
 \cref{sec:design}. On the indexes and the cryptocurrencies it is far below the bound, at most $\nReachFirst$ with the first
 fit and $\nReachSecond$ with the second. On single stocks it is at most $2.5$ with the first and $\nReachStock$ with the
-second. This last value is close to the bound, but it comes from strikes far beyond the quotes. Still, one has to check the
-condition, because not every fit satisfies it. In an earlier run, whose check of the smiles was less strict, 11 of 8,603
-pairs of the second fit on single stocks were above 24. With the stricter check, this fit gives no smiles that pass in 17 of
-4,720 cases, and we left these out.
+second. This last value is close to the bound, but it comes from strikes far beyond the quotes. But not every fit satisfies
+the condition. In an earlier run, whose check of the smiles was less strict, 11 of 8,603 pairs of the second fit on single
+stocks were above 24. With the stricter check, this fit gives no smiles that pass in 17 of 4,720 cases, and we left these
+out.
 
 Models with events satisfy \eqref{eq:near} too, as long as the volatility is not extreme. Let a price be lognormal with the
 total volatility $s$, apart from some events before the expiry, such as reports or rulings, which are independent of the
@@ -490,7 +490,7 @@ $\lambda$ or a larger constant $\delta$ can only help the density. The pieces ag
 the listed expiries, so $V_t(k)$ is nondecreasing in $t$ on $(0,\infty)$.
 \end{proof}
 
-So each pair of expiries can have averages of $V$ or of $V^2$, whatever the other pairs have.
+So each pair of expiries can have its own average, of $V$ or of $V^2$.
 
 In practice one chooses the total volatility at the money $V_t(0)$. Let it be positive and nondecreasing on $(0,\infty)$, and
 equal to the fitted values at the listed expiries. As $V_t(0)=v_t(0)$, it fixes the functions $\lambda$ and $\delta$ and,
@@ -871,8 +871,8 @@ rules rise and fall together. For this we use the test of \citet{diebold1995comp
 between the errors of a rule and of averages of $V$ along rays, and divides their mean by its standard error, from the same
 blocks of four weeks. We call the difference \emph{significant}, and mark it by an asterisk in our tables, if this ratio is
 significant at the 5\% level, by Student's $t$ with one degree of freedom less than there are blocks. Each asterisk is for
-one comparison by itself, without a correction for the number of comparisons. In the text we use the same test for averages
-of $V^2$ along rays.
+one comparison, without a correction for the number of comparisons. In the text we use the same test for averages of $V^2$
+along rays.
 
 \paragraph{Claims fixed in advance.} Before we requested or exported the quotes, we published our rule, our claims with their
 pass marks, and all chains except the cycle and the monthly chain of the single stocks.\footnote{File
@@ -905,7 +905,7 @@ supplement).
 Where few expiries are kept, averages along rays with our volatility at the money \eqref{eq:level-rule} are much closer to
 the quotes than the usual rule (\cref{tab:usual}). The last column of the table has averages of $V^2$ at equal strike with
 the same volatility at the money as ours. They differ from averages of $V^2$ along rays only by the coordinate, and so show
-what the rays add by themselves.
+what the rays add.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -1084,9 +1084,8 @@ farther in the others.
 
 \subsection{What does the guarantee cost?}\label{sec:cost}
 
-The guarantee costs little. To measure this we compare averages along rays with rules that have none. Such rules are not an
-alternative where the surface has to be free of arbitrage, but they show how much closer to the quotes a rule can be without
-the guarantee. \Cref{tab:cost} has averages at equal delta, as on currency markets, and White's rule.
+The guarantee costs little, as a comparison with rules that have none shows. Such rules are no alternative where arbitrage
+has to be excluded. \Cref{tab:cost} has averages at equal delta, as on currency markets, and White's rule.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -1160,8 +1159,8 @@ On all these chains other rules are closer than ours: White's rule by up to \nSh
 (Section~\ref{S-sec:tested} of the supplement), averages of $\log V$ along rays by up to \nShortLog\%, and averages of
 strikes at equal probability, which have a guarantee, by up to \nShortFree\%. Averages of $V^2$ along rays are farther. But
 so close to expiry the measure of time matters more than the rule. On the full chain of SPX in 2026, averages along rays with
-a linear variance at the money have an error of $\nClockCalendar$ half-spreads within two weeks if we measure time in
-calendar days, and of $\nClockTrading$ if we measure it in trading days.
+a linear variance at the money have an error of $\nClockCalendar$ half-spreads within two weeks in calendar time, and of
+$\nClockTrading$ in trading time.
 
 \paragraph{Single stocks.} Every quarter a company announces its results, and the smiles of all later expiries contain the
 variance of this event
@@ -1244,9 +1243,9 @@ the usual rule on the cycle of the S\&P~500 (\cref{sec:maturity}). For a single 
 the safer choice. With it, averages along rays are closer to the quotes of our stocks than the usual rule on ordinary days
 and where both expiries come after the announcement, but their local volatility is no better.
 
-Our gains on the cycle are evidence for indexes, not for single stocks. Most single stocks have only the four monthly expiries of
-a cycle, the last two of them three months apart. An announcement of quarterly results nearly always lies between these two, and
-there averages along rays are farther from the quotes than the usual rule (\cref{sec:stocks}).
+Our gains on the cycle are evidence for indexes, not for single stocks. Most single stocks have only the four monthly
+expiries of a cycle. An announcement of quarterly results nearly always lies between the last two, which are three months
+apart, and there averages along rays are farther from the quotes than the usual rule (\cref{sec:stocks}).
 
 If one knows the events, their variance belongs on their dates. Let $E(t)$ be the variance of the events scheduled up to $t$,
 estimated for example from the expiries around them. One can take $V_t(0)^2=E(t)+A(t)$, where $A$ is the power of time between
@@ -1254,11 +1253,11 @@ $V_i(0)^2-E(T_i)$ and $V_{i+1}(0)^2-E(T_{i+1})$. If both values are positive and
 nondecreasing, and our theorems apply as before. We have not tested this choice.
 
 The condition of \cref{thm:black} holds for all smiles that pass our check of arbitrage, but with our second fit on single
-stocks it has little to spare (\cref{sec:condition}). Where a smile violates it, averages of $V^2$ along rays can take over
-between its expiry and the two neighbors, because their condition is weaker. If this fails too, one has to fit the smile
-again or to test the surface between the expiries. If two smiles cross, their averages are still free of butterfly arbitrage
-under the same condition. But at the strikes where the later smile is the lower one, an option costs less than one that
-expires earlier.
+stocks it has little to spare (\cref{sec:condition}). Where a smile violates it, averages of $V^2$ along rays, whose
+condition is weaker, can take over between its expiry and the two neighbors. If that condition fails too, one has to fit the
+smile again or to test the surface between the expiries. If two smiles cross, their averages are still free of butterfly
+arbitrage under the same condition. But at the strikes where the later smile is the lower one, an option costs less than one
+that expires earlier.
 
 The evidence has gaps. We made the chains of the indexes and of bitcoin and ether sparse ourselves, by hiding expiries of dense
 ones. So we have not observed an underlying that has only four monthly expiries, and its quotes may be wider than those in our
