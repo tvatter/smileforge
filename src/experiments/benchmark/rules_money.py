@@ -74,6 +74,14 @@ Z, STEP = np.arange(-2, 3), 0.05
 EARLIER, LATER = 0.87, 1.15
 
 
+def converged(rule, lo, hi, u, level, k):
+  """The rule's prices, nan if it does not converge, as in rules_run."""
+  try:
+    return RULES[rule](lo, hi, u, level, k)
+  except ArithmeticError:
+    return np.full(np.shape(k), np.nan)
+
+
 def surface(rule, lo, hi, times, level):
   """The rule's out-of-the-money prices between the smiles lo and hi of the
   two clock times, as a function of a time and of log-strikes."""
@@ -81,7 +89,7 @@ def surface(rule, lo, hi, times, level):
   def price(t, k):
     u = (t - times[0]) / (times[1] - times[0])
     both = level_between(lo.atm**2, hi.atm**2, times, t)
-    return RULES[rule](lo, hi, u, both[LEVELS.index(level)], k)
+    return converged(rule, lo, hi, u, both[LEVELS.index(level)], k)
 
   return price
 
@@ -94,12 +102,14 @@ def one_side(price, t, k, put):
 
 
 def local_variance(price, t, k, atm, ends):
-  """Dupire's formula at the time t and the strikes k, by differences."""
+  """Dupire's formula at the time t and the strikes k, by differences; nan
+  where the density is negative."""
   h, e = atm / 500, min(t - ends[0], ends[1] - t) / 1000
   put = k < 0
   low, mid, high = one_side(price, t, k + h * np.c_[[-1, 0, 1]], put)
   time = one_side(price, t + e, k, put) - one_side(price, t - e, k, put)
-  return time / e / ((low - 2 * mid + high) / h**2 - (high - low) / (2 * h))
+  bend = (low - 2 * mid + high) / h**2 - (high - low) / (2 * h)
+  return time / e / np.where(bend < 0, np.nan, bend)
 
 
 def transition(price, times, k):
@@ -287,12 +297,13 @@ def money(market, key, fits=(MAIN,)):
 def dupire(w, times, k, h):
   """Local volatilities in points at the strikes k, by differences, from the
   total variances w at three times (first axis) and at k - h, k and k + h
-  (second axis): dw/dt over Durrleman's g. One below zero counts as zero."""
+  (second axis): dw/dt over Durrleman's g. If one of the two is negative,
+  there is no local volatility, and it counts as zero."""
   low, mid, high = w[1]
   p, q = (high - low) / (2 * h), (high - 2 * mid + low) / h**2
   g = (1 - k * p / (2 * mid)) ** 2 - p * p / 4 * (1 / mid + 1 / 4) + q / 2
   slope = (w[2][1] - w[0][1]) / (times[2] - times[0])
-  return 100 * np.sqrt(np.maximum(slope / g, 0))
+  return 100 * np.sqrt(np.where((slope < 0) | (g < 0), 0, slope / g))
 
 
 def local_expiry(full, tau, h, ends, smiles):
@@ -322,7 +333,7 @@ def local_expiry(full, tau, h, ends, smiles):
     own = min(max(full[n].atm ** 2, w0), w1)
     levels = dict(zip(COLUMNS, (*level_between(w0, w1, times, tau[n]), own)))
     u = (tau[n] - times[0]) / (times[1] - times[0])
-    return black.implied_w(k, RULES[rule](*smiles, u, levels[level], k))
+    return black.implied_w(k, converged(rule, *smiles, u, levels[level], k))
 
   def volatility(w):
     return dupire(np.reshape(w, (3, 3, len(Z))), tau[dates], a * Z, STEP * a)

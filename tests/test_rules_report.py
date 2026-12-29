@@ -1358,8 +1358,39 @@ def test_local_volatility_from_total_variance():
   )
   got = money.dupire(both, times, k, h)
   np.testing.assert_allclose(got, 100 * np.sqrt(local), rtol=1e-5)
-  # A variance that falls with time has none.
+  # A variance that falls with time has none, and neither has a negative
+  # density, here from a smile that is too concave at the money.
   assert (money.dupire(both[::-1], times, k, h) == 0).all()
+
+  def bent(t, k):
+    return t * (0.04 - 3 * k * k)
+
+  k = np.zeros(1)
+  both = np.array([[bent(t, k + s * h) for s in (-1, 0, 1)] for t in times])
+  assert money.dupire(both, times, k, h) == money.dupire(
+    both[::-1], times, k, h
+  )
+  assert money.dupire(both, times, k, h) == 0
+  local = money.local_variance(
+    lambda t, k: black.otm(k, bent(t, k)), 1.0, k, 0.01, (0.5, 1.5)
+  )
+  assert np.isnan(local).all()
+
+
+def test_a_rule_that_fails_has_no_local_volatility(gaps, monkeypatch):
+  from experiments.benchmark import rules_money as money
+
+  def fail(*_):
+    raise ArithmeticError("no date")
+
+  lo, hi = gaps[1][2]
+  tau = np.array([1, 1.3, 1.6, 2])
+  args = [lo, lo, hi, hi], tau, 1, np.array([0, 3]), [lo, hi]
+  want = pd.DataFrame(money.local_expiry(*args)).set_index("rule")
+  monkeypatch.setitem(money.RULES, "normal", fail)
+  got = pd.DataFrame(money.local_expiry(*args)).set_index("rule")
+  assert got.loc["normal", ["err", "power", "own"]].isna().all(axis=None)
+  pd.testing.assert_frame_equal(got.drop("normal"), want.drop("normal"))
 
 
 def test_local_volatility_of_thinned_chains(gaps, monkeypatch):
