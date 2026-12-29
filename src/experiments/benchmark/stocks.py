@@ -627,7 +627,6 @@ def report(out, tex=None):
       }
   if (out / "local.parquet").exists():
     v = rules_report.sizes(pd.read_parquet(out / "local.parquet"))
-    v = v[v.fit == MAIN]
     tables |= {
       "local": ("Error of the local volatility, in points", levels(v)),
       "local_rules": (
