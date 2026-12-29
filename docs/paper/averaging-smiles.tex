@@ -928,7 +928,8 @@ these four chains we hide every second one of the other expiries.
 is $x\%$ lower.
 For SPX in 2026 half a spread at the money is about
 $\nHalfSpread$ basis points of volatility on average over the hidden expiries, and about $8$ in the median
-(\cref{fig:quotes}). The error of a day is the mean over its hidden quotes. We report means over days with their standard errors, and changes from one rule to another with 95\% intervals. Both come from a
+(\cref{fig:quotes}). The error of a day is the mean over its hidden quotes. We report means over days with their standard
+errors, and changes from one rule to another with 95\% intervals. Both come from a
 bootstrap that resamples blocks of four weeks, because the difference between two rules in one week has a
 correlation of about $0.5$ with that in the next. SPX in 2026 has only \nBlocksSpx{} blocks, so its intervals are rough.
 Unless we say
@@ -971,9 +972,8 @@ came last, after we had seen all results. We also corrected two errors in the pr
 again. One claim, on the Russell~2000 with CVI, had failed and now passes (Section~\ref{S-sec:claims} of the supplement).
 
 One more choice came after all results. We had made the claims for the spline, and CVI was the second fit. We then changed
-their order, so that this article rests on a published method, and only then ran the tests on the local volatility and on slower weekends with
-CVI.
-With the spline the fifth claim holds, by \nLocalClaimNdxSecond\% and \nLocalClaimRutSecond\%. All other tests have the same
+their order, so that this article rests on a published method, and only then ran the tests on the local volatility and on
+slower weekends with CVI. With the spline the fifth claim holds, by \nLocalClaimNdxSecond\% and \nLocalClaimRutSecond\%. All other tests have the same
 outcome with both fits.
 
 \subsection{What do the rays bring over the usual rule, and where?}\label{sec:maturity}
@@ -1205,9 +1205,8 @@ the total variance decreases, the square of the local volatility is negative, an
 
 On the single stocks of \cref{sec:stocks} White's rule fails more often. With the first fit, its total variance decreases in
 time between quoted strikes for \nWhiteStockShare\% of the pairs of expiries, against \nFallsShareIndex\% between all
-expiries of the indexes, before announcements about as often as on ordinary days. With the second fit it does for \nWhiteStockSecond\%, and nearly all of these pairs come from days
-before an announcement. Both expiries then contain the event, so the total variance at the money grows slowly between them.
-But at a fixed strike $k/\sqrt T$ moves toward the money as fast as without the event, to where the smile is lower.
+expiries of the indexes. With the second fit it does for \nWhiteStockSecond\%, nearly always before an announcement
+(Section~\ref{S-sec:tested} of the supplement says why).
 
 Averages at equal delta fail, too, but between all expiries of an index on fewer days than White's rule. The usual rule and
 averages of $\log V$ along rays fail rarely, for \nBadUsual{} and for \nBadLog{} of the \nPairs{} pairs of neighboring smiles
