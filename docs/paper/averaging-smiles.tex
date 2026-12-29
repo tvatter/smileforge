@@ -1270,8 +1270,6 @@ arbitrage.
 \appendix
 \section{Averages along rays: proofs}\label{app:averages}
 
-This appendix proves the statements of \cref{sec:averages}.
-
 \paragraph{Slopes and probabilities.} Let $V$ be a smile without butterfly arbitrage.
 The Black price $N(d_1)-KN(d_2)$ is a smooth function of $k$ and $V$ with the positive
 derivative $\varphi(d_1)$ in $V$, so $V(k)$ is a smooth function of $k$ and $C(e^k)$. As
@@ -1793,9 +1791,10 @@ convex.
 
 \section{Averages of other quantities}\label{app:other}
 
-After the proof of \cref{thm:variance}, this appendix averages two other quantities along rays. Normal volatility needs no
-condition. On the sparse chains it is significantly farther from the quotes (\cref{tab:variants}). The logarithm of $V$ needs a
-stronger condition than that of \cref{thm:black}, and its errors are in Table~\ref{S-tab:loose} of the supplement.
+This appendix first proves \cref{thm:variance}, and then averages two other quantities along rays. Normal volatility needs no
+condition, but on the sparse chains its averages are significantly farther from the quotes (\cref{tab:variants}). The
+logarithm of $V$ needs a stronger condition than that of \cref{thm:black}, and its errors are in Table~\ref{S-tab:loose} of
+the supplement.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -2020,9 +2019,9 @@ $X_i''=-3r_i^3$, and the average with equal weights has $\Psi/v=-0.14$.
 
 \section{The error of the skew}\label{app:skews}
 
-This appendix derives
-\eqref{eq:skew}, and then the error of the skew for three rules that exclude arbitrage without a condition. With $a$, $b$, $\gamma$, $x$ and $\mu$ as in \cref{sec:skew}, the relative error of $b$ is
-$\frac12\mu(1-\mu)x^2$ times a factor, up to terms of order $x^3$.
+This appendix derives \eqref{eq:skew}, and then the error of the skew for three rules that exclude arbitrage without a
+condition. With $a$, $b$, $\gamma$, $x$ and $\mu$ as in \cref{sec:skew}, the relative error of $b$ is $\frac12\mu(1-\mu)x^2$
+times a factor, up to terms of order $x^3$.
 
 \paragraph{Chords.} Let a rule put the points $(a^q,z)$ with $z=a^pb$ on a chord, or $(\log a,z)$ if
 $q=0$. With derivatives in $\log a$, the chord exceeds the curve by $\frac12\mu(1-\mu)x^2(z''-qz')$ to
@@ -2067,7 +2066,7 @@ it is $-2.6$ (equal strike: $-0.96$).
 TBD
 
 \bibliographystyle{plainnat}
-\setlength{\bibsep}{1pt plus 1pt}
+\setlength{\bibsep}{2pt plus 1pt}
 \bibliography{references}
 
 \end{document}
