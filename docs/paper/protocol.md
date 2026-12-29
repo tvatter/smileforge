@@ -8,7 +8,7 @@ There are five rounds. The first two were fixed on 24 December 2026, the others 
 4. **The fourth round** starts at "Fourth round". It tests the second round's rule on two other indexes, the Nasdaq-100 and the Russell 2000. One claim fails, that nothing is lost on the full chain, by a small margin on the Russell 2000. The others hold: see "Results of the fourth round".
 5. **The fifth round** starts at "Fifth round". It is about single stocks, before announcements of results and on ordinary days. Every claim passed, but before announcements most of the gain comes from one name: see "Results of the fifth round".
 
-A review of the paper later asked for a few more numbers. They carry no claim and are in "Additions after a review". On 26 December everything ran once more with corrected forwards. The paper has the numbers of that run: see "The final run". On 29 December CVI became the main fit of the paper in place of LSCW, with everything else as it was: see "Another main fit".
+A review of the paper later asked for a few more numbers. They carry no claim and are in "Additions after a review". On 26 December everything ran once more with corrected forwards. Its numbers are in "The final run". On 29 December CVI became the main fit of the paper in place of LSCW, with everything else as it was: see "Another main fit". Later that day everything ran again with CVI and raw SVI as published, without a check of the smiles and without LSCW. The paper has the numbers of that run: see "The fits as published".
 
 Each time, this file and the code that makes every table were pushed before the new quotes were requested or exported. GitHub's log of pushes gives the times, here in UTC. The times of commits, downloads and runs further down are local, one hour ahead of UTC. On 24 December 2026: 20:51:58 and 20:57:33 for the first round, 22:32:16 for the second and 23:30:39 for the third. On 25 December: 11:40:14 for the fourth and 12:51:56 for the fifth. The commits named below stay available under the tags `paper-evidence-*`. Whatever departs from the protocol goes into the section "Deviations", with the reason.
 
@@ -1654,11 +1654,101 @@ Decided on 29 December 2026, when every result above was known. The paper now ta
 
 This is what the theorems say, ray by ray. On a ray on which the two smiles are in order, averages along rays never fall in time. So the part of the claims on arbitrage (c, 2d, 3d, 4d) asks for the condition of the theorem on every pair, and for no negative density in this sense.
 
-**Only between the quotes.** Decided on the evening of 29 December 2026, after the runs above. The claims 2d and 4d were fixed for every strike, and with CVI as published they fail there: the condition of the theorem fails for 9 of the 38,881 pairs of `spx-2026` and for 39 of the 91,765 pairs of `ndx`. In all of them one of the two smiles has a negative total variance at some strike, so it has no volatility there. CVI rules this out only at the strikes of its constraints, and for the first expiry only; the later ones rely on the order of the smiles, which it imposes on a part of the strikes. There are 41 such smiles, 9 on `spx-2026` and 32 on `ndx`, on 11 days. All are negative on the call side, near the last knot, which for most expiries lies far beyond the last quote.
+**Only between the quotes.** Decided on the evening of 29 December 2026, after the runs above. The claims 2d and 4d were fixed for every strike, and with CVI as published they fail there: the condition of the theorem fails for 9 of the 38,881 pairs of `spx-2026` and for 52 of the 117,706 pairs of `ndx`, of which 39 of the 91,765 are in trading time. In all of them one of the two smiles has a negative total variance at some strike, so it has no volatility there. CVI rules this out only at the strikes of its constraints, and for the first expiry only; the later ones rely on the order of the smiles, which it imposes on a part of the strikes. There are 41 such smiles, 9 on `spx-2026` and 32 on `ndx`, on 11 days. All are negative on the call side, near the last knot, which for most expiries lies far beyond the last quote.
 
 So from here on, the conditions and the arbitrage of every rule count only where both smiles of a pair have quotes: on the rays between the quotes of both for averages along rays, and at the strikes that are averaged for the other rules. Seven of the 41 smiles are negative between their own first and last quote. There the volatility falls to zero before the last quote, so the quotes meet every ray on this side, and the last quote of the neighbor is the limit. This choice came after we had seen where the claims fail. We report both counts for every claim on arbitrage, also for those that hold.
 
 **Without a value.** Where a rule does not converge between two smiles, or a local volatility is not defined because the total variance falls, the programs do what they did before: the day does not count for this rule, and the local volatility counts as zero. We report how often this happens.
+
+### Results with the fits as published
+
+Run on 29 December 2026 at 55b8d35, all data sets and all rules, after the text above was committed. An earlier run at 0f37f96 had shown an error of the program: where a smile of CVI has a negative total variance, some rules gave a wrong price, for example averages along rays a price of zero. 55b8d35 corrects this, and only its results are used. On all days without such a smile both runs give the same errors. RUT ran on another machine than the rest, and there the error of a day with CVI differs by at most 0.006 half-spreads between the two runs, and no mean by more than 0.00001. With SVI only the means of `bass` differ, by at most 0.003.
+
+**The gains hardly move with CVI.** Between the run with checked smiles and this one, the change of `rays` and of `rays-variance` from the usual rule moves by less than 0.07 percentage points on every chain of the paper's main table. With SVI it moves by at most 1.6 points for `rays` and 3.1 for `rays-variance`, both on `thin-0.4` of `ndx`, and by less than 1.2 points elsewhere.
+
+**The claims.** With CVI nine of the 54 tests fail, the same nine as with checked smiles. With SVI 13 fail: these nine, and four more, (d), (4b) on `thin-0.4` of `rut` with the new level, and two of the claims on single stocks. In the table the changes from 1 July 2025 on are in parentheses, and a claim of the fourth round holds if it holds on both. For (b), (2c) and (4c) the second number is the difference in half-spreads, which the claim is about. With blocks of four weeks instead of single weeks every test has the same outcome.
+
+| Claim | Data | Chain | CVI: change | Holds | SVI: change | Holds |
+|---|---|---|---|---|---|---|
+| (a) | `spx-2023-24` | thin-0.4 | +5.9% | **no** | +4.6% | **no** |
+| (a) | `spx-2023-24` | thin-0.8 | +13.5% | **no** | +15.1% | **no** |
+| (a) | `eth-test` | thin-0.8 | −27.6% | yes | −20.2% | yes |
+| (b) | `spx-2023-24` | full chain | −0.9%, −0.0007 | yes | −0.1%, −0.0007 | yes |
+| (b) | `eth-test` | full chain | −18.3%, −0.0608 | yes | −15.9%, −0.0587 | yes |
+| (d) | `spx-2023-24` | full chain | −67.6% | yes | −22.0% | **no** |
+| (2a) | `spx-2026` | thin-0.4 | −48.7% | yes | −13.9% | yes |
+| (2a) | `spx-2026` | thin-0.8 | −63.4% | yes | −49.0% | yes |
+| (2a) | `btc-test` | thin-0.8 | −69.6% | yes | −68.7% | yes |
+| (2b) | `spx-2026` | thin-0.4 | −54.9% | yes | −18.5% | yes |
+| (2b) | `spx-2026` | thin-0.8 | −63.8% | yes | −52.6% | yes |
+| (2b) | `btc-test` | thin-0.8 | −30.4% | yes | −27.2% | yes |
+| (2c) | `spx-2026` | full chain | −6.8%, −0.0046 | yes | −0.1%, −0.0010 | yes |
+| (2c) | `btc-test` | full chain | −55.2%, −0.7595 | yes | −51.9%, −0.7546 | yes |
+| (3a) | `btc-2022-24` | full chain | −0.9% | **no** | −0.9% | **no** |
+| (3a) | `eth-2022-24` | full chain | +3.0% | **no** | +3.0% | **no** |
+| (3b) | `btc-2022-24` | full chain | −37.7% | yes | −35.7% | yes |
+| (3b) | `btc-2022-24` | thin-0.8 | −47.1% | yes | −46.1% | yes |
+| (3b) | `eth-2022-24` | full chain | −29.2% | yes | −26.9% | yes |
+| (3b) | `eth-2022-24` | thin-0.8 | −41.2% | yes | −39.1% | yes |
+| (3c) | `btc-2022-24` | full chain | −7.1% | **no** | −5.6% | **no** |
+| (3c) | `btc-2022-24` | thin-0.8 | −17.3% | yes | −14.9% | yes |
+| (3c) | `eth-2022-24` | full chain | −8.4% | **no** | −6.3% | **no** |
+| (3c) | `eth-2022-24` | thin-0.8 | −14.7% | yes | −11.7% | yes |
+| (4a) | `ndx` | thin-0.4 | −21.9% (−22.5%) | yes | −18.0% (−18.0%) | yes |
+| (4a) | `ndx` | thin-0.8 | −43.4% (−43.2%) | yes | −39.0% (−38.8%) | yes |
+| (4a) | `rut` | thin-0.4 | −14.6% (−23.1%) | yes | −11.7% (−18.4%) | yes |
+| (4a) | `rut` | thin-0.8 | −30.9% (−44.4%) | yes | −27.4% (−42.0%) | yes |
+| (4b) | `ndx` | thin-0.4, new level | −21.7% (−26.4%) | yes | −18.9% (−22.2%) | yes |
+| (4b) | `ndx` | thin-0.8, new level | −40.9% (−47.1%) | yes | −37.5% (−43.9%) | yes |
+| (4b) | `ndx` | thin-0.4, own level | −40.8% (−48.5%) | yes | −28.3% (−31.9%) | yes |
+| (4b) | `ndx` | thin-0.8, own level | −71.6% (−76.7%) | yes | −58.5% (−63.4%) | yes |
+| (4b) | `rut` | thin-0.4, new level | −10.3% (−19.1%) | yes | −8.5% (−15.6%) | **no** |
+| (4b) | `rut` | thin-0.8, new level | −27.1% (−41.3%) | yes | −24.4% (−40.1%) | yes |
+| (4b) | `rut` | thin-0.4, own level | −28.3% (−27.4%) | yes | −11.2% (−18.0%) | yes |
+| (4b) | `rut` | thin-0.8, own level | −60.7% (−62.5%) | yes | −43.0% (−53.6%) | yes |
+| (4c) | `ndx` | full chain | −3.3% (−4.8%), −0.0065 | yes | −2.9% (−3.6%), −0.0134 | yes |
+| (4c) | `rut` | full chain | +5.3% (+0.7%), +0.0051 | **no** | +3.5% (+0.4%), +0.0059 | **no** |
+| (4e) | `ndx` | thin-0.4 | −6.8% (−7.1%) | **no** | −0.3% (−2.7%) | **no** |
+| (4e) | `ndx` | thin-0.8 | −22.5% (−25.5%) | yes | −12.0% (−18.7%) | yes |
+| (4e) | `rut` | thin-0.4 | −8.5% (−11.3%) | **no** | −3.9% (−6.5%) | **no** |
+| (4e) | `rut` | thin-0.8 | −17.2% (−22.5%) | yes | −12.7% (−16.8%) | yes |
+| (5) | single stocks | before, next | −12.6% | yes | +0.6% | **no** |
+| (5) | single stocks | before, ends | −23.8% | yes | −14.8% | yes |
+| (5) | single stocks | ordinary, next | −23.5% | yes | −9.6% | **no** |
+| (5) | single stocks | ordinary, ends | −36.0% | yes | −17.8% | yes |
+
+**The claims on arbitrage**, (c), (2d), (3d) and (4d), with both counts. A pair counts once for each chain and each clock in which it occurs. No average of V along rays has a negative density at a place where the two smiles have none, between the quotes or beyond, with either fit. So the claims hold or fail by the condition of the theorem:
+
+| Claim | Data | Pairs | CVI: condition fails between the quotes | At every strike | SVI: between the quotes | At every strike |
+|---|---|---|---|---|---|---|
+| (c) | `spx-2023-24` | 61,923 | 0 | 0 | 0 | 181 |
+| (c) | `eth-test` | 3,772 | 0 | 0 | 0 | 0 |
+| (2d) | `spx-2026` | 38,881 | 0 | **9** | 0 | 145 |
+| (2d) | `btc-test` | 3,733 | 0 | 0 | 0 | 0 |
+| (3d) | `btc-2022-24` | 40,624 | 0 | 0 | 0 | 28 |
+| (3d) | `eth-2022-24` | 39,462 | 0 | 0 | 0 | 80 |
+| (4d) | `ndx` | 117,706 | 0 | **52** | 0 | 2,451 |
+| (4d) | `rut` | 76,780 | 0 | 0 | 0 | 1,032 |
+
+- **Between the quotes all four claims hold**, with both fits. V² − kVV′ is at most 1.5 there with CVI and 1.8 with SVI, on all data sets of indexes and coins, and 0.7 on single stocks.
+- **At every strike (2d) and (4d) fail with CVI**, and all four fail with SVI. A single smile of SVI satisfies one of the two conditions of the theorem at every strike, but the theorem asks both smiles of a pair for the same one on each ray.
+- **Single stocks**, on which we made no claim of this kind: the condition fails for 21 of 9,989 pairs with CVI at every strike, for 445 with SVI, and for none between the quotes.
+
+**The four conclusions with SVI** of the section before hold:
+
+1. Every one of the 336,717 smiles of the indexes and the coins satisfies one of the two conditions of the theorem, and that for averages of V².
+2. `rays` and `rays-variance` beat the usual rule in all twelve cases, by 12% to 49% and by 8% to 44%.
+3. `blend`, `implicit`, `diffusion` and `bass` have 1.3 to 5.3 times the error of the usual rule in the same cases, also on the days that `bass` prices.
+4. The error of `rays` is on average 0.6% below that of `d1`, 0.8% below that of `d2` and 2.5% above that of `white`.
+
+**The other rules.** Between the quotes, over both fits, the usual rule fails for 71 of the 228,167 pairs, `d1` or `d2` for 35, and `rays`, `rays-variance` and `rays-log` for none. Between all expiries of an index `white` fails on 41% to 92% of the days with CVI and on 20% to 100% with SVI. With checked smiles, and counted at every strike, it was 97% to 100% with CVI. Its total variance falls by at most 36 basis points on the indexes, always by less than half the spread. The quotes force a fall for four pairs with CVI and for three with SVI. On `rut` of 4 November 2024 the reason is a single quote out of line, on the others a gap in the quotes of an expiry.
+
+**Without a value.**
+
+- `bass` has no price at 1,266 of the 147,057 hidden expiries of the paper's table with CVI, on up to 12% of the days of a chain. On the days that it prices, the order of the rules is the same in every row. With SVI it has none on up to 36% of the days in the twelve cases, and there the order changes only on `thin-0.4` of `ndx`, where `bass` still comes behind the usual rule.
+- `diffusion` and `implicit` have no price on less than 1% of the days with CVI. With SVI `diffusion` has none on up to 20% of the days.
+- The local volatility of the smiles fitted to all expiries is not defined at 12 of the 572,875 points of the six main data sets with CVI, and at 2,120 with SVI. On single stocks this is so at 3 of 16,025 points with CVI and at 429 with SVI.
+- Four of the 4,720 chains of single stocks, on two closes, have no fit, with either method: a call is so deep in the money that neither its bid nor its ask has an implied volatility.
 
 ## Deviations
 
