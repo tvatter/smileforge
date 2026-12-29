@@ -58,7 +58,14 @@ from . import black, fallback, rules_report, rules_tex
 from .models import _train
 from .prep import build_market, prepare, trading_time
 from .report import fmt
-from .rules import RULES, conditions, densities, violations, weight
+from .rules import (
+  RULES,
+  conditions,
+  densities,
+  violations,
+  volatility,
+  weight,
+)
 from .rules_money import BEYOND, local_expiry
 from .rules_report import BASE, GAIN, RULE
 from .rules_run import (
@@ -235,7 +242,8 @@ def without_event(lo, hi, growth, level, k):
   w0, w1 = lo.atm**2, hi.atm**2
   jump = np.clip(w1 - growth * w0, 0, level - w0)
   s = weight(w0, w1 - jump, level - jump, 0.0)
-  w = (1 - s) * lo(k)[0] ** 2 + s * (hi(k)[0] ** 2 - jump)
+  v0, v1 = volatility(lo, k), volatility(hi, k)
+  w = (1 - s) * v0**2 + s * (v1**2 - jump)
   return black.otm(k, w + jump)
 
 

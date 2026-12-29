@@ -63,6 +63,13 @@ BOUND = 24.0  # the theorem's bound on V^2 - k V V'
 WEIGHTS = (0.1, 0.3, 0.5, 0.7, 0.9)  # the averages that `violations` checks
 
 
+def volatility(smile, k):
+  """V, and zero at the strikes where the variance is negative (Smile.domain):
+  there the options are worth their intrinsic value, their least price."""
+  v = smile(k)[0]
+  return np.where(np.isnan(v), 0.0, v)
+
+
 class Smile:
   """Total volatility V(k) = a sqrt(f(k/a)) of a slice w(k) = a^2 f(k/a).
 
@@ -148,6 +155,8 @@ class Lines:
   is replaced by its running median over five strikes; then the fewest quotes
   go that stand in the way."""
 
+  domain = -np.inf, np.inf
+
   def __init__(self, k, v):
     k, v = np.array(sorted(zip(k, v))).T
     if len(k) >= 25:
@@ -175,6 +184,7 @@ def root(fun, x, lo, hi):
   Newton steps from x; the middle of the bracket where a step leaves it or
   is more than half the step before the last, which ends any cycle. fun(x)
   returns values and slopes."""
+  x = np.clip(x, lo, hi)
   lo, hi = np.full(np.shape(x), lo), np.full(np.shape(x), hi)
   last = before = hi - lo
   for _ in range(200):
@@ -191,14 +201,15 @@ def root(fun, x, lo, hi):
   raise ArithmeticError("The root did not converge")
 
 
-def strike_at(smile, x, k, lam=0.0, ends=(-WIDE, WIDE)):
-  """Log-strikes where k / V + lam V = x, searched from k between `ends`."""
+def strike_at(smile, x, k, lam=0.0, ends=None):
+  """Log-strikes where k / V + lam V = x, searched from k between `ends`, by
+  default those of `around`."""
 
   def fun(k):
     v, p, *_ = smile(k)
     return k / v + lam * v - x, (1 - k * p / v) / v + lam * p
 
-  return root(fun, k, *ends)
+  return root(fun, k, *(ends or around(smile)))
 
 
 def around(smile):
@@ -275,19 +286,20 @@ def average(lo, hi, u, level, k, lam=0.0, power=1):
   zero = np.zeros(1)
   ends = [g(q(strike_at(q, lam * a, zero, lam))[0][0]) for q in (lo, hi)]
   s = weight(*ends, g(a), u)
-  k0 = root(fun, k * lo.atm / a, -WIDE, WIDE)
+  k0 = root(fun, k * lo.atm / a, *around(lo))
   return black.otm(k, at(k0)[2] ** 2)
 
 
 def strike(lo, hi, u, level, k):
   s = weight(lo.atm**2, hi.atm**2, level, u)
-  return black.otm(k, (1 - s) * lo(k)[0] ** 2 + s * hi(k)[0] ** 2)
+  v0, v1 = volatility(lo, k), volatility(hi, k)
+  return black.otm(k, (1 - s) * v0**2 + s * v1**2)
 
 
 def shape(lo, hi, u, level, k):
   a = np.sqrt(level)
   s = weight(np.log(lo.atm), np.log(hi.atm), np.log(a), u)
-  f0, f1 = ((q(k * q.atm / a)[0] / q.atm) ** 2 for q in (lo, hi))
+  f0, f1 = ((volatility(q, k * q.atm / a) / q.atm) ** 2 for q in (lo, hi))
   return black.otm(k, level * ((1 - s) * f0 + s * f1))
 
 
@@ -304,7 +316,8 @@ def white(lo, hi, u, level, k):
   t = (1 - u) * lo.time + u * hi.time
   s = np.log(t / lo.time) / np.log(hi.time / lo.time)
   s = weight(np.log(lo.atm), np.log(hi.atm), np.log(level) / 2, s)
-  x, y = (np.log(q(k * np.sqrt(q.time / t))[0]) for q in (lo, hi))
+  with np.errstate(divide="ignore"):
+    x, y = (np.log(volatility(q, k * np.sqrt(q.time / t))) for q in (lo, hi))
   return black.otm(k, np.exp(2 * ((1 - s) * x + s * y)))
 
 
@@ -317,26 +330,34 @@ def greater(lo, hi, u, level, k):
   kink. At the date of the first smile, the rule gives V0 only where it is
   the greater one."""
   c = np.sqrt(level) / hi.atm
-  return black.otm(k, np.maximum(lo(k)[0], c * hi(k)[0]) ** 2)
+  return black.otm(k, np.maximum(volatility(lo, k), c * volatility(hi, k)) ** 2)
 
 
 def blend(lo, hi, u, level, k):
   c0, c1, c = (black.call(0.0, w) for w in (lo.atm**2, hi.atm**2, level))
   s = weight(c0, c1, c, u)
-  o0, o1 = (black.otm(k, q(k)[0] ** 2) for q in (lo, hi))
+  o0, o1 = (black.otm(k, volatility(q, k) ** 2) for q in (lo, hi))
   return (1 - s) * o0 + s * o1
 
 
 def digital(smile, k):
-  """Risk-neutral probability of a price above the strike, -dC/dK."""
+  """Risk-neutral probability of a price above the strike, -dC/dK. Towards an
+  end of the domain V falls to zero, and no price is beyond it."""
   v, p = smile(k)
   d2 = -k / v - v / 2
-  return ndtr(d2) - np.exp(-d2 * d2 / 2) / black.SQRT2PI * p
+  p = ndtr(d2) - np.exp(-d2 * d2 / 2) / black.SQRT2PI * p
+  first, last = smile.domain
+  return np.where(k >= last, 0.0, np.where(k <= first, 1.0, p))
 
 
 def quantiles(lo, hi, u, level, k):
   """The call at K is the least (1 - s) C0(K0) + s C1(K1) over the strikes
   with (1 - s) K0 + s K1 = K, reached where the two digitals agree."""
+
+  def total(q, k):
+    """V^2, and zero beyond the domain as in `digital`."""
+    first, last = q.domain
+    return np.where((first < k) & (k < last), q(k)[0] ** 2, 0.0)
 
   def split(s, K):
     a, b = np.zeros(K.shape), K / (1 - s)
@@ -350,7 +371,7 @@ def quantiles(lo, hi, u, level, k):
 
   def atm(s):
     k0, k1 = split(s, np.ones(1))
-    c0, c1 = black.call(k0, lo(k0)[0] ** 2), black.call(k1, hi(k1)[0] ** 2)
+    c0, c1 = black.call(k0, total(lo, k0)), black.call(k1, total(hi, k1))
     slope = c1 - c0 + digital(hi, k1) * (np.exp(k1) - np.exp(k0))
     return (1 - s) * c0 + s * c1 - black.call(0.0, level), slope
 
@@ -358,9 +379,9 @@ def quantiles(lo, hi, u, level, k):
   if hi.atm**2 - lo.atm**2 > 1e-9 * hi.atm**2 and 0 < s < 1:
     s = float(root(atm, np.array([s]), 0.0, 1.0)[0])
   if not 0 < s < 1:
-    return black.otm(k, (lo if s <= 0 else hi)(k)[0] ** 2)
+    return black.otm(k, total(lo if s <= 0 else hi, k))
   k0, k1 = split(s, np.exp(k))
-  w0, w1 = lo(k0)[0] ** 2, hi(k1)[0] ** 2
+  w0, w1 = total(lo, k0), total(hi, k1)
   call = (1 - s) * black.call(k0, w0) + s * black.call(k1, w1)
   put = (1 - s) * black.put(k0, w0) + s * black.put(k1, w1)
   return np.where(k < 0, put, call)
@@ -524,7 +545,8 @@ def diffusion(lo, hi, u, level, k, step=False):
 
   def near(k):
     """The log of the rule `strike`, which has the same kink at K = F."""
-    return black.log_otm(k, (1 - s) * lo(k)[0] ** 2 + s * hi(k)[0] ** 2)
+    v0, v1 = volatility(lo, k), volatility(hi, k)
+    return black.log_otm(k, (1 - s) * v0**2 + s * v1**2)
 
   seen = o > 1e-12
   x = m.k[seen]

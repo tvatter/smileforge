@@ -698,6 +698,70 @@ def test_the_bound_holds_until_both_smiles_are_straight():
         assert ok == (al + be * k / 2 < BOUND)
 
 
+@pytest.mark.parametrize("other", [0.15, 0.3])
+@pytest.mark.parametrize("rule", ["rays", "rays-variance", "quantiles"])
+def test_prices_where_a_smile_has_a_negative_variance(rule, other):
+  """The smile has no volatility at the strikes from `zero` to 0.26, and V
+  falls to zero before them. The references for the rays have the averages on a
+  fine grid of them. That for equal probability is the least average of calls,
+  which are worth their intrinsic value from `zero` on."""
+  from experiments.benchmark.rules import RULES
+
+  dips, flat = natural([0.2, -1.4, 0.1, 0.3, 2.0], [other, 0.0, 0.1, 0.1, 0.1])
+  zero = dips.domain[1]
+  with np.errstate(invalid="ignore"):
+    assert np.isnan(dips(np.linspace(zero + 1e-6, 0.26, 9))[0]).all()
+  lo, hi = sorted([dips, flat], key=lambda q: q.atm)
+  level = 0.6 * lo.atm**2 + 0.4 * hi.atm**2
+  k = np.array([-0.25, -0.1, 0.0, 0.05, 0.9 * zero, zero + 0.01, 0.25, 0.4])
+  with np.errstate(invalid="ignore", divide="ignore"):
+    got = RULES[rule](lo, hi, 0.4, level, k)
+
+  def total(q, k):
+    end = zero if q is dips else np.inf
+    inside = np.minimum(k, end * (1 - 1e-12))
+    return np.where(k < end, q(inside)[0], 0.0)
+
+  if rule != "quantiles":
+    power = 1 if rule == "rays" else 2
+    y = np.linspace(-1.5, 12, 200_001)
+    rays = []
+    for q in (lo, hi):
+      ends = -1, zero if q is dips else 5
+      x = ends[0] + (ends[1] - ends[0]) * np.linspace(0, 1, 400_001)[:-1]
+      # Closer together where V falls to zero.
+      x = x if q is flat else ends[1] - (ends[1] - x) ** 2 / (ends[1] + 1)
+      rays.append(np.interp(y, x / total(q, x), total(q, x)))
+    at = [q.atm**power for q in (lo, hi)]
+    s = (level ** (power / 2) - at[0]) / (at[1] - at[0])
+    v = ((1 - s) * rays[0] ** power + s * rays[1] ** power) ** (1 / power)
+    want = black.otm(k, np.interp(k, y * v, v) ** 2)
+    assert k[-1] < y[-1] * v[-1]
+    np.testing.assert_allclose(got, want, rtol=1e-6)
+    return
+
+  def least(s, K):
+    K0 = np.linspace(1e-9, 1 - 1e-9, 20_001) * K / (1 - s)
+    for _ in range(3):
+      K1 = (K - (1 - s) * K0) / s
+      c = sum(
+        w * black.call(np.log(x), total(q, np.log(x)) ** 2)
+        for w, q, x in ((1 - s, lo, K0), (s, hi, K1))
+      )
+      i = int(np.argmin(c))
+      ends = max(i - 1, 0), min(i + 1, len(K0) - 1)
+      K0 = np.linspace(K0[ends[0]], K0[ends[1]], 2001)
+    return c.min()
+
+  a, b = 0.0, 1.0
+  for _ in range(40):  # the weight that gives the at-the-money price
+    s = (a + b) / 2
+    a, b = (s, b) if least(s, 1.0) < black.call(0.0, level) else (a, s)
+  want = np.array([least(s, K) for K in np.exp(k)])
+  want -= np.maximum(-np.expm1(k), 0)
+  np.testing.assert_allclose(got, want, rtol=1e-6, atol=1e-11)
+
+
 @pytest.mark.parametrize("last", [0.08, 0.2, 0.35])
 @pytest.mark.parametrize("swap", [False, True])
 def test_counts_where_a_smile_has_a_negative_variance(last, swap):
