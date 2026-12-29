@@ -89,6 +89,59 @@ def test_where_the_variance_grows_least(gaps):
     assert r["theta"] == pytest.approx(theta)
 
 
+def crossing(lo, c, ratio):
+  """A smile at a date later by this ratio that is steeper than lo, with nearly
+  the same V(0), so that the two meet between the quotes."""
+  b = 1.0001 * c * c * lo.b
+  return rules.Smile(lo.family, [lo.a / c, *b], lo.quoted / c, ratio * lo.time)
+
+
+@pytest.mark.parametrize(
+  ("c", "ratio"), [(1.03, 1.1), (1.1, 1.02), (1.2, 1.02)]
+)
+def test_falls_next_to_a_crossing(gaps, c, ratio):
+  """Where two smiles meet, the variance falls only on a sliver of strikes: on
+  at most 1058 of the 400001 here, and on three in the last case."""
+  lo = gaps[1][1][0]
+  hi = crossing(lo, c, ratio)
+  root = np.sqrt([lo.time, hi.time])
+  ends = np.array([lo.quoted / root[0], hi.quoted / root[1]])
+  x = np.linspace(ends[:, 0].max(), ends[:, 1].min(), 400001)
+
+  def falling(x):
+    ok = rules_log.clean(lo, hi, [x * r for r in root])
+    growth = np.add(*rules_log.growth(x, lo, hi)).min(axis=0)
+    return np.where(ok, growth, np.inf), ok
+
+  growth, ok = falling(x)
+  assert 0 < ok.sum() < len(x)
+  bad = np.flatnonzero(growth < 0)
+  assert 0 < len(bad) < 2000
+  x = np.linspace(x[bad[0] - 1], x[bad[-1] + 1], 100001)
+  growth = falling(x)[0]
+  got = rules_log.slowest(lo, hi)["growth"]
+  assert growth.min() * 1.001 < got <= growth.min() + 1e-12
+  assert got <= rules.densities(lo, hi, ["white"])["growth_inner_white"] + 1e-9
+  # The largest fall, from a grid of paths that start on this sliver. The
+  # strike is fixed, so x moves towards the money, here up to the crossing. The
+  # variance falls just before the later date only.
+  T = lo.time, hi.time
+  k = np.linspace(*lo.quoted, 81)
+  quotes = [pd.DataFrame(dict(k=k, iv_bid=0.2, iv_ask=0.2)) for _ in T]
+  found = rules_log.falls(lo, hi, T, quotes)["fall"]
+  rule = rules_log.Rule(T, T, *(lambda k, q=q: q.jet(k)[0] for q in (lo, hi)))
+  s, worst = 1 - 0.12 * np.linspace(1, 0, 401) ** 2, 0
+  t = lo.time * ratio**s
+  x = x[growth < 0]
+  for y in np.linspace(x[0], x[-1], 41):
+    k = y * np.sqrt(t)[:, None]  # a row for each start, a column for each end
+    ok = rules_log.clean(lo, hi, rule.strikes(s, k))
+    drop = 100 * (rule(s[:, None], k) - rule(s, k)) / np.sqrt(t)
+    worst = max(worst, np.triu(np.where(ok, drop, 0)).max())
+  assert 0 < worst <= found * (1 + 1e-6)
+  assert found == pytest.approx(worst, rel=0.05)
+
+
 def slow_pair(gaps):
   """Two smiles whose expiries are so far apart on the clock that the total
   variance hardly grows, and the quotes that lie on them exactly."""

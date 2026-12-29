@@ -54,6 +54,8 @@ from .rules_run import MAIN, SECOND, chains, clocks, smiles_of
 FITS = (MAIN, SECOND)
 FAR = np.geomspace(1, 60, 500)  # beyond the last knot, in multiples of it
 CONVEX = 1e-6  # half of (V^2)'' may be this far below 0: the solver of CVI
+# The first and the last of equal entries in a sorted array (searchsorted).
+SIDES = ("left", 0), ("right", 1)
 # The columns of `falls` and `forced`.
 SIZED = ("fall", "fall_z", "half", "forced")
 # The classes of point 14: theta, and the days to both expiries.
@@ -156,37 +158,82 @@ def growth(x, lo, hi):
   return rise, np.array([-x * root[0] * p0 / v0, -x * root[1] * p1 / v1])
 
 
-def slowest(lo, hi):
-  """Where d log V^2 / d log t of the rule `white` is least at a fixed strike,
-  over all weights s and the x = k / sqrt(t) at which both strikes are quoted
-  and `clean`.
-  It is the sum of `rise` and `slide`, the two parts of `growth`. `z` is
-  k / V(0) of lo at this x, and `theta` the `rise` at the money. `growth`, the
-  sum, is inf without such an x."""
+def edges(use, good, bad):
+  """The last points at which `use` holds between the points `good`, where it
+  does, and `bad`, where it does not, by bisection."""
+  for _ in range(60):
+    middle = (good + bad) / 2
+    yes = use(middle)
+    good, bad = np.where(yes, middle, good), np.where(yes, bad, middle)
+  return good
+
+
+def places(lo, hi):
+  """The x = k / sqrt(t) at which the rule `white` reads both smiles between
+  their quotes and `clean`, in increasing order: a dense grid, with both ends
+  of every interval of such x up to rounding. A fall is often confined to a
+  thin sliver next to such an end, where the two smiles meet. Returns x and
+  the number of the interval that each belongs to."""
   root = [np.sqrt(q.time) for q in (lo, hi)]
-  x = np.concatenate([grid(q) / r for q, r in zip((lo, hi), root)])
-
-  def total(x):
-    """The growth where the smiles are clean, and inf elsewhere."""
-    use = clean(lo, hi, [x * r for r in root])
-    return np.where(use, np.add(*growth(x, lo, hi)), np.inf)
-
-  out = dict(theta=2 * np.log(hi.atm / lo.atm) / np.log(hi.time / lo.time))
   first, last = np.array([q.quoted / r for q, r in zip((lo, hi), root)]).T
   first, last = first.max(), last.min()
   if first > last:
-    return out | dict(growth=np.inf)
+    return np.zeros(0), np.zeros(0, int)
+
+  def use(x):
+    return clean(lo, hi, [x * r for r in root])
+
+  x = np.concatenate([grid(q) / r for q, r in zip((lo, hi), root)])
   x = np.r_[x[(x > first) & (x < last)], np.linspace(first, last, 801)]
-  each, (rise, slides) = total(x), growth(x, lo, hi)
-  j, i = np.unravel_index(each.argmin(), each.shape)
-  if not np.isfinite(each[j, i]):
+  x = np.unique(x)
+  ok = use(x)
+  part = np.cumsum(~ok)  # the same for all clean x without another in between
+  i = np.flatnonzero(ok[1:] != ok[:-1])
+  good, bad = np.where(ok[i], [x[i], x[i + 1]], [x[i + 1], x[i]])
+  ends = part[np.where(ok[i], i, i + 1)]
+  x, part = np.r_[x[ok], edges(use, good, bad)], np.r_[part[ok], ends]
+  x, i = np.unique(x, return_index=True)
+  return x, part[i]
+
+
+def slowest(lo, hi, at=None):
+  """Where d log V^2 / d log t of the rule `white` is least at a fixed strike,
+  over all weights s and the `places` x (at, if known): the least on their
+  grid, then closer to its lowest dips. It is affine in s, and so least at one
+  of the two expiries.
+  It is the sum of `rise` and `slide`, the two parts of `growth`. `z` is
+  k / V(0) of lo at this x, and `theta` the `rise` at the money. `growth`, the
+  sum, is inf without such an x."""
+  x, part = places(lo, hi) if at is None else at
+  out = dict(theta=2 * np.log(hi.atm / lo.atm) / np.log(hi.time / lo.time))
+  if not len(x):
     return out | dict(growth=np.inf)
+
+  def least(x):
+    return np.add(*growth(x, lo, hi)).min(axis=0)
+
+  # The neighbors of each x in its interval, or x itself at an end.
+  g, same = least(x), part[1:] == part[:-1]
+  before = np.where(np.r_[False, same], np.r_[x[0], x[:-1]], x)
+  after = np.where(np.r_[same, False], np.r_[x[1:], x[-1]], x)
+  low = np.r_[np.inf, g, np.inf]
+  i = np.flatnonzero((g <= low[:-2]) & (g <= low[2:]))
+  i = i[np.argsort(g[i])[:16]]
+  best, a, b = x[i], before[i], after[i]
+  for _ in range(6):
+    y = np.vstack([np.linspace(a, b, 9), best])
+    j = least(y).argmin(axis=0)
+    best, step = y[j, np.arange(len(i))], (b - a) / 8
+    a, b = np.maximum(a, best - step), np.minimum(b, best + step)
+  best = best[[least(best).argmin()]]
+  rise, slides = growth(best, lo, hi)
+  j = int(slides[:, 0].argmin())
   return out | dict(
-    growth=rise[i] + slides[j, i],
-    rise=rise[i],
-    slide=slides[j, i],
+    growth=rise[0] + slides[j, 0],
+    rise=rise[0],
+    slide=slides[j, 0],
     s=float(j),
-    z=x[i] * root[0] / lo.atm,
+    z=best[0] * np.sqrt(lo.time) / lo.atm,
   )
 
 
@@ -227,39 +274,93 @@ def lines(q, T, side):
   return at
 
 
-def falls(lo, hi, T, quotes):
+def falls(lo, hi, T, quotes, at=None):
   """The largest fall of the total variance of `white` between two dates of the
   gap at a fixed strike, in points of volatility at the later date:
   (V(t, k) - V(t', k)) / sqrt(t') for t < t', where the smiles are `clean` and
   both expiries are read between their quotes at all dates from t to t'. `fall`
   is nan if there are none, `fall_z` its strike over the V(0) of the rule at the
   later date, and `half` half the distance between the rule with both smiles at
-  the ask and at the bid there."""
+  the ask and at the bid there.
+
+  At a fixed strike x = k / sqrt(t) moves towards the money with time, so the
+  dates from t to t' are fine if x stays in one interval of the `places` (at,
+  if known). The search takes every x of their grid at which the variance can
+  fall as the start of a path, 16 of the dates t at which it does and 25
+  lengths of the path, then comes closer to the largest falls."""
   times = lo.time, hi.time
   rule = Rule(times, T, *(lambda k, q=q: q.jet(k)[0] for q in (lo, hi)))
-  s = np.linspace(0, 1, 65)[:, None]
-  ends = [k * f for q in (lo, hi) for k in q.quoted for f in (0.5, 1, 2)]
-  k = np.r_[grid(lo), grid(hi), np.linspace(min(ends), max(ends), 1601)]
-  v, strikes = rule(s, k), rule.strikes(s, k)
-  use = clean(lo, hi, strikes)
-  for q, x in zip((lo, hi), strikes):
-    use &= (q.quoted[0] <= x) & (x <= q.quoted[1])
-  drop, top = np.full(v.shape, -np.inf), np.full(len(k), -np.inf)
-  for i, here in enumerate(use):
-    top = np.where(here, np.maximum(top, v[i]), -np.inf)
-    drop[i, here] = (top - v[i])[here]
-  drop /= rule.root(s)
-  i, j = np.unravel_index(drop.argmax(), drop.shape)
-  if not np.isfinite(drop[i, j]):
+  length = np.log(times[1] / times[0])
+  x, part = places(lo, hi) if at is None else at
+  if not len(x):
     return {}
-  z = k[j] / rule(s[i], np.zeros(1))
+  # The ends of the interval of each x: that towards the money, or the money
+  # itself, where a path ends at the latest, and the other one.
+  a, b = (x[np.searchsorted(part, part, end) - n] for end, n in SIDES)
+  near = np.maximum(np.where(x > 0, a, -b), 0)
+  far = np.where(x > 0, b, -a)
+
+  def falling(x):
+    return np.add(*growth(x, lo, hi)).min(axis=0) < 0
+
+  def fall(x, s, share, near):
+    """The fall on the path from x at the weight s over this share of the
+    longest one, with its strike and the weight at its end."""
+    with np.errstate(divide="ignore"):
+      most = np.minimum(1 - s, 2 * np.log(np.abs(x) / near) / length)
+    end = s + share * most
+    k = x * np.sqrt(times[0]) * np.exp(s * length / 2)
+    return (rule(s, k) - rule(end, k)) / rule.root(end), k, end
+
+  use = falling(x) & (x != 0)
+  if not use.any():
+    return {}
+  # More starts from the last x at which the variance falls to the next one: a
+  # sliver may have a single x of the grid.
+  i = np.flatnonzero((part[1:] == part[:-1]) & (use[1:] != use[:-1]))
+  good, bad = np.where(use[i], [i, i + 1], [i + 1, i])
+  more = np.linspace(edges(falling, x[good], x[bad]), x[good], 9)[:-1]
+  near, far = (np.r_[z[use], np.tile(z[good], len(more))] for z in (near, far))
+  x = np.r_[x[use], more.ravel()]
+  first, last = np.add(*growth(x, lo, hi))
+  # The weights at which the variance falls: the growth is affine in them.
+  with np.errstate(divide="ignore", invalid="ignore"):
+    zero = first / (first - last)
+  a, b = np.where(first < 0, 0, zero), np.where(last < 0, 1, zero)
+  step = (b - a) / 16
+  s = (a + step * np.arange(16)[:, None])[:, None]
+  share = np.geomspace(1e-6, 1, 25)[:, None]
+  drop = fall(x, s, share, near)[0]
+  top = drop.reshape(-1, len(x))
+  i = np.argsort(-top.max(axis=0))[:16]
+  a, b = np.unravel_index(top[:, i].argmax(axis=0), drop.shape[:2])
+  x, near, far, step = x[i], near[i], far[i], step[i]
+  s, share = s[a, 0, i], share[b, 0]
+  each, t = np.arange(len(i)), np.linspace(-1, 1, 9)
+  size, middle = np.ones(len(i)), np.ravel_multi_index((4, 4, 4), (9, 9, 9))
+  for _ in range(40):
+    # Steps of one size: the path that ends with its interval at the later
+    # expiry stays such a path if x and s move together.
+    y = np.abs(x) * np.exp(size * 2 * step * length * t[:, None])
+    y = np.sign(x) * np.clip(y, near, far)
+    w = np.clip(s + size * 4 * step * t[:, None], 0, 1)[:, None]
+    f = np.minimum(share * np.exp(size * t[:, None]), 1)[:, None, None]
+    drop = fall(y, w, f, near)[0].reshape(-1, len(i))
+    top = drop.argmax(axis=0)
+    stay = drop[top, each] <= drop[middle]
+    n, m, j = np.unravel_index(np.where(stay, middle, top), (9, 9, 9))
+    x, s, share = y[j, each], w[m, 0, each], f[n, 0, 0, each]
+    size = np.where(stay, size / 3, size)
+  drop, k, end = fall(x, s, share, near)
+  i = [drop.argmax()]
+  drop, k, end = drop[i], k[i], end[i]
+  z = k / rule(end, np.zeros(1))
   ask, bid = (
     Rule(times, T, *(lines(q, x, side) for q, x in zip(quotes, T)))
     for side in ("iv_ask", "iv_bid")
   )
-  spread = ask(s[i], k[j : j + 1]) - bid(s[i], k[j : j + 1])
-  half = 50 * (spread / rule.root(s[i]))[0]
-  return dict(fall=100 * drop[i, j], fall_z=z[0], half=half)
+  half = 50 * (ask(end, k) - bid(end, k)) / rule.root(end)
+  return dict(fall=100 * drop[0], fall_z=z[0], half=half[0])
 
 
 def forced(times, T, quotes):
@@ -301,14 +402,15 @@ def pairs(smiles, T, quotes):
   for i, (lo, hi) in enumerate(pairwise(smiles)):
     ends, two = T[i : i + 2], quotes[i : i + 2]
     row = dict(T0=ends[0], T1=ends[1], n0=len(two[0]), n1=len(two[1]))
-    row |= dict(log=condition(lo, hi)) | slowest(lo, hi)
+    at = places(lo, hi)
+    row |= dict(log=condition(lo, hi)) | slowest(lo, hi, at)
     seen = conditions(lo, hi)
     row |= {name: seen[name] for name in ("reach_quoted", "ok_quoted")}
     row |= dict.fromkeys(SIZED, np.nan)
     if row["growth"] < -SIZES[0]:
       two = [q[(q.iv_bid > 0) & (q.iv_ask > 0)].sort_values("k") for q in two]
       if min(map(len, two)) > 1:
-        row |= falls(lo, hi, ends, two)
+        row |= falls(lo, hi, ends, two, at)
         row["forced"] = forced((lo.time, hi.time), ends, two)
     rows.append(row)
   return rows
