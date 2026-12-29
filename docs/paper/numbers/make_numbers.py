@@ -1696,13 +1696,14 @@ def main():
   text = {name: "\n".join(lines) + "\n" for name, lines in tables.items()}
   for name in copied:
     rows = (root / "tables" / f"{name}.tex").read_text()
-    rows = rows.replace("nothing hidden", "all expiries")
-    # Results of earlier code number the two smiles 0 and 1.
-    old, new = (
-      r"greater of $V_0$, $\lambda V_1$",
-      r"greater of $V_1$, $\lambda V_2$",
-    )
-    text[name] = rows.replace(old, new)
+    # The results come from earlier code, with other names in three labels.
+    for old, new in (
+      ("nothing hidden", "all expiries"),
+      (r"$V_0$, $\lambda V_1$", r"$V_1$, $\lambda V_2$"),
+      (r"$k/\sqrt t$", r"$k/\sqrt T$"),
+    ):
+      rows = rows.replace(old, new)
+    text[name] = rows
   if lost := sorted(MACROS - {*numbers}):
     sys.exit(f"used in the text, but not defined here: {', '.join(lost)}")
 

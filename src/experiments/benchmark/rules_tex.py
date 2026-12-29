@@ -186,7 +186,7 @@ RULES = (
     "rays-variance": "$V^2$ & $k/V$ & yes",
     "rays-log": r"$\log V$ & $k/V$ & no",
     "shape": "$V^2/V(0)^2$ & $k/V(0)$ & no",
-    "white": r"$\log V^2$ & $k/\sqrt t$ & no",
+    "white": r"$\log V^2$ & $k/\sqrt T$ & no",
     "d1": "$V$ & $d_1$ & no",
     "d2": "$V$ & $d_2$ & no",
     "greater": r"greater of $V_1$, $\lambda V_2$ & $k$ & yes",
