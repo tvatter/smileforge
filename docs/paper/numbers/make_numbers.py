@@ -280,7 +280,12 @@ def needed(rows):
   """The files of RESULTS that this program reads."""
   return [
     *(f"rules-{ds}/{t}.parquet" for ds in DATA for t in ("errors", "smiles")),
-    *(f"rules-{ds}/gaps.parquet" for ds in (*DATA, *OTHERS)),
+    *(
+      f"rules-{ds}/{t}.parquet"
+      for ds in (*DATA, *OTHERS)
+      for t in ("gaps", "fits")
+    ),
+    "repair.csv",
     *REPORTS,
     "rules-money-spx-2026.csv",
     *(f"stocks/{t}.parquet" for t in ("errors", "gaps", "chains")),
@@ -620,7 +625,7 @@ def asterisks(m):
   monthly = {ds for ds, d, r in found if (d, r) == ("monthlies", "usual")}
   clear = {ds for ds in monthly if found[ds, "monthlies", "usual"]}
   says(
-    len(monthly) == 4 and monthly - clear == {"spx-2023-24", "ndx"},
+    len(monthly) == 4 and clear == {"spx-2026"},
     "1, 5.2: the usual rule on the monthly chains",
   )
   # the paired intervals of the supplement
@@ -1077,6 +1082,10 @@ def violations(gaps):
   reach = g.groupby("fit").reach.max()
   put("ReachFirst", reach[MAIN], 1)
   put("ReachSecond", reach[SECOND], 1)
+  says(
+    reach[MAIN] == reach.max(),
+    "1: the largest value of the condition is that of the main fit",
+  )
 
 
 def fails(g, rule, parts=("g", "growth")):
@@ -1124,47 +1133,42 @@ def surfaces(gaps):
   """tab:surfaces of the supplement, with either fit."""
   found, tables["surfaces"] = surface_rows(gaps, MAIN)
   other, tables["surfaces-second"] = surface_rows(gaps, SECOND)
-  second = {ds: other[ds, "all", WHITE] for ds in SURFACES}
-  # White's rule between all expiries
-  every, quoted = (
-    pd.Series({ds: found[ds, "all", WHITE][i] for ds in SURFACES})
-    for i in (0, 1)
+  # White's rule between all expiries: the share of the days with arbitrage at
+  # any strike and between quoted strikes, with either fit
+  first, second = (
+    {ds: v[ds, "all", WHITE] for ds in SURFACES} for v in (found, other)
   )
-  span("DaysWhiteSpx", every[["spx-2026", *LATE]])
-  span("DaysWhiteSpxQuoted", quoted[["spx-2026", *LATE]])
-  pct("DaysWhiteOldAll", every["spx-2023-24"])
-  index = every[[*SPX, *LATE, *INDEXES]]
-  pct("DaysWhiteIndexLo", index.min())
-  says(index.max() == every.max(), "5.4: SPX in 2026 has the most days")
+  for name, v in (("White", first), ("Second", second)):
+    index = [v[ds] for ds in SURFACES if ds not in COINS]
+    span(f"Days{name}", [x[0] for x in index])
+    span(f"Days{name}Quoted", [x[1] for x in index])
+    span(f"Days{name}Coin", [v[ds][0] for ds in COINS])
+    notes.append(
+      f"days with a failure of White's rule between all expiries, {name}: "
+      + ", ".join(f"{k} {a:.3f} ({b:.3f})" for k, (a, b) in v.items())
+    )
+  span("DaysSecondSpx", [second[ds][0] for ds in (*SPX, *LATE)])
   says(
-    every.idxmax() == "spx-2026",
-    "5.4: SPX in 2026 is the worst sample for White's rule",
+    min(first[ds][0] for ds in SURFACES if ds not in COINS) > 0.95,
+    "1, 5.4: White's rule fails on nearly every day of an index",
   )
-  # the same with the second fit
-  notes.append(
-    "days with a failure of White's rule between all expiries, second fit: "
-    + ", ".join(f"{k} {a:.3f} ({b:.3f})" for k, (a, b) in second.items())
-  )
-  index, coin = (
-    [second[ds] for ds in SURFACES if (ds in COINS) == c] for c in (False, True)
-  )
-  span("DaysSecond", [v[0] for v in index])
-  span("DaysSecondQuoted", [v[1] for v in index])
-  span("DaysSecondCoin", [v[0] for v in coin])
-  most = max(v[0] for (_, _, r), v in other.items() if r == "strike")
-  pct("DaysUsualSecond", most)
+  fewer = [
+    k
+    for k, v in found.items()
+    if k[2] in (WHITE, "shape") and v[0] < other[k][0]
+  ]
+  notes.append(f"fewer days with a failure than with the second fit: {fewer}")
   says(
-    all(v[0] == 0 for (_, _, r), v in other.items() if r == "rays"),
-    "SM5: no failure of rays with the second fit",
+    len(fewer) <= 1,
+    f"supplement: in nearly every row more days with the first fit ({fewer})",
   )
-  for r, name, most in (
-    ("rays", "rays", 0),
-    ("strike", "the usual rule", 0.015),
-  ):
-    bad = [k[:2] for k, v in found.items() if k[2] == r and v[0] > most]
-    says(not bad, f"supplement: {name} hardly ever fails (but {bad})")
-  logs = {k[:2]: v for k, v in found.items() if k[2] == "rays-log" and v[0]}
-  notes.append(f"share of the days with arbitrage, log V: {logs}")
+  for v, name in ((found, "DaysUsual"), (other, "DaysUsualSecond")):
+    pct(name, max(x[0] for (_, _, r), x in v.items() if r == "strike"))
+    says(
+      all(x[0] == 0 for (_, _, r), x in v.items() if r == "rays"),
+      f"5.4: averages of V along rays never fail ({name})",
+    )
+  logs = {k: v for k, v in (found | other).items() if k[2] == "rays-log"}
   says(
     all(v[0] < 0.005 and v[1] == 0 for v in logs.values()),
     "supplement: averages of log V fail on nearly no day, beyond the quotes",
@@ -1232,46 +1236,66 @@ def condition(root):
 def falls(root):
   """How far the total variance of White's rule falls between quoted strikes, in
   points of volatility (rules_log.py)."""
-  t = pd.read_csv(root / "rules-log/falls.csv").set_index("design")
-  stocks = t[t.data == "stocks"].iloc[0]
-  t = t[t.data.isin([*SPX, *LATE, *INDEXES])]
-  every, few = t.loc[["all"]], t.loc[["cycle", "thin-0.4"]]
-  other = pd.read_csv(root / f"rules-log/{FALLS}.csv").set_index("design")
-  other = other[other.data.isin([*SPX, *LATE, *INDEXES])]
-  put("FallsMedianSecond", other.loc["all"].any_median.max(), 3)
-  v = other.loc[["cycle", "thin-0.4"]].any_median
-  put("FallsFewMedianSecond", v.max(), 1)
-  put(
-    "FallsFewSecond",
-    other.loc[["all", "cycle", "thin-0.4"]].inner_max.max(),
-    2,
-  )
-  notes.append(
-    "falls of White's rule with the second fit: above half the spread "
-    f"{(other.above * other.inner).sum():.0f}, forced {other.forced.sum()}"
-  )
-  # Three pairs of RUT have quotes out of line or a gap (protocol.md, point 16).
-  says(
-    not (other.above > 0).any() and other.forced.sum() <= 3,
-    "5.4: with the second fit no fall is larger than half the spread, and the "
-    "quotes force almost none",
-  )
-  put("FallsFew", max(every.inner_max.max(), few.inner_max.max()), 2)
-  put("FallsMedian", every.any_median.max(), 3)
-  put("FallsFewMedian", few.any_median.max(), 1)
+  largest = []
+  for name, end, most in (("falls", "", 3), (FALLS, "Second", 1)):
+    t = pd.read_csv(root / f"rules-log/{name}.csv").set_index("design")
+    if not end:
+      stocks = t[t.data == "stocks"].iloc[0]
+    t = t[t.data.isin([*SPX, *LATE, *INDEXES])]
+    every, few = t.loc[["all"]], t.loc[["cycle", "thin-0.4"]]
+    put(f"FallsMedian{end}", every.any_median.max(), 3)
+    put(f"FallsFewMedian{end}", few.any_median.max(), 1)
+    largest.append(max(every.inner_max.max(), few.inner_max.max()))
+    put(f"FallsFew{end}", largest[-1], 2)
+    pct(
+      f"FallsShareIndex{end}", every.inner.sum() / every.pairs.sum(), digits=1
+    )
+    says(
+      not (t.above > 0).any(),
+      f"5.4: no fall on an index is larger than half the spread ({name})",
+    )
+    # Pairs of RUT with quotes out of line or a gap (protocol.md, points 15 and
+    # 16).
+    says(
+      t.forced.sum() == most,
+      f"supplement: the quotes force {t.forced.sum()} falls, not {most} "
+      f"({name})",
+    )
+  put("FallsMost", 100 * max(largest))  # in basis points
   put("FallsStock", stocks.inner_max, 1)
   put("FallsStockMedian", stocks.inner_median, 2)
-  pct("FallsShareIndex", every.inner.sum() / every.pairs.sum(), digits=1)
-  says(
-    not (t.above > 0).any(),
-    "5.4: no fall of White's rule on an index is larger than half the spread",
+  says(stocks.forced == 0, f"supplement: {stocks.forced} forced on the stocks")
+
+
+def repaired(root):
+  """5.1 and the supplement: on how many days smiles of the main fit fail the
+  check and are changed, on the chain that hides nothing, and by how much at the
+  quotes of SPX in 2026 (repair.py)."""
+  share = {}
+  for ds in (*DATA, *OTHERS):
+    f = pd.read_parquet(root / f"rules-{ds}" / "fits.parquet")
+    f = f[f.ok & (f.design == "all") & (f.clock == rr.main_clock(f))]
+    share[ds] = (f.repairs > 0).groupby(f.fit).mean()
+  notes.append(
+    "days with a repair, main and second fit: "
+    + ", ".join(f"{k} {v[MAIN]:.3f} {v[SECOND]:.3f}" for k, v in share.items())
   )
-  # One pair of RUT has a single quote out of line (protocol.md, point 15).
+  for ds in (*INDEXES, *COINS):
+    pct(f"Repair{KEY[ds]}", share[ds][MAIN], digits=int(ds == "rut"))
   says(
-    t.forced.sum() <= 1 and stocks.forced == 0,
-    f"5.4 and 5.5: the quotes force {t.forced.sum()} falls on the indexes "
-    f"and {stocks.forced} on the stocks",
+    all(share[ds][MAIN] == 1 for ds in (*SPX, *LATE, "ndx")),
+    "5.1: a repair on every day of SPX and of the Nasdaq-100",
   )
+  says(
+    max(share[ds][MAIN] for ds in COINS) < 0.5,
+    "5.1: a repair on fewer than half of the days of bitcoin and ether",
+  )
+  r = pd.read_csv(root / "repair.csv").iloc[0]
+  put("RepairMost", math.ceil(100 * r.q95) / 100, 2)
+  put("RepairFew", math.ceil(10 * r.q99) / 10, 1)
+  put("RepairMedian", math.ceil(1e4 * r.q50) / 1e4, 4)
+  put("RepairLargest", r.q100)
+  pct("RepairSmiles", r.more)
 
 
 def cycle_choices(root):
@@ -1347,6 +1371,21 @@ def local(root):
   for d in ("cycle", *SPARSE):
     for name, c in (("Usual", "usual"), ("Rays", "rays")):
       put(f"LocalPoints{name}{CH[d]}", 100 * t.loc[("spx-2026", d), c])
+  # the claim (4e) at the factor 2.2, which holds with the second fit only
+  for fit, file in (("", "fourth"), ("Second", f"fourth_{SECOND}")):
+    v = pd.read_csv(root / "rules-report" / f"{file}.csv")
+    v = v[v.claim.eq("4e") & v.since.isna()].copy()
+    v["design"] = v.on.str.split(",").str[0]
+    v = v.set_index(["data", "design"])
+    for ds, name in (("ndx", "Ndx"), ("rut", "Rut")):
+      pct(f"LocalClaim{name}{fit}", -v.loc[(ds, "thin-0.4")].change)
+    ok = v.passed.astype(bool)
+    says(
+      ok.xs("thin-0.8", level=1).all()
+      and (ok if fit else ~ok).xs("thin-0.4", level=1).all()
+      and v.hi95.max() < 0,
+      f"5.1: the claim on the local volatility with the {fit or 'first'} fit",
+    )
 
 
 def within_two_weeks(root, span_of):
@@ -1466,7 +1505,7 @@ def single_stocks(root):
     {*over.fit} <= {MAIN}
     and (over.g_rays > -1e-9).all()
     and not over.reach_quoted.max() >= 24,
-    "2.3: smiles over 24 are of the main fit, far beyond the quotes, and "
+    "2.3: smiles over 24 are of the first fit, far beyond the quotes, and "
     "their averages have no arbitrage",
   )
   notes.append(
@@ -1485,9 +1524,9 @@ def single_stocks(root):
   for (w, d), name in STOCKS.items():
     t = x[(x.window == w) & (x.design == d)]
     pct(name, -st.compare(t).get("change", math.nan))
+    rest = st.compare(t[t.symbol != "TSLA"])
+    pct(f"{name}Rest", -rest.get("change", math.nan))
     if w == "before":
-      rest = st.compare(t[t.symbol != "TSLA"])
-      pct(f"{name}Rest", -rest.get("change", math.nan))
       day = st.daily(t)
       e = {r: day[r].mean() for r in (SQUARE, "normal", "quantiles")}
       e = {r: 1 - v / day["rays"].mean() for r, v in e.items()}
@@ -1531,7 +1570,9 @@ def single_stocks(root):
   tables["stocks-levels"] = lines
   tables["stocks-monthly"] = monthly_stocks(root)
   # the local volatility, against that of the smiles of all expiries
-  f = pd.read_csv(root / "stocks" / "local.csv").set_index(["level", "window"])
+  f = pd.read_csv(root / "stocks" / "local.csv")
+  f = f.set_index(["fit", "level", "window"]).sort_index()
+  second, f = f.loc[SECOND], f.loc[MAIN]
   tables["stocks-local"] = [
     row(
       name,
@@ -1549,14 +1590,36 @@ def single_stocks(root):
       "usual": "usual rule, and rays with the power of time",
     }.items()
   ]
-  for window, name in (("before", "Before"), ("ordinary", "Ordinary")):
-    pct(f"LocalStock{name}", f.loc[("linear", window), "change"])
   pct("LocalStockPower", f.loc[("usual", "before"), "change"])
+  pct("LocalStockSecond", second.loc[("linear", "before"), "change"])
+  pct("LocalStockPowerSecond", second.loc[("usual", "before"), "change"])
+  same = f.drop(index="usual", level="level")
+  span(
+    "LocalStockSecond",
+    second.drop(index="usual", level="level").change.xs(
+      "before", level="window"
+    ),
+  )
+  put("LocalStockSame", 100 * same.change.abs().max())
   says(
-    f.change_lo95.xs("before", level="window").min() > 0
-    and f.change_lo95.xs("ordinary", level="window").max() < 0,
-    "5.5: the local volatility along rays is farther before announcements, and "
-    "on ordinary days the intervals contain zero",
+    f.change.xs("linear").abs().max() < 0.01,
+    "5.5: with the linear variance rays and the usual rule come as close to "
+    "the local volatility of all expiries, within 1%",
+  )
+  for fit, t in (("first", f), ("second", second)):
+    t = t.sort_index()
+    ordinary = t.xs("ordinary", level="window")
+    says(
+      t.loc[("usual", "before"), "change_lo95"] > 0
+      and (ordinary.change_lo95 < 0).all()
+      and (ordinary.change_hi95 > 0).all(),
+      "5.5: the local volatility of the complete rule is farther before "
+      f"announcements, and on ordinary days the intervals contain zero, {fit} "
+      "fit",
+    )
+  says(
+    second.change_lo95.xs("before", level="window").min() > 0,
+    "5.5: with the second fit it is farther before announcements at any level",
   )
 
 
@@ -1592,11 +1655,10 @@ def white_on_stocks(root):
   g = g.sort_values("growth_inner_white").drop_duplicates(at)
   bad = g.growth_inner_white < -1e-9
   pct("WhiteStockSecond", bad.mean())
-  bad = bad.groupby(g.window).mean()
   says(
-    abs(bad["before"] - bad["ordinary"]) < 0.01,
-    "5.5: with the second fit White's rule fails about as often on ordinary "
-    f"days ({bad.to_dict()})",
+    bad[g.window == "before"].sum() > 0.95 * bad.sum(),
+    "5.4: with the second fit nearly all failures of White's rule on stocks "
+    "are before announcements",
   )
   side = pd.read_csv(root / "rules-log/stocks_sides.csv")
   side = side.groupby("side")[["fail", "otm", "both"]].sum()
@@ -1611,10 +1673,11 @@ def white_on_stocks(root):
   g = g.sort_values("growth").drop_duplicates(at)
   put("WhiteStockHalf", (g.fall.gt(0) & g.half.notna()).sum())
   pct("WhiteStockShare", w.fail.sum() / w.pairs.sum())
+  share = w.fail / w.pairs
   says(
-    w.fail["before"] > 0.95 * w.fail.sum(),
-    "5.5: with the first fit nearly all failures of White's rule are before "
-    "announcements",
+    abs(share["before"] - share["ordinary"]) < 0.01,
+    "5.4: with the first fit White's rule fails about as often on ordinary "
+    f"days ({share.to_dict()})",
   )
 
 
@@ -1687,6 +1750,7 @@ def main():
   with_test(root)
   condition(root)
   falls(root)
+  repaired(root)
   maturities(root, m)
   cycle_choices(root)
   local(root)
