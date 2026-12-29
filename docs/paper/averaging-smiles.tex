@@ -54,13 +54,17 @@ dates, because it takes their derivative in time \citep[Section~1]{acciaio2025ca
 are trained on a grid of fixed times to maturity, whatever expiries are listed on the day
 \citep[Section~4.1]{vuletic2024volgan}.
 
-There are two ways to build a surface. The first is to parametrize all of it, but such models are rigid, slow, or both. A
-family such as SSVI \citep{gatheral2014arbitrage} has at most three parameters at each expiry, and its total variance, the
-squared volatility times the time to expiry, is always convex in the logarithm of the strike. So it cannot follow every
-smile. Neural networks and Gaussian processes are flexible, but take minutes to calibrate from scratch
+There are two ways to build a surface. The first is to parametrize all of it, but such models are rigid, slow, or both.
+Within a family such as SSVI, conditions on the parameters can be enough to exclude arbitrage
+\citep{gatheral2014arbitrage,corbetta2019robust,guo2016generalized}. But SSVI has at most three parameters at each expiry, and its total
+variance, the squared volatility times the time to expiry, is always convex in the logarithm of the strike. So it cannot
+follow every smile. Neural networks and Gaussian processes are flexible, but take minutes to calibrate from scratch
 \citep{ackerer2020deep,chataigner2021beyond}, and the networks penalize arbitrage without excluding it. The second way, which
 trading desks often take, is to fit a \emph{smile} at each listed expiry, the implied volatility as a function of the strike,
-and to let a \emph{rule} fill in the smile of every date in between.
+and to let a \emph{rule} fill in the smile of every date in between. SVI
+\citep{gatheral2014arbitrage}, for instance, is a formula for such a smile with five parameters, and the convex volatility
+interpolation (CVI) of \citet{deschatres2026convex} uses splines. There are methods that fit smiles without arbitrage, for example in the SVI family
+\citep{martini2022no}. The rules of this paper need only the fitted smiles, of any form.
 
 The rule matters where the listed expiries are far apart, and for most underlyings they are. On December 25, 2026, the Cboe
 Options Exchange listed options on 5,384 underlyings, and only 825 of them had weekly expiries \citep{cboe2026directory}. The
@@ -108,10 +112,13 @@ tested in between. These rules average call prices (\citealt[Lemma~5.1]{gatheral
 \citealt[equation~(8)]{buehler2026sanos}; \citealt[Proposition~2]{vandenberg2026mixture}) or strikes at equal probability of
 exercise \citep[Section~3]{gope2011arbitrage}, solve one implicit step of the forward equation
 \citep{andreasen2011volatility}, take a local volatility that is constant in time between the two expiries, or connect the
-two distributions by a Bass martingale \citep{conze2021bass}. But most of them are inaccurate where the expiries are far
-apart. If one keeps only expiries of the S\&P~500 that are at least $2.2$ times as far away as the one before, the errors of
+two distributions by the Bass martingale, the martingale between them that is closest to a Brownian motion
+(\citealt{conze2021bass}; \citealt[Lemma~1 in Section~2]{qin2024robust}). But most of them are inaccurate where the
+expiries are far apart. If one keeps only expiries of the S\&P~500 that are at least $2.2$ times as far away as the one before, the errors of
 these rules are $\nMoreLo$ to $\nMoreHi$ times those of the rule that we recommend (\cref{tab:free}). All but the averages at
-equal probability are even less accurate than the usual rule (\cref{sec:guarantee}).
+equal probability are even less accurate than the usual rule (\cref{sec:guarantee}). One more rule represents each smile by a
+function and averages the inverses of these functions \citep[Section~9]{carr2015game}. It needs functions with log-concave
+densities and a further condition.
 
 \begin{figure}[t]
 \begin{minipage}[c]{0.45\textwidth}
@@ -193,7 +200,9 @@ letter: $v(y)$ is the height of the common point,
 \[
   \{(k,V(k)):k\in\R\}\cap R_y=\{(y\,v(y),\,v(y))\},\qquad y\in\R .
 \]
-So on each ray we can average the values of two smiles.
+So on each ray we can average the values of two smiles. The coordinate $k/V$ is known. That it increases with the strike goes
+back to \citet{fukasawa2012normalizing}. What we add is the average in this coordinate: the condition under which it is free
+of arbitrage, how far this condition can be weakened, and the skew that it gives.
 
 Let $T_1<\dots<T_n$ be the listed expiries and $V_i$ the smile fitted at $T_i$. For an expiry $T$ between $T_i$ and
 $T_{i+1}$ we look for a smile $V_T$. On every ray we set
@@ -224,6 +233,7 @@ arbitrage. If each of them satisfies
 \end{align}
 the surface between them is free of static arbitrage, for every increasing weight. So one check of each fitted smile settles
 every date and every strike in between, and it need not be repeated when the volatility at the money changes.
+\Cref{sec:surface} lists the steps and extends the surface to the dates before the first and after the last expiry.
 
 At usual volatilities these conditions ask for little. At the money, \eqref{eq:condition} allows an implied volatility of up
 to $490\%$ at one year, and \eqref{eq:variance} always holds. In the wings a second condition can take the place of
@@ -265,25 +275,6 @@ weeks away.
 Within two weeks and around scheduled events other rules can be closer (\cref{sec:stocks}). Our claims compare averages of
 $V$ along rays with the usual rule and with equal strike. With one exception, we fixed them before we computed an error of
 any rule on the quotes, and we report those that failed (\cref{sec:design}).
-
-To use the rules, one needs only the fitted smiles, of any form. There are methods that fit smiles without arbitrage, for example
-in the SVI family \citep{martini2022no}. \Cref{sec:surface} lists the steps and extends the surface to the dates before the
-first and after the last expiry.
-
-\paragraph{Related work.} The coordinate $k/V$ is known. That it increases with the strike goes back to
-\citet{fukasawa2012normalizing} (\cref{sec:rays}). What we add is the average in this coordinate: the condition under
-which it is free of arbitrage, how far this condition can be weakened, and the skew that it gives. Some known approaches
-exclude arbitrage and keep flat smiles flat, as our rules do. One is a local volatility that is
-constant in time between two expiries, which makes the skew too flat (\cref{app:skews}). Another, by
-\citet[Section~9]{carr2015game}, represents each smile by a function and averages the inverses of these functions. It
-needs functions with log-concave densities and a further condition. If the functions differ only in their scale, the
-surfaces are those of \citet[Section~3]{tehranchi2020black}. A third is the Bass martingale, the martingale between the
-two distributions that is closest to a Brownian motion. It asks only for ordered smiles, the later one with a finite
-second moment \citep[Theorem~1.5]{backhoff2020martingale}. But for each pair of expiries one has to solve a fixed-point
-equation, or several if the pair splits into components \citep{conze2021bass,acciaio2025calibration}.
-\citet[Lemma~1 in Section~2]{qin2024robust} propose it as an interpolation between expiries. Within a family such as SSVI,
-conditions on the parameters can be enough \citep{gatheral2014arbitrage,corbetta2019robust,guo2016generalized}. Averages
-along rays need no such family.
 
 \section{Averages along rays}\label{sec:averages}
 
@@ -735,6 +726,13 @@ the rule returns $V_a$.
 Along rays one gives up little: averages of $V$ or of $V^2$ are smooth, keep flat smiles flat, and need only the condition of
 \cref{thm:black} or of \cref{thm:variance}.
 
+Some known approaches exclude arbitrage and keep flat smiles flat, too. One is a local volatility that is constant in time
+between the two expiries. Another is the Bass martingale. It asks only for ordered smiles, the later one with a finite second
+moment \citep[Theorem~1.5]{backhoff2020martingale}. But for each pair of expiries one has to solve a fixed-point equation, or
+several if the pair splits into components \citep{conze2021bass,acciaio2025calibration}. A third is the rule of
+\citet[Section~9]{carr2015game}. If its functions differ only in their scale, the surfaces are those of
+\citet[Section~3]{tehranchi2020black}.
+
 \section{The skew between two expiries}\label{sec:skew}
 
 \Cref{thm:black,thm:variance} leave the volatility at the money free. We now choose it, and compute the skew that each rule then
@@ -875,7 +873,7 @@ claims on them. For the stocks, a day is one of one company
 \label{tab:data}
 \end{table}
 
-\paragraph{Smiles.} Our \emph{first fit} is the convex volatility interpolation (CVI) of \citet{deschatres2026convex}, in
+\paragraph{Smiles.} Our \emph{first fit} is CVI \citep{deschatres2026convex}, in
 our own implementation and with the settings of that paper. The documentation of our code lists the few choices that the
 paper leaves open. In every smile $V^2$ is a cubic spline in $k$ with straight
 wings. One convex program fits all kept expiries of a day together. It keeps the smiles close to the middle of the quoted
