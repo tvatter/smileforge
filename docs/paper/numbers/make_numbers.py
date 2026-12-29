@@ -1699,7 +1699,7 @@ def main():
     # The results come from earlier code, with other names in three labels.
     for old, new in (
       ("nothing hidden", "all expiries"),
-      (r"$V_0$, $\lambda V_1$", r"$V_1$, $\lambda V_2$"),
+      (r"$V_0$, $\lambda V_1$", r"$V_a$, $\lambda V_b$"),
       (r"$k/\sqrt t$", r"$k/\sqrt T$"),
     ):
       rows = rows.replace(old, new)

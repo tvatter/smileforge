@@ -320,8 +320,8 @@ for either of them.
   decreasing in $k$, and $d_1\to-\infty$ as $k\to\infty$. The map $k\mapsto
   y=k/V(k)$ is a strictly increasing bijection from $\R$ to $\R$, and it is locally
   Lipschitz together with its inverse.
-\item Let $V_1$ and $V_2$ be two such smiles. Then $V_1(k)\le V_2(k)$ for every $k$ if and
-  only if $v_1(y)\le v_2(y)$ for every $y$.
+\item Let $V_a$ and $V_b$ be two such smiles. Then $V_a(k)\le V_b(k)$ for every $k$ if and
+  only if $v_a(y)\le v_b(y)$ for every $y$.
 \end{enumerate}
 \end{lemma}
 
@@ -376,12 +376,12 @@ the factor $J$, which is linear in $v$ and $v'$. This is what makes averages alo
 
 \subsection{The two theorems}\label{sec:black}
 
-We first average the total volatilities of two smiles on each ray, and then their total variances. The theorems are about any two smiles $V_1$ and $V_2$, not only those
-fitted at $T_1$ and $T_2$, and a fixed weight $u$. \Cref{sec:surface} applies them to $V_i$ and
+We first average the total volatilities of two smiles on each ray, and then their total variances. The theorems are about any two smiles $V_a$ and $V_b$ and a fixed
+weight $u$. \Cref{sec:surface} applies them to $V_i$ and
 $V_{i+1}$ and lets the weight depend on the date.
 
 \begin{theorem}[total volatility]\label{thm:black}
-Let $V_1$ and $V_2$ be two smiles without butterfly arbitrage. Suppose that on almost
+Let $V_a$ and $V_b$ be two smiles without butterfly arbitrage. Suppose that on almost
 every ray, at the points where they meet it, the two smiles both satisfy
 \begin{equation}
   V^2-k\,V\,V'\le24 ,\tag{\ref{eq:condition}}\label{eq:near}
@@ -390,8 +390,8 @@ or both satisfy
 \begin{equation}\label{eq:wing}
   k\,(V^2)'\ge0\qquad\text{and}\qquad 2g\ge(V^2)''\ge0 .
 \end{equation}
-For $0\le u\le1$ let $v=(1-u)v_1+u\,v_2$ on every ray. Then $v$ is a smile
-without butterfly arbitrage. If $V_1\le V_2$, then this smile is nondecreasing in $u$ at
+For $0\le u\le1$ let $v=(1-u)v_a+u\,v_b$ on every ray. Then $v$ is a smile
+without butterfly arbitrage. If $V_a\le V_b$, then this smile is nondecreasing in $u$ at
 every $k$.
 \end{theorem}
 
@@ -408,10 +408,10 @@ which \eqref{eq:wing} can take over.
 
 \begin{proof}[Proof on the rays with \eqref{eq:near}]
 \emph{The average is a smile.} On the ray $y$ the log-moneyness is proportional to the
-volatility, $k_i(y)=y\,v_i(y)$. So the average of the volatilities is also the average
-of the log-moneyness, $k(y)=y\,v(y)=(1-u)k_1(y)+u\,k_2(y)$. By \cref{lem:coordinate}
+volatility, $k_i(y)=y\,v_i(y)$ for $i=a,b$. So the average of the volatilities is also the average
+of the log-moneyness, $k(y)=y\,v(y)=(1-u)k_a(y)+u\,k_b(y)$. By \cref{lem:coordinate}
 both $k_i$ are increasing bijections of $\R$. Hence so is $k$, and $v$ defines a
-smile $V$, with $J=(1-u)J_1+uJ_2>0$.
+smile $V$, with $J=(1-u)J_a+uJ_b>0$.
 
 \emph{Its density is not negative.} For numbers $v>0$ and $p$ with $v+yp>0$ let
 $\Phi(v,p)=(v+yp)(1-p^2/4)-2p^2/v$, so that $\Psi(y;v,p,q)=\Phi(v,p)+q$. The second derivative of $\Phi$ in the direction
@@ -444,14 +444,14 @@ concave, and $R$ is concave exactly up to $v^2=24$. \Cref{sec:sharp} shows that 
 condition.
 
 \begin{theorem}[total variance]\label{thm:variance}
-Let $V_1$ and $V_2$ be two smiles without butterfly arbitrage such that, for $i=1,2$ and
+Let $V_a$ and $V_b$ be two smiles without butterfly arbitrage such that, for $i=a,b$ and
 almost every $k$,
 \begin{equation}\label{eq:level}
   -k\,(V_i^2)'(k)\le A\bigl(V_i(k)^2\bigr),\qquad
   A(w)=48-4w+4\,(w^2-12w+144)^{1/2} .
 \end{equation}
-For $0\le u\le1$ let $v=\bigl((1-u)v_1^2+u\,v_2^2\bigr)^{1/2}$ on every ray. Then $v$
-is a smile $V$ without butterfly arbitrage. If $V_1\le V_2$, then $V(k)$ is nondecreasing in $u$ at every $k$.
+For $0\le u\le1$ let $v=\bigl((1-u)v_a^2+u\,v_b^2\bigr)^{1/2}$ on every ray. Then $v$
+is a smile $V$ without butterfly arbitrage. If $V_a\le V_b$, then $V(k)$ is nondecreasing in $u$ at every $k$.
 \end{theorem}
 
 The function $A$ decreases from $96$ to $24$ on $(0,\infty)$. So, whatever the volatility, it is enough that
@@ -591,11 +591,11 @@ interpolations that work strike by strike can avoid this only by bending flat sm
 \subsection{The constant}\label{sec:constant}
 
 \begin{theorem}[the constant]\label{thm:constant}
-Let $0<\bar v^2\le24$ and $\varepsilon>0$. There are smiles $V_1\le V_2$ without
+Let $0<\bar v^2\le24$ and $\varepsilon>0$. There are smiles $V_a\le V_b$ without
 butterfly arbitrage, constant outside a compact set, with
 \[
   |V_i-\bar v|\le\varepsilon\qquad\text{and}\qquad
-  V_i^2-k\,V_iV_i'\le24+\varepsilon\qquad\text{at every strike,}
+  V_i^2-k\,V_iV_i'\le24+\varepsilon\qquad\text{for $i=a,b$ at every strike,}
 \]
 whose average with equal weights along rays has butterfly arbitrage.
 \end{theorem}
@@ -628,20 +628,20 @@ $\theta=\frac12$ its values are bounded below if $S$ can vanish, and the average
 where both smiles have the value $y$. On rays this does not happen.
 At equal delta, \citet[Theorem~4.6]{lucic2022normalizing} studies when averages keep option prices increasing in time.
 The next theorem is about the other form of arbitrage, prices that are not convex in the strike. Let
-$v_i(y)$ be the volatility of $V_i$ at the value $y$ of $y_\theta$. For a continuous
+$v_i(y)$ be the volatility of $V_i$, for $i=a,b$, at the value $y$ of $y_\theta$. For a continuous
 and strictly monotone function $f$, the average of $f(V)$ at equal $y_\theta$ with the
-weight $u$ is the curve with $f(v(y))=(1-u)f(v_1(y))+u\,f(v_2(y))$ and
+weight $u$ is the curve with $f(v(y))=(1-u)f(v_a(y))+u\,f(v_b(y))$ and
 $k=y\,v-\theta v^2$.
 
 \begin{theorem}[equal strike and equal delta]\label{thm:deltas}
 Let $f$ be a smooth function on $(0,\infty)$ with $f'\ne0$, and average $f(V)$
 at equal strike, at equal $k/V(0)$, or at equal $y_\theta$ with
 $0<|\theta|\le\frac12$. For all $\bar v>0$ and $\varepsilon>0$ there are smiles
-$V_1\le V_2$ without butterfly arbitrage, equal to the same constant outside an
+$V_a\le V_b$ without butterfly arbitrage, equal to the same constant outside an
 interval of length $\varepsilon$, with
 \[
   |V_i-\bar v|\le\varepsilon\qquad\text{and}\qquad
-  (1+|k|)\,|V_i'|\le\varepsilon\qquad\text{at every strike,}
+  (1+|k|)\,|V_i'|\le\varepsilon\qquad\text{for $i=a,b$ at every strike,}
 \]
 such that for every weight $0<u<1$ their average is a smile with butterfly
 arbitrage. For averages of $V^2$ at equal strike it can have $g<0$ at any given
@@ -677,15 +677,15 @@ logarithm of $V$, a small difference in value together with a much smaller one i
 any delta.
 
 \paragraph{Equal $k/\sqrt T$.} If there are only two expiries, White's rule
-\citep[Section~3.1]{white2012local} averages $\log V$ at equal $x=k/\sqrt T$. Let $\sigma_i(x)=V_i(x\sqrt{T_i})/\sqrt{T_i}$ be the implied volatilities of two
-smiles at the expiries $T_1<T_2$. The average is
+\citep[Section~3.1]{white2012local} averages $\log V$ at equal $x=k/\sqrt T$. Let $\sigma_i(x)=V_i(x\sqrt{T_i})/\sqrt{T_i}$, for $i=a,b$, be the implied volatilities of two
+smiles at the expiries $T_a<T_b$. The average is
 \begin{equation}\label{eq:white}
-  V_T(x\sqrt T)=\sqrt T\;\sigma_1(x)^{1-s}\,\sigma_2(x)^s,\qquad
-  T=T_1^{1-s}\,T_2^s,\qquad 0\le s\le1 .
+  V_T(x\sqrt T)=\sqrt T\;\sigma_a(x)^{1-s}\,\sigma_b(x)^s,\qquad
+  T=T_a^{1-s}\,T_b^s,\qquad 0\le s\le1 .
 \end{equation}
 
 \begin{proposition}[equal $k/\sqrt T$]\label{prop:white}
-Let $0<T_1<T_2$, $c>0$, $x_0\in\R$ and $\varepsilon>0$. There are smiles $V_1\le V_2$ without
+Let $0<T_a<T_b$, $c>0$, $x_0\in\R$ and $\varepsilon>0$. There are smiles $V_a\le V_b$ without
 butterfly arbitrage, with $|\sigma_i-c|\le\varepsilon$ and $|\sigma_i'|\le\varepsilon$, and with constant
 $\sigma_i$ outside an interval of length $\varepsilon$, such that for every $0<s<1$ the smile
 \eqref{eq:white} has $g<0$ at $x_0$.
@@ -705,31 +705,31 @@ fixed function $P$ of the strike $K$ and of the two prices at $K$. Its value has
 option costs less than one that expires earlier.
 
 \begin{theorem}[rules at equal strike]\label{thm:strike}
-Let $P(K,c_1,c_2)$ be a function of $K>0$ and $(1-K)^+<c_1\le c_2<1$ with
-$c_1\le P(K,c_1,c_2)\le c_2$. Suppose that
+Let $P(K,c_a,c_b)$ be a function of $K>0$ and $(1-K)^+<c_a\le c_b<1$ with
+$c_a\le P(K,c_a,c_b)\le c_b$. Suppose that
 \begin{enumerate}[label=(\alph*)]
-\item $K\mapsto P(K,C_1(K),C_2(K))$ is convex for all $C_1\le C_2$ that are the call
+\item $K\mapsto P(K,C_a(K),C_b(K))$ is convex for all $C_a\le C_b$ that are the call
   prices of smiles without butterfly arbitrage, and
 \item $P$ turns every two flat smiles into a flat smile.
 \end{enumerate}
-Then for all $K$ and $c_1$, either $P(K,c_1,c_2)=c_2$ for every $c_2$, or $P(K,c_1,c_2)=c_1$ for all
-$c_2$ in an interval $(c_1,c_*)$ with $c_*>c_1$. If $P$ has a derivative in $c_2$ wherever $c_1<c_2$, then
-$P=c_2$ everywhere or $P=c_1$ everywhere.
+Then for all $K$ and $c_a$, either $P(K,c_a,c_b)=c_b$ for every $c_b$, or $P(K,c_a,c_b)=c_a$ for all
+$c_b$ in an interval $(c_a,c_*)$ with $c_*>c_a$. If $P$ has a derivative in $c_b$ wherever $c_a<c_b$, then
+$P=c_b$ everywhere or $P=c_a$ everywhere.
 \end{theorem}
 
-So no such rule lies strictly between the two prices at all points with $c_1<c_2$. A smooth one returns the earlier smile
+So no such rule lies strictly between the two prices at all points with $c_a<c_b$. A smooth one returns the earlier smile
 for every pair, or the later one for every pair. It does not interpolate.
 
-The idea of the proof is that flat smiles determine the rule: by (b) it is $V=m(V_1,V_2)$ with the same function $m$ at every
+The idea of the proof is that flat smiles determine the rule: by (b) it is $V=m(V_a,V_b)$ with the same function $m$ at every
 strike. Now let the first smile be flat, and let the call prices of the second one be a straight line between two large
 strikes. A call with the volatility $v$ costs about $e^{-k^2/(2v^2)}$ there. In the limit of large strikes, convexity
-becomes an inequality between the numbers $m^{-2}-V_2^{-2}$ at two volatilities $V_2$. If $m>V_1$ as soon as $V_2>V_1$, it
-forces $m=V_2$. Otherwise $m$ stays at $V_1$ at first, and it can leave $V_1$ only with a kink or a jump.
+becomes an inequality between the numbers $m^{-2}-V_b^{-2}$ at two volatilities $V_b$. If $m>V_a$ as soon as $V_b>V_a$, it
+forces $m=V_b$. Otherwise $m$ stays at $V_a$ at first, and it can leave $V_a$ only with a kink or a jump.
 
 So at equal strike one has to give something up. Averages of the call prices bend flat smiles. Averages of $V$ or of $V^2$
-need more than a bound on the value and the slope. The rule $V=\max(V_1,\lambda V_2)$ with $0<\lambda<1$ satisfies (a) and
-(b) (\cref{app:sharp}), but the smile can have a kink where $V_1=\lambda V_2$. And where $V_2$ is only a little above $V_1$,
-the rule returns $V_1$.
+need more than a bound on the value and the slope. The rule $V=\max(V_a,\lambda V_b)$ with $0<\lambda<1$ satisfies (a) and
+(b) (\cref{app:sharp}), but the smile can have a kink where $V_a=\lambda V_b$. And where $V_b$ is only a little above $V_a$,
+the rule returns $V_a$.
 
 Along rays one gives up little: averages of $V$ or of $V^2$ are smooth, keep flat smiles flat, and need only the condition of
 \cref{thm:black} or of \cref{thm:variance}.
@@ -761,15 +761,15 @@ listed expiries only the end points are known, and an average replaces the curve
 that depend on the rule.
 
 \begin{proposition}\label{prop:chord}
-Let $V_1$ and $V_2$ be two smiles that are differentiable at $k=0$, with the
-points $(a_1,b_1)$ and $(a_2,b_2)$ and $a_1\ne a_2$. The point $(a,b)$ of
+Let $V_i$ and $V_{i+1}$ be two smiles that are differentiable at $k=0$, with the
+points $(a_i,b_i)$ and $(a_{i+1},b_{i+1})$ and $a_i\ne a_{i+1}$. The point $(a,b)$ of
 their average is
 \begin{enumerate}[label=(\roman*)]
 \item on the chord between the two points for the average of $V$ along rays;
-\item such that $(a^2,b)$ is on the chord from $(a_1^2,b_1)$ to $(a_2^2,b_2)$
+\item such that $(a^2,b)$ is on the chord from $(a_i^2,b_i)$ to $(a_{i+1}^2,b_{i+1})$
   for the average of $V^2$ at equal strike;
-\item such that $(a^2,ab)$ is on the chord from $(a_1^2,a_1b_1)$ to
-  $(a_2^2,a_2b_2)$ for the average of $V^2$ along rays.
+\item such that $(a^2,ab)$ is on the chord from $(a_i^2,a_ib_i)$ to
+  $(a_{i+1}^2,a_{i+1}b_{i+1})$ for the average of $V^2$ along rays.
 \end{enumerate}
 \end{proposition}
 
@@ -788,8 +788,8 @@ $T^{-1}$, and the second that it is a constant plus a multiple of $T^{-1}$.
 
 \paragraph{The error of a chord.} Along the curve let $b$ be a function of $a$ that is not
 zero and has three continuous derivatives, and let $\gamma(a)=a\,b'(a)/b(a)$ be its slope on
-logarithmic scales. For two points of the curve with $x=\log(a_2/a_1)$ and
-$a=a_1^{1-\mu}a_2^\mu$ in between, the relative errors of $b$, and thus of the skew, are
+logarithmic scales. For two points of the curve with $x=\log(a_{i+1}/a_i)$ and
+$a=a_i^{1-\mu}a_{i+1}^\mu$ in between, the relative errors of $b$, and thus of the skew, are
 \begin{equation}\label{eq:skew}
   \frac{\mu(1-\mu)}2\,x^2\,
   \bigl(\gamma(\gamma-1)+a\gamma'\bigr)
@@ -1355,11 +1355,11 @@ then $y=-d_2-V/2\to-\infty$. If $\ell<\infty$, then $-k/V-V/2\le\ell$ forces
 $V\to\infty$, and again $y=-d_2-V/2\to-\infty$.
 
 (b) Fix a ray $y$ and let $k_i=y\,v_i(y)$ be the point where it meets $V_i$. The points
-$k_2$ exhaust $\R$ as $y$ varies, so it is enough to show that $V_1(k_2)\le V_2(k_2)$ if
-and only if $v_1(y)\le v_2(y)$. For $y=0$ both say that $V_1(0)\le V_2(0)$. For $y>0$,
-$V_1(k_2)\le V_2(k_2)$ means that $k_2/V_1(k_2)\ge k_2/V_2(k_2)=y=k_1/V_1(k_1)$, that is
-$k_2\ge k_1$, that is $v_2(y)\ge v_1(y)$. For $y<0$ the first two inequalities are
-reversed, since $k_2<0$, and so is the last step.
+$k_b$ exhaust $\R$ as $y$ varies, so it is enough to show that $V_a(k_b)\le V_b(k_b)$ if
+and only if $v_a(y)\le v_b(y)$. For $y=0$ both say that $V_a(0)\le V_b(0)$. For $y>0$,
+$V_a(k_b)\le V_b(k_b)$ means that $k_b/V_a(k_b)\ge k_b/V_b(k_b)=y=k_a/V_a(k_a)$, that is
+$k_b\ge k_a$, that is $v_b(y)\ge v_a(y)$. For $y<0$ the first two inequalities are
+reversed, since $k_b<0$, and so is the last step.
 \end{proof}
 
 Two consequences are used below. By (a), $v$ is locally Lipschitz and
@@ -1395,7 +1395,7 @@ The slope is nondecreasing if and only if all three parts are nonnegative.
 
 \begin{proof}[Rest of the proof of \cref{thm:black}]
 \emph{The rays with \eqref{eq:wing}.} By symmetry let $y>0$. Write
-$p_i=v_i'$ and $q_i=v_i''$, let $u_1=1-u$ and $u_2=u$, and let $v$, $p$ and $q$ belong to
+$p_i=v_i'$ and $q_i=v_i''$, let $u_a=1-u$ and $u_b=u$, and let $v$, $p$ and $q$ belong to
 the average. On the ray $k(V_i^2)'=2yv_i^2p_i/J_i$ and
 \[
   (V_i^2)''=\frac2{J_i^3}\,(v_i^2q_i-v_i\,p_i^2+y\,p_i^3),\qquad
@@ -1421,15 +1421,15 @@ This is nonnegative if and only if $v\ge\chi(p)$ with $\chi(p)=p\,(1-p^2/4)^{-1/
 Hence $v=\sum_iu_iv_i\ge\sum_iu_i\chi(p_i)\ge\chi(p)$.
 
 \emph{Kinks.} The singular part of $dv'$ is the average of the singular parts of
-$dv_1'$ and $dv_2'$, which are nonnegative by \cref{lem:density}. By the same lemma, the
+$dv_a'$ and $dv_b'$, which are nonnegative by \cref{lem:density}. By the same lemma, the
 call prices of $V$ are convex in strike.
 
 \emph{Large strikes.} On the ray $y$, the value of $-d_1$ on $V$ is $y-v(y)/2$, the
-average of its values on $V_1$ and $V_2$. These tend to infinity with $y$ by
+average of its values on $V_a$ and $V_b$. These tend to infinity with $y$ by
 \cref{lem:coordinate}. So the call price, which is less than $N(d_1)$, tends to $0$, and
 $V$ is free of butterfly arbitrage.
 
-\emph{Order.} If $V_1\le V_2$, then $v_1\le v_2$ by \cref{lem:order}, so $v(y)$ is
+\emph{Order.} If $V_a\le V_b$, then $v_a\le v_b$ by \cref{lem:order}, so $v(y)$ is
 nondecreasing in $u$ on every ray, and by the same lemma so is $V(k)$ at every $k$.
 \end{proof}
 
@@ -1473,8 +1473,8 @@ infinity with $y$. The order follows from \cref{lem:order}.
 By \eqref{eq:scaling}, the smile $\lambda v$ with a factor $\lambda>1$ has butterfly arbitrage as soon as
 $(\lambda^2-1)(VV')^2>4g$ on a set of strikes of positive length. This happens at a finite
 $\lambda$ unless the smile is flat. The proposition also shows that a flat smile can be
-averaged with every smile $V_2$ without butterfly arbitrage, at any volatility. If $v_1$ is
-constant, then $(1-u)v_1+u\,v_2$ is $u\,v_2$ plus a constant.
+averaged with every smile $V_b$ without butterfly arbitrage, at any volatility. If $v_a$ is
+constant, then $(1-u)v_a+u\,v_b$ is $u\,v_b$ plus a constant.
 
 After the last expiry one can add a constant on every ray, without any condition. It keeps $V(0)V'(0)$ fixed, so the slope of
 the implied volatility at the money decays like $1/T$, which is faster than on the market (\cref{sec:skew}). A factor $c>1$ on
@@ -1560,34 +1560,34 @@ examples start from the call prices of a flat smile and replace them by straight
 \begin{lemma}[lines of prices]\label{lem:completion}
 \begin{enumerate}[label=(\alph*)]
 \item Let $C$ be the call prices of a smile without butterfly arbitrage, and let
-  $\ell(K)=a-bK$ with $a<1$ and $b>0$. Then $\max(\ell,C)$ is also the call price
+  $\ell$ be a line with $\ell(0)<1$ and $\ell'<0$. Then $\max(\ell,C)$ is also the call price
   function of a smile without butterfly arbitrage. It is equal to $C$ for all small and
   for all large strikes.
-\item Let $0<\check v<v_1<v_2$ and $y\in\R$. For $i=1,2$ let $\ell_i$ be a line as in (a)
+\item Let $0<\check v<v_a<v_b$ and $y\in\R$. For $i=a,b$ let $\ell_i$ be a line as in (a)
   that has the price of the volatility $v_i$ at the log-strike $k_i=y\,v_i$. Then
-  $C_1=\max(\ell_1,C_{\check v})$ and $C_2=\max(\ell_2,C_1)$ are the call prices of
-  smiles $V_1\le V_2$ without butterfly arbitrage, constant outside a compact set, and
+  $C_a=\max(\ell_a,C_{\check v})$ and $C_b=\max(\ell_b,C_a)$ are the call prices of
+  smiles $V_a\le V_b$ without butterfly arbitrage, constant outside a compact set, and
   $C_i=\ell_i$ near $k_i$.
 \end{enumerate}
 \end{lemma}
 
 \begin{proof}
 (a) The maximum is convex and at least $C(K)>(1-K)^+$. It is less than one, because
-$\ell<a<1$ for $K>0$. For small $K$ it is $C$, which tends to $1$ as $K\to0$, and
+$\ell<\ell(0)<1$ for $K>0$. For small $K$ it is $C$, which tends to $1$ as $K\to0$, and
 for large $K$ it is $C$, because $\ell<0$ there.
 
 (b) By (a) both are call prices of smiles without butterfly arbitrage. As
-$\check v<v_1$, $C_1=\ell_1$ near $k_1$. We claim that $V_1(k_2)<v_2$; then also
-$C_2=\ell_2$ near $k_2$. By \cref{lem:coordinate}
-the function $k/V_1(k)$ increases, and it is equal to $y$ at $k_1$. If $y>0$, then
-$k_2>k_1$, so $k_2/V_1(k_2)>y=k_2/v_2$, that is, $V_1(k_2)<v_2$. The case $y<0$ is the
-same, and for $y=0$ we have $V_1(0)=v_1<v_2$.
+$\check v<v_a$, $C_a=\ell_a$ near $k_a$. We claim that $V_a(k_b)<v_b$; then also
+$C_b=\ell_b$ near $k_b$. By \cref{lem:coordinate}
+the function $k/V_a(k)$ increases, and it is equal to $y$ at $k_a$. If $y>0$, then
+$k_b>k_a$, so $k_b/V_a(k_b)>y=k_b/v_b$, that is, $V_a(k_b)<v_b$. The case $y<0$ is the
+same, and for $y=0$ we have $V_a(0)=v_a<v_b$.
 \end{proof}
 
 By \eqref{eq:digitals}, the tangent to the call prices of a smile at a point with the
-value $V$ and the slope $V'$ is the line $a-bK$ with
+value $V$ and the slope $V'$ is the line $\ell$ with
 \begin{equation}\label{eq:tangent}
-  a=N(d_1)-\varphi(d_1)V',\qquad b=N(d_2)-\varphi(d_2)V' .
+  \ell(0)=N(d_1)-\varphi(d_1)V',\qquad -\ell'=N(d_2)-\varphi(d_2)V' .
 \end{equation}
 We also use that, for a fixed $s>0$,
 \begin{equation}\label{eq:tail}
@@ -1603,7 +1603,7 @@ point with
 \]
 There $\tau=\bar\tau$. As $y\to\infty$ we have $V'\to0$ and $d_1,d_2\to-\infty$. So
 for large $y$ the line \eqref{eq:tangent} through this point, which we call $\bar\ell$,
-has $a<1$ and $b>0$.
+has $\bar\ell(0)<1$ and $\bar\ell'<0$.
 
 \emph{Two points of density zero.} On the ray $y$ let $J=\bar v^3/\bar\tau$ and
 $p=JV'<0$ be the values of $J$ and of $v'$ at this point, and let $\Phi$ be the function
@@ -1624,14 +1624,14 @@ derivative $q=-\Phi$, so that $\Psi=0$. The average of the two has
   =-\frac{\delta^2}2\,D^2\Phi(\bar v,p)[\xi,\eta]+o(\delta^2)<0 .
 \]
 Where $\Psi=0$, the second derivative of the call price in the strike is zero. So the two
-points with these derivatives belong to their tangents $\ell_1$ and $\ell_2$, numbered
-so that $v_1<v_2$. \Cref{lem:completion}(b) with a volatility $\check v<v_1$ gives two
+points with these derivatives belong to their tangents $\ell_a$ and $\ell_b$, numbered
+so that $v_a<v_b$. \Cref{lem:completion}(b) with a volatility $\check v<v_a$ gives two
 smiles that follow these lines near the two points. So $\Psi<0$ for their average on all
 rays close to $y$, and by \cref{lem:density} it has butterfly arbitrage.
 
 It remains to show the two bounds. We choose $y$ large, and then $\delta$ small and
 $\check v$ close to $\bar v$. At each strike the price of $V_i$ is
-$C_{\check v}$, $\ell_1$ or $\ell_2$, and both lines are close to $\bar\ell$.
+$C_{\check v}$, $\ell_a$ or $\ell_b$, and both lines are close to $\bar\ell$.
 
 \emph{The value.} Let $\bar K=e^{y\bar v}$. The function
 $C_{\bar v}-\bar\ell$ is strictly convex and positive at strike zero, and it
@@ -1678,7 +1678,7 @@ that are averaged, and $g\ge0$ if and only if $X''+E(X,X')\ge0$ with
 $E=f'(v)\,\Phi(v,p)-f''(v)\,p^2$.
 
 \emph{Averages fail where $E$ is convex.} Let $E$ be strictly convex on the
-segment between two points $(X_1,X_1')$ and $(X_2,X_2')$, and let
+segment between two points $(X_a,X_a')$ and $(X_b,X_b')$, and let
 $X_i''=-E(X_i,X_i')$, so that $g=0$ for both triples
 $(v,p,q)$. For every weight $0<u<1$ the
 average then has $X''+E<0$, and thus $g<0$.
@@ -1706,21 +1706,21 @@ small $\delta>0$.
 \emph{Two smiles.} Let $\bar K$ be the strike at which the flat smile $\bar v$
 has the fixed value of the coordinate, and let $\bar\ell$ be the tangent of
 $C_{\bar v}$ at $\bar K$. A triple with $g=0$
-belongs to prices that are linear in the strike. Let $\ell_1$ and $\ell_2$ be
-the lines of the two triples, numbered so that $v_1<v_2$, let $\check v<v_1$, and put
-$C_1=\max(\ell_1,C_{\check v})$ and $C_2=\max(\ell_2,C_1)$. If $\delta\to0$ and
+belongs to prices that are linear in the strike. Let $\ell_a$ and $\ell_b$ be
+the lines of the two triples, numbered so that $v_a<v_b$, let $\check v<v_a$, and put
+$C_a=\max(\ell_a,C_{\check v})$ and $C_b=\max(\ell_b,C_a)$. If $\delta\to0$ and
 $\check v\to\bar v$, both lines tend to $\bar\ell$. This line has the form in
 \cref{lem:completion}(a), and since $C_{\bar v}$ is
 strictly convex, it lies below $C_{\bar v}$ at every other strike. So in the
-end $C_1$ and $C_2$ are the call prices of smiles $V_1\le V_2$ without butterfly
+end $C_a$ and $C_b$ are the call prices of smiles $V_a\le V_b$ without butterfly
 arbitrage, equal to $\check v$ outside an interval that shrinks to $\log\bar K$, with
 $V_i\to\bar v$ and $V_i'\to0$ uniformly. In particular $J>0$ along their
 averages at equal $y_\theta$, which are therefore smiles.
 
-These smiles have the two triples at their strikes. Near the first strike $C_1=\ell_1$,
-because $\check v<v_1$. The two log-strikes $k_1$ and $k_2$ differ
-by at most a constant times $v_2-v_1$, and $V_1'$ is close to zero. So
-$V_1(k_2)<v_2$, that is, $C_1<\ell_2$ at the second strike, and $C_2=\ell_2$
+These smiles have the two triples at their strikes. Near the first strike $C_a=\ell_a$,
+because $\check v<v_a$. The two log-strikes $k_a$ and $k_b$ differ
+by at most a constant times $v_b-v_a$, and $V_a'$ is close to zero. So
+$V_a(k_b)<v_b$, that is, $C_a<\ell_b$ at the second strike, and $C_b=\ell_b$
 near it.
 
 \emph{Equal $k/V(0)$.} At equal strike take $\bar K\ne1$. In the end both smiles
@@ -1728,111 +1728,111 @@ are equal to $\check v$ at the money, so equal $k/V(0)$ is equal strike.
 \end{proof}
 
 If $\bar K\ne1$, the two smiles have the same volatility at the money, and the weight \eqref{eq:weight} is
-not defined. But let $\check v<\check v'<v_1$ and take $C_2=\max(\ell_2,C_1,C_{\check v'})$ instead. The two
-triples are the same, because $C_{\check v'}<C_{v_1}<\ell_2$ at the second strike, and the volatilities at the money
+not defined. But let $\check v<\check v'<v_a$ and take $C_b=\max(\ell_b,C_a,C_{\check v'})$ instead. The two
+triples are the same, because $C_{\check v'}<C_{v_a}<\ell_b$ at the second strike, and the volatilities at the money
 are now $\check v$ and $\check v'$. So averages at equal strike and at equal $y_\theta$ also fail with this
 weight.
 
 \begin{proof}[Proof of \cref{prop:white}]
-Choose numbers $c_1\ne c_2$ close to $c$ with $v_1<v_2$ for $v_i=c_i\sqrt{T_i}$. Let $\ell_i$ be the
+Choose numbers $c_a\ne c_b$ close to $c$ with $v_a<v_b$ for $v_i=c_i\sqrt{T_i}$. Let $\ell_i$ be the
 tangent of $C_{v_i}$ at the log-strike $x_0\sqrt{T_i}$, and let $C_i=\max(\ell_i,C_{\check v_i})$ with
-$\check v_i<v_i$ and $\check v_2\ge v_1$. By \cref{lem:completion}(a) and \eqref{eq:tangent} these are the
+$\check v_i<v_i$ and $\check v_b\ge v_a$. By \cref{lem:completion}(a) and \eqref{eq:tangent} these are the
 call prices of smiles $V_i$ without butterfly arbitrage. As $\ell_i\le C_{v_i}$, we have
-$\check v_i\le V_i\le v_i$, so $V_1\le V_2$. The function $C_{v_i}$ is strictly convex. So as
+$\check v_i\le V_i\le v_i$, so $V_a\le V_b$. The function $C_{v_i}$ is strictly convex. So as
 $\check v_i\to v_i$, the interval where $V_i\ne\check v_i$ shrinks to $x_0\sqrt{T_i}$, and the slope
 $V_i'$, which is that of the implied volatility in $x$, tends to $0$ uniformly.
 
 In terms of $\sigma(x)=V(x\sqrt T)/\sqrt T$, \eqref{eq:durrleman} is
 $g=(1-x\sigma'/\sigma)^2-T\,\sigma^2\sigma'^2/4+\sigma\sigma''$. At $x_0$ both smiles follow their lines. They
 have the volatilities $c_i$, the slope zero and $g=0$, that is, $(\log\sigma_i)''=-c_i^{-2}$. So their
-average, with $\sigma=c_1^{1-s}c_2^s$ and slope zero, has
+average, with $\sigma=c_a^{1-s}c_b^s$ and slope zero, has
 \[
   g=1+\sigma^2(\log\sigma)''
-  =1-\sigma^2\bigl((1-s)\,c_1^{-2}+s\,c_2^{-2}\bigr)<0
+  =1-\sigma^2\bigl((1-s)\,c_a^{-2}+s\,c_b^{-2}\bigr)<0
 \]
 by the inequality between the arithmetic and the geometric mean.
 \end{proof}
 
 \begin{proof}[Proof of \cref{thm:strike}]
 \emph{Flat smiles determine the rule.} At every strike $K$ the price $C_s(K)$ increases
-in $s$ from $(1-K)^+$ to $1$. So for each point $(K,c_1,c_2)$ there are unique volatilities
-$0<v_1\le v_2$ with $c_i=C_{v_i}(K)$. By (b) there is a number $m(v_1,v_2)$ such that
+in $s$ from $(1-K)^+$ to $1$. So for each point $(K,c_a,c_b)$ there are unique volatilities
+$0<v_a\le v_b$ with $c_i=C_{v_i}(K)$. By (b) there is a number $m(v_a,v_b)$ such that
 \begin{equation}\label{eq:m}
-  P\bigl(K,C_{v_1}(K),C_{v_2}(K)\bigr)=C_{m(v_1,v_2)}(K)\qquad\text{for all }K>0 .
+  P\bigl(K,C_{v_a}(K),C_{v_b}(K)\bigr)=C_{m(v_a,v_b)}(K)\qquad\text{for all }K>0 .
 \end{equation}
-Hence for any two smiles the rule gives the volatility $m(V_1,V_2)$ at each strike, with
-the same function $m$ at all strikes, and $v_1\le m(v_1,v_2)\le v_2$.
+Hence for any two smiles the rule gives the volatility $m(V_a,V_b)$ at each strike, with
+the same function $m$ at all strikes, and $v_a\le m(v_a,v_b)\le v_b$.
 
-\emph{Step 1: an inequality for two volatilities.} Let $v_1<v_a<v_b$ and write
-$m_a=m(v_1,v_a)$ and $m_b=m(v_1,v_b)$. We claim that
+\emph{Step 1: an inequality for two volatilities.} Let $v_a<v_c<v_d$ and write
+$m_c=m(v_a,v_c)$ and $m_d=m(v_a,v_d)$. We claim that
 \begin{equation}\label{eq:three}
-  \frac1{m_b^2}-\frac1{v_b^2}\le\frac1{m_a^2}-\frac1{v_a^2}\qquad\text{if }m_a>v_1 .
+  \frac1{m_d^2}-\frac1{v_d^2}\le\frac1{m_c^2}-\frac1{v_c^2}\qquad\text{if }m_c>v_a .
 \end{equation}
-For a large strike $K$ let $\ell$ be the line through the points $(K,C_{v_b}(K))$ and
-$(2K,C_{v_a}(2K))$. It decreases, because $C_{v_a}(2K)<C_{v_b}(2K)<C_{v_b}(K)$, and at
-strike zero it is less than $2C_{v_b}(K)$, which is less than one if $K$ is large. By
-\cref{lem:completion}(a), $C_1=C_{v_1}$ and $C_2=\max(\ell,C_1)$ are call prices of
-smiles without butterfly arbitrage. At $K$ and $2K$ we have $\ell>C_1$, so the second
-smile has the volatilities $v_b$ and $v_a$ there. Let $L$ be the first strike after $2K$
-with $\ell(L)=C_1(L)$. It exists, because $\ell$ becomes negative.
+For a large strike $K$ let $\ell$ be the line through the points $(K,C_{v_d}(K))$ and
+$(2K,C_{v_c}(2K))$. It decreases, because $C_{v_c}(2K)<C_{v_d}(2K)<C_{v_d}(K)$, and at
+strike zero it is less than $2C_{v_d}(K)$, which is less than one if $K$ is large. By
+\cref{lem:completion}(a), $C_a=C_{v_a}$ and $C_b=\max(\ell,C_a)$ are call prices of
+smiles without butterfly arbitrage. At $K$ and $2K$ we have $\ell>C_a$, so the second
+smile has the volatilities $v_d$ and $v_c$ there. Let $L$ be the first strike after $2K$
+with $\ell(L)=C_a(L)$. It exists, because $\ell$ becomes negative.
 
-By (a) the function $F(x)=P(x,C_1(x),C_2(x))$ is convex. By \eqref{eq:m},
-$F(K)=C_{m_b}(K)$ and $F(2K)=C_{m_a}(2K)$. As $C_1=C_2$ at $L$, we have
-$F(L)=C_{v_1}(L)\le C_{v_1}(2K)$. Let $L^*>L$ be the strike where $\ell$ vanishes. Then the
+By (a) the function $F(x)=P(x,C_a(x),C_b(x))$ is convex. By \eqref{eq:m},
+$F(K)=C_{m_d}(K)$ and $F(2K)=C_{m_c}(2K)$. As $C_a=C_b$ at $L$, we have
+$F(L)=C_{v_a}(L)\le C_{v_a}(2K)$. Let $L^*>L$ be the strike where $\ell$ vanishes. Then the
 weight of $K$ in the convex combination of $K$ and $L$ that gives $2K$ is
 \[
   \frac{L-2K}{L-K}\le\frac{L^*-2K}{L^*-K}=\frac{\ell(2K)}{\ell(K)}
-  =\frac{C_{v_a}(2K)}{C_{v_b}(K)} .
+  =\frac{C_{v_c}(2K)}{C_{v_d}(K)} .
 \]
 So the convexity of $F$ at the three strikes $K<2K<L$ gives
 \begin{equation}\label{eq:chord-price}
-  C_{m_a}(2K)\le\frac{C_{v_a}(2K)}{C_{v_b}(K)}\,C_{m_b}(K)+C_{v_1}(2K) .
+  C_{m_c}(2K)\le\frac{C_{v_c}(2K)}{C_{v_d}(K)}\,C_{m_d}(K)+C_{v_a}(2K) .
 \end{equation}
 Let $K\to\infty$. By \eqref{eq:tail} the logarithms of $C_s(K)$ and of $C_s(2K)$ are both
-$-(\log K)^2/(2s^2)$, up to a factor that tends to one. As $m_a>v_1$, the last term is in
+$-(\log K)^2/(2s^2)$, up to a factor that tends to one. As $m_c>v_a$, the last term is in
 the end less than half of the left side. Take logarithms, divide by $\frac12(\log K)^2$ and
-let $K\to\infty$: $-m_a^{-2}\le-v_a^{-2}+v_b^{-2}-m_b^{-2}$. This is \eqref{eq:three}.
+let $K\to\infty$: $-m_c^{-2}\le-v_c^{-2}+v_d^{-2}-m_d^{-2}$. This is \eqref{eq:three}.
 
-\emph{Step 2: one volatility $v_1$.} Fix $v_1$ and write $m(v)=m(v_1,v)$. The set
-$Z=\{v\ge v_1:m(v)=v_1\}$ contains $v_1$. If $v_a\notin Z$ and $v_b>v_a$,
-then $m_b^{-2}\le m_a^{-2}-v_a^{-2}+v_b^{-2}<m_a^{-2}<v_1^{-2}$ by \eqref{eq:three}, so
-$v_b\notin Z$. Hence $Z$ is an interval that starts at $v_1$. Let $v_*\le\infty$ be its
+\emph{Step 2: one volatility $v_a$.} Fix $v_a$ and write $m(v)=m(v_a,v)$. The set
+$Z=\{v\ge v_a:m(v)=v_a\}$ contains $v_a$. If $v_c\notin Z$ and $v_d>v_c$,
+then $m_d^{-2}\le m_c^{-2}-v_c^{-2}+v_d^{-2}<m_c^{-2}<v_a^{-2}$ by \eqref{eq:three}, so
+$v_d\notin Z$. Hence $Z$ is an interval that starts at $v_a$. Let $v_*\le\infty$ be its
 end.
 
-If $v_*=v_1$, then \eqref{eq:three} holds for all $v_1<v_a<v_b$. As $v_a\to v_1$ also
-$m_a\to v_1$, because $v_1\le m_a\le v_a$, and the right side tends to zero. So $m_b\ge v_b$, and
-thus $m(v)=v$ for all $v$. If $v_*>v_1$, then $m=v_1$ on $[v_1,v_*)$. At a fixed strike the
+If $v_*=v_a$, then \eqref{eq:three} holds for all $v_a<v_c<v_d$. As $v_c\to v_a$ also
+$m_c\to v_a$, because $v_a\le m_c\le v_c$, and the right side tends to zero. So $m_d\ge v_d$, and
+thus $m(v)=v$ for all $v$. If $v_*>v_a$, then $m=v_a$ on $[v_a,v_*)$. At a fixed strike the
 volatility increases with the price, so these are the two cases of the theorem.
 
-\emph{Step 3: one volatility $v_1$ and a derivative.} Now let $P$ have a derivative in $c_2$ wherever
-$c_1<c_2$. Since $C_s(K)$ is smooth in $s$ with a positive derivative, $m$ is differentiable on
-$(v_1,\infty)$. Suppose that $v_1<v_*<\infty$. Then $m(v_*)=v_1$ by continuity. Let $v_a$ decrease to
-$v_*$ in \eqref{eq:three}. Then $m_a\to v_1$, and for all $v>v_*$
+\emph{Step 3: one volatility $v_a$ and a derivative.} Now let $P$ have a derivative in $c_b$ wherever
+$c_a<c_b$. Since $C_s(K)$ is smooth in $s$ with a positive derivative, $m$ is differentiable on
+$(v_a,\infty)$. Suppose that $v_a<v_*<\infty$. Then $m(v_*)=v_a$ by continuity. Let $v_c$ decrease to
+$v_*$ in \eqref{eq:three}. Then $m_c\to v_a$, and for all $v>v_*$
 \[
-  m(v)\ge\Bigl(\frac1{v_1^2}-\frac1{v_*^2}+\frac1{v^2}\Bigr)^{-1/2} .
+  m(v)\ge\Bigl(\frac1{v_a^2}-\frac1{v_*^2}+\frac1{v^2}\Bigr)^{-1/2} .
 \]
-At $v=v_*$ the right side is $v_1=m(v_*)$, and its derivative is $(v_1/v_*)^3>0$. But
-$m=v_1$ on $[v_1,v_*]$. So $m$ has no derivative at $v_*$, a contradiction.
+At $v=v_*$ the right side is $v_a=m(v_*)$, and its derivative is $(v_a/v_*)^3>0$. But
+$m=v_a$ on $[v_a,v_*]$. So $m$ has no derivative at $v_*$, a contradiction.
 
-\emph{Step 4: all volatilities $v_1$.} So every $v_1>0$ is of one of two kinds: either
-$m(v_1,v)=v$ for all $v\ge v_1$, or $m(v_1,v)=v_1$ for all $v\ge v_1$. Suppose that both
+\emph{Step 4: all volatilities $v_a$.} So every $v_a>0$ is of one of two kinds: either
+$m(v_a,v)=v$ for all $v\ge v_a$, or $m(v_a,v)=v_a$ for all $v\ge v_a$. Suppose that both
 kinds occur, at the volatilities $s<t$ in some order. Let $\ell$ be the tangent of $C_t$ at
-some strike. It has the form in \cref{lem:completion}(a), so $C_1=\max(\ell,C_s)$ belongs to
-a smile $V_1\le t$ without butterfly arbitrage. This smile takes both values $s$ and $t$.
-Let $V_2$ be a flat smile with a volatility greater than $t$, with the call prices $C_2$. The
-function $F=P(\cdot,C_1,C_2)$ is convex by (a), so it is continuous, and at each strike it is
-equal to $C_1$ or to $C_2$. So $(F-C_1)/(C_2-C_1)$ is a continuous function of the strike
-with values in $\{0,1\}$ that takes both values. This is impossible. Hence all $v_1$ are of
-the same kind, that is, $P=c_2$ everywhere or $P=c_1$ everywhere.
+some strike. It has the form in \cref{lem:completion}(a), so $C_a=\max(\ell,C_s)$ belongs to
+a smile $V_a\le t$ without butterfly arbitrage. This smile takes both values $s$ and $t$.
+Let $V_b$ be a flat smile with a volatility greater than $t$, with the call prices $C_b$. The
+function $F=P(\cdot,C_a,C_b)$ is convex by (a), so it is continuous, and at each strike it is
+equal to $C_a$ or to $C_b$. So $(F-C_a)/(C_b-C_a)$ is a continuous function of the strike
+with values in $\{0,1\}$ that takes both values. This is impossible. Hence all $v_a$ are of
+the same kind, that is, $P=c_b$ everywhere or $P=c_a$ everywhere.
 \end{proof}
 
-The rule $V=\max(V_1,\lambda V_2)$ with $0<\lambda<1$ satisfies (a) and (b). Indeed, by
-\eqref{eq:durrleman} the smile $\lambda V_2$ has the function
+The rule $V=\max(V_a,\lambda V_b)$ with $0<\lambda<1$ satisfies (a) and (b). Indeed, by
+\eqref{eq:durrleman} the smile $\lambda V_b$ has the function
 \[
-  \lambda^2g+(1-\lambda^2)\Bigl(\Bigl(1-\frac{kV_2'}{V_2}\Bigr)^2
-  +\frac{\lambda^2V_2^2V_2'^2}4\Bigr)\ge0 ,
+  \lambda^2g+(1-\lambda^2)\Bigl(\Bigl(1-\frac{kV_b'}{V_b}\Bigr)^2
+  +\frac{\lambda^2V_b^2V_b'^2}4\Bigr)\ge0 ,
 \]
-where $g$ belongs to $V_2$, its kinks keep their sign, and the maximum of two convex price functions is
+where $g$ belongs to $V_b$, its kinks keep their sign, and the maximum of two convex price functions is
 convex.
 
 \section{Averages of other quantities}\label{app:other}
@@ -1894,8 +1894,8 @@ of its two values, which are nonnegative by \cref{lem:density}.
 
 \emph{The rest} is as for \cref{thm:black}, now with $v$ and $w$ for the average. The singular
 part of $dw_i'$ is $2v_i$ times that of $dv_i'$, so it is nonnegative, and so is that of $dw'$. The function
-$k=y\,v$ has the derivative $J=((1-u)v_1J_1+u\,v_2J_2)/v>0$ and lies between $k_1$
-and $k_2$, so it is an increasing bijection of $\R$. On the ray $y$ the value of $-d_1$ is
+$k=y\,v$ has the derivative $J=((1-u)v_aJ_a+u\,v_bJ_b)/v>0$ and lies between $k_a$
+and $k_b$, so it is an increasing bijection of $\R$. On the ray $y$ the value of $-d_1$ is
 $y-v/2\ge\min_i(y-v_i/2)$, which tends to infinity with $y$. The order follows from
 \cref{lem:order}.
 \end{proof}
@@ -1915,25 +1915,25 @@ smile} of $S$ is the function $B$ that vanishes outside $I$ and solves
   C(x)=B(x)\,c\Bigl(\frac{x}{B(x)}\Bigr),\qquad B(x)>0,\qquad x\in I .
 \end{equation}
 Nothing else is assumed on the law of $S$. It can be bounded, unlike in
-\cref{sec:averages}. The rays are now the half-lines $x=dB$, and $b(d)$ denotes the smile
+\cref{sec:averages}. The rays are now the half-lines $x=dB$, and $\beta(d)$ denotes the smile
 on the ray $d$.
 
 \begin{theorem}[normal volatility]\label{thm:normal}
-Let $B_1$ and $B_2$ be the normal smiles of two nonconstant random variables with mean
-$F$. For $0\le u\le1$ let $b=(1-u)\,b_1+u\,b_2$ on every ray. Then $b$ is, on the
-rays, the normal smile $B$ of a random variable with mean $F$. If $B_1\le B_2$ at every
+Let $B_a$ and $B_b$ be the normal smiles of two nonconstant random variables with mean
+$F$. For $0\le u\le1$ let $\beta=(1-u)\,\beta_a+u\,\beta_b$ on every ray. Then $\beta$ is, on the
+rays, the normal smile $B$ of a random variable with mean $F$. If $B_a\le B_b$ at every
 strike, then $B(x)$ is nondecreasing in $u$ at every strike.
 \end{theorem}
 
 So with normal volatility there is nothing to check. Prices on a ray are proportional to
-$b$, so the rule can be read without any model. It averages option prices along rays from
+$\beta$, so the rule can be read without any model. It averages option prices along rays from
 the point $(F,0)$ of the plane of strikes and prices. A smile that is flat in Black's
 volatility is not flat in normal volatility, so these averages bend flat Black smiles. This
 has a cost in accuracy between distant expiries (\cref{app:skews}).
 
 For smooth smiles the theorem follows from a criterion of
-\citet[Theorem~3.3]{sun2026gaussian}. With $Y=1/b$, the density is nonnegative if and only
-if $Y''+d\,Y'-Y\le0$, which is linear in $Y$. The average replaces $Y_1$ and $Y_2$ by
+\citet[Theorem~3.3]{sun2026gaussian}. With $Y=1/\beta$, the density is nonnegative if and only
+if $Y''+d\,Y'-Y\le0$, which is linear in $Y$. The average replaces $Y_a$ and $Y_b$ by
 their weighted harmonic mean. This is a concave, increasing and homogeneous function of the
 two, and such a function preserves the inequality. The proof below needs no derivatives. It
 maps a strike and its price to the pair $(x/C,1/C)$. There a ray is a fixed value of
@@ -1954,49 +1954,49 @@ $\ell(0)\,C(x)$ gives $Z\le(1-mW)/\ell(0)$, with equality at $x_0$. So $Z$ is a 
 function of $W$, and its supporting lines are positive at $W=0$. As $x$ runs through $I$,
 $W$ runs through $(-1,\infty)$, by the limits of $C$.
 
-On the ray $d$ we have $x=d\,b(d)$ and $C=b(d)\,c(d)$, so $W=d/c(d)$ and
-$Z=1/(b(d)c(d))$. The function $d/c(d)$ has the derivative $\varphi(d)/c(d)^2$ and maps
+On the ray $d$ we have $x=d\,\beta(d)$ and $C=\beta(d)\,c(d)$, so $W=d/c(d)$ and
+$Z=1/(\beta(d)c(d))$. The function $d/c(d)$ has the derivative $\varphi(d)/c(d)^2$ and maps
 $\R$ onto $(-1,\infty)$. So every ray meets the smile exactly once, and to fix the ray is
 to fix $W$.
 
-\emph{The average.} From here on $b$, $B$, $C$ and $Z$ belong to the average. Let $G(z_1,z_2)$
-be the harmonic mean with weights $1-u$ and $u$. Then $1/b=G(1/b_1,1/b_2)$, and since $G$ is homogeneous of degree one,
+\emph{The average.} From here on $\beta$, $B$, $C$ and $Z$ belong to the average. Let $G(z_a,z_b)$
+be the harmonic mean with weights $1-u$ and $u$. Then $1/\beta=G(1/\beta_a,1/\beta_b)$, and since $G$ is homogeneous of degree one,
 \[
-  Z(W)=\frac1{b(d)\,c(d)}=G\bigl(Z_1(W),Z_2(W)\bigr).
+  Z(W)=\frac1{\beta(d)\,c(d)}=G\bigl(Z_a(W),Z_b(W)\bigr).
 \]
 The function $G$ is concave on $(0,\infty)^2$, and it is increasing in both arguments.
 Therefore $Z$ is concave. Its supporting lines are again positive at $W=0$, since they
 lie above $Z$ and $Z(0)>0$.
 
 \emph{Back to prices.} The map \eqref{eq:projective} is its own inverse. Put $x=W/Z(W)$
-and $C=1/Z(W)$, that is, $x=d\,b(d)$ and $C=b(d)\,c(d)$. If $\ell(0)+mW$ is a
+and $C=1/Z(W)$, that is, $x=d\,\beta(d)$ and $C=\beta(d)\,c(d)$. If $\ell(0)+mW$ is a
 supporting line of $Z$, then $x$ has the derivative $\ell(0)/Z^2>0$ in $W$, and
 dividing $Z\le\ell(0)+mW$ by $\ell(0)\,Z$ gives $C\ge(1-mx)/\ell(0)$, with equality
 at the point of contact. So $C$ is convex on the interval of the values of $x$. Moreover
-$b\le\max(b_1,b_2)$. As $d\to\infty$, both $b_i(d)c(d)$ tend to $0$, so $C$ does. As
-$d\to-\infty$, both $b_i(d)c(d)+d\,b_i(d)=b_i(d)c(-d)$ tend to $0$, so $C+x=b(d)c(-d)$
+$\beta\le\max(\beta_a,\beta_b)$. As $d\to\infty$, both $\beta_i(d)c(d)$ tend to $0$, so $C$ does. As
+$d\to-\infty$, both $\beta_i(d)c(d)+d\,\beta_i(d)=\beta_i(d)c(-d)$ tend to $0$, so $C+x=\beta(d)c(-d)$
 does. Continued by $0$ on the right and by $-x$ on the left, $C$ is the call price
 function of a random variable with mean $F$. This variable is not constant, since
-$C(0)=b(0)\,c(0)>0$.
+$C(0)=\beta(0)\,c(0)>0$.
 
 \emph{Order.} Let $I_i$ be the interval where $B_i>0$, that is, the set of the numbers
-$d\,b_i(d)$, $d\in\R$. The proof of \cref{lem:order}, with $x/B_1(x)=\pm\infty$ where
-$B_1(x)=0$, compares the two smiles at the strikes in $I_2$. Outside $I_2$ both vanish as
-soon as $B_1\le B_2$ or $b_1\le b_2$, since each of the two gives $I_1\subset I_2$. So
-$B_1\le B_2$ at every strike if and only if $b_1\le b_2$ on every ray. Hence $b(d)$ is
+$d\,\beta_i(d)$, $d\in\R$. The proof of \cref{lem:order}, with $x/B_a(x)=\pm\infty$ where
+$B_a(x)=0$, compares the two smiles at the strikes in $I_b$. Outside $I_b$ both vanish as
+soon as $B_a\le B_b$ or $\beta_a\le \beta_b$, since each of the two gives $I_a\subset I_b$. So
+$B_a\le B_b$ at every strike if and only if $\beta_a\le \beta_b$ on every ray. Hence $\beta(d)$ is
 nondecreasing in $u$, and so is $B(x)$.
 \end{proof}
 
 The proof uses only that $G$ is a mean which is concave, increasing and homogeneous. So it
 also covers averages of $B^\rho$ along rays for every $\rho\ge-1$, for instance those of
 the normal variance. If $S\ge0$ for both smiles, the underlying of the average is
-nonnegative too, because $d\,b(d)\ge\min_i d\,b_i(d)\ge-F$ for $d<0$.
+nonnegative too, because $d\,\beta(d)\ge\min_i d\,\beta_i(d)\ge-F$ for $d<0$.
 
 \subsection{The logarithm of the volatility}\label{sec:log}
 
 \begin{proposition}[logarithm of the volatility]\label{prop:log}
-Let $V_1$ and $V_2$ be two smiles without butterfly arbitrage, and for $0\le u\le1$ let
-$v=v_1^{1-u}\,v_2^u$ on every ray. Let $h_i=1-kV_i'/V_i$ and $r_i=v_i'/v_i$. Suppose that on almost
+Let $V_a$ and $V_b$ be two smiles without butterfly arbitrage, and for $0\le u\le1$ let
+$v=v_a^{1-u}\,v_b^u$ on every ray. Let $h_i=1-kV_i'/V_i$ and $r_i=v_i'/v_i$ for $i=a,b$. Suppose that on almost
 every ray one of two things holds. Either both smiles satisfy, with $V=V_i$ and $h=h_i$,
 \begin{equation}\label{eq:log-near}
   V^2\le\frac{8h}{h^2-2h+3}\quad\text{where }h\ge1,\qquad
@@ -2004,9 +2004,9 @@ every ray one of two things holds. Either both smiles satisfy, with $V=V_i$ and 
 \end{equation}
 or both have $k(V_i^2)'\ge0$ and $(V_i^2)''\ge0$ and, moreover, for every $u$
 \begin{equation}\label{eq:log-wing}
-  \tfrac14\,v^2\,r^2+\max(r_1^2,r_2^2)\le1,\qquad r=(1-u)\,r_1+u\,r_2 .
+  \tfrac14\,v^2\,r^2+\max(r_a^2,r_b^2)\le1,\qquad r=(1-u)\,r_a+u\,r_b .
 \end{equation}
-Then $v$ is a smile without butterfly arbitrage for every $u$. If $V_1\le V_2$, then this smile is
+Then $v$ is a smile without butterfly arbitrage for every $u$. If $V_a\le V_b$, then this smile is
 nondecreasing in $u$ at every $k$.
 \end{proposition}
 
@@ -2015,7 +2015,7 @@ $\bar v>2$ there are two ordered smiles as close to $\bar v$ as we like, in valu
 average has $g<0$ at the money for all $0<u<1$. Both conditions are stronger than those of \cref{thm:black}, and the second depends on the pair. Indeed,
 \eqref{eq:log-near} gives $V^2-kVV'=hV^2\le12$, and \eqref{eq:log-wing} for $u=0$ and $u=1$ gives
 \eqref{eq:wing}. Straight wings do not suffice. Two ordered smiles
-without butterfly arbitrage can have $V_1^2=0.9\,k-1.4$ and $V_2^2=1.9\,k+1.8$ for $k\ge5.9$. Their
+without butterfly arbitrage can have $V_a^2=0.9\,k-1.4$ and $V_b^2=1.9\,k+1.8$ for $k\ge5.9$. Their
 average with equal weights has a negative density on the ray $k/V=3$, where $V$ is $2$ and $6$.
 
 \begin{proof}
@@ -2040,7 +2040,7 @@ affine in $r$, the pairs $(X,r)$ with \eqref{eq:log-near} form a convex set on w
 $\Psi/v$ for the average is at least the average of its two values.
 
 \emph{The rays with \eqref{eq:log-wing}.} By symmetry let $y>0$. Then $r_i\ge0$, and by \eqref{eq:far}
-$(V_i^2)''\ge0$ says that $X_i''\ge-y\,r_i^3$. With $u_1=1-u$, $u_2=u$, and $v$ and $r$ for the average,
+$(V_i^2)''\ge0$ says that $X_i''\ge-y\,r_i^3$. With $u_a=1-u$, $u_b=u$, and $v$ and $r$ for the average,
 \[
   \frac{\Psi}v\ge\Bigl[1-\frac{v^2r^2}4-r^2\Bigr]
   +y\Bigl[r\Bigl(1-\frac{v^2r^2}4\Bigr)-\sum_iu_i\,r_i^3\Bigr].
@@ -2052,14 +2052,14 @@ As $r^2\le\max_ir_i^2$ and $\sum_iu_ir_i^3\le r\max_ir_i^2$, both brackets are n
 \emph{Above $4$ at the money.} On the ray $y=0$ we have $j=1$. For $\bar v>2$ and a small $\bar r\ne0$ the
 second derivative of $E$ at $(\log\bar v,\bar r)$ in the direction $(-1/\bar r,1)$ is $\frac12\bar v^2-2>0$.
 Take two points close to $(\log\bar v,\bar r)$ in this direction, each with $\Psi=0$. Then $\Psi<0$ for all
-their averages. \Cref{lem:completion}(b) completes the two points to smiles $V_1\le V_2$, which are close to
+their averages. \Cref{lem:completion}(b) completes the two points to smiles $V_a\le V_b$, which are close to
 $\bar v$ if $\bar r$ is small, as in the proof of \cref{thm:deltas}.
 
 \emph{The two straight wings.} Where $V^2=\alpha+\beta k$, we have
 $4g=(1+\alpha/V^2)^2-\beta^2(1/V^2+\frac14)$. This is positive for $k\ge5.9$ in both cases. At $k=5.9$ the
-tangents $\ell_i$ of the two price functions have $a<1$ and $b>0$ in \eqref{eq:tangent}. So for $k<5.9$ we can
-take the prices $C_1=\max(\ell_1,C_{\check v})$ and $C_2=\max(\ell_2,C_1)$ with a small $\check v$, and the two smiles
-are ordered and free of butterfly arbitrage. On the ray $y=3$ we have $r_1=\frac9{13}$, $r_2=\frac{19}{63}$ and
+tangents $\ell_i$ of the two price functions have $\ell_i(0)<1$ and $\ell_i'<0$ by \eqref{eq:tangent}. So for $k<5.9$ we can
+take the prices $C_a=\max(\ell_a,C_{\check v})$ and $C_b=\max(\ell_b,C_a)$ with a small $\check v$, and the two smiles
+are ordered and free of butterfly arbitrage. On the ray $y=3$ we have $r_a=\frac9{13}$, $r_b=\frac{19}{63}$ and
 $X_i''=-3r_i^3$, and the average with equal weights has $\Psi/v=-0.14$.
 \end{proof}
 

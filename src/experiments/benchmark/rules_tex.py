@@ -189,7 +189,7 @@ RULES = (
     "white": r"$\log V^2$ & $k/\sqrt T$ & no",
     "d1": "$V$ & $d_1$ & no",
     "d2": "$V$ & $d_2$ & no",
-    "greater": r"greater of $V_1$, $\lambda V_2$ & $k$ & yes",
+    "greater": r"greater of $V_a$, $\lambda V_b$ & $k$ & yes",
     "quantiles": "strikes & probability & yes",
     "normal": "normal volatility & $(K-F)/B$ & yes",
     "blend": "call prices & $k$ & yes",

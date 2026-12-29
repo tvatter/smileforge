@@ -159,7 +159,7 @@ Averages of
 normal volatility, the constant local volatility, the implicit step and the Bass model were added after
 the results on SPX, bitcoin and ether. White's rule was added after all results, and so were its test, the levels in Table~\ref{A-tab:stock-levels} of the
 article, the monthly chain of the single stocks, and the chain that copies Cboe's cycle, before any error on it was
-computed. A last rule at equal strike, $V=\max(V_1,\lambda V_2)$, was added after all results, too. It excludes arbitrage
+computed. A last rule at equal strike, $V=\max(V_a,\lambda V_b)$, was added after all results, too. It excludes arbitrage
 (Section~\ref{A-sec:strike} of the article). On the chains of Table~\ref{A-tab:free} it has $\nGreaterLo$ to $\nGreaterHi$ times the error of averages of $V$ along
 rays, and the tables leave it out except \cref{tab:stock-rules}.
 
@@ -1055,7 +1055,7 @@ expiry after the announcement is hidden, or all between the first and the last. 
 condition on each smile ($V$ and $V^2$ at equal $k/V$) or without one. The second rule takes the variance of the event out of
 the later smile, averages the rest at equal strike, and adds the variance back. Without an
 event between the two kept expiries it is the first rule. Over all ten columns, normal volatility gave no price at 38 closes and the Bass model at 41. Their errors leave these out. The rule
-$\max(V_1,\lambda V_2)$ has the largest $\lambda\le1$ at which its volatility at the money is right.}
+$\max(V_a,\lambda V_b)$ has the largest $\lambda\le1$ at which its volatility at the money is right.}
 \label{tab:stock-rules}
 \end{table}
 
@@ -1292,34 +1292,34 @@ smile. Both numbers are rational if the data are.
 
 \question{Could the large errors of the last four rules in Table~\ref{A-tab:free} come from the way
 we compute them?}{Section~\ref{A-sec:guarantee}}%
-All rules start from the same fitted smiles of the two neighbors, here $V_1$ and $V_2$, with their straight
-wings beyond the quotes. So the call prices $C_1$ and $C_2$ are known at every strike $K=e^k$. Let $t$ run from
-$1$ at the first expiry, with the prices $C_1$, to $2$ at the second one, with $C_2$. We
+All rules start from the same fitted smiles of the two neighbors, here $V_a$ and $V_b$, with their straight
+wings beyond the quotes. So the call prices $C_a$ and $C_b$ are known at every strike $K=e^k$. Let $t$ run from
+$1$ at the first expiry, with the prices $C_a$, to $2$ at the second one, with $C_b$. We
 solve each of the first three models once for a pair, and take its prices at the $t$ at which the volatility at the money is \eqref{A-eq:level-rule}.
 
-\paragraph{Constant local volatility.} The prices solve $\partial_tC=a(K)\,\partial_{KK}C$ from $C_1$ on.
-We change $a$ until they meet $C_2$ at $t=2$, up to $10^{-7}$ of the volatility where the price is above
-$10^{-6}$. The strikes are $0.025\,V_1(0)$ apart at the money and wider away from it, out to prices of
+\paragraph{Constant local volatility.} The prices solve $\partial_tC=D(K)\,\partial_{KK}C$ from $C_a$ on.
+We change $D$ until they meet $C_b$ at $t=2$, up to $10^{-7}$ of the volatility where the price is above
+$10^{-6}$. The strikes are $0.025\,V_a(0)$ apart at the money and wider away from it, out to prices of
 $10^{-12}$. Beyond, we keep the last ratio to the price at equal strike. In a test on
 $dS=v\,(S-c)\,dW$, whose prices are known, the volatilities are right up to $10^{-4}$ of their value. Between
 distant expiries this rule makes the skew too flat (Appendix~\ref{A-app:skews}).
 
-\paragraph{One implicit step.} Here $C-C_1=(t-1)\,a(K)\,\partial_{KK}C$ with $a=(C_2-C_1)/\partial_{KK}C_2$, on
-the same strikes. This meets $C_2$ without iterations. The test checks this equation, not a known
+\paragraph{One implicit step.} Here $C-C_a=(t-1)\,D(K)\,\partial_{KK}C$ with $D=(C_b-C_a)/\partial_{KK}C_b$, on
+the same strikes. This meets $C_b$ without iterations. The test checks this equation, not a known
 solution.
 
 % typed: errors.parquet of the six runs rules-DATA (LSCW, main clock, T > 14 days, column power).
 \paragraph{Bass martingale.} The price is $\E[F(X_2)\mid X_t]$ for a Brownian motion $X$ with a random
 start $X_1$ and an increasing $F$. We find both by the iteration of \citet{conze2021bass}, on a grid with
-steps of at most $0.1$, and raise $V_2$ to $1.001\,V_1$ where it is lower. In the same test the
-volatilities are right up to $5\cdot10^{-5}$ of their value. If the result misses $V_1$ or $V_2$ by
+steps of at most $0.1$, and raise $V_b$ to $1.001\,V_a$ where it is lower. In the same test the
+volatilities are right up to $5\cdot10^{-5}$ of their value. If the result misses $V_a$ or $V_b$ by
 $0.5\%$ at one of 13 strikes, there is no price. This happens at 33 of the 147,057 hidden
 expiries on the chains of Table~\ref{A-tab:free}: 3 of SPX in 2023 and 2024, 9 of the Nasdaq-100, 12 of bitcoin
 and 9 of ether. The means leave out their days. On the days that both rules price, no ratio to the
 error of averages of $V$ along rays changes by more than $0.3\%$. Appendix~\ref{A-app:skews} covers
 neither this rule nor the implicit step.
 
-\paragraph{Averages of call prices.} These are $(1-s)\,C_1+s\,C_2$, with one $s$ for all strikes that
+\paragraph{Averages of call prices.} These are $(1-s)\,C_a+s\,C_b$, with one $s$ for all strikes that
 gives \eqref{A-eq:level-rule} at the money. They need no grid, and they bend flat smiles
 (Section~\ref{A-sec:strike}).
 
