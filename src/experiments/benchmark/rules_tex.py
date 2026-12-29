@@ -89,10 +89,10 @@ For several data sets, if the report has them all:
 - falls, and falls-second with the second fit: for each index the chain that
   hides nothing, `cycle` and the denser of the sparse chains, then the single
   stocks with each pair of expiries once: the pairs of neighbors; those on which
-  the total variance of White's rule falls in time, the median and the largest
-  fall in points of volatility; the same three between quoted strikes, half the
-  spread there, the share of the falls in percent that are larger, and the pairs
-  on which the quotes force a fall;
+  the total variance of White's rule falls in time between quoted strikes, the
+  median and the largest fall in points of volatility, half the spread there,
+  the share of the falls in percent that are larger, and the pairs on which the
+  quotes force a fall;
 - stocks-growth: the pairs of single stocks by theta, the growth of the total
   variance at the money. Before results, then on ordinary days: the pairs, and
   those on which the total variance of White's rule falls between quoted
@@ -716,10 +716,8 @@ def falls(tab):
         yield cells(
           *start,
           f"{r.pairs:,.0f}",
-          f"{r['any']:,.0f}",
-          *fixed(r[["any_median", "any_max"]]),
-          f"{r.inner:,.0f}",
-          *fixed(r[["inner_median", "inner_max", "half"]]),
+          f"{r.fail:,.0f}",
+          *fixed(r[["median", "max", "half"]]),
           *fixed([100 * r.above], 0),
           f"{r.forced:,.0f}",
         )

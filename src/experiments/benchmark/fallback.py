@@ -3,10 +3,11 @@ docs/paper/protocol.md.
 
 For each pair of neighboring kept expiries, `fails` says whether the rule
 `white` has a negative density or a total variance that falls in time, at any
-weight and strike. If not, `white` prices the hidden expiries between the two,
-else a rule that needs no such test: `rays` in `white-or-rays`, `rays-log` in
-`white-or-rays-log`. Both come from the errors and the checks of a run
-(rules_run.py, stocks.py), and nothing is fitted or priced again.
+weight and at strikes between the quotes of both. If not, `white` prices the
+hidden expiries between the two, else a rule that needs no such test: `rays` in
+`white-or-rays`, `rays-log` in `white-or-rays-log`. Both come from the errors
+and the checks of a run (rules_run.py, stocks.py), and nothing is fitted or
+priced again.
 
 - `scores`: their errors against those of `white` and of `rays`;
 - `days`: how often a chain has a pair that fails, and how often the rule of a
@@ -26,7 +27,8 @@ NIGHT = pd.Timedelta(days=4)  # the longest between two days that follow
 
 def fails(g):
   """Whether each pair of neighbors g fails the test."""
-  return g[[f"g_{TEST}", f"growth_{TEST}"]].min(axis=1) < -SIZES[0]
+  found = g[[f"inner_{TEST}", f"growth_inner_{TEST}"]]
+  return found.min(axis=1) < -SIZES[0]
 
 
 def mixed(x, g, safe):

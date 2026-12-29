@@ -68,7 +68,10 @@ class SVI:
   `family.knots` are strikes in units of V(0), on which the checks of rules.py
   build their grids. Beyond the end knots k w' >= 0 and 2 g >= w'' >= 0, the
   condition of the paper's theorem on wings, and V^2 - k V V' increases with
-  |k|, up to the precision of a dense grid."""
+  |k|, up to the precision of a dense grid. The variance is positive at every
+  strike, so the smile has a volatility on its whole `domain`."""
+
+  domain = -np.inf, np.inf
 
   def __init__(self, a, b, rho, m, sigma, quoted=None, time=None):
     self.raw = tuple(float(x) for x in (a, b, rho, m, sigma))

@@ -364,17 +364,22 @@ def robust(x, clock):
 
 
 def checks(g):
-  """Gaps, those where a condition of the theorem fails or its averages have a
-  negative density, and the margins (rules.conditions, rules.violations). Where
-  the two smiles are in order, so are their averages. `crossing` counts the gaps
-  whose smiles cross at some strike."""
+  """Gaps, those where the condition of the theorem fails between the quotes of
+  both smiles, and those where the averages of the rule have a negative density
+  there (`ok_quoted` of rules.conditions, `inner_rays` of rules.densities);
+  those where either does at any strike, `any_condition` and `any_density`; and
+  the margins (rules.conditions, rules.violations). Where the two smiles are in
+  order, so are their averages. `crossing` counts the gaps whose smiles cross at
+  some strike."""
 
   def one(x):
     return pd.Series(
       dict(
         gaps=len(x),
-        conditions_fail=int((~x.ok).sum()),
-        negative_density=int((x.g < -1e-9).sum()),
+        conditions_fail=int((~x.ok_quoted).sum()),
+        negative_density=int((x[f"inner_{RULE}"] < -1e-9).sum()),
+        any_condition=int((~x.ok).sum()),
+        any_density=int((x.g < -1e-9).sum()),
         crossing=int((x.order < -1e-9).sum()),
         near_max=x.near.max(),
         g_min=x.g.min(),
@@ -546,8 +551,9 @@ def gain(claim, main, index, **level):
 
 
 def safe(claim, g):
-  """The conditions of the theorem hold in every gap, and no average along
-  rays has arbitrage that the two smiles do not have (rules.violations)."""
+  """The condition of the theorem holds in every gap, and no average along rays
+  has arbitrage that the two smiles do not have, both between the quotes of the
+  two smiles (`checks`)."""
   t = checks(g)
   bad = t[["conditions_fail", "negative_density"]]
   on = f"{int(t.gaps.sum())} gaps, {int(bad.sum().sum())} failures"

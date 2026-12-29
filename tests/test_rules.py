@@ -653,7 +653,9 @@ def test_reach_is_a_largest_value_over_rays(gaps):
     assert got["reach"] >= got["near"] >= got["reach_quoted"]
   # No ray lies between the quotes of both.
   lo.quoted, hi.quoted = np.array([-1, -0.5]), np.array([0.5, 1])
-  assert np.isnan(conditions(lo, hi)["reach_quoted"])
+  got = conditions(lo, hi)
+  assert np.isnan(got["reach_quoted"])
+  assert got["ok_quoted"]
 
 
 class Bowl:
@@ -664,6 +666,7 @@ class Bowl:
     self.al, self.slopes, self.c = al, slopes, c
     self.a, self.atm, self.quoted = 1.0, np.sqrt(al), np.array([-c, c])
     self.family = SimpleNamespace(knots=(-c, 0.0, c))
+    self.domain = -np.inf, np.inf
 
   def __call__(self, k):
     x, be = np.abs(k), np.where(k < 0, *self.slopes)
@@ -695,16 +698,56 @@ def test_the_bound_holds_until_both_smiles_are_straight():
         assert ok == (al + be * k / 2 < BOUND)
 
 
-def test_a_smile_with_a_negative_variance_fails_the_condition():
-  from experiments.benchmark.rules import conditions
+@pytest.mark.parametrize("last", [0.08, 0.2, 0.35])
+@pytest.mark.parametrize("swap", [False, True])
+def test_counts_where_a_smile_has_a_negative_variance(last, swap):
+  """The last quote is before, at and beyond the strikes without a volatility.
+  V falls to zero before them, so in the last two cases the quotes meet every
+  ray on this side. The reference has the rays, the slopes in y and the
+  averages from a fine grid and its spline."""
+  from scipy.interpolate import CubicSpline
 
-  # The first one has no volatility from about k = 0.11 to 0.27, and is far
-  # below the bound everywhere else.
+  from experiments.benchmark.rules import conditions, densities, quoted_rays
+
   dips, flat = natural([0.2, -1.4, 0.1, 0.3, 2.0], [0.3, 0.0, 0.1, 0.1, 0.1])
+  dips.quoted, flat.quoted = np.array([-0.3, last]), np.array([-0.2, 0.25])
+  pair = (flat, dips) if swap else (dips, flat)
+  k = np.linspace(0, 0.4, 400_001)
   with np.errstate(invalid="ignore"):
-    assert np.isnan(dips(0.2 * np.linspace(-2, 2, 401))[0]).any()
-    for pair in ((dips, flat), (flat, dips)):
-      assert not conditions(*pair)["ok"]
+    zero = k[np.isnan(dips(k)[0]).argmax() - 1]  # the last one with a V
+    got, inner = conditions(*pair), densities(*pair, ["rays"])["inner_rays"]
+  assert dips.domain == pytest.approx((-np.inf, zero), abs=2e-6)
+  assert 0.08 < zero < 0.2  # as the three cases need it
+  # No volatility at some strike, so it cannot hold on every ray.
+  assert not got["ok"]
+
+  curves, rays, most = [], [], []
+  for q in (dips, flat):
+    end = min(q.quoted[1], zero) if q is dips else q.quoted[1]
+    k = end - (end - q.quoted[0]) * np.linspace(1, 0, 40_001) ** 2
+    v, p = q(k)
+    curves.append(CubicSpline(k / v, v))
+    rays.append(k / v)
+    most.append(v * v - k * v * p)
+  first, end = max(y[0] for y in rays), min(y[-1] for y in rays)
+  assert quoted_rays(dips)[1] == (np.inf if last > zero else rays[0][-1])
+  want = max(
+    x[(y >= first) & (y <= end)].max() for x, y in zip(most, rays, strict=True)
+  )
+  assert got["reach_quoted"] == pytest.approx(want, rel=1e-3)
+  assert got["ok_quoted"]
+
+  y = np.linspace(first, end, 20_001)
+  jets = [np.array([c(y, i) for i in range(3)]) for c in curves]
+
+  def g(v, v1, v2):
+    k, k1, k2 = y * v, v + y * v1, 2 * v1 + y * v2
+    p, c = v1 / k1, (v2 * k1 - v1 * k2) / k1**3
+    return (1 - k * p / v) ** 2 - (v * p) ** 2 / 4 + v * c
+
+  free = np.minimum(*(g(*x) for x in jets)) >= 0
+  each = (g(*((1 - u) * jets[0] + u * jets[1])) for u in np.linspace(0, 1, 65))
+  assert inner == pytest.approx(min(x[free].min() for x in each), abs=2e-3)
 
 
 @pytest.mark.parametrize(
@@ -1072,7 +1115,8 @@ def test_arbitrage_of_the_fitted_smiles_is_not_that_of_a_rule():
   assert violations(flat, low)["order"] < 0
   got = densities(flat, low)
   assert got["growth_white"] == got["growth_shape"] == np.inf
-  assert slowest(flat, low)["growth_any"] == np.inf
+  flat.quoted = low.quoted = np.array([-1.0, 1])
+  assert slowest(flat, low)["growth"] == np.inf
   got = densities(flat, SVI(0.05, 0, 0, 0, 0.1, time=2.0))
   assert got["growth_white"] == pytest.approx(np.log(1.25) / np.log(2))
 

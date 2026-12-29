@@ -25,7 +25,6 @@ FAR, NEAR = "beyond 14d", "within 14d"
 WINDOWS = {"before": "before results", "ordinary": "ordinary days"}
 # The rules whose local volatility is compared.
 LOCAL = ("usual", BASE, "shape", "white", "normal", RULE)
-PLACES = "any", "inner"
 PARTS = {
   ("density", "everywhere"): "density",
   ("density", "inner"): "density, inside the quotes",
@@ -179,15 +178,11 @@ def condition(tab):
 def falls(tab):
   """tab: rules_log.fall_sizes."""
   for key, r in tab.iterrows():
-    sizes = ([r[f"{part}_{x}"] for x in ("median", "max")] for part in PLACES)
-    sizes = [[DASH if pd.isna(x) else f"{x:.3f}" for x in xs] for xs in sizes]
+    sizes = r[["median", "max", "half"]]
     yield [
       *(f"`{x}`" for x in key),
-      *(f"{r[c]:,.0f}" for c in ("pairs", "any")),
-      *sizes[0],
-      f"{r.inner:,.0f}",
-      *sizes[1],
-      DASH if pd.isna(r.half) else f"{r.half:.3f}",
+      *(f"{r[c]:,.0f}" for c in ("pairs", "fail")),
+      *(DASH if pd.isna(x) else f"{x:.3f}" for x in sizes),
       share(r.above),
       *(f"{r[c]:,.0f}" for c in ("asked", "forced")),
     ]
@@ -389,14 +384,14 @@ def tables(results):
         condition(read(log, "condition", "data", "fit", "design")),
       )
     )
-    size = ["fail", "median", "largest"]
     parts += (
       (
         "How far the total variance of White's rule falls, in points of "
-        f"volatility: at any strike, then between quoted strikes{fit}",
+        f"volatility, between quoted strikes{fit}",
         [
-          *("Data", "Chain", "pairs", *size, *size, "half the spread"),
-          *("falls above it", "asked", "forced by the quotes"),
+          *("Data", "Chain", "pairs", "fail", "median", "largest"),
+          *("half the spread", "falls above it", "asked"),
+          "forced by the quotes",
         ],
         falls(read(log, name, "data", "design")),
       )

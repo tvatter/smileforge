@@ -223,7 +223,7 @@ def write_run(results, name, underlying, days):
   g = rows()
   g = g[g.fit != "none"].reset_index(drop=True)
   g = g.assign(ok=True, near=rng.random(len(g)), g=1, order=1)
-  g = g.assign(reach=2 * g.near, reach_quoted=g.near / 2)
+  g = g.assign(reach=2 * g.near, reach_quoted=g.near / 2, ok_quoted=True)
   for rule in AVERAGES:
     g[f"g_{rule}"] = 0.0 if rule == "rays" else rng.random(len(g)) - 0.1
     g[f"z_{rule}"] = 9 * rng.random(len(g)) - 5
@@ -527,7 +527,8 @@ def test_claims_of_the_fourth_round(run, tmp_path):
   assert not tab.duplicated(["claim", "on"]).any()
   # A gain below 10% fails, and so does one average with a negative density.
   y = x.assign(own=x.own.where(x.rule != "rays", x.own * 2.4))
-  tab = report.fourth(y, g.assign(g=g.g.where(g.index != 7, -1)), local)
+  bad = g.inner_rays.where(g.index != 7, -1)
+  tab = report.fourth(y, g.assign(inner_rays=bad), local)
   assert tab.on[~tab.passed].str.contains("own level|gaps").all()
   assert (~tab.passed).sum() == 3
   # Without local volatilities of the second fit its claim on them fails.
@@ -591,7 +592,7 @@ def test_whites_rule_with_a_test(run):
   bad = {
     (r.day, r.design, r.T0, r.T1)
     for r in g[(g.clock == "trading") & (g.fit == SECOND)].itertuples()
-    if min(r.g_white, r.growth_white) < -1e-9
+    if min(r.inner_white, r.growth_inner_white) < -1e-9
   }
   tab = fallback.table(x, g)
   for design in ("thin-0.4", "cycle"):
@@ -633,7 +634,8 @@ def test_the_rule_of_a_pair_from_one_day_to_the_next():
       rows.append(
         dict(
           snapshot=f"snapshots/spx/SPX_thetadata_{now:%Y%m%dT%H%M%S}Z.parquet",
-          **dict(day=day, T0=T[i], T1=T[i + 1], g_white=1.0, growth_white=-b),
+          **dict(day=day, T0=T[i], T1=T[i + 1]),
+          **dict(inner_white=1.0, growth_inner_white=-b),
         )
       )
   g = pd.DataFrame(rows).assign(clock="trading", fit=MAIN, design="all")
@@ -650,7 +652,7 @@ def test_the_rule_of_a_pair_from_one_day_to_the_next():
   )
   # An expiry of a stock is a day, whatever the hour of the close in UTC.
   one = g.drop(columns="snapshot").assign(window="before", announcement="ON 1")
-  other = one.assign(announcement="ON 2", growth_white=0.0)
+  other = one.assign(announcement="ON 2", growth_inner_white=0.0)
   r = fallback.days(pd.concat([one, other]), by).loc[(MAIN, "all")]
   assert (r.followed, r.changed, r.nights) == (8, 0.25, 4)
 
@@ -917,8 +919,7 @@ def test_tables_of_the_additions(reported, tmp_path):
       tmp_path / "rules-log" / f"stocks_{name}.csv"
     )
 
-  size = dict(pairs=9, any=3, any_median=0.1, any_max=0.2, inner=0)
-  size |= dict.fromkeys(("inner_median", "inner_max", "half", "above"), np.nan)
+  size = dict(pairs=9, fail=3, median=0.1, max=0.2, half=np.nan, above=0.25)
   at = pd.MultiIndex.from_tuples([("ndx", "all")], names=["data", "design"])
   pd.DataFrame(size | dict(asked=2, forced=0), at).to_csv(
     tmp_path / "rules-log" / "falls.csv"
@@ -1025,8 +1026,8 @@ def test_tables_of_the_additions(reported, tmp_path):
       "3",
       "0.100",
       "0.200",
-      "0",
-      *4 * ["\u2013"],
+      "\u2013",
+      "25.0%",
       "2",
       "0",
     ]

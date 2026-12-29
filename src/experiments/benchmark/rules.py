@@ -38,7 +38,8 @@ and `violations` looks for a negative density of its averages on a dense grid.
 averages V at a common coordinate, and for the two whose total variance can
 fall in time at a fixed strike, how fast it does. The smiles of a fit can have
 arbitrage of their own. Both functions leave out the places where they do, so
-that what they find comes from the rule.
+that what they find comes from the rule. The reports count what lies between
+the quotes of both smiles, which `conditions` and `densities` give as well.
 `Lines` is a smile without a model: the quotes joined by straight lines.
 
 Nothing here comes from smileforge.Surface, so that the two can be compared:
@@ -84,6 +85,21 @@ class Smile:
     if not second:
       return self.a * v, p
     return self.a * v, p, (c[0] @ self.b / 2 - p * p) / (v * self.a)
+
+  @cached_property
+  def domain(self):
+    """The nearest strikes below and above the money at which the variance is
+    zero, or -inf and inf. The program of CVI allows a negative one between the
+    strikes of its constraints, and there the smile has no volatility."""
+    z, base, c = self.cells
+    zeros = [
+      x.real + b
+      for b, lo, hi, p in zip(base, np.r_[-np.inf, z], np.r_[z, np.inf], c.T)
+      for x in np.roots(p[::-1])
+      if not x.imag and lo <= x.real + b <= hi
+    ]
+    x = self.a * np.array([-np.inf, *zeros, np.inf])
+    return x[x < 0].max(), x[x > 0].min()
 
   @cached_property
   def cells(self):
@@ -175,14 +191,51 @@ def root(fun, x, lo, hi):
   raise ArithmeticError("The root did not converge")
 
 
-def strike_at(smile, x, k, lam=0.0):
-  """Log-strikes where k / V + lam V = x, searched from k."""
+def strike_at(smile, x, k, lam=0.0, ends=(-WIDE, WIDE)):
+  """Log-strikes where k / V + lam V = x, searched from k between `ends`."""
 
   def fun(k):
     v, p, *_ = smile(k)
     return k / v + lam * v - x, (1 - k * p / v) / v + lam * p
 
-  return root(fun, k, -WIDE, WIDE)
+  return root(fun, k, *ends)
+
+
+def around(smile):
+  """The bracket of the strikes on the rays of a smile: its part around the
+  money, up to where it has no volatility (Smile.domain)."""
+  first, last = smile.domain
+  return max(-WIDE, first * (1 - 1e-9)), min(WIDE, last * (1 - 1e-9))
+
+
+def quoted_rays(smile):
+  """The first and the last ray k / V between the quotes of a smile. V falls to
+  zero towards an end of its domain. If that lies between the quotes, they meet
+  every ray on that side, and the end is -inf or inf."""
+  with np.errstate(invalid="ignore"):
+    first, last = smile.quoted / smile(smile.quoted)[0]
+  low, high = smile.domain
+  if smile.quoted[0] <= low:
+    first = -np.inf
+  return first, np.inf if smile.quoted[1] >= high else last
+
+
+def shared_rays(lo, hi):
+  """The rays between the quotes of both smiles, from the first to the last, or
+  None if there are none."""
+  (a, b), (c, d) = quoted_rays(lo), quoted_rays(hi)
+  first, last = max(a, c), min(b, d)
+  return (first, last) if first <= last else None
+
+
+def strikes_on(smile, rays):
+  """The strikes of a smile on the first and the last of the `rays`, or next to
+  the end of its domain for one that is infinite."""
+  ends, y = around(smile), np.array(rays)
+  far, x = np.isinf(y), np.array(ends)
+  k = np.clip(y[~far] * smile.atm, *ends)
+  x[~far] = strike_at(smile, y[~far], k, ends=ends)
+  return x
 
 
 def weight(lo, hi, x, u):
@@ -647,8 +700,10 @@ def conditions(lo, hi):
 
   Returns the largest V^2 - k V V' of both: `near`, between the end knots;
   `reach`, up to the last ray on either side on which a smile is not straight
-  yet; `reach_quoted`, on the rays between the quotes of both, or nan without
-  such a ray; and whether the condition holds, which is `reach` <= BOUND."""
+  yet; and `reach_quoted`, on the rays between the quotes of both, or nan
+  without such a ray. `ok` says whether the condition holds on every ray, which
+  is `reach` <= BOUND, and `ok_quoted` whether the bound does on the rays
+  between the quotes of both."""
 
   def rays(ends):
     return np.array([k / q(k)[0] for q, k in zip((lo, hi), ends)]).T
@@ -666,17 +721,18 @@ def conditions(lo, hi):
   reach = max(
     near, *(_largest(q, strike_at(q, y, y * q.atm)) for q in (lo, hi))
   )
-  out = dict(near=near, reach=reach, reach_quoted=np.nan, ok=reach <= BOUND)
-  first, last = rays([q.quoted for q in (lo, hi)])
-  y = np.array([first.max(), last.min()])
-  if y[0] > y[1]:
+  out = dict(near=near, reach=reach, reach_quoted=np.nan)
+  out |= dict(ok=reach <= BOUND, ok_quoted=True)
+  both = shared_rays(lo, hi)
+  if both is None:
     return out
   inside = []
   for q in (lo, hi):
-    k, z = strike_at(q, y, y * q.atm), q.a * np.asarray(q.family.knots)
+    k, z = strikes_on(q, both), q.a * np.asarray(q.family.knots)
     k = np.r_[np.linspace(*k, 801), z[(z > k[0]) & (z < k[1])]]
     inside.append(_largest(q, k))
-  return out | dict(reach_quoted=max(inside))
+  most = max(inside)
+  return out | dict(reach_quoted=most, ok_quoted=most <= BOUND)
 
 
 def on_rays(smile, y):
@@ -827,14 +883,22 @@ def _least(lo, hi, lam, power, units):
     k = np.unique(q.a * z)
     if np.isfinite(q.quoted).all():
       k = np.union1d(k, q.quoted.mean() + np.ptp(q.quoted) * inside)
-    grids.append(k[np.isfinite(q.jet(k)[0])])
+    # A strike is a place on its own. A ray, d1 or d2 is one on the part of the
+    # smile around the money.
+    if lam is None:
+      k = k[np.isfinite(q.jet(k)[0])]
+    else:
+      k = k[(k > around(q)[0]) & (k < around(q)[1])]
+    grids.append(k)
   own = [_jets(q, k, lam, c)[0] for (q, c), k in zip(pair, grids)]
 
   def strikes(x):
     if lam is None:
       return [x * c for c in units]
     starts = [np.interp(x, *table) for table in zip(own, grids)]
-    return [strike_at(q.jet, x, k, lam) for q, k in zip((lo, hi), starts)]
+    return [
+      strike_at(q.jet, x, k, lam, around(q)) for q, k in zip((lo, hi), starts)
+    ]
 
   def jets(x):
     """The jets of both smiles, whether both strikes are quoted, whether
@@ -854,7 +918,10 @@ def _least(lo, hi, lam, power, units):
     return _averaged(s, a, b, lam, power, units)
 
   # All x that both smiles reach: any, where V falls to zero in a wing.
-  ends = [_jets(q, np.array([-WIDE, WIDE]), lam, c)[0] for q, c in pair]
+  ends = [
+    _jets(q, np.array([-WIDE, WIDE] if lam is None else around(q)), lam, c)[0]
+    for q, c in pair
+  ]
   (a0, b0), (a1, b1) = ends
   x = np.unique(np.concatenate(own))
   x = x[~((x < np.fmax(a0, a1)) | (x > np.fmin(b0, b1)) | np.isnan(x))]

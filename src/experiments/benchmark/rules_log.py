@@ -5,8 +5,9 @@ docs/paper/protocol.md, which need more of them than a run stores.
 clock of the data set, and writes a row for each pair of neighboring smiles
 into RESULTS/rules-log-DATASET.parquet:
 
-- `log`, the `condition` for averages of log V along rays, and `reach` and `ok`
-  of rules.conditions, that for averages of V;
+- `log`, the `condition` for averages of log V along rays, and `reach_quoted`
+  and `ok_quoted` of rules.conditions, that for averages of V, all on the rays
+  between the quotes of both smiles;
 - `slowest`, where the total variance of the rule `white` grows least between
   quoted strikes, and why, among the places at which the two smiles have no
   arbitrage of their own (`clean`);
@@ -17,7 +18,7 @@ into RESULTS/rules-log-DATASET.parquet:
 of the falls, and the counts of the pairs of single stocks on which `white`
 fails, into RESULTS/rules-log, and with --tex the rows of the paper's tables.
 If RESULTS has the run of a data set too, both must have the same pairs with
-the same `reach` (`agree`).
+the same `reach_quoted` (`agree`).
 
     python -m experiments.benchmark.rules_log run DATASET ... [--workers N]
         [--out RESULTS] [--limit N]
@@ -39,7 +40,14 @@ from .. import DATA
 from . import __main__ as cli
 from . import rules_tex, stocks
 from .report import fmt
-from .rules import conditions, in_order, strike_at
+from .rules import (
+  around,
+  conditions,
+  in_order,
+  shared_rays,
+  strike_at,
+  strikes_on,
+)
 from .rules_report import SIZES, cycles
 from .rules_run import MAIN, SECOND, chains, clocks, smiles_of
 
@@ -47,7 +55,7 @@ FITS = (MAIN, SECOND)
 FAR = np.geomspace(1, 60, 500)  # beyond the last knot, in multiples of it
 CONVEX = 1e-6  # half of (V^2)'' may be this far below 0: the solver of CVI
 # The columns of `falls` and `forced`.
-SIZED = ("fall_any", "fall_any_z", "fall", "fall_z", "half", "forced")
+SIZED = ("fall", "fall_z", "half", "forced")
 # The classes of point 14: theta, and the days to both expiries.
 THETA = (
   [-np.inf, 0.1, 0.25, 0.5, 1, np.inf],
@@ -88,20 +96,30 @@ def steepest(v, t):
 
 
 def condition(lo, hi):
-  """The condition for averages of log V along rays, over the rays of both
-  grids. On a ray y = k / V let v(y) be the V of a smile, t = v'/v and
-  h = 1 - k V'/V = 1 / (1 + y t). The ray satisfies (C) if V^2 <= bound(h) for
-  both smiles, and (W) if V rises away from the money in both, both V^2 are
-  convex in k, and (v t)^2 / 4 + max(t0^2, t1^2) <= 1 for every weight.
+  """The condition for averages of log V along rays, over a grid of the rays
+  between the quotes of both smiles. On a ray y = k / V let v(y) be the V of a
+  smile, t = v'/v and h = 1 - k V'/V = 1 / (1 + y t). The ray satisfies (C) if
+  V^2 <= bound(h) for both smiles, and (W) if V rises away from the money in
+  both, both V^2 are convex in k, and (v t)^2 / 4 + max(t0^2, t1^2) <= 1 for
+  every weight.
 
   Returns the largest left side over its bound, of (C) or of (W), whichever is
-  smaller on a ray. The condition holds if it is at most 1."""
-  y = np.concatenate([(k := grid(q)) / q.jet(k)[0] for q in (lo, hi)])
-  y = np.unique(y)
+  smaller on a ray, and -inf without such a ray. The condition holds if it is
+  at most 1."""
+  both, y = shared_rays(lo, hi), []
+  if both is None:
+    return -np.inf
+  for q in (lo, hi):
+    first, last = strikes_on(q, both)
+    k = grid(q)
+    k = np.r_[first, k[(k > first) & (k < last)], last]
+    y.append(k / q.jet(k)[0])
+  y = np.unique(np.clip(np.concatenate(y), *both))
   side = np.where(y < 0, -1.0, 1.0)
   v, t, bell, wings = [], [], np.zeros(len(y)), np.ones(len(y), bool)
   for q in (lo, hi):
-    a, p, c = q.jet(strike_at(q.jet, y, y * q.atm))
+    k = np.clip(y * q.atm, *around(q))
+    a, p, c = q.jet(strike_at(q.jet, y, k, ends=around(q)))
     h = 1 - y * p
     v.append(a)
     t.append(side * p / h)
@@ -143,8 +161,8 @@ def slowest(lo, hi):
   over all weights s and the x = k / sqrt(t) at which both strikes are quoted
   and `clean`.
   It is the sum of `rise` and `slide`, the two parts of `growth`. `z` is
-  k / V(0) of lo at this x, and `theta` the `rise` at the money. `growth_any`
-  is the least one at any strike. Both are inf without such an x."""
+  k / V(0) of lo at this x, and `theta` the `rise` at the money. `growth`, the
+  sum, is inf without such an x."""
   root = [np.sqrt(q.time) for q in (lo, hi)]
   x = np.concatenate([grid(q) / r for q, r in zip((lo, hi), root)])
 
@@ -153,10 +171,7 @@ def slowest(lo, hi):
     use = clean(lo, hi, [x * r for r in root])
     return np.where(use, np.add(*growth(x, lo, hi)), np.inf)
 
-  out = dict(
-    theta=2 * np.log(hi.atm / lo.atm) / np.log(hi.time / lo.time),
-    growth_any=total(x).min(),
-  )
+  out = dict(theta=2 * np.log(hi.atm / lo.atm) / np.log(hi.time / lo.time))
   first, last = np.array([q.quoted / r for q, r in zip((lo, hi), root)]).T
   first, last = first.max(), last.min()
   if first > last:
@@ -215,44 +230,36 @@ def lines(q, T, side):
 def falls(lo, hi, T, quotes):
   """The largest fall of the total variance of `white` between two dates of the
   gap at a fixed strike, in points of volatility at the later date:
-  (V(t, k) - V(t', k)) / sqrt(t') for t < t', where the smiles are `clean` at
-  all dates from t to t'. `fall_any` is over all strikes and
-  `fall` over those at which both expiries are read between their quotes, at
-  both dates, nan if there are none. `fall_any_z` and `fall_z` are their strikes
-  over the V(0) of the rule at the later date, and `half` is half the distance
-  between the rule with both smiles at the ask and at the bid, where `fall`
-  is."""
+  (V(t, k) - V(t', k)) / sqrt(t') for t < t', where the smiles are `clean` and
+  both expiries are read between their quotes at all dates from t to t'. `fall`
+  is nan if there are none, `fall_z` its strike over the V(0) of the rule at the
+  later date, and `half` half the distance between the rule with both smiles at
+  the ask and at the bid there."""
   times = lo.time, hi.time
   rule = Rule(times, T, *(lambda k, q=q: q.jet(k)[0] for q in (lo, hi)))
-  s, out = np.linspace(0, 1, 65)[:, None], {}
+  s = np.linspace(0, 1, 65)[:, None]
   ends = [k * f for q in (lo, hi) for k in q.quoted for f in (0.5, 1, 2)]
   k = np.r_[grid(lo), grid(hi), np.linspace(min(ends), max(ends), 1601)]
   v, strikes = rule(s, k), rule.strikes(s, k)
-  free = clean(lo, hi, strikes)
-  inside = [
-    (q.quoted[0] <= x) & (x <= q.quoted[1]) for q, x in zip((lo, hi), strikes)
-  ]
-  for name, use in (
-    ("fall_any", free),
-    ("fall", free & inside[0] & inside[1]),
-  ):
-    drop, top = np.full(v.shape, -np.inf), np.full(len(k), -np.inf)
-    for i, here in enumerate(use):
-      top = np.where(here, np.maximum(top, v[i]), -np.inf)
-      drop[i, here] = (top - v[i])[here]
-    drop /= rule.root(s)
-    i, j = np.unravel_index(drop.argmax(), drop.shape)
-    if np.isfinite(drop[i, j]):
-      z = k[j] / rule(s[i], np.zeros(1))
-      out |= {name: 100 * drop[i, j], f"{name}_z": z[0]}
-      if name == "fall":
-        ask, bid = (
-          Rule(times, T, *(lines(q, x, side) for q, x in zip(quotes, T)))
-          for side in ("iv_ask", "iv_bid")
-        )
-        spread = ask(s[i], k[j : j + 1]) - bid(s[i], k[j : j + 1])
-        out["half"] = 50 * (spread / rule.root(s[i]))[0]
-  return out
+  use = clean(lo, hi, strikes)
+  for q, x in zip((lo, hi), strikes):
+    use &= (q.quoted[0] <= x) & (x <= q.quoted[1])
+  drop, top = np.full(v.shape, -np.inf), np.full(len(k), -np.inf)
+  for i, here in enumerate(use):
+    top = np.where(here, np.maximum(top, v[i]), -np.inf)
+    drop[i, here] = (top - v[i])[here]
+  drop /= rule.root(s)
+  i, j = np.unravel_index(drop.argmax(), drop.shape)
+  if not np.isfinite(drop[i, j]):
+    return {}
+  z = k[j] / rule(s[i], np.zeros(1))
+  ask, bid = (
+    Rule(times, T, *(lines(q, x, side) for q, x in zip(quotes, T)))
+    for side in ("iv_ask", "iv_bid")
+  )
+  spread = ask(s[i], k[j : j + 1]) - bid(s[i], k[j : j + 1])
+  half = 50 * (spread / rule.root(s[i]))[0]
+  return dict(fall=100 * drop[i, j], fall_z=z[0], half=half)
 
 
 def forced(times, T, quotes):
@@ -289,16 +296,16 @@ def forced(times, T, quotes):
 def pairs(smiles, T, quotes):
   """A row for each pair of neighbors in `smiles`, whose expiries are the
   calendar times T away and have the frames `quotes`, with `falls` and `forced`
-  where `white` fails at any strike."""
+  where `white` fails."""
   rows = []
   for i, (lo, hi) in enumerate(pairwise(smiles)):
     ends, two = T[i : i + 2], quotes[i : i + 2]
     row = dict(T0=ends[0], T1=ends[1], n0=len(two[0]), n1=len(two[1]))
     row |= dict(log=condition(lo, hi)) | slowest(lo, hi)
     seen = conditions(lo, hi)
-    row |= {name: seen[name] for name in ("reach", "ok")}
+    row |= {name: seen[name] for name in ("reach_quoted", "ok_quoted")}
     row |= dict.fromkeys(SIZED, np.nan)
-    if row["growth_any"] < -SIZES[0]:
+    if row["growth"] < -SIZES[0]:
       two = [q[(q.iv_bid > 0) & (q.iv_ask > 0)].sort_values("k") for q in two]
       if min(map(len, two)) > 1:
         row |= falls(lo, hi, ends, two)
@@ -379,30 +386,25 @@ def shares(g, by):
   """By level of the columns `by` of the pairs g, the share of them that
   satisfies the condition for averages of V along rays (`rays`), and that for
   averages of log V (`log`)."""
-  each = g.assign(rays=g.ok, log=g.log <= 1).groupby(by, observed=True)
+  each = g.assign(rays=g.ok_quoted, log=g.log <= 1).groupby(by, observed=True)
   return each[["rays", "log"]].mean().assign(pairs=each.size())
 
 
 def fall_sizes(g, by):
   """By level of the columns `by` of the pairs g: how many there are and on how
-  many the total variance of `white` falls, at any strike (`any`) and between
-  quoted strikes (`inner`); the median and the largest of the falls of these
-  pairs, in points of volatility; for those between quoted strikes also the
-  median of half the spread there (`half`) and the share of the falls that are
-  larger (`above`), both over the pairs that have a spread there; the pairs
-  with quotes at strikes that allow the question of `forced` (`asked`), and
-  those on which the quotes force a fall."""
-  low = -SIZES[0]
-  g = g.assign(
-    any=g.growth_any < low, inner=g.growth < low, above=g.fall > g.half
-  )
+  many the total variance of `white` falls (`fail`); the median and the largest
+  of the falls of these pairs, in points of volatility; the median of half the
+  spread there (`half`) and the share of the falls that are larger (`above`),
+  both over the pairs that have a spread there; the pairs with quotes at strikes
+  that allow the question of `forced` (`asked`), and those on which the quotes
+  force a fall."""
+  g = g.assign(fail=g.growth < -SIZES[0], above=g.fall > g.half)
   each = g.groupby(by, observed=True)
-  out = each[["any", "inner"]].sum().assign(pairs=each.size())
-  for name, value in (("any", "fall_any"), ("inner", "fall")):
-    size = g[g[name]].groupby(by, observed=True)[value]
-    out[f"{name}_median"], out[f"{name}_max"] = size.median(), size.max()
-  inner = g[g.inner & g.half.notna()].groupby(by, observed=True)
-  out = out.join(inner[["half"]].median()).join(inner[["above"]].mean())
+  out = each[["fail"]].sum().assign(pairs=each.size())
+  size = g[g.fail].groupby(by, observed=True).fall
+  out["median"], out["max"] = size.median(), size.max()
+  seen = g[g.fail & g.half.notna()].groupby(by, observed=True)
+  out = out.join(seen[["half"]].median()).join(seen[["above"]].mean())
   g = g.assign(asked=np.isfinite(g.forced), forced=g.forced > 0)
   return out.join(g.groupby(by, observed=True)[["asked", "forced"]].sum())
 
@@ -458,14 +460,16 @@ def sides(g, old):
 def agree(g, old):
   """Stop unless the pairs g are those of the run that stored the checks `old`.
   The solver behind both fits stops at an accuracy, so the smiles depend a
-  little on the machine: returns the largest relative difference of `reach`."""
+  little on the machine: returns the largest relative difference of
+  `reach_quoted`."""
   at = [c for c in ("snapshot", "symbol", "announcement", "window") if c in g]
   at += ["day", "clock", "design", "fit", "T0", "T1"]
   old = old[old.fit.isin(g.fit.unique()) & old.clock.isin(g.clock.unique())]
-  both = g[[*at, "reach"]].merge(
-    old[[*at, "reach"]], on=at, how="outer", suffixes=("", "_old")
+  what = "reach_quoted"
+  both = g[[*at, what]].merge(
+    old[[*at, what]], on=at, how="outer", suffixes=("", "_old")
   )
-  off = (both.reach / both.reach_old - 1).abs()
+  off = (both[what] / both[f"{what}_old"] - 1).abs()
   if off.isna().any():
     n = f"{off.isna().sum()} of {len(both)}"
     raise ValueError(f"{n} pairs differ from those of the run")

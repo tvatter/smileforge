@@ -1,6 +1,8 @@
 """Tests of the smiles that are fitted again (rules_log.py). Skipped without
 the benchmark dependencies."""
 
+import copy
+
 import numpy as np
 import pytest
 from scipy.optimize import brentq
@@ -38,11 +40,12 @@ def test_the_condition_from_its_definition(gaps):
     return v, t, (w[0] - 2 * w[1] + w[2]) / h**2
 
   s = np.linspace(0, 1, 101)
-  for lo, hi in gaps[1][::2]:
-    z = np.asarray(lo.family.knots)
-    reach = 1.5 * z[-1] * lo.a / lo(np.array([z[-1] * lo.a]))[0][0]
+  for pair in gaps[1][::2]:
+    lo, hi = (copy.copy(q) for q in pair)  # the quotes change below
+    ends = lo.a * np.array([-1.4, 1.2])  # those of hi are further out
+    lo.quoted, hi.quoted = ends, 9 * hi.a / lo.a * ends
     worst = 0.0
-    for y in np.linspace(-reach, reach, 800):
+    for y in np.linspace(*ends / lo(ends)[0], 800):
       (v0, t0, c0), (v1, t1, c1) = (on_ray(q, y) for q in (lo, hi))
       bell = 0.0
       for v, t in ((v0, t0), (v1, t1)):
@@ -58,7 +61,9 @@ def test_the_condition_from_its_definition(gaps):
     assert worst <= got * (1 + 3e-3)
     assert got <= worst * 1.02
     if got <= 1:  # what the condition is for
-      assert rules.densities(lo, hi, ["rays-log"])["g_rays-log"] > -1e-9
+      assert rules.densities(lo, hi, ["rays-log"])["inner_rays-log"] > -1e-9
+    hi.quoted = ends[1] * np.array([100.0, 101])  # no ray in common
+    assert rules_log.condition(lo, hi) == -np.inf
 
 
 def test_where_the_variance_grows_least(gaps):
@@ -116,17 +121,14 @@ def test_the_size_of_a_fall(gaps):
     for q in (lo, hi)
     for x in [k * np.sqrt(q.time / t)[:, None]]
   ]
-  everywhere = np.ones(v.shape, bool)
-  for name, use in (("fall_any", everywhere), ("fall", inside[0] & inside[1])):
-    worst = max(
-      100
-      * np.nanmax(np.where(use[i] & use[j], v[i] - v[j], 0))
-      / years[j] ** 0.5
-      for j in range(1, 33)
-      for i in range(j)
-    )
-    assert 0.1 < worst <= r[name] + 1e-6
-    assert r[name] == pytest.approx(worst, rel=0.03)
+  use = inside[0] & inside[1]
+  worst = max(
+    100 * np.nanmax(np.where(use[i] & use[j], v[i] - v[j], 0)) / years[j] ** 0.5
+    for j in range(1, 33)
+    for i in range(j)
+  )
+  assert 0.1 < worst <= r["fall"] + 1e-6
+  assert r["fall"] == pytest.approx(worst, rel=0.03)
   assert r["half"] == pytest.approx(0, abs=1e-9)
   # With a spread, half of it: here a tenth of every volatility.
   wide = [
@@ -185,7 +187,8 @@ def test_a_run_and_its_smiles_again(tmp_path, monkeypatch, capfd):
   part = g[(g.fit == MAIN) & (g.design == "all")]
   r = tab.loc[("btc-test", MAIN, "all")]
   assert r.log == (part.log <= 1).mean()
-  assert r.rays == old.ok[(old.fit == MAIN) & (old.design == "all")].mean()
+  same = old[(old.fit == MAIN) & (old.design == "all")]
+  assert r.rays == same.ok_quoted.mean()
   row = (tex / "condition.tex").read_text()[:-3].split(" & ")
   assert row[1:4] == [str(len(part)), "100.0", f"{100 * r.log:.1f}"]
   for fit, name in ((MAIN, "falls"), (SECOND, f"falls_{SECOND}")):
@@ -193,9 +196,9 @@ def test_a_run_and_its_smiles_again(tmp_path, monkeypatch, capfd):
     sizes = sizes.set_index("design").loc["all"]
     part = g[(g.fit == fit) & (g.design == "all")]
     assert sizes.pairs == len(part)
-    assert sizes["any"] == (part.growth_any < -1e-9).sum()
+    assert sizes.fail == (part.growth < -1e-9).sum()
   # It says by how much the smiles differ, and stops if it has other pairs.
-  old.loc[old.fit == "cvi", "reach"] *= 1.001
+  old.loc[old.fit == "cvi", "reach_quoted"] *= 1.001
   assert rules_log.agree(g, old) == pytest.approx(1 - 1 / 1.001)
   old[1:].to_parquet(path)
   with pytest.raises(ValueError, match="differ"):
@@ -203,37 +206,26 @@ def test_a_run_and_its_smiles_again(tmp_path, monkeypatch, capfd):
 
 
 def test_the_table_of_the_falls():
-  from experiments.benchmark import additions, rules_tex
+  from experiments.benchmark import rules_tex
 
-  nan = np.nan
   g = pd.DataFrame(
     dict(
       design="all",
-      growth_any=[-0.1, -0.2, -0.3, 0.1],
       growth=[-0.1, -0.2, 0.2, 0.3],
-      fall_any=[1.0, 2.0, 6.0, nan],
-      fall=[0.5, 1.5, 0.0, nan],
-      half=[1.0, 1.0, 3.0, nan],
-      forced=[-np.inf, 0.25, -2.0, nan],
+      fall=[0.5, 1.5, 0.0, np.nan],
+      half=[1.0, 1.0, 3.0, np.nan],
+      forced=[-np.inf, 0.25, -2.0, np.nan],
     )
   )
   tab = rules_log.fall_sizes(g, ["design"])
   assert tab.loc["all"].to_dict() == {
-    **dict(pairs=4, any=3, any_median=2.0, any_max=6.0, inner=2),
-    **dict(
-      inner_median=1.0, inner_max=1.5, half=1.0, above=0.5, asked=2, forced=1
-    ),
+    **dict(pairs=4, fail=2, median=1.0, max=1.5, half=1.0, above=0.5),
+    **dict(asked=2, forced=1),
   }
   tab = pd.concat({"ndx": tab}, names=["data"])
-  row = ["4", "3", "2.000", "6.000", "2", "1.000", "1.500", "1.000", "50", "1"]
+  row = ["4", "2", "1.000", "1.500", "1.000", "50", "1"]
   assert [*rules_tex.falls(tab)] == [
     " & ".join(["Nasdaq-100, 2023--2026", "nothing hidden", *row]) + r"\\"
-  ]
-  assert [*additions.falls(tab)] == [
-    [
-      *("`ndx`", "`all`", "4", "3", "2.000", "6.000"),
-      *("2", "1.000", "1.500", "1.000", "50.0%", "2", "1"),
-    ]
   ]
 
 
