@@ -7,11 +7,10 @@ It needs the evaluation code, experiments.benchmark, on the path. RESULTS is the
 folder of one complete run: every data set in rules-DATASET/, the tables of
 `bench rules-report` in rules-report/, the products in rules-money-spx-2026.csv,
 the single stocks with their report in stocks/, the tables of `rules_log report`
-in rules-log/, those of svi_report.py on the smiles of raw SVI in svi/, and in
-tables/ the rows that these reports write with --tex
-(rules_tex.py). The program names what is missing and stops. The errors, the
-means over days and the bootstrap by blocks of weeks are those of
-rules_report.py.
+in rules-log/, those of smiles.py in smiles-DATASET.csv, and in tables/ the rows
+that these reports write with --tex (rules_tex.py). The program names what is
+missing and stops. The errors, the means over days and the bootstrap by blocks
+of weeks are those of rules_report.py.
 
 It reads the article and the supplement and writes what they use: numbers.tex,
 with one macro for each number, and tables/NAME.tex for each \\rows{NAME}. The
@@ -45,7 +44,7 @@ import pyarrow.parquet as pq
 try:
   from experiments.benchmark import rules_report as rr
   from experiments.benchmark import stocks as st
-  from experiments.benchmark.rules_run import MAIN, SECOND, THIRD
+  from experiments.benchmark.rules_run import MAIN, SECOND
 except ImportError as error:
   sys.exit(
     f"no evaluation code ({error}): put the folder src with "
@@ -199,9 +198,9 @@ OWN = (
   "variants",
   "cost",
   "changes",
+  "usual-second",
   "loose",
   "loose-second",
-  "svi",
   "surfaces",
   "surfaces-second",
   "stocks-monthly",
@@ -287,8 +286,7 @@ def needed(rows):
       for ds in (*DATA, *OTHERS)
       for t in ("gaps", "fits")
     ),
-    "repair.csv",
-    *(f"svi/{t}" for t in ("days.parquet", "smiles.csv")),
+    *(f"smiles-{ds}.csv" for ds in (*DATA, *OTHERS)),
     *REPORTS,
     "rules-money-spx-2026.csv",
     *(f"stocks/{t}.parquet" for t in ("errors", "gaps", "chains")),
@@ -400,18 +398,6 @@ def by_day(x):
 
 def second_fit(root, ds):
   return by_day(load(root, ds, SECOND)[0])
-
-
-def third_fit(root):
-  """The same for raw SVI, from the table of svi_report.py, by data set."""
-  t = pd.read_parquet(root / "svi" / "days.parquet")
-  return {
-    ds: {
-      design: y.pivot(index="day", columns="rule", values="error")
-      for design, y in x.groupby("design")
-    }
-    for ds, x in t.groupby("data")
-  }
 
 
 def level(x):
@@ -906,11 +892,14 @@ def cost(m):
   )
 
 
-def svi(root, m):
-  """The supplement: the paper's conclusions with the smiles of raw SVI, as
-  protocol.md states them ("A third fit"), and these smiles themselves."""
-  days = f"days_{THIRD}"
-  tables["svi"] = errors(m, ("rays", SQUARE, "usual", "strike"), THIRD)
+def with_svi(root, m):
+  """The supplement: the paper's conclusions with the second fit, raw SVI, as
+  protocol.md states them ("A third fit"), and how close both fits come to the
+  quotes."""
+  days = f"days_{SECOND}"
+  tables["usual-second"] = errors(
+    m, ("rays", SQUARE, "usual", "strike"), SECOND
+  )
   e = {(ds, d): t.mean() for ds in DATA for d, t in m[ds][days].items()}
   few = [k for k in e if k[0] not in COINS and k[1] != "monthlies"]
   gains = {
@@ -932,46 +921,40 @@ def svi(root, m):
   )
   put("SviFreeLo", min(rest.values()), 1)
   put("SviFreeHi", max(rest.values()), 1)
-  names = dict(zip(COST, ("One", "Two", "White")))
-  for r, name in names.items():
+  for r in COST:
     c = rr.pooled([t for ds in DATA for t in m[ds][days].values()], "rays", r)
-    side = 1 if r == WHITE else -1
-    pct(f"SviPool{name}", side * c["change"], digits=1)
-    notes.append(f"all rows, SVI, from {r}: {interval(c, 1)}")
     says(c["change"] <= 0.1, f"supplement: SVI, the cost against {r}")
   # the test on every row, and where it has another outcome than with CVI
   test = {
     (fit, k, r): tested(m[k[0]][f"days_{fit}"][k[1]], r, "rays")
-    for fit in (MAIN, THIRD)
+    for fit in (MAIN, SECOND)
     for k in e
     for r in ("usual", "strike", SQUARE, *COST, *PUBLISHED)
   }
   turned = [x[1:] for x, v in test.items() if v * test[MAIN, x[1], x[2]] == -1]
   notes.append(f"SVI, a significant difference of the other sign: {turned}")
   says(not turned, "supplement: SVI, no significant difference turns round")
-  s = pd.read_csv(root / "svi" / "smiles.csv").set_index("data").loc[[*DATA]]
-  says(
-    not s[["without_volatility", "without_variance"]].any(axis=None),
-    "supplement: SVI, the conditions of all smiles",
+  s = pd.concat(
+    pd.read_csv(root / f"smiles-{ds}.csv") for ds in (*DATA, *OTHERS)
+  ).set_index(["fit", "data"])
+  every = s.groupby("fit")[["fits", "failed", "smiles", "without"]].sum()
+  notes.append(
+    "smiles: "
+    + "; ".join(
+      f"{fit}, {r.fits:,} fits, {r.failed} without a solution, {r.smiles:,} "
+      f"smiles, {r.without} with neither condition at some strike"
+      for fit, r in every.iterrows()
+    )
   )
-  says(
-    s.fail_quoted.max() <= 24 and s.density.min() > 0,
-    "supplement: SVI, the pairs that fail the condition of the theorem",
-  )
-  put("SviPairs", s.gaps.sum())
-  put("SviPairsFail", s.gaps_fail.sum())
-  put("SviSmiles", (s.smiles_all + s.smiles_few).sum())
-  put("SviFits", s.fits.sum())
-  put("SviRefused", s.refused.sum())
-  one, cvi = s.loc["spx-2026"], pd.read_csv(root / "repair.csv").iloc[0]
-  put("SviOff", one.off)
+  says(not every.failed.any(), "supplement: every fit has a solution")
+  says(not every.without.any(), "2.3, supplement: the conditions of the smiles")
+  svi, cvi = s.loc[SECOND].loc[[*DATA]], s.loc[MAIN].loc["spx-2026"]
+  put("SviSmiles", every.smiles[SECOND])
+  put("SviOff", svi.off["spx-2026"])
   put("SviOffMain", cvi.off)
-  pct("SviInside", one.inside)
-  span("SviInsideRest", s.inside.drop("spx-2026"))
+  pct("SviInside", svi.inside["spx-2026"])
+  span("SviInsideRest", svi.inside.drop("spx-2026"))
   pct("SviInsideMain", cvi.inside, digits=1)
-  pct("SviCrossed", one.crossed_all)
-  put("SviChange", one.change50)
-  put("SviChangeFew", math.ceil(one.change95))
 
 
 def comparisons(m):
@@ -1348,37 +1331,6 @@ def falls(root):
   put("FallsStock", stocks.inner_max, 1)
   put("FallsStockMedian", stocks.inner_median, 2)
   says(stocks.forced == 0, f"supplement: {stocks.forced} forced on the stocks")
-
-
-def repaired(root):
-  """5.1 and the supplement: on how many days smiles of the main fit fail the
-  check and are changed, on the chain that hides nothing, and by how much at the
-  quotes of SPX in 2026 (repair.py)."""
-  share = {}
-  for ds in (*DATA, *OTHERS):
-    f = pd.read_parquet(root / f"rules-{ds}" / "fits.parquet")
-    f = f[f.ok & (f.design == "all") & (f.clock == rr.main_clock(f))]
-    share[ds] = (f.repairs > 0).groupby(f.fit).mean()
-  notes.append(
-    "days with a repair, main and second fit: "
-    + ", ".join(f"{k} {v[MAIN]:.3f} {v[SECOND]:.3f}" for k, v in share.items())
-  )
-  for ds in (*INDEXES, *COINS):
-    pct(f"Repair{KEY[ds]}", share[ds][MAIN], digits=int(ds == "rut"))
-  says(
-    all(share[ds][MAIN] == 1 for ds in (*SPX, *LATE, "ndx")),
-    "5.1: a repair on every day of SPX and of the Nasdaq-100",
-  )
-  says(
-    max(share[ds][MAIN] for ds in COINS) < 0.5,
-    "5.1: a repair on fewer than half of the days of bitcoin and ether",
-  )
-  r = pd.read_csv(root / "repair.csv").iloc[0]
-  put("RepairMost", math.ceil(100 * r.q95) / 100, 2)
-  put("RepairFew", math.ceil(10 * r.q99) / 10, 1)
-  put("RepairMedian", math.ceil(1e4 * r.q50) / 1e4, 4)
-  put("RepairLargest", r.q100)
-  pct("RepairSmiles", r.more)
 
 
 def cycle_choices(root):
@@ -1816,8 +1768,6 @@ def main():
   with ProcessPoolExecutor(4) as pool:
     for ds, days in zip(DATA, pool.map(second_fit, [root] * len(DATA), DATA)):
       m[ds][f"days_{SECOND}"] = days
-  for ds, days in third_fit(root).items():
-    m[ds][f"days_{THIRD}"] = days
   gaps = {
     ds: pd.read_parquet(root / f"rules-{ds}" / "gaps.parquet")
     for ds in (*DATA, *OTHERS)
@@ -1828,7 +1778,7 @@ def main():
   guaranteed(m)
   squares(m)
   cost(m)
-  svi(root, m)
+  with_svi(root, m)
   asterisks(m)
   expiries_near(m)
   violations(gaps)
@@ -1836,7 +1786,6 @@ def main():
   with_test(root)
   condition(root)
   falls(root)
-  repaired(root)
   maturities(root, m)
   cycle_choices(root)
   local(root)
