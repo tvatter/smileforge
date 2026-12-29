@@ -33,10 +33,12 @@ they have the variance asked for. A rule that does not converge raises an
 ArithmeticError or returns nan.
 
 `conditions` checks what the theorem on the rule `rays` asks of two smiles,
-and `violations` looks for a negative density or a calendar violation of its
-averages on a dense grid. `densities` gives the least density, over all
-weights, of every rule that averages V at a common coordinate, and for the two
-whose total variance can fall in time at a fixed strike, how fast it does.
+and `violations` looks for a negative density of its averages on a dense grid.
+`densities` gives the least density, over all weights, of every rule that
+averages V at a common coordinate, and for the two whose total variance can
+fall in time at a fixed strike, how fast it does. The smiles of a fit can have
+arbitrage of their own. Both functions leave out the places where they do, so
+that what they find comes from the rule.
 `Lines` is a smile without a model: the quotes joined by straight lines.
 
 Nothing here comes from smileforge.Surface, so that the two can be compared:
@@ -695,8 +697,10 @@ def density(v, p, q, y):
 
 
 def violations(lo, hi):
-  """The least g of the averages along rays, over WEIGHTS and a dense grid
-  of rays on the knots and far into both wings, and the least V1 - V0."""
+  """The least g of the averages along rays, over WEIGHTS and those rays of a
+  dense grid, on the knots and far into both wings, on which neither smile has
+  a negative density; and `order`, the least V1 - V0 on any ray, which is
+  negative if the two smiles cross."""
   rays = []
   for q in (lo, hi):
     z = np.asarray(q.family.knots)
@@ -706,11 +710,16 @@ def violations(lo, hi):
     rays.append(q.a * z / q(q.a * z)[0])
   y = np.unique(np.concatenate(rays))
   a, b = on_rays(lo, y), on_rays(hi, y)
+  free = np.minimum(density(*a, y), density(*b, y)) >= 0
   g = min(
-    float(density(*((1 - u) * s + u * t for s, t in zip(a, b)), y).min())
+    float(
+      density(*((1 - u) * s + u * t for s, t in zip(a, b)), y)[free].min(
+        initial=np.inf
+      )
+    )
     for u in WEIGHTS
   )
-  return dict(g=g, order=float((b[0] - a[0]).min()))
+  return dict(g=g, order=float(np.nanmin(b[0] - a[0])))
 
 
 # The rules that average V^power (log V for power 0) at a common coordinate x:
@@ -791,20 +800,33 @@ def _growth(s, a, b, power, units):
   return _mean(s, *units, 0) * a[0], 1 + rise / h**power
 
 
+def in_order(lo, hi, strikes):
+  """Whether V of hi is not below that of lo at any of the `strikes`, a list of
+  arrays of one shape."""
+  return np.all([hi.jet(k)[0] >= lo.jet(k)[0] for k in strikes], axis=0)
+
+
 def _least(lo, hi, lam, power, units):
-  """For one rule of AVERAGES, over all weights and strikes: `g`, the least g;
-  `z`, its strike over V(0); `quoted`, whether the two strikes averaged there
-  lie between the quotes of their smiles; and `inner`, the least g at such
-  strikes. With units of its own, also `growth`, the least `_growth`, and
-  `growth_inner`, that at such strikes."""
+  """For one rule of AVERAGES, over all weights and all places where neither
+  smile has a negative density: `g`, the least g; `z`, its strike over V(0);
+  `quoted`, whether the two strikes averaged there lie between the quotes of
+  their smiles; and `inner`, the least g at such strikes. With units of its own,
+  also `growth`, the least `_growth` over those of these places where hi is not
+  below lo at either of the two strikes, and `growth_inner`, that between the
+  quotes."""
   pair = (lo, units[0]), (hi, units[1])
-  grids = []  # strikes on the knots, between them and far into both wings
+  # Strikes on the knots, between them and far into both wings, and from the
+  # first quote to the last, both just inside.
+  grids, inside = [], np.linspace(-0.5 + 1e-9, 0.5 - 1e-9, 65)
   for q in (lo, hi):
     z = np.asarray(q.family.knots)
     cells = np.interp(np.arange(32 * len(z) - 31) / 32, np.arange(len(z)), z)
     far = np.geomspace(1, 60, 100)
     z = np.r_[cells, z - 1e-9, z + 1e-9, z[0] * far, z[-1] * far]
-    grids.append(q.a * np.unique(z))
+    k = np.unique(q.a * z)
+    if np.isfinite(q.quoted).all():
+      k = np.union1d(k, q.quoted.mean() + np.ptp(q.quoted) * inside)
+    grids.append(k[np.isfinite(q.jet(k)[0])])
   own = [_jets(q, k, lam, c)[0] for (q, c), k in zip(pair, grids)]
 
   def strikes(x):
@@ -814,29 +836,36 @@ def _least(lo, hi, lam, power, units):
     return [strike_at(q.jet, x, k, lam) for q, k in zip((lo, hi), starts)]
 
   def jets(x):
-    """The jets of both smiles, and whether both strikes are quoted."""
+    """The jets of both smiles, whether both strikes are quoted, whether
+    neither density is negative there, and whether hi is not below lo as
+    well."""
     ks = strikes(x)
     ends = zip((lo, hi), ks)
     in_lo, in_hi = ((q.quoted[0] <= k) & (k <= q.quoted[1]) for q, k in ends)
     a, b = (_jets(q, k, lam, c) for (q, c), k in zip(pair, ks))
-    return a, b, in_lo & in_hi
+    free = [average(end, a, b)[2] >= 0 for end in (0.0, 1.0)]
+    free = ordered = free[0] & free[1]
+    if units != (1.0, 1.0):
+      ordered = free & in_order(lo, hi, ks)
+    return a, b, in_lo & in_hi, free, ordered
 
   def average(s, a, b):
     return _averaged(s, a, b, lam, power, units)
 
-  # All x that both smiles reach.
+  # All x that both smiles reach: any, where V falls to zero in a wing.
   ends = [_jets(q, np.array([-WIDE, WIDE]), lam, c)[0] for q, c in pair]
   (a0, b0), (a1, b1) = ends
   x = np.unique(np.concatenate(own))
-  x = x[(x >= max(a0, a1)) & (x <= min(b0, b1))]
+  x = x[~((x < np.fmax(a0, a1)) | (x > np.fmin(b0, b1)) | np.isnan(x))]
   s, table = np.linspace(0, 1, 33)[:, None], jets(x)
 
   def lowest(value, inner=False):
     """The least value(s, a, b)[1], its strike, weight and x."""
 
-    def at(s, a, b, quoted):
+    def at(s, a, b, quoted, free, ordered):
       k, g = value(s, a, b)
-      return k, np.where(quoted, g, np.inf) if inner else g
+      use = ordered if value is growth else free
+      return k, np.where(use & quoted if inner else use, g, np.inf)
 
     g = at(s, *table)[1]
     # Zoom in on the lowest dips along x.
@@ -859,6 +888,9 @@ def _least(lo, hi, lam, power, units):
   def dense(s, a, b):
     return average(s, a, b)[::2]
 
+  def growth(s, a, b):
+    return _growth(s, a, b, power, units)
+
   g, k, w, y = lowest(dense)
   at, v, _ = average(w, *table[:2])
   out = dict(
@@ -868,10 +900,6 @@ def _least(lo, hi, lam, power, units):
     inner=lowest(dense, inner=True)[0],
   )
   if units != (1.0, 1.0):
-
-    def growth(s, a, b):
-      return _growth(s, a, b, power, units)
-
     out |= dict(
       growth=lowest(growth)[0], growth_inner=lowest(growth, inner=True)[0]
     )
@@ -880,7 +908,8 @@ def _least(lo, hi, lam, power, units):
 
 def densities(lo, hi, rules=AVERAGES):
   """For each of the `rules` in AVERAGES, over all its weights and strikes, far
-  into both wings:
+  into both wings, but only where the two smiles have no arbitrage of their own
+  at the strikes that are averaged (`_least`):
 
   - `g_`, the least g of its averages, -inf if one of them is no function of
     the strike;

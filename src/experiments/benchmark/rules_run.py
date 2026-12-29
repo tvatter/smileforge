@@ -15,30 +15,29 @@ spread. A rule that does not converge has nan for the quotes concerned, and so
 in its sums.
 
 A held-out expiry keeps its own forward and discount, as if they were quoted:
-the rules interpolate volatility, not forwards. `library` is the surface that
-smileforge publishes, read at the date at which it has the level asked for. It
-averages volatility along rays, so it repeats `rays` up to rounding, with the
-library's own code. In the runs of the tag that docs/paper/protocol.md names,
-it was still a blend of calls with four slices inserted in each gap.
+the rules interpolate volatility, not forwards.
 
-The fit `none` has no model: straight lines join the mids of each kept expiry
-(rules.Lines), and only `rays` and `strike` are scored, at the quotes that
-both read between the quotes of the two neighbors.
+The smiles are those of the fits CVI (`cvi`) and raw SVI (`svi`), as they come
+out of the fit. Nothing looks for arbitrage in them, changes them or refuses
+them, so two neighbors can cross. The fit `none` has no model: straight lines
+join the mids of each kept expiry (rules.Lines), and only `rays` and `strike`
+are scored, at the quotes that both read between the quotes of the two
+neighbors.
 
 The indexes and the coins run on two clocks: first trading time, in which
 closed days count nothing for an index and weekends count less for a coin,
 then calendar time, for an index with the design one-out only. Other markets
 run on calendar time. The design `all` fits every expiry and holds out
-none; it gives V and its first two derivatives at the money. Every gap between
-kept expiries, of every fit but `none`, is checked for the theorem's
-conditions, for arbitrage of the rule `rays` in between, and for negative
-densities and a falling total variance of all rules that average at a common
-coordinate (rules.conditions, rules.violations, rules.densities).
+none; it gives V and its first two derivatives at the money. For every gap
+between kept expiries, of every fit but `none`, the run stores the theorem's
+conditions, the least density of the rule `rays` in between, and the negative
+densities and the falls of the total variance of all rules that average at a
+common coordinate, each only where the two smiles have no arbitrage of their
+own (rules.conditions, rules.violations, rules.densities).
 
 A run can be restricted to some of the rules, which saves most of its time, and
 to some of the fits and designs. MAIN is the fit of the paper's results, and
-SECOND the one that repeats them. THIRD, raw SVI, repeats the main comparisons
-too, but only a run that names it has it.
+SECOND the one that repeats them.
 
 A run writes four tables into a new directory: errors (a row per held-out
 expiry, region of strikes and rule, with sums over quotes), gaps (a row per
@@ -57,9 +56,7 @@ from unittest import mock
 import numpy as np
 import pandas as pd
 
-import smileforge.lscw
-from smileforge import coverage_grid, fit_cvi, fit_lscw
-from smileforge.natural import basis
+import smileforge.cvi
 
 from . import black
 from .models import _train
@@ -71,52 +68,39 @@ from .rules import (
   conditions,
   densities,
   violations,
-  weight,
 )
 from .splits import between
 from .svi import fit_svi
 
-MAIN, SECOND, THIRD = "cvi", "lscw", "svi"
-
-# The settings of LSCW: the scales of its prior on the log of the level and on
-# the shape, those of its coupling and of its roughness, and the most steps of
-# the fit. The protocol fixed the fit before the new data was requested, with
-# the library's defaults of that time. The library's penalty on the roughness
-# was then on f'' itself (curvature), and is on its changes now.
-PRIOR_SD = 0.15, 3.0
-SCALES = dict(term_sd=0.35, roughness_sd=3.0)
-MAX_STEPS = 6
+MAIN, SECOND = "cvi", "svi"
 
 
-def curvature(grid):
-  """Matrix R with beta @ R @ beta the integral of f''(z)^2 over the knots.
-
-  f'' is linear on each cell and zero beyond the end knots, so the integral
-  is exact: h (a^2 + a b + b^2) / 3 on a cell of width h with end values a
-  and b."""
-  B = basis(grid)
-  c = B.at(B.z, second=True)[2]
-  a, b, h = c[:-1], c[1:], np.diff(B.z)
-  return (
-    np.einsum("j,ji,jk->ik", h, 2 * a + b, a)
-    + np.einsum("j,ji,jk->ik", h, a + 2 * b, b)
-  ) / 6
+class _Fitted(Exception):
+  """The solution of a fit of the library: the times, a row of parameters for
+  each expiry and their family of splines."""
 
 
-def lscw(quotes):
-  """fit_lscw as in the protocol: every use of it here is this one."""
-  level, shape = PRIOR_SD
-  grid = coverage_grid(quotes)
-  prior = [level] + [shape] * (len(grid) - 1)
-  with mock.patch.object(smileforge.lscw, "roughness", curvature):
-    return fit_lscw(quotes, grid, prior_sd=prior, max_steps=MAX_STEPS, **SCALES)
+def _solution(times, rows, family, *_):
+  raise _Fitted(times, rows, family)
+
+
+def cvi(quotes):
+  """The smiles of fit_cvi with the settings of its paper, as its program finds
+  them. The library would go on to check them for arbitrage and change them
+  (smileforge.build), which is not part of CVI."""
+  with mock.patch.object(smileforge.cvi, "build_surface", _solution):
+    try:
+      smileforge.fit_cvi(quotes)
+    except _Fitted as found:
+      times, rows, family = found.args
+      return [Smile(family, x, time=float(t)) for x, t in zip(rows, times)]
+  raise AssertionError("fit_cvi without build_surface")
 
 
 FITS = {
-  "lscw": (lscw, ["mid_iv", "err"]),
-  "cvi": (fit_cvi, ["mid_iv", "iv_bid", "iv_ask"]),
-  "none": (None, []),
+  "cvi": (cvi, ["mid_iv", "iv_bid", "iv_ask"]),
   "svi": (fit_svi, ["mid_iv", "iv_bid", "iv_ask"]),
+  "none": (None, []),
 }
 MIN_QUOTES = 12  # an expiry with fewer is left out of the snapshot
 REGIONS = ("core", "shoulder", "wing")  # |z| <= 1, <= 2.5 and beyond
@@ -200,10 +184,11 @@ def totals(prep, e, idx, rules, o):
   ]
 
 
-def score_expiry(prep, e, lo, hi, times, tau, surface, rules=None):
+def score_expiry(prep, e, lo, hi, times, tau, rules=None):
   """Error sums of the rules, by default all, and of every region at the
   held-out expiry e, at clock time tau, between the smiles lo and hi of the
-  clock times `times`. There is no surface without a fit."""
+  clock times `times`. Two smiles without a model have `rays` and `strike`
+  only, at the quotes that both rules read between those of lo and hi."""
   t = prep.t
   idx = np.flatnonzero((t.e == e) & np.isfinite(t.mid_iv))
   k = t.k.to_numpy()[idx]
@@ -214,21 +199,15 @@ def score_expiry(prep, e, lo, hi, times, tau, surface, rules=None):
 
   def price(rule, level):
     try:
-      if rule != "library":
-        return RULES[rule](lo, hi, u, level, k)
-      # Its variance at the money is a power of time between the expiries.
-      s = weight(*np.log([w0, w1, level]), u)
-      t = times[0] * (times[1] / times[0]) ** s
-      return surface.otm(min(t, times[1]), k)
+      return RULES[rule](lo, hi, u, level, k)
     except ArithmeticError:  # it does not converge
       return np.full(k.shape, np.nan)
 
-  if surface is None:
-    rules = ["rays", "strike"]
-  rules = rules or [*RULES, "library"]
+  bare = isinstance(lo, Lines)
+  rules = ["rays", "strike"] if bare else rules or [*RULES]
   levels = linear, power, min(max(own, w0), w1)
   o = np.array([[price(r, level) for r in rules] for level in levels])
-  if surface is None:
+  if bare:
     v = np.sqrt(black.implied_w(k, o[:, 0]))
     both = (lo.covers(k, v) & hi.covers(k, v)).all(axis=0)
     idx, o = idx[both], o[:, :, both]
@@ -238,20 +217,16 @@ def score_expiry(prep, e, lo, hi, times, tau, surface, rules=None):
 
 
 def smiles_of(fit, q, times):
-  """The smile of each expiry of the quotes q at the clock times `times`,
-  the surface of the fit and its number of repairs."""
+  """The smile that a fit gives each expiry of the quotes q, at the clock times
+  `times`."""
   solve, cols = FITS[fit]
   if solve is None:
-    lines = [Lines(x.k, x.mid_iv * x["T"] ** 0.5) for _, x in q.groupby("e")]
-    return lines, None, 0
+    return [Lines(x.k, x.mid_iv * x["T"] ** 0.5) for _, x in q.groupby("e")]
   scale = np.sqrt(q["T"].to_numpy() / times)[:, None]
-  r = solve(np.c_[times, q.k, q[cols].to_numpy() * scale])
-  ends = q.groupby("e").k.agg(["min", "max"]).to_numpy()
-  s = r.surface
-  if hasattr(s, "smiles"):  # raw SVI (svi.py), which is no spline
-    return s.smiles(ends), s, r.repairs
-  smiles = [Smile(s.family, *x) for x in zip(s.parameters, ends, s.times)]
-  return smiles, s, r.repairs
+  smiles = solve(np.c_[times, q.k, q[cols].to_numpy() * scale])
+  for smile, (_, x) in zip(smiles, q.groupby("e"), strict=True):
+    smile.quoted = np.array([x.k.min(), x.k.max()])
+  return smiles
 
 
 def reason(error):
@@ -285,7 +260,7 @@ def chains(market):
 
 def score(market, key, rules=None, fits=None, designs=None):
   """The rows of errors, gaps, fits and smiles of one snapshot, for some rules,
-  fits and designs or all. THIRD is left out unless `fits` has it."""
+  fits and designs or all."""
   prep, t, e, parts = chains(market)
   parts = {k: x for k, x in parts.items() if k in (designs or parts)}
   T, index = prep.T[e], market.underlying in INDEXES
@@ -294,7 +269,7 @@ def score(market, key, rules=None, fits=None, designs=None):
     day=f"{market.snapshot:%Y%m%d}",
     underlying=market.underlying,
   )
-  fits = fits or [x for x in FITS if x != THIRD]
+  fits = fits or [*FITS]
   errors, gaps, found, smiles = [], [], [], []
   for c, (clock, time_to) in enumerate(clocks(market).items()):
     tau = time_to[e]
@@ -313,8 +288,8 @@ def score(market, key, rules=None, fits=None, designs=None):
       q = t[t.e.isin(e[kept])]
       times = pd.Series(tau, e).loc[q.e].to_numpy()
       t0 = time.perf_counter()
-      try:  # a refused fit is a ValueError
-        s, surface, repairs = smiles_of(fit, q, times)
+      try:  # a ValueError if the solver stops without a solution
+        s = smiles_of(fit, q, times)
       except (ValueError, ArithmeticError) as error:
         row["error"] = reason(error)
         continue
@@ -328,10 +303,10 @@ def score(market, key, rules=None, fits=None, designs=None):
           new += [
             dict(where, **x)
             for x in score_expiry(
-              prep, e[j], s[i - 1], s[i], tau[ends], tau[j], surface, rules
+              prep, e[j], s[i - 1], s[i], tau[ends], tau[j], rules
             )
           ]
-        if surface is not None:
+        if fit != "none":
           for lo, hi, a, b in zip(s, s[1:], T[kept], T[kept][1:]):
             seen = conditions(lo, hi) | violations(lo, hi)
             seen |= densities(lo, hi, rules or RULES)
@@ -339,7 +314,7 @@ def score(market, key, rules=None, fits=None, designs=None):
       except ArithmeticError as error:  # a check that does not converge
         row["error"] = reason(error)
         continue
-      row.update(ok=True, repairs=repairs)
+      row.update(ok=True)
       errors += new
       gaps += checks
       if design == "all":

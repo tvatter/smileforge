@@ -232,8 +232,8 @@ def fitted(market, key, designs, fit):
   """A prepared snapshot, its expiries e with their times on the main clock
   and, per design (`all` hides nothing), the kept expiries, the hidden ones
   and the smiles of `fit` on the kept. Leaves out what rules_run.score does:
-  fits that the library rejects, and days on which two expiries fall at one
-  time of the clock."""
+  days on which two expiries fall at one time of the clock, and fits whose
+  solver stops without a solution."""
   prep = prepare(market, np.ones(len(market.groups), bool))
   t = _train(prep)
   count = t.groupby("e").size()
@@ -252,8 +252,8 @@ def fitted(market, key, designs, fit):
     kept, held = parts[design]
     q = t[t.e.isin(e[kept])]
     times = pd.Series(tau, e).loc[q.e].to_numpy()
-    try:  # a refused fit is a ValueError
-      fits[design] = kept, held, smiles_of(fit, q, times)[0]
+    try:
+      fits[design] = kept, held, smiles_of(fit, q, times)
     except (ValueError, ArithmeticError) as error:
       print(f"{key} {design} {fit}: {reason(error)}", flush=True)
   return prep, e, tau, fits

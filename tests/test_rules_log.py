@@ -194,13 +194,9 @@ def test_a_run_and_its_smiles_again(tmp_path, monkeypatch, capfd):
     part = g[(g.fit == fit) & (g.design == "all")]
     assert sizes.pairs == len(part)
     assert sizes["any"] == (part.growth_any < -1e-9).sum()
-  # It stops if the smiles are others, but for the accuracy of a solver.
+  # It says by how much the smiles differ, and stops if it has other pairs.
   old.loc[old.fit == "cvi", "reach"] *= 1.001
   assert rules_log.agree(g, old) == pytest.approx(1 - 1 / 1.001)
-  old.loc[(old.fit == "lscw").idxmax(), "reach"] *= 1.001
-  old.to_parquet(path)
-  with pytest.raises(ValueError, match="1 of"):
-    rules_log.report(tmp_path)
   old[1:].to_parquet(path)
   with pytest.raises(ValueError, match="differ"):
     rules_log.report(tmp_path)

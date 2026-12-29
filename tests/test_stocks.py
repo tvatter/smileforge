@@ -291,7 +291,7 @@ def test_the_rules_on_a_made_up_chain():
   assert (one.in_own == one.n).all()
   assert (one.vol_own == 0).all()
   # With the options out of the money, every quoted strike counts once too.
-  one = errors[(errors.rule == "rays") & (errors.fit == "lscw-otm")]
+  one = errors[(errors.rule == "rays") & (errors.fit == "svi-otm")]
   n = one.groupby(["design", "T"]).n.sum().reset_index("T")
   assert (n.n.to_numpy() == otm.set_index("T").quotes[n["T"]]).all()
   e = errors.groupby(["design", "fit", "rule"])[["own", "n"]].sum()
@@ -303,7 +303,7 @@ def test_the_rules_on_a_made_up_chain():
   # its power of time is below one, so that level is the higher one. In
   # `across` the jump lies between the two smiles, which no clock knows: both
   # levels are too low there, the power more so.
-  one = errors[(errors.rule == "rays") & (errors.fit == "lscw")]
+  one = errors[(errors.rule == "rays") & (errors.fit == "svi")]
   level = one.groupby("design")[["level", "power_level", "own_level"]].mean()
   higher = level.power_level > level["level"]
   assert higher.to_dict() == dict(across=False, ends=True, next=True)

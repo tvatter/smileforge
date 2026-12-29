@@ -2,12 +2,12 @@
 rules_run.py), and of their clocks and designs. Skipped without the benchmark
 dependencies."""
 
+import contextlib
 from itertools import combinations, pairwise, product
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from scipy.interpolate import CubicSpline
 from scipy.special import ndtr
 
 pd = pytest.importorskip("pandas", reason="benchmark group not installed")
@@ -17,7 +17,6 @@ from experiments.benchmark import black, splits  # noqa: E402
 from experiments.benchmark.prep import build_market, prepare  # noqa: E402
 from experiments.benchmark.synthetic import market  # noqa: E402
 from smileforge import Rejected  # noqa: E402
-from smileforge.natural import basis  # noqa: E402
 
 
 def close_market(day, expiries):
@@ -589,7 +588,13 @@ def test_density_on_rays_against_black_prices(gaps):
 
 
 def test_conditions_and_violations(gaps):
-  from experiments.benchmark.rules import Smile, conditions, violations
+  from experiments.benchmark.rules import (
+    Smile,
+    conditions,
+    density,
+    on_rays,
+    violations,
+  )
 
   for lo, hi in gaps[1]:
     c, v = conditions(lo, hi), violations(lo, hi)
@@ -603,9 +608,12 @@ def test_conditions_and_violations(gaps):
   c = conditions(high, high)
   assert c["near"] >= 25
   assert not c["ok"]
-  # A concave shape at the money has a negative density, its averages too.
+  # A concave shape at the money has a negative density. Its averages have one
+  # on the same rays, which does not count.
   dip = Smile(lo.family, [row[0], row[1], -1.0, *row[3:]])
-  assert violations(dip, dip)["g"] < -0.1
+  y = np.linspace(-1, 1, 201)
+  assert density(*on_rays(dip, y), y).min() < -0.1
+  assert violations(dip, dip)["g"] >= 0
 
 
 def test_jets_of_a_smile(gaps):
@@ -737,24 +745,43 @@ def test_averages_of_two_smiles_with_one_level():
 @pytest.mark.parametrize(
   "rows",
   [
+    # Smiles without arbitrage, but averages at equal d1 and d2 have some.
+    ([0.38, -0.55, 0.9, 1.27, 0.79], [1.87, 0.75, 0.57, 0.35, 0.87]),
+    ([0.7, -0.02, 0.72, 0.83, 1.09], [2.47, -0.05, 1.17, 0.71, 0.75]),
+    # Smiles with negative densities, which are left out.
     ([0.14, 0.8, 2.3, 1.5, 2.7], [0.84, -0.1, 1.6, 1.2, 0.4]),
     ([0.2, 0.5, 0.1, 0.7, 0.2], [0.4, 0.5, -0.3, 0.2, 1.0]),
   ],
 )
 def test_least_densities_against_butterflies_of_prices(rows):
-  """The least g over the levels and strikes, from the prices of the rules."""
-  from scipy.optimize import brentq, minimize
+  """The least g over the levels and strikes, from the prices of the rules,
+  where neither smile has a negative density at the strikes averaged."""
+  from scipy.optimize import minimize
 
   from experiments.benchmark.rules import AVERAGES, RULES, densities
+  from experiments.benchmark.rules_log import g_of
 
   lo, hi = natural(*rows)
   w0, w1 = lo.atm**2, hi.atm**2
   got = densities(lo, hi)
+  far = np.linspace(-30, 30, 100_001)
+  V = [q(far)[0] for q in (lo, hi)]
 
   def between(rule, u):
     """The level: `white` has its own, a power of time."""
     power = w0 * (w1 / w0) ** np.log2(1 + u)  # from the time 1 to 2
     return power if rule == "white" else (1 - u) * w0 + u * w1
+
+  def averaged(rule, u, k, v):
+    """The strikes of both smiles behind the strike k, where V is v."""
+    lam = AVERAGES[rule][0]
+    for q, c in zip((lo, hi), V):
+      if rule == "white":
+        yield k * np.sqrt(q.time / (1 + u))
+      elif lam is None:
+        yield k if rule == "strike" else k / np.sqrt(between(rule, u)) * q.atm
+      else:
+        yield np.interp(k / v + lam * v, far / c + lam * c, far)
 
   def g(rule, u, z, h=3e-5):
     level = between(rule, u)
@@ -767,10 +794,12 @@ def test_least_densities_against_butterflies_of_prices(rows):
     v = np.sqrt(black.implied_w(k[1], o[1]))
     d2 = -k[1] / v - v / 2
     bend = 2 * (right - left) / (K[2] - K[0]) * K[1]
-    return bend * v * black.SQRT2PI * np.exp(d2**2 / 2)
+    out = bend * v * black.SQRT2PI * np.exp(d2**2 / 2)
+    ends = zip((lo, hi), averaged(rule, u, k[1], v))
+    return np.where(np.min([g_of(*x) for x in ends], axis=0) < 0, np.inf, out)
 
-  z, us = np.linspace(-4.5, 3.5, 81), np.linspace(0, 1, 9)
-  for rule, (lam, _) in AVERAGES.items():
+  z, us = np.linspace(-3.5, 2, 221), np.linspace(0, 1, 17)
+  for rule in AVERAGES:
     table = np.array([g(rule, u, z) for u in us])
     i, j = np.unravel_index(table.argmin(), table.shape)
     r = minimize(
@@ -781,26 +810,15 @@ def test_least_densities_against_butterflies_of_prices(rows):
       options=dict(xatol=1e-4, fatol=1e-6),
     )
     assert got[f"g_{rule}"] == pytest.approx(r.fun, abs=2e-3), rule
+    if r.fun > -0.01:  # of one of the smiles
+      continue
     assert got[f"z_{rule}"] == pytest.approx(r.x[1], abs=0.01), rule
-    # The two strikes that are averaged there, and quotes on both sides or on
-    # one side of them.
+    # Quotes on both sides or on one side of the strikes averaged there.
     a = np.sqrt(between(rule, r.x[0]))
     k = r.x[1] * a
     o = RULES[rule](lo, hi, r.x[0], a * a, np.array([k]))
     v = np.sqrt(black.implied_w(k, o[0]))
-    for q in (lo, hi):
-      if rule == "white":
-        at = k * np.sqrt(q.time / (1 + r.x[0]))
-      elif lam is None:
-        at = k if rule == "strike" else k / a * q.atm
-      else:
-        at = brentq(
-          lambda k, q=q, x=k / v + lam * v, lam=lam: (
-            k / q([k])[0][0] + lam * q([k])[0][0] - x
-          ),
-          -50,
-          50,
-        )
+    for q, at in zip((lo, hi), averaged(rule, r.x[0], k, v)):
       lo.quoted = hi.quoted = np.array([-99, 99])
       for ends, inside in (((-0.02, 9), True), ((0.02, 9), False)):
         q.quoted = at + np.array(ends)
@@ -823,7 +841,7 @@ def test_densities_at_quoted_strikes(gaps):
     for part in ("growth", "growth_inner")
   }
   # A run with some rules only finds the same.
-  some = densities(lo, hi, ("white", "rays", "library"))
+  some = densities(lo, hi, ("white", "rays", "other"))
   assert {name.rpartition("_")[2] for name in some} == {"white", "rays"}
   assert some.items() <= every.items()
   for rule in AVERAGES:
@@ -950,19 +968,19 @@ def test_rules_are_scored_on_both_clocks_for_spx(monkeypatch):
   cvi = (refuse, rules_run.FITS["cvi"][1])
   monkeypatch.setitem(rules_run.FITS, "cvi", cvi)
   e, _, f, _ = map(pd.DataFrame, rules_run.score(mk, "SPX_test"))
-  assert set(e.fit) == {"lscw", "none"}
-  # A fit that the library refuses is a row with its reason.
+  assert set(e.fit) == {"svi", "none"}
+  # A fit without a solution is a row with its reason.
   assert f[f.fit != "cvi"].ok.all()
   assert list(f.error[~f.ok]) == ["Rejected: refused"] * (f.fit == "cvi").sum()
   assert (f.fit == "cvi").sum() > 0
   second = f[f.clock == "calendar"]
-  both = [("one-out", fit) for fit in ("lscw", "cvi")]
+  both = [("one-out", fit) for fit in ("cvi", "svi")]
   assert list(zip(second.design, second.fit)) == both
   # A part of the run has the same rows.
-  only = dict(rules=["strike"], fits=["lscw"], designs=["one-out"])
+  only = dict(rules=["strike"], fits=["svi"], designs=["one-out"])
   part = pd.DataFrame(rules_run.score(mk, "SPX_test", **only)[0])
   assert [*part.clock.unique()] == ["trading", "calendar"]
-  same = (e.design == "one-out") & (e.fit == "lscw") & (e.rule == "strike")
+  same = (e.design == "one-out") & (e.fit == "svi") & (e.rule == "strike")
   pd.testing.assert_frame_equal(part, e[same].reset_index(drop=True))
   # The clock moves the at-the-money level of a held-out expiry: linear in
   # its own time between the fitted ones or a power of it, for quotes of the
@@ -971,66 +989,80 @@ def test_rules_are_scored_on_both_clocks_for_spx(monkeypatch):
   kept, held = splits.between(prep.T)["one-out"]
   q = prep.t[prep.t.e.isin(kept)]
   for clock, time in (("trading", trading_time(mk)), ("calendar", prep.T)):
-    r = np.sqrt(q["T"] / time[q.e])
-    s = rules_run.lscw(np.c_[time[q.e], q.k, q.mid_iv * r, q.err * r]).surface
-    atm = [s.atm(i) for i in range(len(s.times))]
-    x = e[(e.clock == clock) & (e.design == "one-out") & (e.fit == "lscw")]
+    s = rules_run.smiles_of("svi", q, time[q.e])
+    times, atm = [x.time for x in s], [x.atm**2 for x in s]
+    np.testing.assert_array_equal(times, time[kept])
+    x = e[(e.clock == clock) & (e.design == "one-out") & (e.fit == "svi")]
     level = x.groupby("e")[["level", "power_level"]].first()
     assert list(level.index) == list(held)
-    want = np.interp(time[held], s.times, atm)
+    want = np.interp(time[held], times, atm)
     np.testing.assert_allclose(level["level"], want, rtol=1e-12)
-    want = np.interp(np.log(time[held]), np.log(s.times), np.log(atm))
+    want = np.interp(np.log(time[held]), np.log(times), np.log(atm))
     np.testing.assert_allclose(np.log(level.power_level), want, atol=1e-12)
-  # The library's surface is `rays` at all three levels.
-  sums = [p + x for p in ("", "vol_", "in_") for x in rules_run.LEVELS]
-  at = ["clock", "design", "e", "region"]
-  x = e[e.fit == "lscw"].set_index(["rule", *at])[sums]
-  assert x.loc["rays"].index.equals(x.loc["library"].index)
-  np.testing.assert_allclose(x.loc["library"], x.loc["rays"], atol=1e-6)
 
 
-def test_the_fit_is_the_one_that_the_protocol_fixed():
+def test_the_smiles_are_those_of_the_fits():
+  """Nothing changes the solution of either fit, whatever its arbitrage."""
+  import smileforge
+  from experiments.benchmark import rules_run, svi
   from experiments.benchmark.models import _train
-  from experiments.benchmark.rules_run import lscw
 
-  mk = build_market(market("skew", "sparse", n=3, seed=0)[0])
+  mk = build_market(market("smooth", "sparse", n=5, seed=3)[0])
   t = _train(prepare(mk, np.ones(len(mk.groups), bool)))
-  s = lscw(np.c_[t["T"], t.k, t.mid_iv, t.err]).surface
-  # Level, skew and curvature from the library that made the published numbers
-  # (tag paper-evidence-2026-12-25-final), with its defaults. It went on until
-  # a step was below 2e-7. Now the first one below 1e-4 is the last, and its
-  # successor would be far smaller.
-  want = [
-    [0.03095706, -0.73686532, 0.28973474],
-    [0.09452561, -0.73531649, 0.29384702],
-    [0.30024936, -0.70392475, 0.23310406],
-  ]
-  got = np.array(s.parameters)[:, :3]
-  np.testing.assert_allclose(got, want, rtol=0, atol=1e-6)
+  # Quotes with errors, so that the best smiles have arbitrage.
+  errors = np.random.default_rng(0).normal(1, 0.05, len(t))
+  for name in ("mid_iv", "iv_bid", "iv_ask"):
+    t[name] *= errors
+  times = 1.3 * t["T"].to_numpy()
+  cols = t[["mid_iv", "iv_bid", "iv_ask"]].to_numpy()
+  quotes = np.c_[times, t.k, cols * np.sqrt(t["T"] / times).to_numpy()[:, None]]
+  trace = {}
+  with contextlib.suppress(Rejected):
+    smileforge.fit_cvi(quotes, trace=trace)
+  smiles = rules_run.smiles_of("cvi", t, times)
+  assert [x.time for x in smiles] == list(np.unique(times))
+  np.testing.assert_array_equal([[x.a, *x.b] for x in smiles], trace["fitted"])
+  np.testing.assert_array_equal(smiles[0].family.knots, trace["family"].knots)
+  # The library would have changed these.
+  assert trace["fitted_check"]
+  got = rules_run.smiles_of("svi", t, times)
+  assert [x.raw for x in got] == [x.raw for x in svi.fit_svi(quotes)]
+  # Each expiry has its own fit, so another one does not matter to it.
+  last = quotes[times == times.max()]
+  assert svi.fit_svi(last)[0].raw == pytest.approx(got[-1].raw, rel=1e-6)
+  ends = t.groupby("e").k.agg(["min", "max"]).to_numpy()
+  for some in (smiles, got):
+    np.testing.assert_array_equal([x.quoted for x in some], ends)
 
 
-def test_the_penalty_of_the_protocol_is_the_integral_of_curvature():
-  from experiments.benchmark.rules_run import curvature
+def test_arbitrage_of_the_fitted_smiles_is_not_that_of_a_rule():
+  """Along rays a negative density comes from one of the smiles only, and the
+  total variance is not counted as falling where the later smile is lower."""
+  from experiments.benchmark.rules import densities, violations
+  from experiments.benchmark.rules_log import slowest
+  from experiments.benchmark.svi import SVI
 
-  rng = np.random.default_rng(12)
-  for grid in (
-    (-3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25),
-    (-6.0, -4.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0),
-    (-12.0, -8.0, -4.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0),
-  ):
-    z = np.array(grid)
-    R = curvature(grid)
-    for _ in range(3):
-      beta = rng.normal(size=len(grid) - 1)
-      # Independent: scipy's natural spline through the knot values, and
-      # Gauss-Legendre on each cell (exact for the quadratic integrand).
-      cs = CubicSpline(z, basis(grid).at(z)[0] @ beta, bc_type="natural")
-      t, wq = np.polynomial.legendre.leggauss(3)
-      total = 0.0
-      for lo, hi in pairwise(z):
-        x = (lo + hi) / 2 + (hi - lo) / 2 * t
-        total += (hi - lo) / 2 * wq @ cs(x, 2) ** 2
-      np.testing.assert_allclose(beta @ R @ beta, total, rtol=1e-11)
+  # Axel Vogt's example in Gatheral and Jacquier (2014).
+  bad = SVI(-0.0410, 0.1331, 0.3060, 0.3586, 0.4153, time=1.0)
+  high = SVI(0.08, 0.1, 0.3, 0.3, 0.5, time=2.0)
+  k = np.linspace(-3, 3, 2001)
+  assert bad.g(k).min() < -1e-3 < 0 < high.g(k).min()
+  got = densities(bad, high)
+  assert got["g_rays"] >= -1e-9
+  assert violations(bad, high)["g"] >= -1e-9
+  # Between two smiles without arbitrage nothing is left out.
+  flat, other = SVI(0.04, 0, 0, 0, 0.1, time=1.0), SVI(0.05, *high.raw[1:])
+  other.time = 2.0
+  assert densities(flat, other)["g_rays"] > 0
+  # The later smile is below the first one at all strikes: everywhere the
+  # variance falls, and nowhere because of the rule.
+  low = SVI(0.03, 0, 0, 0, 0.1, time=2.0)
+  assert violations(flat, low)["order"] < 0
+  got = densities(flat, low)
+  assert got["growth_white"] == got["growth_shape"] == np.inf
+  assert slowest(flat, low)["growth_any"] == np.inf
+  got = densities(flat, SVI(0.05, 0, 0, 0, 0.1, time=2.0))
+  assert got["growth_white"] == pytest.approx(np.log(1.25) / np.log(2))
 
 
 def test_the_longest_increasing_part_of_a_sequence():
@@ -1088,7 +1120,7 @@ def test_errors_are_sums_over_the_quotes_of_a_region():
   # Two flat smiles, whose averages are flat under both rules.
   ivs = 0.3, 0.7
   lo, hi = (Lines([-9, 9], [s * a**0.5] * 2) for s, a in zip(ivs, T[[1, 3]]))
-  rows = score_expiry(prep, 2, lo, hi, T[[1, 3]], T[2], None)
+  rows = score_expiry(prep, 2, lo, hi, T[[1, 3]], T[2])
   got = pd.DataFrame(rows).set_index(["rule", "region"])
   w, own = np.square(ivs) * T[[1, 3]], prep.sigma_star[2] ** 2 * T[2]
   power = np.interp(np.log(T[2]), np.log(T[[1, 3]]), np.log(w))
@@ -1122,13 +1154,13 @@ def test_errors_are_sums_over_the_quotes_of_a_region():
 
 @pytest.fixture
 def few(monkeypatch):
-  """rules_run with LSCW and `none` only, under rays, strike and what else a
+  """rules_run with CVI and `none` only, under rays, strike and what else a
   test adds to the dictionary RULES."""
   from experiments.benchmark import rules_run
 
   rules = {name: rules_run.RULES[name] for name in ("rays", "strike")}
   monkeypatch.setattr(rules_run, "RULES", rules)
-  monkeypatch.delitem(rules_run.FITS, "cvi")
+  monkeypatch.delitem(rules_run.FITS, "svi")
   return rules_run
 
 
@@ -1137,7 +1169,7 @@ def test_coins_run_on_both_clocks_with_every_design_and_fit(few):
   e, g, f, s = map(pd.DataFrame, few.score(build_market(df), "BTC_test"))
   assert f.ok.all()
   designs = {"one-out", "thin-0.4", "thin-0.8"}
-  runs = {("all", "lscw"), *product(designs, ("lscw", "none"))}
+  runs = {("all", "cvi"), *product(designs, ("cvi", "none"))}
   for clock in ("trading", "calendar"):
     x = f[f.clock == clock]
     assert sorted(zip(x.design, x.fit)) == sorted(runs)
@@ -1145,10 +1177,10 @@ def test_coins_run_on_both_clocks_with_every_design_and_fit(few):
   assert set(s.clock) == {"trading", "calendar"}
   # Without a model there are two rules, at the quotes that both can read,
   # and no gaps to check.
-  assert set(g.fit) == {"lscw"}
+  assert set(g.fit) == {"cvi"}
   n = e.groupby(["fit", "rule"]).n.sum()
   assert list(n["none"].index) == ["rays", "strike"]
-  assert 0 < n["none", "rays"] == n["none", "strike"] < n["lscw", "rays"]
+  assert 0 < n["none", "rays"] == n["none", "strike"] < n["cvi", "rays"]
 
 
 def test_a_run_with_some_rules_has_the_numbers_of_the_whole_one():
@@ -1181,11 +1213,11 @@ def test_other_indexes_have_a_trading_clock_and_monthlies(few):
     mk = build_market(df.assign(underlying=name))
     assert list(few.clocks(mk)) == ["trading", "calendar"]
   _, _, f, _ = map(pd.DataFrame, few.score(mk, "RUT_test"))
-  row = f[(f.design == "monthlies") & (f.fit == "lscw")]
+  row = f[(f.design == "monthlies") & (f.fit == "cvi")]
   assert list(row.clock) == ["trading"]
   assert (row.kept.item(), row.held.item()) == (3, 1)
   x = f[f.clock == "calendar"]
-  assert list(zip(x.design, x.fit)) == [("one-out", "lscw")]
+  assert list(zip(x.design, x.fit)) == [("one-out", "cvi")]
 
 
 def test_a_run_counts_failed_rules_and_stops_at_a_bug(

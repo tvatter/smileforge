@@ -235,7 +235,7 @@ def write_run(results, name, underlying, days):
   g.loc[g.g_d2.idxmax(), "g_d2"] = -np.inf
 
   f = g.drop_duplicates(["day", "clock", "design", "fit"])
-  f = f.assign(kept=9, held=3, ok=True, error="", ms=1.0, repairs=0)
+  f = f.assign(kept=9, held=3, ok=True, error="", ms=1.0)
   e = range(len(TIMES))
   s = pd.MultiIndex.from_product([days, levels["clock"], [MAIN], e])
   s = s.set_names(["day", "clock", "fit", "e"]).to_frame(index=False)
@@ -1498,7 +1498,7 @@ def test_local_volatility_at_hidden_expiries(tmp_path):
 
 
 def test_products_leave_out_what_the_evaluation_does(monkeypatch):
-  """A day with two expiries at one time and a fit that the library rejects
+  """A day with two expiries at one time and a fit without a solution
   give no price, and a negative density gives none to its own rule."""
   from experiments.benchmark import rules_money as money
   from experiments.benchmark.__main__ import load

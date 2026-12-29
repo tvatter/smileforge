@@ -126,14 +126,16 @@ uv run python -m experiments.benchmark.stocks report --tex docs/paper/tables
 # the smiles of all runs once more, for what no run stores: results/rules-log-DATASET
 uv run python -m experiments.benchmark.rules_log run $sets stocks --workers 34
 uv run python -m experiments.benchmark.rules_log report --tex docs/paper/tables
+# the conditions on each smile, and its distance from the quotes: results/smiles-DATASET.csv
+PYTHONPATH=src uv run python docs/paper/numbers/smiles.py $sets --workers 34 --out data/results
 # the tables of the protocol's section "Additions after a review", from all reports
 uv run python -m experiments.benchmark.additions
 ```
 
-`rules` refuses snapshots that differ from `data/manifest.csv` and never overwrites a run. An SPX day takes about 100 s on one core, most of it for the dense arbitrage checks of every gap. With `--rules` it scores and checks some of the rules only, which takes less than half as long.
+`rules` refuses snapshots that differ from `data/manifest.csv` and never overwrites a run. An SPX day takes about 100 s on one core, most of it for the dense search of arbitrage in every gap. With `--rules` it scores and checks some of the rules only, which takes less than half as long.
 
 Implementation notes:
 
 - `benchmark/prep.py` also holds the trading clock of the indexes (`trading_time`), with the exchange's holidays, and that of the coins (`weekend_time`). `between` in `benchmark/splits.py` hides the expiries.
-- `rules_run.lscw` is `fit_lscw` with the settings and the penalty that the protocol fixed; the library's have changed since.
-- `benchmark/rules.py` defines these rules on its own, without the library's interpolation, and checks the conditions and the densities of the averages. `rules_run.py` runs them, `rules_money.py` prices products and local volatilities, `rules_report.py` writes the tables and evaluates the claims, and `rules_tex.py` turns tables into rows for the paper. The intervals of the tables resample blocks of four weeks, and those of the claims single weeks, as the protocol fixed them. `fallback.py` scores White's rule where its pair of expiries passes a test and rays elsewhere, from the errors and checks of a run.
+- `rules_run.py` takes the smiles as the fits give them: `cvi` is the program of `fit_cvi` without the check and the repair that the library adds to it, and `svi.py` fits a raw SVI smile to each expiry. The runs of the protocol before 29 December 2026 had checked smiles and the smoothing spline of `fit_lscw`, and are at the tags that it names.
+- `benchmark/rules.py` defines these rules on its own, without the library's interpolation, and looks at the conditions and the densities of the averages, where the two smiles have no arbitrage of their own. `rules_run.py` runs them, `rules_money.py` prices products and local volatilities, `rules_report.py` writes the tables and evaluates the claims, and `rules_tex.py` turns tables into rows for the paper. The intervals of the tables resample blocks of four weeks, and those of the claims single weeks, as the protocol fixed them. `fallback.py` scores White's rule where its pair of expiries passes a test and rays elsewhere, from the errors and densities of a run.

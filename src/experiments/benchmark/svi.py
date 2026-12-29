@@ -1,42 +1,32 @@
-"""Raw SVI smiles without static arbitrage, one expiry at a time.
+"""Raw SVI smiles, one fit for each expiry.
 
 A raw SVI smile (Gatheral and Jacquier 2014, equation (3.1)) has the total
 variance w(k) = a + b (rho (k - m) + sqrt((k - m)^2 + sigma^2)). `fit_svi`
-takes two steps.
-
-1. Each expiry on its own: the five parameters that are closest to its quotes
-   among those without butterfly arbitrage. They minimize the mean of
-   ((w - mid) / h)^2, where h is half the spread of the quote in total variance,
-   the weights of CVI (smileforge.cvi). There is no other penalty.
-2. Only where two consecutive smiles cross at some strike: the smallest change
-   of the smiles that puts them in order at every strike. Its size is the same
-   sum with the smiles of step 1 in place of the mid quotes. A smile that need
-   not change stays as it is.
+finds for each expiry the five parameters that are closest to its quotes among
+those without butterfly arbitrage. They minimize the mean of ((w - mid) / h)^2,
+where h is half the spread of the quote in total variance, the weights of CVI
+(smileforge.cvi). There is no other penalty, and no expiry knows of the others,
+so two smiles can cross.
 
 The published methods behind it:
 
-- the start of step 1 is the two-step method of De Marco and Martini (Zeliade
-  white paper ZWP-0005, 2009): for given m and sigma the variance is linear in
-  three parameters, whose best values are explicit. Here a grid of m and sigma
-  takes the place of their simplex search, and of its smiles only those without
+- the start is the two-step method of De Marco and Martini (Zeliade white paper
+  ZWP-0005, 2009): for given m and sigma the variance is linear in three
+  parameters, whose best values are explicit. Here a grid of m and sigma takes
+  the place of their simplex search, and of its smiles only those without
   butterfly arbitrage count;
 - the conditions on the density hold on a grid of strikes, as constraints of a
   sequential quadratic program, as in Ferhati (2020), of whose method we know
-  the abstract and the description of Martini and Mingone (2022);
-- step 2 is in the place of the penalty for crossings in the recipe of Gatheral
-  and Jacquier (2014, Section 5.2), which refits one expiry after the other.
-  There the errors of the first smiles add up in the later ones, and here all
-  smiles that cross change together.
+  the abstract and the description of Martini and Mingone (2022).
 
-`certify` does not trust the program. With k - m = sigma (t - 1/t) / 2 the
+`conditions` decides at every strike whether a smile has a nonnegative density
+and what the paper's theorems ask of it. With k - m = sigma (t - 1/t) / 2 the
 variance of a smile is a rational function of t > 0, and so is Durrleman's
 function g. Hence each condition says that a polynomial in t, or one of two,
 is not negative at any t > 0, and `everywhere` decides this in integers, for
-the binary64 parameters of the smiles as they are. A surface that fails is an
-error, smileforge.Rejected, which is a ValueError.
+the binary64 parameters of the smile as they are.
 """
 
-from dataclasses import dataclass
 from fractions import Fraction as Q
 from functools import cached_property
 from itertools import pairwise, zip_longest
@@ -48,9 +38,9 @@ import scipy.sparse as sp
 
 from smileforge.build import _central
 from smileforge.cvi import LEE, _clarabel, _quotes
-from smileforge.exact import Inconclusive, Rejected, Violation
+from smileforge.exact import Rejected
 
-from .rules import BOUND, average
+from .rules import BOUND
 
 # The parameters of an expiry in the program are x = (c, u, v, m, log s), in
 # units of its total volatility A at the money: with z = k / A, y = z - m and
@@ -58,11 +48,10 @@ from .rules import BOUND, average
 # v (r - y)) / 2. So u and v are the slopes of the wings over A.
 #
 # The conditions hold at these z, and at others that the program adds where
-# they fail in between. Their margins are g >= G_MIN, f >= F_MIN, and a variance
-# of the next expiry that is higher by a share of O_MIN.
+# they fail in between. Their margins are g >= G_MIN and f >= F_MIN.
 GRID = 0.25 * np.sinh(np.linspace(-1, 1, 321) * np.arcsinh(4e4))
 GRID = np.r_[-1e8, GRID, 1e8]  # where only the slopes of the wings count
-G_MIN, O_MIN, F_MIN = 2e-3, 3e-4, 1e-3
+G_MIN, F_MIN = 2e-3, 1e-3
 DONE = 0.7  # the share of a margin that the solution may use up
 FLAT = 1e-5  # a slope u or v below it is 0
 NARROW = 0.05  # the least s: strikes are not closer than that
@@ -226,70 +215,10 @@ class _Terms:
     return _sum(_times(self.q, self.wing), bend)
 
 
-def _strike(smile, t):
-  """The strike of t, for a report only."""
-  *_, m, sigma = smile.raw
-  if t in (0, inf):
-    return inf if t else -inf
-  return float(m + sigma * (t - 1 / t) / 2)
-
-
-def _require(found, check, what, i, smile):
-  holds, t = found
-  if holds:
-    return
-  kind, word = (
-    (Inconclusive, "unresolved") if holds is None else (Violation, "violated")
-  )
-  k = _strike(smile, t)
-  raise kind(f"{what} {word} on smile {i} near k={k:.6g}", check, i, k)
-
-
-def _butterfly(i, smile):
-  """No butterfly arbitrage at any strike: w > 0 and g >= 0, and slopes of the
-  wings below 2, so that calls lose their value at large strikes."""
-  a, b, rho, _, sigma = (Q(x) for x in smile.raw)
-  if not (sigma > 0 and b >= 0 and abs(rho) <= 1):
-    raise Violation(f"No raw SVI smile: {smile.raw}", "input", i)
-  if b * (1 + abs(rho)) >= 2:
-    raise Violation(f"A slope of smile {i} is not below 2", "wing", i)
-  # The least variance is a + b sigma sqrt(1 - rho^2).
-  if a <= 0 and a * a >= (b * sigma) ** 2 * (1 - rho * rho):
-    raise Violation(f"The variance of smile {i} is not positive", "positive", i)
-  found = everywhere(_Terms(smile).density)
-  _require(found, "density", "A nonnegative density is", i, smile)
-
-
-def _ordered(i, lo, hi):
-  """w of hi >= w of lo at every strike. In the t of lo, w_hi - w_lo is
-  b_hi sqrt((k - m_hi)^2 + sigma_hi^2) - h / t with a polynomial h. So it is
-  not negative where h <= 0 or where the square of the first term is at least
-  that of the second."""
-  T = _Terms(lo)
-  a, b, rho, m, sigma = (Q(x) for x in hi.raw)
-  y = _sum(T.K, [0, -m])  # t (k - m_hi)
-  h = _sum(T.W, [0, -a], _times([-b * rho], y))
-  square = _sum(_times(y, y), [0, 0, sigma**2])
-  rest = _sum(_times([b * b], square), _times([-1], h, h))
-  found = everywhere(rest, _times([-1], h))
-  _require(found, "order", "The order in time is", i, lo)
-
-
-def certify(smiles, ordered=True):
-  """Raises smileforge.Rejected unless every smile is free of butterfly
-  arbitrage and, if `ordered`, no variance is below that of the smile before,
-  both at every strike and for the binary64 parameters as they are."""
-  for i, smile in enumerate(smiles):
-    _butterfly(i, smile)
-  if ordered:
-    for i, (lo, hi) in enumerate(pairwise(smiles), 1):
-      _ordered(i, lo, hi)
-
-
 def conditions(smile):
-  """The paper's conditions on one smile, each decided at every strike like
-  those of `certify`:
+  """What the paper asks of one smile, each decided at every strike:
 
+  - `density`, that g >= 0;
   - `volatility`, for averages of V: V^2 - k V V' <= 24, or k w' >= 0 and
     2 g >= w'' >= 0 (rules.conditions says up to which ray a smile and its
     neighbor need the first of the two);
@@ -306,47 +235,11 @@ def conditions(smile):
   square = _times([16], T.q, T.q, root)
   below = _sum(square, _times([-1], over, over))
   return dict(
+    density=bool(everywhere(T.density)[0]),
     volatility=bool(everywhere(near, T.wing)[0] and everywhere(near, T.KD)[0]),
     variance=bool(everywhere(_times([-1], over), below)[0]),
     simple=bool(everywhere(_sum(T.KD, _times([24], tq)))[0]),
   )
-
-
-@dataclass(frozen=True)
-class Surface:
-  """Certified raw SVI smiles, in the order of time."""
-
-  slices: tuple
-
-  @property
-  def times(self):
-    return tuple(s.time for s in self.slices)
-
-  @property
-  def parameters(self):
-    return tuple(s.raw for s in self.slices)
-
-  def smiles(self, ends):
-    """The smiles with their first and last quoted strikes `ends`."""
-    return [SVI(*s.raw, q, s.time) for s, q in zip(self.slices, ends)]
-
-  def otm(self, t, k):
-    """Out-of-the-money prices at a time t between the first and the last, for
-    the rule `library` of rules_run.py: V averaged along rays, its square at
-    the money a power of time."""
-    times = np.array(self.times)
-    i = int(np.clip(np.searchsorted(times, t), 1, len(times) - 1))
-    lo, hi = self.slices[i - 1 : i + 1]
-    s = np.log(t / lo.time) / np.log(hi.time / lo.time)
-    return average(lo, hi, s, lo.atm ** (2 - 2 * s) * hi.atm ** (2 * s), k)
-
-
-@dataclass(frozen=True)
-class Result:
-  surface: Surface
-  steps: int  # quadratic programs
-  repairs: int = 0  # expiries that changed because smiles crossed
-  alone: tuple = ()  # the smiles before that
 
 
 # The program.
@@ -426,10 +319,9 @@ def _add(n, i, rows):
 
 
 class _Program:
-  """The objective and the conditions, of which there are three kinds, each a
-  table by expiry and point of `grid`: the density, the level f >= F_MIN, and
-  the order of an expiry and the next, a table by pair. Only the expiries
-  `free` can move. Without pairs, all that they share is `grid`."""
+  """The objective and the two conditions, each a table by expiry and point of
+  `grid`: the density and the level f >= F_MIN. Only the expiries `free` can
+  move, and all that they share is `grid`."""
 
   def __init__(self, quotes):
     T, k, mid, bid, ask = _quotes(quotes)
@@ -456,14 +348,6 @@ class _Program:
     self.low = np.c_[self.low, np.log(NARROW) * one]
     self.high = np.c_[1e3 * one, top, top, hi + wide, np.log(10 * wide)]
     self.grid, self.free = GRID, np.ones(self.n, bool)
-    self.pair(0)
-
-  def pair(self, pairs):
-    """Asks for the order in time of the first `pairs` pairs."""
-    lo, hi = self.A[:pairs, None], self.A[1:][:pairs, None]
-    unit = np.sqrt(lo * hi)
-    self.pairs, self.ratio = pairs, (lo / unit, hi / unit)
-    return self
 
   def start(self):
     """The best smile of each expiry over a grid of m and s, among those
@@ -513,46 +397,34 @@ class _Program:
     return np.bincount(self.e, error**2, self.n) / 2
 
   def conditions(self, x, slopes=False, grid=None, share=1.0):
-    """The three tables, which are >= 0 where the conditions hold with this
-    share of their margins, and if asked their gradients in x, for a pair in
-    the parameters of both."""
+    """The two tables, which are >= 0 where the conditions hold with this share
+    of their margins, and if asked their gradients in x."""
     A2, grid = self.A[:, None] ** 2, self.grid if grid is None else grid
     out = _density(x[:, None], grid, A2, slopes, share * G_MIN)
     (g, f), G = out if slopes else (out, ())
-    # The difference of the variances is over that at the money, and over
-    # 1 + |z|, so that it tends to that of the slopes.
-    order, both, far = 0, [], 1 / (1 + np.abs(grid))
-    signs = -1 - share * O_MIN, 1
-    for sign, part, r in zip(signs, (x[:-1], x[1:]), self.ratio):
-      f1 = _jet(part[: self.pairs, None], grid / r, slopes)
-      if slopes:
-        f1, (F, *_) = f1
-        both.append((sign * r * r * far)[..., None] * F)
-      order = order + sign * r * r * far * f1[0]
-    tables = g, f - share * F_MIN, order
-    return (tables, (*G, np.concatenate(both, axis=-1))) if slopes else tables
+    tables = g, f - share * F_MIN
+    return (tables, G) if slopes else tables
 
   def broken(self, x):
-    """By how much the conditions fail: the most by expiry, then by pair. It
-    is inf where a variance is not positive."""
-    g, f, order = self.conditions(x)
+    """By how much the conditions fail, the most by expiry. It is inf where a
+    variance is not positive."""
+    g, f = self.conditions(x)
     own = np.where(f > -0.9 * F_MIN, np.minimum(g, f), -np.inf).min(axis=1)
     own[~self.free] = 0
-    return np.maximum(-np.r_[own, order.min(axis=1)], 0)
+    return np.maximum(-own, 0)
 
   def missed(self, x):
     """Looks between the points of `grid` for conditions that use up more than
-    the share DONE of their margin. Adds the worst place of each row of the
-    tables to `grid`, and returns the rows, by expiry and then by pair, whose
-    worst place was there before, and all such rows."""
+    the share DONE of their margin. Adds the worst place of each expiry to
+    `grid`, and returns the expiries whose worst place was there before, and
+    all such expiries."""
     at = np.arange(4 * len(self.grid) - 3) / 4
     fine = np.arange(len(self.grid)), np.arcsinh(4 * self.grid)
     fine = np.sinh(np.interp(at, *fine)) / 4
     fine[::4] = self.grid
-    g, f, order = self.conditions(x, grid=fine, share=1 - DONE)
-    own = np.where(f > 0, g, -np.inf)
-    own[~self.free] = 0  # nothing can change there
-    rows = np.concatenate([own, order])
+    g, f = self.conditions(x, grid=fine, share=1 - DONE)
+    rows = np.where(f > 0, g, -np.inf)
+    rows[~self.free] = 0  # nothing can change there
     j, bad = rows.argmin(axis=1), rows.min(axis=1) < 0
     self.grid = np.union1d(self.grid, fine[j[bad]])
     return bad & (j % 4 == 0), bad
@@ -578,7 +450,7 @@ class _Program:
     """The part of the Hessian of the Lagrangian that comes from the `active`
     conditions: the rows, the z and the multipliers of each kind."""
     H = np.zeros((self.n, 5, 5))
-    (i, z, y), level, order = active
+    (i, z, y), (at, low, c) = active
     # For the density, differences of its gradient, which is analytic.
     for a, h in enumerate(1e-5 * np.eye(5)):
       ends = [
@@ -587,63 +459,52 @@ class _Program:
       half = _add(self.n, i, (ends[0] - ends[1]) * y[:, None]) / 4e-5
       H[:, a] -= half
       H[:, :, a] -= half
-    i, z, y = level
-    H -= _add(self.n, i, y[:, None, None] * _bend(x[i], z))
-    i, z, y = order
-    for side, r in enumerate(self.ratio):
-      r = r[i, 0]
-      sign = 1 if side else -1 - O_MIN
-      c = sign * y * r * r / (1 + np.abs(z))
-      bend = c[:, None, None] * _bend(x[i + side], z / r)
-      H -= _add(self.n, i + side, bend)
+    H -= _add(self.n, at, c[:, None, None] * _bend(x[at], low))
     return H
 
   def solve(self, x, H, gradient, tables, gradients, radius, weights):
     """The quadratic program of one step within `radius` by expiry, for these
     `tables` of the conditions at x and their `gradients`. It is elastic: it
-    can violate the conditions of an expiry and of a pair, by one amount for
-    each, at the price `weights`. Returns the step, these amounts and the
-    active conditions, as in `curvature`."""
-    n, size = self.n, 5 * self.n + len(weights)
+    can violate the conditions of an expiry, by one amount for each, at the
+    price `weights`. Returns the step, these amounts and the active conditions,
+    as in `curvature`."""
+    n, size = self.n, 6 * self.n
     rows, columns, values, bound, found, count = [], [], [], [], [], 0
-    for table, slopes, slack in zip(tables, gradients, (0, 0, n)):
+    for table, slopes in zip(tables, gradients):
       # A step has to mind the lowest dips along the grid, places where the
       # condition fails, and a few more.
       c = np.pad(table, ((0, 0), (1, 1)), constant_values=np.inf)
       dips = (table <= c[:, :-2]) & (table <= c[:, 2:]) & (table < 0.5)
       dips[:, ::4] |= table[:, ::4] < 0
       dips[:, ::32] = True
-      if table is not tables[-1]:
-        dips &= self.free[:, None]
+      dips &= self.free[:, None]
       i, j = np.nonzero(dips)
-      r, width = count + np.arange(len(i)), slopes.shape[-1]
-      rows += np.repeat(r, width), r
-      columns += (5 * i[:, None] + np.arange(width)).ravel(), 5 * n + slack + i
+      r = count + np.arange(len(i))
+      rows += np.repeat(r, 5), r
+      columns += (5 * i[:, None] + np.arange(5)).ravel(), 5 * n + i
       # Rows of unit norm, and violations in units of 1 / weights: with them
       # the solver takes fewer iterations.
       slopes = slopes[i, j]
       unit = 1 / np.linalg.norm(slopes, axis=1)
-      price = weights[slack + i]
+      price = weights[i]
       values += -(unit[:, None] * slopes).ravel(), -unit / price
       bound.append(unit * table[i, j])
       found.append((i, j, unit, price))
       count += len(i)
     values, *at = map(np.concatenate, (values, rows, columns))
     A = sp.csc_array((values, tuple(at)), shape=(count, size))
-    P = sp.block_diag(
-      [*map(np.triu, H), sp.csc_array((len(weights),) * 2)], format="csc"
-    )
+    P = sp.block_diag([*map(np.triu, H), sp.csc_array((n, n))], format="csc")
     # Without the parameters that cannot move.
     free = np.flatnonzero(np.repeat(self.free, 5))
     kept = np.r_[free, np.arange(5 * n, size)]
     one = sp.eye_array(len(kept), format="csr")
     A = sp.vstack([A[:, kept], one[: len(free)], -one], format="csc")
-    P, cost = P[kept][:, kept], np.r_[gradient.ravel(), np.ones(len(weights))]
+    P, cost = P[kept][:, kept], np.r_[gradient.ravel(), np.ones(n)]
     reach = radius[:, None] * np.ones(5)
     reach[:, 3] *= np.maximum(1, np.exp(x[:, 4]))  # m, in units of s
     low = np.maximum(self.low - x, -reach).ravel()[free]
     high = np.minimum(self.high - x, reach).ravel()[free]
-    b = np.concatenate([*bound, high, -low, np.zeros(len(weights))])
+    b = np.concatenate([*bound, high, -low, np.zeros(n)])
     clarabel = _clarabel()
     settings = clarabel.DefaultSettings()
     settings.verbose = False
@@ -668,31 +529,19 @@ class _Program:
     return step, slack, active
 
 
-def _minimize(program, x, group):
-  """The parameters after the last step from x, and the number of steps.
+def _minimize(program, x):
+  """The parameters after the last step from x.
 
   A step minimizes a quadratic model of the objective and of the active
   conditions, the Hessian of the Lagrangian with the absolute values of its
-  eigenvalues, within a radius for each expiry. Expiries of one `group` stop
-  together, and their step counts if the objective plus the weighted violations
-  falls; else the conditions are corrected once by their values after the step,
-  and then those where it rose go a third of the way. Conditions that a step
-  does not repair get more weight."""
-  n, e, pairs = program.n, program.e, program.pairs
+  eigenvalues, within a radius for each expiry. The step of an expiry counts if
+  its objective plus the weighted violation falls; else the conditions are
+  corrected once by their values after the step, and then those where it rose go
+  a third of the way. Conditions that a step does not repair get more weight."""
+  n, e = program.n, program.e
   cost, broken = program.cost(x), program.broken(x)
-  own = PENALTY * (1 + cost)
-  weights = np.r_[own, np.maximum(own[1:], own[:-1])[:pairs]]
+  weights = PENALTY * (1 + cost)
   radius, active, count = np.full(n, 0.3), None, 0
-
-  def merit(cost, broken):
-    """By expiry, with half of each violation of a pair."""
-    out, half = cost + weights[:n] * broken[:n], weights[n:] * broken[n:] / 2
-    out[:pairs] += half
-    out[1:][:pairs] += half
-    return out
-
-  def total(x):
-    return np.bincount(group, x)[group]
 
   while count < STEPS and program.free.any():
     count += 1
@@ -714,105 +563,53 @@ def _minimize(program, x, group):
     step, slack, active = program.solve(x, H, gradient, tables, slopes, *limits)
     model = cost + np.einsum("ij,ij->i", gradient, step)
     model += np.einsum("ij,ijk,ik->i", step, H, step) / 2
-    now = merit(cost, broken)
-    promise = now - merit(model, slack)
+    now = cost + weights * broken
+    promise = now - (model + weights * slack)
     reach, share = np.abs(step).max(axis=1) / radius, np.ones(n)
     for tries in range(6):
       new = program.moved(x, share[:, None] * step, f, F)
       new_cost, new_broken = program.cost(new), program.broken(new)
-      gain = now - merit(new_cost, new_broken)
+      gain = now - (new_cost + weights * new_broken)
       if not tries:
         small = np.abs(promise) <= 1e-4 * (1 + cost)
         ratio = np.where(small, 1, gain / np.where(small, 1, promise))
-      good = total(gain) > 1e-3 * total(promise)
+      good = gain > 1e-3 * promise
       if good.all():
         break
       if not tries:
         # Once more, with the conditions as they are after this step.
         free, program.free = program.free, program.free & ~good
-        both = np.c_[step[:-1], step[1:]][:pairs]
         after = [
-          c - np.einsum("ijk,ik->ij", J, d)
-          for c, J, d in zip(
-            program.conditions(new), slopes, (step, step, both)
-          )
+          c - np.einsum("ijk,ik->ij", J, step)
+          for c, J in zip(program.conditions(new), slopes)
         ]
         again, *_ = program.solve(x, H, gradient, after, slopes, *limits)
         step, program.free = np.where(good[:, None], step, again), free
         continue
       share = np.where(~good & (gain <= 1e-3 * promise), share / 3, share)
     x, cost = np.where(good[:, None], new, x), np.where(good, new_cost, cost)
-    broken = np.where(np.r_[good, good[:pairs]], new_broken, broken)
+    broken = np.where(good, new_broken, broken)
     cut = radius * np.minimum(reach, 1) * np.where(share < 1, share, 0.5)
     wider = np.where((ratio > 0.7) & (reach > 0.9), 2 * radius, radius)
     wider = np.where(ratio < 0.25, np.maximum(cut, 1e-3), wider)
     radius = np.where(good, wider, radius / 4)
     stuck = slack > np.maximum(broken / 2, 1e-5)
     weights = np.where(stuck, 2 * weights, weights)
-    ready = program.free & (total(promise) < TOL * total(cost + 0.01))
+    ready = program.free & (promise < TOL * (cost + 0.01))
     if ready.any():
       late, bad = program.missed(x)
-      failed = bad[:n].astype(float)
-      failed[:pairs] += bad[n:]
-      program.free &= ~(ready & (total(failed) == 0))
-      late &= np.r_[ready, ready[:pairs]]
-      weights = np.where(late, 5 * weights, weights)
+      program.free &= ~(ready & ~bad)
+      weights = np.where(late & ready, 5 * weights, weights)
       broken = program.broken(x)
-  return x, count
+  return x
 
 
-def _slices(program, x):
-  """The parameters x as smiles in the units of the quotes."""
-  out = []
+def fit_svi(quotes):
+  """The raw SVI smile of each expiry of the quotes [T, k, mid IV, bid IV, ask
+  IV], as in fit_cvi, in the order of time (module docstring)."""
+  program, out = _Program(quotes), []
+  x = _minimize(program, program.start())
   for (c, u, v, m, s), A, T in zip(x.tolist(), program.A, program.times):
     b, rho = A * (u + v) / 2, (u - v) / (u + v) if u + v > 0 else 0.0
     out.append(SVI(A * A * c, b, rho, A * m, A * np.exp(s), time=float(T)))
   return out
-
-
-def crossings(smiles):
-  """The i for which the variances of smiles i and i + 1 cross somewhere."""
-  out = []
-  for i, (lo, hi) in enumerate(pairwise(smiles)):
-    try:
-      _ordered(i, lo, hi)
-    except Rejected:
-      out.append(i)
-  return out
-
-
-def fit_svi(quotes, ordered=True):
-  """Raw SVI smiles for quotes [T, k, mid IV, bid IV, ask IV], as in fit_cvi,
-  free of butterfly arbitrage and ordered in time at every strike (module
-  docstring). Raises smileforge.Rejected if `certify` finds that they are not.
-
-  Without `ordered` it stops after the first step: the smiles may cross."""
-  program = _Program(quotes)
-  n = program.n
-  first, steps = _minimize(program, program.start(), np.arange(n))
-  alone = _slices(program, first)
-  certify(alone, False)
-  if not ordered or not crossings(alone):
-    return Result(Surface(tuple(alone)), steps, 0, tuple(alone))
-  # From here the objective is the change at the quotes, in half-spreads.
-  program.y = _jet(first[program.e], program.z)[0]
-  program.free[:] = True
-  x, more = _minimize(program.pair(n - 1), first, np.zeros(n, int))
-  smiles = _slices(program, x)
-  for i, old in enumerate(alone):  # back to step 1 where the order allows it
-    if not crossings([*smiles[max(i - 1, 0) : i], old, *smiles[i + 1 : i + 2]]):
-      smiles[i] = old
-  certify(smiles)
-  changed = sum(new is not old for new, old in zip(smiles, alone))
-  return Result(Surface(tuple(smiles)), steps + more, changed, tuple(alone))
-
-
-def fit_jointly(quotes):
-  """For comparison only: all expiries in one program, which has the order in
-  time as a condition from the start."""
-  program = _Program(quotes)
-  program.pair(program.n - 1)
-  x, steps = _minimize(program, program.start(), np.zeros(program.n, int))
-  smiles = _slices(program, x)
-  certify(smiles)
-  return Result(Surface(tuple(smiles)), steps)

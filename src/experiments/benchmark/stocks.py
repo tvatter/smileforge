@@ -25,7 +25,7 @@ the event is taken out (`without_event`). The errors are those of rules_run.py.
 `run` writes five tables into a new directory: errors (a row per hidden
 expiry, region of strikes and rule, with sums over quotes), gaps (a row per
 pair of neighbors and fit, with the checks of rules.py), fits (a row per fit,
-refused ones included), chains (a row per expiry, with its forward) and local
+failed ones included), chains (a row per expiry, with its forward) and local
 (a row per hidden expiry of `monthly`, strike and rule, with the local
 volatility as in rules_money.local).
 `report` makes tables and the claims from them, and with --tex the rows of the
@@ -276,7 +276,7 @@ def local(prep, e, tau, kept, hidden, smiles, fit):
   t = _train(prep)
   q = t[t.e.isin(e)]
   try:
-    full, *_ = smiles_of(fit, q, pd.Series(tau, e).loc[q.e].to_numpy())
+    full = smiles_of(fit, q, pd.Series(tau, e).loc[q.e].to_numpy())
   except (ValueError, ArithmeticError) as error:
     print(f"No local volatility: {reason(error)}", flush=True)
     return []
@@ -348,8 +348,8 @@ def score_options(df, a, window, options):
     row = dict(at, ok=False, error="")
     fits.append(row)
     q = t[t.e.isin(e[kept])]
-    try:  # a refused fit is a ValueError
-      s, *_ = smiles_of(fit, q, tau[q.e])
+    try:  # a ValueError if the solver stops without a solution
+      s = smiles_of(fit, q, tau[q.e])
     except (ValueError, ArithmeticError) as error:
       row["error"] = reason(error)
       continue

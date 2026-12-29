@@ -79,7 +79,7 @@ DOTS = dict(lw=0.8, ls=(0, (1, 1.6)))
 def smiles(t, e, tau):
   """The smiles fitted to the expiries e, at the clock times tau."""
   q = t[t.e.isin(e)]
-  return smiles_of(MAIN, q, pd.Series(tau, e).loc[q.e].to_numpy())[0]
+  return smiles_of(MAIN, q, pd.Series(tau, e).loc[q.e].to_numpy())
 
 
 def money(smile):

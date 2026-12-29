@@ -76,7 +76,7 @@ def load(results, dataset):
   """The tables errors, gaps, fits and smiles of a data set's run."""
   d = Path(results) / f"rules-{dataset}"
   x, g, f, s = (pd.read_parquet(d / f"{name}.parquet") for name in TABLES)
-  x = cycles(x[x.rule != "library"])  # it repeats RULE (rules_run.py)
+  x = cycles(x)
   for t in (x, s):
     t["maturity"] = pd.cut(t["T"] * 365, *MATURITY[:1], labels=MATURITY[1])
   x["beyond"] = x["T"] * 365 > SHORT
@@ -364,8 +364,10 @@ def robust(x, clock):
 
 
 def checks(g):
-  """Gaps, those where a condition of the theorem fails or its averages
-  show arbitrage, and the margins (rules.conditions, rules.violations)."""
+  """Gaps, those where a condition of the theorem fails or its averages have a
+  negative density, and the margins (rules.conditions, rules.violations). Where
+  the two smiles are in order, so are their averages. `crossing` counts the gaps
+  whose smiles cross at some strike."""
 
   def one(x):
     return pd.Series(
@@ -373,7 +375,7 @@ def checks(g):
         gaps=len(x),
         conditions_fail=int((~x.ok).sum()),
         negative_density=int((x.g < -1e-9).sum()),
-        calendar_violation=int((x.order < -1e-9).sum()),
+        crossing=int((x.order < -1e-9).sum()),
         near_max=x.near.max(),
         g_min=x.g.min(),
         order_min=x.order.min(),
@@ -545,9 +547,9 @@ def gain(claim, main, index, **level):
 
 def safe(claim, g):
   """The conditions of the theorem hold in every gap, and no average along
-  rays shows arbitrage."""
+  rays has arbitrage that the two smiles do not have (rules.violations)."""
   t = checks(g)
-  bad = t[["conditions_fail", "negative_density", "calendar_violation"]]
+  bad = t[["conditions_fail", "negative_density"]]
   on = f"{int(t.gaps.sum())} gaps, {int(bad.sum().sum())} failures"
   return line(claim, on, {}, "none", not bad.any(axis=None))
 

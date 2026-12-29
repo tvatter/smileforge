@@ -73,13 +73,13 @@ for data, closes in CLOSES.items():
       kept, hidden = designs[design]
       q = t[t.e.isin(e[kept])]
       times = pd.Series(tau, e).loc[q.e].to_numpy()
-      smiles, surface, _ = rules_run.smiles_of(rules_run.MAIN, q, times)
+      smiles = rules_run.smiles_of(rules_run.MAIN, q, times)
       for j in hidden:
         if 365 * prep.T[e[j]] <= 14:
           continue
         i = int(np.searchsorted(kept, j))
         ends = tau[kept[i - 1 : i + 1]]
-        pair = prep, e[j], smiles[i - 1], smiles[i], ends, tau[j], surface
+        pair = prep, e[j], smiles[i - 1], smiles[i], ends, tau[j]
         now = errors(*pair)
         rules_run.RULES = fine.RULES
         try:
