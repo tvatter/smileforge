@@ -3,7 +3,8 @@
 `write` turns the tables of rules_report.py into .tex files, so that nobody
 types a number of the article or its supplement by hand. A file has the rows
 of one table, without a rule above or below, and is left out if the report has
-no such table. For each data set:
+no such table. The smiles are those of the main fit (rules_run.MAIN) unless a
+line says otherwise. For each data set:
 
 - data-DATA: days, and expiries of a day before any is hidden, as two cells;
 - levels-DATA: equal strike and rays with the level linear in time, a power
@@ -32,10 +33,10 @@ no such table. For each data set:
   usual rule and, at the level that is a power of time, at equal strike, for
   the shape, for White's rule and along rays; change along rays from the usual
   rule and from equal strike;
-- surfaces-DATA: with LSCW on every expiry (the design `all`), the share of days
-  in percent on which a rule has a negative density for some pair of neighbors,
-  everywhere and between the quoted strikes, each below 0 and below -0.001;
-  then the same four for a total variance that falls in time;
+- surfaces-DATA: on the chain that hides nothing (the design `all`), the share
+  of days in percent on which a rule has a negative density for some pair of
+  neighbors, everywhere and between the quoted strikes, each below 0 and below
+  -0.001; then the same four for a total variance that falls in time;
 - free-DATA: beyond two weeks, the error along rays, then the change along rays
   from each of the other rules that exclude arbitrage (rules_report.FREE), at
   the level that is a power of time;
@@ -69,7 +70,7 @@ For several data sets, if the report has them all:
 - data-stocks: closes, and expiries of a close before any is hidden;
 - stocks: closes; errors at equal strike and along rays and their change, with
   the smiles fitted to calls, then to the options out of the money;
-- stocks-rules: errors of every rule with the calls, fitted by LSCW and by CVI;
+- stocks-rules: errors of every rule with the calls, for both fits;
 - stocks-levels: with the calls and the level linear in time, a power of time
   and the hidden expiry's own: equal strike, rays and the change; then the
   change along rays from the usual rule. It has rows for MONTHLY too;
@@ -81,17 +82,17 @@ For several data sets, if the report has them all:
 
 `write_log` does the same with the tables of rules_log.py:
 
-- condition: with LSCW, a row for each data set: the pairs of neighbors on the
+- condition: a row for each data set: the pairs of neighbors on the
   chain that hides nothing, and the share of them in percent that satisfies the
   condition for averages of V along rays, then a column per chain with the share
   that satisfies the one for averages of log V;
-- falls: with LSCW, for each index the chain that hides nothing, `cycle` and
-  the denser of the sparse chains, then the single stocks with each pair of
-  expiries once: the pairs of neighbors; those on which the total variance of
-  White's rule falls in time, the median and the largest fall in points of
-  volatility; the same three between quoted strikes, half the spread there, the
-  share of the falls in percent that are larger, and the pairs on which the
-  quotes force a fall;
+- falls, and falls-second with the second fit: for each index the chain that
+  hides nothing, `cycle` and the denser of the sparse chains, then the single
+  stocks with each pair of expiries once: the pairs of neighbors; those on which
+  the total variance of White's rule falls in time, the median and the largest
+  fall in points of volatility; the same three between quoted strikes, half the
+  spread there, the share of the falls in percent that are larger, and the pairs
+  on which the quotes force a fall;
 - stocks-growth: the pairs of single stocks by theta, the growth of the total
   variance at the money. Before results, then on ordinary days: the pairs, and
   those on which the total variance of White's rule falls between quoted
@@ -104,6 +105,7 @@ import numpy as np
 import pandas as pd
 
 from .rules_report import BASE, FREE, LEVELS, MATURITY, RULE, SINCE
+from .rules_run import MAIN, SECOND
 
 # The data sets, with the coins in the order of `weekends`.
 NAMES = {
@@ -164,7 +166,7 @@ CASES = {
   "one weight per expiry": "One weight for each hidden expiry",
   "single weeks": "Single weeks",
   "blocks of 13 weeks": "Blocks of 13 weeks",
-  "CVI": "Smiles fitted by CVI",
+  "second fit": "Smiles of the second fit",
   "no fit": "Smiles without a fit",
   "other clock": "The other clock",
   "since July 2025": "From July 2025 on",
@@ -543,7 +545,7 @@ def rules(tab, columns, pairs):
 def stocks(tab):
   """tab: stocks.others."""
   for at, label in STOCKS.items():
-    fits = [tab.loc[(fit, *at, BASE)] for fit in ("lscw", "lscw-otm")]
+    fits = [tab.loc[(fit, *at, BASE)] for fit in (MAIN, f"{MAIN}-otm")]
     row = [c for r in fits for c in (*fixed(r[["base", RULE]]), change(r))]
     yield cells(label, f"{fits[0].snapshots:,.0f}", *row)
 
@@ -554,7 +556,7 @@ def stock_levels(tab):
   for at, label in (STOCKS | MONTHLY).items():
     if at not in found:
       continue
-    r = {level: tab.loc[(level, "lscw", *at)] for level in (*LEVELS, "usual")}
+    r = {level: tab.loc[(level, MAIN, *at)] for level in (*LEVELS, "usual")}
     row = [
       c
       for level in LEVELS
@@ -568,7 +570,7 @@ def stock_usual(tab):
   found = tab.index.droplevel(["level", "fit"])
   for at, label in (STOCKS | MONTHLY).items():
     if at in found:
-      r = tab.loc[("usual", "lscw", *at)]
+      r = tab.loc[("usual", MAIN, *at)]
       closes = f"{r.snapshots:,.0f}"
       yield cells(label, closes, *fixed(r[["base", RULE]]), change(r))
 
@@ -576,7 +578,7 @@ def stock_usual(tab):
 def stock_rules(tab):
   """tab: stocks.others. The error of a rule is its mean over the closes on
   which both the rule and RULE have a price."""
-  at = [(fit, *design) for fit in ("lscw", "cvi") for design in STOCKS]
+  at = [(fit, *design) for fit in (MAIN, SECOND) for design in STOCKS]
   errors, closes = (
     tab[c].unstack([0, 1, 2])[at] for c in ("base", "snapshots")
   )
@@ -617,7 +619,7 @@ def write(tabs, out):
     }
     days, expiries = part["sample"]
     put(f"data-{ds}", [f"{days:,.0f} & {expiries:.0f}"])
-    level = part["levels"].loc["lscw"]
+    level = part["levels"].loc[MAIN]
     put(f"levels-{ds}", levels(level, label))
     put(f"same-{ds}", same(level, label))
     if "levels_points" in part:
@@ -643,13 +645,13 @@ def write(tabs, out):
       if "against_mid" in part:
         put(f"mid-{ds}", mid(part["against_mid"], label))
     if "surfaces" in part:
-      t = part["surfaces"].xs(("lscw", "all"), level=("fit", "design"))
+      t = part["surfaces"].xs((MAIN, "all"), level=("fit", "design"))
       clock = t.index.unique("clock")[-1]  # trading time, if the data has it
       put(f"surfaces-{ds}", surfaces(t.loc[clock]))
     if "tested" in part:
-      t = part["tested"].loc["lscw"].sort_index()
+      t = part["tested"].loc[MAIN].sort_index()
       d = part["tested_days"]
-      d = d.loc[(d.index.unique("clock")[-1], "lscw")]
+      d = d.loc[(d.index.unique("clock")[-1], MAIN)]
       put(f"tested-{ds}", with_test(t, d, label))
     if {*FREE} <= {*part["against"].index.unique("against")}:
       put(f"free-{ds}", free(part["against"], label))
@@ -680,8 +682,8 @@ def write(tabs, out):
 
 def stock_tested(tab, days):
   """tab, days: the tables tested and tested_days of stocks.report."""
-  tab = tab.sort_index().loc[("power", "lscw")]
-  days = days.sort_index().loc["lscw"]
+  tab = tab.sort_index().loc[("power", MAIN)]
+  days = days.sort_index().loc[MAIN]
   for at, label in (STOCKS | MONTHLY).items():
     if at in days.index:
       d = days.loc[at]
@@ -734,10 +736,10 @@ def growth(tab):
 
 def write_log(tabs, out):
   """The files on the tables of rules_log.report by their name."""
-  save(out, "condition", condition(tabs["condition"].xs("lscw", level="fit")))
+  save(out, "condition", condition(tabs["condition"].xs(MAIN, level="fit")))
   save(out, "falls", falls(tabs["falls"]))
-  if "falls_cvi" in tabs:
-    save(out, "falls-second", falls(tabs["falls_cvi"]))
+  if f"falls_{SECOND}" in tabs:
+    save(out, "falls-second", falls(tabs[f"falls_{SECOND}"]))
   if "stocks_theta" in tabs:
     save(out, "stocks-growth", growth(tabs["stocks_theta"]))
 

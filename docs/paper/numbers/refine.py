@@ -57,7 +57,7 @@ for data, closes in CLOSES.items():
   stored = pd.read_parquet(
     Path(sys.argv[1]).expanduser() / f"rules-{data}" / "errors.parquet",
     columns=["snapshot", "clock", "design", "e", "rule", "n", "power"],
-    filters=[("fit", "==", "lscw"), ("rule", "in", MODELS)],
+    filters=[("fit", "==", rules_run.MAIN), ("rule", "in", MODELS)],
   )
   for close in closes:
     key = next(k for k in stored.snapshot.unique() if close in k)
@@ -70,7 +70,7 @@ for data, closes in CLOSES.items():
       kept, hidden = designs[design]
       q = t[t.e.isin(e[kept])]
       times = pd.Series(tau, e).loc[q.e].to_numpy()
-      smiles, surface, _ = rules_run.smiles_of("lscw", q, times)
+      smiles, surface, _ = rules_run.smiles_of(rules_run.MAIN, q, times)
       for j in hidden:
         if 365 * prep.T[e[j]] <= 14:
           continue

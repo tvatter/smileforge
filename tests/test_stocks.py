@@ -15,6 +15,7 @@ pytest.importorskip("clarabel", reason="benchmark group not installed")
 
 from experiments.benchmark import black, rules_tex, stocks  # noqa: E402
 from experiments.benchmark.rules_money import RULES_LOCAL  # noqa: E402
+from experiments.benchmark.rules_run import MAIN, SECOND  # noqa: E402
 from experiments.collect import theta_stock  # noqa: E402
 
 R = 5.33 / 100 * 365 / 360  # the rate of January 2024
@@ -380,7 +381,7 @@ def test_means_over_snapshots_and_blocks_of_weeks():
 
   assert stocks.compare(lost(x.region == "wing"))["snapshots"] == 2
   # Without any price there is nothing to compare, and no claim passes.
-  x = x.assign(fit="lscw", window="before", design="next")
+  x = x.assign(fit=MAIN, window="before", design="next")
   x = pd.concat([x, lost(x.n > 0).assign(design="ends")])
   c = stocks.claims(x).droplevel(["fit", "window"])
   assert c.snapshots.to_dict() == {"next": 3, "ends": 0}
@@ -418,7 +419,7 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
     stocks.run(out, workers=1)
   stocks.main(["report", "--out", str(out), "--tex", str(tmp_path / "tex")])
   c = pd.read_csv(out / "claims.csv", index_col=["fit", "window", "design"])
-  assert len(c) == 12
+  assert len(c) == 16
   assert (c[["snapshots", "announcements"]] == 2).all(axis=None)
   # With three expiries both designs hide the same one.
   one, other = (c.xs(d, level="design") for d in ("next", "ends"))
@@ -468,20 +469,20 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   c = c.set_index(["fit", "window"], append=True).sort_index()
   at = [
     (design, fit, window)
-    for fit in ("lscw", "cvi")
+    for fit in (MAIN, SECOND)
     for window, design in rules_tex.STOCKS
   ]
   got = dict(zip(rules_tex.STOCKS, cells("stocks"), strict=True))
   for window, design in (("ordinary", "ends"), ("before", "across")):
     row = got[window, design]
     assert row[2] == "2"
-    for i, fit in ((3, "lscw"), (6, "lscw-otm")):
+    for i, fit in ((3, MAIN), (6, f"{MAIN}-otm")):
       r = c.loc[("strike", design, fit, window)]
       assert row[i : i + 2] == [f"{r.base:.3f}", f"{r.rays:.3f}"]
       assert row[i + 2].startswith(f"${100 * r.change:+.0f}$ [$")
   row = cells("stocks-levels")[3]
   want = [
-    tab.loc[(level, "lscw", "ordinary", "ends")]
+    tab.loc[(level, MAIN, "ordinary", "ends")]
     for level in ("linear", "power", "own", "usual")
   ]
   assert len(row) == 12
@@ -504,8 +505,9 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   assert set(v.rule) == {*RULES_LOCAL}
   assert np.isfinite(v[["full", "err", "power", "own"]]).all(axis=None)
   r = pd.read_csv(out / "local.csv")
-  r = r[(r.level == "power") & (r.window == "before")].iloc[0]
-  y = v[(v.window == "before") & (v.rule == "rays")]
+  r = r[(r.level == "power") & (r.window == "before") & (r.fit == MAIN)]
+  r = r.iloc[0]
+  y = v[(v.window == "before") & (v.rule == "rays") & (v.fit == MAIN)]
   each = y.power.abs().groupby(y.announcement).mean()
   assert r.rays == pytest.approx(each.mean())
   got = {" & ".join(r[:-10]): r[-10:] for r in cells("stocks-rules")}

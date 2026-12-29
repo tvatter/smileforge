@@ -7,7 +7,9 @@ It reads what `bench rules-report`, `stocks report` and `rules_log report` have
 written into RESULTS/rules-report, RESULTS/stocks and RESULTS/rules-log (the
 last one may be missing), by default those of the data directory, and computes
 no error itself. A change is that of the error from
-the other rule to rays, with its 95% interval."""
+the other rule to rays, with its 95% interval. A table that does not name its
+fit has the main one (rules_run.MAIN). That is CVI now, and was LSCW when the
+section was written: its numbers are those of the tags that it names."""
 
 import sys
 from pathlib import Path
@@ -16,6 +18,7 @@ import pandas as pd
 
 from .. import DATA
 from .rules_report import BASE, FREE, LEVELS, RULE, SIZES
+from .rules_run import MAIN, SECOND
 
 MINUS, DASH = "\u2212", "\u2013"
 FAR, NEAR = "beyond 14d", "within 14d"
@@ -122,7 +125,7 @@ def local(tab, names):
   for (data, chain), r in tab.iterrows():
     errors = (f"{r[rule]:.2f}" for rule in LOCAL)
     yield [f"`{data}`", chain, *errors, change(r)]
-  at = "lscw", "monthly"
+  at = MAIN, "monthly"
   rules, levels = (x.xs(at, level=("fit", "design")) for x in names)
   for window, name in WINDOWS.items():
     if ("usual", window) in levels.index:
@@ -207,20 +210,20 @@ def sides(tab):
 
 
 def stocks(tab):
-  """tab: stocks.levels, with the smiles fitted to calls by LSCW."""
-  own = tab.xs(("own", "lscw"), level=("level", "fit")).index
+  """tab: stocks.levels, with the smiles that the main fit gives on calls."""
+  own = tab.xs(("own", MAIN), level=("level", "fit")).index
   tab = tab.sort_index()
   for window, design in own:
     row = [f"{WINDOWS[window]}, *{design}*"]
     for level in LEVELS:
-      row += pair(tab, (level, "lscw", window, design))
-    yield [*row, change(tab.loc[("usual", "lscw", window, design)])]
+      row += pair(tab, (level, MAIN, window, design))
+    yield [*row, change(tab.loc[("usual", MAIN, window, design)])]
 
 
 def monthly(tabs):
   """The errors of every rule on the design `monthly`, before results and on
   ordinary days, each with the three levels. tabs: stocks.others by level."""
-  tabs = {k: t.xs(("lscw", "monthly"), level=(0, 2)) for k, t in tabs.items()}
+  tabs = {k: t.xs((MAIN, "monthly"), level=(0, 2)) for k, t in tabs.items()}
   at = [(tabs[level], window) for window in WINDOWS for level in LEVELS]
   names = next(iter(tabs.values())).index.unique("against")
   yield [f"`{RULE}`", *(f"{t.loc[(w, BASE), RULE]:.3f}" for t, w in at)]
@@ -397,7 +400,7 @@ def tables(results):
         ],
         falls(read(log, name, "data", "design")),
       )
-      for name, fit in (("falls", ""), ("falls_cvi", ", with CVI"))
+      for name, fit in (("falls", ""), (f"falls_{SECOND}", ", second fit"))
       if (log / f"{name}.csv").exists()
     )
   if (log / "stocks_sides.csv").exists():

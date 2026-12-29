@@ -44,6 +44,7 @@ import pyarrow.parquet as pq
 try:
   from experiments.benchmark import rules_report as rr
   from experiments.benchmark import stocks as st
+  from experiments.benchmark.rules_run import MAIN, SECOND
 except ImportError as error:
   sys.exit(
     f"no evaluation code ({error}): put the folder src with "
@@ -51,6 +52,7 @@ except ImportError as error:
   )
 
 PAPER = Path(__file__).resolve().parents[1]
+DAYS = f"days_{MAIN}"  # the errors by day with the main fit (`market`)
 TEXTS = ("averaging-smiles.tex", "supplement.tex")
 RELATIONS = {"Rightarrow", "Leftarrow", "Leftrightarrow", "Vdash", "VDash"}
 DATA = {  # name in the tables, days that served to choose the level
@@ -142,7 +144,7 @@ CASES = {
   "one weight per expiry": "One weight for each hidden expiry",
   "single weeks": "Single weeks",
   "blocks of 13 weeks": "Blocks of 13 weeks",
-  "CVI": "Smiles fitted by CVI",
+  "second fit": "Smiles of the second fit",
   "no fit": "Smiles without a fit",
   "since July 2025": "From July 2025 on",
   **{year: year for year in ("2023", "2024", "2025", "2026")},
@@ -210,6 +212,7 @@ OWN = (
   "robust-cycle",
 )
 # The reports, and the data sets that are read from them.
+FALLS = f"falls_{SECOND}"
 STOCK_FALLS = ("stocks_windows", "stocks_sides")
 REPORTS = {
   "rules-report/sample.csv": DATA,
@@ -283,7 +286,7 @@ def needed(rows):
     *(f"stocks/{t}.parquet" for t in ("errors", "gaps", "chains")),
     "rules-log-stocks.parquet",
     *(f"stocks/{t}.csv" for t in ("levels", "local", "rules")),
-    *(f"rules-log/{t}.csv" for t in ("falls", "falls_cvi", *STOCK_FALLS)),
+    *(f"rules-log/{t}.csv" for t in ("falls", FALLS, *STOCK_FALLS)),
     *(f"tables/{name}.tex" for name in sorted(rows)),
   ]
 
@@ -343,7 +346,7 @@ def header(root, files):
   )
 
 
-def load(root, ds, fit="lscw"):
+def load(root, ds, fit=MAIN):
   """The errors (main clock) and the smiles of a data set with one fit."""
   d, f = root / f"rules-{ds}", [("fit", "=", fit)]
   s = pq.read_table(d / "smiles.parquet", filters=f).to_pandas()
@@ -388,7 +391,7 @@ def by_day(x):
 
 
 def second_fit(root, ds):
-  return by_day(load(root, ds, "cvi")[0])
+  return by_day(load(root, ds, SECOND)[0])
 
 
 def level(x):
@@ -428,7 +431,7 @@ def market(root, ds):
     sys.exit(f"rules-report/ is of another run than rules-{ds}/: other days")
   out = dict(days=days[ds], expiries=s.groupby("snapshot").size().mean())
   out["err"], out["vol"] = far(x)
-  out["days_lscw"] = by_day(x)
+  out[DAYS] = by_day(x)
   pairs = {}
   for design, t in x[x.beyond].groupby("design", observed=True):
     for k, v in PAIRS.items():
@@ -534,7 +537,7 @@ def error_cells(t, rules, noise=True):
   return xs
 
 
-def errors(m, rules, fit="lscw", noise=True, narrow=False):
+def errors(m, rules, fit=MAIN, noise=True, narrow=False):
   """Rows with the errors of the rules, by market and chain."""
 
   def cells(ds, d):
@@ -550,7 +553,7 @@ def errors_across(m, rules):
   for i, ds in enumerate(DATA):
     if i:
       yield r"\addlinespace[2pt]"
-    days = m[ds]["days_lscw"]
+    days = m[ds][DAYS]
     chains = [
       error_cells(days[d], (*rules,)) if d in days else ["--"] * len(rules)
       for d in CHAIN
@@ -573,7 +576,7 @@ def asterisks(m):
   found = {
     (ds, d, r): tested(t, r, "rays")
     for ds in DATA
-    for d, t in m[ds]["days_lscw"].items()
+    for d, t in m[ds][DAYS].items()
     for r in TESTED
   }
   for r, name in TESTED.items():
@@ -624,7 +627,7 @@ def asterisks(m):
   apart, paired = [], ("usual", SQUARE, *COST, *PUBLISHED)
   for (ds, d, r), sign in found.items():
     if r in paired:
-      t = m[ds]["days_lscw"][d]
+      t = m[ds][DAYS][d]
       c = rr.versus(t["rays"], t[r])
       side = int(c["change_hi95"] < 0) - int(c["change_lo95"] > 0)
       if side != sign:
@@ -641,7 +644,7 @@ def changes(m, rules, narrow=False):
   found = {
     (ds, d, r): rr.versus(t["rays"], t[r])
     for ds in DATA
-    for d, t in m[ds]["days_lscw"].items()
+    for d, t in m[ds][DAYS].items()
     for r in rules
   }
 
@@ -660,7 +663,7 @@ def dependence(m):
   those from four."""
   near, ratio = [], []
   for q in m.values():
-    for t in q["days_lscw"].values():
+    for t in q[DAYS].values():
       for r in (*FREE[1:], *LOOSE):
         d = (t[r] - t["rays"]).dropna()
         week = d.groupby(rr.blocks(d.index, 1)).mean()
@@ -673,7 +676,7 @@ def dependence(m):
   )
   says(0.4 < near < 0.6, f"5.1: a correlation of about 0.5 ({near:.2f})")
   says(0.6 < ratio < 0.75, f"5.1: about a third too small ({ratio:.2f})")
-  weeks = m["spx-2026"]["days_lscw"]["cycle"].index
+  weeks = m["spx-2026"][DAYS]["cycle"].index
   put("BlocksSpx", len({*rr.blocks(weeks, rr.WEEKS)}))
 
 
@@ -733,7 +736,7 @@ def guaranteed(m):
 
 def squares(m):
   """5.2 to 5.4: averages of V^2 along rays against the other rules."""
-  days = {(ds, d): t for ds in DATA for d, t in m[ds]["days_lscw"].items()}
+  days = {(ds, d): t for ds in DATA for d, t in m[ds][DAYS].items()}
 
   def gain(k, rule, ours=SQUARE):
     """How much lower the error of V^2 along rays is."""
@@ -829,20 +832,20 @@ def cost(m):
   tables["cost"] = errors(m, ("rays", SQUARE, *COST))
   loose = ("rays", *LOOSE)
   tables["loose"] = errors(m, loose, noise=False)
-  tables["loose-second"] = errors(m, loose, "cvi", noise=False)
+  tables["loose-second"] = errors(m, loose, SECOND, noise=False)
   pairs, tables["changes"] = changes(m, ("usual", *COST))
   pool = {
     (fit, r): rr.pooled(
       [t for ds in DATA for t in m[ds][f"days_{fit}"].values()], "rays", r
     )
-    for fit in ("lscw", "cvi")
+    for fit in (MAIN, SECOND)
     for r in (*COST, "shape", "rays-log")
   }
   names = dict(zip(COST, ("One", "Two", "White")))
   for r, name in (names | {"shape": "Shape", "rays-log": "Log"}).items():
     # rays are closer than averages at equal delta, and farther than the others
     side = -1 if r in ("d1", "d2") else 1
-    for fit, end in (("lscw", ""), ("cvi", "Second")):
+    for fit, end in ((MAIN, ""), (SECOND, "Second")):
       c = pool[fit, r]
       pct(f"Pool{name}{end}", side * c["change"], digits=1)
       ends = sorted(side * c[f"change_{e}"] for e in ("lo95", "hi95"))
@@ -854,9 +857,7 @@ def cost(m):
         f"5.4: the interval over all rows excludes zero ({fit}, {r})",
       )
   for name, drop in (("Index", COINS), ("Out", ("spx-2023-24",))):
-    part = [
-      t for ds in DATA if ds not in drop for t in m[ds]["days_lscw"].values()
-    ]
+    part = [t for ds in DATA if ds not in drop for t in m[ds][DAYS].values()]
     c = rr.pooled(part, "rays", WHITE)
     notes.append(
       f"all rows but {', '.join(drop)}, from white: {interval(c, 1)}"
@@ -1074,8 +1075,8 @@ def violations(gaps):
   put("BadUsual", bad["strike"])
   put("BadLog", bad["rays-log"])
   reach = g.groupby("fit").reach.max()
-  put("ReachFirst", reach["lscw"], 1)
-  put("ReachSecond", reach["cvi"], 1)
+  put("ReachFirst", reach[MAIN], 1)
+  put("ReachSecond", reach[SECOND], 1)
 
 
 def fails(g, rule, parts=("g", "growth")):
@@ -1121,8 +1122,8 @@ def surface_rows(gaps, fit):
 
 def surfaces(gaps):
   """tab:surfaces of the supplement, with either fit."""
-  found, tables["surfaces"] = surface_rows(gaps, "lscw")
-  other, tables["surfaces-second"] = surface_rows(gaps, "cvi")
+  found, tables["surfaces"] = surface_rows(gaps, MAIN)
+  other, tables["surfaces-second"] = surface_rows(gaps, SECOND)
   second = {ds: other[ds, "all", WHITE] for ds in SURFACES}
   # White's rule between all expiries
   every, quoted = (
@@ -1173,8 +1174,8 @@ def surfaces(gaps):
   g = g[(g.clock == rr.main_clock(g)) & (g.design == "all")]
   assert not g.duplicated(["snapshot", "fit", "T0", "T1"]).any()
   y = fails(g, WHITE).groupby(g.fit).mean()
-  pct("PairShareWhite", y["lscw"])
-  pct("PairShareWhiteSecond", y["cvi"])
+  pct("PairShareWhite", y[MAIN])
+  pct("PairShareWhiteSecond", y[SECOND])
 
 
 def with_test(root):
@@ -1182,15 +1183,15 @@ def with_test(root):
   averages along rays elsewhere (fallback.py)."""
   t = pd.read_csv(root / "rules-report" / "tested.csv")
   t = t[(t.span == "beyond 14d") & (t.rule == "white-or-rays")]
-  same = t[(t.fit == "cvi") & (t.against == WHITE)]
+  same = t[(t.fit == SECOND) & (t.against == WHITE)]
   same = same[same.data.isin(DATA) & same.design.isin(CHAIN)].change
   # "within x%" in the text, so both are rounded up
   put("TestedWhiteSecond", math.ceil(1000 * same.abs().max()) / 10, 1)
-  t = t[t.fit == "lscw"].set_index(["against", "data", "design"])
+  t = t[t.fit == MAIN].set_index(["against", "data", "design"])
   days = pd.read_csv(root / "rules-report" / "tested_days.csv")
   days = days[days.clock == "trading"]
-  second = days[days.fit == "cvi"].set_index(["data", "design"])
-  days = days[days.fit == "lscw"].set_index(["data", "design"])
+  second = days[days.fit == SECOND].set_index(["data", "design"])
+  days = days[days.fit == MAIN].set_index(["data", "design"])
   white, rays = (t.loc[r] for r in (WHITE, rr.RULE))
 
   def cells(ds, d):
@@ -1235,7 +1236,7 @@ def falls(root):
   stocks = t[t.data == "stocks"].iloc[0]
   t = t[t.data.isin([*SPX, *LATE, *INDEXES])]
   every, few = t.loc[["all"]], t.loc[["cycle", "thin-0.4"]]
-  other = pd.read_csv(root / "rules-log/falls_cvi.csv").set_index("design")
+  other = pd.read_csv(root / f"rules-log/{FALLS}.csv").set_index("design")
   other = other[other.data.isin([*SPX, *LATE, *INDEXES])]
   put("FallsMedianSecond", other.loc["all"].any_median.max(), 3)
   v = other.loc[["cycle", "thin-0.4"]].any_median
@@ -1288,7 +1289,7 @@ def cycle_choices(root):
     )
     for k, label in CASES.items()
   ]
-  c = t.loc[["one weight per expiry", "CVI", "no fit"]].reset_index()
+  c = t.loc[["one weight per expiry", "second fit", "no fit"]].reset_index()
   span("CycleOther", -c[c.data.isin(sets)].change)
   # single years, in which the text has the rays as the farther ones
   every = pd.read_csv(root / "rules-report" / "robust.csv", dtype={"case": str})
@@ -1435,7 +1436,7 @@ def maturities(root, m):
   span("LongSame", [1 - r.rays / r.strike for r in long])
   span("LongUsual", [1 - r.rays / r.usual for r in long])
   # the clock on the full chain: trading against calendar time
-  f = [("fit", "=", "lscw"), ("design", "=", "one-out"), ("rule", "=", rr.RULE)]
+  f = [("fit", "=", MAIN), ("design", "=", "one-out"), ("rule", "=", rr.RULE)]
   path = root / "rules-spx-2026" / "errors.parquet"
   x = pq.read_table(path, columns=COLS, filters=f).to_pandas()
   c = rr.clocks(x[x["T"] * 365 <= rr.SHORT])
@@ -1462,19 +1463,19 @@ def single_stocks(root):
   g = pd.read_parquet(root / "stocks" / "gaps.parquet")
   over = g[g.reach > 24]
   says(
-    {*over.fit} <= {"cvi"}
+    {*over.fit} <= {MAIN}
     and (over.g_rays > -1e-9).all()
     and not over.reach_quoted.max() >= 24,
-    "2.3: smiles over 24 are of the second fit, far beyond the quotes, and "
+    "2.3: smiles over 24 are of the main fit, far beyond the quotes, and "
     "their averages have no arbitrage",
   )
   notes.append(
     "stocks over 24: largest value on quoted rays "
     f"{over.reach_quoted.max():.2f}"
   )
-  put("ReachStock", g[g.fit == "cvi"].reach.max(), 1)
+  put("ReachStock", g[g.fit == MAIN].reach.max(), 1)
   says(over.empty, "2.3: all pairs of stock smiles satisfy the condition")
-  x = x[x.fit == "lscw"]
+  x = x[x.fit == MAIN]
   put("StockAnn", x.announcement.nunique())
   put("StockNames", x.symbol.nunique())
   for w, name in (("before", "Before"), ("ordinary", "Ordinary")):
@@ -1508,7 +1509,7 @@ def single_stocks(root):
   span("LinearRest", rest)
   # with levels that can be computed
   f = pd.read_csv(root / "stocks" / "levels.csv")
-  f = f[f.fit == "lscw"].set_index(["window", "design", "level"]).sort_index()
+  f = f[f.fit == MAIN].set_index(["window", "design", "level"]).sort_index()
   for level, kind in (("usual", "Complete"), ("linear", "Linear")):
     c = f.loc[("before", "across", level)]
     pct(f"{kind}Across", c.change)  # farther
@@ -1570,10 +1571,10 @@ def monthly_stocks(root):
     ("ordinary", "Ordinary days"),
   ):
     cells = []
-    for fit in ("lscw", "lscw-otm"):
+    for fit in (MAIN, f"{MAIN}-otm"):
       r = t.loc[(window, fit)]
       cells += [cell(r.base), cell(r.rays), interval(r)]
-    n = t.loc[(window, "lscw"), "snapshots"]
+    n = t.loc[(window, MAIN), "snapshots"]
     yield row(name, "monthly kept", f"{n:,.0f}", *cells)
 
 
@@ -1586,7 +1587,7 @@ def white_on_stocks(root):
   g = pd.read_parquet(
     root / "stocks" / "gaps.parquet",
     columns=[*at, "window", "fit", "growth_inner_white"],
-    filters=[("fit", "=", "cvi")],
+    filters=[("fit", "=", SECOND)],
   )
   g = g.sort_values("growth_inner_white").drop_duplicates(at)
   bad = g.growth_inner_white < -1e-9
@@ -1668,7 +1669,7 @@ def main():
   m = {ds: market(root, ds) for ds in DATA}
   with ProcessPoolExecutor(4) as pool:
     for ds, days in zip(DATA, pool.map(second_fit, [root] * len(DATA), DATA)):
-      m[ds]["days_cvi"] = days
+      m[ds][f"days_{SECOND}"] = days
   gaps = {
     ds: pd.read_parquet(root / f"rules-{ds}" / "gaps.parquet")
     for ds in (*DATA, *OTHERS)

@@ -3,10 +3,10 @@
     uv run python -m experiments.paper_figure [DIR] [--workers N]
 
 DIR defaults to docs/figures. Every close of the data set `spx-2026` is fitted
-again with LSCW, and the hidden expiries are those of the benchmark more than
-two weeks away (rules_run.py). The two rules are averages of V along rays, with
-the at-the-money level that is a power of time, and the usual rule, total
-variance linear in time at a fixed strike.
+again with the main fit, and the hidden expiries are those of the benchmark more
+than two weeks away (both from rules_run.py). The two rules are averages of V
+along rays, with the at-the-money level that is a power of time, and the usual
+rule, total variance linear in time at a fixed strike.
 
 - paper-hidden.pdf: how far the two rules are from the middle of the bid-ask
   spread if only four monthly expiries are kept (splits.cycle, all three
@@ -40,7 +40,7 @@ from .benchmark import black
 from .benchmark.prep import trading_time
 from .benchmark.rules import average, strike
 from .benchmark.rules_report import BASE, RULE, SHORT, chords
-from .benchmark.rules_run import chains, level_between, smiles_of
+from .benchmark.rules_run import MAIN, chains, level_between, smiles_of
 from .note_figure import FIT, QUOTE, TRUTH, style
 
 matplotlib.use("Agg")
@@ -62,9 +62,9 @@ LOOK = {
 
 
 def smiles(t, e, tau):
-  """The smiles of LSCW fitted to the expiries e, at the clock times tau."""
+  """The smiles fitted to the expiries e, at the clock times tau."""
   q = t[t.e.isin(e)]
-  return smiles_of("lscw", q, pd.Series(tau, e).loc[q.e].to_numpy())[0]
+  return smiles_of(MAIN, q, pd.Series(tau, e).loc[q.e].to_numpy())[0]
 
 
 def money(smile):

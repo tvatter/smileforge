@@ -7,7 +7,9 @@ the claims, their pass rules and what each table is for; `claims`, `second`,
 rows in calendar time only. The tables on local volatilities and on products
 need the runs results/rules-local-DATASET.parquet and
 results/rules-money-DATASET.parquet (rules_money.py), and a table for which a
-run has no columns is left out.
+run has no columns is left out. The tables have the smiles of the main fit
+(rules_run.MAIN), if they do not say otherwise, and those whose names end with
+that of SECOND repeat a table with the second one.
 
 The error of a rule on one day is its mean over the held-out quotes of that
 day, the coins of one date together, and a table averages it over days. A
@@ -26,7 +28,7 @@ from scipy import stats
 from .report import fmt
 from .rules import RULES
 from .rules_money import summary
-from .rules_run import INDEXES, TABLES
+from .rules_run import INDEXES, MAIN, SECOND, TABLES
 
 RULE, BASE = "rays", "strike"
 ORDER = [*RULES]
@@ -85,7 +87,8 @@ def load(results, dataset):
 
 
 def load_local(results, dataset):
-  """The rows of rules_money.local, which are the rules' errors with sign."""
+  """The rows of rules_money.local, which are the rules' errors with sign, for
+  all fits."""
   v = pd.read_parquet(Path(results) / f"rules-local-{dataset}.parquet")
   return cycles(v).assign(beyond=True)
 
@@ -335,15 +338,15 @@ def robust(x, clock):
   clocks."""
   x = x[x.beyond]
   at, fit = x.clock == clock, x.fit
-  main = x[at & (fit == "lscw")]
+  main = x[at & (fit == MAIN)]
   cases = {
     "as scored": (main, WEEKS),
     "one weight per expiry": (one_each(main), WEEKS),
     "single weeks": (main, 1),
     "blocks of 13 weeks": (main, 13),
-    "CVI": (x[at & (fit == "cvi")], WEEKS),
+    "second fit": (x[at & (fit == SECOND)], WEEKS),
     "no fit": (x[at & (fit == "none")], WEEKS),
-    "other clock": (x[~at & (fit == "lscw")], WEEKS),
+    "other clock": (x[~at & (fit == MAIN)], WEEKS),
   }
   years, late = main.day.str[:4], main.day >= SINCE
   if years.nunique() > 1:
@@ -508,9 +511,9 @@ def every_rule(x, g):
   return out
 
 
-def clocks(x, value="err", block=WEEKS):
+def clocks(x, value="err", block=WEEKS, fit=MAIN):
   """RULE on the full chain under both clocks, on the days with both."""
-  x = x[(x.design == "one-out") & (x.fit == "lscw") & (x.rule == RULE)]
+  x = x[(x.design == "one-out") & (x.fit == fit) & (x.rule == RULE)]
   x = x.assign(rule=x.clock.map({"trading": RULE, "calendar": BASE}))
   c = compare(x, value=value, block=block)
   return {
@@ -549,7 +552,7 @@ def safe(claim, g):
   return line(claim, on, {}, "none", not bad.any(axis=None))
 
 
-def claims(x, g, fit="lscw"):
+def claims(x, g, fit=MAIN):
   """The primary claims (a) to (d) on one data set, with their outcome."""
   index = is_index(x)
   main = x[(x.clock == main_clock(x)) & (x.fit == fit)]
@@ -559,8 +562,8 @@ def claims(x, g, fit="lscw"):
   rule = f"|diff| <= {TIE}" if index else f"diff <= {TIE}"
   rows.append(line("b", "full chain", c, rule, ok))
   rows.append(safe("c", g[g.fit == fit]))
-  if index and fit == "lscw":
-    c = clocks(x, block=CLAIM_WEEKS)
+  if index:
+    c = clocks(x, block=CLAIM_WEEKS, fit=fit)
     ok = c["trading"] <= CLOCK * c["calendar"]
     c = {RULE: c["trading"], BASE: c["calendar"], **c}
     rule = f"trading <= {CLOCK} x calendar"
@@ -569,7 +572,7 @@ def claims(x, g, fit="lscw"):
   return pd.DataFrame(rows)
 
 
-def second(x, g, fit="lscw"):
+def second(x, g, fit=MAIN):
   """The claims (2a) to (2d) of the second round. RULE has the at-the-money
   level that is a power of the clock. BASE has the linear one in (2a) and
   (2c), which is the usual rule, and the same level as RULE in (2b)."""
@@ -589,7 +592,7 @@ def second(x, g, fit="lscw"):
   return pd.DataFrame(rows)
 
 
-def third(x, g, fit="lscw"):
+def third(x, g, fit=MAIN):
   """The claims (3a) to (3d) of the third round, on one coin, with the levels
   of the second one and all maturities: the clock with slower weekends beats
   the calendar within SHORT, and on that clock RULE beats the usual rule and
@@ -601,12 +604,10 @@ def third(x, g, fit="lscw"):
     ok = c["change"] <= -GAIN and c["hi95"] < 0
     return line(claim, on, c, rule, ok)
 
-  rows = []
-  if fit == "lscw":  # (3a) is about this fit
-    c = clocks(x[~x.beyond], "power", CLAIM_WEEKS)
-    c = {RULE: c["trading"], BASE: c["calendar"], **c}
-    on = "full chain, within 14 days, trading against calendar time"
-    rows.append(better("3a", on, c))
+  c = clocks(x[~x.beyond], "power", CLAIM_WEEKS, fit)
+  c = {RULE: c["trading"], BASE: c["calendar"], **c}
+  on = "full chain, within 14 days, trading against calendar time"
+  rows = [better("3a", on, c)]
   for claim, against in (("3b", "err"), ("3c", "power")):
     for design, on in (("one-out", "full chain"), ("thin-0.8", "thin-0.8")):
       c = scored(main[main.design == design], value="power", against=against)
@@ -615,11 +616,11 @@ def third(x, g, fit="lscw"):
   return pd.DataFrame(rows)
 
 
-def fourth(x, g, v, fit="lscw"):
+def fourth(x, g, v, fit=MAIN):
   """The claims (4a) to (4e) of the fourth round, on one index: those of the
   second one, (4b) also with the hidden expiry's own level, and that RULE is
   closer than the usual rule to the local volatility of the full chain, on
-  the rows v of rules_money.local, which has one fit only."""
+  the rows v of rules_money.local."""
   main = x[(x.clock == main_clock(x)) & (x.fit == fit)]
   usual = dict(value="power", against="err")
   rows = list(gain("4a", main, True, **usual))
@@ -629,8 +630,7 @@ def fourth(x, g, v, fit="lscw"):
   c = scored(main[main.design == "one-out"], **usual)
   rows.append(line("4c", "full chain", c, f"diff <= {TIE}", c["diff"] <= TIE))
   rows.append(safe("4d", g[g.fit == fit]))
-  if fit == "lscw":
-    rows += gain("4e", v, True, **usual)
+  rows += gain("4e", v[v.fit == fit], True, **usual)
   return pd.DataFrame(rows)
 
 
@@ -656,7 +656,7 @@ def exponent(t):
   return np.polyfit(a, a + np.log(t.slope.abs()), 1)[0]
 
 
-def exponents(s, fit="lscw"):
+def exponents(s, fit=MAIN):
   """The exponent g in V V'(0) ~ V(0)^g across the expiries of a day, by
   class of maturity (`exponent`), averaged over days. At the money and for a
   narrow gap, RULE has the smaller error in the slope of the smile if
@@ -684,7 +684,7 @@ def chords(a, a0, a1, b0, b1):
   return {r: ((1 - q) * b0 + q * b1) / a for r, q in ((BASE, w), (RULE, u))}
 
 
-def skews(x, s, fit="lscw"):
+def skews(x, s, fit=MAIN):
   """Error of the skew V'(0) at the held-out expiries, in percent, with
   their own level: median and mean size, by design and maturity. The smiles
   come from the fit to every expiry. `_curve` is the median that a smooth
@@ -728,7 +728,7 @@ def off_line(a, b):
   return 100 * np.sqrt((miss**2).mean() / (b**2).mean())
 
 
-def lines(s, fit="lscw"):
+def lines(s, fit=MAIN):
   """How far b = V(0) V'(0) is from a straight line in V(0), where RULE finds
   the skew, and in V(0)^2, where BASE does (`chords`), across the expiries of
   a day, by maturity and with at least four of them: medians of `off_line`
@@ -802,7 +802,7 @@ def main(results, datasets, dest=None, tex=None):
     parts = {ds: make(ds, *data[ds]) for ds in among or data}
     return pd.concat(parts, names=list(names))
 
-  def main_rows(x, fit="lscw"):
+  def main_rows(x, fit=MAIN):
     return x[(x.clock == main_clock(x)) & (x.fit == fit)]
 
   tab = each(lambda ds, x, g, f, s: claims(x, g)).reset_index("data")
@@ -814,12 +814,12 @@ def main(results, datasets, dest=None, tex=None):
     for ds, (x, *_) in data.items()
     if main_clock(x) == "trading" and not is_index(x)
   ]
-  for fit, name in (("lscw", "third"), ("cvi", "third_cvi")):
+  for fit, name in ((MAIN, "third"), (SECOND, f"third_{SECOND}")):
     if coins:
       tab = [third(*data[ds][:2], fit).assign(data=ds) for ds in coins]
       put(f"Claims of the third round, {fit}", pd.concat(tab), name, False)
   new = [ds for ds, (x, *_) in data.items() if x.underlying.isin(NEW).all()]
-  for fit, name in (("lscw", "fourth"), ("cvi", "fourth_cvi")):
+  for fit, name in ((MAIN, "fourth"), (SECOND, f"fourth_{SECOND}")):
     tab = []
     for ds in new:
       parts = *data[ds][:2], sizes(load_local(results, ds))
@@ -839,7 +839,7 @@ def main(results, datasets, dest=None, tex=None):
   if years:
     tab = pd.concat(years).reset_index()
     put("The claims year by year (secondary)", tab, "claims_year", False)
-  for fit in ("lscw", "cvi"):
+  for fit in (MAIN, SECOND):
     tab = each(lambda ds, x, g, f, s, fit=fit: table(main_rows(x, fit)))
     put(f"Error at held-out expiries, {fit}", tab, f"accuracy_{fit}")
   tab = each(
@@ -890,12 +890,11 @@ def main(results, datasets, dest=None, tex=None):
   if spx:
     tab = pd.DataFrame({ds: clocks(v[0]) for ds, v in spx.items()}).T
     put(f"{RULE} on the full chain, by clock", tab, "clock")
-  tab = each(lambda ds, x, g, f, s: claims(x, g, "cvi")).reset_index("data")
-  tab = tab.reset_index(drop=True)
-  put("The claims with CVI as the fit (secondary)", tab, "claims_cvi", False)
-  tab = each(lambda ds, x, g, f, s: second(x, g, "cvi")).reset_index("data")
-  tab = tab.reset_index(drop=True)
-  put("The second claims with CVI (secondary)", tab, "second_cvi", False)
+  for make, name in ((claims, "claims"), (second, "second")):
+    tab = each(lambda ds, x, g, f, s, make=make: make(x, g, SECOND))
+    tab = tab.reset_index("data").reset_index(drop=True)
+    title = f"The table {name} with the second fit, {SECOND}"
+    put(title, tab, f"{name}_{SECOND}", False)
   tab = each(lambda ds, x, g, f, s: checks(g), ("data", "fits"))
   put("Conditions of the theorem and arbitrage", tab, "gaps")
   tab = each(lambda ds, x, g, f, s: coverage(x, f))
@@ -1005,7 +1004,7 @@ def main(results, datasets, dest=None, tex=None):
   )
   put("Beyond 14 days, by region of strikes", tab, "region_far")
   local = {
-    ds: load_local(results, ds)
+    ds: load_local(results, ds).loc[lambda v: v.fit == MAIN]
     for ds in data
     if (results / f"rules-local-{ds}.parquet").exists()
   }

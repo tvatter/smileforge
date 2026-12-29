@@ -52,8 +52,8 @@ THETA = (
   [-np.inf, 0.1, 0.25, 0.5, 1, np.inf],
   ["<0.1", "0.1-0.25", "0.25-0.5", "0.5-1", ">1"],
 )
-FIRST = [0, 3.5, 7.5, 14.5, np.inf], ["<=3d", "4-7d", "8-14d", ">14d"]
-SECOND = [0, 14.5, 30.5, np.inf], ["<=14d", "15-30d", ">30d"]
+EARLIER = [0, 3.5, 7.5, 14.5, np.inf], ["<=3d", "4-7d", "8-14d", ">14d"]
+LATER = [0, 14.5, 30.5, np.inf], ["<=14d", "15-30d", ">30d"]
 
 
 def grid(smile):
@@ -389,8 +389,8 @@ def classes(g):
   return g.assign(
     fail=g.growth < -SIZES[0],
     steep=pd.cut(g.theta, THETA[0], labels=THETA[1]),
-    first=pd.cut(365 * g.T0, FIRST[0], labels=FIRST[1]),
-    second=pd.cut(365 * g.T1, SECOND[0], labels=SECOND[1]),
+    first=pd.cut(365 * g.T0, EARLIER[0], labels=EARLIER[1]),
+    second=pd.cut(365 * g.T1, LATER[0], labels=LATER[1]),
   )
 
 

@@ -9,6 +9,7 @@ pd = pytest.importorskip("pandas", reason="benchmark group not installed")
 pytest.importorskip("clarabel", reason="benchmark group not installed")
 
 from experiments.benchmark import rules, rules_log, rules_run  # noqa: E402
+from experiments.benchmark.rules_run import MAIN, SECOND  # noqa: E402
 
 
 def test_the_steepest_weight():
@@ -181,13 +182,13 @@ def test_a_run_and_its_smiles_again(tmp_path, monkeypatch, capfd):
   tab = pd.read_csv(tmp_path / "rules-log" / "condition.csv")
   tab = tab.set_index(["data", "fit", "design"])
   assert tab.pairs.sum() == len(g) == len(old)
-  part = g[(g.fit == "lscw") & (g.design == "all")]
-  r = tab.loc[("btc-test", "lscw", "all")]
+  part = g[(g.fit == MAIN) & (g.design == "all")]
+  r = tab.loc[("btc-test", MAIN, "all")]
   assert r.log == (part.log <= 1).mean()
-  assert r.rays == old.ok[(old.fit == "lscw") & (old.design == "all")].mean()
+  assert r.rays == old.ok[(old.fit == MAIN) & (old.design == "all")].mean()
   row = (tex / "condition.tex").read_text()[:-3].split(" & ")
   assert row[1:4] == [str(len(part)), "100.0", f"{100 * r.log:.1f}"]
-  for fit, name in (("lscw", "falls"), ("cvi", "falls_cvi")):
+  for fit, name in ((MAIN, "falls"), (SECOND, f"falls_{SECOND}")):
     sizes = pd.read_csv(tmp_path / "rules-log" / f"{name}.csv")
     sizes = sizes.set_index("design").loc["all"]
     part = g[(g.fit == fit) & (g.design == "all")]
@@ -284,11 +285,11 @@ def test_counts_on_single_stocks():
     r"above $1$ & 0 & 0 & 0 & 0\\",
   ]
   # The other fit has one of the two pairs, and fails there with one design.
-  old = one[["symbol", "day", "T0", "T1"]][:2].assign(fit="lscw-otm")
+  old = one[["symbol", "day", "T0", "T1"]][:2].assign(fit=f"{MAIN}-otm")
   old = pd.concat([old.assign(growth_inner_white=x) for x in (0.1, -0.1)])
   tab = rules_log.sides(one, old)
   assert tab.loc[("before", "below")].to_dict() == dict(fail=1, otm=1, both=1)
-  tab = rules_log.sides(one, old.assign(fit="lscw"))
+  tab = rules_log.sides(one, old.assign(fit=MAIN))
   assert tab.loc[("before", "below")].to_dict() == dict(fail=1, otm=0, both=0)
   tab = rules_log.failures(one, ["window", "first", "second"])
   assert tab.fail["before", "<=3d", ">30d"] == 1
