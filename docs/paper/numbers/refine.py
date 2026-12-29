@@ -3,10 +3,10 @@ volatility that is constant in time, the implicit step and the Bass model.
 
   PYTHONPATH=SRC python -B docs/paper/numbers/refine.py RESULTS
 
-It needs the evaluation code in SRC and the quotes, as figure.py does, and the
-stored errors in RESULTS. The finer rules are a copy of experiments.benchmark.
-rules with other grids. The program fails if the stored errors do not come out
-again, or if a finer grid changes an error by more than the supplement says.
+It needs the evaluation code in SRC and the quotes, and the stored errors in
+RESULTS. The finer rules are a copy of experiments.benchmark.rules with other
+grids. The program fails if the stored errors do not come out again, or if a
+finer grid changes an error by more than the supplement says.
 """
 
 import sys

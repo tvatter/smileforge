@@ -21,6 +21,7 @@ import re
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from scipy.optimize import brentq
 from scipy.stats import norm
@@ -445,6 +446,66 @@ check(
   "and 9 of ether",
   list(lost.values()) == [3, 0, 9, 0, 12, 9],
   lost,
+)
+# SPX in 2026: the quotes of Figure 1, and the skews of Figure 3. The medians
+# that the text takes from the two figures need the quotes: `make paper-figures`
+# prints them.
+run = root / "rules-spx-2026"
+x = pd.read_parquet(
+  run / "errors.parquet",
+  columns=[
+    *("snapshot", "design", "rule", "T", "T0", "T1"),
+    *("n", "in_err", "in_power"),
+  ],
+  filters=[
+    ("fit", "==", "lscw"),
+    ("clock", "==", "trading"),
+    ("rule", "in", ["rays", "strike"]),
+    ("design", "in", [*BETWEEN[:3], "thin-0.8"]),
+  ],
+)
+x = x[365 * x["T"] > 14.01]
+share = x[x.design.isin(BETWEEN[:3])].groupby("rule")
+share = share[["in_power", "in_err"]].sum().div(share.n.sum(), axis=0)
+share = [100 * share.in_power["rays"], 100 * share.in_err["strike"]]
+check(
+  "article",
+  "inside the spread for $77\\%$ of the hidden quotes, and the usual rule for "
+  "$62\\%$",
+  [round(v) for v in share] == [77, 62],
+  share,
+)
+check(
+  "article",
+  "on the 242 days of our sample of 2026",
+  x.snapshot.nunique() == 242,
+  x.snapshot.nunique(),
+)
+s = pd.read_parquet(run / "smiles.parquet")
+s = s[s.fit.eq("lscw") & s.clock.eq("trading") & s.design.eq("all")]
+s = s.set_index(["snapshot", "T"])[["atm", "slope", "tau"]]
+x = x[x.design.eq("thin-0.8")].drop_duplicates(["snapshot", "T"])
+(a, m, t), (a0, m0, t0), (a1, m1, t1) = (
+  s.reindex(pd.MultiIndex.from_frame(x[["snapshot", c]])).to_numpy().T
+  for c in ("T", "T0", "T1")
+)
+u = (t - t0) / (t1 - t0)
+power = a0 * (a1 / a0) ** (np.log(t / t0) / np.log(t1 / t0))
+levels = a, power, np.sqrt((1 - u) * a0**2 + u * a1**2)
+fine = (a0 < a) & (a < a1) & (m < 0)
+size = {}
+for i, v in enumerate(levels):
+  for p in (1, 2):  # b = V(0) V'(0) is linear in V(0)^p (Proposition 4.1)
+    w = (v**p - a0**p) / (a1**p - a0**p)
+    e = ((1 - w) * a0 * m0 + w * a1 * m1) / v / m - 1
+    size[i, p] = 100 * np.abs(e[fine]).mean()
+check(
+  "article",
+  "the mean size of the error is $2.5\\%$ along rays and $9.0\\%$ at equal "
+  "strike. With \\eqref{eq:level-rule} it is $2.5\\%$ and $8.9\\%$, and with a "
+  "linear variance $2.8\\%$ and $8.6\\%$",
+  [round(v, 1) for v in size.values()] == [2.5, 9.0, 2.5, 8.9, 2.8, 8.6],
+  list(size.values()),
 )
 print("wrong:", bad)
 sys.exit(bad > 0)

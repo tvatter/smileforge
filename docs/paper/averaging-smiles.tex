@@ -88,8 +88,8 @@ can have a negative price. \citet{lefloch2026linear} gives two pairs of arbitrag
 also \citealt{healy2026linear}, and \citealt[Proposition~3.3]{noguer2026mathematics}, on a bounded range of strikes),
 and \citet[Section~3.3]{zaugg2025volatility} remark that every interpolated smile has to be checked. On market smiles
 it is rare: we found it for \nBadUsual{} of the \nPairs{} pairs of neighboring smiles that we fitted to quotes of three
-indexes, bitcoin and ether. Accuracy is the larger problem, because the usual rule makes the skew too flat in between
-(\cref{fig:skew}).
+indexes, bitcoin and ether. Accuracy is the larger problem. The usual rule makes the skew too flat in between, so its
+volatility is too low at small strikes and too high at large ones (\cref{fig:quotes}).
 
 Some rules are accurate, but nothing excludes arbitrage. They measure the strike in units of the volatility: at equal
 delta, as is common on currency markets \citep[p.~2]{lucic2022normalizing}, at equal $k/\sqrt T$ (\emph{White's rule},
@@ -115,20 +115,21 @@ equal probability are even less accurate than the usual rule (\cref{sec:guarante
 
 \begin{figure}[t]
 \begin{minipage}[c]{0.45\textwidth}
-\includegraphics[trim=0 0 189 0,clip]{../figures/paper-hidden.pdf}
+\includegraphics{../figures/paper-hidden.pdf}
 \end{minipage}\hfill
 \begin{minipage}[c]{0.52\textwidth}
-\caption{The skew, as $-V'(0)$, of options on the S\&P~500 on June 29, 2026, the middle
-day of our sample of that year. We keep four expiries (black), each at least $5$ times as far away as the one before it in calendar days, and hide all others (gray).
-Of the ways to choose the kept expiries in \cref{sec:data}, this is the one where the rules differ most. Between the kept expiries, the usual rule (dashed) makes the skew too flat, and averages of $V$ along rays
-(solid) are closer to the hidden values.}
-\label{fig:skew}
+\caption{The usual rule and the rule that we recommend, averages of $V$ along rays, at expiries of the S\&P~500 that we hid.
+We keep only the four monthly expiries that most underlyings have. Lines: median over all hidden expiries more than two
+weeks away, on the 242 days of our sample of 2026, of the interpolated volatility minus the middle of the bid--ask spread. Colored bands: the middle half of these differences. Gray: the
+median spread. A basis point (bp) is a hundredth of a percentage point of implied volatility. Of our four samples of
+indexes, this one has the largest gain (\cref{tab:usual}).}
+\label{fig:quotes}
 \end{minipage}
 \end{figure}
 
 \begin{figure}[t]
 \centering
-\definecolor{alongrays}{rgb}{0.145,0.490,0.878}% the blue of paper-hidden.pdf
+\definecolor{alongrays}{rgb}{0.145,0.490,0.878}% the blue of the figures
 % The smiles are functions of the ray \y=k/V. The weight is uT, and vt follows
 % from it, so that a change of uT moves V_T and its points.
 \begin{tikzpicture}[x=12.2cm,y=14.5cm,>=stealth,font=\small,
@@ -781,8 +782,8 @@ at equal strike for $a^2$ and $2b$.
 \end{proof}
 
 So averages of $V$ along rays find the skew exactly where $b$ is an affine function of the volatility $a$, and averages of
-$V^2$ at equal strike where $b$ is an affine function of the variance $a^2$. A plot of the listed expiries shows which of the
-two is closer to a given market (\cref{fig:hidden}, left). If the implied volatility at the money is the same at all
+$V^2$ at equal strike where $b$ is an affine function of the variance $a^2$. The listed expiries of a market show which of the
+two is closer, and on the S\&P~500 it is the first (\cref{sec:maturity}). If the implied volatility at the money is the same at all
 expiries, the first means that the slope $\partial_k\sigma(0,T)=V'(0)/\sqrt T$ is a sum of multiples of $T^{-1/2}$ and
 $T^{-1}$, and the second that it is a constant plus a multiple of $T^{-1}$.
 
@@ -804,6 +805,27 @@ strike if and only if $\gamma<3/2$. In terms of maturity, when the volatility at
 $\partial_k\sigma(0,T)$ decays like $T^{\gamma/2-1}$. So averages along rays are better when it decays
 faster than $T^{-1/4}$. For the S\&P~500 it does at longer maturities: \citet[Figure~1.2]{gatheral2018volatility} find $T^{-0.4}$, or
 $\gamma=1.2$, and \citet{guyon2022term} find that a power fits well beyond one month but not at shorter maturities.
+
+\begin{figure}[t]
+\begin{minipage}[c]{0.47\textwidth}
+\includegraphics{../figures/paper-skew.pdf}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.50\textwidth}
+\caption{The relative error of the skew $V'(0)$ between expiries of the S\&P~500, each at least $5$ times as far away as the one before.
+Lines: median over all hidden expiries more than two weeks away, on the 242 days of 2026. Bands: the middle half of the errors. Both rules have the volatility
+at the money of the hidden expiry, so the usual rule stands here for averages of $V^2$ at equal strike. The horizontal axis is the position $\mu$ of
+\eqref{eq:skew} between the two kept expiries.}
+\label{fig:skew}
+\end{minipage}
+\end{figure}
+
+\Cref{fig:skew} shows both errors on the S\&P~500. As \eqref{eq:skew} predicts, they are largest halfway between two
+expiries. There averages of $V^2$ at equal strike make the skew too flat by about $12\%$ in the median, while the median
+error of averages of $V$ along rays stays within $1\%$ everywhere. The rays make this difference, and the volatility at the
+money hardly matters for it. With that of the hidden expiry itself, the mean size of the error is $2.5\%$ along rays and
+$9.0\%$ at equal strike. With \eqref{eq:level-rule} it is $2.5\%$ and $8.9\%$, and with a linear variance $2.8\%$ and
+$8.6\%$.
+% typed: make paper-figures (medians), and check_typed.py from errors.parquet and smiles.parquet of rules-spx-2026.
 
 Averages of $V^2$ along rays have the factor $\gamma^2-1$ (\cref{app:skews}). For a constant $\gamma>0$ other than $1$ their
 error is larger than that of averages of $V$, and for $\gamma$ between $0.5$ and about $1.37$ it is smaller than at equal
@@ -899,7 +921,8 @@ these four chains we hide every second one of the other expiries.
 \emph{half-spreads}, that is, in units of half the spread. A rule is $x\%$ closer to the quotes than another one if its error
 is $x\%$ lower.
 For SPX in 2026 half a spread at the money is about
-$\nHalfSpread$ points of volatility, that is, percentage points of implied volatility, on average over the hidden expiries. The error of a day is the mean over its hidden quotes. We
+$\nHalfSpread$ basis points of volatility on average over the hidden expiries, that is, hundredths of a percentage point of
+implied volatility, and about $8$ in the median (\cref{fig:quotes}). The error of a day is the mean over its hidden quotes. We
 report means over days with their standard errors, and changes from one rule to another with 95\% intervals. Both come from a
 bootstrap that resamples blocks of four weeks, because the difference between two rules in one week has a
 correlation of about $0.5$ with that in the next. SPX in 2026 has only \nBlocksSpx{} blocks, so its intervals are rough.
@@ -975,7 +998,7 @@ there is next to nothing to gain: the two rules differ by at most \nFullIndex{} 
 supplement). Against equal strike, our rule is significantly closer in \nTestStrikeOurs{} rows. The exception is the monthly
 chain of SPX in 2023 and 2024, where equal strike is closer, but not significantly.
 
-In points of volatility the gain on the cycle is small: the mean distance to the spread falls from $\nPointsCycleUsualLo$ or
+In basis points of volatility the gain on the cycle is small: the mean distance to the spread falls from $\nPointsCycleUsualLo$ or
 $\nPointsCycleUsualHi$ to $\nPointsCycleRaysLo$ or $\nPointsCycleRaysHi$. Measured to the middle of the spread, the errors
 are \nMidCycleLo\% to \nMidCycleHi\% lower.
 
@@ -1000,9 +1023,11 @@ Russell~2000. They are significantly
 farther in one row only, the monthly chain of SPX in 2023 and 2024, by \nSquareStrikeOld\%.
 
 \paragraph{The two sources of the gain.} The usual rule has two errors that partly cancel. Its volatility at the money is too
-high, and its skew is too flat. \Cref{fig:hidden} (right) shows both for one hidden expiry. The volatility of the usual rule
-is too high at the money and above it, but too low at small strikes. Averages along rays stay within about $0.2$ points of
-the middle of the spread.
+high, and its skew is too flat. \Cref{fig:quotes} shows both for SPX in 2026 on the cycle. In the median the volatility of the
+usual rule is $5$ basis points too high at the money and up to $22$ too high at larger strikes. At small strikes the two
+errors partly cancel, and it is up to $5$ basis points too low. That of our rule stays within $3$ basis points of the middle
+of the spread. Our rule is inside the spread for $77\%$ of the hidden quotes, and the usual rule for $62\%$.
+% typed: make paper-figures (medians), and check_typed.py from errors.parquet of rules-spx-2026.
 
 So on SPX it helps little to correct only one of the two errors. On the sparse chains this changes the error by between
 $-\nSpxLevelBest$\% and $+\nSpxLevelWorst$\%, while correcting both lowers it by \nUsualSpxLo\% to \nUsualSpxHi\%. On the
@@ -1015,24 +1040,12 @@ On bitcoin and ether most of the gain comes from the volatility at the money. Bu
 along rays and at equal strike both get the volatility at the money of the hidden expiry itself, those along rays are closer
 on every sparse chain, by \nOwnLo\% to \nOwnHi\% (Section~\ref{S-sec:all-data} of the supplement).
 
-\begin{figure}[t]
-\centering
-\includegraphics{../figures/paper-skew.pdf}
-\caption{SPX on June 29, 2026, the day and the four kept expiries of \cref{fig:skew}. Left:
-$-V(0)V'(0)$ against $V(0)$ for all expiries. Averages of $V$ along rays follow the straight
-line between two kept expiries, and those of $V^2$ at equal strike, as in the usual rule, follow
-the dashed curve. Right: the hidden expiry closest to the middle of the last
-gap in $\log T$, $123$ calendar days away. The bid--ask spreads and the smiles of the two rules are drawn as differences from the middle of the
-spread, in points of volatility.}
-\label{fig:hidden}
-\end{figure}
-
 \paragraph{The skew.} \Cref{sec:skew} explains the gain of the rays by the skew. This can be tested without hiding an expiry.
 By \cref{prop:chord}, averages of $V$ along rays find the skew if $b=V(0)V'(0)$ is on a line in $V(0)$, and averages of $V^2$
 at equal strike if it is on a line in $V(0)^2$. On every day we fitted both lines at the expiries beyond two weeks. On SPX in
 2026 the points are $\nLineRaysSpx$\% away from the first line and $\nLineStrikeSpx$\% from the second one, and the first is
 closer on \nLineDaysSpx\% of the days.\footnote{The distance is the root mean square of the residuals, divided by that of
-$b$. We give its median over days.} \Cref{fig:hidden} (left) shows one day. On bitcoin and ether both lines miss by about the
+$b$. We give its median over days.} On bitcoin and ether both lines miss by about the
 same, so there the skew does not explain the gain (Section~\ref{S-sec:maturities} of the supplement has all data).
 
 \begin{table}[t]
@@ -1267,10 +1280,10 @@ with the linear variance and \nLocalStockPower\% with the power of time. On ordi
 \section{Discussion}\label{sec:discussion}
 
 The choice of the rule matters when listed expiries are far apart and the whole surface between them is needed. On the chain
-of the S\&P~500 with the factor $2.2$, for example, the error of the local volatility is $\nLocalPointsUsualTwo$ points with
-the usual rule and $\nLocalPointsRaysTwo$ with ours, on average over 2026. For a price at one date the choice often matters
-little. On the same chain the two rules differ by $\nSwap$ points for a variance swap, when half the spread of the options
-that replicate it is worth $\nSwapHalf$ points (Table~\ref{S-tab:money} of the supplement). Where all expiries are listed,
+of the S\&P~500 with the factor $2.2$, for example, the error of the local volatility is $\nLocalPointsUsualTwo$ basis points
+with the usual rule and $\nLocalPointsRaysTwo$ with ours, on average over 2026. For a price at one date the choice often
+matters little. On the same chain the two rules differ by $\nSwap$ basis points for a variance swap, when half the spread of
+the options that replicate it is worth $\nSwapHalf$ (Table~\ref{S-tab:money} of the supplement). Where all expiries are listed,
 the choice hardly changes a price.
 
 The case for averages along rays does not rest on how often other rules fail, which depends on the fit, or on the size of the

@@ -78,11 +78,10 @@ paper-numbers: ## Write numbers.tex and tables/ of the paper from RESULTS=DIR, a
 	  echo "The numbers typed in the texts are not checked: this needs CBOE=<folder>, see docs/paper/numbers/check_typed.py"; \
 	fi; exit $$bad
 
-# The figures do not depend on a run: they fit the quotes of one day again.
+# The figures do not depend on a run: they fit the quotes of SPX in 2026 again.
 # numbers/refine.py, which the supplement cites, is run by hand: see its docstring.
 paper-figures: ## Draw the two figures of the paper from the quotes in SMILEFORGE_DATA
-	$(PYTHON) -B -m experiments.paper_figure "$(CURDIR)/docs/figures/paper-hidden.pdf"
-	$(PYTHON) -B docs/paper/numbers/figure.py
+	$(PYTHON) -B -m experiments.paper_figure "$(CURDIR)/docs/figures"
 
 clean: ## Remove build artifacts and caches
 	rm -rf build/ dist/ htmlcov/ .coverage coverage.xml .pytest_cache/ .ruff_cache/

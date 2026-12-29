@@ -947,8 +947,8 @@ def comparisons(m):
       pct(f"CycleLinear{KEY[ds]}", -gain(ds, d, "linear"))
   for name, rule in (("Usual", "usual"), ("Rays", "rays")):
     v = [m[ds]["vol"].loc[d, rule] for ds, d in cycle]
-    put(f"PointsCycle{name}Lo", min(v), 2)
-    put(f"PointsCycle{name}Hi", max(v), 2)
+    put(f"PointsCycle{name}Lo", 100 * min(v))  # basis points
+    put(f"PointsCycle{name}Hi", 100 * max(v))
   span("MidCycle", [gain(*k, "mid") for k in cycle])
   for ds, d in cycle:
     others = {r: ratio(ds, d, r) - 1 for r in PUBLISHED}
@@ -976,8 +976,8 @@ def comparisons(m):
   four = [gain(ds, d, "usual") for ds in (*SPX, *INDEXES) for d in SPARSE]
   span("UsualIndexAll", four)
   v = m["spx-2026"]["vol"].loc["thin-0.8"]
-  put("PointsUsualFive", v.usual, 2)
-  put("PointsRaysFive", v.rays, 2)
+  put("PointsUsualFive", 100 * v.usual)
+  put("PointsRaysFive", 100 * v.rays)
   for d in SPARSE:
     pct(f"Mid{CH[d]}", gain("spx-2026", d, "mid"))
   for ds in COINS:
@@ -1345,7 +1345,7 @@ def local(root):
   span("LocalCycle", [-t.loc[(ds, "cycle")].change for ds in (*SPX, *INDEXES)])
   for d in ("cycle", *SPARSE):
     for name, c in (("Usual", "usual"), ("Rays", "rays")):
-      put(f"LocalPoints{name}{CH[d]}", t.loc[("spx-2026", d), c], 2)
+      put(f"LocalPoints{name}{CH[d]}", 100 * t.loc[("spx-2026", d), c])
 
 
 def within_two_weeks(root, span_of):
@@ -1623,9 +1623,10 @@ def products(root):
     ["design", "product", "z"]
   )
   t = t.loc["thin-0.4"]
-  put("HalfSpread", t.loc[("forward", 0), "half"], 1)
-  put("SwapHalf", t.loc[("variance", 0), "half"], 2)
-  put("Swap", t.loc[("variance", 0), "size"], 2)
+  # in basis points of volatility
+  put("HalfSpread", 100 * t.loc[("forward", 0), "half"])
+  put("SwapHalf", 100 * t.loc[("variance", 0), "half"])
+  put("Swap", 100 * t.loc[("variance", 0), "size"])
 
 
 def full_chains(m):
