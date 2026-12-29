@@ -1221,29 +1221,28 @@ zero (Table~\ref{S-tab:stock-local} of the supplement).
 
 \section{Discussion}\label{sec:discussion}
 
-The choice of the rule matters when listed expiries are far apart and the whole surface between them is needed. The local
-volatility of an index is an example: on the chain of the S\&P~500 with the factor $2.2$, its error is
-$\nLocalPointsUsualTwo$ points with the usual rule and $\nLocalPointsRaysTwo$ with ours, on average over 2026. For a price at one
-date the choice often matters little. On the same chain the two rules differ by $\nSwap$ points for a variance swap, when half
-the spread of the options that replicate it is worth $\nSwapHalf$ points (Table~\ref{S-tab:money} of the supplement). Where all expiries are listed, it hardly changes a price.
+The choice of the rule matters when listed expiries are far apart and the whole surface between them is needed. On the chain
+of the S\&P~500 with the factor $2.2$, for example, the error of the local volatility is $\nLocalPointsUsualTwo$ points with
+the usual rule and $\nLocalPointsRaysTwo$ with ours, on average over 2026. For a price at one date the choice often matters
+little. On the same chain the two rules differ by $\nSwap$ points for a variance swap, when half the spread of the options
+that replicate it is worth $\nSwapHalf$ points (Table~\ref{S-tab:money} of the supplement). Where all expiries are listed,
+the choice hardly changes a price.
 
 The case for averages along rays does not rest on how often other rules fail, which depends on the fit, or on the size of the
 failures, which is small on the indexes. It is that one check of each fitted smile settles every date, every strike and every
-weight, and that nothing has to be tested
-again when the volatility at the money changes. A user who can test every surface
-may prefer averages of $\log V$ along rays, which are often closer to the quotes, on the indexes most of all within two weeks
-(\cref{sec:stocks}), and take those of $V$ where they fail (\cref{sec:cost}).
+weight, so that nothing has to be tested again when the volatility at the money changes. A user who can test every surface
+may prefer averages of $\log V$ along rays. These are often closer to the quotes, on the indexes most of all within two weeks
+(\cref{sec:stocks}), and where they fail, those of $V$ can replace them (\cref{sec:cost}).
 
-Of our two rules we recommend averages of $V$, which are closer to the quotes in every row of our tables. Averages of $V^2$ are
-the smaller change for a desk that uses the usual rule. If its smiles satisfy \eqref{eq:variance}, it only has to replace equal
-strike by equal $k/V$ to exclude arbitrage. To come closer to the quotes, it needs another volatility at the money, too
-(\cref{sec:maturity}).
+Of our two rules we recommend averages of $V$, which are closer to the quotes in every row of \cref{tab:usual}. Averages of
+$V^2$ are the smaller change for a desk that uses the usual rule. If its smiles satisfy \eqref{eq:variance}, it only has to
+replace equal strike by equal $k/V$ to exclude arbitrage.
 
-The volatility at the money is a separate choice, and the guarantee does not depend on it. For indexes the linear variance is the
-worse choice: with it, averages along rays are farther from the quotes than the usual rule on the cycle of the S\&P~500
-(\cref{sec:maturity}). For a single stock whose events one does not know, it is the safer choice. With it, averages along rays
-are closer to the quotes of our stocks than the usual rule on ordinary days and where both expiries come after the announcement,
-but their local volatility is no better.
+To come closer to the quotes, the desk needs another volatility at the money, too. The guarantee does not depend on this
+choice. For indexes the linear variance is the worse choice: with it, averages along rays are farther from the quotes than
+the usual rule on the cycle of the S\&P~500 (\cref{sec:maturity}). For a single stock whose events one does not know, it is
+the safer choice. With it, averages along rays are closer to the quotes of our stocks than the usual rule on ordinary days
+and where both expiries come after the announcement, but their local volatility is no better.
 
 Our gains on the cycle are evidence for indexes, not for single stocks. Most single stocks have only the four monthly expiries of
 a cycle, the last two of them three months apart. An announcement of quarterly results nearly always lies between these two, and
@@ -1254,11 +1253,12 @@ estimated for example from the expiries around them. One can take $V_t(0)^2=E(t)
 $V_i(0)^2-E(T_i)$ and $V_{i+1}(0)^2-E(T_{i+1})$. If both values are positive and the second is not below the first, $V_t(0)$ is
 nondecreasing, and our theorems apply as before. We have not tested this choice.
 
-The condition of \cref{thm:black} holds for all smiles that pass our check of arbitrage, but with our second fit on single stocks
-it has little to spare (\cref{sec:condition}). Where a smile violates it, averages of $V^2$ along rays can take over between
-its expiry and the two neighbors, because their condition is weaker. If this fails too, one has to fit the smile again or to
-test the surface between the expiries. If two smiles cross, their averages are still free of butterfly arbitrage under the same condition. But
-at the strikes where the later smile is the lower one, an option costs less than one that expires earlier.
+The condition of \cref{thm:black} holds for all smiles that pass our check of arbitrage, but with our second fit on single
+stocks it has little to spare (\cref{sec:condition}). Where a smile violates it, averages of $V^2$ along rays can take over
+between its expiry and the two neighbors, because their condition is weaker. If this fails too, one has to fit the smile
+again or to test the surface between the expiries. If two smiles cross, their averages are still free of butterfly arbitrage
+under the same condition. But at the strikes where the later smile is the lower one, an option costs less than one that
+expires earlier.
 
 The evidence has gaps. We made the chains of the indexes and of bitcoin and ether sparse ourselves, by hiding expiries of dense
 ones. So we have not observed an underlying that has only four monthly expiries, and its quotes may be wider than those in our
