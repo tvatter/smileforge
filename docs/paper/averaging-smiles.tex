@@ -1624,8 +1624,8 @@ This value is close to $\bar\tau=24+\varepsilon/2$, and the bound follows.
 
 \begin{proof}[Proof of \cref{thm:deltas}]
 As $f$ and $-f$ have the same averages, let $f'>0$. Fix the strike, or the
-value $y$ of $y_\theta$. Let $v$, $p$ and $q$ be the value of a smile there and its first
-two derivatives, in $k$ or in $y$. We call $(v,p,q)$ a jet. At equal strike
+value $y$ of $y_\theta$. Let $(v,p,q)$ be the value of a smile there and its first two
+derivatives, in $k$ or in $y$. At equal strike
 \eqref{eq:durrleman} is $g=v\,(\Phi+q)$ with
 \[
   \Phi(v,p)=\frac1v\Bigl(\Bigl(1-\frac{kp}v\Bigr)^2-\frac{v^2p^2}4\Bigr).
@@ -1643,7 +1643,8 @@ $E=f'(v)\,\Phi(v,p)-f''(v)\,p^2$.
 
 \emph{Averages fail where $E$ is convex.} Let $E$ be strictly convex on the
 segment between two points $(X_0,X_0')$ and $(X_1,X_1')$, and let
-$X_i''=-E(X_i,X_i')$, so that $g=0$ for both jets. For every weight $0<u<1$ the
+$X_i''=-E(X_i,X_i')$, so that $g=0$ for both triples
+$(v,p,q)$. For every weight $0<u<1$ the
 average then has $X''+E<0$, and thus $g<0$.
 
 There are such points next to $(f(\bar v),0)$. Let $E_{12}$ and $E_{22}$ be the
@@ -1654,7 +1655,7 @@ mixed second derivative of $E$ and the one in $X'$. At $X'=0$
   -\frac{f''}{f'}&&\text{at equal strike,}\notag\\
   f'E_{12}&=-4\theta,&
   \tfrac12f'E_{22}&=\Bigl(5\theta^2-\frac14\Bigr)v-2\theta y-\frac2v
-  -\frac{f''}{f'}&&\text{at equal }y_\theta.\label{eq:flat-jets}
+  -\frac{f''}{f'}&&\text{at equal }y_\theta.\label{eq:flat-second}
 \end{align}
 If $|k|$ or $-\theta y$ is large, then $E_{22}>0$, and the second derivative of
 $E$ is positive in every direction close to that of $X'$. In the two special
@@ -1668,9 +1669,9 @@ small $\delta>0$.
 
 \emph{Two smiles.} Let $\bar K$ be the strike at which the flat smile $\bar v$
 has the fixed value of the coordinate, and let $\bar\ell$ be the tangent of
-$C_{\bar v}$ at $\bar K$. A jet with $g=0$
+$C_{\bar v}$ at $\bar K$. A triple with $g=0$
 belongs to prices that are linear in the strike. Let $\ell_0$ and $\ell_1$ be
-the lines of the two jets, numbered so that $v_0<v_1$, let $\check v<v_0$, and put
+the lines of the two triples, numbered so that $v_0<v_1$, let $\check v<v_0$, and put
 $C_0=\max(\ell_0,C_{\check v})$ and $C_1=\max(\ell_1,C_0)$. If $\delta\to0$ and
 $\check v\to\bar v$, both lines tend to $\bar\ell$. This line has the form in
 \cref{lem:completion}(a), and since $C_{\bar v}$ is
@@ -1680,8 +1681,8 @@ arbitrage, equal to $\check v$ outside an interval that shrinks to $\log\bar K$,
 $V_i\to\bar v$ and $V_i'\to0$ uniformly. In particular $J>0$ along their
 averages at equal $y_\theta$, which are therefore smiles.
 
-These smiles have the two jets. Near the strike of the first one $C_0=\ell_0$,
-because $\check v<v_0$. The log-strikes $k_0$ and $k_1$ of the two jets differ
+These smiles have the two triples at their strikes. Near the first strike $C_0=\ell_0$,
+because $\check v<v_0$. The two log-strikes $k_0$ and $k_1$ differ
 by at most a constant times $v_1-v_0$, and $V_0'$ is close to zero. So
 $V_0(k_1)<v_1$, that is, $C_0<\ell_1$ at the second strike, and $C_1=\ell_1$
 near it.
@@ -1692,7 +1693,7 @@ are equal to $\check v$ at the money, so equal $k/V(0)$ is equal strike.
 
 If $\bar K\ne1$, the two smiles have the same volatility at the money, and the weight \eqref{eq:weight} is
 not defined. But let $\check v<\check v'<v_0$ and take $C_1=\max(\ell_1,C_0,C_{\check v'})$ instead. The two
-jets are the same, because $C_{\check v'}<C_{v_0}<\ell_1$ at the second strike, and the volatilities at the money
+triples are the same, because $C_{\check v'}<C_{v_0}<\ell_1$ at the second strike, and the volatilities at the money
 are now $\check v$ and $\check v'$. So averages at equal strike and at equal $y_\theta$ also fail with this
 weight.
 
