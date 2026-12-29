@@ -8,6 +8,9 @@
 \externaldocument[S-]{supplement}
 \input{numbers}
 
+% No last line of a paragraph alone at the top of a page or below a figure.
+\widowpenalty=10000
+
 \title{Interpolating Volatility Smiles between Expiries\\without Arbitrage\thanks{Working
   draft. Code and exact checks:
   \href{https://github.com/tvatter/smileforge}{github.com/tvatter/smileforge}.}}
@@ -86,7 +89,7 @@ also \citealt{healy2026linear}, and \citealt[Proposition~3.3]{noguer2026mathemat
 and \citet[Section~3.3]{zaugg2025volatility} remark that every interpolated smile has to be checked. On market smiles
 it is rare: we found it for \nBadUsual{} of the \nPairs{} pairs of neighboring smiles that we fitted to quotes of three
 indexes, bitcoin and ether. Accuracy is the larger problem, because the usual rule makes the skew too flat in between
-(\cref{fig:rays}, left).
+(\cref{fig:skew}).
 
 Some rules are accurate, but nothing excludes arbitrage. They measure the strike in units of the volatility: at equal
 delta, as is common on currency markets \citep[p.~2]{lucic2022normalizing}, at equal $k/\sqrt T$ (\emph{White's rule},
@@ -111,79 +114,92 @@ these rules are $\nMoreLo$ to $\nMoreHi$ times those of the rule that we recomme
 equal probability are even less accurate than the usual rule (\cref{sec:guarantee}).
 
 \begin{figure}[t]
-\centering
-\definecolor{alongrays}{rgb}{0.145,0.490,0.878}% the blue of the left panel
-\begin{minipage}[b]{0.46\textwidth}
-\centering
+\begin{minipage}[c]{0.45\textwidth}
 \includegraphics[trim=0 0 189 0,clip]{../figures/paper-hidden.pdf}
 \end{minipage}\hfill
-\begin{minipage}[b]{0.52\textwidth}
-\centering
-% The smiles are functions of the ray \y=k/V. The weight is ut, and vt follows
-% from it, so that a change of ut moves V_t, its points and the labels.
-\begin{tikzpicture}[x=5.75cm,y=10.4cm,>=stealth,font=\small,
-  declare function={
-    ut=0.35;
-    va(\y)=0.14-0.032*\y+0.012*\y*\y;
-    vb(\y)=0.34-0.055*\y+0.014*\y*\y;
-    vt(\y)=(1-ut)*va(\y)+ut*vb(\y);}]
-  \foreach \y in {-1.6,-0.8,0.8,1.6}
-    \draw[gray!55] (0,0) -- ({1.07*\y*vb(\y)},{1.07*vb(\y)});
-  \draw[->] (-0.80,0) -- (0.58,0) node[below] {$k$};
-  \draw[->] (0,0) -- (0,0.45) node[above] {$V$};
-  \foreach \y in {-1.6,-0.8,0,0.8,1.6}
-    \draw[line width=2.2pt,alongrays!55]
-      ({\y*va(\y)},{va(\y)}) -- ({\y*vt(\y)},{vt(\y)});
-  \draw[thick] plot[domain=-1.75:1.85,samples=70,variable=\y]
-    ({\y*va(\y)},{va(\y)});
-  \draw[thick] plot[domain=-1.65:1.75,samples=70,variable=\y]
-    ({\y*vb(\y)},{vb(\y)});
-  \draw[thick,alongrays] plot[domain=-1.7:1.8,samples=70,variable=\y]
-    ({\y*vt(\y)},{vt(\y)});
-  \foreach \y in {-1.6,-0.8,0,0.8,1.6} {
-    \fill ({\y*va(\y)},{va(\y)}) circle (1.2pt);
-    \fill ({\y*vb(\y)},{vb(\y)}) circle (1.2pt);
-    \draw[alongrays,fill=white] ({\y*vt(\y)},{vt(\y)}) circle (1.4pt);}
-  \foreach \y in {-0.8,0} {
-    \node[right,inner xsep=3.6pt] at
-      ({\y*(va(\y)+vt(\y))/2},{(va(\y)+vt(\y))/2}) {$u_t$};
-    \node[right,inner xsep=3.6pt] at
-      ({\y*(vt(\y)+vb(\y))/2},{(vt(\y)+vb(\y))/2}) {$1-u_t$};}
-  \node[right] at ({1.85*va(1.85)},{va(1.85)}) {$V_1$};
-  \node[right] at ({1.75*vb(1.75)},{vb(1.75)}) {$V_2$};
-  \node[right,alongrays] at ({1.8*vt(1.8)},{vt(1.8)}) {$V_t$};
-\end{tikzpicture}\par
-\vspace{11pt}% puts the two horizontal axes at the same height
-\end{minipage}
-\caption{Left: the skew, as $-V'(0)$, of options on the S\&P~500 on June 29, 2026, the middle
+\begin{minipage}[c]{0.52\textwidth}
+\caption{The skew, as $-V'(0)$, of options on the S\&P~500 on June 29, 2026, the middle
 day of our sample of that year. We keep four expiries (black), each at least $5$ times as far away as the one before it in calendar days, and hide all others (gray).
 Of the ways to choose the kept expiries in \cref{sec:data}, this is the one where the rules differ most. Between the kept expiries, the usual rule (dashed) makes the skew too flat, and averages of $V$ along rays
-(solid) are closer to the hidden values. Right: two smiles $V_1$ and $V_2$, some rays, and the average $V_t$ of $V$ (blue). On
-every ray it divides the distance from $V_1$ to $V_2$ into shares $u_t$ (thick) and $1-u_t$, with the weight $u_t$ of \eqref{eq:rule}.}
+(solid) are closer to the hidden values.}
+\label{fig:skew}
+\end{minipage}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\definecolor{alongrays}{rgb}{0.145,0.490,0.878}% the blue of paper-hidden.pdf
+% The smiles are functions of the ray \y=k/V. The weight is uT, and vt follows
+% from it, so that a change of uT moves V_T, its points and the labels.
+\begin{tikzpicture}[x=7.8cm,y=13.8cm,>=stealth,font=\small,
+  declare function={
+    uT=0.35;
+    va(\y)=0.14-0.032*\y+0.012*\y*\y;
+    vb(\y)=0.34-0.055*\y+0.014*\y*\y;
+    vt(\y)=(1-uT)*va(\y)+uT*vb(\y);}]
+  \foreach \y in {-1.4,1.4}
+    \draw[gray!55] (0,0) -- ({1.05*\y*vb(\y)},{1.05*vb(\y)});
+  \draw[->] (-0.74,0) -- (0.56,0) node[right] {$k$};
+  \draw[->] (0,0) -- (0,0.42) node[above] {$V$};
+  \foreach \y in {-1.4,0,1.4}
+    \draw[line width=2.4pt,alongrays!55]
+      ({\y*va(\y)},{va(\y)}) -- ({\y*vt(\y)},{vt(\y)});
+  \draw[thick] plot[domain=-1.62:1.62,samples=70,variable=\y]
+    ({\y*va(\y)},{va(\y)});
+  \draw[thick] plot[domain=-1.55:1.55,samples=70,variable=\y]
+    ({\y*vb(\y)},{vb(\y)});
+  \draw[thick,alongrays] plot[domain=-1.58:1.58,samples=70,variable=\y]
+    ({\y*vt(\y)},{vt(\y)});
+  \foreach \y in {-1.4,0,1.4} {
+    \fill ({\y*va(\y)},{va(\y)}) circle (1.3pt);
+    \fill ({\y*vb(\y)},{vb(\y)}) circle (1.3pt);
+    \draw[alongrays,fill=white] ({\y*vt(\y)},{vt(\y)}) circle (1.5pt);}
+  % the values at the money, which define the weight
+  \node[above right,inner sep=2.5pt] at (0,{vb(0)}) {$V_{i+1}(0)$};
+  \node[above right,inner sep=2.5pt,alongrays] at (0,{vt(0)}) {$V_T(0)$};
+  \node[below left,inner sep=3pt] at (0,{va(0)}) {$V_i(0)$};
+  \node[anchor=west] at (0.16,0.395)
+    {$\displaystyle u_T=\frac{V_T(0)-V_i(0)}{V_{i+1}(0)-V_i(0)}$};
+  % the differences in V on the slanted rays, next to the middle of each piece
+  \foreach \y/\s in {-1.4/left,1.4/right} {
+    \node[\s,inner xsep=7pt] at
+      ({\y*(va(\y)+vt(\y))/2},{(va(\y)+vt(\y))/2-0.004})
+      {$u_T\,(v_{i+1}-v_i)$};
+    \node[\s,inner xsep=7pt] at
+      ({\y*(vt(\y)+vb(\y))/2},{(vt(\y)+vb(\y))/2})
+      {$(1-u_T)\,(v_{i+1}-v_i)$};}
+  % the names of the smiles
+  \node[above] at ({-0.75*vb(-0.75)},{vb(-0.75)}) {$V_{i+1}$};
+  \node[above,alongrays] at ({-0.75*vt(-0.75)},{vt(-0.75)}) {$V_T$};
+  \node[below] at ({-0.95*va(-0.95)},{va(-0.95)}) {$V_i$};
+\end{tikzpicture}
+\caption{Averages of $V$ along rays: two neighboring smiles $V_i$ and $V_{i+1}$ and the smile $V_T$ between them (blue). On
+every ray $V_T$ has gone the same share $u_T$ of the way from $V_i$ to $V_{i+1}$. The vertical axis is the ray at the money
+and defines $u_T$. The labels on the other rays are differences in $V$, not lengths on paper.}
 \label{fig:rays}
 \end{figure}
 
 The usual rule lets arbitrage in because it averages at equal strike, not because it averages the total variance. This
 paper proposes to average the total volatility $V$ or the total variance $V^2$ \emph{along rays}. Plot $V$ against $k$. The
 points with a given value of $k/V$ form a ray from the origin, and a smile without butterfly arbitrage meets every ray
-exactly once (\cref{fig:rays}, right). So on each ray we can average the values of two smiles.
+exactly once (\cref{fig:rays}). So on each ray we can average the values of two smiles.
 
-Let $V_1$ and $V_2$ be the smiles fitted at two neighboring expiries $T_1<T_2$, and $V_t$ the smile that we want at a date
-$t$ between them. A lowercase letter denotes the same smile as a function of the ray: $v(y)$ is the value of $V$ where it
-meets the ray $k/V=y$. On every ray we set
+Let $T_1<\dots<T_n$ be the listed expiries and $V_i$ the smile fitted at $T_i$. For an expiry $T$ between $T_i$ and
+$T_{i+1}$ we look for a smile $V_T$. A lowercase letter denotes the same smile as a function of the ray: $v(y)$ is the value
+of $V$ where it meets the ray $k/V=y$. On every ray we set
 \begin{equation}\label{eq:rule}
-  v_t(y)=(1-u_t)\,v_1(y)+u_t\,v_2(y)
-  \qquad\text{or at}\qquad
-  v_t(y)=\bigl((1-u_t)\,v_1(y)^2+u_t\,v_2(y)^2\bigr)^{1/2}.
+  v_T(y)=(1-u_T)\,v_i(y)+u_T\,v_{i+1}(y)
+  \quad\text{or at}\quad
+  v_T(y)=\bigl((1-u_T)\,v_i(y)^2+u_T\,v_{i+1}(y)^2\bigr)^{1/2}.
 \end{equation}
-The weight $u_t$ is the same on all rays and increases from 0 to 1. The ray $y=0$ is where the smile is at the money. So the
-weight follows from the total volatility $V_t(0)$ that one wants there (\cref{fig:rays}, right), and it is
+The weight $u_T$ is the same on all rays and increases from 0 to 1. The ray $y=0$ is where the smile is at the money. So the
+weight follows from the total volatility $V_T(0)$ that one wants there (\cref{fig:rays}), and it is
 \begin{equation}\label{eq:weight}
-  u_t=\frac{V_t(0)-V_1(0)}{V_2(0)-V_1(0)}
+  u_T=\frac{V_T(0)-V_i(0)}{V_{i+1}(0)-V_i(0)}
   \qquad\text{or}\qquad
-  u_t=\frac{V_t(0)^2-V_1(0)^2}{V_2(0)^2-V_1(0)^2},
+  u_T=\frac{V_T(0)^2-V_i(0)^2}{V_{i+1}(0)^2-V_i(0)^2},
 \end{equation}
-respectively. We let $V_t(0)$ be a power of time (\cref{sec:skew}), but it remains a free choice.
+respectively. We let $V_T(0)$ be a power of time (\cref{sec:skew}), but it remains a free choice.
 
 Both rules have a guarantee, under one condition on each fitted
 smile. We recommend the first, averages of $V$, which is nearly as accurate as the rules without a guarantee. The second,
@@ -282,9 +298,9 @@ $C(K)\to0$ as $K\to\infty$. Then $C(K)=\E(S-K)^+$ for a random variable $S\ge0$ 
 mean one, the price of the underlying at expiry, which may vanish with positive
 probability. A smile is \emph{flat} if $V$ is constant. As $V$ is positive at every strike, every call and every put is worth more
 than its intrinsic value. This excludes a price $S$ that is bounded, or bounded away
-from zero. A family of smiles $(V_t)$ indexed by time is \emph{free of static
-arbitrage} if every $V_t$ is free of butterfly arbitrage and $V_t(k)$ is nondecreasing
-in $t$ at every $k$ \citep{roper2010arbitrage,gatheral2014arbitrage}.
+from zero. A family of smiles $(V_T)$ indexed by time is \emph{free of static
+arbitrage} if every $V_T$ is free of butterfly arbitrage and $V_T(k)$ is nondecreasing
+in $T$ at every $k$ \citep{roper2010arbitrage,gatheral2014arbitrage}.
 
 A smile without butterfly arbitrage need not be differentiable. Since $C$ is convex,
 $V$ is locally Lipschitz and has one-sided derivatives at every $k$. We let $V'$ stand
@@ -354,8 +370,9 @@ the factor $J$, which is linear in $v$ and $v'$. This is what makes averages alo
 
 \subsection{The two theorems}\label{sec:black}
 
-We first average the total volatilities of two smiles on each ray, and then their total variances. In this section the weight
-$u$ is a fixed number. \Cref{sec:surface} lets the weight depend on the date.
+We first average the total volatilities of two smiles on each ray, and then their total variances. The theorems hold for any
+two smiles, which we call $V_1$ and $V_2$, and for any fixed weight $u$. \Cref{sec:surface} applies them to $V_i$ and
+$V_{i+1}$ and lets the weight depend on the date.
 
 \begin{theorem}[total volatility]\label{thm:black}
 Let $V_1$ and $V_2$ be two smiles without butterfly arbitrage. Suppose that on almost
@@ -482,79 +499,80 @@ Far below it \eqref{eq:wing} can fail too, and \cref{thm:black} says nothing abo
 
 \subsection{All dates}\label{sec:surface}
 
-With more than two listed expiries the numbering goes on to $V_n$, and each pair of neighbors is treated like
-$V_1$ and $V_2$. Between two expiries the surface is an average along rays. Before the first expiry we shrink the smile along the rays to the origin, and after the last one we add a
-constant on every ray. Neither step needs a condition.
+Between two listed expiries the surface is an average along rays. Before the first expiry we shrink the smile along the rays
+to the origin, and after the last one we add a constant on every ray. Neither step needs a condition.
 
 \begin{corollary}[the surface]\label{cor:surface}
-Let $V_1\le\dots\le V_n$ be smiles without butterfly arbitrage at the
-expiries $T_1<\dots<T_n$. For each $i<n$ let $p_i=1$ and $V_i$ and $V_{i+1}$ satisfy the conditions of
+Let the smiles $V_1\le\dots\le V_n$ at the listed expiries
+$T_1<\dots<T_n$ be free of butterfly arbitrage. For each $i<n$ let $p_i=1$ and $V_i$ and $V_{i+1}$ satisfy the conditions of
 \cref{thm:black}, or let $p_i=2$ and both satisfy that of \cref{thm:variance}. On $[T_i,T_{i+1})$ let
-$u_t\in[0,1]$ be nondecreasing in $t$, with $u_t=0$ at $t=T_i$. Let $\lambda>0$ on $(0,T_1]$ and $\delta$ on
+$u_T\in[0,1]$ be nondecreasing in $T$, with $u_T=0$ at $T=T_i$. Let $\lambda>0$ on $(0,T_1]$ and $\delta$ on
 $[T_n,\infty)$ be nondecreasing with $\lambda(T_1)=1$ and $\delta(T_n)=0$. On every ray
 let
 \[
-  v_t=\begin{cases}
-    \lambda(t)\,v_1 & \text{for } t\le T_1,\\
-    \bigl((1-u_t)\,v_i^{p_i}+u_t\,v_{i+1}^{p_i}\bigr)^{1/p_i} & \text{for } T_i\le t<T_{i+1},\\
-    v_n+\delta(t) & \text{for } t\ge T_n .
+  v_T=\begin{cases}
+    \lambda(T)\,v_1 & \text{for } T\le T_1,\\
+    \bigl((1-u_T)\,v_i^{p_i}+u_T\,v_{i+1}^{p_i}\bigr)^{1/p_i} & \text{for } T_i\le T<T_{i+1},\\
+    v_n+\delta(T) & \text{for } T\ge T_n .
   \end{cases}
 \]
-Then the surface $(V_t)_{t>0}$ is free of static arbitrage and matches the smile at
+Then the surface $(V_T)_{T>0}$ is free of static arbitrage and matches the smile at
 every listed expiry.
 \end{corollary}
 
 \begin{proof}
 Between two expiries this is \cref{thm:black} or \cref{thm:variance}. Before the first and after the last one
 it is \cref{prop:ends} in the appendix. The reason there is that a smaller factor
-$\lambda$ or a larger constant $\delta$ can only help the density. At every listed expiry the surface has the fitted smile. No average before it lies above this smile, so $V_t(k)$ is
-nondecreasing in $t$ on $(0,\infty)$.
+$\lambda$ or a larger constant $\delta$ can only help the density. At every listed expiry the surface has the fitted smile. No average before it lies above this smile, so $V_T(k)$ is
+nondecreasing in $T$ on $(0,\infty)$.
 \end{proof}
 
 So each pair of expiries can have its own average, of $V$ or of $V^2$.
 
-In practice one chooses the total volatility at the money $V_t(0)$. Let it be positive and nondecreasing on $(0,\infty)$, and
+In practice one chooses the total volatility at the money $V_T(0)$. Let it be positive and nondecreasing on $(0,\infty)$, and
 equal to the fitted values at the listed expiries. It fixes the functions $\lambda$ and $\delta$ and, by \eqref{eq:weight}, the
 weight between two expiries. If $V_i(0)=V_{i+1}(0)$, every nondecreasing weight will do. As long as the fitted smiles stay the same, a
 trader can change the volatility at the money without a new test. It can even jump, to place the variance of a scheduled
 event on its date.
 
 The functions $v_i$ are found once for each fitted smile. After that the whole smile at any date is explicit: on the ray
-$y$ it has the volatility $v_t(y)$ at the log-moneyness $y\,v_t(y)$. For a given $k$ one looks for the ray with
-$y\,v_t(y)=k$, which is the root of one increasing function. For averages of $V$ between $V_1$ and $V_2$ this
+$y$ it has the volatility $v_T(y)$ at the log-moneyness $y\,v_T(y)$. For a given $k$ one looks for the ray with
+$y\,v_T(y)=k$, which is the root of one increasing function. For averages of $V$ between $V_i$ and $V_{i+1}$ this
 means
 \begin{equation}\label{eq:evaluate}
-  V_t(k)=(1-u_t)V_1(k_1)+u_tV_2(k_2),\qquad
-  \frac{k_1}{V_1(k_1)}=\frac{k_2}{V_2(k_2)},\qquad (1-u_t)k_1+u_tk_2=k .
+\begin{gathered}
+  V_T(k)=(1-u_T)V_i(k_i)+u_TV_{i+1}(k_{i+1}),\\
+  \frac{k_i}{V_i(k_i)}=\frac{k_{i+1}}{V_{i+1}(k_{i+1})},\qquad (1-u_T)k_i+u_Tk_{i+1}=k .
+\end{gathered}
 \end{equation}
-For averages of $V^2$ the squares are averaged: $V_t(k)^2=(1-u_t)V_1(k_1)^2+u_tV_2(k_2)^2$ and
-${(1-u_t)k_1^2+u_tk_2^2=k^2}$, with
-$k_1$ and $k_2$ on the same side of the money as $k$.
+For averages of $V^2$ the squares are averaged: $V_T(k)^2=(1-u_T)V_i(k_i)^2+u_TV_{i+1}(k_{i+1})^2$ and
+${(1-u_T)k_i^2+u_Tk_{i+1}^2=k^2}$, with
+$k_i$ and $k_{i+1}$ on the same side of the money as $k$.
 
-\paragraph{The rules in practice.} To price an option at a date $t$ between two listed expiries,
+\paragraph{The rules in practice.} To price an option with an expiry $T$ between $T_i$ and $T_{i+1}$,
 \begin{enumerate}[label=(\arabic*)]
 \item take the forward of each expiry, and fit smiles that are free of butterfly arbitrage and
   ordered at equal $k$;
 \item check the condition on each smile: \eqref{eq:condition} for averages of $V$, from the money out to the ray beyond which
   the smile and its neighbors in time have straight wings, or \eqref{eq:variance} for averages of $V^2$;
-\item choose the volatility at the money at $t$, for example by \eqref{eq:level-rule}, and get the weight
+\item choose the volatility at the money at $T$, for example by \eqref{eq:level-rule}, and get the weight
   from \eqref{eq:weight};
-\item at the log-moneyness $k$, find the ray on which $(1-u_t)k_1+u_tk_2=k$ and average the two volatilities
+\item at the log-moneyness $k$, find the ray on which $(1-u_T)k_i+u_Tk_{i+1}=k$ and average the two volatilities
   there, as in \eqref{eq:evaluate}, or do the same with the squares.
 \end{enumerate}
 The first two steps are done once for each fitted smile. Time enters only in the third.
 
-\paragraph{The local volatility.} It is explicit too. Suppose that the weight has the derivative $\dot u$ in time at $t$,
-and let $\dot v$ be the derivative of $v_t$ in time on a fixed ray. Between $V_1$ and $V_2$ it is
-$(v_2-v_1)\,\dot u$ for averages of $V$ and $(v_2^2-v_1^2)\,\dot u/(2v_t)$ for those of $V^2$. As $V_t(k)=v_t(y)$ with $k=yV_t(k)$, the
-derivative of $V_t(k)$ in time at a fixed strike is $\dot v\,v/J$. With
+\paragraph{The local volatility.} It is explicit too. Suppose that the weight $u_T$ has the derivative $\dot u$ in $T$,
+and let $\dot v$ be the derivative of $v_T$ in $T$ on a fixed ray. Between $V_i$ and $V_{i+1}$ it is
+$(v_{i+1}-v_i)\,\dot u$ for averages of $V$ and $(v_{i+1}^2-v_i^2)\,\dot u/(2v_T)$ for those of $V^2$. As $V_T(k)=v_T(y)$
+with $k=yV_T(k)$, the derivative of $V_T(k)$ in $T$ at a fixed strike is $\dot v\,v/J$. With
 \eqref{eq:durrleman}, Dupire's equation
-$\partial_tC=\frac12\sigma_{\mathrm{loc}}^2K^2C''$ becomes
+$\partial_TC=\frac12\sigma_{\mathrm{loc}}^2K^2C''$ becomes
 \begin{equation}\label{eq:local}
-  \sigma_{\mathrm{loc}}^2(t,k)=\frac{\partial_t(V_t(k)^2)}{g}
+  \sigma_{\mathrm{loc}}^2(T,k)=\frac{\partial_T(V_T(k)^2)}{g}
   =\frac{2J^2\,\dot v}{\Psi}
 \end{equation}
-wherever $\Psi>0$, with $v_t$ and its derivatives on the ray $y=k/V_t(k)$. The first form is eq.~(2.11) of
+wherever $\Psi>0$, with $v_T$ and its derivatives on the ray $y=k/V_T(k)$. The first form is eq.~(2.11) of
 \citet{lucic2022normalizing} in other terms \citep[see also][Proposition~6.3]{sun2026gaussian}, and
 \citet[Proposition~6.1]{sun2026gaussian} has the second one for normal volatility. At a listed expiry the local volatility jumps, as at equal strike.
 
@@ -656,8 +674,8 @@ any delta.
 \citep[Section~3.1]{white2012local} averages $\log V$ at equal $x=k/\sqrt T$. Let $\sigma_i(x)=V_i(x\sqrt{T_i})/\sqrt{T_i}$ be the implied volatilities of two
 smiles at the expiries $T_1<T_2$. The average is
 \begin{equation}\label{eq:white}
-  V_t(x\sqrt t)=\sqrt t\;\sigma_1(x)^{1-s}\,\sigma_2(x)^s,\qquad
-  t=T_1^{1-s}\,T_2^s,\qquad 0\le s\le1 .
+  V_T(x\sqrt T)=\sqrt T\;\sigma_1(x)^{1-s}\,\sigma_2(x)^s,\qquad
+  T=T_1^{1-s}\,T_2^s,\qquad 0\le s\le1 .
 \end{equation}
 
 \begin{proposition}[equal $k/\sqrt T$]\label{prop:white}
@@ -715,16 +733,16 @@ Along rays one gives up little: averages of $V$ or of $V^2$ are smooth, keep fla
 \Cref{thm:black,thm:variance} leave the volatility at the money free. We now choose it, and compute the skew that each rule then
 gives. The result predicts at which maturities the rays help, and \cref{sec:maturity} tests this prediction.
 
-\paragraph{The volatility at the money.} At a date $t$ between the expiries $T_1$ and $T_2$ we set
+\paragraph{The volatility at the money.} At an expiry $T$ between $T_i$ and $T_{i+1}$ we set
 \begin{equation}\label{eq:level-rule}
-  V_t(0)=V_1(0)^{1-s}\,V_2(0)^{s},\qquad
-  s=\frac{\log(t/T_1)}{\log(T_2/T_1)} .
+  V_T(0)=V_i(0)^{1-s}\,V_{i+1}(0)^{s},\qquad
+  s=\frac{\log(T/T_i)}{\log(T_{i+1}/T_i)} .
 \end{equation}
 So the total variance at the money is a power of time between the two expiries, and the weight follows from
 \eqref{eq:weight}. This choice increases with time, and it is
 exact if the implied volatility at the money is constant between the two expiries. It has no parameter, but it depends on how
 time is measured and on the date from which it is counted, here that of the quotes. \citet[footnote~4]{ulrich2020option}
-suggest a volatility that is linear in $\log t$, which is close to it. The usual rule takes a total variance at the money
+suggest a volatility that is linear in $\log T$, which is close to it. The usual rule takes a total variance at the money
 that is linear in time, which does not depend on this date. The two choices differ where the listed expiries are far apart.
 For the S\&P~500 in 2026, between expiries that are spaced by a factor of at least five, the linear variance misses the
 volatility at the money by \nLevelLinearFive\% of its value on average, and the power of time by \nLevelPowerFive\%
@@ -994,7 +1012,7 @@ on every sparse chain, by \nOwnLo\% to \nOwnHi\% (Section~\ref{S-sec:all-data} o
 \begin{figure}[t]
 \centering
 \includegraphics{../figures/paper-skew.pdf}
-\caption{SPX on June 29, 2026, the day and the four kept expiries of \cref{fig:rays}. Left:
+\caption{SPX on June 29, 2026, the day and the four kept expiries of \cref{fig:skew}. Left:
 $-V(0)V'(0)$ against $V(0)$ for all expiries. Averages of $V$ along rays follow the straight
 line between two kept expiries, and those of $V^2$ at equal strike, as in the usual rule, follow
 the dashed curve. Right: the hidden expiry closest to the middle of the last
@@ -1269,9 +1287,9 @@ Our gains on the cycle are evidence for indexes, not for single stocks. Most sin
 expiries of a cycle. An announcement of quarterly results nearly always lies between the last two, which are three months
 apart, and there averages along rays are farther from the quotes than the usual rule (\cref{sec:stocks}).
 
-If one knows the events, their variance belongs on their dates. Let $E(t)$ be the variance of the events scheduled up to $t$,
-estimated for example from the expiries around them. One can take $V_t(0)^2=E(t)+A(t)$, where $A$ is the power of time between
-$V_i(0)^2-E(T_i)$ and $V_{i+1}(0)^2-E(T_{i+1})$. If both values are positive and the second is not below the first, $V_t(0)$ is
+If one knows the events, their variance belongs on their dates. Let $E(T)$ be the variance of the events scheduled up to $T$,
+estimated for example from the expiries around them. One can take $V_T(0)^2=E(T)+A(T)$, where $A$ is the power of time between
+$V_i(0)^2-E(T_i)$ and $V_{i+1}(0)^2-E(T_{i+1})$. If both values are positive and the second is not below the first, $V_T(0)$ is
 nondecreasing, and our theorems apply as before. We have not tested this choice.
 
 The condition of \cref{thm:black} holds for all smiles that pass our check of arbitrage, but with our second fit on single
@@ -1718,8 +1736,8 @@ $\check v_i\le V_i\le v_i$, so $V_1\le V_2$. The function $C_{v_i}$ is strictly 
 $\check v_i\to v_i$, the interval where $V_i\ne\check v_i$ shrinks to $x_0\sqrt{T_i}$, and the slope
 $V_i'$, which is that of the implied volatility in $x$, tends to $0$ uniformly.
 
-In terms of $\sigma(x)=V(x\sqrt t)/\sqrt t$, \eqref{eq:durrleman} is
-$g=(1-x\sigma'/\sigma)^2-t\,\sigma^2\sigma'^2/4+\sigma\sigma''$. At $x_0$ both smiles follow their lines. They
+In terms of $\sigma(x)=V(x\sqrt T)/\sqrt T$, \eqref{eq:durrleman} is
+$g=(1-x\sigma'/\sigma)^2-T\,\sigma^2\sigma'^2/4+\sigma\sigma''$. At $x_0$ both smiles follow their lines. They
 have the volatilities $c_i$, the slope zero and $g=0$, that is, $(\log\sigma_i)''=-c_i^{-2}$. So their
 average, with $\sigma=c_1^{1-s}c_2^s$ and slope zero, has
 \[
@@ -2088,7 +2106,7 @@ it is $-2.6$ (equal strike: $-0.96$).
 TBD
 
 \bibliographystyle{plainnat}
-\setlength{\bibsep}{1pt plus 1pt}
+\setlength{\bibsep}{4pt plus 1pt}
 \bibliography{references}
 
 \end{document}
