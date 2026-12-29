@@ -300,6 +300,8 @@ than its intrinsic value. This excludes a price $S$ that is bounded, or bounded 
 from zero. A family of smiles $(V_T)$ indexed by time is \emph{free of static
 arbitrage} if every $V_T$ is free of butterfly arbitrage and $V_T(k)$ is nondecreasing
 in $T$ at every $k$ \citep{roper2010arbitrage,gatheral2014arbitrage}.
+Throughout, $V_a$ and $V_b$ are smiles at two expiries $T_a<T_b$. For them the last condition is $V_a\le V_b$ at every
+$k$. The theorems use only this order of the smiles, not the expiries themselves, and say where they need it.
 
 A smile without butterfly arbitrage need not be differentiable. Since $C$ is convex,
 $V$ is locally Lipschitz and has one-sided derivatives at every $k$. We let $V'$ stand
@@ -667,8 +669,8 @@ logarithm of $V$, a small difference in value together with a much smaller one i
 any delta.
 
 \paragraph{Equal $k/\sqrt T$.} If there are only two expiries, White's rule
-\citep[Section~3.1]{white2012local} averages $\log V$ at equal $x=k/\sqrt T$. Let $\sigma_i(x)=V_i(x\sqrt{T_i})/\sqrt{T_i}$, for $i=a,b$, be the implied volatilities of two
-smiles at the expiries $T_a<T_b$. The average is
+\citep[Section~3.1]{white2012local} averages $\log V$ at equal $x=k/\sqrt T$. Let $\sigma_i(x)=V_i(x\sqrt{T_i})/\sqrt{T_i}$, for $i=a,b$, be the implied volatilities of the two
+smiles. The average is
 \begin{equation}\label{eq:white}
   V_T(x\sqrt T)=\sqrt T\;\sigma_a(x)^{1-s}\,\sigma_b(x)^s,\qquad
   T=T_a^{1-s}\,T_b^s,\qquad 0\le s\le1 .
