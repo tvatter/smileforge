@@ -1635,6 +1635,27 @@ Mean errors with SVI beyond two weeks, in half-spreads, and the changes from the
 - **Fits refused by the check:** 202 of 25,874, of which 158 of 6,995 on `ndx`, most often because two smiles still cross somewhere. All the comparisons leave out these days and chains. On `ndx` they are 25 of 876 days for `monthlies` and 16 for `thin-0.4`, and without them no mean error with CVI changes by more than 0.007.
 - **Crossings.** With all expiries kept, 57% to 64% of the pairs of neighboring smiles of the indexes cross at some strike after the first step, and 36% of those of the coins. The second step changes the volatility at a quote by 0.6 to 2.1 basis points in the median, by 18 to 63 at the 95% quantile and by 65 to 266 at the 99% quantile.
 
+## The fits as published
+
+Decided on 29 December 2026, when every result above was known. The paper now takes its smiles from two published methods, **as they come out of the fit**: CVI (Deschâtres 2026) with the settings of its paper, the main fit, and raw SVI with one fit for each expiry, the second fit.
+
+**Why.** Three things in the runs so far come from another paper of ours: the check of a day's smiles for arbitrage, the change of smiles that fail it, and the smoothing spline. This paper should stand on its own, and a reader should be able to repeat it with published fits. So no smile is checked, changed or refused any more, smiles of SVI that cross stay as they are, and the spline is not run again.
+
+**What we know from a trial.** On the same day we scored 19 to 41 days of each of the six data sets of the main tables, with and without the check. With CVI no gain over the usual rule changes by more than 0.1 percentage points. With SVI the largest change is 3.2 points, for `rays` on `monthlies` of `ndx`, from 4.2% to 7.4%. Part of it comes from days that the check had refused and that now count: on the same days the largest change is 1.7 points. Both averages along rays beat the usual rule on every chain with few expiries, with both fits. Between 3% and 31% of the smiles of CVI have a slightly negative density at some strike, and no smile of SVI has one. Neighboring smiles of SVI cross at some strike for 23% to 45% of the pairs.
+
+**What is run.** Everything that the paper reads, for both fits and `none`: all data sets of indexes and coins, those of development and test included, the conditions and falls of `rules_log.py`, the local volatilities, the products, and the single stocks. The quotes, clocks, chains, rules, levels, errors and tests are the same. `library`, the surface of the other paper, is not scored any more; it repeated `rays`.
+
+**The claims** of the five rounds, their thresholds and the four conclusions of the section before stay as they are, and every outcome is reported below, whatever it is. The claims were fixed with the spline, and its results stay in the sections above. The second fit has no claims of its own. Its outcomes are reported next to those of CVI, as before.
+
+**How the arbitrage of a rule is counted.** A fitted smile can now have arbitrage of its own, which is not the rule's fault. So a rule counts as failing only at places where the two smiles have none:
+
+- a negative density counts at the strikes, or on the ray, that are averaged only if the densities of both smiles are not negative there;
+- a total variance that falls in time counts only if, in addition, the later smile is not below the earlier one at either of the two strikes that are averaged.
+
+This is what the theorems say, ray by ray. On a ray on which the two smiles are in order, averages along rays never fall in time. So the part of the claims on arbitrage (c, 2d, 3d, 4d) asks for the condition of the theorem on every pair, and for no negative density in this sense.
+
+**Without a value.** Where a rule does not converge between two smiles, or a local volatility is not defined because the total variance falls, the programs do what they did before: the day does not count for this rule, and the local volatility counts as zero. We report how often this happens.
+
 ## Deviations
 
 1. **Index closes of 2023.** Decided on 24 December 2026, before the option quotes were requested (the access test above apart). ThetaData's free plan has option chains from June 2023 but the index from January 2024 only. The closes of June to December 2023 come from FRED's series SP500 instead, with 3 July and 24 November 2023 as early closes. The two sources agree to the cent on all 502 trading days of 2024 and 2025. The close decides only which side of a strike is read, put or call, and which strikes near the money give the forward. As a check, the claims are also reported for 2023 and 2024 apart.
