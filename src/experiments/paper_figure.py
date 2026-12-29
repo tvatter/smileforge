@@ -21,9 +21,10 @@ rule, total variance linear in time at a fixed strike.
   percentage point.
 - paper-skew.pdf: the error of the skew V'(0) between expiries at least five
   times apart (`thin-0.8`), by the position of the hidden expiry between the two
-  kept ones on the scale of log V(0), as medians and quartiles over the hidden
-  expiries. The smiles are those of the fit to every expiry, and both rules have
-  the level of the hidden expiry, as in rules_report.skews.
+  kept ones on the scale of log V(0): means over days, where a day counts with
+  the mean over its hidden expiries, and their 95% intervals as above. The
+  smiles are those of the fit to every expiry, and both rules have the level of
+  the hidden expiry, as in rules_report.skews.
 
 The program prints the numbers that the paper types. It takes about a minute.
 The snapshots must be under $SMILEFORGE_DATA/snapshots.
@@ -54,7 +55,7 @@ from .benchmark.rules_report import (
   chords,
 )
 from .benchmark.rules_run import MAIN, chains, level_between, smiles_of
-from .note_figure import FIT, QUOTE, TRUTH, style
+from .note_figure import FIT, TRUTH, style
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -69,9 +70,10 @@ PARTS = np.linspace(0, 1, 11)  # of the way between two kept expiries
 LEVELS = "linear", "power", "own"
 BPS = 1e4  # basis points of volatility
 LOOK = {
-  BASE: dict(color=TRUTH, lw=1.2, ls=(0, (4, 1.5)), label="usual rule"),
+  BASE: dict(color=TRUTH, lw=1.2, label="usual rule"),
   RULE: dict(color=FIT, lw=1.2, label="$V$ along rays"),
 }
+DOTS = dict(lw=0.8, ls=(0, (1, 1.6)))
 
 
 def smiles(t, e, tau):
@@ -148,21 +150,36 @@ def day(key):
   date = f"{market.snapshot:%Y%m%d}"
   return (
     [x.assign(day=date) for x in distances(prep, t, e, tau, designs)],
-    errors(every, prep.T[e], tau, *designs[SPARSE]),
+    errors(every, prep.T[e], tau, *designs[SPARSE]).assign(day=date),
   )
 
 
-def quartiles(g):
-  """The three quartiles of every column of a grouped table."""
-  return [g.quantile(q) for q in (0.25, 0.5, 0.75)]
+def means(daily):
+  """The mean over days of each rule, and its 95% interval: from a table with a
+  row for each class and day and a column for each rule, a table for each rule
+  with the columns mean, lo95 and hi95 and a row for each class."""
+  out = {r: {} for r in LOOK}
+  for b, d in daily.groupby(level=0):
+    for r in LOOK:
+      a = d[r].droplevel(0).dropna()
+      at = blocks(a.index, WEEKS)
+      out[r][b] = bootstrap(a.to_numpy(), np.zeros(len(a)), at)
+  names = {"diff": "mean", "lo95": "lo95", "hi95": "hi95"}
+  return {
+    r: pd.DataFrame(t).T[[*names]].rename(columns=names) for r, t in out.items()
+  }
 
 
-def draw(ax, x, parts, ends=()):
-  """The median of both rules at x, and a band between the other quartiles."""
+def draw(ax, x, lines, ends=()):
+  """The mean of both rules at x, solid, and its interval, dotted. All of them
+  have the values `ends` at the first and the last x, if there are any."""
   for r, look in LOOK.items():
-    lo, mid, hi = (np.r_[ends[:1], p[r], ends[1:]] for p in parts)
-    ax.fill_between(x, lo, hi, color=look["color"], alpha=0.16, lw=0)
-    ax.plot(x, mid, **look)
+    mean, *interval = (
+      np.r_[ends[:1], t, ends[1:]] for _, t in lines[r].items()
+    )
+    ax.plot(x, mean, **look)
+    for end in interval:
+      ax.plot(x, end, color=look["color"], **DOTS)
 
 
 def frame():
@@ -173,38 +190,18 @@ def frame():
   return fig, ax
 
 
-def means(x):
-  """The mean over days of the distance of each rule from the mid, by bin, and
-  its 95% interval: a table with the columns mean, lo95 and hi95 per rule."""
-  g = x.groupby(["bin", "day", "cycle"])[[*LOOK, "mids"]].sum()
-  daily = g[[*LOOK]].div(g.mids, axis=0).groupby(["bin", "day"]).mean()
-  out = {r: {} for r in LOOK}
-  for b, d in daily.groupby("bin"):
-    for r in LOOK:
-      a = d[r].droplevel("bin").dropna()
-      at = blocks(a.index, WEEKS)
-      out[r][b] = bootstrap(a.to_numpy(), np.zeros(len(a)), at)
-  names = {"diff": "mean", "lo95": "lo95", "hi95": "hi95"}
-  return {
-    r: pd.DataFrame(t).T[[*names]].rename(columns=names) for r, t in out.items()
-  }
-
-
 def quotes_figure(x, path):
   """x: the rows of `distances` of all days."""
   inside = x[x.bin.between(1, len(BINS) - 1)]
-  lines = means(inside)
+  g = inside.groupby(["bin", "day", "cycle"])[[*LOOK, "mids"]].sum()
+  lines = means(g[[*LOOK]].div(g.mids, axis=0).groupby(["bin", "day"]).mean())
   half = (inside.half / inside.mids).groupby(inside.bin).median()
   at = (BINS[1:] + BINS[:-1]) / 2
-  dots = dict(lw=0.8, ls=(0, (1, 1.6)))
   fig, ax = frame()
-  for r, look in LOOK.items():
-    ax.plot(at, lines[r]["mean"], **look | dict(ls="-"))
-    for end in ("lo95", "hi95"):
-      ax.plot(at, lines[r][end], color=look["color"], **dots)
+  draw(ax, at, lines)
   ax.plot(at, 0 * at, color="black", lw=0.8, label="observations")
   for side in (-half, half):
-    ax.plot(at, side, color="black", **dots)
+    ax.plot(at, side, color="black", **DOTS)
   ax.set_ylim(-27, 39)
   ax.set_xlabel("$k/V(0)$")
   ax.set_ylabel("interpolated volatility minus mid (bps)")
@@ -224,11 +221,11 @@ def quotes_figure(x, path):
 def skew_figure(x, path):
   """x: the rows of `errors` of all days."""
   own = x[[f"{r}_own" for r in LOOK]].set_axis(list(LOOK), axis=1)
-  parts = quartiles(own.groupby(np.digitize(x["at"], PARTS)))
+  lines = means(own.groupby([np.digitize(x["at"], PARTS), x.day]).mean())
   at = np.r_[0, (PARTS[1:] + PARTS[:-1]) / 2, 1]
   fig, ax = frame()
-  ax.axhline(0, color=QUOTE, lw=0.7)
-  draw(ax, at, parts, ends=(0, 0))  # both rules are exact at kept expiries
+  ax.axhline(0, color="black", lw=0.8)
+  draw(ax, at, lines, ends=(0, 0))  # both rules are exact at kept expiries
   ax.set_ylim(-17, 9)
   names = "earlier\nkept expiry", "halfway", "later\nkept expiry"
   ax.set_xticks([0, 0.5, 1], labels=names)
@@ -237,11 +234,12 @@ def skew_figure(x, path):
   fig.savefig(path, bbox_inches="tight", pad_inches=0.02)
   for r in LOOK:
     size = ", ".join(f"{x[f'{r}_{n}'].abs().mean():.1f} {n}" for n in LEVELS)
-    lo, mid, hi = (p[r] for p in parts)
+    lo, hi = lines[r].lo95, lines[r].hi95
+    mean = lines[r]["mean"]
     print(
       f"{r}: mean size of the error of the skew in percent by level: {size}; "
-      f"medians {mid.min():+.1f} to {mid.max():+.1f}, quartiles "
-      f"{lo.min():+.1f} to {hi.max():+.1f}"
+      f"means {mean.min():+.1f} to {mean.max():+.1f}, at most "
+      f"{(hi - lo).max() / 2:.1f} from the ends of their intervals"
     )
 
 

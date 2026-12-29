@@ -612,7 +612,7 @@ check(
   lost,
 )
 # SPX in 2026: the quotes of Figure 1, and the skews of Figure 3. The means
-# and medians that the text takes from the two figures need the quotes: `make
+# that the text takes from the two figures need the quotes: `make
 # paper-figures` prints them.
 run = root / "rules-spx-2026"
 x = pd.read_parquet(

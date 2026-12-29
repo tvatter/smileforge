@@ -809,7 +809,7 @@ $\gamma=1.2$, and \citet{guyon2022term} find that a power fits well beyond one m
 \end{minipage}\hfill
 \begin{minipage}[c]{0.50\textwidth}
 \caption{The relative error of the skew $V'(0)$ between expiries of the S\&P~500, each at least $5$ times as far away as the one before.
-Lines: median over all hidden expiries more than two weeks away, on the 242 days of 2026. Bands: the middle half of the errors. Both rules have the volatility
+Solid: averages over the 242 days of 2026, at the hidden expiries more than two weeks away. Dotted: their 95\% confidence intervals. Both rules have the volatility
 at the money of the hidden expiry, so the usual rule stands here for averages of $V^2$ at equal strike. The horizontal axis is the position $\mu$ of
 \eqref{eq:skew} between the two kept expiries.}
 \label{fig:skew}
@@ -817,12 +817,12 @@ at the money of the hidden expiry, so the usual rule stands here for averages of
 \end{figure}
 
 \Cref{fig:skew} shows both errors on the S\&P~500. As \eqref{eq:skew} predicts, they are largest halfway between two
-expiries. There averages of $V^2$ at equal strike make the skew too flat by about $12\%$ in the median, while the median
-error of averages of $V$ along rays stays within $1\%$ everywhere. The rays make this difference, and the volatility at the
+expiries. There averages of $V^2$ at equal strike make the skew too flat by about $12\%$ on average. For averages
+of $V$ along rays the mean error stays within $1\%$ everywhere. The rays make this difference, and the volatility at the
 money hardly matters for it. With that of the hidden expiry itself, the mean size of the error is $2.6\%$ along rays and
 $9.1\%$ at equal strike. With \eqref{eq:level-rule} it is $2.6\%$ and $9.0\%$, and with a linear variance $2.9\%$ and
 $8.7\%$.
-% typed: make paper-figures (medians), and check_typed.py from errors.parquet and smiles.parquet of rules-spx-2026.
+% typed: make paper-figures (means), and check_typed.py from errors.parquet and smiles.parquet of rules-spx-2026.
 
 Averages of $V^2$ along rays have the factor $\gamma^2-1$ (\cref{app:skews}). For a constant $\gamma>0$ other than $1$ their
 error is larger than that of averages of $V$, and for $\gamma$ between $0.5$ and about $1.37$ it is smaller than at equal
