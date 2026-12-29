@@ -705,13 +705,13 @@ neighboring expiries $T_0<T_1$. At a time $t$ in between we set
   s=\frac{\log(t/T_0)}{\log(T_1/T_0)} .
 \end{equation}
 So the total variance at the money is a power of time between the two expiries. This choice increases with time, and it is
-exact if the implied volatility at the money is constant between the two expiries. It has no parameter, but it depends on
-how time is measured and on the date from which it is counted, here that of the quotes.
-\citet[footnote~4]{ulrich2020option} suggest a volatility that is linear in $\log t$, which is close to it. The usual rule
-takes a total variance at the money that is linear in time, which does not depend on this date. The two choices differ
-where the listed expiries are far apart. For the S\&P~500 in 2026, between expiries that are spaced by a factor of at least
-five, the linear variance misses the volatility at the money by \nLevelLinearFive\% of its value on average, and the power
-of time by \nLevelPowerFive\% (Section~\ref{S-sec:level} of the supplement compares more choices).
+exact if the implied volatility at the money is constant between the two expiries. It has no parameter, but it depends on how
+time is measured and on the date from which it is counted, here that of the quotes. \citet[footnote~4]{ulrich2020option}
+suggest a volatility that is linear in $\log t$, which is close to it. The usual rule takes a total variance at the money
+that is linear in time, which does not depend on this date. The two choices differ where the listed expiries are far apart.
+For the S\&P~500 in 2026, between expiries that are spaced by a factor of at least five, the linear variance misses the
+volatility at the money by \nLevelLinearFive\% of its value on average, and the power of time by \nLevelPowerFive\%
+(Section~\ref{S-sec:level} of the supplement has more choices).
 
 \paragraph{The skew.} Let
 $a=V(0)$ be the total volatility of a smile at the money and $b=V(0)V'(0)$ half the slope
@@ -770,8 +770,7 @@ strike. At $\gamma=1.2$ the factors are $0.24$ for $V$ along rays, $0.44$ for $V
 
 At $\gamma=1$, averages of $V$ along rays find the skew exactly. So do averages of $V^2$ and of $\log V$ along rays, and
 averages of the shape $V^2/V(0)^2$ at equal $k/V(0)$ (\cref{app:skews}). At equal strike the factor is $-1$. So at long
-maturities it matters that the strike is scaled by the volatility, and less which function of the smile is
-averaged.
+maturities it matters that the strike is scaled by the volatility, and less which function of the smile is averaged.
 
 For the S\&P~500 we therefore expect a clear gain over equal strike at long maturities. Within the first two weeks we expect
 little: there $\gamma$ is near $3/2$, where the two rules have errors of the same size. It is \nGammaShort{} in
