@@ -10,8 +10,12 @@ RUNS has the folders rules-DATA (`bench rules DATA --fits svi`) and smiles-DATA
 - smiles.csv, a row for each data set: the fits and those refused by the check;
   the pairs of neighboring smiles that crossed after the first step of the fit,
   the smiles that the second step changed, and by how much; the smiles that
-  meet none of the paper's conditions; and the distance from the quotes on the
-  chain that hides nothing, at expiries more than two weeks away.
+  meet none of the paper's conditions; the pairs of neighboring smiles that fail
+  that of the theorem on averages of V, where both have to meet the same one of
+  its two on every ray (rules.conditions), with their largest V^2 - k V V' on
+  the rays between the quotes, and the least density of the averages of all
+  pairs; and the distance from the quotes on the chain that hides nothing, at
+  expiries more than two weeks away.
 """
 
 import argparse
@@ -46,6 +50,13 @@ def smiles(runs, ds):
   out |= {
     f"without_{c}": int((~s[c]).sum()) for c in ("volatility", "variance")
   }
+  g = pd.read_parquet(
+    runs / f"rules-{ds}" / "gaps.parquet",
+    columns=["clock", "ok", "reach_quoted", "g_rays"],
+  )
+  g = g[g.clock == rr.main_clock(g)]
+  out |= dict(gaps=len(g), gaps_fail=int((~g.ok).sum()))
+  out |= dict(fail_quoted=g.reach_quoted[~g.ok].max(), density=g.g_rays.min())
   out |= {
     f"change{100 * p:g}": far.change.quantile(p) for p in (0.5, 0.95, 0.99)
   }

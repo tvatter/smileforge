@@ -935,7 +935,8 @@ def svi(root, m):
   names = dict(zip(COST, ("One", "Two", "White")))
   for r, name in names.items():
     c = rr.pooled([t for ds in DATA for t in m[ds][days].values()], "rays", r)
-    pct(f"SviPool{name}", c["change"], digits=1, sign=True)
+    side = 1 if r == WHITE else -1
+    pct(f"SviPool{name}", side * c["change"], digits=1)
     notes.append(f"all rows, SVI, from {r}: {interval(c, 1)}")
     says(c["change"] <= 0.1, f"supplement: SVI, the cost against {r}")
   # the test on every row, and where it has another outcome than with CVI
@@ -945,16 +946,20 @@ def svi(root, m):
     for k in e
     for r in ("usual", "strike", SQUARE, *COST, *PUBLISHED)
   }
-  usual = [test[THIRD, k, "usual"] for k in e]
-  put("SviRows", len(e))
-  put("SviTest", sum(v == 1 for v in usual))
-  says(min(usual) >= 0, "supplement: SVI, nowhere behind the usual rule")
   turned = [x[1:] for x, v in test.items() if v * test[MAIN, x[1], x[2]] == -1]
   notes.append(f"SVI, a significant difference of the other sign: {turned}")
-  put("SviTurned", len(turned))
-  put("SviTests", len(test) // 2)
+  says(not turned, "supplement: SVI, no significant difference turns round")
   s = pd.read_csv(root / "svi" / "smiles.csv").set_index("data").loc[[*DATA]]
-  says(not s.without.any(), "supplement: SVI, the conditions of all smiles")
+  says(
+    not s[["without_volatility", "without_variance"]].any(axis=None),
+    "supplement: SVI, the conditions of all smiles",
+  )
+  says(
+    s.fail_quoted.max() <= 24 and s.density.min() > 0,
+    "supplement: SVI, the pairs that fail the condition of the theorem",
+  )
+  put("SviPairs", s.gaps.sum())
+  put("SviPairsFail", s.gaps_fail.sum())
   put("SviSmiles", (s.smiles_all + s.smiles_few).sum())
   put("SviFits", s.fits.sum())
   put("SviRefused", s.refused.sum())
@@ -962,6 +967,7 @@ def svi(root, m):
   put("SviOff", one.off)
   put("SviOffMain", cvi.off)
   pct("SviInside", one.inside)
+  span("SviInsideRest", s.inside.drop("spx-2026"))
   pct("SviInsideMain", cvi.inside, digits=1)
   pct("SviCrossed", one.crossed_all)
   put("SviChange", one.change50)
