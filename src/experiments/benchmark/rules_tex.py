@@ -90,7 +90,7 @@ For several data sets, if the report has them all:
   hides nothing, `cycle` and the denser of the sparse chains, then the single
   stocks with each pair of expiries once: the pairs of neighbors; those on which
   the total variance of White's rule falls in time between quoted strikes, the
-  median and the largest fall in points of volatility, half the spread there,
+  median and the largest fall in basis points, half the spread there,
   the share of the falls in percent that are larger, and the pairs on which the
   quotes force a fall;
 - stocks-growth: the pairs of single stocks by theta, the growth of the total
@@ -717,7 +717,8 @@ def falls(tab):
           *start,
           f"{r.pairs:,.0f}",
           f"{r.fail:,.0f}",
-          *fixed(r[["median", "max", "half"]]),
+          *fixed([100 * r["median"]], 2),
+          *fixed(100 * r[["max", "half"]], 1),
           *fixed([100 * r.above], 0),
           f"{r.forced:,.0f}",
         )

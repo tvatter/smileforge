@@ -223,7 +223,7 @@ def test_the_table_of_the_falls():
     **dict(asked=2, forced=1),
   }
   tab = pd.concat({"ndx": tab}, names=["data"])
-  row = ["4", "2", "1.000", "1.500", "1.000", "50", "1"]
+  row = ["4", "2", "100.00", "150.0", "100.0", "50", "1"]
   assert [*rules_tex.falls(tab)] == [
     " & ".join(["Nasdaq-100, 2023--2026", "nothing hidden", *row]) + r"\\"
   ]
