@@ -36,15 +36,14 @@ Numbers with the letters SM belong to this supplement, all others to the article
 section opens with the question that it answers and with the section of the article that
 it belongs to.
 
-\paragraph{Names.} A rule has a \emph{guarantee} if it excludes static arbitrage between two smiles, some rules under a
-condition on each of them. The \emph{level} of a rule is its volatility at the money between two
-expiries, and a \emph{clock} is a measure of time. The \emph{usual rule} averages $V^2$ at equal strike with the \emph{linear}
-level, a total variance at the money that is linear in time. All other averages have the
-level \eqref{A-eq:level-rule}, a \emph{power of time}, unless a table says otherwise. The
-\emph{hidden} level is the volatility at the money of the hidden expiry, cut to the range
-of its two neighbors. \emph{Equal strike} stands for averages of $V^2$ at equal strike and
-\emph{rays} for averages of $V$ along rays. \emph{White's rule} averages $\log V$ at equal $k/\sqrt T$, and averages of the
-\emph{shape} are those of $V^2/V(0)^2$ at equal $k/V(0)$.
+\paragraph{Names.} A rule has a \emph{guarantee} if it excludes static arbitrage between two smiles. For some rules this
+takes a condition on each smile. The \emph{level} of a rule is its volatility at the money between two expiries, and a
+\emph{clock} is a measure of time. The \emph{usual rule} averages $V^2$ at equal strike with the \emph{linear} level, a total
+variance at the money that is linear in time. All other averages have the level \eqref{A-eq:level-rule}, a \emph{power of
+time}, unless a table says otherwise. The \emph{hidden} level is the volatility at the money of the hidden expiry, cut to the
+range of its two neighbors. \emph{Equal strike} stands for averages of $V^2$ at equal strike and \emph{rays} for averages of
+$V$ along rays. \emph{White's rule} averages $\log V$ at equal $k/\sqrt T$, and averages of the \emph{shape} are those of
+$V^2/V(0)^2$ at equal $k/V(0)$.
 
 \paragraph{Chains and errors.} In the \emph{full} chain every third expiry is hidden. In
 the \emph{monthly} chain, for the indexes only, the standard monthly contracts are kept
@@ -225,10 +224,10 @@ all four hold.}
 
 \question{How did we choose the level, and why does a linear one fail?}{Sections~\ref{A-sec:skew}
 and~\ref{A-sec:design}}%
-With the linear level the main claim of set 1 failed for SPX. \Cref{tab:level-choice} compares this level with others, on the
-quotes of SPX that we had used by then. The power of time is the best of the five levels that use the two neighbors only, or
-within $0.01$ percentage points of the best. Six smooth curves through all kept expiries
-are mostly a little better on the sparse chains and worse on the full one.
+With the linear level the main claim of set 1 failed for SPX, because this level is too high. So we
+compared it with others, on the quotes of SPX that we had used by then (\cref{tab:level-choice}). The power of time is the
+best of the five levels that use the two neighbors only, or within $0.01$ percentage points of the best. Six smooth curves
+through all kept expiries are mostly a little better on the sparse chains and worse on the full one.
 
 % typed: protocol.md, "How the level was chosen".
 \begin{table}[tbp]
@@ -313,12 +312,16 @@ at equal probability, have about the same error (\cref{tab:rules}). The three mo
 of call prices have larger ones. On bitcoin and ether the order of the rules is about that of the sparse chains. The tables of the
 article and \cref{tab:loose,tab:loose-second} have the other chains.
 
-\Cref{tab:intervals} has the changes from averages of $V^2$ along rays, and from the five published rules that exclude arbitrage, to averages of $V$ along rays. Against averages of $V^2$ every interval is below zero. Against the published rules all intervals on the sparse chains are below zero. Averages of strikes at equal probability are
-closer than ours on the monthly chains of SPX, on its cycle in 2023 and 2024, and by 1\% to 2\% on the cycle and the monthly chain of the Russell~2000. Only on the monthly chains of SPX are these intervals above zero. For the other
-four rules every interval is below zero.
+\Cref{tab:intervals} compares averages of $V$ along rays with those of $V^2$ and with the five published rules that exclude
+arbitrage. Against averages of $V^2$ every interval is below zero, and so it is against four of the published rules. Against
+averages of strikes at equal probability all intervals on the sparse chains are below zero, but these averages are closer
+than ours on the monthly chains of SPX, on its cycle in 2023 and 2024, and by 1\% to 2\% on the cycle and the monthly chain
+of the Russell~2000. Only on the monthly chains of SPX are these intervals above zero.
 
-The asterisks in the tables of the article come from the test of Section~\ref{A-sec:design}, with Student's $t$, and the intervals here are percentiles of the resamples. The two can differ if there are few blocks. In \nTestApart{} of the \nTestPairs{} comparisons of
-\cref{tab:intervals,tab:changes} the interval excludes zero, but the difference has no asterisk. The reverse does not occur.
+These intervals and the asterisks in the tables of the article can disagree if there are few blocks. The intervals are
+percentiles of the resamples, and the asterisks come from the test of Section~\ref{A-sec:design}, with Student's $t$. In
+\nTestApart{} of the \nTestPairs{} comparisons of \cref{tab:intervals,tab:changes} the interval excludes zero, but the
+difference has no asterisk. The reverse does not occur.
 
 % rules-full.tex of make_numbers.py (power_far.csv of rules-report).
 \begin{table}[tbp]
@@ -363,13 +366,13 @@ options on, & $V^2$ along & equal & local & implicit & & call\\
 \section{The rules without a guarantee}\label{sec:loose}
 
 \question{How much closer to the quotes are the rules without a guarantee, and is the difference more than chance?}{Section~\ref{A-sec:cost}}%
-On the sparse chains the errors of White's rule and of averages of the shape are equal to ours or lower, by up to \nCloseBest\%.
-Averages at equal $d_1$ or $d_2$ are between \nDeltaBest\% closer and \nDeltaWorst\% farther. On bitcoin and ether all these
-differences are below \nCloseCoin\%. On the cycle the best rule without a guarantee has errors \nCycleCostOld\% and
-\nCycleCostSpx\% below those of $V$ along rays on SPX in the two periods and \nCycleCostRut\% on the Russell~2000, and on the
-Nasdaq-100 none of them is closer. \Cref{tab:changes} has the changes of the error to ours from the usual rule and from three
-rules without a guarantee, with intervals, and \cref{tab:loose,tab:loose-second} have the errors of all rules without a
-guarantee, with either fit.
+On the sparse chains the errors of White's rule and of averages of the shape are equal to ours or lower, by up to
+\nCloseBest\%. Averages at equal $d_1$ or $d_2$ are between \nDeltaBest\% closer and \nDeltaWorst\% farther. On bitcoin and
+ether all these differences are below \nCloseCoin\%. On the cycle the best rule without a guarantee has errors
+\nCycleCostOld\% and \nCycleCostSpx\% below those of $V$ along rays on SPX in the two periods and \nCycleCostRut\% on the
+Russell~2000, and on the Nasdaq-100 none of them is closer. \Cref{tab:changes} has the changes from the usual rule and from
+three rules without a guarantee to ours, with intervals, and \cref{tab:loose,tab:loose-second} have the errors of all rules
+without a guarantee, with either fit.
 
 \paragraph{All rows together.} Over the \nRows{} rows, the geometric mean of the ratios of the errors is \nPoolWhite\% above one against White's rule (95\% interval from \nPoolWhiteLo\% to \nPoolWhiteHi\%), \nPoolShape\% against averages of the shape
 (\nPoolShapeLo\% to \nPoolShapeHi\%) and \nPoolLog\% against those of $\log V$ along rays (\nPoolLogLo\% to \nPoolLogHi\%). It is \nPoolOne\% below one at equal $d_1$ (\nPoolOneLo\% to \nPoolOneHi\%) and \nPoolTwo\% below at equal $d_2$
@@ -626,9 +629,9 @@ on every ray, with the first fit.}
 
 \question{How much of the gain over the usual rule comes from the level, and how much from the
 rays?}{Section~\ref{A-sec:maturity}}%
-\Cref{tab:levels} has the errors on all chains for three levels, and
-\cref{tab:levels-used} the quotes that we had used before. \Cref{tab:same} gives the change
-from equal strike to rays at each level.
+Both matter, and for bitcoin and ether the level brings most of the gain. \Cref{tab:levels} has the
+errors on all chains for three levels, and \cref{tab:levels-used} those on the quotes that we had used before.
+\Cref{tab:same} gives the change from equal strike to rays at each level.
 \begin{itemize}
 \item On the full chains of the indexes all these errors are small, and the choice of the
   rule hardly matters.
@@ -722,11 +725,11 @@ along rays, both with the same level.}
 the unit of the error?}{Sections~\ref{A-sec:design}
 and~\ref{A-sec:maturity}}%
 On the sparse chains no choice and no year turns a gain into a loss. \Cref{tab:robust,tab:robust-coins} repeat the two main
-comparisons there with other choices, and for each year alone. One weight for each hidden expiry takes the place of one weight
-for each quote, the intervals resample single weeks or blocks of 13 weeks, the smiles come from the second fit, or there is no
-fit at all, only straight lines through the middle of the quoted spreads. But in some years the gain is so small that its
-interval contains zero: over both rules on the Russell~2000 in 2024, and at the factor $2.2$ also over equal strike for bitcoin
-in 2023 and for ether in 2022 and 2023.
+comparisons there for each year alone, and with other choices: one weight for each hidden expiry instead of one for each
+quote, intervals from single weeks or from blocks of 13 weeks, smiles from the second fit, or no fit at all, only straight
+lines through the middle of the quoted spreads. But in some years the gain is so small that its interval contains zero: over
+both rules on the Russell~2000 in 2024, and at the factor $2.2$ also over equal strike for bitcoin in 2023 and for ether in
+2022 and 2023.
 % typed: robust.csv of rules-report, cases 2023 and 2024.
 On the other chains of the indexes there are losses against the usual rule in single years. On the monthly
 chain the change is $+62\%$ [$-7$, $+207$] on the Russell~2000 in 2023, $+11\%$ [$-19$, $+45$] on the
@@ -1069,12 +1072,13 @@ line is the closer one for them on most days, except for SPX in 2026. For bitcoi
 about the same, and for ether in 2025 the second one is closer on most days.
 
 % typed: exponents.csv, power_maturity.csv of rules-report.
-The prediction from the exponent, that the rays are closer than equal strike below $3/2$ and farther above, fails in four of the 20 classes of
-\cref{tab:maturity-other,tab:maturity-indexes}. For SPX from July to December 2025 it is $1.32$ [$1.23$, $1.43$]
-within two weeks, but the error along rays is above that at equal strike on both sparse chains
-($0.918$ against $0.894$ at the factor $2.2$ and $1.659$ against $1.527$ at the factor $5$). For the Russell~2000 it is $1.58$ between 14 and 60 days and $1.67$ within two weeks,
-and for SPX in 2023 and 2024 it is $1.66$ between 14 and 60 days, but there the rays have the smaller error on both chains. For SPX in 2026 within two weeks (Table~\ref{A-tab:maturity} of the article) the exponent is just below
-$3/2$, with an interval that contains it, and the rays have the larger error.
+By the exponent, the rays should be closer than equal strike where it is below $3/2$, and farther where it is above. This
+fails in four of the 20 classes of \cref{tab:maturity-other,tab:maturity-indexes}. For SPX from July to December 2025 the
+exponent is $1.32$ [$1.23$, $1.43$] within two weeks, but the error along rays is above that at equal strike on both sparse
+chains ($0.918$ against $0.894$ at the factor $2.2$ and $1.659$ against $1.527$ at the factor $5$). For the Russell~2000 it
+is $1.58$ between 14 and 60 days and $1.67$ within two weeks, and for SPX in 2023 and 2024 it is $1.66$ between 14 and 60
+days, but there the rays have the smaller error on both chains. For SPX in 2026 within two weeks (Table~\ref{A-tab:maturity}
+of the article) the exponent is just below $3/2$, with an interval that contains it, and the rays have the larger error.
 
 % lines-DATA of rules_tex.py.
 \begin{table}[tbp]

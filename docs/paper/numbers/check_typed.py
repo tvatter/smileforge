@@ -300,7 +300,7 @@ x = pd.read_csv(report / "exponents.csv").set_index(["data", "maturity"])
 v = x.loc[("spx-test", "0-14d")]
 check(
   "supplement",
-  f"it is ${v.g:.2f}$ [${v.lo95:.2f}$, ${v.hi95:.2f}$]",
+  f"the exponent is ${v.g:.2f}$ [${v.lo95:.2f}$, ${v.hi95:.2f}$]",
   True,
   v[["g", "lo95", "hi95"]].tolist(),
 )
