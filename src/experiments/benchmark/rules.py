@@ -634,9 +634,10 @@ RULES = {
 
 
 def _largest(smile, k):
-  """The largest V^2 - k V V' over the strikes k."""
+  """The largest V^2 - k V V' over the strikes k, or infinity if the smile has
+  a negative variance, and so no volatility, at one of them."""
   v, p = smile(k)
-  return float((v * v - k * v * p).max())
+  return float(np.nan_to_num(v * v - k * v * p, nan=np.inf).max())
 
 
 def conditions(lo, hi):

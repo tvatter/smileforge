@@ -695,6 +695,18 @@ def test_the_bound_holds_until_both_smiles_are_straight():
         assert ok == (al + be * k / 2 < BOUND)
 
 
+def test_a_smile_with_a_negative_variance_fails_the_condition():
+  from experiments.benchmark.rules import conditions
+
+  # The first one has no volatility from about k = 0.11 to 0.27, and is far
+  # below the bound everywhere else.
+  dips, flat = natural([0.2, -1.4, 0.1, 0.3, 2.0], [0.3, 0.0, 0.1, 0.1, 0.1])
+  with np.errstate(invalid="ignore"):
+    assert np.isnan(dips(0.2 * np.linspace(-2, 2, 401))[0]).any()
+    for pair in ((dips, flat), (flat, dips)):
+      assert not conditions(*pair)["ok"]
+
+
 @pytest.mark.parametrize(
   ("lo", "hi", "ok"),
   [
