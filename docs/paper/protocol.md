@@ -8,7 +8,7 @@ There are five rounds. The first two were fixed on 24 December 2026, the others 
 4. **The fourth round** starts at "Fourth round". It tests the second round's rule on two other indexes, the Nasdaq-100 and the Russell 2000. One claim fails, that nothing is lost on the full chain, by a small margin on the Russell 2000. The others hold: see "Results of the fourth round".
 5. **The fifth round** starts at "Fifth round". It is about single stocks, before announcements of results and on ordinary days. Every claim passed, but before announcements most of the gain comes from one name: see "Results of the fifth round".
 
-A review of the paper later asked for a few more numbers. They carry no claim and are in "Additions after a review". On 26 December everything ran once more with corrected forwards. The paper has the numbers of that run: see "The final run".
+A review of the paper later asked for a few more numbers. They carry no claim and are in "Additions after a review". On 26 December everything ran once more with corrected forwards. The paper has the numbers of that run: see "The final run". On 29 December CVI became the main fit of the paper in place of LSCW, with everything else as it was: see "Another main fit".
 
 Each time, this file and the code that makes every table were pushed before the new quotes were requested or exported. GitHub's log of pushes gives the times, here in UTC. The times of commits, downloads and runs further down are local, one hour ahead of UTC. On 24 December 2026: 20:51:58 and 20:57:33 for the first round, 22:32:16 for the second and 23:30:39 for the third. On 25 December: 11:40:14 for the fourth and 12:51:56 for the fifth. The commits named below stay available under the tags `paper-evidence-*`. Whatever departs from the protocol goes into the section "Deviations", with the reason.
 
@@ -1522,6 +1522,27 @@ With `all` nothing is hidden, so it has shares but no errors. A night is a step 
 - **The tests and the intervals** of the supplement never contradict each other in sign. In 4 of the 180 comparisons with an interval there the interval excludes zero and the test does not reject: `d1` on `cycle` of `spx-2026` and on `thin-0.4` of `rut`, `quantiles` on `monthlies` of `spx-2026`, and `usual` on `monthlies` of `ndx`.
 - **By row, from `white` and with LSCW,** the interval is above zero in 11 rows, below it on `cycle` and `monthlies` of `ndx`, and contains it in 7: `cycle` and `monthlies` of `spx-2026`, `thin-0.4` of `ndx` and the four of bitcoin and ether.
 - `spx-2026` has 51 weeks and thus 13 blocks, so its intervals are the roughest.
+
+## Another main fit
+
+Decided on 29 December 2026, when every result above was known and the paper was written. **From now on CVI is the main fit of the paper, and LSCW the second one.** Until now it was the other way round.
+
+**Why.** The question of the paper is how to interpolate between fitted smiles, and it should rest on a published method to fit them. LSCW is our own, from a paper that is not published yet and that uses the rule of this one. CVI is published, and the program has fitted it to the same quotes from the first round on. The results are not the reason: they are nearly the same with both fits.
+
+**What stays.** The rule and its level at the money, the other rules, the data, the clocks, the chains, the errors, the claims with their thresholds, and the settings of both fits. Every number with LSCW above stays as it is. The claims were fixed for LSCW, and their outcomes with LSCW are those that count as tests on new data. With CVI they are the same tests of a second fit, whose outcomes we knew when we decided this, except for those named below. The paper says so.
+
+**What we knew with CVI**, from the final run. Of the claims on the data of their own round, those that fail with CVI are (a) on `spx-2023-24` with both sparse chains, (3c) on the full chain of both coins and (4c) on RUT. All others that had been evaluated hold. LSCW fails on the same ones, and also on (3a).
+
+**What had not been computed with CVI**, and is computed now, after this text is committed:
+
+1. **Claim (d)**, that the clock matters more than the rule: `one-out` on `spx-2023-24`, `rays` with the linear level. It passes if the error in trading time is at most half of that in calendar time, on the same days. The runs had calendar time on the indexes with LSCW only. The same comparison on the other index data has no pass rule, as before.
+2. **Claim (3a)**, that slower weekends help on the coins: `rays` with the new level, full chain within two weeks, on `btc-2022-24` and on `eth-2022-24`. It passes if the mean error is at least 10% lower than in calendar time and the 95% interval of the difference is below zero. The fits exist, but the claim was not evaluated on them.
+3. **Claim (4e)**, that the local volatility of a sparse chain is closer to that of the full chain: `thin-0.4` and `thin-0.8` beyond two weeks, on `ndx` and on `rut`, on all days and from 1 July 2025 on. It passes if the mean error is at least 10% lower than with the usual rule and the 95% interval of the difference is below zero. The full chain and the sparse ones are both fitted by CVI. The error is the one defined in the fourth round.
+4. **Without a pass rule:** the local volatility on the other data sets and on the single stocks, the prices in money on `spx-2026` and `spx-2023-24`, the options out of the money of the single stocks, and the falls of the total variance of `white` on the single stocks (points 14 and 15).
+
+The intervals of the claims resample single weeks, as before. We report every outcome, passed or not, and nothing is chosen after it.
+
+**The repair, in numbers.** The library changes smiles that fail its certificate, as little as needed, until they pass, and refuses them otherwise. The paper did not say how often, nor by how much. It now does, for CVI. *How often* is the share of the days whose smiles needed at least one step of the repair, on the chain that hides nothing, for each data set. *By how much* is measured on every day of `spx-2026`, on the same chain: at each quote that the fit uses, the distance between the implied volatility of the smile before the repair and after it. We give its median and its 95% and 99% quantiles over all quotes of all days, in basis points, those of the unchanged smiles included, and the largest.
 
 ## Deviations
 
