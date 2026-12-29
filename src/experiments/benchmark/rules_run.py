@@ -245,6 +245,8 @@ def smiles_of(fit, q, times):
   r = solve(np.c_[times, q.k, q[cols].to_numpy() * scale])
   ends = q.groupby("e").k.agg(["min", "max"]).to_numpy()
   s = r.surface
+  if hasattr(s, "smiles"):  # raw SVI (svi.py), which is no spline
+    return s.smiles(ends), s, r.repairs
   smiles = [Smile(s.family, *x) for x in zip(s.parameters, ends, s.times)]
   return smiles, s, r.repairs
 
