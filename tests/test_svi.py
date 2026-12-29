@@ -12,6 +12,7 @@ pd = pytest.importorskip("pandas", reason="benchmark group not installed")
 pytest.importorskip("clarabel", reason="benchmark group not installed")
 
 from experiments.benchmark import black, rules, rules_run, svi  # noqa: E402
+from experiments.benchmark.prep import build_market  # noqa: E402
 from experiments.benchmark.svi import (  # noqa: E402
   SVI,
   certify,
@@ -20,6 +21,7 @@ from experiments.benchmark.svi import (  # noqa: E402
   everywhere,
   fit_svi,
 )
+from experiments.benchmark.synthetic import market  # noqa: E402
 from smileforge import Rejected  # noqa: E402
 
 # (a, b, rho, m, sigma). The example of Axel Vogt in Gatheral and Jacquier
@@ -200,12 +202,10 @@ def test_a_smile_with_butterflies_is_fitted_without():
   assert np.abs(out[0](k)[0] - SVI(*VOGT)(k)[0]).max() > 1e-3
 
 
-def test_the_interface_of_the_rules(monkeypatch):
+def test_the_interface_of_the_rules():
   k = np.linspace(-0.6, 0.35, 40)
   q = quotes(equity(), TIMES, k)
   t = pd.DataFrame(q, columns=["T", "k", "mid_iv", "iv_bid", "iv_ask"])
-  columns = ["mid_iv", "iv_bid", "iv_ask"]
-  monkeypatch.setitem(rules_run.FITS, "svi", (fit_svi, columns))
   s, surface, repairs = rules_run.smiles_of("svi", t.assign(e=t["T"]), q[:, 0])
   assert repairs == 0
   assert len(s) == len(TIMES)
@@ -223,3 +223,16 @@ def test_the_interface_of_the_rules(monkeypatch):
     np.testing.assert_allclose(got, black.otm(k, smile(k)[0] ** 2), rtol=1e-9)
   low, mid, high = (surface.otm(t, k) for t in (0.1, 0.2, 0.3))
   assert ((low < mid) & (mid < high)).all()
+
+
+def test_only_a_run_that_names_svi_has_it():
+  mk = build_market(market("smooth", n=5, strikes=16)[0])
+  only = dict(designs=["one-out"])
+  some = pd.DataFrame(rules_run.score(mk, "A", ["rays"], **only)[2])
+  assert set(some.fit) == {"lscw", "cvi", "none"}
+  e, g, f, _ = map(pd.DataFrame, rules_run.score(mk, "A", fits=["svi"], **only))
+  assert f.ok.all()
+  assert set(f.fit) == set(e.fit) == set(g.fit) == {"svi"}
+  # Every rule has a price at every quote.
+  assert set(e.rule) == {*rules.RULES, "library"}
+  assert np.isfinite(e[[*rules_run.LEVELS]]).all(axis=None)

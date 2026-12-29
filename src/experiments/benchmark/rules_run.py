@@ -37,7 +37,8 @@ coordinate (rules.conditions, rules.violations, rules.densities).
 
 A run can be restricted to some of the rules, which saves most of its time, and
 to some of the fits and designs. MAIN is the fit of the paper's results, and
-SECOND the one that repeats them.
+SECOND the one that repeats them. THIRD, raw SVI, repeats the main comparisons
+too, but only a run that names it has it.
 
 A run writes four tables into a new directory: errors (a row per held-out
 expiry, region of strikes and rule, with sums over quotes), gaps (a row per
@@ -73,8 +74,9 @@ from .rules import (
   weight,
 )
 from .splits import between
+from .svi import fit_svi
 
-MAIN, SECOND = "cvi", "lscw"
+MAIN, SECOND, THIRD = "cvi", "lscw", "svi"
 
 # The settings of LSCW: the scales of its prior on the log of the level and on
 # the shape, those of its coupling and of its roughness, and the most steps of
@@ -114,6 +116,7 @@ FITS = {
   "lscw": (lscw, ["mid_iv", "err"]),
   "cvi": (fit_cvi, ["mid_iv", "iv_bid", "iv_ask"]),
   "none": (None, []),
+  "svi": (fit_svi, ["mid_iv", "iv_bid", "iv_ask"]),
 }
 MIN_QUOTES = 12  # an expiry with fewer is left out of the snapshot
 REGIONS = ("core", "shoulder", "wing")  # |z| <= 1, <= 2.5 and beyond
@@ -282,7 +285,7 @@ def chains(market):
 
 def score(market, key, rules=None, fits=None, designs=None):
   """The rows of errors, gaps, fits and smiles of one snapshot, for some rules,
-  fits and designs or all."""
+  fits and designs or all. THIRD is left out unless `fits` has it."""
   prep, t, e, parts = chains(market)
   parts = {k: x for k, x in parts.items() if k in (designs or parts)}
   T, index = prep.T[e], market.underlying in INDEXES
@@ -291,11 +294,12 @@ def score(market, key, rules=None, fits=None, designs=None):
     day=f"{market.snapshot:%Y%m%d}",
     underlying=market.underlying,
   )
+  fits = fits or [x for x in FITS if x != THIRD]
   errors, gaps, found, smiles = [], [], [], []
   for c, (clock, time_to) in enumerate(clocks(market).items()):
     tau = time_to[e]
     tied = bool((np.diff(tau) <= 0).any())
-    for (design, (kept, held)), fit in product(parts.items(), fits or FITS):
+    for (design, (kept, held)), fit in product(parts.items(), fits):
       if c and index and (design != "one-out" or fit not in (MAIN, SECOND)):
         continue
       if (design, fit) == ("all", "none"):
