@@ -130,27 +130,28 @@ Of the ways to choose the kept expiries in \cref{sec:data}, this is the one wher
 \centering
 \definecolor{alongrays}{rgb}{0.145,0.490,0.878}% the blue of paper-hidden.pdf
 % The smiles are functions of the ray \y=k/V. The weight is uT, and vt follows
-% from it, so that a change of uT moves V_T, its points and the labels.
-\begin{tikzpicture}[x=7.8cm,y=13.8cm,>=stealth,font=\small,
+% from it, so that a change of uT moves V_T and its points.
+\begin{tikzpicture}[x=12.2cm,y=14.5cm,>=stealth,font=\small,
   declare function={
     uT=0.35;
     va(\y)=0.14-0.032*\y+0.012*\y*\y;
-    vb(\y)=0.34-0.055*\y+0.014*\y*\y;
+    vb(\y)=0.33-0.050*\y+0.014*\y*\y;
     vt(\y)=(1-uT)*va(\y)+uT*vb(\y);}]
-  \foreach \y in {-1.4,1.4}
-    \draw[gray!55] (0,0) -- ({1.05*\y*vb(\y)},{1.05*vb(\y)});
-  \draw[->] (-0.74,0) -- (0.56,0) node[right] {$k$};
-  \draw[->] (0,0) -- (0,0.42) node[above] {$V$};
-  \foreach \y in {-1.4,0,1.4}
+  \foreach \y in {-1,1}
+    \draw[gray!55] (0,0) -- ({1.13*\y*vb(\y)},{1.13*vb(\y)})
+      node[above,text=black!55] {$k/V=\y$};
+  \draw[->] (-0.58,0) -- (0.50,0) node[right] {$k$};
+  \draw[->] (0,0) -- (0,0.43) node[above] {$V$};
+  \foreach \y in {-1,0,1}
     \draw[line width=2.4pt,alongrays!55]
       ({\y*va(\y)},{va(\y)}) -- ({\y*vt(\y)},{vt(\y)});
-  \draw[thick] plot[domain=-1.62:1.62,samples=70,variable=\y]
+  \draw[thick] plot[domain=-1.75:1.30,samples=70,variable=\y]
     ({\y*va(\y)},{va(\y)});
-  \draw[thick] plot[domain=-1.55:1.55,samples=70,variable=\y]
+  \draw[thick] plot[domain=-1.27:1.30,samples=70,variable=\y]
     ({\y*vb(\y)},{vb(\y)});
-  \draw[thick,alongrays] plot[domain=-1.58:1.58,samples=70,variable=\y]
+  \draw[thick,alongrays] plot[domain=-1.55:1.35,samples=70,variable=\y]
     ({\y*vt(\y)},{vt(\y)});
-  \foreach \y in {-1.4,0,1.4} {
+  \foreach \y in {-1,0,1} {
     \fill ({\y*va(\y)},{va(\y)}) circle (1.3pt);
     \fill ({\y*vb(\y)},{vb(\y)}) circle (1.3pt);
     \draw[alongrays,fill=white] ({\y*vt(\y)},{vt(\y)}) circle (1.5pt);}
@@ -158,24 +159,27 @@ Of the ways to choose the kept expiries in \cref{sec:data}, this is the one wher
   \node[above right,inner sep=2.5pt] at (0,{vb(0)}) {$V_{i+1}(0)$};
   \node[above right,inner sep=2.5pt,alongrays] at (0,{vt(0)}) {$V_T(0)$};
   \node[below left,inner sep=3pt] at (0,{va(0)}) {$V_i(0)$};
-  \node[anchor=west] at (0.16,0.395)
+  \node[anchor=west] at (0.09,0.415)
     {$\displaystyle u_T=\frac{V_T(0)-V_i(0)}{V_{i+1}(0)-V_i(0)}$};
-  % the differences in V on the slanted rays, next to the middle of each piece
-  \foreach \y/\s in {-1.4/left,1.4/right} {
-    \node[\s,inner xsep=7pt] at
-      ({\y*(va(\y)+vt(\y))/2},{(va(\y)+vt(\y))/2-0.004})
-      {$u_T\,(v_{i+1}-v_i)$};
-    \node[\s,inner xsep=7pt] at
-      ({\y*(vt(\y)+vb(\y))/2},{(vt(\y)+vb(\y))/2})
-      {$(1-u_T)\,(v_{i+1}-v_i)$};}
+  % the values on the two slanted rays, and the rule on the right one
+  \foreach \y/\s in {-1/below left,1/below right} {
+    \node[\s,inner xsep=3pt,inner ysep=4pt] at ({\y*va(\y)},{va(\y)})
+      {$v_i(\y)$};
+    \node[\s,inner xsep=3pt,inner ysep=4pt] at ({\y*vb(\y)},{vb(\y)})
+      {$v_{i+1}(\y)$};}
+  \node[below left,inner sep=2.5pt,alongrays] at ({-vt(-1)},{vt(-1)})
+    {$v_T(-1)$};
+  \node[below right,inner xsep=3pt,inner ysep=4pt,alongrays] at ({vt(1)},{vt(1)})
+    {$v_T(1)=(1-u_T)\,v_i(1)+u_T\,v_{i+1}(1)$};
   % the names of the smiles
-  \node[above] at ({-0.75*vb(-0.75)},{vb(-0.75)}) {$V_{i+1}$};
-  \node[above,alongrays] at ({-0.75*vt(-0.75)},{vt(-0.75)}) {$V_T$};
-  \node[below] at ({-0.95*va(-0.95)},{va(-0.95)}) {$V_i$};
+  \node[left] at ({-1.27*vb(-1.27)},{vb(-1.27)}) {$V_{i+1}$};
+  \node[left,alongrays] at ({-1.55*vt(-1.55)},{vt(-1.55)}) {$V_T$};
+  \node[left] at ({-1.75*va(-1.75)},{va(-1.75)}) {$V_i$};
 \end{tikzpicture}
-\caption{Averages of $V$ along rays: two neighboring smiles $V_i$ and $V_{i+1}$ and the smile $V_T$ between them (blue). On
-every ray $V_T$ has gone the same share $u_T$ (thick) of the way from $V_i$ to $V_{i+1}$. The vertical axis is the ray at the money
-and defines $u_T$. The labels on the other rays are differences in $V$, not lengths on paper, and $v_i$ is the value of $V_i$ on the ray.}
+\caption{Averages of $V$ along rays: two neighboring smiles $V_i$ and $V_{i+1}$ and the smile $V_T$ between them (blue). The
+height of a point on the ray $k/V=y$ is the value $v(y)$ of its smile, here for $y=-1$ and $y=1$. The vertical axis is the ray
+$y=0$, where the choice of $V_T(0)$ defines the weight $u_T$. With this weight we average the two smiles on every ray, so $V_T$ has
+gone the same share $u_T$ of the way from $V_i$ to $V_{i+1}$ on each of them (thick).}
 \label{fig:rays}
 \end{figure}
 
@@ -186,13 +190,17 @@ exactly once (\cref{fig:rays}). So on each ray we can average the values of two 
 
 Let $T_1<\dots<T_n$ be the listed expiries and $V_i$ the smile fitted at $T_i$. For an expiry $T$ between $T_i$ and
 $T_{i+1}$ we look for a smile $V_T$. A lowercase letter denotes the same smile as a function of the ray: $v(y)$ is the value
-of $V$ where it meets the ray $k/V=y$. On every ray we set
+of $V$ where it meets the ray $k/V=y$, that is,
+\[
+  v(y)=V(k)\qquad\text{for the unique $k$ with}\qquad\frac{k}{V(k)}=y .
+\]
+On every ray we set
 \begin{equation}\label{eq:rule}
   v_T(y)=(1-u_T)\,v_i(y)+u_T\,v_{i+1}(y)
   \quad\text{or}\quad
   v_T(y)=\bigl((1-u_T)\,v_i(y)^2+u_T\,v_{i+1}(y)^2\bigr)^{1/2}.
 \end{equation}
-The weight $u_T$ is the same on all rays and increases from 0 to 1. The ray $y=0$ is where the smile is at the money. So the
+The weight $u_T$ is the same on all rays and increases from 0 to 1. At the money $k=0$, so this is the ray $y=0$, and $v(0)=V(0)$. So the
 weight follows from the total volatility $V_T(0)$ that one wants there (\cref{fig:rays}), and it is
 \begin{equation}\label{eq:weight}
   u_T=\frac{V_T(0)-V_i(0)}{V_{i+1}(0)-V_i(0)}
