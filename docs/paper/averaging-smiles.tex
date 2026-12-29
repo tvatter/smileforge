@@ -174,8 +174,8 @@ Of the ways to choose the kept expiries in \cref{sec:data}, this is the one wher
   \node[below] at ({-0.95*va(-0.95)},{va(-0.95)}) {$V_i$};
 \end{tikzpicture}
 \caption{Averages of $V$ along rays: two neighboring smiles $V_i$ and $V_{i+1}$ and the smile $V_T$ between them (blue). On
-every ray $V_T$ has gone the same share $u_T$ of the way from $V_i$ to $V_{i+1}$. The vertical axis is the ray at the money
-and defines $u_T$. The labels on the other rays are differences in $V$, not lengths on paper.}
+every ray $V_T$ has gone the same share $u_T$ (thick) of the way from $V_i$ to $V_{i+1}$. The vertical axis is the ray at the money
+and defines $u_T$. The labels on the other rays are differences in $V$, not lengths on paper, and $v_i$ is the value of $V_i$ on the ray.}
 \label{fig:rays}
 \end{figure}
 
@@ -189,7 +189,7 @@ $T_{i+1}$ we look for a smile $V_T$. A lowercase letter denotes the same smile a
 of $V$ where it meets the ray $k/V=y$. On every ray we set
 \begin{equation}\label{eq:rule}
   v_T(y)=(1-u_T)\,v_i(y)+u_T\,v_{i+1}(y)
-  \qquad\text{or}\qquad
+  \quad\text{or}\quad
   v_T(y)=\bigl((1-u_T)\,v_i(y)^2+u_T\,v_{i+1}(y)^2\bigr)^{1/2}.
 \end{equation}
 The weight $u_T$ is the same on all rays and increases from 0 to 1. The ray $y=0$ is where the smile is at the money. So the
@@ -370,8 +370,8 @@ the factor $J$, which is linear in $v$ and $v'$. This is what makes averages alo
 
 \subsection{The two theorems}\label{sec:black}
 
-We first average the total volatilities of two smiles on each ray, and then their total variances. The theorems hold for any
-two smiles, which we call $V_1$ and $V_2$, and for any fixed weight $u$. \Cref{sec:surface} applies them to $V_i$ and
+We first average the total volatilities of two smiles on each ray, and then their total variances. The theorems are about any two smiles $V_1$ and $V_2$, not only those
+fitted at $T_1$ and $T_2$, and a fixed weight $u$. \Cref{sec:surface} applies them to $V_i$ and
 $V_{i+1}$ and lets the weight depend on the date.
 
 \begin{theorem}[total volatility]\label{thm:black}
@@ -569,7 +569,7 @@ with $k=yV_T(k)$, the derivative of $V_T(k)$ in $T$ at a fixed strike is $\dot v
 \eqref{eq:durrleman}, Dupire's equation
 $\partial_TC=\frac12\sigma_{\mathrm{loc}}^2K^2C''$ becomes
 \begin{equation}\label{eq:local}
-  \sigma_{\mathrm{loc}}^2(T,k)=\frac{\partial_T(V_T(k)^2)}{g}
+  \sigma_{\mathrm{loc}}^2(k,T)=\frac{\partial_T(V_T(k)^2)}{g}
   =\frac{2J^2\,\dot v}{\Psi}
 \end{equation}
 wherever $\Psi>0$, with $v_T$ and its derivatives on the ray $y=k/V_T(k)$. The first form is eq.~(2.11) of
