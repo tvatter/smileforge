@@ -9,8 +9,8 @@ is this bound and the tangent, or two with the second one, for the wings.
 
 Two examples show what goes wrong without the conditions. Just above V = 2, two
 smiles next to a flat one have an average with a negative density at the money.
-And straight wings do not suffice: the smiles V0^2 = 0.9 k - 1.4 and
-V1^2 = 1.9 k + 1.8 for k >= 5.9 have V = 2 and V = 6 on the ray k = 3 V. In
+And straight wings do not suffice: the smiles V1^2 = 0.9 k - 1.4 and
+V2^2 = 1.9 k + 1.8 for k >= 5.9 have V = 2 and V = 6 on the ray k = 3 V. In
 exact arithmetic both have a positive density at all these strikes, the density
 of the average of log V with equal weights is negative on the ray, and those of
 V and V^2 are not. Both pairs are completed to whole smiles by tangents and flat
