@@ -195,37 +195,17 @@ check(
   prob,
 )
 
-# reach of the condition on single stocks
-q = pd.read_csv(root / "stocks" / "reach.csv")
-first, second = (q[q.fit == fit] for fit in (MAIN, SECOND))
-check(
-  "article",
-  "with the first and $2.5$ with the second. The value",
-  round(second.reach.max(), 1) == 2.5,
-  second.reach.tolist(),
-)
-first = first.iloc[0]
-check(
-  "supplement",
-  "at most $3.9$ between the end knots of the smiles and $20.3$ in all",
-  (round(first.near, 1), round(first.reach, 1)) == (3.9, 20.3),
-  [first.near, first.reach],
-)
-check(
-  "supplement",
-  "over $9{,}966$ pairs",
-  first.pairs == 9966,
-  int(first.pairs),
-)
+# chains of single stocks without a fit
 f = pd.read_parquet(root / "stocks" / "fits.parquet")
-f = f[f.fit == MAIN].ok
-for name in FILES:
-  check(
-    name,
-    "in 17 of 4,720 cases",
-    ((~f).sum(), len(f)) == (17, 4720),
-    [int((~f).sum()), len(f)],
-  )
+f = f[f.fit.isin([MAIN, SECOND])]
+check(
+  "supplement",
+  "We left out 4 of the 4,720 chains, on two closes, with either fit",
+  f.groupby("fit").size().eq(4720).all()
+  and f[~f.ok].groupby("fit").size().tolist() == [4, 4]
+  and len(f[~f.ok].drop_duplicates(["symbol", "day"])) == 2,
+  f[~f.ok].groupby("fit").size().to_dict(),
+)
 
 # single years
 b = pd.read_csv(report / "robust.csv").set_index(["data", "design", "case"])
@@ -408,20 +388,21 @@ v = {fit: failed(fit) for fit in (MAIN, SECOND)}
 n, bad_main = v[MAIN]
 check(
   "supplement",
-  "There are five, in 9 of 54 tests",
+  "There are five, in 9 of the 54 tests",
   n == 54 and len(bad_main) == 9 and len({x.split()[0] for x in bad_main}) == 5,
   v[MAIN],
 )
 check("article", "Five claims failed, in 9 of the other 47 tests", True, n)
+more = sorted({*v[SECOND][1]} - {*bad_main})
 check(
   "supplement",
-  "So with the spline four claims failed, in 7 tests",
+  "With raw SVI the gains are smaller, and 13 of the 54 tests fail. These are "
+  "the same nine and four more",
   v[SECOND][0] == 54
-  and len(v[SECOND][1]) == 7
-  and {*bad_main} - {*v[SECOND][1]}
-  == {x for x in bad_main if x.startswith("4e") and "thin-0.4" in x}
-  and {*v[SECOND][1]} < {*bad_main},
-  v[SECOND],
+  and len(v[SECOND][1]) == 13
+  and {*bad_main} < {*v[SECOND][1]}
+  and [x.split()[0] for x in more] == ["4b", "d", "next"],
+  more,
 )
 v = pd.read_csv(report / "fourth.csv")
 v = v[v.data.eq("rut") & v.claim.eq("4b") & v.since.isna()]
@@ -452,9 +433,9 @@ v = v[v.design.ne("across")].groupby("fit").change
 v = pd.DataFrame({"lo": v.min(), "hi": v.max()}).mul(100).round()
 check(
   "supplement",
-  "their errors are 1\\% to 3\\% above those at equal strike on calls and 5\\% "
+  "their errors are 2\\% to 3\\% above those at equal strike on calls and 5\\% "
   "to 6\\% above them on the options out of the money",
-  v.loc[MAIN].tolist() == [1, 3] and v.loc[f"{MAIN}-otm"].tolist() == [5, 6],
+  v.loc[MAIN].tolist() == [2, 3] and v.loc[f"{MAIN}-otm"].tolist() == [5, 6],
   v.T.to_dict("list"),
 )
 v = pd.read_csv(report / "power_far.csv").set_index(["data", "design"])
@@ -501,15 +482,15 @@ def over(fit, window, designs, rules):
 v = over(MAIN, "before", ["next", "ends"], THREE)
 check(
   "supplement",
-  "errors 2\\% to 8\\% below those of $V$ along rays on the days that both",
-  (round(max(v)), round(min(v))) == (-2, -8),
+  "errors 2\\% to 10\\% below those of $V$ along rays on the days that both",
+  (round(max(v)), round(min(v))) == (-2, -10),
   v,
 )
 v = over(MAIN, "before", ["monthly"], THREE[1:])
 check(
   "supplement",
-  "the last two are 4\\% farther instead",
-  all(round(x) == 4 for x in v),
+  "the last two are 2\\% farther instead",
+  all(round(x) == 2 for x in v),
   v,
 )
 v = [
@@ -545,15 +526,16 @@ check(
 v = pd.read_csv(root / "stocks" / "regions.csv")
 v = v[v.window.eq("before") & v.design.eq("across")]
 v = v.set_index(["fit", "region"]).sort_index()
-wing = v.xs("wing", level="region")
 check(
   "supplement",
-  "Beyond, the intervals contain zero. But with the second fit and the options "
-  "out of the money, the error of the rays is 39\\% larger there",
-  (wing.lo95[[MAIN, f"{MAIN}-otm"]] < 0).all()
-  and (wing.hi95[[MAIN, f"{MAIN}-otm"]] > 0).all()
-  and round(100 * wing.change[f"{SECOND}-otm"]) == 39,
-  wing.change.to_dict(),
+  "Beyond, the intervals contain zero. With the second fit they contain zero "
+  "in all three regions",
+  all(
+    x.lo95 < 0 < x.hi95
+    for (fit, region), x in v.iterrows()
+    if region == "wing" or fit.startswith(SECOND)
+  ),
+  v.change.round(3).to_dict(),
 )
 
 # expiries and closes without a price
@@ -570,8 +552,8 @@ x = x[x.own.isna()].drop(columns="own").drop_duplicates()
 v = x.groupby("rule").size()
 check(
   "supplement",
-  "normal volatility gave no price at 38 closes and the Bass model at 41",
-  (v["normal"], v["bass"]) == (38, 41),
+  "normal volatility gave no price at 70 closes and the Bass model at 302",
+  (v["normal"], v["bass"]) == (70, 302),
   v.to_dict(),
 )
 BETWEEN = ["cycle-1", "cycle-2", "cycle-3"]
@@ -600,16 +582,80 @@ for data in SIX:
   total += len(x)
 check(
   "supplement",
-  "at 190 of the 147,057 hidden expiries",
-  (sum(lost.values()), total) == (190, 147057),
+  "at 1,266 of the 147,057 hidden expiries",
+  (sum(lost.values()), total) == (1266, 147057),
   [lost, total],
 )
 check(
   "supplement",
-  "96 of SPX in 2026, 83 of the Nasdaq-100, 5 of the Russell~2000, 3 of "
-  "bitcoin and 3 of ether",
-  list(lost.values()) == [0, 96, 83, 5, 3, 3],
+  "732 of SPX in 2026, 192 of SPX in 2023 and 2024, 329 of the Nasdaq-100, 6 "
+  "of the Russell~2000 and 7 of bitcoin and ether",
+  list(lost.values()) == [192, 732, 329, 6, 3, 4],
   lost,
+)
+# the claims on arbitrage at every strike, and points without local volatility
+CLAIMED = {"spx-2023-24": None, "eth-test": "calendar", "spx-2026": None}
+CLAIMED |= {"btc-test": "calendar", "btc-2022-24": None, "eth-2022-24": None}
+CLAIMED |= {"ndx": None, "rut": None}
+pairs, fails, arbitrage = {}, {}, 0
+for data, clock in CLAIMED.items():
+  g = pd.read_parquet(
+    root / f"rules-{data}" / "gaps.parquet",
+    columns=["fit", "clock", "ok", "g_rays"],
+  )
+  g = g[g.clock.eq(clock)] if clock else g
+  for fit, h in g.groupby("fit"):
+    pairs[fit, data], fails[fit, data] = len(h), int((~h.ok).sum())
+  arbitrage += int((g.g_rays < -1e-9).sum())
+found = {data: n for (fit, data), n in fails.items() if fit == MAIN and n}
+check(
+  "supplement",
+  "for 9 of the 38,881 pairs of SPX in 2026 and for 52 of the 117,706 pairs "
+  "of the Nasdaq-100",
+  found == {"spx-2026": 9, "ndx": 52}
+  and [pairs[MAIN, d] for d in found] == [38881, 117706],
+  found,
+)
+n = [sum(v for (f, _), v in t.items() if f == SECOND) for t in (fails, pairs)]
+check(
+  "supplement",
+  "With raw SVI it fails for 3,917 of the 382,881 pairs of the four sets.",
+  n == [3917, 382881],
+  n,
+)
+check(
+  "supplement",
+  "In every form the averages along rays have no arbitrage",
+  not arbitrage,
+  arbitrage,
+)
+none = pd.DataFrame(0, index=[MAIN, SECOND], columns=["n", "all", "usual", "V"])
+at = ["snapshot", "fit", "design", "e", "z"]
+for data in SIX:
+  v = pd.read_parquet(
+    root / f"rules-local-{data}.parquet",
+    columns=[*at, "rule", "full", "err", "power"],
+    filters=[("rule", "in", ["rays", "strike"])],
+  )
+  one, zero = v.drop_duplicates(at), lambda x: x.abs() < 1e-9
+  for name, x, bad_ in (
+    ("n", one, one.full.notna()),
+    ("all", one, zero(one.full)),
+    ("usual", v, v.rule.eq("strike") & zero(v.full + v.err)),
+    ("V", v, v.rule.eq("rays") & zero(v.full + v.power)),
+  ):
+    none[name] += bad_.groupby(x.fit).sum()
+check(
+  "supplement",
+  "at 12 of the 572,875 points of the six samples with the first fit and at "
+  "2,120 with the second. On the sparse chains it is so at 5 points or fewer "
+  "with the usual rule and averages of $V$ along rays with the first fit, and "
+  "at 165 with the second.",
+  none.n.eq(572875).all()
+  and none["all"].tolist() == [12, 2120]
+  and none.loc[MAIN, ["usual", "V"]].max() <= 5
+  and none.loc[SECOND, ["usual", "V"]].eq(165).all(),
+  none.to_dict("index"),
 )
 # SPX in 2026: the quotes of Figure 1, and the skews of Figure 3. The means
 # that the text takes from the two figures need the quotes: `make
