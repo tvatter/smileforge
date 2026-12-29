@@ -119,10 +119,11 @@ equal probability are even less accurate than the usual rule (\cref{sec:guarante
 \end{minipage}\hfill
 \begin{minipage}[c]{0.52\textwidth}
 \caption{The usual rule and the rule that we recommend, averages of $V$ along rays, at expiries of the S\&P~500 that we hid.
-We keep only the four monthly expiries that most underlyings have. Lines: median over all hidden expiries more than two
-weeks away, on the 242 days of our sample of 2026, of the interpolated volatility minus the middle of the bid--ask spread. Colored bands: the middle half of these differences. Gray: the
-median spread. A basis point (bp) is a hundredth of a percentage point of implied volatility. Of our four samples of
-indexes, this one has the largest gain (\cref{tab:usual}).}
+We keep only the four monthly expiries that most underlyings have. Solid colored lines: the interpolated volatility minus
+the middle of the bid--ask spread, on average over the 242 days of our sample of 2026, at the hidden expiries more than two
+weeks away. Dotted colored lines: 95\% confidence intervals of these averages. Black: the observed quotes, with the middle of the
+spread at zero and the median bid and ask dotted. A basis point (bp) is a hundredth of a percentage point of implied
+volatility.}
 \label{fig:quotes}
 \end{minipage}
 \end{figure}
@@ -1036,11 +1037,11 @@ Russell~2000. They are significantly
 farther in one row only, the monthly chain of SPX in 2023 and 2024, by \nSquareStrikeOld\%.
 
 \paragraph{The two sources of the gain.} The usual rule has two errors that partly cancel. Its volatility at the money is too
-high, and its skew is too flat. \Cref{fig:quotes} shows both for SPX in 2026 on the cycle. In the median the volatility of the
-usual rule is $5$ basis points too high at the money and up to $19$ too high at larger strikes. At small strikes, where the
-two errors have opposite signs, it is up to $6$ too low. That of our rule stays within $3$ basis points of the middle
+high, and its skew is too flat. \Cref{fig:quotes} shows both for SPX in 2026 on the cycle. On average the volatility of the
+usual rule is $8$ basis points too high at the money and up to $22$ too high at larger strikes. At small strikes, where the
+two errors have opposite signs, it is up to $8$ too low. That of our rule stays within $5$ basis points of the middle
 of the spread. Our rule is inside the spread for $76\%$ of the hidden quotes, and the usual rule for $62\%$.
-% typed: make paper-figures (medians), and check_typed.py from errors.parquet of rules-spx-2026.
+% typed: make paper-figures (means), and check_typed.py from errors.parquet of rules-spx-2026.
 
 So on SPX it helps little to correct only one of the two errors. On the sparse chains this changes the error by between
 $-\nSpxLevelBest$\% and $+\nSpxLevelWorst$\%, while correcting both lowers it by \nUsualSpxLo\% to \nUsualSpxHi\%. On the

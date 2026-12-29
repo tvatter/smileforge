@@ -611,9 +611,9 @@ check(
   list(lost.values()) == [0, 96, 83, 5, 3, 3],
   lost,
 )
-# SPX in 2026: the quotes of Figure 1, and the skews of Figure 3. The medians
-# that the text takes from the two figures need the quotes: `make paper-figures`
-# prints them.
+# SPX in 2026: the quotes of Figure 1, and the skews of Figure 3. The means
+# and medians that the text takes from the two figures need the quotes: `make
+# paper-figures` prints them.
 run = root / "rules-spx-2026"
 x = pd.read_parquet(
   run / "errors.parquet",
@@ -641,7 +641,7 @@ check(
 )
 check(
   "article",
-  "on the 242 days of our sample of 2026",
+  "over the 242 days of our sample of 2026",
   x.snapshot.nunique() == 242,
   x.snapshot.nunique(),
 )
