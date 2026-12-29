@@ -1568,6 +1568,25 @@ Run on 29 December 2026 at bd394da, after the text above was committed. Every nu
 - **Single stocks, `white`.** Its total variance falls between quoted strikes for 799 of 9,960 pairs, against 304 of 9,991 with LSCW. With CVI this is as frequent on ordinary days (306 of 3,940) as before results (493 of 6,020), so what point 14 says about the announcement is true with LSCW only, where 300 of the 304 pairs come before results. The largest fall is 1.9 points instead of 9.7, and none is larger than half the spread where both sides of it have a volatility.
 - **The repair.** On the chain that hides nothing, some smile needs it on every day of SPX and of `ndx`, on 99.5% of the days of `rut`, on 47% of `btc-2022-24` and on 43% of `eth-2022-24`. On `spx-2026` the change at a quote is below 0.0001 basis points in the median, 0.13 at the 95% quantile, 2.6 at the 99% quantile and 183 at most, over 3.1 million quotes. 39% of the 13,345 smiles change by more than one basis point at some quote.
 
+## A third fit: raw SVI
+
+Decided on 29 December 2026, when every result above was known. SVI is the smile that many desks fit, so we repeat the main comparisons with it. The question is one only: **does the paper reach the same conclusions with SVI as with CVI?** The two fits before agree on them.
+
+**The fit.** `fit_svi` (`src/experiments/benchmark/svi.py`) fits a raw SVI smile to each expiry on its own, without butterfly arbitrage, and then changes consecutive smiles that cross as little as needed to put them in order. It has no setting chosen on the errors of the rules. It was written and tried on the development data only (`spx-dev`, `crypto-dev`), and stays as it is from here on.
+
+**What we know from the development data.** SVI has five parameters for each expiry and is farther from the quotes than CVI: its median distance from the mid is 26 to 27 basis points on `spx-dev`, where that of CVI is 13. This error is there with every rule, so the gains are smaller. Beyond two weeks the error of `rays` is 11% below that of the usual rule on `cycle` and 33% below on `thin-0.8`, against 53% and 54% with CVI. All 15,844 smiles satisfy the conditions of the theorems.
+
+**What is run.** The four index data sets of the paper's tables (`spx-2023-24`, `spx-2026`, `ndx`, `rut`), and `btc-2022-24` and `eth-2022-24`, with the same quotes, clocks, chains, rules, levels at the money and errors as the main results with CVI.
+
+**The same conclusions** means all four of these, beyond two weeks as in the tables of the paper:
+
+1. **The conditions.** Every smile satisfies the condition for averages of V or the one for averages of V² at every strike.
+2. **The usual rule** (`strike` with the linear level). On the indexes the mean errors of `rays` and of `rays-variance`, with the level a power of time, are below that of the usual rule in all twelve cases with few expiries: `cycle`, `thin-0.4` and `thin-0.8` on four data sets.
+3. **The other rules with a guarantee.** In the same twelve cases the mean error of each of `blend`, `implicit`, `diffusion` and `bass` is above that of the usual rule, and so of `rays`. `quantiles` is close to `rays` in some cases with CVI too, so it has no pass rule.
+4. **The cost of the guarantee.** Over the rows of the paper's table on this cost, the error of `rays` is on average at most 10% above that of each of `d1`, `d2` and `white`.
+
+We make no claim on the size of the gains, which we expect to be smaller than with CVI, on `monthly`, where the usual rule is close to ours with CVI too, or on the coins. The Diebold–Mariano tests of the paper are reported in every case. If one of the four fails, the paper says so, and nothing in the fit or in the comparison is changed to repair it.
+
 ## Deviations
 
 1. **Index closes of 2023.** Decided on 24 December 2026, before the option quotes were requested (the access test above apart). ThetaData's free plan has option chains from June 2023 but the index from January 2024 only. The closes of June to December 2023 come from FRED's series SP500 instead, with 3 July and 24 November 2023 as early closes. The two sources agree to the cent on all 502 trading days of 2024 and 2025. The close decides only which side of a strike is read, put or call, and which strikes near the money give the forward. As a check, the claims are also reported for 2023 and 2024 apart.
