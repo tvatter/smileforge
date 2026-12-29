@@ -112,42 +112,54 @@ equal probability are even less accurate than the usual rule (\cref{sec:guarante
 
 \begin{figure}[t]
 \centering
+\definecolor{alongrays}{rgb}{0.145,0.490,0.878}% the blue of the left panel
 \begin{minipage}[b]{0.46\textwidth}
 \centering
 \includegraphics[trim=0 0 189 0,clip]{../figures/paper-hidden.pdf}
 \end{minipage}\hfill
 \begin{minipage}[b]{0.52\textwidth}
 \centering
-\begin{tikzpicture}[x=4.0cm,y=8.6cm,>=stealth,font=\small,
+% The smiles are functions of the ray \y=k/V. The weight is ut, and vt follows
+% from it, so that a change of ut moves V_t, its points and the labels.
+\begin{tikzpicture}[x=5.75cm,y=10.4cm,>=stealth,font=\small,
   declare function={
-    va(\t)=0.15-0.034*\t+0.011*\t*\t;
-    vb(\t)=0.31-0.052*\t+0.013*\t*\t;
-    vm(\t)=0.23-0.043*\t+0.012*\t*\t;}]
-  \foreach \t in {-2,-1.5,-1,-0.5,0.5,1,1.5,2}
-    \draw[gray!55] (0,0) -- ({1.09*\t*vb(\t)},{1.09*vb(\t)});
-  \draw[->] (-1.02,0) -- (0.72,0) node[below] {$k$};
-  \draw[->] (0,0) -- (0,0.44) node[above] {$V$};
-  \draw[thick] plot[domain=-2.25:2.35,samples=70,variable=\t]
-    ({\t*va(\t)},{va(\t)});
-  \draw[thick] plot[domain=-2.12:2.3,samples=70,variable=\t]
-    ({\t*vb(\t)},{vb(\t)});
-  \draw[thick,dashed] plot[domain=-2.18:2.32,samples=70,variable=\t]
-    ({\t*vm(\t)},{vm(\t)});
-  \foreach \t in {-2,-1.5,-1,-0.5,0,0.5,1,1.5,2} {
-    \fill ({\t*va(\t)},{va(\t)}) circle (1.2pt);
-    \fill ({\t*vb(\t)},{vb(\t)}) circle (1.2pt);
-    \draw[fill=white] ({\t*vm(\t)},{vm(\t)}) circle (1.4pt);}
-  \node[right] at ({2.35*va(2.35)},{va(2.35)}) {$V_1$};
-  \node[right] at ({2.3*vb(2.3)},{vb(2.3)}) {$V_2$};
-  \node[right] at ({2.32*vm(2.32)},{vm(2.32)}) {$V_t$};
-\end{tikzpicture}
-\vspace{6mm}
+    ut=0.35;
+    va(\y)=0.14-0.032*\y+0.012*\y*\y;
+    vb(\y)=0.34-0.055*\y+0.014*\y*\y;
+    vt(\y)=(1-ut)*va(\y)+ut*vb(\y);}]
+  \foreach \y in {-1.6,-0.8,0.8,1.6}
+    \draw[gray!55] (0,0) -- ({1.07*\y*vb(\y)},{1.07*vb(\y)});
+  \draw[->] (-0.80,0) -- (0.58,0) node[below] {$k$};
+  \draw[->] (0,0) -- (0,0.45) node[above] {$V$};
+  \foreach \y in {-1.6,-0.8,0,0.8,1.6}
+    \draw[line width=2.2pt,alongrays!55]
+      ({\y*va(\y)},{va(\y)}) -- ({\y*vt(\y)},{vt(\y)});
+  \draw[thick] plot[domain=-1.75:1.85,samples=70,variable=\y]
+    ({\y*va(\y)},{va(\y)});
+  \draw[thick] plot[domain=-1.65:1.75,samples=70,variable=\y]
+    ({\y*vb(\y)},{vb(\y)});
+  \draw[thick,alongrays] plot[domain=-1.7:1.8,samples=70,variable=\y]
+    ({\y*vt(\y)},{vt(\y)});
+  \foreach \y in {-1.6,-0.8,0,0.8,1.6} {
+    \fill ({\y*va(\y)},{va(\y)}) circle (1.2pt);
+    \fill ({\y*vb(\y)},{vb(\y)}) circle (1.2pt);
+    \draw[alongrays,fill=white] ({\y*vt(\y)},{vt(\y)}) circle (1.4pt);}
+  \foreach \y in {-0.8,0} {
+    \node[right,inner xsep=3.6pt] at
+      ({\y*(va(\y)+vt(\y))/2},{(va(\y)+vt(\y))/2}) {$u_t$};
+    \node[right,inner xsep=3.6pt] at
+      ({\y*(vt(\y)+vb(\y))/2},{(vt(\y)+vb(\y))/2}) {$1-u_t$};}
+  \node[right] at ({1.85*va(1.85)},{va(1.85)}) {$V_1$};
+  \node[right] at ({1.75*vb(1.75)},{vb(1.75)}) {$V_2$};
+  \node[right,alongrays] at ({1.8*vt(1.8)},{vt(1.8)}) {$V_t$};
+\end{tikzpicture}\par
+\vspace{11pt}% puts the two horizontal axes at the same height
 \end{minipage}
 \caption{Left: the skew, as $-V'(0)$, of options on the S\&P~500 on June 29, 2026, the middle
 day of our sample of that year. We keep four expiries (black), each at least $5$ times as far away as the one before it in calendar days, and hide all others (gray).
 Of the ways to choose the kept expiries in \cref{sec:data}, this is the one where the rules differ most. Between the kept expiries, the usual rule (dashed) makes the skew too flat, and averages of $V$ along rays
-(solid) are closer to the hidden values. Right: two smiles $V_1$ and $V_2$, some rays, and $V_t$ (dashed), the average of $V$ with
-equal weights, which is the midpoint on each ray.}
+(solid) are closer to the hidden values. Right: two smiles $V_1$ and $V_2$, some rays, and the average $V_t$ of $V$ (blue). On
+every ray it divides the distance from $V_1$ to $V_2$ into shares $u_t$ (thick) and $1-u_t$.}
 \label{fig:rays}
 \end{figure}
 
@@ -165,7 +177,7 @@ meets the ray $k/V=y$. On every ray we set
   v_t(y)=\bigl((1-u_t)\,v_1(y)^2+u_t\,v_2(y)^2\bigr)^{1/2}.
 \end{equation}
 The weight $u_t$ is the same on all rays and increases from 0 to 1. The ray $y=0$ is where the smile is at the money. So the
-weight follows from the total volatility $V_t(0)$ that one wants there, and it is
+weight follows from the total volatility $V_t(0)$ that one wants there (\cref{fig:rays}, right), and it is
 \begin{equation}\label{eq:weight}
   u_t=\frac{V_t(0)-V_1(0)}{V_2(0)-V_1(0)}
   \qquad\text{or}\qquad
