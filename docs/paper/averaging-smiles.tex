@@ -154,16 +154,26 @@ weights (dashed), which is the midpoint on each ray.}
 The usual rule lets arbitrage in because it averages at equal strike, not because it averages the total variance. This
 paper proposes to average the total volatility $V$ or the total variance $V^2$ \emph{along rays}. Plot $V$ against $k$. The
 points with a given value of $k/V$ form a ray from the origin, and a smile without butterfly arbitrage meets every ray
-exactly once (\cref{fig:rays}, right). So on each ray we can average the values of two smiles. Let $v_0(y)$ and $v_1(y)$ be
-the values at which the smiles of two neighboring expiries meet the ray $k/V=y$. At a date $t$ between them, our smile meets
-this ray at
+exactly once (\cref{fig:rays}, right). So on each ray we can average the values of two smiles.
+
+Let $V_0$ and $V_1$ be the smiles fitted at two neighboring expiries $T_0<T_1$, and $V_t$ the smile that we want at a date
+$t$ between them. A lowercase letter denotes the same smile as a function of the ray: $v(y)$ is the value of $V$ where it
+meets the ray $k/V=y$. On every ray we set
 \begin{equation}\label{eq:rule}
   v_t(y)=(1-u_t)\,v_0(y)+u_t\,v_1(y)
   \qquad\text{or at}\qquad
   v_t(y)=\bigl((1-u_t)\,v_0(y)^2+u_t\,v_1(y)^2\bigr)^{1/2}.
 \end{equation}
-The weight $u_t$ is the same on all rays and increases from 0 to 1. It follows from the volatility at the money that one
-wants at $t$, and that volatility remains a free choice. Both rules have a guarantee, under one condition on each fitted
+The weight $u_t$ is the same on all rays and increases from 0 to 1. The ray $y=0$ is where the smile is at the money. So the
+weight follows from the total volatility $V_t(0)$ that one wants there, and it is
+\begin{equation}\label{eq:weight}
+  u_t=\frac{V_t(0)-V_0(0)}{V_1(0)-V_0(0)}
+  \qquad\text{or}\qquad
+  u_t=\frac{V_t(0)^2-V_0(0)^2}{V_1(0)^2-V_0(0)^2},
+\end{equation}
+respectively. We let $V_t(0)$ be a power of time (\cref{sec:skew}), but it remains a free choice.
+
+Both rules have a guarantee, under one condition on each fitted
 smile. We recommend the first, averages of $V$, which is nearly as accurate as the rules without a guarantee. The second,
 averages of $V^2$, is the usual rule with rays in place of strikes. It is less accurate, but its condition is
 weaker in the sharp form of \cref{thm:variance}.
@@ -268,8 +278,7 @@ A smile without butterfly arbitrage need not be differentiable. Since $C$ is con
 $V$ is locally Lipschitz and has one-sided derivatives at every $k$. We let $V'$ stand
 for either of them.
 
-A \emph{ray} is a half-line $\{(k,V):k=yV,\ V>0\}$ with $y\in\R$. The ray $y=0$ is the
-vertical axis, where the smile is at the money.
+The \emph{ray} $y\in\R$ is the half-line $\{(k,V):k=yV,\ V>0\}$.
 
 \begin{lemma}\label{lem:coordinate}\label{lem:order}
 \begin{enumerate}[label=(\alph*)]
@@ -277,8 +286,7 @@ vertical axis, where the smile is at the money.
   decreasing in $k$, and $d_1\to-\infty$ as $k\to\infty$. The map $k\mapsto
   y=k/V(k)$ is a strictly increasing bijection from $\R$ to $\R$, and it is locally
   Lipschitz together with its inverse.
-\item Let $V_0$ and $V_1$ be two such smiles, and let $v_i(y)$ be the value of $V_i$ at
-  the point where it meets the ray $y$. Then $V_0(k)\le V_1(k)$ for every $k$ if and
+\item Let $V_0$ and $V_1$ be two such smiles. Then $V_0(k)\le V_1(k)$ for every $k$ if and
   only if $v_0(y)\le v_1(y)$ for every $y$.
 \end{enumerate}
 \end{lemma}
@@ -295,9 +303,9 @@ $2y=-(d_1+d_2)$ \citep[see also][Theorem~4.3]{sun2026monotonicity}. At equal $d_
 place of equal $y$, part (b) is Theorem~4.2 of \citet{lucic2022normalizing}, for
 differentiable surfaces.
 
-A lowercase letter denotes a smile as a function of the ray:
+The log-moneyness on the ray $y$, where $V$ has the value $v(y)$, and its derivative are
 \begin{equation}\label{eq:ray}
-  v(y)=V(k),\qquad k=k(y)=y\,v(y),\qquad
+  k(y)=y\,v(y)\qquad\text{and}\qquad
   J(y)=k'(y)=v(y)+y\,v'(y)>0 .
 \end{equation}
 For $y\in\R$ and numbers $v,p,q$ with $v>0$ and $v+yp>0$, let
@@ -334,8 +342,8 @@ the factor $J$, which is linear in $v$ and $v'$. This is what makes averages alo
 
 \subsection{The two theorems}\label{sec:black}
 
-Let $V_0$ and $V_1$ be the smiles of two neighboring expiries. We average the total volatilities at which they meet each ray,
-and then the total variances.
+We first average the total volatilities of two smiles on each ray, and then their total variances. In this section the weight
+$u$ is a fixed number, and $V_u$ is the average with this weight. \Cref{sec:surface} lets the weight depend on the date.
 
 \begin{theorem}[total volatility]\label{thm:black}
 Let $V_0$ and $V_1$ be two smiles without butterfly arbitrage. Suppose that on almost
@@ -462,21 +470,21 @@ Far below it \eqref{eq:wing} can fail too, and \cref{thm:black} says nothing abo
 
 \subsection{All dates}\label{sec:surface}
 
-Let $V_1\le\dots\le V_n$ be the smiles at the listed expiries $T_1<\dots<T_n$. Between two expiries the surface is an average
-along rays. Before the first expiry we shrink the smile along the rays to the origin, and after the last one we add a
+With more than two listed expiries we number the smiles from $1$ to $n$, and each pair of neighbors $V_i$ and $V_{i+1}$ takes
+the place of $V_0$ and $V_1$. Between two expiries the surface is an average along rays. Before the first expiry we shrink the smile along the rays to the origin, and after the last one we add a
 constant on every ray. Neither step needs a condition.
 
 \begin{corollary}[the surface]\label{cor:surface}
-Let $V_1\le\dots\le V_n$ be smiles without butterfly arbitrage, $V_i$ the one at the
-expiry $T_i$. For each $i<n$ let $p_i=1$ and $V_i$ and $V_{i+1}$ satisfy the conditions of
-\cref{thm:black}, or let $p_i=2$ and both satisfy that of \cref{thm:variance}. Let $u_i$ be a nondecreasing function on $[T_i,T_{i+1}]$ with
-$u_i(T_i)=0$ and $u_i(T_{i+1})=1$. Let $\lambda>0$ on $(0,T_1]$ and $\delta$ on
+Let $V_1\le\dots\le V_n$ be smiles without butterfly arbitrage at the
+expiries $T_1<\dots<T_n$. For each $i<n$ let $p_i=1$ and $V_i$ and $V_{i+1}$ satisfy the conditions of
+\cref{thm:black}, or let $p_i=2$ and both satisfy that of \cref{thm:variance}. On $[T_i,T_{i+1})$ let
+$u_t\in[0,1]$ be nondecreasing in $t$, with $u_t=0$ at $t=T_i$. Let $\lambda>0$ on $(0,T_1]$ and $\delta$ on
 $[T_n,\infty)$ be nondecreasing with $\lambda(T_1)=1$ and $\delta(T_n)=0$. On every ray
 let
 \[
   v_t=\begin{cases}
     \lambda(t)\,v_1 & \text{for } t\le T_1,\\
-    \bigl((1-u_i(t))\,v_i^{p_i}+u_i(t)\,v_{i+1}^{p_i}\bigr)^{1/p_i} & \text{for } T_i\le t\le T_{i+1},\\
+    \bigl((1-u_t)\,v_i^{p_i}+u_t\,v_{i+1}^{p_i}\bigr)^{1/p_i} & \text{for } T_i\le t<T_{i+1},\\
     v_n+\delta(t) & \text{for } t\ge T_n .
   \end{cases}
 \]
@@ -487,32 +495,28 @@ every listed expiry.
 \begin{proof}
 Between two expiries this is \cref{thm:black} or \cref{thm:variance}. Before the first and after the last one
 it is \cref{prop:ends} in the appendix. The reason there is that a smaller factor
-$\lambda$ or a larger constant $\delta$ can only help the density. The pieces agree at
-the listed expiries, so $V_t(k)$ is nondecreasing in $t$ on $(0,\infty)$.
+$\lambda$ or a larger constant $\delta$ can only help the density. At every listed expiry the surface has the fitted smile. No average before it lies above this smile, so $V_t(k)$ is
+nondecreasing in $t$ on $(0,\infty)$.
 \end{proof}
 
 So each pair of expiries can have its own average, of $V$ or of $V^2$.
 
 In practice one chooses the total volatility at the money $V_t(0)$. Let it be positive and nondecreasing on $(0,\infty)$, and
-equal to the fitted values at the listed expiries. As $V_t(0)=v_t(0)$, it fixes the functions $\lambda$ and $\delta$ and,
-between two expiries, the weight
-\begin{equation}\label{eq:weight}
-  u_i(t)=\frac{V_t(0)-V_i(0)}{V_{i+1}(0)-V_i(0)}
-\end{equation}
-if $V_i(0)<V_{i+1}(0)$. This is for averages of $V$, and for those of $V^2$ the squares take the place of the three
-volatilities. If $V_i(0)=V_{i+1}(0)$, every nondecreasing weight will do. As long as the fitted smiles stay the same, a
+equal to the fitted values at the listed expiries. It fixes the functions $\lambda$ and $\delta$ and, by \eqref{eq:weight}, the
+weight between two expiries. If $V_i(0)=V_{i+1}(0)$, every nondecreasing weight will do. As long as the fitted smiles stay the same, a
 trader can change the volatility at the money without a new test. It can even jump, to place the variance of a scheduled
-event on its date. Our choice is in \cref{sec:skew}.
+event on its date.
 
 The functions $v_i$ are found once for each fitted smile. After that the whole smile at any date is explicit: on the ray
 $y$ it has the volatility $v_t(y)$ at the log-moneyness $y\,v_t(y)$. For a given $k$ one looks for the ray with
-$y\,v_t(y)=k$, which is the root of one increasing function. For the average of $V$ with the weight $u$ this
+$y\,v_t(y)=k$, which is the root of one increasing function. For averages of $V$ between $V_0$ and $V_1$ this
 means
 \begin{equation}\label{eq:evaluate}
-  V_u(k)=(1-u)V_0(k_0)+u\,V_1(k_1),\qquad
-  \frac{k_0}{V_0(k_0)}=\frac{k_1}{V_1(k_1)},\qquad (1-u)k_0+uk_1=k .
+  V_t(k)=(1-u_t)V_0(k_0)+u_tV_1(k_1),\qquad
+  \frac{k_0}{V_0(k_0)}=\frac{k_1}{V_1(k_1)},\qquad (1-u_t)k_0+u_tk_1=k .
 \end{equation}
-For averages of $V^2$ the squares are averaged: $V_u(k)^2=(1-u)V_0(k_0)^2+u\,V_1(k_1)^2$ and $(1-u)k_0^2+uk_1^2=k^2$, with
+For averages of $V^2$ the squares are averaged: $V_t(k)^2=(1-u_t)V_0(k_0)^2+u_tV_1(k_1)^2$ and
+${(1-u_t)k_0^2+u_tk_1^2=k^2}$, with
 $k_0$ and $k_1$ on the same side of the money as $k$.
 
 \paragraph{The rules in practice.} To price an option at a date $t$ between two listed expiries,
@@ -521,16 +525,16 @@ $k_0$ and $k_1$ on the same side of the money as $k$.
   ordered at equal $k$;
 \item check the condition on each smile: \eqref{eq:condition} for averages of $V$, from the money out to the ray beyond which
   the smile and its neighbors in time have straight wings, or \eqref{eq:variance} for averages of $V^2$;
-\item choose the volatility at the money at $t$, for example by \eqref{eq:level-rule}, which gives the weight $u$ by
-  \eqref{eq:weight}, with squares for averages of $V^2$;
-\item at the log-moneyness $k$, find the ray on which $(1-u)k_0+uk_1=k$ and average the two volatilities
+\item choose the volatility at the money at $t$, for example by \eqref{eq:level-rule}, and get the weight
+  from \eqref{eq:weight};
+\item at the log-moneyness $k$, find the ray on which $(1-u_t)k_0+u_tk_1=k$ and average the two volatilities
   there, as in \eqref{eq:evaluate}, or do the same with the squares.
 \end{enumerate}
 The first two steps are done once for each fitted smile. Time enters only in the third.
 
-\paragraph{The local volatility.} It is explicit too. Suppose that the weights have a derivative at $t$,
-and let $\dot v$ be the derivative of $v_t$ in time on a fixed ray. Between two expiries it is
-$(v_{i+1}-v_i)\,u_i'(t)$ for averages of $V$ and $(v_{i+1}^2-v_i^2)\,u_i'(t)/(2v_t)$ for those of $V^2$. As $V_t(k)=v_t(y)$ with $k=yV_t(k)$, the
+\paragraph{The local volatility.} It is explicit too. Suppose that the weight has the derivative $\dot u$ in time at $t$,
+and let $\dot v$ be the derivative of $v_t$ in time on a fixed ray. Between $V_0$ and $V_1$ it is
+$(v_1-v_0)\,\dot u$ for averages of $V$ and $(v_1^2-v_0^2)\,\dot u/(2v_t)$ for those of $V^2$. As $V_t(k)=v_t(y)$ with $k=yV_t(k)$, the
 derivative of $V_t(k)$ in time at a fixed strike is $\dot v\,v/J$. With
 \eqref{eq:durrleman}, Dupire's equation
 $\partial_tC=\frac12\sigma_{\mathrm{loc}}^2K^2C''$ becomes
@@ -699,13 +703,13 @@ Along rays one gives up little: averages of $V$ or of $V^2$ are smooth, keep fla
 \Cref{thm:black,thm:variance} leave the volatility at the money free. We now choose it, and compute the skew that each rule then
 gives. The result predicts at which maturities the rays help, and \cref{sec:maturity} tests this prediction.
 
-\paragraph{The volatility at the money.} Let $V_0$ and $V_1$ be the smiles at two
-neighboring expiries $T_0<T_1$. At a time $t$ in between we set
+\paragraph{The volatility at the money.} At a date $t$ between the expiries $T_0$ and $T_1$ we set
 \begin{equation}\label{eq:level-rule}
   V_t(0)=V_0(0)^{1-s}\,V_1(0)^{s},\qquad
   s=\frac{\log(t/T_0)}{\log(T_1/T_0)} .
 \end{equation}
-So the total variance at the money is a power of time between the two expiries. This choice increases with time, and it is
+So the total variance at the money is a power of time between the two expiries, and the weight follows from
+\eqref{eq:weight}. This choice increases with time, and it is
 exact if the implied volatility at the money is constant between the two expiries. It has no parameter, but it depends on how
 time is measured and on the date from which it is counted, here that of the quotes. \citet[footnote~4]{ulrich2020option}
 suggest a volatility that is linear in $\log t$, which is close to it. The usual rule takes a total variance at the money
@@ -2071,7 +2075,7 @@ it is $-2.6$ (equal strike: $-0.96$).
 TBD
 
 \bibliographystyle{plainnat}
-\setlength{\bibsep}{2pt plus 1pt}
+\setlength{\bibsep}{1pt plus 1pt}
 \bibliography{references}
 
 \end{document}
