@@ -103,8 +103,8 @@ of the smiles (\cref{sec:cost}). These violations are too small to trade on, but
 volatility. One can test the surface at all dates and strikes, and again whenever the smiles change. But where the test
 finds arbitrage, one still needs a rule that excludes it.
 
-Other rules exclude arbitrage: if the fitted smiles are free of it, nothing has to be tested in between. We call this a
-\emph{guarantee}. These rules average call prices (\citealt[Lemma~5.1]{gatheral2014arbitrage};
+Other rules \emph{guarantee} the absence of arbitrage by construction: if the fitted smiles are free of it, nothing has to be
+tested in between. These rules average call prices (\citealt[Lemma~5.1]{gatheral2014arbitrage};
 \citealt[equation~(8)]{buehler2026sanos}; \citealt[Proposition~2]{vandenberg2026mixture}) or strikes at equal probability of
 exercise \citep[Section~3]{gope2011arbitrage}, solve one implicit step of the forward equation
 \citep{andreasen2011volatility}, take a local volatility that is constant in time between the two expiries, or connect the
@@ -184,17 +184,17 @@ gone the same share $u_T$ of the way from $V_i$ to $V_{i+1}$ on each of them (th
 \end{figure}
 
 The usual rule lets arbitrage in because it averages at equal strike, not because it averages the total variance. This
-paper proposes to average the total volatility $V$ or the total variance $V^2$ \emph{along rays}. Plot $V$ against $k$. The
-points with a given value of $k/V$ form a ray from the origin, and a smile without butterfly arbitrage meets every ray
-exactly once (\cref{fig:rays}). So on each ray we can average the values of two smiles.
+paper proposes to average the total volatility $V$ or the total variance $V^2$ \emph{along rays}. Plot $V$ against $k$. For
+$y\in\R$ the \emph{ray} $k/V=y$, or ray $y$ for short, is the half-line $R_y=\{(yw,w):w>0\}$. A smile without butterfly arbitrage
+meets every ray exactly once (\cref{fig:rays}), so it is also a function of the ray. We denote this function by the lowercase
+letter: $v(y)$ is the height of the common point,
+\[
+  \{(k,V(k)):k\in\R\}\cap R_y=\{(y\,v(y),\,v(y))\},\qquad y\in\R .
+\]
+So on each ray we can average the values of two smiles.
 
 Let $T_1<\dots<T_n$ be the listed expiries and $V_i$ the smile fitted at $T_i$. For an expiry $T$ between $T_i$ and
-$T_{i+1}$ we look for a smile $V_T$. A lowercase letter denotes the same smile as a function of the ray: $v(y)$ is the value
-of $V$ where it meets the ray $k/V=y$, that is,
-\[
-  v(y)=V(k)\qquad\text{for the unique $k$ with}\qquad\frac{k}{V(k)}=y .
-\]
-On every ray we set
+$T_{i+1}$ we look for a smile $V_T$. On every ray we set
 \begin{equation}\label{eq:rule}
   v_T(y)=(1-u_T)\,v_i(y)+u_T\,v_{i+1}(y)
   \quad\text{or}\quad
@@ -313,8 +313,6 @@ in $T$ at every $k$ \citep{roper2010arbitrage,gatheral2014arbitrage}.
 A smile without butterfly arbitrage need not be differentiable. Since $C$ is convex,
 $V$ is locally Lipschitz and has one-sided derivatives at every $k$. We let $V'$ stand
 for either of them.
-
-The \emph{ray} $y\in\R$ is the half-line $\{(k,V):k=yV,\ V>0\}$.
 
 \begin{lemma}\label{lem:coordinate}\label{lem:order}
 \begin{enumerate}[label=(\alph*)]
