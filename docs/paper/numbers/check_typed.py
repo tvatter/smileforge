@@ -326,6 +326,7 @@ check(
   [p.rays, p.strike, q.rays, q.strike],
 )
 WIDER = ("thin-0.4", "thin-0.8")
+SIX = ("spx-2023-24", "spx-2026", "ndx", "rut", "btc-2022-24", "eth-2022-24")
 off = {}  # the changes from equal strike to rays that the exponent gets wrong
 for (data, maturity), g in x.g.items():
   if data in ("spx-2023-24", "spx-dev", "spx-test", "ndx", "rut"):
@@ -465,6 +466,26 @@ check(
   (round(v.min()), round(v.max())) == (1, 2),
   v.tolist(),
 )
+v = pd.read_csv(report / "power_far.csv").set_index(["data", "design"])
+v = v[v.index.isin([(d, c) for d in SIX for c in WIDER])]
+v = v[["white", "shape"]].div(v.rays, axis=0) - 1
+check(
+  "supplement",
+  "Only on the Nasdaq-100 at the factor $2.2$ are they slightly above",
+  len(v) == 12
+  and (v.loc[("ndx", "thin-0.4")].between(0, 0.02)).all()
+  and (v.drop(("ndx", "thin-0.4")) < 0).all(axis=None),
+  v.max(axis=1).round(3).tolist(),
+)
+v = pd.read_csv(report / "fourth.csv")
+v = v[v.claim.eq("4e") & v.on.str.contains("thin-0.4") & v.since.notna()]
+v = v.set_index("data").change
+check(
+  "supplement",
+  "From July 2025 on they are closer by 7\\% and 11\\%",
+  (round(-100 * v["ndx"]), round(-100 * v["rut"])) == (7, 11),
+  v.to_dict(),
+)
 # the error of another rule over that of rays, minus one, on the closes that
 # both price
 v = pd.read_csv(root / "stocks" / "rules.csv")
@@ -557,14 +578,7 @@ BETWEEN = ["cycle-1", "cycle-2", "cycle-3"]
 BETWEEN += ["monthlies", "thin-0.4", "thin-0.8"]
 lost = {}
 total = 0
-for data in (
-  "spx-2023-24",
-  "spx-2026",
-  "ndx",
-  "rut",
-  "btc-2022-24",
-  "eth-2022-24",
-):
+for data in SIX:
   x = pd.read_parquet(
     root / f"rules-{data}" / "errors.parquet",
     columns=["snapshot", "clock", "design", "e", "T", "power"],
