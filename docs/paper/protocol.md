@@ -1544,6 +1544,30 @@ The intervals of the claims resample single weeks, as before. We report every ou
 
 **The repair, in numbers.** The library changes smiles that fail its certificate, as little as needed, until they pass, and refuses them otherwise. The paper did not say how often, nor by how much. It now does, for CVI. *How often* is the share of the days whose smiles needed at least one step of the repair, on the chain that hides nothing, for each data set. *By how much* is measured on every day of `spx-2026`, on the same chain: at each quote that the fit uses, the distance between the implied volatility of the smile before the repair and after it. We give its median and its 95% and 99% quantiles over all quotes of all days, in basis points, those of the unchanged smiles included, and the largest.
 
+### Results of the new runs
+
+Run on 29 December 2026 at bd394da, after the text above was committed. Every number with LSCW, and every one with CVI on single stocks and on `spx-2026`, came out again bit for bit where both runs have it. On the other index data the mean errors with CVI differ by at most 5·10⁻⁶ half-spreads, because the machine was another one.
+
+| Claim | Data | CVI: error / against | Change | Holds with CVI | Change with LSCW | Holds with LSCW |
+|---|---|---|---|---|---|---|
+| (d) trading against calendar time | `spx-2023-24` | 0.083 / 0.256 | −68% | yes | −70% | yes |
+| (3a) slower weekends | `btc-2022-24` | 0.598 / 0.604 | −1% | **no** | −2% | **no** |
+| (3a) | `eth-2022-24` | 0.611 / 0.593 | +3% | **no** | +2% | **no** |
+| (4e) local volatility, `thin-0.4` | `ndx` | 0.90 / 0.96 | −7.0% | **no** | −13.6% | yes |
+| (4e), `thin-0.8` | `ndx` | 1.06 / 1.38 | −22.8% | yes | −31.8% | yes |
+| (4e), `thin-0.4` | `rut` | 0.67 / 0.74 | −8.6% | **no** | −12.2% | yes |
+| (4e), `thin-0.8` | `rut` | 0.92 / 1.11 | −17.2% | yes | −19.6% | yes |
+
+- **Claim (4e) fails with CVI on `thin-0.4` of both indexes.** The local volatility along rays is closer than with the usual rule, and both intervals are below zero, but the gains are smaller than the 10% that we had asked for. From July 2025 on they are 7.3% on `ndx`, which fails too, and 11.4% on `rut`, which passes. With LSCW both pass, on all days and from July 2025 on.
+- **So with CVI nine of the 54 tests fail**, those of five claims, against seven of four claims with LSCW. No other outcome differs.
+- **The gain in the local volatility is smaller with CVI on the indexes.** On `cycle` it is 9% to 22% instead of 17% to 37%, and on the sparse chains 7% to 35% instead of 12% to 38%. On `monthlies` of `spx-2023-24` and of `spx-2026` the intervals reach zero.
+- **Clocks.** On all six index data sets the error in trading time is 20% to 38% of that in calendar time.
+- **Products.** The differences between the rules are nearly those with LSCW.
+- **Single stocks, options out of the money.** `rays` beats `strike` in all four comparisons that were claims on calls, by 12%, 26%, 20% and 34%, with intervals below zero (*next* and *ends* before results, then on ordinary days).
+- **Single stocks, local volatility on `monthly`.** With the linear level `rays` comes as close to that of the full chain as the usual rule: the change is +0.4% [−0.3%, +1.0%] before results and −0.7% [−1.8%, +0.4%] on ordinary days. With the power of time it is 13% [10%, 17%] farther than the usual rule before results. With LSCW it was farther before results with both, by 9% and 24%.
+- **Single stocks, `white`.** Its total variance falls between quoted strikes for 799 of 9,960 pairs, against 304 of 9,991 with LSCW. With CVI this is as frequent on ordinary days (306 of 3,940) as before results (493 of 6,020), so what point 14 says about the announcement is true with LSCW only, where 300 of the 304 pairs come before results. The largest fall is 1.9 points instead of 9.7, and none is larger than half the spread where both sides of it have a volatility.
+- **The repair.** On the chain that hides nothing, some smile needs it on every day of SPX and of `ndx`, on 99.5% of the days of `rut`, on 47% of `btc-2022-24` and on 43% of `eth-2022-24`. On `spx-2026` the change at a quote is below 0.0001 basis points in the median, 0.13 at the 95% quantile, 2.6 at the 99% quantile and 183 at most, over 3.1 million quotes. 39% of the 13,345 smiles change by more than one basis point at some quote.
+
 ## Deviations
 
 1. **Index closes of 2023.** Decided on 24 December 2026, before the option quotes were requested (the access test above apart). ThetaData's free plan has option chains from June 2023 but the index from January 2024 only. The closes of June to December 2023 come from FRED's series SP500 instead, with 3 July and 24 November 2023 as early closes. The two sources agree to the cent on all 502 trading days of 2024 and 2025. The close decides only which side of a strike is read, put or call, and which strikes near the money give the forward. As a check, the claims are also reported for 2023 and 2024 apart.
