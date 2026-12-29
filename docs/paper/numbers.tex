@@ -1,4 +1,4 @@
-% Results cbdba0a2a227 (evidence-cvi-main: runs smileforge-data-0da45ee, smiles again smileforge-data-log-2a4a597, runs with CVI smileforge-data-cvi-bd394da, tables a519f7e, those on stocks 5ce8b4d), evaluation code 7d2eca6. Written by numbers/make_numbers.py, do not edit.
+% Results 757dc78c4df2 (evidence-svi: runs smileforge-data-0da45ee, smiles again smileforge-data-log-2a4a597, runs with CVI smileforge-data-cvi-bd394da, runs with raw SVI smileforge-data-svi-a56d83b, tables a519f7e, those on stocks 5ce8b4d), evaluation code 9014a29. Written by numbers/make_numbers.py, do not edit.
 % closer than rays: spx-2023-24 cycle: normal -3.0%, quantiles -2.0%
 % closer than rays: spx-2023-24 monthlies: normal -6.0%, quantiles -6.4%
 % closer than rays: spx-2026 monthlies: normal -8.1%, quantiles -8.0%
@@ -59,6 +59,10 @@
 % all rows but spx-2023-24, from white: $+3.2$ [$+1.4$, $+5.0$]
 % rays closer than White's rule beyond chance: [('ndx', 'cycle'), ('ndx', 'monthlies')]
 % farther beyond chance: [('ndx', 'thin-0.8'), ('rut', 'cycle'), ('rut', 'monthlies'), ('rut', 'thin-0.4'), ('rut', 'thin-0.8'), ('spx-2023-24', 'cycle'), ('spx-2023-24', 'monthlies'), ('spx-2023-24', 'thin-0.4'), ('spx-2023-24', 'thin-0.8'), ('spx-2026', 'thin-0.4'), ('spx-2026', 'thin-0.8')]
+% all rows, SVI, from d1: $-0.6$ [$-1.0$, $-0.3$]
+% all rows, SVI, from d2: $-0.8$ [$-1.2$, $-0.5$]
+% all rows, SVI, from white: $+2.7$ [$+1.9$, $+3.7$]
+% SVI, a significant difference of the other sign: []
 % test, usual: rays closer in 17 rows, farther in 0, no difference in 3 (farther: none; no difference: ndx monthlies, rut monthlies, spx-2023-24 monthlies)
 % test, strike: rays closer in 19 rows, farther in 0, no difference in 1 (farther: none; no difference: spx-2023-24 monthlies)
 % test, quantiles: rays closer in 14 rows, farther in 1, no difference in 5 (farther: spx-2023-24 monthlies; no difference: ndx monthlies, rut cycle, rut monthlies, spx-2023-24 cycle, spx-2026 monthlies)
@@ -241,6 +245,33 @@
 \newcommand{\nCostDeltaBest}{8}
 \newcommand{\nCostDeltaWorst}{9}
 \newcommand{\nCostWhiteMost}{18}
+\newcommand{\nSviCycleLo}{15}
+\newcommand{\nSviCycleHi}{17}
+\newcommand{\nSviSquareCycleLo}{10}
+\newcommand{\nSviSquareCycleHi}{14}
+\newcommand{\nSviSparseLo}{11}
+\newcommand{\nSviSparseHi}{49}
+\newcommand{\nSviSquareSparseLo}{7}
+\newcommand{\nSviSquareSparseHi}{44}
+\newcommand{\nSviFreeLo}{1.3}
+\newcommand{\nSviFreeHi}{5.4}
+\newcommand{\nSviPoolOne}{0.6}
+\newcommand{\nSviPoolTwo}{0.8}
+\newcommand{\nSviPoolWhite}{2.7}
+\newcommand{\nSviPairs}{263{,}585}
+\newcommand{\nSviPairsFail}{396}
+\newcommand{\nSviSmiles}{289{,}257}
+\newcommand{\nSviFits}{25{,}874}
+\newcommand{\nSviRefused}{202}
+\newcommand{\nSviOff}{16}
+\newcommand{\nSviOffMain}{1}
+\newcommand{\nSviInside}{36}
+\newcommand{\nSviInsideRestLo}{58}
+\newcommand{\nSviInsideRestHi}{96}
+\newcommand{\nSviInsideMain}{99.9}
+\newcommand{\nSviCrossed}{61}
+\newcommand{\nSviChange}{1}
+\newcommand{\nSviChangeFew}{30}
 \newcommand{\nTestUsualOurs}{17}
 \newcommand{\nTestStrikeOurs}{19}
 \newcommand{\nTestProbOurs}{14}
