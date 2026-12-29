@@ -159,7 +159,7 @@ equal probability are even less accurate than the usual rule (\cref{sec:guarante
 day of our sample of that year. We keep four expiries (black), each at least $5$ times as far away as the one before it in calendar days, and hide all others (gray).
 Of the ways to choose the kept expiries in \cref{sec:data}, this is the one where the rules differ most. Between the kept expiries, the usual rule (dashed) makes the skew too flat, and averages of $V$ along rays
 (solid) are closer to the hidden values. Right: two smiles $V_1$ and $V_2$, some rays, and the average $V_t$ of $V$ (blue). On
-every ray it divides the distance from $V_1$ to $V_2$ into shares $u_t$ (thick) and $1-u_t$.}
+every ray it divides the distance from $V_1$ to $V_2$ into shares $u_t$ (thick) and $1-u_t$, with the weight $u_t$ of \eqref{eq:rule}.}
 \label{fig:rays}
 \end{figure}
 
@@ -390,8 +390,8 @@ of the log-moneyness, $k(y)=y\,v(y)=(1-u)k_1(y)+u\,k_2(y)$. By \cref{lem:coordin
 both $k_i$ are increasing bijections of $\R$. Hence so is $k$, and $v$ defines a
 smile $V$, with $J=(1-u)J_1+uJ_2>0$.
 
-\emph{Its density is not negative.} Let $\Phi(v,p)=(v+yp)(1-p^2/4)-2p^2/v$, so that
-$\Psi=\Phi+q$ on the ray $y$. The second derivative of $\Phi$ in the direction
+\emph{Its density is not negative.} For numbers $v>0$ and $p$ with $v+yp>0$ let
+$\Phi(v,p)=(v+yp)(1-p^2/4)-2p^2/v$, so that $\Psi(y;v,p,q)=\Phi(v,p)+q$. The second derivative of $\Phi$ in the direction
 $(\xi,\eta)$ is
 \begin{equation}\label{eq:squares}
   D^2\Phi(v,p)[\xi,\eta]=-\frac4{v^3}
@@ -1372,12 +1372,12 @@ The slope is nondecreasing if and only if all three parts are nonnegative.
 \begin{proof}[Rest of the proof of \cref{thm:black}]
 \emph{The rays with \eqref{eq:wing}.} By symmetry let $y>0$. Write
 $p_i=v_i'$ and $q_i=v_i''$, let $u_1=1-u$ and $u_2=u$, and let $v$, $p$ and $q$ belong to
-the average. On the ray $k(V^2)'=2yv^2p/J$ and
+the average. On the ray $k(V_i^2)'=2yv_i^2p_i/J_i$ and
 \[
-  (V^2)''=\frac2{J^3}\,(v^2q-v\,p^2+y\,p^3),\qquad
-  2g-(V^2)''=\frac{2v^2}{J^2}\Bigl(1-\frac{p^2}4-\frac{p^2}{v^2}\Bigr)
+  (V_i^2)''=\frac2{J_i^3}\,(v_i^2q_i-v_i\,p_i^2+y\,p_i^3),\qquad
+  2g_i-(V_i^2)''=\frac{2v_i^2}{J_i^2}\Bigl(1-\frac{p_i^2}4-\frac{p_i^2}{v_i^2}\Bigr),
 \]
-for each smile. So \eqref{eq:wing} says that
+where $g_i$ is the function \eqref{eq:durrleman} of $V_i$. So \eqref{eq:wing} says that
 \begin{equation}\label{eq:far}
   p_i\ge0,\qquad q_i\ge\frac{p_i^2}{v_i}-\frac{y\,p_i^3}{v_i^2},\qquad
   \frac{p_i^2}{v_i^2}\le1-\frac{p_i^2}4 .
@@ -1485,8 +1485,8 @@ $V=s$. As $S_0$ has a
 smooth density, so has $S_1$, and $V$ is smooth. Under the
 probability with density $S_1$, the variables $1/S_0$ and $e^{-\zeta}$ are
 again independent with mean one, and the smile of $1/S_1$ is $V(-k)$, while
-$s$ is unchanged. So we may take $k\ge0$. By Jensen's inequality
-$C_1\ge C_0$, so $s\le V$.
+$s$ is unchanged. So we may take $k\ge0$. In this proof $C_0$ and $C_1$
+are the call prices of $S_0$ and $S_1$. By Jensen's inequality $C_1\ge C_0$, so $s\le V$.
 
 \emph{Step 1: a bound for the probability of exercise.} As a function of $k$,
 the call price $c_0(k)=C_0(e^k)$ has $-c_0'(k)=e^kN(-k/s-s/2)$, which is
@@ -1972,13 +1972,13 @@ nonnegative too, because $d\,b(d)\ge\min_i d\,b_i(d)\ge-F$ for $d<0$.
 
 \begin{proposition}[logarithm of the volatility]\label{prop:log}
 Let $V_1$ and $V_2$ be two smiles without butterfly arbitrage, and for $0\le u\le1$ let
-$v=v_1^{1-u}\,v_2^u$ on every ray. Let $h=1-kV'/V$ and $r_i=v_i'/v_i$ for each smile. Suppose that on almost
-every ray one of two things holds. Either both smiles satisfy
+$v=v_1^{1-u}\,v_2^u$ on every ray. Let $h_i=1-kV_i'/V_i$ and $r_i=v_i'/v_i$. Suppose that on almost
+every ray one of two things holds. Either both smiles satisfy, with $V=V_i$ and $h=h_i$,
 \begin{equation}\label{eq:log-near}
   V^2\le\frac{8h}{h^2-2h+3}\quad\text{where }h\ge1,\qquad
   V^2\le4\,e^{1-1/h}\quad\text{where }h<1,
 \end{equation}
-or both have $k(V^2)'\ge0$ and $(V^2)''\ge0$ and, moreover, for every $u$
+or both have $k(V_i^2)'\ge0$ and $(V_i^2)''\ge0$ and, moreover, for every $u$
 \begin{equation}\label{eq:log-wing}
   \tfrac14\,v^2\,r^2+\max(r_1^2,r_2^2)\le1,\qquad r=(1-u)\,r_1+u\,r_2 .
 \end{equation}

@@ -1294,23 +1294,23 @@ smile. Both numbers are rational if the data are.
 we compute them?}{Section~\ref{A-sec:guarantee}}%
 All rules start from the same fitted smiles $V_1$ and $V_2$, with their straight wings beyond the
 quotes. So the call prices $C_1$ and $C_2$ are known at every strike $K=e^k$. Let $t$ run from
-$0$ at the first expiry, with the prices $C_1$, to $1$ at the second one, with $C_2$. We
+$1$ at the first expiry, with the prices $C_1$, to $2$ at the second one, with $C_2$. We
 solve each of the first three models once for a pair, and take its prices at the $t$ at which the volatility at the money is \eqref{A-eq:level-rule}.
 
 \paragraph{Constant local volatility.} The prices solve $\partial_tC=a(K)\,\partial_{KK}C$ from $C_1$ on.
-We change $a$ until they meet $C_2$ at $t=1$, up to $10^{-7}$ of the volatility where the price is above
+We change $a$ until they meet $C_2$ at $t=2$, up to $10^{-7}$ of the volatility where the price is above
 $10^{-6}$. The strikes are $0.025\,V_1(0)$ apart at the money and wider away from it, out to prices of
 $10^{-12}$. Beyond, we keep the last ratio to the price at equal strike. In a test on
 $dS=v\,(S-c)\,dW$, whose prices are known, the volatilities are right up to $10^{-4}$ of their value. Between
 distant expiries this rule makes the skew too flat (Appendix~\ref{A-app:skews}).
 
-\paragraph{One implicit step.} Here $C-C_1=t\,a(K)\,\partial_{KK}C$ with $a=(C_2-C_1)/\partial_{KK}C_2$, on
+\paragraph{One implicit step.} Here $C-C_1=(t-1)\,a(K)\,\partial_{KK}C$ with $a=(C_2-C_1)/\partial_{KK}C_2$, on
 the same strikes. This meets $C_2$ without iterations. The test checks this equation, not a known
 solution.
 
 % typed: errors.parquet of the six runs rules-DATA (LSCW, main clock, T > 14 days, column power).
-\paragraph{Bass martingale.} The price is $\E[F(X_1)\mid X_t]$ for a Brownian motion $X$ with a random
-start and an increasing $F$. We find both by the iteration of \citet{conze2021bass}, on a grid with
+\paragraph{Bass martingale.} The price is $\E[F(X_2)\mid X_t]$ for a Brownian motion $X$ with a random
+start $X_1$ and an increasing $F$. We find both by the iteration of \citet{conze2021bass}, on a grid with
 steps of at most $0.1$, and raise $V_2$ to $1.001\,V_1$ where it is lower. In the same test the
 volatilities are right up to $5\cdot10^{-5}$ of their value. If the result misses $V_1$ or $V_2$ by
 $0.5\%$ at one of 13 strikes, there is no price. This happens at 33 of the 147,057 hidden
