@@ -1477,12 +1477,17 @@ def test_local_volatility_at_hidden_expiries(tmp_path):
   out = tmp_path / "local.parquet"
   money.run(load, [key], out, 1, money.local)
   x = pd.read_parquet(out)
-  assert (x.groupby(["design", "e", "z", "rule"]).size() == 1).all()
+  assert (x.groupby(["fit", "design", "e", "z", "rule"]).size() == 1).all()
+  one = pd.DataFrame(money.local(load(key), key, ["lscw"]))
+  both = x[x.fit == "lscw"].reset_index(drop=True)
+  pd.testing.assert_frame_equal(one, both, check_dtype=False)
+  assert {*x.fit} == {"lscw", "cvi"}
   assert np.isfinite(x[["full", "err", "power", "own"]]).all(axis=None)
   # The usual rule and normal volatility have the largest errors on this
   # market.
   x = x[x.rule != "normal"]
-  size = x[["err", "power", "own"]].abs().groupby([x.design, x.rule]).mean()
+  size = x[["err", "power", "own"]].abs()
+  size = size.groupby([x.fit, x.design, x.rule]).mean()
   assert (size.power.unstack().idxmax(axis=1) == "strike").all()
   y = pd.DataFrame(score(load(key), key)[0])
   y = y[(y["T"] > money.BEYOND) & y.design.str.startswith("thin")]
@@ -1511,7 +1516,7 @@ def test_products_leave_out_what_the_evaluation_does(monkeypatch):
     x = pd.DataFrame(money.money(market, key))
     assert (x.value.isna() == (x["product"] == "forward")).all()
   with monkeypatch.context() as m:
-    m.setattr(money, "lscw", fails(Rejected("refused")))
+    m.setattr(money, "smiles_of", fails(Rejected("refused")))
     assert money.money(market, key) == money.local(market, key) == []
   time = next(iter(money.clocks(market).values())).copy()
   time[1] = time[0]

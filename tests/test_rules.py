@@ -956,7 +956,14 @@ def test_rules_are_scored_on_both_clocks_for_spx(monkeypatch):
   assert list(f.error[~f.ok]) == ["Rejected: refused"] * (f.fit == "cvi").sum()
   assert (f.fit == "cvi").sum() > 0
   second = f[f.clock == "calendar"]
-  assert list(zip(second.design, second.fit)) == [("one-out", "lscw")]
+  both = [("one-out", fit) for fit in ("lscw", "cvi")]
+  assert list(zip(second.design, second.fit)) == both
+  # A part of the run has the same rows.
+  only = dict(rules=["strike"], fits=["lscw"], designs=["one-out"])
+  part = pd.DataFrame(rules_run.score(mk, "SPX_test", **only)[0])
+  assert [*part.clock.unique()] == ["trading", "calendar"]
+  same = (e.design == "one-out") & (e.fit == "lscw") & (e.rule == "strike")
+  pd.testing.assert_frame_equal(part, e[same].reset_index(drop=True))
   # The clock moves the at-the-money level of a held-out expiry: linear in
   # its own time between the fitted ones or a power of it, for quotes of the
   # same variance.

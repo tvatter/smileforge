@@ -168,7 +168,7 @@ def test_a_run_and_its_smiles_again(tmp_path, monkeypatch, capfd):
   keys = ["syn/skew/base/0", "syn/smooth/base/1"]
   monkeypatch.setattr(cli, "keys", {"btc-test": keys}.get)
   monkeypatch.setattr(cli, "check_manifest", lambda keys: None)
-  rules_run.run(cli.load, keys, tmp_path / "rules-btc-test", 1, ["white"])
+  rules_run.run(cli.load, keys, tmp_path / "rules-btc-test", 1, rules=["white"])
   rules_log.main(["run", "btc-test", "--out", str(tmp_path), "--workers", "1"])
   with pytest.raises(FileExistsError):  # results are never overwritten
     rules_log.run("btc-test", tmp_path, 1)

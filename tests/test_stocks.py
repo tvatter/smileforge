@@ -275,7 +275,7 @@ def test_the_rules_on_a_made_up_chain():
   assert chains.carry.abs().max() < 2e-5
   assert 3 < chains.early.max() < 4
   assert fits.ok.all()
-  assert len(fits) == 9
+  assert len(fits) == 12
   T = dict(zip(chains.expiry, chains["T"]))
   hidden = errors.groupby("design")["T"].unique()
   assert set(hidden["next"]) == {T["2024-02-09"]}
@@ -596,7 +596,7 @@ def test_the_smiles_of_a_close_again():
   old = pd.DataFrame(stocks.score_options(df, CASE, "before", "calls")[1])
   rules_log.agree(g, old)
   assert set(g.design) == set(old.design)
-  old = old[old.fit == "lscw"].reset_index(drop=True)
+  assert g.fit.tolist() == old.fit.tolist()
   np.testing.assert_allclose(g.growth, old.growth_inner_white, atol=1e-3)
   with pytest.raises(ValueError, match="differ"):
     rules_log.agree(g, old[1:])

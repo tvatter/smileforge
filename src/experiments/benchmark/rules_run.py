@@ -27,15 +27,17 @@ both read between the quotes of the two neighbors.
 
 The indexes and the coins run on two clocks: first trading time, in which
 closed days count nothing for an index and weekends count less for a coin,
-then calendar time, for an index with the design one-out and LSCW only. Other
-markets run on calendar time. The design `all` fits every expiry and holds out
+then calendar time, for an index with the design one-out only. Other markets
+run on calendar time. The design `all` fits every expiry and holds out
 none; it gives V and its first two derivatives at the money. Every gap between
 kept expiries, of every fit but `none`, is checked for the theorem's
 conditions, for arbitrage of the rule `rays` in between, and for negative
 densities and a falling total variance of all rules that average at a common
 coordinate (rules.conditions, rules.violations, rules.densities).
 
-A run can be restricted to some of the rules, which saves most of its time.
+A run can be restricted to some of the rules, which saves most of its time, and
+to some of the fits and designs. MAIN is the fit of the paper's results, and
+SECOND the one that repeats them.
 
 A run writes four tables into a new directory: errors (a row per held-out
 expiry, region of strikes and rule, with sums over quotes), gaps (a row per
@@ -71,6 +73,8 @@ from .rules import (
   weight,
 )
 from .splits import between
+
+MAIN, SECOND = "cvi", "lscw"
 
 # The settings of LSCW: the scales of its prior on the log of the level and on
 # the shape, those of its coupling and of its roughness, and the most steps of
@@ -274,28 +278,29 @@ def chains(market):
   return prep, t, e, designs
 
 
-def score(market, key, rules=None):
-  """The rows of errors, gaps, fits and smiles of one snapshot, for some rules
-  or all."""
-  prep, t, e, designs = chains(market)
+def score(market, key, rules=None, fits=None, designs=None):
+  """The rows of errors, gaps, fits and smiles of one snapshot, for some rules,
+  fits and designs or all."""
+  prep, t, e, parts = chains(market)
+  parts = {k: x for k, x in parts.items() if k in (designs or parts)}
   T, index = prep.T[e], market.underlying in INDEXES
   head = dict(
     snapshot=key,
     day=f"{market.snapshot:%Y%m%d}",
     underlying=market.underlying,
   )
-  errors, gaps, fits, smiles = [], [], [], []
+  errors, gaps, found, smiles = [], [], [], []
   for c, (clock, time_to) in enumerate(clocks(market).items()):
     tau = time_to[e]
     tied = bool((np.diff(tau) <= 0).any())
-    for (design, (kept, held)), fit in product(designs.items(), FITS):
-      if c and index and (design, fit) != ("one-out", "lscw"):
+    for (design, (kept, held)), fit in product(parts.items(), fits or FITS):
+      if c and index and (design != "one-out" or fit not in (MAIN, SECOND)):
         continue
       if (design, fit) == ("all", "none"):
         continue
       at = dict(head, clock=clock, design=design, fit=fit)
       row = dict(at, kept=len(kept), held=len(held), ok=False, error="")
-      fits.append(row)
+      found.append(row)
       if tied:
         row["error"] = "two expiries at one time"
         continue
@@ -336,25 +341,24 @@ def score(market, key, rules=None):
           jet = np.concatenate(smile(np.zeros(1), True))
           jet = dict(zip(("atm", "slope", "curve"), jet))
           smiles.append(dict(at, e=int(e[i]), T=T[i], tau=tau[i], **jet))
-  return errors, gaps, fits, smiles
+  return errors, gaps, found, smiles
 
 
 def _worker(args):
-  load, key, rules = args
-  return score(load(key), key, rules)
+  load, key, only = args
+  return score(load(key), key, **only)
 
 
-def run(load, keys, out, workers=6, rules=None):
-  """Score the snapshots `keys` into the new directory `out`, under some rules
-  or all. Prints each one
-  when it is done, and at the end why fits failed and which rules did not
-  converge."""
+def run(load, keys, out, workers=6, **only):
+  """Score the snapshots `keys` into the new directory `out`. `only` has the
+  rules, fits and designs of `score`, if not all. Prints each snapshot when it
+  is done, and at the end why fits failed and which rules did not converge."""
   out = Path(out)
   out.mkdir(parents=True)
   tables = [], [], [], []
   failed, missing = Counter(), Counter()
   with ProcessPoolExecutor(workers) as pool:
-    jobs = pool.map(_worker, [(load, key, rules) for key in keys])
+    jobs = pool.map(_worker, [(load, key, only) for key in keys])
     for i, (key, parts) in enumerate(zip(keys, jobs), 1):
       for table, rows in zip(tables, parts):
         table.append(pd.DataFrame(rows))

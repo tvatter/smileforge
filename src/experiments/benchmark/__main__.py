@@ -8,7 +8,7 @@
         [--workers N]
     python -m experiments.benchmark report [DATASET ...]
     python -m experiments.benchmark rules DATASET [--workers N] [--name NAME]
-        [--rules RULE ...]
+        [--rules RULE ...] [--fits FIT ...] [--designs DESIGN ...]
     python -m experiments.benchmark rules-report DATASET ... [--out DIR]
         [--tex DIR]
     python -m experiments.benchmark rules-money DATASET [--workers N]
@@ -24,7 +24,8 @@ tables of the note (report.py).
 
 `rules` scores the rules between expiries (rules_run.py), on snapshots that
 match data/manifest.csv, into the new directory results/rules-NAME (default
-DATASET), and with --rules only some of them, which is much faster.
+DATASET), and with --rules only some of them, which is much faster. --fits and
+--designs restrict the fits and the chains.
 `rules-report` writes the tables and claims of such runs (rules_report.py) into
 results/rules-report, and the rows of the paper's tables (rules_tex.py) into
 the directory --tex; DATASET:calendar takes the rows in calendar time only.
@@ -32,7 +33,7 @@ the directory --tex; DATASET:calendar takes the rows in calendar time only.
 volatilities under these rules (rules_money.py) into
 results/rules-money-DATASET.parquet and their summary into the .csv next to
 it. `rules-local` compares the local volatility of sparse chains with that of
-the full chain, into results/rules-local-DATASET.parquet.
+the full chain, into results/rules-local-DATASET.parquet. Both take --fits.
 
 Snapshots are read from $SMILEFORGE_DATA (default: the repository's data/) and
 must be those of data/manifest.csv; results go to $SMILEFORGE_DATA/results.
@@ -236,6 +237,8 @@ def main(argv=None):
   b.add_argument("--workers", type=int, default=6)
   b.add_argument("--name", help="results/rules-NAME, default: the data set")
   b.add_argument("--rules", nargs="+", help="names of rules.RULES")
+  b.add_argument("--fits", nargs="+", help="names of rules_run.FITS")
+  b.add_argument("--designs", nargs="+", help="chains of rules_run.chains")
   b.add_argument("--limit", type=int)
   c = sub.add_parser("rules-report")
   c.add_argument("datasets", nargs="+")
@@ -245,6 +248,7 @@ def main(argv=None):
     m = sub.add_parser(name)
     m.add_argument("dataset")
     m.add_argument("--workers", type=int, default=6)
+    m.add_argument("--fits", nargs="+", help="names of rules_run.FITS")
     m.add_argument("--limit", type=int)
   a = ap.parse_args(argv)
   out = ROOT / "results"
@@ -305,7 +309,8 @@ def main(argv=None):
       check_manifest(ks)
     dest = out / f"rules-{a.name or a.dataset}"
     print(f"{len(ks)} snapshots -> {dest}", flush=True)
-    run(load, ks, dest, a.workers, a.rules)
+    only = dict(rules=a.rules, fits=a.fits, designs=a.designs)
+    run(load, ks, dest, a.workers, **only)
   elif a.cmd == "rules-report":
     from .rules_report import main as rules_report
 
@@ -317,10 +322,11 @@ def main(argv=None):
     if a.dataset != "synthetic":
       check_manifest(ks)
     dest = out / f"{a.cmd}-{a.dataset}.parquet"
+    only = dict(fits=a.fits) if a.fits else {}
     if a.cmd == "rules-local":
-      rules_money.run(load, ks, dest, a.workers, rules_money.local)
+      rules_money.run(load, ks, dest, a.workers, rules_money.local, **only)
     else:
-      rules_money.run(load, ks, dest, a.workers)
+      rules_money.run(load, ks, dest, a.workers, **only)
       tab = rules_money.summary(pd.read_parquet(dest))
       tab.to_csv(dest.with_suffix(".csv"))
       print(tab.round(3).to_string())

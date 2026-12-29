@@ -9,8 +9,7 @@ into RESULTS/rules-log-DATASET.parquet:
   of rules.conditions, that for averages of V;
 - `slowest`, where the total variance of the rule `white` grows least between
   quoted strikes, and why;
-- with LSCW, `falls`, by how much it falls, and `forced`, whether the quotes
-  alone say so;
+- `falls`, by how much it falls, and `forced`, whether the quotes alone say so;
 - the number of quotes of both, `n0` and `n1`.
 
 `report` writes the shares of the pairs that satisfy each condition, the sizes
@@ -41,9 +40,9 @@ from . import rules_tex, stocks
 from .report import fmt
 from .rules import conditions, strike_at
 from .rules_report import SIZES, cycles
-from .rules_run import chains, clocks, smiles_of
+from .rules_run import MAIN, SECOND, chains, clocks, smiles_of
 
-FITS = ("lscw", "cvi")
+FITS = (MAIN, SECOND)
 FAR = np.geomspace(1, 60, 500)  # beyond the last knot, in multiples of it
 CONVEX = 1e-6  # half of (V^2)'' may be this far below 0: the solver of CVI
 # The columns of `falls` and `forced`.
@@ -315,7 +314,7 @@ def score_stock(df, a, window):
   prep, t, tau, x, head, designs = stocks.chains(df, a, window, "calls")
   e = np.flatnonzero(x.use)
   designs = {name: e[kept] for name, (kept, _) in designs.items()}
-  return fitted(t, tau, prep.T, designs, FITS[:1], head)
+  return fitted(t, tau, prep.T, designs, FITS, head)
 
 
 def _worker(job):
@@ -378,9 +377,9 @@ def fall_sizes(g, by):
 
 
 def one_each(g):
-  """The pairs g of single stocks, each pair of expiries of a close once: from
-  the design in which the total variance of `white` grows least, as in
-  rules_report.distinct."""
+  """The pairs g of single stocks with one fit, each pair of expiries of a
+  close once: from the design in which the total variance of `white` grows
+  least, as in rules_report.distinct."""
   g = g.sort_values("growth", kind="stable")
   return g.drop_duplicates(["symbol", "day", "T0", "T1"])
 
@@ -409,12 +408,12 @@ def failures(g, by):
 
 def sides(g, old):
   """The pairs g (`one_each`, `classes`) on which `white` fails, below and above
-  the money by window: how many (`fail`), how many of them the fit to the
-  options out of the money has too (`otm`), and on how many it fails as well
+  the money by window: how many (`fail`), how many of them the main fit to
+  the options out of the money has too (`otm`), and on how many it fails as well
   (`both`). Below the money the calls are in the money, and their quotes are
   wide. old: the checks of the run."""
   at = ["symbol", "day", "T0", "T1"]
-  least = old[old.fit == "lscw-otm"].groupby(at).growth_inner_white.min()
+  least = old[old.fit == f"{MAIN}-otm"].groupby(at).growth_inner_white.min()
   g = g[g.fail].join(least, on=at)
   g = g.assign(
     side=np.where(g.z < 0, "below", "above"),
@@ -457,20 +456,21 @@ def report(out, tex=None):
       cvi = "" if np.isnan(off) else f", CVI within {off:.1%}"
       print(f"{ds}: the {len(g)} pairs of the run{cvi}")
       if ds == "stocks":
-        g = classes(one_each(g))
+        g = classes(one_each(g[g.fit == MAIN]))
         tables["stocks_sides"] = sides(g, old)
   by = ["fit", "design"]
   parts = {ds: shares(cycles(g), by) for ds, g in data.items()}
   tables["condition"] = pd.concat(parts, names=["data"])
-  for fit, name in zip(FITS, ("falls", "falls_cvi")):
+  for fit, name in ((MAIN, "falls"), (SECOND, f"falls_{SECOND}")):
     parts = {ds: cycles(g[g.fit == fit]) for ds, g in data.items()}
-    if "stocks" in parts:  # with the first fit only
+    if "stocks" in parts:
       parts["stocks"] = one_each(parts["stocks"]).assign(design="each pair")
     parts = {ds: fall_sizes(g, ["design"]) for ds, g in parts.items() if len(g)}
     if parts:
       tables[name] = pd.concat(parts, names=["data"])
   if "stocks" in data:
-    g = classes(data["stocks"])
+    g = data["stocks"]
+    g = classes(g[g.fit == MAIN])
     tables["stocks_designs"] = failures(g, ["window", "design"])
     g = one_each(g)
     tables["stocks_windows"] = failures(g, ["window"])

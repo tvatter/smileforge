@@ -10,7 +10,7 @@ European ones, so only the calls are used, at all strikes. Their forward comes
 from put-call parity near the money, after the value of early exercise is taken
 off the puts (`forward`), and their discount from the overnight rate. Calls in
 the money have wide spreads, so an error at a low strike counts little. As a
-check, the fit `lscw-otm` gets the options out of the money instead, the puts
+check, the fits FIT-otm get the options out of the money instead, the puts
 without their value of early exercise.
 
 `designs` says which expiries are hidden from a fit. The others are fitted in
@@ -61,10 +61,17 @@ from .report import fmt
 from .rules import RULES, conditions, densities, violations, weight
 from .rules_money import BEYOND, local_expiry
 from .rules_report import BASE, GAIN, RULE
-from .rules_run import level_between, reason, smiles_of, totals
+from .rules_run import (
+  MAIN,
+  SECOND,
+  level_between,
+  reason,
+  smiles_of,
+  totals,
+)
 
 # The fits by the options that they get: the calls, or those out of the money.
-FITS = {"calls": ("lscw", "cvi"), "otm": ("lscw",)}
+FITS = {"calls": (MAIN, SECOND), "otm": (MAIN, SECOND)}
 EVENT = "strike-event"
 MIN_DAYS, MAX_DAYS = 2, 70.1  # 70 days, and an hour if the clocks change
 MIN_QUOTES = 6
@@ -261,15 +268,15 @@ def score_expiry(prep, e, lo, hi, tau, event):
   return [row | at for row in totals(prep, e, idx, rules, o)]
 
 
-def local(prep, e, tau, kept, hidden, smiles):
+def local(prep, e, tau, kept, hidden, smiles, fit):
   """The rows of rules_money.local_expiry at the `hidden` ones beyond two weeks
-  of the expiries e, all after the announcement, between the `smiles` fitted to
-  the `kept` ones. The full chain is LSCW on all e. tau: their trading
-  times."""
+  of the expiries e, all after the announcement, between the `smiles` that `fit`
+  gives on the `kept` ones. The full chain is the same fit on all e. tau: their
+  trading times."""
   t = _train(prep)
   q = t[t.e.isin(e)]
   try:
-    full, *_ = smiles_of("lscw", q, pd.Series(tau, e).loc[q.e].to_numpy())
+    full, *_ = smiles_of(fit, q, pd.Series(tau, e).loc[q.e].to_numpy())
   except (ValueError, ArithmeticError) as error:
     print(f"No local volatility: {reason(error)}", flush=True)
     return []
@@ -365,9 +372,9 @@ def score_options(df, a, window, options):
     row["ok"] = True
     errors += new
     gaps += pairs
-    if (design, at["fit"]) == ("monthly", "lscw"):
+    if (design, options) == ("monthly", "calls"):
       n = int(before[used].sum())
-      new = local(prep, e[n:], tau[e[n:]], kept - n, hidden - n, s)
+      new = local(prep, e[n:], tau[e[n:]], kept - n, hidden - n, s, fit)
       volatilities += [dict(at, **row) for row in new]
   return errors, gaps, fits, rows, volatilities
 
@@ -537,7 +544,7 @@ def report(out, tex=None):
   the rows of the paper's tables in the directory tex."""
   out = Path(out)
   x, g, f, c = (pd.read_parquet(out / f"{name}.parquet") for name in TABLES[:4])
-  main, at = x[x.fit == "lscw"], ["window", "design"]
+  main, at = x[x.fit == MAIN], ["window", "design"]
   negative = {
     fit: rules_report.densities(pairs) for fit, pairs in g.groupby("fit")
   }
@@ -620,6 +627,7 @@ def report(out, tex=None):
       }
   if (out / "local.parquet").exists():
     v = rules_report.sizes(pd.read_parquet(out / "local.parquet"))
+    v = v[v.fit == MAIN]
     tables |= {
       "local": ("Error of the local volatility, in points", levels(v)),
       "local_rules": (
