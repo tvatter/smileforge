@@ -1654,6 +1654,10 @@ Decided on 29 December 2026, when every result above was known. The paper now ta
 
 This is what the theorems say, ray by ray. On a ray on which the two smiles are in order, averages along rays never fall in time. So the part of the claims on arbitrage (c, 2d, 3d, 4d) asks for the condition of the theorem on every pair, and for no negative density in this sense.
 
+**Only between the quotes.** Decided on the evening of 29 December 2026, after the runs above. The claims 2d and 4d were fixed for every strike, and with CVI as published they fail there: the condition of the theorem fails for 9 of the 38,881 pairs of `spx-2026` and for 39 of the 91,765 pairs of `ndx`. In all of them one of the two smiles has a negative total variance at some strike, so it has no volatility there. CVI rules this out only at the strikes of its constraints, and for the first expiry only; the later ones rely on the order of the smiles, which it imposes on a part of the strikes. There are 41 such smiles, 9 on `spx-2026` and 32 on `ndx`, on 11 days. All are negative on the call side, near the last knot, which for most expiries lies far beyond the last quote.
+
+So from here on, the conditions and the arbitrage of every rule count only where both smiles of a pair have quotes: on the rays between the quotes of both for averages along rays, and at the strikes that are averaged for the other rules. Seven of the 41 smiles are negative between their own first and last quote. There the volatility falls to zero before the last quote, so the quotes meet every ray on this side, and the last quote of the neighbor is the limit. This choice came after we had seen where the claims fail. We report both counts for every claim on arbitrage, also for those that hold.
+
 **Without a value.** Where a rule does not converge between two smiles, or a local volatility is not defined because the total variance falls, the programs do what they did before: the day does not count for this rule, and the local volatility counts as zero. We report how often this happens.
 
 ## Deviations
