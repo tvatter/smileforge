@@ -820,17 +820,18 @@ smiles are ordered, as our theorems assume. Section~\ref{S-sec:robust} of the su
 main comparisons with a \emph{second fit}, the convex volatility interpolation of
 \citet{deschatres2026convex}, whose smiles pass the same check.
 
-\paragraph{Time.} Prices move more in an hour in which the exchange is open than in one in which it is closed \citep{french1986stock}. So
-for the indexes we measure time in trading days. The session counts $0.4$ of a day and the much longer night $0.6$,
-and weekends and holidays count zero. The split matters only for the standard monthly contracts, which settle at the open. Bitcoin and ether trade
-around the clock, but a day of a weekend counts only $0.4$ of a weekday (Section~\ref{S-sec:clock} of the supplement).
+\paragraph{Time.} Prices move more in an hour in which the exchange is open than in one in which it is closed
+\citep{french1986stock}. So for the indexes we measure time in trading days. The session counts $0.4$ of a day and the much
+longer night $0.6$, and weekends and holidays count zero. The split matters only for the standard monthly contracts, which
+settle at the open. Bitcoin and ether trade around the clock, but a weekend day counts only $0.4$ of a weekday
+(Section~\ref{S-sec:clock} of the supplement).
 
 \paragraph{Rules.} Every rule prices a hidden expiry from the fitted smiles of its two neighbors. The \emph{usual rule}
 averages $V^2$ at equal strike, with a total variance at the money that is linear in time. All other rules have the
 volatility at the money \eqref{eq:level-rule}. They are
 \begin{itemize}
-\item averages along rays of $V$ and of $V^2$. We recommend the first. It is meant by \emph{our rule}, and by averages along rays
-  where we name no quantity. \Cref{app:other} has two variants, averages of normal volatility and of $\log V$;
+\item averages along rays of $V$ and of $V^2$. We recommend those of $V$, and mean them by \emph{our rule} and by averages along
+  rays where we name no quantity. \Cref{app:other} has two variants, averages of normal volatility and of $\log V$;
 \item averages at another coordinate: of $V^2$ at \emph{equal strike}, of $V$ at equal $d_1$ or $d_2$, and of $\log V$ at equal
   $k/\sqrt T$, which is White's rule \eqref{eq:white}. The supplement also has the \emph{shape} $V^2/V(0)^2$ at equal
   $k/V(0)$ \citep[as in][]{klassen2017arbitrage};
@@ -841,7 +842,7 @@ volatility at the money \eqref{eq:level-rule}. They are
 \end{itemize}
 The last group has a guarantee, and so do averages of $V$, $V^2$ and normal volatility along rays, the first two under a
 condition on each smile. The other rules have no guarantee. For an average of $f(V)$ along rays or at equal strike, the
-weight is \eqref{eq:weight} with $f(V)$ in place of $V$. For the others we solve for it.
+weight is \eqref{eq:weight} with $f(V)$ in place of $V$. For the others we solve for the weight.
 
 \paragraph{Chains.} A \emph{chain} says which expiries of a day we keep and which we hide. In the \emph{full} chain we hide
 every third expiry.
@@ -866,46 +867,45 @@ otherwise, the hidden expiries are more than two weeks away. \Cref{tab:usual,tab
 before the tests. Tables~\ref{S-tab:tested} and~\ref{S-tab:levels-used} of the supplement have its errors, but not for the other rules of \cref{tab:free,tab:cost}.
 
 \paragraph{Tests of the differences.} The standard errors do not tell whether two rules differ, because the errors of two
-rules rise and fall together. For this we
-use the test of \citet{diebold1995comparing}. It takes the daily differences between the errors of a rule and of averages of
-$V$ along rays, and
-divides their mean by its standard error, from the same blocks of four weeks. An asterisk at an error in our tables means that
-this ratio is significant at the 5\% level, by Student's $t$ with one degree of freedom less than there are blocks. We call
-such a difference \emph{significant}. Each asterisk is for one comparison by itself, without a correction for the number of
-comparisons. The text also has the same test for averages of $V^2$ along rays.
+rules rise and fall together. For this we use the test of \citet{diebold1995comparing}. It takes the daily differences
+between the errors of a rule and of averages of $V$ along rays, and divides their mean by its standard error, from the same
+blocks of four weeks. We call the difference \emph{significant}, and mark it by an asterisk in our tables, if this ratio is
+significant at the 5\% level, by Student's $t$ with one degree of freedom less than there are blocks. Each asterisk is for
+one comparison by itself, without a correction for the number of comparisons. In the text we use the same test for averages
+of $V^2$ along rays.
 
-\paragraph{Claims fixed in advance.} With two exceptions, we published our rule, our claims and their pass marks before we
-requested or exported the quotes, and also all chains except the cycle and the monthly chain of the single stocks.\footnote{File
-\texttt{docs/paper/protocol.md} in the repository of the title page. It also lists the days that are
-left out and what we had done with some of the quotes before.} The claims compare our rule with the usual rule and with equal
-strike, and the main ones ask for an error that is at least 10\% lower. The exceptions are both
-on bitcoin and ether. In the quotes from 2022 to 2024 we had searched for negative densities of the usual rule, without
-computing an error. To those
-from July to December 2025 we had already fitted smiles, and compared averages along rays with the quotes of bitcoin. These
-last quotes are not in \cref{tab:data}. They have 7 of our 54 tests, and all passed (Section~\ref{S-sec:claims} of the
-supplement).
+\paragraph{Claims fixed in advance.} Before we requested or exported the quotes, we published our rule, our claims with their
+pass marks, and all chains except the cycle and the monthly chain of the single stocks.\footnote{File
+\texttt{docs/paper/protocol.md} in the repository of the title page. It also lists the days that are left out and what we had
+done with some of the quotes before.} The claims compare our rule with the usual rule and with equal strike, and the main
+ones ask for an error that is at least 10\% lower. Two sets of quotes, both of bitcoin and ether, are exceptions to this
+order. In the quotes from 2022 to 2024 we had already searched for negative densities of the usual rule, without computing an
+error. To those from July to December 2025 we had already fitted smiles, and compared averages along rays with the quotes of
+bitcoin. These last quotes are not in \cref{tab:data}. They have 7 of our 54 tests, and all passed
+(Section~\ref{S-sec:claims} of the supplement).
 
 Four claims failed, in 7 of the other 47 tests. One of them changed the rule. With a variance at the money that is linear in
 time, averages along rays had errors \nFirstTwo\% and \nFirstFive\% above those of the usual rule on the sparse chains of SPX
-in 2023 and 2024. We replaced it by \eqref{eq:level-rule}, so these two years are in sample, and we have not changed the rule
-since. The other three claims concern full chains. For bitcoin and ether the gain over equal strike was only
+in 2023 and 2024. We replaced this variance by \eqref{eq:level-rule}, so these two years are in sample, and we have not
+changed the rule since. The other three claims concern full chains. For bitcoin and ether the gain over equal strike was only
 \nCoinFullBtc\% and \nCoinFullEth\%, and slower weekends brought no gain within two weeks. On the Russell~2000 the error was
 \nRutFull{} half-spreads above that of the usual rule, where we had allowed $0.005$.
 
-We made no claim about averages of $V^2$ along rays or about the other rules, nor about what we added later. After the results on SPX, bitcoin and ether we added
-four rules (averages of normal volatility, constant local volatility, the implicit step and Bass). After all results we added
-White's rule, its use with a test (Section~\ref{S-sec:tested} of the supplement), the volatilities at the money of
-\cref{tab:stock-levels}, and the cycle, which we defined before any error on it was computed. The blocks of four weeks, the
-standard errors, the tests of the differences and the averages over all rows in \cref{sec:cost} came last, after we had seen
-all results. We also corrected two errors in the preparation of the quotes and ran everything again. One claim, on the
-Russell~2000 with the second fit, had failed and now passes (Section~\ref{S-sec:claims} of the supplement).
+We made no claim about averages of $V^2$ along rays, about the other rules, or about what we added later. After the results
+on SPX, bitcoin and ether we added four rules (averages of normal volatility, constant local volatility, the implicit step
+and Bass). After all results we added White's rule, its use with a test (Section~\ref{S-sec:tested} of the supplement), the
+volatilities at the money of \cref{tab:stock-levels}, and the cycle, which we defined before any error on it was computed.
+The blocks of four weeks, the standard errors, the tests of the differences and the averages over all rows in \cref{sec:cost}
+came last, after we had seen all results. We also corrected two errors in the preparation of the quotes and ran everything
+again. One claim, on the Russell~2000 with the second fit, had failed and now passes (Section~\ref{S-sec:claims} of the
+supplement).
 
 \subsection{What do the rays bring over the usual rule, and where?}\label{sec:maturity}
 
 Where few expiries are kept, averages along rays with our volatility at the money \eqref{eq:level-rule} are much closer to
-the quotes than the usual rule (\cref{tab:usual}). Its last column has averages of $V^2$ at equal strike with the same
-volatility at the money as ours. They differ from those of $V^2$ along rays only by the coordinate, which shows what the rays
-add.
+the quotes than the usual rule (\cref{tab:usual}). The last column of the table has averages of $V^2$ at equal strike with
+the same volatility at the money as ours. They differ from averages of $V^2$ along rays only by the coordinate, and so show
+what the rays add by themselves.
 
 \begin{table}[t]
 \centering\footnotesize
@@ -924,50 +924,51 @@ changes with 95\% intervals. $\dagger$: used to choose \eqref{eq:level-rule}.}
 \label{tab:usual}
 \end{table}
 
-\paragraph{The gain with averages of $V$.} In \nTestUsualOurs{} of the \nRows{} rows of the table our rule is significantly
-closer to the quotes than the usual rule, in
-\nTestStrikeOurs{} it is significantly closer than equal strike, and in none is it significantly farther. On the cycle, its
-errors are \nCycleLo\% to \nCycleHi\% below those of the usual rule. On the sparse chains they are \nUsualIndexAllLo\% to
-\nUsualIndexAllHi\% lower on the indexes and \nUsualCoinLo\% to \nUsualCoinHi\% on bitcoin and ether. On the monthly chains
-they are \nMonthlyLo\% to \nMonthlyHi\% lower, but not significantly for the Nasdaq-100 and for SPX in 2023 and 2024. There, equal
-strike is even closer than our rule for SPX in these two years, though not significantly. On the full chains of the indexes there is next to
-nothing to gain: our rule and the usual rule differ by at most \nFullIndex{} half-spreads (Table~\ref{S-tab:rules} of the
-supplement).
+\paragraph{The gain with averages of $V$.} Our rule is significantly closer to the quotes than the usual rule in
+\nTestUsualOurs{} of the \nRows{} rows of the table, and in none significantly farther. On the cycle its errors are
+\nCycleLo\% to \nCycleHi\% lower. On the sparse chains they are \nUsualIndexAllLo\% to \nUsualIndexAllHi\% lower on the
+indexes and \nUsualCoinLo\% to \nUsualCoinHi\% on bitcoin and ether. The gain is smaller on the monthly chains, \nMonthlyLo\%
+to \nMonthlyHi\%, and not significant for the Nasdaq-100 and for SPX in 2023 and 2024. On the full chains of the indexes
+there is next to nothing to gain: the two rules differ by at most \nFullIndex{} half-spreads (Table~\ref{S-tab:rules} of the
+supplement). Against equal strike, our rule is significantly closer in \nTestStrikeOurs{} rows. The exception is the monthly
+chain of SPX in 2023 and 2024, where equal strike is closer, but not significantly.
 
 In points of volatility the gain on the cycle is small: the mean distance to the spread falls from $\nPointsCycleUsualLo$ or
-$\nPointsCycleUsualHi$ to $\nPointsCycleRaysLo$ or $\nPointsCycleRaysHi$ points. Measured to the
-middle of the spread, the errors are \nMidCycleLo\% to \nMidCycleHi\% lower.
+$\nPointsCycleUsualHi$ to $\nPointsCycleRaysLo$ or $\nPointsCycleRaysHi$. Measured to the middle of the spread, the errors
+are \nMidCycleLo\% to \nMidCycleHi\% lower.
 
-Not every year shows a gain. On the monthly chains of 2023 the errors along rays were above those of the usual rule on
-all three indexes, by up to \nRutYearMonthly\%. On the cycle of the Russell~2000 they were \nRutYearCycle\% above in 2023, and
-in 2024 there was no clear gain. The 95\% intervals of all these changes contain zero. On the sparse chains rays were closer
-in every year, but on
-the Russell~2000 in 2024 only by \nRutYearSparseLo\% to \nRutYearSparseHi\% (Section~\ref{S-sec:robust} of the supplement).
+Not every year shows a gain. On the monthly chains of 2023 the errors along rays were above those of the usual rule on all
+three indexes, by up to \nRutYearMonthly\%. On the cycle of the Russell~2000 they were \nRutYearCycle\% above in 2023, and in
+2024 there was no clear gain. The 95\% intervals of all these changes contain zero. On the sparse chains rays were closer in
+every year, but on the Russell~2000 in 2024 only by \nRutYearSparseLo\% to \nRutYearSparseHi\% (Section~\ref{S-sec:robust} of
+the supplement).
 
-\paragraph{The gain with averages of $V^2$.} Averages of $V^2$ along rays are significantly closer to the quotes than the usual
-rule in \nSquareUsualOurs{} rows, and in none significantly farther. On the cycle their errors are \nSquareCycleLo\% to
-\nSquareCycleHi\% lower, though not significantly on the Russell~2000. On the sparse chains they are
-\nSquareIndexLo\% to \nSquareIndexHi\% lower on the indexes and \nSquareCoinLo\% to \nSquareCoinHi\% on bitcoin and ether. On the monthly chains no difference is significant: the errors are \nSquareMonthlyLo\% to \nSquareMonthlyHi\% lower, but
-\nSquareMonthlyOld\% higher for SPX in 2023 and 2024. Averages of $V$ are significantly closer still, in every row.
+\paragraph{The gain with averages of $V^2$.} Averages of $V^2$ along rays gain less. In every row they are significantly
+farther from the quotes than averages of $V$. But they are significantly closer than the usual rule in \nSquareUsualOurs{}
+rows, and in none significantly farther. On the cycle their errors are \nSquareCycleLo\% to \nSquareCycleHi\% below those of
+the usual rule, though not significantly on the Russell~2000. On the sparse chains, also those of bitcoin and ether, they are
+\nSquareIndexLo\% to \nSquareIndexHi\% lower. On the monthly chains no difference is significant: the errors are
+\nSquareMonthlyLo\% to \nSquareMonthlyHi\% lower, but \nSquareMonthlyOld\% higher for SPX in 2023 and 2024.
 
 If only the coordinate changes, from equal strike to rays, averages of $V^2$ come significantly closer to the quotes in
-\nSquareStrikeOurs{} rows, and by \nSquareStrikeLo\% to \nSquareStrikeHi\% on the sparse chains. They are significantly farther
-only on the monthly chain of SPX in 2023 and 2024, by \nSquareStrikeOld\%.
+\nSquareStrikeOurs{} rows, and by \nSquareStrikeLo\% to \nSquareStrikeHi\% on the sparse chains. They are significantly
+farther in one row only, the monthly chain of SPX in 2023 and 2024, by \nSquareStrikeOld\%.
 
 \paragraph{The two sources of the gain.} The usual rule has two errors that partly cancel. Its volatility at the money is too
-high, and its skew is too flat.
-\Cref{fig:hidden} (right) shows both for one hidden expiry. At the money and above it, the usual rule is too high, but at small
-strikes it is too low. Averages along rays are at most about $0.2$ points away from the middle of the spread.
+high, and its skew is too flat. \Cref{fig:hidden} (right) shows both for one hidden expiry. The volatility of the usual rule
+is too high at the money and above it, but too low at small strikes. Averages along rays stay within about $0.2$ points of
+the middle of the spread.
 
 So on SPX it helps little to correct only one of the two errors. On the sparse chains this changes the error by between
-$-\nSpxLevelBest$\% and $+\nSpxLevelWorst$\%, while correcting both lowers it by \nUsualSpxLo\% to \nUsualSpxHi\%. On the cycle of SPX,
-correcting only the skew, by averages of $V$ along rays, even raises it, by \nCycleLinearOld\% in 2023 and 2024 and by
-\nCycleLinearSpx\% in 2026. And if the usual rule gets rays in place of strikes and nothing else changes, its errors on the
-cycle are between \nSquareLinearBest\% lower and \nSquareLinearWorst\% higher. This brings the guarantee, but accuracy needs
-\eqref{eq:level-rule}, too. On bitcoin
-and ether most of the gain comes from the volatility at the money. But the rays matter on all data. If averages along rays and
-at equal strike both get the volatility at the money of the hidden expiry itself, those along rays are closer on every
-sparse chain, by \nOwnLo\% to \nOwnHi\% (Section~\ref{S-sec:all-data} of the supplement).
+$-\nSpxLevelBest$\% and $+\nSpxLevelWorst$\%, while correcting both lowers it by \nUsualSpxLo\% to \nUsualSpxHi\%. On the
+cycle, averages of $V$ along rays that correct only the skew even raise it, by \nCycleLinearOld\% in 2023 and 2024 and by
+\nCycleLinearSpx\% in 2026. And if the usual rule gets rays in place of strikes and nothing else changes, it gains the
+guarantee but not the accuracy: its errors on the cycle of the indexes are between \nSquareLinearBest\% lower and
+\nSquareLinearWorst\% higher. For the accuracy it needs \eqref{eq:level-rule}, too.
+
+On bitcoin and ether most of the gain comes from the volatility at the money. But the rays matter on all data. If averages
+along rays and at equal strike both get the volatility at the money of the hidden expiry itself, those along rays are closer
+on every sparse chain, by \nOwnLo\% to \nOwnHi\% (Section~\ref{S-sec:all-data} of the supplement).
 
 \begin{figure}[t]
 \centering
@@ -981,15 +982,13 @@ spread, in points of volatility.}
 \label{fig:hidden}
 \end{figure}
 
-\paragraph{The skew.} \Cref{sec:skew} explains the gain of the rays by the skew. By \cref{prop:chord} one can test this
-without hiding an expiry. Averages of $V$ along rays find the skew if $b=V(0)V'(0)$ is on
-a line in $V(0)$, and averages of $V^2$ at equal strike if it is on a line in $V(0)^2$. On every day we fitted both lines at the
-expiries beyond two weeks. On SPX in 2026 the
-points are $\nLineRaysSpx$\% away from the first line and $\nLineStrikeSpx$\% from the second one, and the first is closer on
-\nLineDaysSpx\% of the days.\footnote{The distance is the root mean square of the residuals, divided by that of $b$. We give
-its median over days.} \Cref{fig:hidden} (left) shows one day. On bitcoin and ether both lines miss by about the same, so
-there the skew does not
-explain the gain (Section~\ref{S-sec:maturities} of the supplement has all data).
+\paragraph{The skew.} \Cref{sec:skew} explains the gain of the rays by the skew. This can be tested without hiding an expiry.
+By \cref{prop:chord}, averages of $V$ along rays find the skew if $b=V(0)V'(0)$ is on a line in $V(0)$, and averages of $V^2$
+at equal strike if it is on a line in $V(0)^2$. On every day we fitted both lines at the expiries beyond two weeks. On SPX in
+2026 the points are $\nLineRaysSpx$\% away from the first line and $\nLineStrikeSpx$\% from the second one, and the first is
+closer on \nLineDaysSpx\% of the days.\footnote{The distance is the root mean square of the residuals, divided by that of
+$b$. We give its median over days.} \Cref{fig:hidden} (left) shows one day. On bitcoin and ether both lines miss by about the
+same, so there the skew does not explain the gain (Section~\ref{S-sec:maturities} of the supplement has all data).
 
 \begin{table}[t]
 \centering\small
@@ -1008,21 +1007,19 @@ prices in half-spreads. Equal strike and rays have the volatility at the money
 \label{tab:maturity}
 \end{table}
 
-\paragraph{Maturities.} \Cref{sec:skew} predicts a clear gain at long maturities, and on SPX in 2026 there is one. The
-exponent $\gamma$ falls from
-$\nGammaShort$ within two weeks to about $\nGammaLong$ beyond 180 days (\cref{tab:maturity}), close to the value at which
-averages along rays find the skew exactly. Beyond 60 days their errors are \nLongUsualLo\% to \nLongUsualHi\% below those of
-the usual rule, and \nLongSameLo\% to \nLongSameHi\% below those at equal strike with the same volatility at the money.
-In our other samples of the indexes $\gamma$ falls with the maturity, too. But in four of their 20 classes of maturity the
-rule that $\gamma$ favors, rays or equal strike, is not the closer one
+\paragraph{Maturities.} \Cref{sec:skew} predicts a clear gain at long maturities, and on SPX in 2026 there is one
+(\cref{tab:maturity}). The exponent $\gamma$ falls from $\nGammaShort$ within two weeks to about $\nGammaLong$ beyond 180
+days, close to the value at which averages along rays find the skew exactly. Beyond 60 days their errors are \nLongUsualLo\%
+to \nLongUsualHi\% below those of the usual rule, and \nLongSameLo\% to \nLongSameHi\% below those at equal strike with the
+same volatility at the money. In our other samples of the indexes $\gamma$ falls with the maturity, too. But in four of their
+20 classes of maturity the rule that $\gamma$ favors, rays or equal strike, is not the closer one
 (Section~\ref{S-sec:maturities} of the supplement).
 
-\paragraph{Local volatility.} The rays also improve the local volatility. The market does not quote it. So we take as a
-reference the local volatility of the
-smiles fitted to all expiries, and ask how close a chain with few expiries comes to it (Table~\ref{S-tab:local} of the
-supplement). Averages along rays come closer than the usual rule, by \nLocalGainLo\% to \nLocalGainHi\% on the sparse chains
-and by \nLocalCycleLo\% to \nLocalCycleHi\% on the cycle. On the sparse chains a rule without a guarantee, averages of the
-shape, is \nLocalShapeLo\% to \nLocalShapeHi\% closer still.
+\paragraph{Local volatility.} The rays also improve the local volatility. The market does not quote it, so our reference is
+the local volatility of the smiles fitted to all expiries, and we ask how close a chain with few expiries comes to it
+(Table~\ref{S-tab:local} of the supplement). Averages along rays come closer than the usual rule, by \nLocalGainLo\% to
+\nLocalGainHi\% on the sparse chains and by \nLocalCycleLo\% to \nLocalCycleHi\% on the cycle. On the sparse chains a rule
+without a guarantee, averages of the shape, is \nLocalShapeLo\% to \nLocalShapeHi\% closer still.
 
 \subsection{Which rule with a guarantee is closest to the quotes?}\label{sec:guarantee}
 
