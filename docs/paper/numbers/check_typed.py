@@ -216,57 +216,36 @@ v = pd.read_csv(report / "robust.csv")
 v = v[v.design.isin(WIDER)]
 check(
   "supplement",
-  "With every choice the rays are closer to the quotes than both rules, and no "
-  "interval contains zero.",
-  v[["change_hi95", "same_hi95"]].max(axis=None) < 0,
-  v[["change_hi95", "same_hi95"]].max().to_dict(),
-)
-v = pd.read_csv(report / "levels.csv")
-v = v[v.fit.eq(MAIN)].set_index(["level", "design", "data"]).change
-check(
-  "supplement",
-  "On the monthly chains the rays with the power of time are closer to the "
-  "quotes than equal strike and the usual rule on all three indexes. With the "
-  "linear level they are farther than the usual rule on the S\\&P~500.",
-  max(v["power", "monthlies"].max(), v["usual", "monthlies"].max()) < 0
-  and v["linear", "monthlies", "spx"] > 0,
-  {k: v[k, "monthlies"].round(3).to_dict() for k in ("linear", "power")},
+  "With every choice and the observed volatility at the money the rays are "
+  "closer to the quotes, and no interval contains zero.",
+  v.own_hi95.max() < 0,
+  v.own_hi95.max(),
 )
 check(
   "supplement",
-  "there the rays have the smaller error on every chain of every index",
-  len(v["own"]) == 5 * len(PAPER) and v["own"].max() < 0,
-  v["own"].max(),
+  "With the interpolated one the changes are smaller, and some intervals "
+  "contain zero.",
+  (v.linear > v.own).all() and 0 < (v.linear_hi95 > 0).sum() < len(v),
+  [v.linear.min(), v.linear.max(), int((v.linear_hi95 > 0).sum()), len(v)],
 )
 v = pd.read_csv(report / "region_far.csv")
-v = v[v.design.eq("monthlies")].set_index(["data", "region"])
-up = v[v.change > 0]
+v = v.set_index(["design", "data", "region"]).sort_index()
+monthly = v.loc["monthlies"]
+v = v.loc[[*WIDER]]
 check(
   "supplement",
-  "in all but two of the nine classes: beyond $2.5$ standard deviations on the "
-  "S\\&P~500 and within one on the Nasdaq-100 the usual rule is slightly "
-  "closer, and both intervals contain zero",
-  len(v) == 9
-  and {*up.index} == {("spx", "wing"), ("ndx", "core")}
-  and up.change_lo95.max() < 0,
-  v.change.round(3).to_dict(),
+  "With the observed volatility at the money the rays are closer than equal "
+  "strike in every class on the sparse chains, and in all nine classes of the "
+  "monthly chains",
+  v.own.max() < 0 and monthly.own.max() < 0 and len(monthly) == 9,
+  [v.own.max(), monthly.own.max()],
 )
-v = pd.read_csv(report / "region_far.csv")
-v = v[v.design.isin(WIDER)].set_index(["data", "design", "region"])
-w = v.change.unstack("region")
-z = v.same.unstack("region")
+w = v.linear.abs().unstack("region")
 check(
   "supplement",
-  "On the S\\&P~500 and the Nasdaq-100 the gain over the usual rule is "
-  "greatest within one standard deviation",
-  (w.idxmin(axis=1).drop("rut") == "core").all(),
+  "so there the two rules differ least",
+  (w.idxmin(axis=1) == "core").all(),
   w.round(2).to_dict("index"),
-)
-check(
-  "supplement",
-  "The gain over equal strike grows with the distance from the money",
-  ((z.core > z.shoulder) & (z.shoulder > z.wing)).all(),
-  z.round(2).to_dict("index"),
 )
 v = pd.read_csv(report / "lines.csv")
 v = v[v.maturity.eq("0-14d")].set_index("data")
@@ -277,19 +256,6 @@ check(
   (v.closer < 0.5).all() and (v.rays / v.strike).between(0.75, 1.33).all(),
   v[["rays", "strike", "closer"]].round(2).to_dict("index"),
 )
-v = pd.read_csv(report / "main_far.csv").set_index(["data", "design"])
-v = v[v.index.isin(WIDER, level="design")]
-v = v[["white", "shape"]].div(v.rays, axis=0) - 1
-one = ("ndx", "thin-0.4")
-check(
-  "supplement",
-  "Only on the Nasdaq-100 at the factor $2.2$ are they slightly above",
-  len(v) == 6
-  and v.loc[one].between(0, 0.02).all()
-  and (v.drop(one) < 0).all(axis=None),
-  v.round(3).to_dict("index"),
-)
-
 # the announcements of the single stocks
 x = pd.read_parquet(
   root / "stocks" / "errors.parquet",
@@ -386,9 +352,12 @@ v = 100 * falls.fall.max()
 check(
   "article",
   "On all chains of the indexes and with either fit, the implied volatility at "
-  "the later date is at most \\nFallsMost{} basis points too low, and always "
-  "by less than half the bid--ask spread at the same place",
-  f"{v:.0f}" == macro("FallsMost") and not (falls.fall >= falls.half).any(),
+  "the later date is at most \\nFallsMost{} basis points too low. On only "
+  "\\nFallsAbove{} pairs of expiries is this more than half the bid--ask "
+  "spread at the same place",
+  f"{v:.0f}" == macro("FallsMost")
+  and len(falls[falls.fall > falls.half].drop_duplicates(PAIR))
+  == int(macro("FallsAbove")),
   [v, (falls.fall / falls.half).max()],
 )
 v = 100 * falls.groupby("fit").fall.max()
@@ -435,7 +404,7 @@ check(
   v,
 )
 # products, in points of volatility or of probability, on both chains
-v = pd.read_csv(root / "rules-money-spx.csv")
+v = pd.read_csv(report / "money.csv").set_index("data").loc["spx"]
 v = v.set_index(["design", "product", "z"])
 v = v[~v.index.get_level_values("z").isin([-1, 1]) | v.half.gt(1)]
 full, thin = (v.xs(d, level="design") for d in ("one-out", "thin-0.4"))
@@ -454,17 +423,15 @@ check(
 )
 call, local = (thin.xs(p, level="product") for p in ("forward", "local"))
 far_ = local[local.index.get_level_values("z") != 0]
-share = [*(call["size"] / call.half), *(call["shape"] / call["size"])]
+share = (call["size"] / call.half).tolist()
 check(
   "supplement",
-  "changes by about half the spread of an option at the money, mostly because "
-  "of the level. The local volatility changes by more than that, and away from "
-  "the money the coordinate alone changes it about as much.",
-  abs(share[0] - 1) < 0.2
-  and share[1] < 0.5
+  "changes by about half the spread of an option at the money, and the local "
+  "volatility by more than that, most of all away from the money.",
+  abs(share[0] - 1) < 0.25
   and (local["size"] > local.half).all()
-  and (far_["shape"] / far_["size"]).between(0.7, 1.5).all(),
-  [share, (far_["shape"] / far_["size"]).round(2).tolist()],
+  and far_["size"].min() > local["size"].drop(far_.index).max(),
+  [share, local[["half", "size"]].round(2).to_dict("index")],
 )
 share = full.xs("forward", level="product")
 share = (share["size"] / share.half).tolist()
