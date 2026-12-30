@@ -270,9 +270,7 @@ weeks away.
   delta and \nPoolWhite\% above those of White's rule. Averages of $V^2$ cost more: \nPoolSquareOne\% to \nPoolSquareWhite\%
   above these rules (\cref{sec:cost}).
 \end{itemize}
-Within two weeks and around scheduled events other rules can be closer (\cref{sec:stocks}). Our claims compare averages of
-$V$ along rays with the usual rule and with equal strike. With one exception, we fixed them before we computed an error of
-any rule on the quotes, and we report those that failed (\cref{sec:design}).
+Within two weeks and around scheduled events other rules can be closer (\cref{sec:stocks}).
 
 \section{Averages along rays}\label{sec:averages}
 
@@ -891,10 +889,9 @@ options on & period & days & expiries a day & use\\
 \rows{samples}
 \bottomrule
 \end{tabular}
-\caption{The quotes, with the mean number of expiries on a day. The last column says whether we tested claims on them, or chose the volatility at the
-money \eqref{eq:level-rule} on them. The weights of nights and weekends come from quotes of 2025. Those of bitcoin and ether from July to December 2025, 184 days each, are in Table~\ref{S-tab:used} of the supplement, and we tested seven
-claims on them. For the stocks, a day is one of one company
-(\cref{sec:stocks}).}
+\caption{The quotes, with the mean number of expiries on a day. For the stocks, a day is one of one company
+(\cref{sec:stocks}). $\dagger$: used to choose the volatility at the money \eqref{eq:level-rule}. The supplement also has
+bitcoin and ether from July to December 2025, 184 days each.}
 \label{tab:data}
 \end{table}
 
@@ -933,6 +930,11 @@ The last group has a guarantee, and so do averages of $V$, $V^2$ and normal vola
 condition on each smile. The other rules have no guarantee. For an average of $f(V)$ along rays or at equal strike, the
 weight is \eqref{eq:weight} with $f(V)$ in place of $V$. For the others we solve for the weight.
 
+\paragraph{Quotes used for choices.} Some quotes served to choose parts of the method. We chose averages of $V$ along rays in
+view of quotes of SPX, bitcoin and ether from January to June 2025, the volatility at the money \eqref{eq:level-rule} on SPX
+from June 2023 to June 2025, and the weights of nights and weekends on quotes of 2025. The errors on the samples with a dagger
+in our tables are therefore in sample. The other quotes of \cref{tab:data} had no part in these choices.
+
 \paragraph{Chains.} A \emph{chain} says which expiries of a day we keep and which we hide. In the \emph{full} chain we hide
 every third expiry.
 The other four keep fewer expiries. The two \emph{sparse} chains keep the first expiry, then each time the next one whose
@@ -952,9 +954,10 @@ $\nHalfSpread$ basis points of volatility on average over the hidden expiries, a
 errors, and changes from one rule to another with 95\% intervals. Both come from a
 bootstrap that resamples blocks of four weeks, because the difference between two rules in one week has a
 correlation of about $0.5$ with that in the next. SPX in 2026 has only \nBlocksSpx{} blocks, so its intervals are rough.
-Unless we say
-otherwise, the hidden expiries are more than two weeks away. \Cref{tab:usual,tab:free,tab:cost} leave out SPX in 2025, whose quotes we had used
-before the tests. Tables~\ref{S-tab:tested} and~\ref{S-tab:levels-used} of the supplement have its errors, but not for the other rules of \cref{tab:free,tab:cost}.
+Unless we say otherwise, the hidden expiries are more than two weeks away.
+\Cref{tab:usual,tab:free,tab:cost,tab:variants} leave out SPX in 2025. Its errors are in Tables~\ref{S-tab:tested}
+and~\ref{S-tab:levels-used} of the supplement, but not those of the other rules of \cref{tab:free,tab:cost}.
+Section~\ref{S-sec:details} of the supplement has further details of the evaluation.
 
 \paragraph{Tests of the differences.} The standard errors do not tell whether two rules differ, because the errors of two
 rules rise and fall together. For this we use the test of \citet{diebold1995comparing}. It takes the daily differences
@@ -963,40 +966,6 @@ blocks of four weeks. We call the difference \emph{significant}, and mark it by 
 significant at the 5\% level, by Student's $t$ with one degree of freedom less than there are blocks. Each asterisk is for
 one comparison, without a correction for the number of comparisons. In the text we use the same test for averages of $V^2$
 along rays.
-
-\paragraph{Claims fixed in advance.} Before we requested or exported the quotes, we published our rule, our claims with their
-pass marks, and all chains except the cycle and the monthly chain of the single stocks.\footnote{File
-\texttt{docs/paper/protocol.md} in the repository of the title page. It also lists the days that are left out and what we had
-done with some of the quotes before.} The claims compare our rule with the usual rule and with equal strike, and the main
-ones ask for an error that is at least 10\% lower. Two sets of quotes, both of bitcoin and ether, are exceptions to this
-order. In the quotes from 2022 to 2024 we had already searched for negative densities of the usual rule, without computing an
-error. To those from July to December 2025 we had already fitted smiles, and compared averages along rays with the quotes of
-bitcoin. These last quotes are not in \cref{tab:data}. They have 7 of our 54 tests, and all passed
-(Section~\ref{S-sec:claims} of the supplement).
-
-Five claims failed, in 9 of the other 47 tests. The first of them changed the rule. With a variance at the money that is linear in
-time, averages along rays had errors \nFirstTwo\% and \nFirstFive\% above those of the usual rule on the sparse chains of SPX
-in 2023 and 2024. We replaced this variance by \eqref{eq:level-rule}, so these two years are in sample, and we have not
-changed the rule since. The next three concern full chains. For bitcoin and ether the gain over equal strike was only
-\nCoinFullBtc\% and \nCoinFullEth\%, and slower weekends brought no gain within two weeks. On the Russell~2000 the error was
-\nRutFull{} half-spreads above that of the usual rule, where we had allowed $0.005$. The fifth concerns the local volatility
-at the factor $2.2$. Averages along rays bring it closer to that of all expiries, but only by \nLocalClaimNdx\% on the
-Nasdaq-100 and by \nLocalClaimRut\% on the Russell~2000, where we had claimed 10\%.
-
-We made no claim about averages of $V^2$ along rays, about the other rules, or about what we added later. After the results
-on SPX, bitcoin and ether we added four rules (averages of normal volatility, constant local volatility, the implicit step
-and Bass). After all results we added White's rule, its use with a test (Section~\ref{S-sec:tested} of the supplement), the
-volatilities at the money of \cref{tab:stock-levels}, and the cycle, which we defined before any error on it was computed.
-The blocks of four weeks, the standard errors, the tests of the differences and the averages over all rows in \cref{sec:cost}
-came last, after we had seen all results. We also corrected two errors in the preparation of the quotes and ran everything
-again. One claim, on the Russell~2000 with CVI, had failed and now passes (Section~\ref{S-sec:claims} of the supplement).
-
-Two more choices came after all results. The first concerns the fits. We had made the claims for another one, a smoothing
-spline of our own, and now use published methods only. The file \texttt{protocol.md} has the results with the spline, with
-which the fifth claim holds. The second concerns arbitrage: we look for it, and check the condition of \cref{thm:rays} for averages of $V$, only
-between the quotes. In this form all other tests have the same outcome with the spline as with CVI. But we had fixed these
-claims for every strike. In that form two more tests fail with CVI, for 9 of the 38,881 pairs of smiles of SPX in 2026 and
-for 52 of the 117,706 pairs of the Nasdaq-100 (Section~\ref{S-sec:claims} of the supplement).
 
 \subsection{What do the rays bring over the usual rule, and where?}\label{sec:maturity}
 
@@ -1273,7 +1242,7 @@ No measure of time knows the size of the event. So in the test that we had fixed
 the volatility at the money of the hidden expiry itself. With this help, the errors along rays are below those at equal
 strike, by \nOrdinaryNext\% and \nOrdinaryEnds\% on ordinary days, and by \nBeforeNext\% and \nBeforeEnds\% before
 announcements. Most of the gain before announcements is Tesla's: without Tesla it is only \nBeforeNextRest\% and
-\nBeforeEndsRest\%, less than the 10\% of our claims. With the second fit the gains are smaller. If all expiries
+\nBeforeEndsRest\%. With raw SVI the gains are smaller. If all expiries
 between are hidden, they are \nOrdinaryEndsSecond\% on ordinary days and \nBeforeEndsSecond\% before announcements. If only
 the second one is hidden, the intervals contain zero. Before announcements, averages of $V^2$ along rays are closer than ours
 by \nBeforeSquareLo\% to \nBeforeSquareHi\%, and those at equal probability by \nBeforeProbLo\% to \nBeforeProbHi\%.

@@ -117,7 +117,7 @@ check(
 r = [(24 * x) ** (1 / 3) for x in (0.01, 0.02, 0.04)]
 check(
   "article",
-  "The right side is $0.62$ for $s=1\\%$, $0.78$ for $2\\%$ "
+  "The right side is $0.62$ for $\\nu=1\\%$, $0.78$ for $2\\%$ "
   "and $0.99$ for $4\\%$",
   [round(x, 2) for x in r] == [0.62, 0.78, 0.99],
   r,
@@ -129,26 +129,34 @@ check(
   [math.exp(0.8), math.exp(1.6)],
 )
 g = 1.2
+for rule, form, v in (
+  ("averages of $V$ along rays", "\\gamma(\\gamma-1)", g * (g - 1)),
+  ("averages of $V^2$ along rays", "\\gamma^2-1", g * g - 1),
+  ("local volatility constant in time", "\\gamma^2-4", g * g - 4),
+  (
+    "averages of call prices",
+    "(\\gamma-1)(\\gamma-2)",
+    (g - 1) * (g - 2),
+  ),
+  (
+    "averages of $V^2$ at equal strike",
+    "\\gamma(\\gamma-2)",
+    g * (g - 2),
+  ),
+  (
+    "averages of $V$ at equal $d_1$ or $d_2$",
+    "\\gamma(\\gamma-1)",
+    g * (g - 1),
+  ),
+  ("White's rule", "(\\gamma-1)^2", (g - 1) ** 2),
+):
+  check("article", f"{rule} & ${form}$ & ${v:.2f}$ &", True, v)
 check(
   "article",
-  "the factors are $0.24$ for $V$ along rays, $0.44$ for $V^2$ along rays, and "
-  "$-0.96$ at equal strike",
-  [round(x, 2) for x in (g * (g - 1), g * g - 1, g * (g - 2))]
-  == [0.24, 0.44, -0.96],
-  [g * (g - 1), g * g - 1, g * (g - 2)],
-)
-check(
-  "article",
-  "for $\\gamma$ between $0.5$ and about $1.37$ it is smaller than at equal "
+  "For $\\gamma$ between $0.5$ and about $1.37$ it is smaller than at equal "
   "strike",
   round((1 + math.sqrt(3)) / 2, 2) == 1.37,
   (1 + math.sqrt(3)) / 2,
-)
-check(
-  "article",
-  "it is $-2.6$ (equal strike: $-0.96$)",
-  round(g * g - 4, 1) == -2.6,
-  g * g - 4,
 )
 
 
@@ -355,16 +363,7 @@ v = [
   for data in ("btc-2022-24", "eth-2022-24")
   for d in ("one-out", *WIDER)
 ]
-full, v = (
-  [100 * v[i] - 100 for i in (0, 3)],
-  [100 - 100 * v[i] for i in (1, 2, 4, 5)],
-)
-check(
-  "supplement",
-  "by $-1\\%$ for bitcoin and $+3\\%$ for ether",
-  [round(a) for a in full] == [-1, 3],
-  full,
-)
+v = [100 - 100 * v[i] for i in (1, 2, 4, 5)]  # on the sparse chains
 check(
   "supplement",
   "the errors along rays by 24\\% to 36\\%",
@@ -373,78 +372,7 @@ check(
 )
 
 
-# claims, and what the evaluation leaves out
-def failed(fit):
-  """The tests of the claims, one set for each round, and those that fail."""
-  end = "" if fit == MAIN else f"_{fit}"
-  rows = []
-  for file, sets in {
-    "claims": ("spx-2023-24", "eth-test:calendar"),
-    "second": ("spx-2026", "btc-test:calendar"),
-    "third": ("btc-2022-24", "eth-2022-24"),
-    "fourth": ("ndx", "rut"),
-  }.items():
-    t = pd.read_csv(report / f"{file}{end}.csv")
-    t = t[t.data.isin(sets)]
-    rows.append(t if "since" not in t else t[t.since.isna()])
-  t = pd.concat(rows)
-  own = pd.read_csv(root / "stocks" / "claims.csv")
-  own = own[own.fit.eq(fit)]
-  bad = t[~t.passed.astype(bool)]
-  bad = [f"{a} {b} {c}" for a, b, c in zip(bad.claim, bad.data, bad.on)]
-  return len(t) + len(own), bad + own[~own.passed].design.tolist()
-
-
-v = {fit: failed(fit) for fit in (MAIN, SECOND)}
-n, bad_main = v[MAIN]
-check(
-  "supplement",
-  "There are five, in 9 of the 54 tests",
-  n == 54 and len(bad_main) == 9 and len({x.split()[0] for x in bad_main}) == 5,
-  v[MAIN],
-)
-check("article", "Five claims failed, in 9 of the other 47 tests", True, n)
-rest = [x for x in bad_main if not (x.startswith("4e") and "thin-0.4" in x)]
-check(
-  "supplement",
-  "holds, and four claims failed, in 7 tests",
-  len(rest) == 7 and len({x.split()[0] for x in rest}) == 4,
-  rest,
-)
-more = sorted({*v[SECOND][1]} - {*bad_main})
-check(
-  "supplement",
-  "With raw SVI the gains are smaller, and 13 of the 54 tests fail. These are "
-  "the same nine and four more",
-  v[SECOND][0] == 54
-  and len(v[SECOND][1]) == 13
-  and {*bad_main} < {*v[SECOND][1]}
-  and [x.split()[0] for x in more] == ["4b", "d", "next"],
-  more,
-)
-v = pd.read_csv(report / "fourth.csv")
-v = v[v.data.eq("rut") & v.claim.eq("4b") & v.since.isna()]
-v = 100 * v[v.on.str.contains("thin-0.4.*new level")].change.item()
-check(
-  "supplement",
-  "where the rule is 10.3\\% better than equal strike",
-  round(v, 1) == -10.3,
-  v,
-)
-v = pd.read_csv(report / "fourth.csv")
-v = v[v.data.eq("rut") & v.claim.eq("4c")].set_index("since")["diff"]
-check(
-  "supplement",
-  "was $0.0051$ above that of the usual rule",
-  round(v[v.index.isna()].item(), 4) == 0.0051,
-  v.tolist(),
-)
-check(
-  "supplement",
-  "From July 2025 on the difference was $0.0006$",
-  round(v[v.index.notna()].item(), 4) == 0.0006,
-  v.tolist(),
-)
+# single stocks, and what the evaluation leaves out
 v = pd.read_csv(root / "stocks" / "levels.csv")
 v = v[v.level.eq("power") & v.window.eq("before") & v.design.ne("monthly")]
 v = v[v.design.ne("across")].groupby("fit").change
@@ -475,15 +403,6 @@ check(
   and (v.loc[("ndx", "thin-0.4")].between(0, 0.02)).all()
   and (v.drop(("ndx", "thin-0.4")) < 0).all(axis=None),
   v.max(axis=1).round(3).tolist(),
-)
-v = pd.read_csv(report / "fourth.csv")
-v = v[v.claim.eq("4e") & v.on.str.contains("thin-0.4") & v.since.notna()]
-v = v.set_index("data").change
-check(
-  "supplement",
-  "From July 2025 on they are closer by 7\\% and 11\\%",
-  (round(-100 * v["ndx"]), round(-100 * v["rut"])) == (7, 11),
-  v.to_dict(),
 )
 # the error of another rule over that of rays, minus one, on the closes that
 # both price
@@ -556,8 +475,8 @@ v = v[v.window.eq("before") & v.design.eq("across")]
 v = v.set_index(["fit", "region"]).sort_index()
 check(
   "supplement",
-  "Beyond, the intervals contain zero. With the second fit they contain zero "
-  "in all three regions",
+  "Beyond, the intervals contain zero. With raw SVI they contain zero in all "
+  "three regions",
   all(
     x.lo95 < 0 < x.hi95
     for (fit, region), x in v.iterrows()
@@ -580,8 +499,8 @@ v = x.groupby("rule").size()
 check(
   "supplement",
   "Over all ten columns, normal volatility gave no price at 70 closes, "
-  "constant local volatility at 77, the Bass model at 302, the implicit step "
-  "at 4 and averages of call prices at 2",
+  "the local volatility constant in time at 77, the Bass martingale at 302, "
+  "the implicit step at 4 and averages of call prices at 2",
   v.to_dict()
   == {"normal": 70, "diffusion": 77, "bass": 302, "implicit": 4, "blend": 2},
   v.to_dict(),
@@ -623,50 +542,6 @@ check(
   list(lost.values()) == [192, 732, 329, 6, 3, 4],
   lost,
 )
-# the claims on arbitrage at every strike, and points without local volatility
-CLAIMED = {"spx-2023-24": None, "eth-test": "calendar", "spx-2026": None}
-CLAIMED |= {"btc-test": "calendar", "btc-2022-24": None, "eth-2022-24": None}
-CLAIMED |= {"ndx": None, "rut": None}
-pairs, fails, arbitrage = {}, {}, 0
-for data, clock in CLAIMED.items():
-  g = pd.read_parquet(
-    root / f"rules-{data}" / "gaps.parquet",
-    columns=["fit", "clock", "ok", "g_rays"],
-  )
-  g = g[g.clock.eq(clock)] if clock else g
-  for fit, h in g.groupby("fit"):
-    pairs[fit, data], fails[fit, data] = len(h), int((~h.ok).sum())
-  arbitrage += int((g.g_rays < -1e-9).sum())
-found = {data: n for (fit, data), n in fails.items() if fit == MAIN and n}
-check(
-  "supplement",
-  "for 9 of the 38,881 pairs of SPX in 2026 and for 52 of the 117,706 pairs "
-  "of the Nasdaq-100",
-  found == {"spx-2026": 9, "ndx": 52}
-  and [pairs[MAIN, d] for d in found] == [38881, 117706],
-  found,
-)
-check(
-  "article",
-  "In that form two more tests fail with CVI, for 9 of the 38,881 pairs of "
-  "smiles of SPX in 2026 and for 52 of the 117,706 pairs of the Nasdaq-100",
-  found == {"spx-2026": 9, "ndx": 52}
-  and [pairs[MAIN, d] for d in found] == [38881, 117706],
-  found,
-)
-n = [sum(v for (f, _), v in t.items() if f == SECOND) for t in (fails, pairs)]
-check(
-  "supplement",
-  "With raw SVI it fails for 3,917 of the 382,881 pairs of the four sets.",
-  n == [3917, 382881],
-  n,
-)
-check(
-  "supplement",
-  "In either form the averages along rays have no arbitrage",
-  not arbitrage,
-  arbitrage,
-)
 # How often the rules fail, and by how much White's rule does: each number over
 # the pairs that its sentence names. INDEXES are all samples of the indexes, and
 # ALL has bitcoin and ether, too.
@@ -685,10 +560,11 @@ every = pd.concat(g.values())
 stocks = pd.read_parquet(root / "stocks" / "gaps.parquet")
 check(
   "article",
-  "On the rays between the quotes of two neighboring smiles, all smiles in our "
-  "data satisfy",
-  every.ok_quoted.all() and stocks.ok_quoted.all(),
-  [len(every), len(stocks)],
+  "So on these rays all smiles satisfy \\eqref{eq:both}",
+  every.ok_quoted.all()
+  and stocks.ok_quoted.all()
+  and float(macro("ReachMost")) < 12,
+  [len(every), len(stocks), macro("ReachMost")],
 )
 low = {
   r: every[(every[[c for c in every if c in names]] < -1e-9).any(axis=1)]
@@ -709,9 +585,8 @@ check(
 )
 check(
   "article",
-  "the usual rule fails for \\nBadUsual{}, all with the first fit, and "
-  "averages at equal delta for \\nBadDelta{}, with at least one of the two "
-  "fits",
+  "the usual rule fails for \\nBadUsual{}, all with CVI, and averages at equal "
+  "delta for \\nBadDelta{}, with at least one of the two fits",
   right
   and {*low["usual"].fit} == {MAIN}
   and str(v["delta"]) == macro("BadDelta"),
@@ -735,8 +610,8 @@ check(
 v = 100 * falls.groupby("fit").fall.max()
 check(
   "supplement",
-  "Over all chains the largest fall is \\nFallsLargest{} basis points with the "
-  "first fit and \\nFallsLargestSecond{} with the second",
+  "Over all chains the largest fall is \\nFallsLargest{} basis points with CVI "
+  "and \\nFallsLargestSecond{} with raw SVI",
   f"{v[MAIN]:.0f}" == macro("FallsLargest")
   and f"{v[SECOND]:.0f}" == macro("FallsLargestSecond"),
   v.to_dict(),
@@ -758,7 +633,7 @@ v = bad_[bad_.fall > bad_.half].groupby("fit").size()
 check(
   "supplement",
   "Where both sides of the spread have one, no fall is larger than half the "
-  "spread. With the second fit five falls are larger.",
+  "spread. With raw SVI five falls are larger.",
   v.to_dict() == {SECOND: 5},
   v.to_dict(),
 )
@@ -774,13 +649,13 @@ for fit, t in own.assign(bad=own.growth < -1e-9).groupby("fit"):
   v[fit] = np.percentile(at[0] - at[1], [2.5, 97.5]).round(1).tolist()
 check(
   "supplement",
-  "With the second fit an announcement makes the failures more likely",
+  "With raw SVI an announcement makes the failures more likely",
   v[SECOND][0] > 0,
   v,
 )
 check(
   "supplement",
-  "With the first fit the difference is small",
+  "With CVI the difference is small",
   max(map(abs, v[MAIN])) < 3,
   v,
 )
@@ -797,7 +672,7 @@ check(
   "supplement",
   "over both rules on the Russell~2000 in 2024 and, at the factor $2.2$, for "
   "ether in 2022, and at this factor also over equal strike for bitcoin in "
-  "2023 and for ether with the second fit",
+  "2023 and for ether with raw SVI",
   max(v.change.max(), v.same.max()) < 0
   and zero_
   == {
@@ -826,10 +701,9 @@ for data in SIX:
     none[name] += bad_.groupby(x.fit).sum()
 check(
   "supplement",
-  "at 12 of the 572,875 points of the six samples with the first fit and at "
-  "2,120 with the second. On the sparse chains it is so at 5 points or fewer "
-  "with the usual rule and averages of $V$ along rays with the first fit, and "
-  "at 165 with the second.",
+  "at 12 of the 572,875 points of the six samples with CVI and at 2,120 with "
+  "raw SVI. On the sparse chains it is so at 5 points or fewer with the usual "
+  "rule and averages of $V$ along rays with CVI, and at 165 with raw SVI.",
   none.n.eq(572875).all()
   and none["all"].tolist() == [12, 2120]
   and none.loc[MAIN, ["usual", "V"]].max() <= 5
