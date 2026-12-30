@@ -481,8 +481,7 @@ for data in FOUR:
       ),
     ],
   )
-  main = "trading" if x.clock.eq("trading").any() else "calendar"
-  x = x[x.clock.eq(main) & (365 * x["T"] > 14)]
+  x = x[x.clock.eq("trading") & (365 * x["T"] > 14)]
   x = x.groupby(["design", "snapshot", "e"], observed=True).power
   x = x.agg(lambda t: t.isna().any())
   lost[data] = int(x.sum())
@@ -490,7 +489,7 @@ for data in FOUR:
 check(
   "supplement",
   "at 1,259 of the 141,035 hidden expiries",
-  (sum(lost.values()), total) == (1266, 147057),
+  (sum(lost.values()), total) == (1259, 141035),
   [lost, total],
 )
 check(
@@ -651,11 +650,11 @@ for data in FOUR:
 check(
   "supplement",
   "at 12 of the 542,765 points of the four samples with CVI and at 2,120 with "
-  "raw SVI. On the sparse chains it is so at 5 points or fewer with the usual "
+  "raw SVI. On the sparse chains it is so at 4 points or fewer with the usual "
   "rule and averages of $V$ along rays with CVI, and at 165 with raw SVI.",
-  none.n.eq(572875).all()
+  none.n.eq(542765).all()
   and none["all"].tolist() == [12, 2120]
-  and none.loc[MAIN, ["usual", "V"]].max() <= 5
+  and none.loc[MAIN, ["usual", "V"]].max() <= 4
   and none.loc[SECOND, ["usual", "V"]].eq(165).all(),
   none.to_dict("index"),
 )
