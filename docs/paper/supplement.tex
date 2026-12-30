@@ -114,7 +114,6 @@ options on, & $k/V$, & equal & local & implicit & & call\\
 \section{The rules without a guarantee}\label{sec:loose}
 
 \question{How much closer to the quotes are the rules without a guarantee, and is the difference more than chance?}{Section~\ref{A-sec:cost}}%
-% HOLD
 \Cref{tab:changes} has the changes from equal strike and from three rules without a guarantee to ours, with intervals, and
 \cref{tab:loose,tab:loose-second} have the errors of the rules without a guarantee, with either fit. The rule that is most often close to
 ours, or closer, is the one with averages of the shape. With the observed volatility at the money its errors are between \nShapeBestObs\% below
@@ -220,9 +219,8 @@ negative where the total variance decreases.
 
 We also asked
 whether the quotes force a fall, that is, whether it remains at a quoted strike if both smiles take the side of the spread that
-favors the rule. This happens for \nFallsForced{} pairs with CVI and for
-\nFallsForcedSecond{} with raw SVI. On one of them a single quote is
-out of line. On the others an expiry has a gap in its quotes, and in this test a straight line across the gap stands for its
+favors the rule. This happens for one pair with CVI, and for this pair and another one with raw SVI. In both an
+expiry has a gap in its quotes around the money, and in this test a straight line across the gap stands for its
 smile. The failures belong to the rule together
 with our fitted smiles, and other smiles inside the spreads may not have them.
 
@@ -347,7 +345,6 @@ options on & chain & pairs & that fall & fall & fall & spread & above (\%) & quo
 
 \question{Do the results depend on the fit, on the weights, on the strikes or on the unit of the error?}{Sections~\ref{A-sec:design}
 and~\ref{A-sec:maturity}}%
-% HOLD
 With the observed volatility at the money they do not. \Cref{tab:robust} repeats the main comparison, of averages of $V$ along rays with those of $V^2$ at equal strike, on the sparse chains with other choices: one weight for each hidden
 expiry instead of one for each quote, intervals from single weeks or from blocks of 13 weeks, smiles fitted by raw SVI, or no
 fit at all, only straight lines through the middle of the quoted spreads. With every choice and the observed volatility at the money the rays are closer to the quotes,
@@ -388,7 +385,6 @@ averages of $V^2$. The theorem asks both smiles of a pair for the same condition
 Between the quotes all pairs satisfy it, but far beyond them not all do. \Cref{tab:usual-second} is Table~\ref{A-tab:usual} of
 the article with this fit.
 
-% HOLD
 With the observed volatility at the money the errors of averages of $V$ along rays are \nSviCycleLoObs\% to
 \nSviCycleHiObs\% below those at equal strike on the cycle of the indexes, and \nSviSparseLoObs\% to \nSviSparseHiObs\% on their sparse chains. For averages of $V^2$ along
 rays these numbers are \nSviSquareCycleLoObs\% to \nSviSquareCycleHiObs\% and \nSviSquareSparseLoObs\% to \nSviSquareSparseHiObs\%. On the same
@@ -415,10 +411,10 @@ options on, & \multicolumn{3}{c}{interpolated volatility at the money} & \multic
 \label{tab:usual-second}
 \end{table}
 
-% HOLD
 \paragraph{By strike.} \Cref{tab:regions} splits the quotes by $|k|/V(0)$, the distance of their strike from the
 money in standard deviations, with the $V(0)$ of the hidden expiry. With the observed volatility at the money the rays are closer than equal strike in every
-class on the sparse chains, and in all nine classes of the monthly chains (\cref{tab:monthly}). With the interpolated one the error
+class on the sparse chains, and in all nine classes of the monthly chains (\cref{tab:monthly}), but beyond $2.5$ standard
+deviations two of the three intervals there contain zero. With the interpolated one the error
 of the volatility at the money is the same for both rules. It is the largest part of the error near the money, so there the two rules differ least.
 
 \paragraph{Other units.} \Cref{tab:points} has the errors in points of implied volatility, and the share of the quotes whose spread contains the
@@ -533,18 +529,16 @@ variance of this event \citep[equation~(3)]{dubinsky2019option}. The time to exp
 rule has the observed volatility at the money, and the errors compare only how the rules carry over the shape of the
 smiles. Table~\ref{A-tab:stock-levels} of the article also has the interpolated one.
 
-% typed in the next two paragraphs: the announcements of the run on stocks.
+% typed: the names of the run on stocks.
 \paragraph{Names.} We took the members of the S\&P~500 or the Nasdaq-100 on June 1, 2023,
-that had no ex-dividend day from then to the end of 2025 and an option expiry in every week
-of that time. Of these we kept the 20 with the largest traded value in May 2023: TSLA, AMD,
+that have no ex-dividend day in our period and an option expiry in every week to the end of 2025. Of these we kept the 20 with
+the largest traded value in May 2023: TSLA, AMD,
 AMZN, NFLX, ADBE, PANW, BRK.B, ABNB, BA, NOW, FSLR, ON, PDD, ANET, MELI, ULTA, CMG, ENPH,
-CRWD and LULU. To the end of 2025 they announced quarterly results 202 times, before the open or after the
-close. We left out 21 of these announcements, among them all ten of AMZN, because we had used
-their quotes in a trial. The other 19 companies paid no dividend in 2026 either, and announced results 76 times. This makes
-\nStockAnn{} announcements.
+CRWD and LULU. This choice uses information from after June 2023. But it does not look at any error: we need weekly expiries, and stocks without
+dividends, because only then an American call is worth as much as a European one. From June 2023 to December 2026 these companies announced
+quarterly results \nStockAnn{} times, before the open or after the close, and we use all of these announcements.
 
-\paragraph{Quotes and expiries.} The options are American. A call on a stock without a
-dividend is worth as much as a European one \citep[Theorem~2]{merton1973theory}, but a put can be worth
+\paragraph{Quotes and expiries.} The options are American. Without dividends the call has the price of the European one \citep[Theorem~2]{merton1973theory}, but a put can be worth
 more. We therefore use calls, at all strikes. Their forward comes from put--call
 parity after the value of early exercise, from a binomial tree, is taken off the puts. The
 quotes are the last ones of a day, on the four days before each announcement and on three
@@ -557,12 +551,11 @@ because an expiry seldom falls between the last four days and the announcement. 
 quotes, and hide all others between two of them.
 
 \paragraph{Results.} In \cref{tab:stocks} the rays are closer to the quotes than equal strike
-in every row. If the second expiry or all between the first and the last are hidden, most of the gain before announcements is
-Tesla's. Without it the errors are only \nBeforeNextRest\% and \nBeforeEndsRest\% lower, and on ordinary days
-\nOrdinaryNextRest\% and \nOrdinaryEndsRest\%. With raw SVI the rays are closer by \nOrdinaryEndsSecond\% on
+in every row. If the second expiry or all between the first and the last are hidden, much of the gain before announcements is
+Tesla's. Without it the errors are \nBeforeNextRest\% and \nBeforeEndsRest\% lower there, against
+\nOrdinaryNextRest\% and \nOrdinaryEndsRest\% on ordinary days. With raw SVI the rays are closer by \nOrdinaryEndsSecond\% on
 ordinary days and by \nBeforeEndsSecond\% before announcements if all expiries between are hidden. If only the second one is,
-they are \nOrdinaryNextSecond\% closer on ordinary days, with an interval that nearly contains zero, and not closer before
-announcements. A call at a low strike is in the money and has
+they are \nOrdinaryNextSecond\% closer on ordinary days, and not closer before announcements. A call at a low strike is in the money and has
 a wide spread, so with calls alone an error there hardly counts. The right half of the table
 therefore takes the options out of the money, as for the indexes. The errors there are about
 twice as large, and the changes are similar, except in the row with the event in between.
@@ -592,20 +585,19 @@ the puts without their value of early exercise. On the right the number of close
 
 % typed: regions.csv and rules.csv of the report on stocks.
 \paragraph{The event between the two kept expiries.} In the row ``event in between'' of \cref{tab:stocks}
-the two coordinates are equally close within one standard deviation from the money, and the
-rays are closer from there to $2.5$. Beyond, the intervals contain zero. With raw SVI only the calls show this gain, and beyond $2.5$ equal strike is closer for
-the options out of the money. There is a reason for equal strike in the far wings: the
+the rays are closer between one and $2.5$ standard deviations from the money. Within one the
+intervals contain zero. Beyond $2.5$ they contain zero for the calls, and for the options out of the money equal strike is
+closer. All this holds with raw SVI, too. There is a reason for equal strike in the far wings: the
 event moves the price by the same factor whatever the expiry. But a rule that takes the
 variance of the event out of the later smile, averages the rest at equal strike and adds the
 variance back has \nWithoutEventLo{} to \nWithoutEventHi{} times the error of equal strike.
 
-% HOLD
 With the interpolated volatility at the money the errors along rays are here \nAcrossInt\% above those of the usual rule (95\% interval from
 \nAcrossLowInt\% to \nAcrossHighInt\%). The two smiles do not show on which day the variance of the event enters.
 
 \paragraph{The local volatility.} \Cref{tab:stock-local} compares the local volatility between the monthly expiries with that of the smiles
-fitted to all expiries, as \cref{sec:products} does for the indexes. With the same volatility at the money the two rules come about equally close to it: no change is larger than $\nLocalStockSame$\%
-with CVI or \nLocalStockSameSecond\% with raw SVI.
+fitted to all expiries, as \cref{sec:products} does for the indexes. With the same volatility at the money the two rules come about equally close to it: with either fit no change is larger than
+\nLocalStockMost\%.
 
 % stocks-local.tex of make_numbers.py (local.csv of the report on stocks).
 \begin{table}[tbp]
@@ -628,11 +620,12 @@ to all expiries, in points.}
 % typed: rules.csv of the report on stocks, calls, CVI, and options out of the money.
 \paragraph{Other rules.} \Cref{tab:stock-rules} has the errors of all rules on calls. We compare three of them with averages of $V$
 along rays, on the days that both price. Before announcements, averages of $V^2$ along rays have errors that are \nOtherSquareLo\% to
-\nOtherSquareHi\% lower. Averages of strikes at equal probability and of normal volatility differ from ours by at most
-\nOtherBeforeMost\% there, and by at most \nOtherMonthlyMost\% if only the monthly expiries are kept, with intervals that contain zero. With the options out of the money only the first of the three is still better, but not if the monthly expiries are kept. On ordinary days the errors of the other
+\nOtherSquareHi\% lower. Those of averages of strikes at equal probability and of normal volatility are up to
+\nOtherBeforeMost\% lower, but only if the second expiry is hidden do the intervals exclude zero. If only the monthly expiries are kept,
+their errors are up to \nOtherMonthlyMost\% higher than ours, with intervals that contain zero. With the options out of the money only the first of the three is still better, but not if the monthly expiries are kept. On ordinary days the errors of the other
 two are \nOtherOrdinaryLo\% to \nOtherOrdinaryHi\% above those along rays if only the first and the last expiry are kept.
-We left out \nStockChainsNone{} of the \nStockChains{} chains, on \nStockClosesNone{} closes, with either fit. They contain a call so deep in the money that neither its
-bid nor its ask has an implied volatility.
+Of the \nStockCalls{} million calls we left out \nStockCallsNone, so deep in the money that neither their
+bid nor their ask has an implied volatility.
 
 % stocks-rules.tex of rules_tex.py.
 \begin{table}[tbp]
@@ -655,9 +648,9 @@ expiry after the announcement is hidden, or all between the first and the last. 
 ``proof'' says whether the rule excludes arbitrage for smiles with straight wings, under a
 condition on each smile ($k/V$, $V$ and $k/V$, $V^2$) or without one. The second rule takes the variance of the event out of
 the later smile, averages the rest at equal strike, and adds the variance back. Without an
-event between the two kept expiries it is the first rule. Over all ten columns, normal volatility gave no price at \nClosesNoneNormal{} closes, the local volatility constant in time at
-\nClosesNoneLocal{}, the Bass martingale at \nClosesNoneBass{},
-the implicit step at \nClosesNoneStep{} and averages of call prices at \nClosesNoneCall{}. Their errors leave these closes out, so they are not strictly
+event between the two kept expiries it is the first rule. Over all ten columns, the number of closes without a price is \nClosesNoneBass{} with the Bass martingale, \nClosesNoneNormal{} with
+normal volatility, \nClosesNoneLocal{} with the local volatility constant in time, \nClosesNoneStep{} with the implicit step,
+\nClosesNoneCall{} with averages of call prices and \nClosesNoneProb{} with strikes at equal probability. The errors of these rules leave these closes out, so they are not strictly
 comparable with the other rows. The rule
 $\max(V_a,\lambda V_b)$ has the largest $\lambda\le1$ at which its volatility at the money is right.}
 \label{tab:stock-rules}
@@ -744,13 +737,13 @@ variance swap; a call that starts at the money at the hidden expiry and ends at 
 that is kept, under the local volatility of the surface; and this local volatility itself.
 \Cref{tab:money} shows how far the usual rule and averages of call prices are from averages of $V$ along rays, all with the interpolated volatility at the money.
 
-% HOLD
 A product that pays at one date hardly depends on the rule if volatilities are averaged, even on the sparse
 chain. Averages of call prices move a variance swap by more than half its spread. For a
 digital call the usual rule and averages along rays differ on average by at most $\nDigital$
 percentage points, and for a variance swap by less than half its spread. A product that
-depends on two dates does depend on the rule. The volatility of the call that starts at the
-hidden expiry changes by about half the spread of an option at the money, and the local volatility by more than that, most of all away from the money. On the full chain the changes of these two products
+depends on two dates depends on the rule away from the money. At two standard deviations the local volatility changes by more than
+twice the spread of an option at the money. At the money both rules have the same volatility at every date. There the local
+volatility, and that of the call that starts at the hidden expiry, change by less than half that spread. On the full chain the changes of these two products
 are \nProductsLo{} to \nProductsHi{} times smaller.
 
 % money-DATA of rules_tex.py.

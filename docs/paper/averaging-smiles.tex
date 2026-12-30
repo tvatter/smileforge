@@ -151,7 +151,6 @@ expiries are far apart. If one keeps only expiries of the S\&P~500 that are at l
 these rules are $\nMoreLoObs$ to $\nMoreHiObs$ times those of the rule that we recommend, given the volatility at the money (\cref{tab:free}). All but the averages at
 equal probability are even less accurate than the usual rule (\cref{sec:guarantee}).
 
-% HOLD: the figure, for the last days.
 \begin{figure}[t]
 \centering
 \includegraphics{../figures/paper-hidden.pdf}
@@ -280,7 +279,6 @@ the expiries, $V(0)V'(0)$ is an affine function of $V(0)$. On the S\&P~500 this 
 the skew grows with $\rho$, so $\rho=1$ is the most accurate choice that the theorem covers. But at the rate at which the skew
 of this index is reported to decay, averages of $V^2$ along rays still have a smaller error than averages at equal strike.
 
-% HOLD: the results in this paragraph and in the list.
 \Cref{sec:data} measures the accuracy where the answer is known. We hide listed expiries, price their options from the
 two neighbors, and measure the distance to the bid--ask spread. We ask three questions, at hidden expiries more than two
 weeks away.
@@ -796,8 +794,7 @@ options on & days & expiries a day\\
 \rows{samples}
 \bottomrule
 \end{tabular}
-\caption{The quotes, with the mean number of expiries on a day. For the stocks, a day is one of one company
-(\cref{sec:stocks}).}
+\caption{The quotes, with the mean number of expiries on a day. For the stocks, a day is one of one company, in the first two designs of \cref{sec:stocks}.}
 \label{tab:data}
 \end{table}
 
@@ -889,7 +886,6 @@ changes with 95\% intervals.}
 \label{tab:usual}
 \end{table}
 
-% HOLD
 \paragraph{With the observed volatility at the money.} Here the rules interpolate only the shape of the smile, and the rays do
 this much better than equal strike. Averages of $V$ along rays are significantly closer to the quotes in
 \nTestStrikeOursObs{} of the \nRows{} rows, with errors \nGainRowsLoObs\% to \nGainRowsHiObs\% lower. On average over the rows, as
@@ -904,7 +900,6 @@ supplement). In basis points of volatility the gain is small: on the cycle the m
 $\nPointsCycleStrikeLoObs$ to $\nPointsCycleStrikeHiObs$, depending on the index, to $\nPointsCycleRaysLoObs$ to
 $\nPointsCycleRaysHiObs$.
 
-% HOLD
 \paragraph{With the interpolated volatility at the money.} Now every rule also has the error of this volatility. All errors are
 larger, and closer to each other, because the rules share the error at the money, and it is the larger one. On average over the rows,
 the errors of averages of $V$ along rays are \nPoolStrikeInt\% below those of the usual rule. They are significantly closer to
@@ -919,14 +914,12 @@ Along rays the skew is nearly right (\cref{sec:evidence}), so the error at the m
 skew: on these two chains the errors at equal delta are \nLossDeltaSpxLoInt\% to \nLossDeltaSpxHiInt\% above those of the
 usual rule (\cref{tab:cost}). So it is not the rays that lose here, and a better volatility at the money helps them more than the usual rule. The guarantee holds for every choice of it.
 
-% HOLD
 \paragraph{Other chains and fits.} Where nearly all expiries are listed there is next to nothing to gain. On the full chains the
 errors of the two rules differ by at most \nFullMost{} half-spreads, with either volatility at the money
 (Table~\ref{S-tab:rules} of the supplement). With raw SVI all errors are larger, because the smiles themselves are farther from
 the quotes, and the gains are smaller. With the observed volatility at the money, averages of $V$ along rays have errors
 \nSviGainRowsLoObs\% to \nSviGainRowsHiObs\% below those at equal strike (Table~\ref{S-tab:usual-second}).
 
-% HOLD
 \paragraph{Local volatility.} The rays also improve the local volatility. The market does not quote it, so our reference is
 the local volatility of the smiles fitted to all expiries, and we ask how close a chain with few expiries comes to it
 (Table~\ref{S-tab:local} of the supplement). With the observed volatility at the money, averages of $V$ along rays come closer than
@@ -939,7 +932,6 @@ equal strike, by \nLocalSparseLoObs\% to \nLocalSparseHiObs\% on the sparse chai
 Between two expiries the usual rule loses a part of the skew, and \cref{sec:skew} predicts that averages along rays keep more of
 it. We test this at hidden expiries, on the lines of \cref{prop:chord}, and by maturity.
 
-% HOLD: the numbers of this subsection.
 \paragraph{The size of the error.} \Cref{fig:skew} shows it for both rules on the S\&P~500. As \eqref{eq:skew} predicts, the errors are largest halfway between two
 expiries. There averages of $V^2$ at equal strike make the skew too flat by about $12\%$ on average. For averages
 of $V$ along rays the mean error stays within $3\%$ everywhere. The rays make this difference, and the volatility at the
@@ -983,7 +975,6 @@ prices in half-spreads with either volatility at the money.}
 \label{tab:maturity}
 \end{table}
 
-% HOLD
 \paragraph{Maturities.} \Cref{sec:skew} predicts a clear gain at long maturities if the skew decays as reported, and on the
 S\&P~500 there is one (\cref{tab:maturity}). The exponent $\gamma$ falls from $\nGammaShort$ within two weeks to about $\nGammaLong$ beyond 180
 days, close to the value at which averages of $V$ along rays find the skew exactly. Beyond 60 days, and with the observed volatility at
@@ -994,7 +985,6 @@ $3/2$, where the two rules should be equally good (\cref{sec:stocks}). On the tw
 
 \subsection{Which rule with a guarantee is closest to the quotes?}\label{sec:guarantee}
 
-% HOLD: all results of this subsection.
 Of the rules with a guarantee, averages of $V$ along rays are the closest to the quotes, or nearly so. \Cref{tab:free}
 compares averages along rays with five published rules, with either volatility at the money. Only one of the five, averages of strikes at
 equal probability, is significantly closer than ours in some rows.
@@ -1056,7 +1046,6 @@ differ only in their scale, the surfaces are those of \citet[Section~3]{tehranch
 
 \subsection{What does the guarantee cost?}\label{sec:cost}
 
-% HOLD: all results of this subsection.
 Compared with rules that have none, the guarantee costs next to nothing on average. Such rules are no alternative where arbitrage
 has to be excluded. \Cref{tab:cost} has averages at equal delta, as on currency markets, and White's rule.
 
@@ -1076,7 +1065,6 @@ supplement has the paired changes with 95\% intervals.}
 \label{tab:cost}
 \end{table}
 
-% HOLD
 \paragraph{The cost.} In each row of a panel we take the ratio of our error to that of another rule, and then the geometric mean of
 these ratios over the \nRows{} rows. With the observed volatility at the money our errors are \nPoolOneObs\% and \nPoolTwoObs\% below those of averages
 at equal $d_1$ and at equal $d_2$. With the interpolated one they are \nPoolOneInt\% above those at equal $d_1$, a small difference but a
@@ -1087,6 +1075,9 @@ same for all three to leading order (\cref{tab:factors}).
 White's rule is farther from the quotes than ours. With the observed volatility at the money our errors are \nPoolWhiteObs\% lower on
 average, and significantly lower in \nTestWhiteOursObs{} rows. With the interpolated one they are \nPoolWhiteInt\% lower, and
 significantly in \nTestWhiteOursInt{} rows. White's rule is significantly closer in none.
+
+The closest rule without a guarantee is in Section~\ref{S-sec:loose} of the supplement: averages of the shape. On average our
+errors are \nPoolShapeObs\% above theirs with the observed volatility at the money, and \nPoolShapeInt\% with the interpolated one.
 
 With averages of $V^2$ along rays the guarantee has a cost. On average their errors are \nPoolSquareOneObs\% above those at
 equal $d_1$ and \nPoolSquareTwoObs\% above those at equal $d_2$ with the observed volatility at the money, and
@@ -1119,7 +1110,6 @@ shows how White's rule does if it is used only where it passes a test.
 Averages along rays bring little where all expiries of an index are listed (\cref{sec:maturity}). Two more cases need care:
 maturities within two weeks, and scheduled events.
 
-% HOLD: the results of this subsection.
 \paragraph{Within two weeks.} At these maturities \cref{sec:skew} expects little from the rays, because the exponent $\gamma$
 of the S\&P~500 is near $3/2$ (\cref{tab:maturity}). On the cycle and the sparse chains of the indexes, and with the observed volatility at the money, the errors of averages of $V$ along rays are between
 \nShortBestObs\% lower and \nShortWorstObs\% higher than those at equal strike. With the interpolated one they are between
@@ -1130,7 +1120,7 @@ are farther. With the interpolated one neither differs from ours by more than \n
 \paragraph{Single stocks.} Every quarter a company announces its results, and the smiles of all later expiries contain the
 variance of this event
 \citep[equation~(3)]{dubinsky2019option}. We take \nStockNames{} of the most traded stocks without dividends from June 2023 to
-December 2025, on \nStockBefore{} days before \nStockAnn{} announcements and on \nStockOrdinary{} ordinary days, counted for each
+December 2026, on \nStockBefore{} days before \nStockAnn{} announcements and on \nStockOrdinary{} ordinary days, counted for each
 company by itself. Their options are American, so we use calls, which without dividends are worth as much as European ones
 \citep[Theorem~2]{merton1973theory}. Here the hidden expiries can be less than two weeks away.
 
@@ -1143,17 +1133,17 @@ The time to expiry says nothing about the size of the event, so the volatility a
 (\cref{tab:stock-levels}). With the observed one, averages of $V$ along rays are closer to the quotes than equal strike in every
 row of the table. In the first two designs their errors are \nOrdinaryNextObs\% and \nOrdinaryEndsObs\% lower on ordinary days, and
 \nBeforeNextObs\% and \nBeforeEndsObs\% before
-announcements. Most of the gain before announcements is Tesla's: without Tesla it is only \nBeforeNextRest\% and
+announcements. Much of the gain before announcements is Tesla's: without Tesla it is \nBeforeNextRest\% and
 \nBeforeEndsRest\%. With raw SVI the gains are smaller. If all expiries
 between are hidden, they are \nOrdinaryEndsSecond\% on ordinary days and \nBeforeEndsSecond\% before announcements. If only
-the second one is hidden, the intervals contain zero. Before announcements, averages of $V^2$ along rays are closer than ours
+the second one is hidden, the gain is \nOrdinaryNextSecond\% on ordinary days, and there is none before announcements. Before announcements, averages of $V^2$ along rays are closer than ours
 by \nBeforeSquareLo\% to \nBeforeSquareHi\%, and those at equal probability by \nBeforeProbLo\% to \nBeforeProbHi\%.
 
 With the interpolated volatility at the money all errors are larger, and the gains are smaller. After the event its variance is a
 constant part of the total variance, and only the rest grows with time. A total variance that is linear in time can follow this.
-Averages of $V$ along rays are closer to the quotes than the usual rule in every row of the table. But before announcements two of
-the three intervals reach zero, and without Tesla the
-gain there is only \nInterpolatedRestLo\% to \nInterpolatedRestHi\%.
+Averages of $V$ along rays are still closer to the quotes than the usual rule in every row of the table, and no interval
+contains zero. But before announcements the gain is only \nInterpolatedLo\% to \nInterpolatedHi\%, and
+\nInterpolatedRestLo\% to \nInterpolatedRestHi\% without Tesla.
 
 If the announcement lies between the two kept expiries, the two smiles do not show on which day the event takes place. With the
 interpolated volatility at the money averages along rays are then \nAcrossInt\% farther from the quotes than the usual rule.
@@ -1199,7 +1189,6 @@ Of the powers $\rho\ge1$ we recommend $\rho=1$, averages of $V$. In \cref{tab:us
 the money, and in \nSquareFartherInt{} of the \nRows{} rows with the interpolated one. Averages of $V^2$ are the smaller change for a desk that uses the usual rule. If its smiles are free of
 arbitrage and satisfy \eqref{eq:condition} with $\rho=2$, it only has to replace equal strike by equal $k/V$ to exclude arbitrage.
 
-% HOLD
 The rays carry the shape of the smile over to the date in between. They do not say what the volatility at the money is there. Every rule
 needs it as an input, and between distant expiries its error can be larger than that of the shape. If it is
 interpolated as in the usual rule, averages along rays gain little on average, and on two chains of the S\&P~500 they are farther from the
@@ -1208,7 +1197,8 @@ the money is a question of its own, which we leave open. The guarantee does not 
 
 Our gains on the cycle are evidence for indexes, not for single stocks. Most single stocks have only the four monthly
 expiries of a cycle. An announcement of quarterly results nearly always lies between the last two, which are three months
-apart, and there averages along rays are farther from the quotes than the usual rule (\cref{sec:stocks}).
+apart. There averages along rays are closer to the quotes than equal strike if the volatility at the money is given, but
+farther than the usual rule if it is interpolated (\cref{sec:stocks}).
 
 If one knows the events, their variance belongs on their dates. Let $Q(T)$ be the variance of the events scheduled up to $T$,
 estimated for example from the expiries around them. One can take $V_T(0)^2=Q(T)+R(T)$, where $R$ is linear in time between
