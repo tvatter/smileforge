@@ -114,12 +114,33 @@ CHAINS = {
   "thin-0.8": "factor $5$",
 }
 SPARSE = ("thin-0.4", "thin-0.8")
-# The rules of most tables: BASE and RULE have the same level.
-THREE = {
+# The rules that solve an equation for the prices.
+MODELS = ("implicit", "diffusion", "bass")
+# The names of the rules in every table of the paper, also in those of
+# docs/paper/numbers/make_numbers.py. An average has the coordinate and then the
+# quantity averaged. The usual rule, averages of normal volatility along rays
+# and the rules that average no volatility have words.
+RULE_NAMES = {
   "usual": "usual rule",
-  BASE: "$V^2$ at equal strike",
-  RULE: "$V$ along rays",
+  "strike": "$k$, $V^2$",
+  "strike-event": "$k$, $V^2$ without the event",
+  "rays": "$k/V$, $V$",
+  "rays-variance": "$k/V$, $V^2$",
+  "rays-log": r"$k/V$, $\log V$",
+  "shape": "$k/V(0)$, $V^2/V(0)^2$",
+  "white": r"$k/\sqrt T$, $\log V$",
+  "d1": "$d_1$, $V$",
+  "d2": "$d_2$, $V$",
+  "greater": r"$k$, $\max(V_a,\lambda V_b)$",
+  "quantiles": "strikes at equal probability",
+  "normal": "normal volatility",
+  "blend": "call prices",
+  "implicit": "one implicit step",
+  "diffusion": "local volatility constant in time",
+  "bass": "Bass martingale",
 }
+# The rules of most tables: BASE and RULE have the same level.
+THREE = {rule: RULE_NAMES[rule] for rule in ("usual", BASE, RULE)}
 CASES = {
   "as scored": "As in the other tables, blocks of 4 weeks",
   "one weight per expiry": "One weight for each hidden expiry",
@@ -134,32 +155,20 @@ REGIONS = {
   "shoulder": "1 to 2.5 standard deviations",
   "wing": "Beyond 2.5 standard deviations",
 }
-# The table of all rules: its data, and by block what each rule averages, at
-# equal what, and whether it is always safe.
+# The table of all rules: its data, and its blocks of rules. A row starts with
+# the name of the rule, and says whether the rule is always safe.
 COLUMNS = ("spx",)
-RULES = (
-  {"usual": "$V^2$, linear in time & $k$ & no"},
-  {
-    "strike": "$V^2$ & $k$ & no",
-    "strike-event": "$V^2$ without the event & $k$ & no",
-    "rays": "$V$ & $k/V$ & yes",
-    "rays-variance": "$V^2$ & $k/V$ & yes",
-    "rays-log": r"$\log V$ & $k/V$ & no",
-    "shape": "$V^2/V(0)^2$ & $k/V(0)$ & no",
-    "white": r"$\log V$ & $k/\sqrt T$ & no",
-    "d1": "$V$ & $d_1$ & no",
-    "d2": "$V$ & $d_2$ & no",
-    "greater": r"$\max(V_a,\lambda V_b)$ & $k$ & yes",
-    "quantiles": "strikes & probability & yes",
-    "normal": "normal volatility & $(K-F)/B$ & yes",
-    "blend": "call prices & $k$ & yes",
-  },
-  {
-    "implicit": r"\multicolumn{2}{@{}l}{one implicit step} & yes",
-    "diffusion": r"\multicolumn{2}{@{}l}{local volatility constant in time}"
-    " & yes",
-    "bass": r"\multicolumn{2}{@{}l}{Bass martingale} & yes",
-  },
+SAFE = {
+  *("rays", "rays-variance", "greater", "quantiles", "normal", "blend"),
+  *("implicit", "diffusion", "bass"),
+}
+RULES = tuple(
+  {r: f"{RULE_NAMES[r]} & {'yes' if r in SAFE else 'no'}" for r in block}
+  for block in (
+    ("usual",),
+    [r for r in RULE_NAMES if r not in ("usual", *MODELS)],
+    MODELS,
+  )
 )
 # The products of money-DATA, and those of money-short-DATA.
 PRODUCTS = {
@@ -318,9 +327,9 @@ def maturity(exponents, skew, errors):
     yield rf"\multicolumn{{{len(classes) + 1}}}{{l}}{{{head}}}\\"
     size, error = (t.loc[design].reindex(classes) for t in (skew, errors))
     for rule in (BASE, RULE):
-      yield cells(rf"Skew, {THREE[rule]} (\%)", *fixed(size[f"{rule}_size"], 1))
+      yield cells(rf"Skew (\%): {THREE[rule]}", *fixed(size[f"{rule}_size"], 1))
     for rule, name in THREE.items():
-      yield cells(f"Prices, {name}", *fixed(error[rule]))
+      yield cells(f"Prices: {name}", *fixed(error[rule]))
 
 
 def prices(errors):

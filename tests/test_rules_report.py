@@ -829,13 +829,13 @@ def test_rows_have_the_numbers_of_the_report(reported, tmp_path):
   # Pairs with a negative density, and distinct ones by size.
   rows, tab = cells(tmp_path, "violations"), tabs["distinct_all"]
   assert len(rows) == 8
-  row = next(r for r in rows if r[0] == "$V$" and r[1] == "$d_1$")
+  row = next(r for r in rows if r[0] == "$d_1$, $V$")
   want = [
     f"{tab.loc[('d1', 'density', where), c]:,}"
     for where in ("everywhere", "quoted")
     for c in ("rows", "below 1e-09", "below 0.001", "below 0.01")
   ]
-  assert row[3:] == want
+  assert row[2:] == want
   cases = [r[0] for r in cells(tmp_path, "robust-ndx")]
   assert cases == list(tex.CASES.values())
   assert len(cells(tmp_path, "regions-ndx")) == 3
@@ -871,9 +871,9 @@ def test_every_table_that_the_paper_reads(reported, tmp_path):
   want = {f"{kind}-{ds}" for kind in kinds.split() for ds in PAPER}
   assert want | {"rules"} <= {f.stem for f in tmp_path.glob("*.tex")}
 
-  # Every rule has a row of nine columns: three with its name, its errors on
-  # the chains of one data set, and the pairs with a negative density, for the
-  # averages that have one at each weight.
+  # Every rule has a row of eight columns: its name, if it is always safe, its
+  # errors on the chains of one data set, and the pairs with a negative density,
+  # for the averages that have one at each weight.
   got = {" & ".join(r[:-6]): r[-6:] for r in cells(tmp_path, "rules")}
   labels = {r: label for block in tex.RULES for r, label in block.items()}
   assert set(got) == {labels[r] for r in ("usual", *RULES)}
@@ -889,7 +889,7 @@ def test_every_table_that_the_paper_reads(reported, tmp_path):
     assert got[labels[name]] == want
   assert got[labels["blend"]][-2:] == ["--", "--"]
   # The chain `cycle` has a table of its own.
-  got = {" & ".join(r[:3]): r[3:] for r in cells(tmp_path, "rules-cycle")}
+  got = {" & ".join(r[:2]): r[2:] for r in cells(tmp_path, "rules-cycle")}
   error = mean(far[far.design == "cycle"], "d1", "power")
   assert got[labels["d1"]] == 3 * [f"{error:.3f}"]
 
@@ -949,7 +949,7 @@ def test_formats_of_the_rows():
   tab = pd.DataFrame({"one-out": [0.5, 1, 2], "unpriced": [3, 0, 0]}, at)
   rows = list(tex.rules(tab, [("a", "one-out")], None))
   assert rows[1] == rows[3] == tex.SPACE
-  assert rows[2] == "$V$ & $k/V$ & yes & 1.000\\\\"
+  assert rows[2] == "$k/V$, $V$ & yes & 1.000\\\\"
   assert rows[4].endswith("0.500\\\\ % 3 hidden expiries without a price")
   assert len(rows) == 5
 

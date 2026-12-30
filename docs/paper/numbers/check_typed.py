@@ -127,25 +127,25 @@ check(
 )
 g = 1.2
 for rule, form, v in (
-  ("$\\rho=1$, averages of $V$", "\\gamma(\\gamma-1)", g * (g - 1)),
-  ("$\\rho=2$, averages of $V^2$", "\\gamma^2-1", g * g - 1),
+  ("$k/V$, $V$", "\\gamma(\\gamma-1)", g * (g - 1)),
+  ("$k/V$, $V^2$", "\\gamma^2-1", g * g - 1),
   ("local volatility constant in time", "\\gamma^2-4", g * g - 4),
   (
-    "averages of call prices",
+    "call prices",
     "(\\gamma-1)(\\gamma-2)",
     (g - 1) * (g - 2),
   ),
   (
-    "averages of $V^2$ at equal strike",
+    "$k$, $V^2$",
     "\\gamma(\\gamma-2)",
     g * (g - 2),
   ),
   (
-    "averages of $V$ at equal $d_1$ or $d_2$",
+    "$d_1$ or $d_2$, $V$",
     "\\gamma(\\gamma-1)",
     g * (g - 1),
   ),
-  ("White's rule", "(\\gamma-1)^2", (g - 1) ** 2),
+  ("$k/\\sqrt T$, $\\log V$", "(\\gamma-1)^2", (g - 1) ** 2),
 ):
   check("article", f"{rule} & ${form}$ & ${v:.2f}$ &", True, v)
 check(

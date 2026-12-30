@@ -50,6 +50,7 @@ try:
   from experiments.benchmark import rules_report as rr
   from experiments.benchmark import stocks as st
   from experiments.benchmark.rules_run import MAIN, SECOND
+  from experiments.benchmark.rules_tex import RULE_NAMES
   from experiments.benchmark.splits import between
 except ImportError as error:
   sys.exit(
@@ -83,12 +84,11 @@ WHITE = "white"
 # The averages of V^2 along rays, next to those of V in Tables 2, 4 and 5, and
 # the other rules that exclude arbitrage.
 SQUARE = "rays-variance"
-# The complete rules, whatever the level of the main tables is: both with the
-# total variance at the money that is linear in time, as in the usual rule, and
-# both with the power of time.
-LINEAR = {"rays": "rays-linear", SQUARE: "rays-variance-linear"}
-POWER = {"rays": "rays-power", SQUARE: "rays-variance-power"}
-COMPLETE = "usual-linear"
+# The rules of the main table, and their names there with each of the levels of
+# rules_report.py, whatever the level of the other tables is. With the linear
+# level the first one is the usual rule.
+THREE = ("strike", SQUARE, "rays")
+AT = {level: {r: f"{r}-{level}" for r in THREE} for level in rr.LEVELS}
 PUBLISHED = ("quantiles", "diffusion", "implicit", "bass", "blend")
 FREE = ("rays", SQUARE, "normal", *PUBLISHED)
 LOOSE = ("usual", "strike", WHITE, "d1", "d2", "shape")
@@ -163,13 +163,12 @@ OWN = (
   "samples",
   "atm",
   "usual",
-  "complete",
   "free",
   "variants",
   "cost",
   "changes",
   "usual-second",
-  "linear",
+  "power",
   "loose",
   "loose-second",
   "surfaces",
@@ -358,13 +357,12 @@ def far(x):
 
 def by_day(x):
   """The errors of the rules on each day, beyond two weeks: a table for each
-  chain of tab:loose, with the usual rule as the column `usual`. The columns
-  COMPLETE, LINEAR and POWER have the levels that their names say."""
+  chain of tab:loose, with the usual rule as the column `usual`. The columns AT
+  have the levels that their names say."""
   parts = (
     (rr.VALUE, {r: r for r in RULES}),
     (rr.USUAL_VALUE, {"strike": "usual"}),
-    ("err", {"strike": COMPLETE} | LINEAR),
-    ("power", POWER),
+    *((rr.LEVELS[level], names) for level, names in AT.items()),
   )
   return {
     design: pd.concat(
@@ -604,45 +602,56 @@ def errors(m, rules, fit=MAIN, noise=True, narrow=False):
 
 
 def errors_across(m, rules):
-  """The same with the rules, a dictionary with their names, below each other
-  and the chains side by side."""
+  """The same with the rules below each other and the chains side by side."""
   for i, ds in enumerate(DATA):
     if i:
       yield r"\addlinespace[2pt]"
     days = m[ds][DAYS]
     chains = [
-      error_cells(days[d], (*rules,)) if d in days else ["--"] * len(rules)
+      error_cells(days[d], rules) if d in days else ["--"] * len(rules)
       for d in CHAIN
     ]
-    for j, name in enumerate(rules.values()):
-      yield row("" if j else DATA[ds], name, *(c[j] for c in chains))
+    for j, r in enumerate(rules):
+      yield row("" if j else DATA[ds], RULE_NAMES[r], *(c[j] for c in chains))
 
 
-def linear(m):
-  """tab:linear: averages along rays with the linear variance at the money, and
-  the usual rule, with both fits. Then the complete rules: the same two averages
-  with the power of time, and the usual rule."""
-  rules = (*LINEAR.values(), COMPLETE)
+def by_level(m, levels, fits=(MAIN,)):
+  """The errors of the rules THREE with each of the levels, and with each of the
+  fits. The asterisks and the bold numbers compare the three rules that have the
+  same level and the same fit."""
 
   def cells(ds, d):
-    t = [m[ds][f"days_{fit}"][d] for fit in (MAIN, SECOND)]
-    for x in t:
-      for ours, other in LINEAR.items():
-        says(
-          x[POWER[ours]].mean() < x[other].mean(),
-          f"5.1: closer with the power of time ({ds} {d} {ours})",
-        )
-    for x in t:
-      e = x[[*rules]].mean()
-      says(
-        (ds == SPX and d in SPARSE)
-        or (e[rules[0]] < e[COMPLETE]) == (ds != SPX),
-        f"supplement: V along rays with the linear variance ({ds} {d})",
-      )
-    return [c for x in t for c in error_cells(x, rules)]
+    days = [m[ds][f"days_{fit}"].get(d) for fit in fits]
+    if days[0] is None:
+      return None
+    return [
+      c
+      for t in days
+      for level in levels
+      for c in error_cells(t, (*AT[level].values(),))
+    ]
 
-  tables["linear"] = by_market(cells, narrow=True)
-  tables["complete"] = errors(m, (*POWER.values(), COMPLETE))
+  return by_market(cells, narrow=True)
+
+
+def power(m):
+  """tab:power: the rules of the main table with the power of time, with both
+  fits, and what the supplement says on it."""
+  for ds in DATA:
+    for fit in (MAIN, SECOND):
+      for d, t in m[ds][f"days_{fit}"].items():
+        e = {level: t[[*AT[level].values()]].mean() for level in AT}
+        for r in ("rays", SQUARE):
+          says(
+            e["power"][AT["power"][r]] < e["linear"][AT["linear"][r]],
+            f"supplement: closer with the power of time ({ds} {d} {r})",
+          )
+        rays, usual = (e["linear"][AT["linear"][r]] for r in ("rays", "strike"))
+        says(
+          (ds == SPX and d in SPARSE) or (rays < usual) == (ds != SPX),
+          f"supplement: V along rays with the linear variance ({ds} {d})",
+        )
+  tables["power"] = by_level(m, ("power",), (MAIN, SECOND))
 
 
 def tested(t, rule, ours):
@@ -805,7 +814,7 @@ def guaranteed(m):
   rays against the other rules that exclude arbitrage."""
   tables["free"] = by_market(partial(free_cells, m), narrow=True)
   unpriced(m)
-  tables["variants"] = errors_across(m, {"rays": "$V$", "normal": "normal"})
+  tables["variants"] = errors_across(m, ("rays", "normal"))
   change, tables["intervals"] = changes(m, (SQUARE, *PUBLISHED), True)
   change |= changes(m, ("normal",))[0]
   up = {k for k, c in change.items() if c["change_lo95"] > 0}
@@ -1005,9 +1014,7 @@ def with_svi(root, m):
   """The supplement: the paper's conclusions with raw SVI, and how close both
   fits come to the quotes."""
   days = f"days_{SECOND}"
-  tables["usual-second"] = errors(
-    m, ("rays", SQUARE, "usual", "strike"), SECOND
-  )
+  tables["usual-second"] = by_level(m, ("linear", "own"), (SECOND,))
   e = {(ds, d): t.mean() for ds in DATA for d, t in m[ds][days].items()}
   few = [k for k in e if k[1] != "monthlies"]
   gains = {
@@ -1084,7 +1091,7 @@ def with_svi(root, m):
 
 def comparisons(m):
   """Table 2, and the numbers of 5.1 to 5.4 on the indexes."""
-  tables["usual"] = errors(m, ("rays", SQUARE, "usual", "strike"))
+  tables["usual"] = by_level(m, ("linear", "own"))
   says(
     {
       (ds, d)
@@ -1557,11 +1564,11 @@ def maturities(root, m):
       + r"}}\\"
     )
     s, e = q["skew"].loc[d], q["maturity"].loc[d]
-    lines.append(line(r"Skew, equal strike (\%)", s.strike_size, 1))
-    lines.append(line(r"Skew, rays (\%)", s.rays_size, 1))
-    lines.append(line("Prices, usual rule", e.usual, 3))
-    lines.append(line("Prices, equal strike", e.strike, 3))
-    lines.append(line("Prices, rays", e.rays, 3))
+    for r in ("strike", "rays"):
+      name = rf"Skew (\%): {RULE_NAMES[r]}"
+      lines.append(line(name, s[f"{r}_size"], 1))
+    for r in ("usual", "strike", "rays"):
+      lines.append(line(f"Prices: {RULE_NAMES[r]}", e[r], 3))
   tables["maturity"] = lines
   put("GammaShort", q["gamma"].g[classes[0]], 2)
   put("GammaLong", q["gamma"].g[classes[-1]], 1)
@@ -1990,26 +1997,12 @@ def products(root):
 
 def full_chains(m):
   """Supplement: all rules on the full chains, one row for each rule."""
-  names = {
-    "rays": "$V$ & $k/V$",
-    "rays-variance": "$V^2$ & $k/V$",
-    "normal": "normal volatility & $(K-F)/B$",
-    "quantiles": "strikes & probability",
-    "diffusion": r"\multicolumn{2}{@{}l}{local volatility constant in time}",
-    "implicit": r"\multicolumn{2}{@{}l}{one implicit step}",
-    "bass": r"\multicolumn{2}{@{}l}{Bass martingale}",
-    "blend": "call prices & $k$",
-    "": "",
-    "usual": "$V^2$, linear in time & $k$",
-    "strike": "$V^2$ & $k$",
-    WHITE: r"$\log V$ & $k/\sqrt T$",
-    "d1": "$V$ & $d_1$",
-    "d2": "$V$ & $d_2$",
-    "shape": "$V^2/V(0)^2$ & $k/V(0)$",
-  }
-  for r, name in names.items():
-    each = (m[ds]["err"].loc["one-out"] for ds in DATA)
-    yield row(name, *(cell(e[r]) for e in each)) if r else r"\addlinespace"
+  for rules in (FREE, LOOSE):
+    if rules is LOOSE:
+      yield r"\addlinespace"
+    for r in rules:
+      each = (m[ds]["err"].loc["one-out"] for ds in DATA)
+      yield row(RULE_NAMES[r], *(cell(e[r]) for e in each))
 
 
 def main():
@@ -2040,7 +2033,7 @@ def main():
   tables["samples"] = samples(root)
   atm(root)
   comparisons(m)
-  linear(m)
+  power(m)
   dependence(m)
   guaranteed(m)
   squares(m)
@@ -2067,19 +2060,10 @@ def main():
   text = {name: "\n".join(lines) + "\n" for name, lines in tables.items()}
   for name in copied:
     rows = (root / "tables" / f"{name}.tex").read_text()
-    # A rule that the paper does not have, and other names in some labels.
-    skip = r"$\log V$ & $k/V$"
+    # A rule that the paper does not have, and another name of a chain.
+    skip = RULE_NAMES["rays-log"]
     rows = "\n".join(x for x in rows.split("\n") if skip not in x)
-    for old, new in (
-      (r"$\log V^2$", r"$\log V$"),
-      ("Bass construction", "Bass martingale"),
-      ("Smiles of the second fit", "Smiles of raw SVI"),
-      ("nothing hidden", "all expiries"),
-      (r"$V_0$, $\lambda V_1$", r"$V_a$, $\lambda V_b$"),
-      (r"greater of $V_a$, $\lambda V_b$", r"$\max(V_a,\lambda V_b)$"),
-      (r"$k/\sqrt t$", r"$k/\sqrt T$"),
-    ):
-      rows = rows.replace(old, new)
+    rows = rows.replace("nothing hidden", "all expiries")
     text[name] = rows
   if lost := sorted(MACROS - {*numbers}):
     lack = f"used in the text, but not defined here: {', '.join(lost)}"
