@@ -1,4 +1,4 @@
-% Results 6766229ebb09 (evidence-published: runs smileforge-data-published-55b8d35, tables 772e225), evaluation code 175e2f9. Written by numbers/make_numbers.py, do not edit.
+% Results 350e6ed45b45 (evidence-published-2: runs smileforge-data-published-55b8d35, falls 3aee711, products 4117a9d, tables f22f44a), evaluation code c919fbf. Written by numbers/make_numbers.py, do not edit.
 % closer than rays: spx-2023-24 cycle: normal -3.0%, quantiles -2.0%
 % closer than rays: spx-2023-24 monthlies: normal -6.0%, quantiles -6.4%
 % closer than rays: spx-2026 monthlies: normal -8.1%, quantiles -8.0%
@@ -124,10 +124,16 @@
 % surfaces svi btc-2022-24 thin-0.4: 1095 days
 % surfaces svi eth-2022-24 all: 1096 days
 % surfaces svi eth-2022-24 thin-0.4: 1094 days
-% days with a failure of White's rule between all expiries, White: spx-2023-24 0.921, spx-dev 0.915, spx-test 0.802, spx-2026 0.888, ndx 0.494, rut 0.413, btc-2022-24 0.008, eth-2022-24 0.016
-% days with a failure of White's rule between all expiries, Second: spx-2023-24 0.992, spx-dev 1.000, spx-test 0.992, spx-2026 0.979, ndx 0.444, rut 0.196, btc-2022-24 0.010, eth-2022-24 0.018
+% days with a failure of White's rule between all expiries, White: spx-2023-24 0.929, spx-dev 0.923, spx-test 0.802, spx-2026 0.897, ndx 0.495, rut 0.413, btc-2022-24 0.008, eth-2022-24 0.016
+% days with a failure of White's rule between all expiries, Second: spx-2023-24 0.992, spx-dev 1.000, spx-test 1.000, spx-2026 0.983, ndx 0.457, rut 0.201, btc-2022-24 0.010, eth-2022-24 0.018
+% days with a failure of White's rule where few expiries are kept over those between all: spx-2023-24 0.22, spx-2026 0.11, spx-dev 0.18, spx-test 0.11, ndx 0.13, rut 0.01
+% days with a failure of White's rule where few expiries are kept over those between all: spx-2023-24 0.31, spx-2026 0.08, spx-dev 0.24, spx-test 0.19, ndx 0.05, rut 0.04
+% largest fall over the chains all, cycle, monthlies, one-out, thin-0.4, thin-0.8, falls: ndx thin-0.8
+% largest fall over the chains all, cycle, monthlies, one-out, thin-0.4, thin-0.8, falls_svi: spx-dev thin-0.8
 % stocks BeforeNext: other rules that exclude arbitrage, from rays: rays-variance -4.2%, normal -6.2%, quantiles -5.4%
 % stocks BeforeEnds: other rules that exclude arbitrage, from rays: rays-variance -9.9%, normal -15.2%, quantiles -9.9%
+% products, forward: the change on the full chain over that at 2.2: spx-2023-24 0 0.34, spx-2026 0 0.28
+% products, local: the change on the full chain over that at 2.2: spx-2023-24 -2 0.16, spx-2023-24 -1 0.15, spx-2023-24 0 0.15, spx-2023-24 1 0.17, spx-2023-24 2 0.20, spx-2026 -2 0.11, spx-2026 -1 0.12, spx-2026 0 0.14, spx-2026 1 0.16, spx-2026 2 0.20
 \newcommand{\nFreeProbLo}{3}
 \newcommand{\nFreeProbHi}{124}
 \newcommand{\nFreeRestLo}{1.9}
@@ -258,6 +264,8 @@
 \newcommand{\nSviOff}{15}
 \newcommand{\nSviOffMain}{1}
 \newcommand{\nSviInside}{38}
+\newcommand{\nSviInsideLateLo}{33}
+\newcommand{\nSviInsideLateHi}{35}
 \newcommand{\nSviInsideRestLo}{59}
 \newcommand{\nSviInsideRestHi}{97}
 \newcommand{\nSviInsideMain}{99.9}
@@ -275,48 +283,57 @@
 \newcommand{\nReachSecond}{1.8}
 \newcommand{\nReachMost}{1.8}
 \newcommand{\nDaysWhiteLo}{41}
-\newcommand{\nDaysWhiteHi}{92}
+\newcommand{\nDaysWhiteHi}{93}
 \newcommand{\nDaysWhiteCoinLo}{1}
 \newcommand{\nDaysWhiteCoinHi}{2}
 \newcommand{\nDaysWhiteSpxLo}{80}
-\newcommand{\nDaysWhiteSpxHi}{92}
+\newcommand{\nDaysWhiteSpxHi}{93}
 \newcommand{\nDaysSecondLo}{20}
 \newcommand{\nDaysSecondHi}{100}
 \newcommand{\nDaysSecondSpxLo}{98}
 \newcommand{\nDaysSecondSpxHi}{100}
 \newcommand{\nDaysUsual}{5}
-\newcommand{\nPairShareWhite}{4}
+\newcommand{\nPairShareWhite}{5}
 \newcommand{\nPairShareWhiteSecond}{8}
 \newcommand{\nTestedWhiteSecond}{0.2}
-\newcommand{\nDaysWhiteCycleMost}{1}
-\newcommand{\nDaysWhiteSparseMost}{10}
-\newcommand{\nDaysWhiteMonthlyMost}{20}
+\newcommand{\nDaysWhiteCycleMost}{1.4}
+\newcommand{\nDaysWhiteSparseMost}{9.5}
+\newcommand{\nDaysWhiteMonthlyMost}{20.4}
 \newcommand{\nNightsAllLo}{44}
 \newcommand{\nNightsAllHi}{97}
 \newcommand{\nNightsCycleLo}{0}
 \newcommand{\nNightsCycleHi}{2}
-\newcommand{\nDaysWhiteCycleMostSecond}{2}
-\newcommand{\nDaysWhiteSparseMostSecond}{9}
-\newcommand{\nDaysWhiteMonthlyMostSecond}{31}
+\newcommand{\nDaysWhiteCycleMostSecond}{2.2}
+\newcommand{\nDaysWhiteSparseMostSecond}{8.5}
+\newcommand{\nDaysWhiteMonthlyMostSecond}{31.1}
 \newcommand{\nNightsAllSecondLo}{28}
 \newcommand{\nNightsAllSecondHi}{100}
 \newcommand{\nNightsCycleSecondLo}{0}
 \newcommand{\nNightsCycleSecondHi}{4}
 \newcommand{\nTestedWhite}{0.4}
-\newcommand{\nFallsMedian}{0.02}
-\newcommand{\nFallsFewMedian}{7}
-\newcommand{\nFallsFew}{36}
-\newcommand{\nFallsShareIndex}{2.4}
-\newcommand{\nFallsMedianSecond}{0.01}
-\newcommand{\nFallsFewMedianSecond}{8}
-\newcommand{\nFallsFewSecond}{34}
-\newcommand{\nFallsMost}{36}
+\newcommand{\nFallsMedian}{0.01}
+\newcommand{\nFallsFewMedian}{22}
+\newcommand{\nFallsLargest}{41}
+\newcommand{\nFallsShareIndex}{3.1}
+\newcommand{\nFallsMedianSecond}{0.00}
+\newcommand{\nFallsFewMedianSecond}{15}
+\newcommand{\nFallsLargestSecond}{70}
+\newcommand{\nFallsShareIndexSecond}{5.7}
+\newcommand{\nFallsMost}{70}
 \newcommand{\nFallsStock}{191}
 \newcommand{\nFallsStockMedian}{1}
 \newcommand{\nGammaShort}{1.45}
 \newcommand{\nGammaLong}{1.0}
 \newcommand{\nGammaShortLo}{1.31}
-\newcommand{\nGammaShortHi}{1.76}
+\newcommand{\nGammaShortHi}{1.75}
+\newcommand{\nSkewNoneOld}{21}
+\newcommand{\nSkewAllOld}{18{,}027}
+\newcommand{\nSkewNoneDev}{2}
+\newcommand{\nSkewAllDev}{5{,}450}
+\newcommand{\nSkewNoneNdx}{30}
+\newcommand{\nSkewAllNdx}{33{,}159}
+\newcommand{\nSkewNoneRut}{772}
+\newcommand{\nSkewAllRut}{20{,}349}
 \newcommand{\nLineRaysSpx}{3.6}
 \newcommand{\nLineStrikeSpx}{18.5}
 \newcommand{\nLineDaysSpx}{100}
@@ -390,16 +407,20 @@
 \newcommand{\nWhiteStockSecond}{7}
 \newcommand{\nWhiteStockSecondBefore}{9}
 \newcommand{\nWhiteStockSecondOrdinary}{4}
-\newcommand{\nWhiteStockBelow}{624}
-\newcommand{\nWhiteStockBelowOtm}{621}
+\newcommand{\nWhiteStockBelow}{625}
+\newcommand{\nWhiteStockBelowOtm}{622}
 \newcommand{\nWhiteStockBelowBoth}{21}
-\newcommand{\nWhiteStockAbove}{98}
-\newcommand{\nWhiteStockAboveBoth}{76}
-\newcommand{\nWhiteStockFail}{722}
-\newcommand{\nWhiteStockHalf}{396}
+\newcommand{\nWhiteStockAbove}{99}
+\newcommand{\nWhiteStockAboveBoth}{77}
+\newcommand{\nWhiteStockFail}{724}
+\newcommand{\nWhiteStockHalf}{107}
 \newcommand{\nWhiteStockShare}{7}
 \newcommand{\nWhiteStockBefore}{8}
 \newcommand{\nWhiteStockOrdinary}{7}
 \newcommand{\nHalfSpread}{18}
 \newcommand{\nSwapHalf}{35}
 \newcommand{\nSwap}{9}
+\newcommand{\nForwardNoneFullLo}{22}
+\newcommand{\nForwardNoneFullHi}{38}
+\newcommand{\nForwardNoneTwoLo}{8}
+\newcommand{\nForwardNoneTwoHi}{20}
