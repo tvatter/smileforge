@@ -262,33 +262,33 @@ x = pd.read_parquet(
   columns=["symbol", "announcement"],
   filters=[("fit", "==", MAIN), ("rule", "==", "rays")],
 ).drop_duplicates()
-late = x.announcement.str.contains("2026-").sum()
-check(
-  "supplement",
-  "To the end of 2025 they announced quarterly results 202 times",
-  len(x) - late == 202 - 21,
-  len(x) - late,
+names = (
+  "TSLA, AMD, AMZN, NFLX, ADBE, PANW, BRK.B, ABNB, BA, NOW, FSLR, ON, PDD, "
+  "ANET, MELI, ULTA, CMG, ENPH, CRWD and LULU"
 )
 check(
   "supplement",
-  "The other 19 companies paid no dividend in 2026 either, and announced "
-  "results 76 times. This makes \\nStockAnn{} announcements.",
-  late == 76 and str(len(x)) == macro("StockAnn") and x.symbol.nunique() == 19,
-  [late, len(x), x.symbol.nunique()],
+  "Of these we kept the 20 with the largest traded value in May 2023: "
+  f"{names}.",
+  {*x.symbol} == {*re.split(", | and ", names)}
+  and x.symbol.nunique() == 20
+  and str(len(x)) == macro("StockAnn"),
+  [len(x), sorted({*x.symbol})],
 )
 v = pd.read_csv(root / "stocks" / "regions.csv")
 v = v[v.window.eq("before") & v.design.eq("across")]
 v = v.set_index(["fit", "region"]).sort_index()
 check(
   "supplement",
-  "Beyond, the intervals contain zero. With raw SVI only the calls show this "
-  "gain, and beyond $2.5$ equal strike is closer for the options out of the "
-  "money.",
+  "the rays are closer between one and $2.5$ standard deviations from the "
+  "money. Within one the intervals contain zero. Beyond $2.5$ they contain "
+  "zero for the calls, and for the options out of the money equal strike is "
+  "closer. All this holds with raw SVI, too.",
   all(
     x.hi95 < 0
-    if region == "shoulder" and fit != f"{SECOND}-otm"
+    if region == "shoulder"
     else x.lo95 > 0
-    if region == "wing" and fit == f"{SECOND}-otm"
+    if region == "wing" and fit.endswith("-otm")
     else x.lo95 < 0 < x.hi95
     for (fit, region), x in v.iterrows()
   ),
@@ -403,6 +403,25 @@ check(
   max(map(abs, v[MAIN])) < 3,
   v,
 )
+# the pairs on which the quotes force a fall. That both have a gap around the
+# money was seen in the quotes, on 24 March 2026 and on 6 February 2025.
+v = pd.concat(log[ds] for ds in PAPER)
+v = v[(v.growth < -1e-9) & (v.forced > 0)]
+v = {
+  fit: {(*x,) for x in t[["underlying", "day"]].values}
+  for fit, t in v.groupby("fit")
+}
+check(
+  "supplement",
+  "This happens for one pair with CVI, and for this pair and another one with "
+  "raw SVI.",
+  v
+  == {
+    MAIN: {("RUT", "20260324")},
+    SECOND: {("RUT", "20260324"), ("SPX", "20250206")},
+  },
+  v,
+)
 # products, in points of volatility or of probability, on both chains
 v = pd.read_csv(report / "money.csv").set_index("data").loc["spx"]
 v = v.set_index(["design", "product", "z"])
@@ -426,11 +445,13 @@ far_ = local[local.index.get_level_values("z") != 0]
 share = (call["size"] / call.half).tolist()
 check(
   "supplement",
-  "changes by about half the spread of an option at the money, and the local "
-  "volatility by more than that, most of all away from the money.",
-  abs(share[0] - 1) < 0.25
-  and (local["size"] > local.half).all()
-  and far_["size"].min() > local["size"].drop(far_.index).max(),
+  "At two standard deviations the local volatility changes by more than twice "
+  "the spread of an option at the money. At the money both rules have the same "
+  "volatility at every date. There the local volatility, and that of the call "
+  "that starts at the hidden expiry, change by less than half that spread.",
+  max(share) < 1
+  and (far_["size"] > 4 * far_.half).all()
+  and (local["size"] < local.half).drop(far_.index).all(),
   [share, local[["half", "size"]].round(2).to_dict("index")],
 )
 share = full.xs("forward", level="product")

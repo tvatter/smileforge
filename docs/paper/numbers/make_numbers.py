@@ -665,7 +665,8 @@ def comparisons(E):
     pool("PoolProb", end, days, "quantiles", OURS, 1)
     pool("PoolSquare", end, days, SQUARE, OURS, 1)
     pool("PoolSquareStrike", end, days, SQUARE, EQUAL, -1)
-    pool("PoolShape", end, days, OURS, "shape")
+    c = pool("PoolShape", end, days, OURS, "shape")
+    pct(f"PoolShape{end}", c["change"], digits=1)
     for r in ("d1", "d2"):  # farther only from equal d1, and interpolated
       name, side = SHORT_NAME[r], 1 if (level, r) == ("linear", "d1") else -1
       c = pool(f"Pool{name}", end, days, OURS, r)
@@ -1104,8 +1105,6 @@ def falls(root):
       )
     )
     pct(f"FallsShareIndex{end}", every.fail.sum() / every.pairs.sum(), digits=1)
-    # Pairs with a quote out of line or with a gap in the quotes of an expiry.
-    put(f"FallsForced{end}", every.forced.sum())
   put("FallsMost", 100 * max(largest))
   put("FallsStock", 100 * stocks["max"])
   put("FallsStockMedian", 100 * stocks["median"])
@@ -1260,8 +1259,8 @@ def stock_levels(root):
   tables["stocks-levels"] = lines
   reach = [f.loc[("linear", "before", d)].change_hi95 for _, d in [*names][:3]]
   says(
-    sum(round(100 * v) >= 0 for v in reach) == 2,
-    f"4.6: before announcements two of three intervals reach zero ({reach})",
+    max(reach) < 0,
+    f"4.6: before announcements no interval contains zero ({reach})",
   )
   c = f.loc[("linear", "before", "across")]
   pct("AcrossInt", c.change)  # farther
@@ -1283,8 +1282,6 @@ def stock_levels(root):
     for level, name in LEVEL_NAMES.items()
   ]
   most = f.change.abs().groupby("fit").max()
-  for fit, end in ((MAIN, ""), (SECOND, "Second")):
-    pct(f"LocalStockSame{end}", math.ceil(100 * most[fit]) / 100)
   pct("LocalStockMost", math.ceil(100 * most[[MAIN, SECOND]].max()) / 100)
 
 
@@ -1315,10 +1312,9 @@ def single_stocks(root):
       f"supplement: with raw SVI gains except for one design ({name})",
     )
   says(
-    second["BeforeNext"]["change"] > 0
-    and second["OrdinaryNext"]["change_hi95"] > -0.01,
-    "supplement: with raw SVI no gain before announcements and a doubtful one "
-    "on ordinary days if the second expiry is hidden",
+    second["BeforeNext"]["change"] > 0,
+    "4.6 and supplement: with raw SVI no gain before announcements if the "
+    "second expiry is hidden",
   )
   x = x[x.fit == MAIN]
   put("StockAnn", x.announcement.nunique())
@@ -1351,6 +1347,14 @@ def single_stocks(root):
     for d in ("next", "ends", "monthly")
   ]
   span("InterpolatedRest", rest)
+  before = x[x.window == "before"]
+  span(
+    "Interpolated",
+    [
+      -st.compare(before[before.design == d], value="err")["change"]
+      for d in ("next", "ends", "monthly")
+    ],
+  )
   stock_levels(root)
   tables["stocks-monthly"] = monthly_stocks(root)
 
@@ -1433,11 +1437,21 @@ def rest_of_stocks(root):
   last = over(MAIN, "before", ["monthly"], three[1:])
   pct("OtherMonthlyMost", max(map(abs, last)))
   near = v.loc[
-    [(MAIN, "before", d, r) for d in (*few, "monthly") for r in three[1:]]
+    [
+      (MAIN, "before", d, r)
+      for d in ("next", "ends", "monthly")
+      for r in three[1:]
+    ]
   ]
+  zero = (near.change_lo95 < 0) & (near.change_hi95 > 0)
+  at = near.index.get_level_values("design")
   says(
-    (near.change_lo95 < 0).all() and (near.change_hi95 > 0).all(),
-    "supplement: before announcements two other rules are as close as ours",
+    (zero == (at != "next")).all()
+    and max(over(MAIN, "before", few, three[1:])) < 0
+    and min(last) > 0,
+    "supplement: before announcements two other rules are closer than ours, "
+    "significantly if the second expiry is hidden, but not if the monthly "
+    "expiries are kept",
   )
   span("OtherOrdinary", over(MAIN, "ordinary", ["ends"], three[1:]))
   says(
@@ -1459,17 +1473,13 @@ def rest_of_stocks(root):
   put("WithoutEventHi", max(ratio), 1)
   n = v.xs("strike", level="against").snapshots.unstack("fit")
   put("ClosesApart", (n[MAIN] - n[otm]).abs().max())
-  # chains without a fit, and closes without a price
+  # calls without a volatility, and closes without a price
   f = pd.read_parquet(root / "stocks" / "fits.parquet")
-  each = [f[f.fit == fit] for fit in (MAIN, SECOND)]
-  lost = [x[~x.ok] for x in each]
-  put("StockChains", len(each[0]))
-  put("StockChainsNone", len(lost[0]))
-  put("StockClosesNone", len(lost[0].drop_duplicates(["symbol", "day"])))
-  says(
-    len(each[0]) == len(each[1]) and len(lost[0]) == len(lost[1]),
-    "supplement: the same number of chains without a fit with either fit",
-  )
+  says(f.ok.all(), "4.6 and supplement: every fit on the stocks has a solution")
+  f = pd.read_parquet(root / "stocks" / "chains.parquet")
+  f = f[f.options == "calls"]
+  put("StockCalls", (f.quotes + f.dropped).sum() / 1e6, 2)
+  put("StockCallsNone", f.dropped.sum())
   x = pd.read_parquet(
     root / "stocks" / "errors.parquet",
     columns=["symbol", "day", "window", "design", "fit", "rule", "own"],
@@ -1486,12 +1496,13 @@ def rest_of_stocks(root):
     "bass": "Bass",
     "implicit": "Step",
     "blend": "Call",
+    "quantiles": "Prob",
   }
   for r, name in names.items():
     put(f"ClosesNone{name}", lost.get(r, 0))
   says(
     {*lost.index} <= {*names},
-    f"supplement: only five rules have closes without a price ({dict(lost)})",
+    f"supplement: only six rules have closes without a price ({dict(lost)})",
   )
 
 
