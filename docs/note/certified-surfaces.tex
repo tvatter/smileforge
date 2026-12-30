@@ -933,8 +933,7 @@ LSCW & 32 & -- & 0.5 & 41 & 24 & \textbf{103} & 178 \\
 \caption{Median time of each step in milliseconds, over the fits that take it.
 Solver: the part of the fit spent in Clarabel, both passes together. 95\%: the
 95th percentile of the total. The certificate stops at the first test that
-fails; the second one reuses the proofs of the slices that did not move. One
-core of an AMD Ryzen Threadripper 2990WX (Python 3.12, NumPy 2.3.5, SciPy
+fails. One core of an AMD Ryzen Threadripper 2990WX (Python 3.12, NumPy 2.3.5, SciPy
 1.17.0), on all days and all synthetic markets, three fits of each, once what
 depends only on the knots is computed. Medians need not add up. Bold: the
 fastest; none for the first certificate, which is fast when it rejects.}
@@ -1238,7 +1237,7 @@ At held-out expiries, we compare the two rules on the same certified slices.
 They have the same ATM total variance, so they differ only away from the money.
 On BTC, averages along rays lower the error of the four fits by \todo{15 to
 17\%}; on SPX, they raise it by about \todo{1\%}, from \todo{0.353} to
-\todo{0.357} half-spreads. Neither rule is part of a fit, and CVI has none:
+\todo{0.357} half-spreads, the price of the guarantee. Neither rule is part of a fit, and CVI has none:
 these errors tell more about the rule than about the fit. Where few expiries are
 listed, \citet{vatter2026averaging} finds averages of the total volatility $V$
 along rays closer to the quotes than those of the total variance; they have a
