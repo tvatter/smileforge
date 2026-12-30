@@ -370,8 +370,10 @@ the factor $J$, which is linear in $v$ and $v'$. This is what makes averages alo
 \subsection{The theorem}\label{sec:black}
 
 One theorem covers both rules. It averages a power $V^\rho$ of the total volatility along rays, with $\rho=1$ for averages of
-$V$ and $\rho=2$ for those of $V^2$. It is about any two smiles $V_a$ and $V_b$ and a fixed weight $u$. \Cref{sec:surface}
-applies it to $V_i$ and $V_{i+1}$ and lets the weight depend on the date.
+$V$ and $\rho=2$ for those of $V^2$. For these two powers its condition \eqref{eq:power} comes down to those of the
+introduction: it is \eqref{eq:condition} for $V$, and it follows from \eqref{eq:variance} for $V^2$. The theorem is about any two
+smiles $V_a$ and $V_b$ and a fixed weight $u$. \Cref{sec:surface} applies it to $V_i$ and $V_{i+1}$ and lets the weight depend on
+the date.
 
 \begin{theorem}[averages along rays]\label{thm:rays}
 Let $V_a$ and $V_b$ be two smiles without butterfly arbitrage, let $\rho\ge1$ and $0\le u\le1$, and let
@@ -387,7 +389,7 @@ where $c_\rho=(\rho-1)/(\rho+2)$ for $\rho\ge2$ and $c_\rho=0$ for $\rho<2$, or 
 Then $v$ is a smile $V$ without butterfly arbitrage. If $V_a\le V_b$, then $V(k)$ is nondecreasing in $u$ at every $k$.
 \end{theorem}
 
-The number $h$ is positive, because $k/V$ increases. For both of our rules \eqref{eq:power} is simpler than it looks.
+The number $h$ is positive, because $k/V$ increases.
 
 \paragraph{Averages of $V$.} For $\rho=1$ condition \eqref{eq:power} is
 \begin{equation}
@@ -472,7 +474,7 @@ money $h=1$. There the factor of $\omega^2/6$ is not negative as long as
 \end{equation}
 This is $24$ for averages of $V$ and $4$ for those of $\log V$. From $\rho=2$ on there is no bound at the money. For
 $1<\rho<2$ condition \eqref{eq:power} is stronger than this, because \eqref{eq:convex-set} needs $\rho\ge2$.
-\Cref{thm:constant} shows that the conditions of both rules cannot be weakened.
+\Cref{thm:constant} shows that the bounds of both rules cannot be raised.
 
 \paragraph{Which of the two?} We recommend averages of $V$, because they are closer to the quotes (\cref{sec:guarantee}).
 Averages of $V^2$ are for smiles that violate the condition for averages of $V$, and for users who want to change as little
