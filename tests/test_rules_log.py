@@ -244,23 +244,23 @@ def test_a_run_and_its_smiles_again(tmp_path, monkeypatch, capfd):
   from experiments.benchmark import __main__ as cli
 
   keys = ["syn/skew/base/0", "syn/smooth/base/1"]
-  monkeypatch.setattr(cli, "keys", {"btc-test": keys}.get)
+  monkeypatch.setattr(cli, "keys", {"ndx": keys}.get)
   monkeypatch.setattr(cli, "check_manifest", lambda keys: None)
-  rules_run.run(cli.load, keys, tmp_path / "rules-btc-test", 1, rules=["white"])
-  rules_log.main(["run", "btc-test", "--out", str(tmp_path), "--workers", "1"])
+  rules_run.run(cli.load, keys, tmp_path / "rules-ndx", 1, rules=["white"])
+  rules_log.main(["run", "ndx", "--out", str(tmp_path), "--workers", "1"])
   with pytest.raises(FileExistsError):  # results are never overwritten
-    rules_log.run("btc-test", tmp_path, 1)
+    rules_log.run("ndx", tmp_path, 1)
   tex = tmp_path / "tex"
   rules_log.main(["report", "--out", str(tmp_path), "--tex", str(tex)])
-  path = tmp_path / "rules-btc-test" / "gaps.parquet"
-  g, old = pd.read_parquet(tmp_path / "rules-log-btc-test.parquet"), path
+  path = tmp_path / "rules-ndx" / "gaps.parquet"
+  g, old = pd.read_parquet(tmp_path / "rules-log-ndx.parquet"), path
   old = pd.read_parquet(old)
-  assert f"btc-test: the {len(old)} pairs of the run," in capfd.readouterr().out
+  assert f"ndx: the {len(old)} pairs of the run," in capfd.readouterr().out
   tab = pd.read_csv(tmp_path / "rules-log" / "condition.csv")
   tab = tab.set_index(["data", "fit", "design"])
   assert tab.pairs.sum() == len(g) == len(old)
   part = g[(g.fit == MAIN) & (g.design == "all")]
-  r = tab.loc[("btc-test", MAIN, "all")]
+  r = tab.loc[("ndx", MAIN, "all")]
   assert r.log == (part.log <= 1).mean()
   same = old[(old.fit == MAIN) & (old.design == "all")]
   assert r.rays == same.ok_quoted.mean()
@@ -278,7 +278,7 @@ def test_a_run_and_its_smiles_again(tmp_path, monkeypatch, capfd):
   assert off == pytest.approx(1 - 1 / 1.001)
   assert 0 <= run <= new == (g.growth < -1e-9).sum()
   # The reports take its falls, and it has to have all of those in the run.
-  fine = rules_report.finer(old, tmp_path / "rules-log-btc-test.parquet")
+  fine = rules_report.finer(old, tmp_path / "rules-log-ndx.parquet")
   assert (fine.growth_inner_white < -1e-9).sum() == new
   assert rules_report.finer(old, tmp_path / "none.parquet") is old
   row = old.growth_inner_white.idxmax()
@@ -312,7 +312,7 @@ def test_the_table_of_the_falls():
   tab = pd.concat({"ndx": tab}, names=["data"])
   row = ["4", "2", "100.00", "150.0", "100.0", "50", "1"]
   assert [*rules_tex.falls(tab)] == [
-    " & ".join(["Nasdaq-100, 2023--2026", "nothing hidden", *row]) + r"\\"
+    " & ".join(["Nasdaq-100", "nothing hidden", *row]) + r"\\"
   ]
 
 

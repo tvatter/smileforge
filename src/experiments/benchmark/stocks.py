@@ -645,8 +645,9 @@ def report(out, tex=None):
     tables |= {
       "local": ("Error of the local volatility, in points", levels(v)),
       "local_rules": (
-        f"The same, {RULE} against every other rule, the level a power of time",
-        others(v, "power"),
+        f"The same, {RULE} against every other rule, the level "
+        f"{rules_report.NAMES[rules_report.LEVEL]}",
+        others(v, rules_report.VALUE),
       ),
     }
   md = [

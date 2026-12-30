@@ -1,12 +1,12 @@
-"""Figures of the paper on averages along rays, from the quotes of SPX in 2026.
+"""Figures of the paper on averages along rays, from the quotes of the S&P 500.
 
     uv run python -m experiments.paper_figure [DIR] [--workers N]
 
-DIR defaults to docs/figures. Every close of the data set `spx-2026` is fitted
-again with the main fit, and the hidden expiries are those of the benchmark more
-than two weeks away (both from rules_run.py). The two rules are averages of V
-along rays, with the at-the-money level that is a power of time, and the usual
-rule, total variance linear in time at a fixed strike.
+DIR defaults to docs/figures. Every close of the data set `spx` is fitted again
+with the main fit, and the hidden expiries are those of the benchmark more than
+two weeks away (both from rules_run.py). The two rules are averages of V along
+rays and the usual rule, total variance at a fixed strike, each with its
+at-the-money level in the main tables (rules_report.LEVEL and USUAL).
 
 - paper-hidden.pdf: how far the two rules are from the middle of the bid-ask
   spread if only four monthly expiries are kept (splits.cycle, all three
@@ -16,9 +16,8 @@ rule, total variance linear in time at a fixed strike.
   cycles. The dotted ones are 95% intervals of these means, from the bootstrap
   of rules_report.py. In black the quotes: 0 is the middle of the spread, and
   the dotted lines are half a spread away, in the median over the hidden
-  expiries. Its mean is no guide, since most of it comes from two weeks of
-  October with broken quotes at the money. In basis points: 100 of them are one
-  percentage point.
+  expiries, since a few days with broken quotes at the money dominate its mean.
+  In basis points: 100 of them are one percentage point.
 - paper-skew.pdf: the error of the skew V'(0) between expiries at least five
   times apart (`thin-0.8`), by the position of the hidden expiry between the two
   kept ones on the scale of log V(0): means over days, where a day counts with
@@ -26,7 +25,7 @@ rule, total variance linear in time at a fixed strike.
   smiles are those of the fit to every expiry, and both rules have the level of
   the hidden expiry, as in rules_report.skews.
 
-The program prints the numbers that the paper types. It takes about a minute.
+The program prints the numbers that the paper types. It takes a few minutes.
 The snapshots must be under $SMILEFORGE_DATA/snapshots.
 """
 
@@ -47,8 +46,10 @@ from .benchmark.prep import trading_time
 from .benchmark.rules import average, strike
 from .benchmark.rules_report import (
   BASE,
+  LEVEL,
   RULE,
   SHORT,
+  USUAL,
   WEEKS,
   blocks,
   bootstrap,
@@ -62,7 +63,7 @@ import matplotlib.pyplot as plt
 
 matplotlib.rcParams["pdf.fonttype"] = 42  # no Type 3 fonts
 
-DATASET = "spx-2026"
+DATASET = "spx"
 CYCLES = "cycle-1", "cycle-2", "cycle-3"
 SPARSE = "thin-0.8"
 BINS = np.linspace(-3.25, 2, 22)  # of k / V(0)
@@ -92,11 +93,19 @@ def between(kept, held, T):
   return [(j, np.searchsorted(kept, j) - 1) for j in held if 365 * T[j] > SHORT]
 
 
-def distances(prep, t, e, tau, designs):
+def between_levels(ends, own, times, tau):
+  """The three LEVELS of V(0)^2 at tau, from those of the kept expiries `ends`
+  at `times`, and the hidden expiry's own, cut to their range as in
+  rules_run.score."""
+  cut = min(max(own, ends[0]), ends[1])
+  return dict(zip(LEVELS, (*level_between(*ends, times, tau), cut)))
+
+
+def distances(prep, t, e, tau, designs, atm):
   """For every hidden expiry of CYCLES and class of BINS, sums over its quotes:
   the distances of the two rules from the mid and the half-spread, in basis
   points, and the numbers of quotes with a mid, of all quotes, and of those with
-  each rule inside the spread."""
+  each rule inside the spread. atm: V(0) of every expiry e."""
   T, out = prep.T[e], []
   for name in CYCLES:
     if name not in designs:
@@ -106,16 +115,17 @@ def distances(prep, t, e, tau, designs):
     for j, i in between(kept, held, T):
       ends, times = few[i : i + 2], tau[kept[i : i + 2]]
       u = (tau[j] - times[0]) / (times[1] - times[0])
-      linear, power = level_between(*(s.atm**2 for s in ends), times, tau[j])
+      w = [s.atm**2 for s in ends]
+      w = between_levels(w, atm[j] ** 2, times, tau[j])
       q = t[t.e == e[j]]
       k, bid, ask = q[["k", "iv_bid", "iv_ask"]].to_numpy().T
       row = dict(half=BPS * (ask - bid) / 2, mids=np.isfinite(bid + ask))
       row["quotes"] = np.ones(len(k))
-      for r, rule, w in (BASE, strike, linear), (RULE, average, power):
-        v = np.sqrt(black.implied_w(k, rule(*ends, u, w, k)) / T[j])
+      for r, rule, at in (BASE, strike, USUAL), (RULE, average, LEVEL):
+        v = np.sqrt(black.implied_w(k, rule(*ends, u, w[at], k)) / T[j])
         row[r] = BPS * (v - (bid + ask) / 2)
         row[f"in_{r}"] = (bid <= v) & (v <= ask)
-      x = np.digitize(k / np.sqrt(power), BINS)
+      x = np.digitize(k / np.sqrt(w[LEVEL]), BINS)
       g = pd.DataFrame(row).groupby(x).sum()
       out.append(g.rename_axis("bin").reset_index().assign(cycle=name))
   return out
@@ -142,15 +152,22 @@ def errors(every, T, tau, kept, held):
 
 
 def day(key):
-  """The rows of both figures from one snapshot."""
+  """The rows of both figures from one snapshot, none if two of its expiries are
+  at one trading time."""
   market = load(key)
   prep, t, e, designs = chains(market)
   tau = trading_time(market)[e]
+  if (np.diff(tau) <= 0).any():  # the benchmark leaves such a day out, too
+    return [], pd.DataFrame()
   every = [money(s) for s in smiles(t, e, tau)]
   date = f"{market.snapshot:%Y%m%d}"
+  skews = errors(every, prep.T[e], tau, *designs.get(SPARSE, ((), ())))
   return (
-    [x.assign(day=date) for x in distances(prep, t, e, tau, designs)],
-    errors(every, prep.T[e], tau, *designs[SPARSE]).assign(day=date),
+    [
+      x.assign(day=date)
+      for x in distances(prep, t, e, tau, designs, [a for a, _ in every])
+    ],
+    skews.assign(day=date),
   )
 
 
@@ -255,7 +272,9 @@ def main(argv=None):
   style()
   args.out.mkdir(parents=True, exist_ok=True)
   hidden = [x for d in hidden for x in d]
-  print(f"{len(days)} days, {len(hidden)} hidden expiries with four kept")
+  n = sum(len(x) > 0 for x in skews)
+  print(f"{len(days)} closes, {len(hidden)} hidden expiries with four kept")
+  print(f"{n} closes with a sparse chain")
   quotes_figure(pd.concat(hidden), args.out / "paper-hidden.pdf")
   skews = pd.concat(skews, ignore_index=True)
   print(f"{len(skews)} hidden expiries between two at least five times apart")

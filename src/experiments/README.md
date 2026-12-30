@@ -102,34 +102,32 @@ How it scores:
 `rules` compares rules for the smile between two expiries: it hides expiries from the fit and prices their quotes from the two fitted neighbors. `benchmark/__main__.py` lists the data sets, `between` in `benchmark/splits.py` the designs, `benchmark/rules.py` the rules, and `benchmark/rules_run.py` defines the errors. Every table comes from these commands:
 
 ```sh
-sets="spx-dev spx-2023-24 spx-2026 spx-test crypto-dev eth-test btc-test btc-2022-24 eth-2022-24 ndx rut"
+sets="spx ndx rut"   # one period for all, PERIOD in benchmark/__main__.py
 for d in $sets; do
   bench rules $d --workers 34         # results/rules-DATASET
   bench rules-local $d --workers 34   # local volatility of the sparse chains
 done
-for d in spx-2023-24 spx-2026; do
-  bench rules-money $d --workers 34   # what the choice of rule is worth
-done
+bench rules-money spx --workers 34    # what the choice of rule is worth
 # The smiles of all runs once more, for what no run stores, and a finer search
 # for falls of the total variance of White's rule, which both reports take:
-# results/rules-log-DATASET.
+# results/rules-log-DATASET. It needs the run on single stocks below.
 uv run python -m experiments.benchmark.rules_log run $sets stocks --workers 34
-# results/rules-report, and the rows of the paper's tables. The coins are also
-# reported in calendar time.
-calendar="btc-test:calendar eth-test:calendar btc-2022-24:calendar eth-2022-24:calendar"
-bench rules-report $sets $calendar --tex docs/paper/tables
+# the conditions on each smile, and its distance from the quotes: results/smiles-DATASET.csv
+PYTHONPATH=src uv run python docs/paper/numbers/smiles.py $sets --workers 34 --out data/results
 ```
 
 `claims.csv`, `second.csv`, `third.csv` and `fourth.csv` hold comparisons with a pass rule each (`rules_report.py`).
 
-Single stocks have an evaluation of their own, `benchmark/stocks.py`: the options are American, and the designs depend on the announcements. `report` writes the tables next to the run, with four comparisons and their pass rules in `claims.csv`, and the rows of the paper's two tables on single stocks:
+Single stocks have an evaluation of their own, `benchmark/stocks.py`: the options are American, and the designs depend on the announcements. `report` writes the tables next to the run, with four comparisons and their pass rules in `claims.csv`:
 
 ```sh
 uv run python -m experiments.benchmark.stocks run --workers 34   # results/stocks
-uv run python -m experiments.benchmark.stocks report --tex docs/paper/tables
-uv run python -m experiments.benchmark.rules_log report --tex docs/paper/tables
-# the conditions on each smile, and its distance from the quotes: results/smiles-DATASET.csv
-PYTHONPATH=src uv run python docs/paper/numbers/smiles.py $sets --workers 34 --out data/results
+```
+
+One command writes all reports to a folder next to the results, `RESULTS-reports`, and then the numbers and tables of the paper. It does not change the results. If the runs come in parts, `python -m experiments.benchmark.combine OUT RUN...` first puts them together. `LEVEL` in `benchmark/rules_report.py` sets the volatility at the money of the main tables.
+
+```sh
+make paper-numbers RESULTS=data/results
 ```
 
 `rules` refuses snapshots that differ from `data/manifest.csv` and never overwrites a run. An SPX day takes about 100 s on one core, most of it for the dense search of arbitrage in every gap. With `--rules` it scores and checks some of the rules only, which takes less than half as long.
