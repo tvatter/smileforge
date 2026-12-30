@@ -69,10 +69,10 @@ prove(
 
 # The remark. At x0 the slopes are zero and L'' = -1 / a^2 and -1 / b^2, with
 # the volatilities a and b. The variance at the money is linear in time, so V^2
-# is m a^2 T0 at x0, with m = 1 + tau (R - 1). Here T is in units of T0.
-a, b, tau, late = var("a b tau late")
-R, T = late * b**2 / a**2, 1 + tau * (late - 1)
-m = 1 + tau * (R - 1)
+# is m a^2 T0 at x0, with m = 1 + chi (R - 1). Here T is in units of T0.
+a, b, chi, late = var("a b chi late")
+R, T = late * b**2 / a**2, 1 + chi * (late - 1)
+m = 1 + chi * (R - 1)
 
 
 def usual(s, m, R, T, a, b):

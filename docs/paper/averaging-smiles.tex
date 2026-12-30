@@ -1146,7 +1146,8 @@ contains zero. But before announcements the gain is only \nInterpolatedLo\% to \
 \nInterpolatedRestLo\% to \nInterpolatedRestHi\% without Tesla.
 
 If the announcement lies between the two kept expiries, the two smiles do not show on which day the event takes place. With the
-interpolated volatility at the money averages along rays are then \nAcrossInt\% farther from the quotes than the usual rule.
+interpolated volatility at the money averages along rays are then \nAcrossInt\% farther from the quotes than the usual rule. With
+the observed one they are \nAcrossObs\% closer than equal strike (Table~\ref{S-tab:stocks} of the supplement).
 
 % stocks-levels.tex of make_numbers.py (levels.csv of the report on stocks).
 \begin{table}[t]
@@ -1742,10 +1743,10 @@ The proposition is about White's rule with its own volatility at the money, $\sq
 smiles show that it also fails with that of the usual rule. At a date $T$ between $T_a$ and $T_b$ the rule is then
 \[
   V_T(x\sqrt T)=V_a(x\sqrt{T_a})^{1-s}\,V_b(x\sqrt{T_b})^s,\qquad
-  V_T(0)^2=(1-\tau)\,V_a(0)^2+\tau\,V_b(0)^2,\qquad \tau=\frac{T-T_a}{T_b-T_a},
+  V_T(0)^2=(1-\chi)\,V_a(0)^2+\chi\,V_b(0)^2,\qquad \chi=\frac{T-T_a}{T_b-T_a},
 \]
 where the second equation gives $s$. Let $\bar\sigma_a<\bar\sigma_b$, and let $\check v_a/v_a=\check v_b/v_b$. Put $R=v_b^2/v_a^2$ and
-$m=1+\tau(R-1)$. Then $s=\log m/\log R$, whether $x_0$ is the money or not. At $x_0$ the slopes are zero, $V_T^2=m\,v_a^2$, and as in
+$m=1+\chi(R-1)$. Then $s=\log m/\log R$, whether $x_0$ is the money or not. At $x_0$ the slopes are zero, $V_T^2=m\,v_a^2$, and as in
 the proof
 \[
   g=1-\frac{m\,v_a^2}T\bigl((1-s)\,\bar\sigma_a^{-2}+s\,\bar\sigma_b^{-2}\bigr)

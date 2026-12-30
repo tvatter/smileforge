@@ -21,7 +21,7 @@ from experiments.benchmark.__main__ import load
 from experiments.benchmark.rules_report import LEVELS
 
 VALUES = [*LEVELS.values()]
-MOST = 0.003  # half-spreads, in the supplement
+MOST = 0.004  # half-spreads, in the supplement
 # CVI's solver gives slightly different smiles on another machine, so the finer
 # grids are compared on the same smiles.
 AGAIN = 0.001

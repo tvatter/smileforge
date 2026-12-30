@@ -1266,6 +1266,9 @@ def stock_levels(root):
   pct("AcrossInt", c.change)  # farther
   pct("AcrossLowInt", c.change_lo95, sign=True)
   pct("AcrossHighInt", c.change_hi95, sign=True)
+  c = f.loc[("own", "before", "across")]
+  pct("AcrossObs", -c.change)
+  says(c.change_hi95 < 0, "4.6: observed, closer with the event in between")
   # the local volatility, against that of the smiles of all expiries
   f = pd.read_csv(root / "stocks" / "local.csv")
   f = f.set_index(["fit", "level", "window"]).sort_index()
