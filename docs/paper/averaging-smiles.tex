@@ -471,7 +471,7 @@ money $h=1$. There the factor of $\omega^2/6$ is not negative as long as
   V^2\le\frac{4(\rho+1)(\rho+2)}{2-\rho}\qquad\text{for }-1<\rho<2 .
 \end{equation}
 This is $24$ for averages of $V$ and $4$ for those of $\log V$. From $\rho=2$ on there is no bound at the money.
-\Cref{thm:constant} shows that $24$ cannot be raised for averages of $V$.
+\Cref{thm:constant} shows that the conditions of both rules cannot be weakened.
 
 \paragraph{Which of the two?} We recommend averages of $V$, because they are closer to the quotes (\cref{sec:guarantee}).
 Averages of $V^2$ are for smiles that violate the condition for averages of $V$, and for users who want to change as little
@@ -591,31 +591,38 @@ wherever $\Psi>0$, with $v_T$ and its derivatives on the ray $y=k/V_T(k)$. The f
 
 \section{Why rays}\label{sec:sharp}
 
-Neither the bound in \eqref{eq:condition} nor the rays are artifacts of our proof. With a greater bound for averages of $V$, or
+Neither the bounds in \eqref{eq:condition} and \eqref{eq:variance} nor the rays are artifacts of our proof. With a greater bound, or
 with averages at equal strike, equal delta or equal $k/\sqrt T$, a butterfly between two arbitrage-free smiles can have a negative price. Other smooth
 interpolations that work strike by strike can avoid this only by bending flat smiles. The proofs are in \cref{app:sharp}.
 
-\subsection{The constant}\label{sec:constant}
+\subsection{The bounds}\label{sec:constant}
 
-\begin{theorem}[the constant]\label{thm:constant}
-Let $0<\bar v^2\le24$ and $\varepsilon>0$. There are smiles $V_a\le V_b$ without
-butterfly arbitrage, constant outside a compact set, with
+\begin{theorem}[the bounds]\label{thm:constant}
+Let $\rho\ge1$, and let $\bar v>0$ and $\bar h>1$ be such that
+\begin{equation}\label{eq:beyond}
+  \bar v^2\,\bar h>12(\rho+1)+\frac{\rho-1}{\rho+2}\,\frac{\bar v^2(3-\bar h)^2}{\bar h} .
+\end{equation}
+For every $\varepsilon>0$ there are smiles $V_a\le V_b$ without butterfly arbitrage, constant outside a compact set, with
 \[
   |V_i-\bar v|\le\varepsilon\qquad\text{and}\qquad
-  V_i^2-k\,V_iV_i'\le24+\varepsilon\qquad\text{for $i=a,b$ at every strike,}
+  V_i^2-k\,V_iV_i'\le\bar v^2\,\bar h+\varepsilon\qquad\text{for $i=a,b$ at every strike,}
 \]
-whose average with equal weights along rays has butterfly arbitrage.
+whose averages of $V^\rho$ along rays have butterfly arbitrage for every weight $0<u<1$.
 \end{theorem}
 
-So no constant above 24 works for averages of $V$, at any volatility up to $V^2=24$. The reason is the formula
-\eqref{eq:squares}. Where $V^2-kVV'>24$ and the slope is not zero, the part of the density that depends on the value and the
-slope is strictly convex in some direction. Take two points on one ray whose values and slopes differ a little in this
-direction, and let both smiles have density zero there. Then the density of the average is negative. A smile has density zero
-where its call prices are a straight line in the strike. The maximum of such a line and the call prices of a flat smile is
-again a convex price function. In this way each of the two points extends to a whole smile. For averages of $V^2$ we have no
-such result, and their condition may be weakened further.
+For $\rho=1$ this says that no number above $24$ works in \eqref{eq:condition}, at any volatility up to $V^2=24$. For
+$\rho\ge2$ condition \eqref{eq:power} can fail only where $h>1$. So \eqref{eq:beyond} holds wherever it fails, and the condition
+cannot be weakened at any volatility. For $\rho=2$ this means that the function $A$ in \eqref{eq:level} cannot be raised. As $A(w)$ tends to
+$24$ for large $w$, no number above $24$ works in \eqref{eq:variance} either. With $\bar h=3$ the theorem says the same about the
+simpler bound $12(\rho+1)$, for every $\rho\ge1$.
 
-Market smiles are rarely that steep. At a total volatility of $20\%$, a smile reaches the bound
+The reason is the formula \eqref{eq:squares}. Where \eqref{eq:beyond} holds, the part $E$ of the density that depends on the
+value and the slope is strictly convex in some direction. Take two points on one ray whose values and slopes differ a little in this
+direction, and let both smiles have density zero there. Then the density of every average is negative. A smile has density zero
+where its call prices are a straight line in the strike. The maximum of such a line and the call prices of a flat smile is
+again a convex price function. In this way each of the two points extends to a whole smile.
+
+Market smiles are rarely that steep. At a total volatility of $20\%$, a smile reaches the bound for averages of $V$
 only where $-kV'/V=599$.
 
 \subsection{Equal strike and equal delta}\label{sec:deltas}
@@ -1638,44 +1645,39 @@ We also use that, for a fixed $s>0$,
   \log C_s(e^k)=-\frac{k^2}{2s^2}\,(1+o(1))\qquad\text{as }k\to\infty .
 \end{equation}
 
+\begin{lemma}[averages fail where $E$ is convex]\label{lem:convex}
+On a ray $y$ let $X=v^\rho/\rho$, or $X=\log v$ for $\rho=0$, and let $E$ be the function in \eqref{eq:energy}. Take a point on this ray with the
+volatility $\bar v$ and a slope $V'\ne0$ whose line $\bar\ell$ in \eqref{eq:tangent} has $\bar\ell(0)<1$ and $\bar\ell'<0$. Suppose that $D^2E>0$ there in some direction. Then there
+are smiles $V_a\le V_b$ without butterfly arbitrage, constant outside a compact set, whose averages of $V^\rho$, or of $\log V$, along
+rays have $g<0$ on the ray $y$ for every $0<u<1$. At every strike the price of each is that of a flat smile $\check v<\bar v$ or lies on one of two lines
+$\ell_a$ and $\ell_b$. These can be chosen as close to $\bar v$ and to $\bar\ell$ as we like.
+\end{lemma}
+
+\begin{proof}
+By continuity $D^2E>0$ in all directions nearby, so we can take one, $(\xi,\eta)$, with $\xi\ne0$. For a small $\delta>0$ let
+$(X_i,X_i')$, $i=a,b$, be the two points $(X,X')\pm\delta(\xi,\eta)$, labeled so that $v_a<v_b$, and let $X_i''=-E(X_i,X_i')$, so that
+$\Psi=0$ for both. As $E$ is strictly convex on the segment between them, every average with $0<u<1$ has $X''+E(X,X')<0$, that is,
+$\Psi<0$.
+
+Where $\Psi=0$, the second derivative of the call price in the strike is zero. So the two points with these derivatives belong to
+their tangents $\ell_a$ and $\ell_b$, which are close to $\bar\ell$ for small $\delta$. \Cref{lem:completion}(b) with a $\check v<v_a$ close to $v_a$ gives two
+smiles that follow these lines near the two points.
+\end{proof}
+
 \begin{proof}[Proof of \cref{thm:constant}]
-For $k>0$ let $\tau=V^2-kVV'$. By \eqref{eq:slopes} this is $v^3/J$ on the rays. Let
-$\bar\tau=24+\varepsilon/2$, so $\bar\tau>\bar v^2$. On a ray $y>0$ consider the
-point with
+For $k>0$ let $\tau=V^2-kVV'$. By \eqref{eq:slopes} this is $v^3/J$ on the rays. Let $\bar\tau=\bar v^2\bar h$, so $\bar\tau>\bar v^2$. On a ray
+$y>0$ consider the point with
 \[
-  V=\bar v,\qquad V'=-\frac1y\Bigl(\frac{\bar\tau}{\bar v^2}-1\Bigr)<0 .
+  V=\bar v,\qquad V'=-\frac{\bar h-1}y<0 .
 \]
-There $\tau=\bar\tau$. As $y\to\infty$ we have $V'\to0$ and $d_1,d_2\to-\infty$. So
+There $h=1-yV'=\bar h$ and $\tau=\bar\tau$. As $y\to\infty$ we have $V'\to0$ and $d_1,d_2\to-\infty$. So
 for large $y$ the line \eqref{eq:tangent} through this point, which we call $\bar\ell$,
-has $\bar\ell(0)<1$ and $\bar\ell'<0$.
+has $\bar\ell(0)<1$ and $\bar\ell'<0$. As $X'\ne0$, there is a direction with $\omega\ne0$ in which the first square in
+\eqref{eq:squares} vanishes. By \eqref{eq:beyond} we have $D^2E>0$ in this direction, and \cref{lem:convex} gives two smiles
+whose averages have butterfly arbitrage.
 
-\emph{Two points of density zero.} On the ray $y$ let $J=\bar v^3/\bar\tau$ and
-$p=JV'<0$ be the values of $J$ and of $v'$ at this point, and let $\Phi$ be the function
-in \eqref{eq:squares}, so that $\Psi=\Phi+q$. Choose $\eta\ne0$ and
-$\xi=(\bar v-\bar v^3/8)\,\eta/p$. In the direction $(\xi,\eta)$ the square in
-\eqref{eq:squares} vanishes, and
-\[
-  D^2\Phi(\bar v,p)[\xi,\eta]=\frac{\bar v^3-24J}{16}\,\eta^2
-  =\frac{J(\bar\tau-24)}{16}\,\eta^2>0 .
-\]
-By continuity this second derivative is positive in all directions nearby, so we can
-change $\xi$ a little, if necessary, to have $\xi\ne0$. For a small $\delta>0$ take
-the two points $(\bar v,p)\pm\delta(\xi,\eta)$, and at each of them the second
-derivative $q=-\Phi$, so that $\Psi=0$. The average of the two has
-\[
-  \Psi=\Phi(\bar v,p)-\tfrac12\Phi(\bar v+\delta\xi,p+\delta\eta)
-  -\tfrac12\Phi(\bar v-\delta\xi,p-\delta\eta)
-  =-\frac{\delta^2}2\,D^2\Phi(\bar v,p)[\xi,\eta]+o(\delta^2)<0 .
-\]
-Where $\Psi=0$, the second derivative of the call price in the strike is zero. So the two
-points with these derivatives belong to their tangents $\ell_a$ and $\ell_b$, labeled
-so that $v_a<v_b$. \Cref{lem:completion}(b) with a volatility $\check v<v_a$ gives two
-smiles that follow these lines near the two points. So $\Psi<0$ for their average on all
-rays close to $y$, and by \cref{lem:density} it has butterfly arbitrage.
-
-It remains to show the two bounds. We choose $y$ large, and then $\delta$ small and
-$\check v$ close to $\bar v$. At each strike the price of $V_i$ is
-$C_{\check v}$, $\ell_a$ or $\ell_b$, and both lines are close to $\bar\ell$.
+It remains to show the two bounds. We choose $y$ large, and then $\ell_a$ and $\ell_b$ close to $\bar\ell$ and
+$\check v$ close to $\bar v$.
 
 \emph{The value.} Let $\bar K=e^{y\bar v}$. The function
 $C_{\bar v}-\bar\ell$ is strictly convex and positive at strike zero, and it
@@ -1690,7 +1692,7 @@ $s=\bar v+\varepsilon$ this gives $|V_i-\bar v|\le\varepsilon$. Moreover
 $C_{\bar v}(\bar L)\le\bar\ell(0)\to0$, so $\bar L\to\infty$ as $y\to\infty$.
 
 \emph{The slope.} Where the price is $C_{\check v}$, we have $V_i'=0$ and
-$\tau=\check v^2<24$. On a line $\Psi=0$, so with $z$ for the ray that runs along the smile
+$\tau=\check v^2<\bar\tau$. On a line $\Psi=0$, so with $z$ for the ray that runs along the smile
 \begin{equation}\label{eq:line}
   \frac{d}{dz}\,\frac{v^3}J
   =\frac{v^2}J\Bigl(v'+zv\Bigl(1-\frac{v'^2}4\Bigr)\Bigr).
@@ -1699,7 +1701,7 @@ This is positive if $z^2>1+v^2/4$, which holds on both intervals for large $y$,
 since $\bar L\to\infty$. Indeed $|v'|<2$, and if $v'<0$, then $|v'|<v/z$ because
 $J>0$, so that the last factor is at least $\frac vz(z^2-1-\frac{v^2}4)$. So $\tau$
 increases along each line, and on each interval it is at most its value at the right end.
-This value is close to $\bar\tau=24+\varepsilon/2$, and the bound follows.
+This value is close to $\bar\tau$, and the bound follows.
 \end{proof}
 
 \begin{proof}[Proof of \cref{thm:deltas}]
@@ -1721,11 +1723,9 @@ Let $X=f(v)$, $X'=f'(v)p$ and $X''=f'(v)q+f''(v)p^2$. These are the numbers
 that are averaged, and $g\ge0$ if and only if $X''+E(X,X')\ge0$ with
 $E=f'(v)\,\Phi(v,p)-f''(v)\,p^2$.
 
-\emph{Averages fail where $E$ is convex.} Let $E$ be strictly convex on the
+\emph{Averages fail where $E$ is convex.} As in the proof of \cref{lem:convex}, let $E$ be strictly convex on the
 segment between two points $(X_a,X_a')$ and $(X_b,X_b')$, and let
-$X_i''=-E(X_i,X_i')$, so that $g=0$ for both triples
-$(v,p,q)$. For every weight $0<u<1$ the
-average then has $X''+E<0$, and thus $g<0$.
+$X_i''=-E(X_i,X_i')$, so that $g=0$ for both. Then every average with $0<u<1$ has $g<0$.
 
 There are such points next to $(f(\bar v),0)$. Let $E_{12}$ and $E_{22}$ be the
 mixed second derivative of $E$ and the one in $X'$. At $X'=0$
@@ -2015,9 +2015,8 @@ The determinant of this quadratic form is $v^2\bigl((\rho+1)(\rho+2)-(2-\rho)v^2
 values.
 
 Above the bound, and at every $v$ if $\rho\le-1$, the determinant is negative or the coefficient of $\zeta^2$ is. Take the point with the volatility $\bar v$ and
-a small $X'\ne0$. There $E$ is strictly convex in some direction $(\xi,\eta)$, also with $\xi\ne0$, and we take two points close by in this
-direction, with density zero. Then $g<0$ for all their averages. \Cref{lem:completion}(b) completes the two points to smiles
-$V_a\le V_b$, which are close to $\bar v$ if $X'$ is small, as in the proof of \cref{thm:deltas}.
+a small $X'\ne0$. There $D^2E>0$ in some direction, and \cref{lem:convex} gives the two smiles. They are close to $\bar v$ if $X'$ is
+small, as in the proof of \cref{thm:deltas}.
 \end{proof}
 
 For the logarithm there is also a condition for all rays, but in the wings it depends on both smiles.
