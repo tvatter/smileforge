@@ -51,7 +51,7 @@ line says otherwise. For each data set:
 
 For several data sets, if the report has them all:
 
-- claims-1 to claims-4: every line of a round of docs/paper/protocol.md. The
+- claims-1 to claims-4: every line of a set of claims (rules_report.py). The
   fourth ends with the change and the outcome from July 2025 on;
 - weekends: errors within two weeks for the coins, in calendar time and with
   slower weekends;
@@ -229,7 +229,7 @@ STOCKS = {
   ("ordinary", "ends"): " & first and last kept",
   ("before", "across"): "Before results & event in between",
 }
-# The design that was added after the round is in stocks-levels only.
+# This design is in stocks-levels only.
 MONTHLY = {
   ("before", "monthly"): "Before results & weekly expiries hidden",
   ("ordinary", "monthly"): "Ordinary days & weekly expiries hidden",

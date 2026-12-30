@@ -1,22 +1,21 @@
 """Tables and claims of the comparison of the rules between expiries.
 
 Reads the runs results/rules-DATASET (rules_run.py) and writes one CSV per
-table and RULES.md, never into the repository. docs/paper/protocol.md states
-the claims, their pass rules and what each table is for; `claims`, `second`,
-`third` and `fourth` evaluate those of its rounds. DATASET:calendar takes the
-rows in calendar time only. The tables on local volatilities and on products
-need the runs results/rules-local-DATASET.parquet and
-results/rules-money-DATASET.parquet (rules_money.py), and a table for which a
-run has no columns is left out. The tables have the smiles of the main fit
-(rules_run.MAIN), if they do not say otherwise, and those whose names end with
-that of SECOND repeat a table with the second one.
+table and RULES.md, never into the repository. A claim is a comparison with a
+pass rule, and `claims`, `second`, `third` and `fourth` evaluate four sets of
+them. DATASET:calendar takes the rows in calendar time only. The tables on
+local volatilities and on products need the runs results/rules-local-
+DATASET.parquet and results/rules-money-DATASET.parquet (rules_money.py), and a
+table for which a run has no columns is left out. The tables have the smiles of
+the main fit (rules_run.MAIN), if they do not say otherwise, and those whose
+names end with that of SECOND repeat a table with the second one.
 
 The error of a rule on one day is its mean over the held-out quotes of that
 day, the coins of one date together, and a table averages it over days. A
 paired difference is the mean over days of the daily differences. Intervals
 are 95% percentile intervals over BOOT resamples of blocks of WEEKS whole ISO
 weeks, each drawn from its own numpy default_rng(SEED). Those of the claims
-draw single weeks, as the protocol fixed them.
+draw single weeks.
 """
 
 from pathlib import Path
@@ -38,8 +37,7 @@ FREE = ("rays-variance", "normal", "quantiles", "greater")
 BOOT, SEED = 10_000, 0
 # Weeks that the resamples draw together. The differences between two rules in
 # neighboring weeks have correlations of about 0.5, so single weeks give
-# standard errors that are too small. The claims keep them (point 17 of the
-# protocol says which outcomes depend on it).
+# standard errors that are too small. The claims still take them.
 WEEKS, CLAIM_WEEKS = 4, 1
 # Pass rules of the claims.
 GAIN = 0.10  # (a) thinned chains, beyond SHORT: this share below BASE
@@ -49,8 +47,8 @@ SHORT = 14.01  # days; 14 days and a rounding margin
 SIZES = (1e-9, 1e-3, 1e-2)  # of the violations that `distinct` counts
 EVEN = 1.5  # exponent of the skew below which RULE beats BASE (`exponents`)
 FLAT = 0.01  # a smaller skew, relative to the median size, counts as zero
-# The fourth round: its markets, and the day from which on its claims have to
-# hold as well, since nothing was chosen on later days.
+# The markets of `fourth`, and the day from which on its claims have to hold
+# as well.
 NEW, SINCE = ("NDX", "RUT"), "20250701"
 # The columns of the errors by at-the-money level (rules_run.score).
 LEVELS = {"linear": "err", "power": "power", "own": "own"}

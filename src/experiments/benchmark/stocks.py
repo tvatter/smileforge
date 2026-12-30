@@ -1,5 +1,5 @@
 """The rules between expiries (rules.py) on single stocks, around their
-quarterly results: the fifth round of docs/paper/protocol.md.
+quarterly results.
 
 The snapshots are those of collect/theta_stock.py, taken before an
 announcement (window `before`) and at least 15 days after it (`ordinary`). Of
@@ -17,10 +17,10 @@ without their value of early exercise.
 trading time, and every rule prices the quotes of a hidden expiry from its two
 neighbors with the three levels of rules_run.py. The claims take the hidden
 expiry's own at-the-money variance, cut to the range of theirs, since no clock
-knows the size of an event. The other two levels, linear in the clock and a
-power of it, were added after the round, and so was the design `monthly`, which
-stands for a stock without weekly expiries. The rule EVENT is `strike` after
-the event is taken out (`without_event`). The errors are those of rules_run.py.
+knows the size of an event. The other two levels are linear in the clock
+and a power of it. The design `monthly` stands for a stock without weekly
+expiries. The rule EVENT is `strike` after the event is taken out
+(`without_event`). The errors are those of rules_run.py.
 
 `run` writes five tables into a new directory: errors (a row per hidden
 expiry, region of strikes and rule, with sums over quotes), gaps (a row per

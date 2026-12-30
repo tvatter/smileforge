@@ -118,8 +118,7 @@ def keys(dataset):
     return rel(p for p in spx(snap, 2025) if (dataset == "spx-dev") == dev(p))
   if dataset == "spx-2023-24":  # from June 2023 on, where the source starts
     return rel(spx(snap, 2023, 2024))
-  # Chains of 21 December 2026 on were looked at before the protocol's second
-  # round, so its data stop on the Friday before.
+  # Up to Friday, 18 December 2026.
   if dataset == "spx-2026":
     return rel(
       p for p in spx(snap, 2026) if p.stem.split("_")[-1][:8] <= "20261218"

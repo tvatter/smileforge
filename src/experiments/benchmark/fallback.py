@@ -1,5 +1,4 @@
-"""White's rule with a test: point 12 of the additions to
-docs/paper/protocol.md.
+"""White's rule with a test.
 
 For each pair of neighboring kept expiries, `fails` says whether the rule
 `white` has a negative density or a total variance that falls in time, at any

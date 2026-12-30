@@ -1,5 +1,4 @@
-"""The smiles of the runs once more: points 13 to 15 of the additions to
-docs/paper/protocol.md, which need more of them than a run stores.
+"""The smiles of the runs once more, for what a run does not store.
 
 `run` fits every chain again as rules_run.py and stocks.py do, in the main
 clock of the data set, and writes a row for each pair of neighboring smiles
@@ -58,7 +57,7 @@ CONVEX = 1e-6  # half of (V^2)'' may be this far below 0: the solver of CVI
 SIDES = ("left", 0), ("right", 1)
 # The columns of `falls` and `forced`.
 SIZED = ("fall", "fall_z", "half", "forced")
-# The classes of point 14: theta, and the days to both expiries.
+# The classes of pairs of single stocks: theta, and the days to both expiries.
 THETA = (
   [-np.inf, 0.1, 0.25, 0.5, 1, np.inf],
   ["<0.1", "0.1-0.25", "0.25-0.5", "0.5-1", ">1"],
@@ -542,7 +541,7 @@ def one_each(g):
 
 
 def classes(g):
-  """The pairs g of single stocks with the classes of point 14."""
+  """The pairs g of single stocks with their classes (THETA)."""
   return g.assign(
     fail=g.growth < -SIZES[0],
     steep=pd.cut(g.theta, THETA[0], labels=THETA[1]),

@@ -20,8 +20,8 @@ from experiments.benchmark import rules, rules_run
 from experiments.benchmark.__main__ import load
 
 MOST = 0.003  # half-spreads, in the supplement
-# CVI's solver gives slightly different smiles on another machine ("Another
-# machine" in protocol.md). The finer grids are compared on the same smiles.
+# CVI's solver gives slightly different smiles on another machine, so the finer
+# grids are compared on the same smiles.
 AGAIN = 0.001
 MODELS = ["diffusion", "implicit", "bass"]
 CLOSES = {

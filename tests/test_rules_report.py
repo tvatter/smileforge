@@ -362,7 +362,7 @@ def test_levels_and_robustness(run):
   assert r.rays == pytest.approx((each.power / each.n).mean(), rel=1e-12)
   blocks = tab.loc["thin-0.4"].blocks
   assert blocks["single weeks"] == 4 * blocks["as scored"] == 16
-  # The intervals of the claims draw single weeks, as the protocol says.
+  # The intervals of the claims draw single weeks.
   for tab in (report.claims(x, run[1]), report.second(x, run[1])):
     assert set(tab.weeks.dropna()) == {16}
 
@@ -511,7 +511,7 @@ def write_local(results, name, days):
 
 
 def test_claims_of_the_fourth_round(run, tmp_path):
-  """Each line compares the columns that the protocol names."""
+  """Each line compares the columns that its claim is about."""
   from experiments.benchmark import rules_report as report
 
   x, g, *_ = run
@@ -852,207 +852,6 @@ def test_rows_have_the_numbers_of_the_report(reported, tmp_path):
   every, few = (cells(tmp_path, f"money{x}-ndx") for x in ("", "-short"))
   assert len(every) == 8
   assert [r[1:] for r in few] == [every[i][1:] for i in (1, 3, 4, 5)]
-
-
-def test_tables_of_the_additions(reported, tmp_path):
-  """The Markdown of the protocol's last section has the numbers of the
-  reports."""
-  from experiments.benchmark import additions
-  from experiments.benchmark import rules_report as report
-
-  folder, tabs, *_ = reported
-  (tmp_path / "rules-report").symlink_to(folder)
-  # The report on single stocks, made up.
-  (tmp_path / "stocks").mkdir()
-  at = pd.MultiIndex.from_product(
-    [["linear", "power", "own", "usual"], [MAIN], ["before"], ["next"]],
-    names=["level", "fit", "window", "design"],
-  )
-  cols = ["base", "rays", "change", "change_lo95", "change_hi95"]
-  one = pd.DataFrame(np.arange(20.0).reshape(4, 5) / 100, at, cols)
-  one.to_csv(tmp_path / "stocks" / "levels.csv")
-  one.to_csv(tmp_path / "stocks" / "levels_mid.csv")
-  at = [(MAIN, w, "monthly", "strike") for w in ("before", "ordinary")]
-  at = pd.MultiIndex.from_tuples(
-    at, names=["fit", "window", "design", "against"]
-  )
-  # The local volatility: the change from the usual rule, and every rule.
-  one.rename(index={"next": "monthly"}).to_csv(
-    tmp_path / "stocks" / "local.csv"
-  )
-  rules = [r for r in additions.LOCAL if r not in ("usual", "rays")]
-  local = pd.MultiIndex.from_product(
-    [[MAIN], ["before"], ["monthly"], rules],
-    names=["fit", "window", "design", "against"],
-  )
-  pd.DataFrame(dict(base=[1.0, 2.0, 3.0, 4.0]), local).to_csv(
-    tmp_path / "stocks" / "local_rules.csv"
-  )
-  for i, name in enumerate(("rules_linear", "rules_power", "rules")):
-    x = np.arange(4.0).reshape(2, 2) / 100 + i / 10
-    pd.DataFrame(x, at, ["base", "rays"]).to_csv(
-      tmp_path / "stocks" / f"{name}.csv"
-    )
-  closes = dict(closes=9, few=2, nothing_between=1, scored=6)
-  at = pd.MultiIndex.from_tuples(
-    [("calls", "ordinary")], names=["options", "window"]
-  )
-  pd.DataFrame(closes, at).to_csv(tmp_path / "stocks" / "monthly.csv")
-  tabs["surfaces"].droplevel("data").to_csv(
-    tmp_path / "stocks" / "surfaces.csv",
-    index_label=["fit", "window", "design", "rule"],
-  )
-  pairs = tabs["distinct"].rename_axis(["fit", "rule", "what", "where"])
-  pairs.to_csv(tmp_path / "stocks" / "distinct.csv")
-  level = tabs["tested"].xs("beyond 14d", level="span").loc["ndx"]
-  level.index = level.index.set_names("window", level="fit")
-  score = pd.concat({MAIN: level}, names=["fit"])
-  score = pd.concat(dict.fromkeys(report.LEVELS, score), names=["level"])
-  score.to_csv(tmp_path / "stocks" / "tested.csv")
-  often = tabs["tested_days"].loc[("ndx", "trading")]
-  often.index = often.index.set_names("window", level="fit")
-  often = pd.concat({MAIN: often}, names=["fit"])
-  often.to_csv(tmp_path / "stocks" / "tested_days.csv")
-  (tmp_path / "rules-log").mkdir()
-  at = pd.MultiIndex.from_tuples(
-    [("ndx", MAIN, "all")], names=["data", "fit", "design"]
-  )
-  shares = pd.DataFrame(dict(rays=1.0, log=0.875, pairs=1234), at)
-  shares.to_csv(tmp_path / "rules-log" / "condition.csv")
-  for name, *index in (
-    ("designs", "window", "design"),
-    ("theta", "window", "steep"),
-    ("dates", "window", "first", "second"),
-  ):
-    at = pd.MultiIndex.from_tuples(
-      [("before", *"xy"[: len(index) - 1])], names=index
-    )
-    count = dict(pairs=9, fail=3, share=1 / 3, theta=0.25, rise=0.5)
-    count |= dict(slide=-0.55, growth=-0.05, z=1)
-    pd.DataFrame(count, at).to_csv(
-      tmp_path / "rules-log" / f"stocks_{name}.csv"
-    )
-
-  size = dict(pairs=9, fail=3, median=0.1, max=0.2, half=np.nan, above=0.25)
-  at = pd.MultiIndex.from_tuples([("ndx", "all")], names=["data", "design"])
-  pd.DataFrame(size | dict(asked=2, forced=0), at).to_csv(
-    tmp_path / "rules-log" / "falls.csv"
-  )
-  count = pd.DataFrame(
-    dict(window="before", side=["above", "below"], fail=[4, 9])
-  )
-  count.assign(otm=[3, 8], both=[3, 1]).to_csv(
-    tmp_path / "rules-log" / "stocks_sides.csv", index=False
-  )
-
-  parts = additions.tables(tmp_path).split("**")
-  assert len(parts) == 1 + 2 * (15 + 5 + 6)
-  rows = {}
-  for title, text in zip(parts[1::2], parts[2::2], strict=True):
-    lines = [x for x in text.splitlines() if x]
-    cells = [[c.strip() for c in x.strip("|").split("|")] for x in lines]
-    assert len({len(row) for row in cells}) == 1  # with the head
-    rows[title.partition(":")[0].partition(",")[0]] = cells[2:]
-  assert rows["Closes with the monthly expiries kept"] == [
-    ["calls", "ordinary", "9", "2", "1", "6"]
-  ]
-  assert rows["Every rule with the monthly expiries kept"] == [
-    ["`rays`", *("0.010", "0.110", "0.210", "0.030", "0.130", "0.230")],
-    ["`strike`", *("0.000", "0.100", "0.200", "0.020", "0.120", "0.220")],
-  ]
-  assert rows["Single stocks"] == [
-    [
-      "before results, *next*",
-      *("0.000", "0.010", "+2% [+3%, +4%]"),
-      *("0.050", "0.060", "+7% [+8%, +9%]"),
-      *("0.100", "0.110", "+12% [+13%, +14%]", "+17% [+18%, +19%]"),
-    ]
-  ]
-  assert rows["Error of the local volatility beyond two weeks"][-1] == [
-    *("stocks", "monthly, before results", "0.15"),
-    *("1.00", "2.00", "3.00", "4.00", "0.16", "+17% [+18%, +19%]"),
-  ]
-  here = ("ndx", "thin-0.4", "beyond 14d")
-  tabs = {name: tab.sort_index() for name, tab in tabs.items()}
-  found = rows["Rays against `white`"]
-  row = next(r for r in found if r[:2] == ["`ndx`", here[1]])
-  for i, name in ((2, "against"), (8, "against_linear"), (11, "against_own")):
-    r = tabs[name].loc[(*here, "white")]
-    assert row[i : i + 3] == additions.pair(tabs[name], (*here, "white"))
-    assert row[i : i + 2] == [f"{r.base:.3f}", f"{r.rays:.3f}"]
-  row = next(
-    r for r in rows["Distance to the mid beyond two weeks"] if r[1] == here[1]
-  )
-  r = tabs["against_mid"].loc[here]
-  assert row[2:7] == [
-    *(f"{r.base[x]:.3f}" for x in ("usual", "strike", "shape", "white")),
-    f"{r.rays['strike']:.3f}",
-  ]
-  assert row[7].startswith(additions.percent(r.change["usual"]))
-  out = tabs["against"].loc[here]
-  assert row[8::2] == [
-    additions.percent(out.change[x]) for x in ("usual", "strike")
-  ]
-  found = rows["Rays against the other rules that exclude arbitrage"]
-  row = next(r for r in found if r[:2] == ["`ndx`", here[1]])
-  assert row[2] == f"{out.rays['strike']:.3f}"
-  for i, rule in enumerate(("rays-variance", "normal", "quantiles", "greater")):
-    r = out.loc[rule]
-    assert row[3 + 2 * i] == f"{r.base:.3f}"
-    assert row[4 + 2 * i] == additions.change(r)
-  title = "Share of the days on which a surface has a violation"
-  row = next(r for r in rows[title] if "`white`" in r)
-  data, clock, fit, chain = (x.strip("`") for x in row[:4])
-  r = tabs["surfaces"].loc[(data, clock, fit, chain, "white")]
-  assert row[5:7] == ["10", f"{100 * r.iloc[1]:.1f}"]
-  assert row[-1] == f"{100 * r.iloc[-1]:.1f}"
-  row = next(r for r in rows["Violations of each rule"] if r[0] == "`d2`")
-  r = tabs["distinct_all"].loc[("d2", "density", "everywhere")]
-  assert row[1] == "density"
-  assert row[2:4] == [f"{r[x]:,.0f}" for x in ("rows", "below 1e-09")]
-  found = parts[
-    2 * [p.startswith("White's") for p in parts[1::2]].index(True) + 2
-  ]
-  row = next(r for r in found.splitlines() if f"| `{MAIN}` | `thin-0.4` |" in r)
-  row = [c.strip() for c in row.strip("|").split("|")]
-  r = tabs["tested"].loc[("ndx", MAIN, "thin-0.4", "beyond 14d")]
-  mix, log = (r.loc[f"white-or-rays{x}"] for x in ("", "-log"))
-  assert row[3:7] == [
-    f"{x:.3f}"
-    for x in (*mix.base[["white", "rays"]], mix.mix.iloc[0], log.mix.iloc[0])
-  ]
-  assert row[7:9] == [additions.change(mix.loc[x]) for x in ("rays", "white")]
-  r = tabs["tested_days"].loc[("ndx", "trading", MAIN, "thin-0.4")]
-  assert row[9:11] == [f"{100 * x:.1f}%" for x in (r.chains_fail, r.pairs_fail)]
-  title = (
-    "Pairs of neighbors that satisfy the condition for averages along rays"
-  )
-  assert rows[title] == [
-    ["`ndx`", f"`{MAIN}`", "`all`", "1,234", "100.0%", "87.5%"]
-  ]
-  row = [*("9", "3", "33.3%", "0.25", "0.50"), *("\u22120.55", "\u22120.05")]
-  title = "How far the total variance of White's rule falls"
-  assert rows[title] == [
-    [
-      "`ndx`",
-      "`all`",
-      "9",
-      "3",
-      "0.100",
-      "0.200",
-      "\u2013",
-      "25.0%",
-      "2",
-      "0",
-    ]
-  ]
-  assert rows["Where it fails"] == [
-    ["before", "above", "4", "3", "3"],
-    ["before", "below", "9", "8", "1"],
-  ]
-  assert rows["Where White's rule fails between quotes on single stocks"] == [
-    ["before", "x", "y", *row]
-  ]
 
 
 def test_every_table_that_the_paper_reads(reported, tmp_path):
