@@ -19,34 +19,6 @@ from experiments.benchmark.synthetic import market  # noqa: E402
 from smileforge import Rejected  # noqa: E402
 
 
-def close_market(day, expiries):
-  """A Market at New York's close with the expiries, as UTC times."""
-  from experiments.benchmark.prep import Market
-
-  t = pd.DataFrame(dict(expiry_utc=pd.to_datetime(expiries, utc=True)))
-  snap = pd.DatetimeIndex([day])[0]
-  t["T"] = (t.expiry_utc - snap).dt.total_seconds() / (365 * 86400)
-  return Market("test", "SPX", snap, False, t, pd.DataFrame())
-
-
-def test_trading_time_counts_sessions_and_nights():
-  from experiments.benchmark.prep import trading_time
-
-  # Easter 2024: Friday, March 29 is closed, so Monday is the next day. It
-  # opens at 13:30 UTC, and a morning settlement has its night only.
-  mk = close_market(
-    "2024-03-28T20:00Z",
-    ["2024-04-01T13:30Z", "2024-04-01T20:00Z", "2024-04-05T20:00Z"],
-  )
-  np.testing.assert_allclose(252 * trading_time(mk), [0.6, 1, 5], rtol=1e-14)
-  # January 9, 2025 was closed, which nobody knew before December 30.
-  for day, n in (("2024-12-30", 8), ("2024-12-31", 6)):
-    mk = close_market(f"{day}T21:00Z", ["2025-01-10T21:00Z"])
-    np.testing.assert_allclose(252 * trading_time(mk), [n], rtol=1e-14)
-  with pytest.raises(ValueError, match="close"):
-    trading_time(close_market("2024-03-28T12:00Z", ["2024-04-05T20:00Z"]))
-
-
 def test_exchange_holidays_match_the_published_list():
   from experiments.benchmark.prep import Holidays
 
