@@ -168,11 +168,12 @@ def slow_pair(gaps):
   """Two smiles whose expiries are so far apart that the total variance hardly
   grows, and the quotes that lie on them exactly."""
   lo, hi = gaps[1][2]
-  hi = rules.Smile(hi.family, [hi.a, *hi.b], hi.quoted, 40 * lo.time)
+  T = lo.time, 40 * lo.time
+  hi = rules.Smile(hi.family, [hi.a, *hi.b], hi.quoted, T[1])
   quotes = []
-  for q in (lo, hi):
+  for q, t in zip((lo, hi), T):
     k = np.linspace(*q.quoted, 81)
-    iv = q(k)[0] / np.sqrt(q.time)
+    iv = q(k)[0] / np.sqrt(t)
     quotes.append(pd.DataFrame(dict(k=k, iv_bid=iv, iv_ask=iv)))
   return lo, hi, quotes
 

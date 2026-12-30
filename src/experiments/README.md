@@ -116,9 +116,7 @@ uv run python -m experiments.benchmark.rules_log run $sets stocks --workers 34
 PYTHONPATH=src uv run python docs/paper/numbers/smiles.py $sets --workers 34 --out data/results
 ```
 
-`claims.csv`, `second.csv`, `third.csv` and `fourth.csv` hold comparisons with a pass rule each (`rules_report.py`).
-
-Single stocks have an evaluation of their own, `benchmark/stocks.py`: the options are American, and the designs depend on the announcements. `report` writes the tables next to the run, with four comparisons and their pass rules in `claims.csv`:
+Single stocks have an evaluation of their own, `benchmark/stocks.py`: the options are American, and the designs depend on the announcements. `report` writes the tables next to the run:
 
 ```sh
 uv run python -m experiments.benchmark.stocks run --workers 34   # results/stocks
@@ -134,6 +132,6 @@ make paper-numbers RESULTS=data/results
 
 Implementation notes:
 
-- `benchmark/prep.py` also holds the trading clock of the indexes (`trading_time`), with the exchange's holidays, and that of the coins (`weekend_time`). `between` in `benchmark/splits.py` hides the expiries.
+- Time is the calendar time to an expiry, in years of 365 days, for every rule and asset. `between` in `benchmark/splits.py` hides the expiries.
 - `rules_run.py` takes the smiles as the fits give them: `cvi` is the program of `fit_cvi` without the check and the repair that the library adds to it, and `svi.py` fits a raw SVI smile to each expiry.
-- `benchmark/rules.py` defines these rules on its own, without the library's interpolation, and looks at the conditions and the densities of the averages, where the two smiles have no arbitrage of their own. `rules_run.py` runs them, `rules_money.py` prices products and local volatilities, `rules_report.py` writes the tables and evaluates the claims, and `rules_tex.py` turns tables into rows for the paper. The intervals of the tables resample blocks of four weeks, and those of the claims single weeks. `fallback.py` scores White's rule where its pair of expiries passes a test and rays elsewhere, from the errors and densities of a run.
+- `benchmark/rules.py` defines these rules on its own, without the library's interpolation, and looks at the conditions and the densities of the averages, where the two smiles have no arbitrage of their own. `rules_run.py` runs them, `rules_money.py` prices products and local volatilities, `rules_report.py` writes the tables, and `rules_tex.py` turns tables into rows for the paper. The intervals of the tables resample blocks of four weeks. `fallback.py` scores White's rule where its pair of expiries passes a test and rays elsewhere, from the errors and densities of a run.

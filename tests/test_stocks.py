@@ -271,9 +271,12 @@ def test_calls_far_in_the_money_without_a_volatility_at_bid_or_ask():
   pd.testing.assert_frame_equal(a.t, b.t.reset_index(drop=True))
   assert len(b.train) == len(b.market.groups) == len(b.t)
   # The fits refuse a chain that has it, and without it nothing changes.
-  old, new = (stocks.score(d, CASE, "ordinary") for d in (df, more))
-  assert pd.DataFrame(new[2]).ok.all()
-  pd.testing.assert_frame_equal(*(pd.DataFrame(z[0]) for z in (old, new)))
+  old, new = (
+    [pd.DataFrame(t) for t in stocks.score(d, CASE, "ordinary")]
+    for d in (df, more)
+  )
+  assert new[2].ok.all()
+  pd.testing.assert_frame_equal(old[0], new[0])
 
 
 def test_the_rules_on_a_made_up_chain():
@@ -399,13 +402,12 @@ def test_means_over_snapshots_and_blocks_of_weeks():
     return x.assign(own=x.own.mask(rows & (x.rule == "strike")))
 
   assert stocks.compare(lost(x.region == "wing"))["snapshots"] == 2
-  # Without any price there is nothing to compare, and no claim passes.
+  # Without any price there is nothing to compare.
   x = x.assign(fit=MAIN, window="before", design="next")
   x = pd.concat([x, lost(x.n > 0).assign(design="ends")])
-  c = stocks.claims(x).droplevel(["fit", "window"])
+  c = stocks.by(x, "design")
   assert c.snapshots.to_dict() == {"next": 3, "ends": 0}
   assert np.isnan(c.change["ends"])
-  assert not c.passed["ends"]
 
 
 def test_run_and_report(monkeypatch, tmp_path, capfd):
@@ -437,8 +439,9 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   with pytest.raises(FileExistsError):  # results are never overwritten
     stocks.run(out, workers=1)
   stocks.main(["report", "--out", str(out), "--tex", str(tmp_path / "tex")])
-  c = pd.read_csv(out / "claims.csv", index_col=["fit", "window", "design"])
-  assert len(c) == 16
+  c = pd.read_csv(out / "levels.csv").set_index("level").loc["own"]
+  c = c.set_index(["fit", "window", "design"]).sort_index()
+  assert {*c.index.unique("fit")} == {"cvi", "svi", "cvi-otm", "svi-otm"}
   assert (c[["snapshots", "announcements"]] == 2).all(axis=None)
   # With three expiries both designs hide the same one.
   one, other = (c.xs(d, level="design") for d in ("next", "ends"))
@@ -446,7 +449,6 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   cvi = c.loc["cvi", "ordinary", "ends"]
   assert cvi.rays == 0 < 1 < cvi.base
   assert cvi.change == cvi.change_hi95 == -1
-  assert cvi.passed
   # There is an expiry between the monthly ones of 16 February and 15 March.
   # On 13 February the first of these has eight quotes only.
   n = pd.read_csv(out / "monthly.csv", index_col=["options", "window"])

@@ -26,9 +26,9 @@ tables of the note (report.py).
 match data/manifest.csv, into the new directory results/rules-NAME (default
 DATASET), and with --rules only some of them, which is much faster. --fits and
 --designs restrict the fits and the chains.
-`rules-report` writes the tables and claims of such runs (rules_report.py) into
+`rules-report` writes the tables of such runs (rules_report.py) into
 results/rules-report, and the rows of the paper's tables (rules_tex.py) into
-the directory --tex; DATASET:calendar takes the rows in calendar time only.
+the directory --tex.
 `rules-money` prices digitals, variance swaps, forward starts and local
 volatilities under these rules (rules_money.py) into
 results/rules-money-DATASET.parquet and their summary into the .csv next to

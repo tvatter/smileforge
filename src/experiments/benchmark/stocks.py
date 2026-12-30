@@ -27,8 +27,8 @@ pair of neighbors and fit, with the checks of rules.py), fits (a row per fit,
 failed ones included), chains (a row per expiry, with its forward) and local
 (a row per hidden expiry of `monthly`, strike and rule, with the local
 volatility as in rules_money.local).
-`report` makes tables and the claims from them, and with --tex the rows of the
-paper's tables (rules_tex.py).
+`report` makes tables from them, and with --tex the rows of the paper's tables
+(rules_tex.py).
 
     python -m experiments.benchmark.stocks run [--out DIR] [--workers N]
     python -m experiments.benchmark.stocks report [--out DIR] [--tex DIR]
@@ -66,7 +66,7 @@ from .rules import (
   weight,
 )
 from .rules_money import BEYOND, local_expiry
-from .rules_report import BASE, GAIN, RULE
+from .rules_report import BASE, RULE
 from .rules_run import (
   MAIN,
   SECOND,
@@ -458,7 +458,7 @@ def compare(x, base=BASE, value="own", against=None, block=rules_report.WEEKS):
   the announcements on which RULE has the smaller error."""
   both = (RULE, value), (base, against or value)
   d = pd.concat([daily(x[x.rule == r], c) for r, c in both], axis=1).dropna()
-  if d.empty:  # the rest is nan, and no claim passes
+  if d.empty:  # the rest is nan
     return dict(snapshots=0, announcements=0, better=0)
   a, b = d[RULE].to_numpy(), d[base].to_numpy()
   name = d.index.get_level_values("announcement")  # it ends with the day
@@ -479,14 +479,6 @@ def by(x, columns, **what):
   g = x.groupby(columns, sort=False)
   parts = {key: compare(y, **what) for key, y in g}
   return pd.DataFrame(parts).T.rename_axis(columns)
-
-
-def claims(x):
-  """The four claims, by fit: before announcements and on ordinary days, with
-  `next` and `ends`, RULE is GAIN better than BASE."""
-  x, at = x[x.design.isin(["next", "ends"])], ["fit", "window", "design"]
-  c = by(x, at, block=rules_report.CLAIM_WEEKS)
-  return c.assign(passed=(c.change <= -GAIN) & (c.hi95 < 0))
 
 
 def levels(x, unit=""):
@@ -574,7 +566,6 @@ def report(out, tex=None):
   pairs = {"all": g, **dict(iter(g.groupby("fit")))}
   distinct = {fit: rules_report.distinct(p) for fit, p in pairs.items()}
   tables = {
-    "claims": ("The claims", claims(x)),
     "rules": (f"{RULE} against every other rule", others(x)),
     "points": ("In points of volatility", by(main, at, value="vol_own")),
     "inside": (
@@ -661,14 +652,13 @@ def report(out, tex=None):
     "hidden quotes of a snapshot, then over snapshots, with the hidden "
     f"expiry's own at-the-money variance. diff and change: {RULE} against the "
     f"rule in the column base, {BASE} if no other is named, with 95% intervals "
-    f"over resamples of blocks of {rules_report.WEEKS} weeks of announcements, "
-    "and of single weeks for the claims.\n",
+    f"over resamples of blocks of {rules_report.WEEKS} weeks of "
+    "announcements.\n",
   ]
   for name, (title, table) in tables.items():
     table.to_csv(out / f"{name}.csv")
     md += [f"## {title}\n", fmt(table), "\n"]
   (out / "STOCKS.md").write_text("\n".join(md))
-  print(fmt(tables["claims"][1]))
   print(f"wrote {out}")
   if tex:
     close = ["symbol", "day"]

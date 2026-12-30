@@ -126,7 +126,6 @@ COLS = [
   "snapshot",
   "day",
   "underlying",
-  "clock",
   "design",
   "fit",
   "e",
@@ -324,11 +323,10 @@ def header(root, files):
 
 
 def load(root, ds, fit=MAIN):
-  """The errors (main clock) and the smiles of a data set with one fit."""
+  """The errors and the smiles of a data set with one fit."""
   d, f = root / f"rules-{ds}", [("fit", "=", fit)]
   s = pq.read_table(d / "smiles.parquet", filters=f).to_pandas()
-  s = s[s.clock == rr.main_clock(s)]
-  f += [("clock", "=", rr.main_clock(s)), ("rule", "in", RULES)]
+  f += [("rule", "in", RULES)]
   x = pq.read_table(d / "errors.parquet", columns=COLS, filters=f).to_pandas()
   x = rr.cycles(x)
   for t in (x, s):
@@ -530,11 +528,11 @@ def atm(root):
   x = x.drop_duplicates(["snapshot", "design", "e"])
   kept = {}
   for day, g in s.sort_values("T").groupby("snapshot"):
-    # the standard monthly contracts settle at the open, 0.6 of a day
-    opening = np.isclose(252 * g.tau % 1, 0.6)
+    # The standard monthly contracts settle at the open, 17.5 hours after a
+    # close, or an hour more or less if the clocks change in between.
+    opening = (365 * g["T"] % 1).between(0.65, 0.8).to_numpy()
     for design, (keep, _) in between(g["T"], opening - 1).items():
       kept[day, design] = g.iloc[keep]
-  clocks = {day: g.set_index("T").tau for day, g in s.groupby("snapshot")}
   parts = []
   for at, g in x.groupby(["snapshot", "design"]):
     k = kept[at]
@@ -542,10 +540,10 @@ def atm(root):
     ends = k["T"].iloc[i - 1], k["T"].iloc[i]
     if not all(map(np.allclose, ends, (g.T0, g.T1))):
       sys.exit(f"tab:atm: the chain {at} is not that of the run")
-    tau = clocks[at[0]].loc[g["T"]].to_numpy()
-    two, curves = levels_between(k.tau.to_numpy(), k.atm.to_numpy() ** 2, tau)
+    T = g["T"].to_numpy()
+    two, curves = levels_between(k["T"].to_numpy(), k.atm.to_numpy() ** 2, T)
     values = two | {f"curve {j}": v for j, v in enumerate(curves)}
-    own = np.sqrt(g.own_level.to_numpy() / tau)
+    own = np.sqrt(g.own_level.to_numpy() / T)
     e = {n: 100 * np.log(v / own) for n, v in values.items()}
     parts.append(pd.DataFrame(e, index=g.index).assign(design=at[1]))
   t = pd.concat(parts).groupby("design").agg(lambda v: v.abs().mean())
@@ -1212,7 +1210,7 @@ def comparisons(m):
 
 def violations(gaps):
   """5.4: distinct pairs of neighboring expiries with a negative density between
-  the quotes of both, over both fits, all chains and both clocks."""
+  the quotes of both, over both fits and all chains."""
   g = pd.concat(gaps.values())
   key = ["underlying", "day", "T0", "T1"]
   put("Pairs", len(g.drop_duplicates(key)))
@@ -1247,9 +1245,9 @@ def fails(g, rule):
 
 def surface_rows(gaps, fit):
   """The share of the days on which the surface of a rule has arbitrage between
-  the quotes, with the main clock: a dictionary, and the rows of a table. A day
-  of the chain `cycle` has a surface for each of the three cycles, and all of
-  them count, as in fallback.days."""
+  the quotes: a dictionary, and the rows of a table. A day of the chain `cycle`
+  has a surface for each of the three cycles, and all of them count, as in
+  fallback.days."""
   chains = {
     "all": "all expiries",
     "cycle": "cycle",
@@ -1260,7 +1258,7 @@ def surface_rows(gaps, fit):
     if lines:
       lines.append(r"\addlinespace[2pt]")
     g = gaps[ds]
-    g = rr.cycles(g[(g.clock == rr.main_clock(g)) & (g.fit == fit)])
+    g = rr.cycles(g[g.fit == fit])
     for design in chains:
       y, cells = g[g.design == design], []
       for r in CHECKED:
@@ -1305,7 +1303,7 @@ def surfaces(gaps):
     )
   # the pairs of the S&P 500, all expiries kept
   g = gaps[SPX]
-  g = g[(g.clock == rr.main_clock(g)) & (g.design == "all")]
+  g = g[g.design == "all"]
   assert not g.duplicated(["snapshot", "fit", "T0", "T1"]).any()
   y = fails(g, WHITE).groupby(g.fit).mean()
   pct("PairShareWhite", y[MAIN])
@@ -1323,7 +1321,6 @@ def with_test(root):
   put("TestedWhiteSecond", math.ceil(1000 * same.abs().max()) / 10, 1)
   t = t[t.fit == MAIN].set_index(["against", "data", "design"])
   days = pd.read_csv(root / "rules-report" / "tested_days.csv")
-  days = days[days.clock == "trading"]
   second = days[days.fit == SECOND].set_index(["data", "design"])
   days = days[days.fit == MAIN].set_index(["data", "design"])
   white, rays = (t.loc[r] for r in (WHITE, rr.RULE))
@@ -1580,13 +1577,6 @@ def maturities(root, m):
   long = [q["maturity"].loc[(d, c)] for d in SPARSE for c in classes[2:]]
   span("LongSame", [1 - r.rays / r.strike for r in long])
   span("LongUsual", [1 - r.rays / r.usual for r in long])
-  # the clock on the full chain: trading against calendar time
-  f = [("fit", "=", MAIN), ("design", "=", "one-out"), ("rule", "=", rr.RULE)]
-  path = root / f"rules-{SPX}" / "errors.parquet"
-  x = pq.read_table(path, columns=COLS, filters=f).to_pandas()
-  c = rr.clocks(x[x["T"] * 365 <= rr.SHORT])  # with the linear level
-  put("ClockCalendar", c["calendar"], 2)
-  put("ClockTrading", c["trading"], 2)
 
 
 # The rows of the table on the levels.
@@ -1886,14 +1876,14 @@ def without_a_price(root):
   for ds in DATA:
     x = pd.read_parquet(
       root / f"rules-{ds}" / "errors.parquet",
-      columns=["snapshot", "clock", "design", "e", "T", rr.VALUE],
+      columns=["snapshot", "design", "e", "T", rr.VALUE],
       filters=[
         ("fit", "==", MAIN),
         ("rule", "==", "bass"),
         ("design", "in", few),
       ],
     )
-    x = x[(x.clock == rr.main_clock(x)) & (365 * x["T"] > rr.SHORT)]
+    x = x[365 * x["T"] > rr.SHORT]
     x = x.assign(none=x[rr.VALUE].isna())
     x = x.groupby(["design", "snapshot", "e"], observed=True).none.any()
     lost[ds] = x.sum()
@@ -1935,19 +1925,19 @@ def errors_of_the_skew(root):
     columns=["snapshot", "T", "T0", "T1"],
     filters=[
       ("fit", "==", MAIN),
-      ("clock", "==", "trading"),
       ("rule", "==", rr.RULE),
       ("design", "==", "thin-0.8"),
     ],
   )
   x = x[365 * x["T"] > rr.SHORT].drop_duplicates(["snapshot", "T"])
   s = pd.read_parquet(run / "smiles.parquet")
-  s = s[(s.fit == MAIN) & (s.clock == "trading") & (s.design == "all")]
-  s = s.set_index(["snapshot", "T"])[["atm", "slope", "tau"]]
-  (a, m, t), (a0, m0, t0), (a1, m1, t1) = (
+  s = s[(s.fit == MAIN) & (s.design == "all")]
+  s = s.set_index(["snapshot", "T"])[["atm", "slope"]]
+  (a, m), (a0, m0), (a1, m1) = (
     s.reindex(pd.MultiIndex.from_frame(x[["snapshot", c]])).to_numpy().T
     for c in ("T", "T0", "T1")
   )
+  t, t0, t1 = x[["T", "T0", "T1"]].to_numpy().T
   u = (t - t0) / (t1 - t0)
   power = a0 * (a1 / a0) ** (np.log(t / t0) / np.log(t1 / t0))
   levels = {
