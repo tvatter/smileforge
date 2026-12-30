@@ -726,24 +726,22 @@ $c_a\le P(K,c_a,c_b)\le c_b$. Suppose that
   prices of smiles without butterfly arbitrage, and
 \item $P$ turns every two flat smiles into a flat smile.
 \end{enumerate}
-Then for all $K$ and $c_a$, either $P(K,c_a,c_b)=c_b$ for every $c_b$, or $P(K,c_a,c_b)=c_a$ for all
-$c_b$ in an interval $(c_a,c_*)$ with $c_*>c_a$. If $P$ has a derivative in $c_b$ wherever $c_a<c_b$, then
-$P=c_b$ everywhere or $P=c_a$ everywhere.
+Then the rule is $V=\max(V_a,H(V_b))$ at every strike, with a continuous and nondecreasing function $H$ on $(0,\infty)$ for which $H(v)/v$ is nonincreasing.
+Either $H=0$, or $H(v)=v$ for all $v$, or $0<H(v)<v$ for all $v$. If $P$ has a derivative in $c_b$ wherever $c_a<c_b$, then only the first two
+cases are possible, that is, $P=c_a$ everywhere or $P=c_b$ everywhere.
 \end{theorem}
 
-So no such rule lies strictly between the two prices at all points with $c_a<c_b$. A smooth one returns the earlier smile
-for every pair, or the later one for every pair. It does not interpolate.
+So no such rule lies strictly between the two prices at all points with $c_a<c_b$: in the third case it returns $V_a$ where $V_b$ is only a little
+greater. A smooth one returns the earlier smile for every pair, or the later one for every pair. It does not interpolate.
 
 The idea of the proof is that flat smiles determine the rule: by (b) it is $V=m(V_a,V_b)$ with the same function $m$ at every
-strike. Now let the first smile be flat, and let the call prices of the second one be a straight line between two large
-strikes. A call with the volatility $v$ costs about $e^{-k^2/(2v^2)}$ there. In the limit of large strikes, convexity
-becomes an inequality between the numbers $m^{-2}-V_b^{-2}$ at two volatilities $V_b$. If $m>V_a$ as soon as $V_b>V_a$, it
-forces $m=V_b$. Otherwise $m$ stays at $V_a$ at first, and it can leave $V_a$ only with a kink or a jump.
+strike. Now let the call prices of one or both smiles be a straight line between two large strikes. A call with the volatility $v$
+costs about $e^{-k^2/(2v^2)}$ there. In the limit of large strikes, convexity becomes an inequality between the values of $m$
+at different volatilities. It leaves only $m=\max(V_a,H(V_b))$, and this can leave $V_a$ only with a kink.
 
 So at equal strike one has to give something up. Averages of the call prices bend flat smiles. Averages of $V$ or of $V^2$
-need more than a bound on the value and the slope. The rule $V=\max(V_a,\lambda V_b)$ with $0<\lambda<1$ satisfies (a) and
-(b) (\cref{app:sharp}), but the smile can have a kink where $V_a=\lambda V_b$. And where $V_b$ is only a little above $V_a$,
-the rule returns $V_a$.
+need more than a bound on the value and the slope. The third case does occur: $H(v)=\lambda v$ with $0<\lambda<1$ satisfies (a) and
+(b) (\cref{app:sharp}). But the smile can have a kink where $V_a=\lambda V_b$.
 
 Along rays one gives up little: averages of $V$ or of $V^2$ are smooth, keep flat smiles flat, and need only the condition of
 \cref{thm:rays}.
@@ -1807,70 +1805,60 @@ $0<v_a\le v_b$ with $c_i=C_{v_i}(K)$. By (b) there is a number $m(v_a,v_b)$ such
 Hence for any two smiles the rule gives the volatility $m(V_a,V_b)$ at each strike, with
 the same function $m$ at all strikes, and $v_a\le m(v_a,v_b)\le v_b$.
 
-\emph{Step 1: an inequality for two volatilities.} Let $v_c<v_d$ be two values of $v_b$, both greater than $v_a$, and write
-$m_c=m(v_a,v_c)$ and $m_d=m(v_a,v_d)$. We claim that
-\begin{equation}\label{eq:three}
-  \frac1{m_d^2}-\frac1{v_d^2}\le\frac1{m_c^2}-\frac1{v_c^2}\qquad\text{if }m_c>v_a .
-\end{equation}
-For a large strike $K$ let $\ell$ be the line through the points $(K,C_{v_d}(K))$ and
-$(2K,C_{v_c}(2K))$. It decreases, because $C_{v_c}(2K)<C_{v_d}(2K)<C_{v_d}(K)$, and at
-strike zero it is less than $2C_{v_d}(K)$, which is less than one if $K$ is large. By
-\cref{lem:completion}(a), $C_a=C_{v_a}$ and $C_b=\max(\ell,C_a)$ are call prices of
-smiles without butterfly arbitrage. At $K$ and $2K$ we have $\ell>C_a$, so the second
-smile has the volatilities $v_d$ and $v_c$ there. Let $L$ be the first strike after $2K$
-with $\ell(L)=C_a(L)$. It exists, because $\ell$ becomes negative.
+In each of the following steps we choose two smiles with prices that are partly lines, by \cref{lem:completion}(a). For them
+$F(x)=P(x,C_a(x),C_b(x))$ is convex by (a), and it is nonincreasing, because $F\le C_b$ tends to $0$.
 
-By (a) the function $F(x)=P(x,C_a(x),C_b(x))$ is convex. By \eqref{eq:m},
-$F(K)=C_{m_d}(K)$ and $F(2K)=C_{m_c}(2K)$. As $C_a=C_b$ at $L$, we have
-$F(L)=C_{v_a}(L)\le C_{v_a}(2K)$. Let $L^*>L$ be the strike where $\ell$ vanishes. Then the
-weight of $K$ in the convex combination of $K$ and $L$ that gives $2K$ is
+\emph{Step 1: order and continuity.} Let $0<v_a\le v_b$ and $0<w_a\le w_b$. We claim that
+\begin{equation}\label{eq:ratio}
+  m(w_a,w_b)\le\max\Bigl(1,\frac{w_a}{v_a},\frac{w_b}{v_b}\Bigr)\,m(v_a,v_b) .
+\end{equation}
+Let $r$ be greater than this maximum, and let $\check v<\min(v_a,w_a)$. For a large strike $K$ and $i=a,b$ let $\ell_i$ be the line through
+$(K,C_{v_i}(K))$ and $(K^r,C_{w_i}(K^r))$. As $w_i<r\,v_i$, by \eqref{eq:tail} it decreases if $K$ is large, and $\ell_i(0)$ tends to $0$ as
+$K\to\infty$. Take $C_a=\max(\ell_a,C_{\check v})$ and $C_b=\max(\ell_b,C_a)$. As $\ell_a\le\ell_b$ between $K$ and $K^r$, the two smiles
+have the volatilities $v_a$ and $v_b$ at $K$, and $w_a$ and $w_b$ at $K^r$. So
+\[
+  C_{m(w_a,w_b)}(K^r)=F(K^r)\le F(K)=C_{m(v_a,v_b)}(K) .
+\]
+Take logarithms, divide by $\frac12(\log K)^2$ and let $K\to\infty$. By \eqref{eq:tail} this gives $-r^2\,m(w_a,w_b)^{-2}\le-m(v_a,v_b)^{-2}$, and
+\eqref{eq:ratio} follows as $r$ tends to the maximum. So $m$ is nondecreasing in both volatilities and continuous.
+
+\emph{Step 2: the form of the rule.} Let $0<\check v<v_a<v_b$. We claim that
+\begin{equation}\label{eq:form}
+  m(v_a,v_b)=\max\bigl(v_a,m(\check v,v_b)\bigr) .
+\end{equation}
+By Step 1 the left side is at least the right side. For a large strike $K$ let $\ell$ be the line through the points $(K,C_{v_b}(K))$ and
+$(2K,C_{v_a}(2K))$. It decreases, because $C_{v_a}(2K)<C_{v_b}(2K)<C_{v_b}(K)$, and at strike zero it is less than $2C_{v_b}(K)$, which is
+less than one if $K$ is large. Take $C_a=\max(\ell,C_{\check v})$ and $C_b=\max(\ell,C_{v_b})$. Let $L$ be the first strike after $2K$ with
+$\ell(L)=C_{\check v}(L)$. It exists, because $\ell$ becomes negative. At $K$ both smiles have the volatility $v_b$. At $2K$ they have
+$v_a$ and $v_b$, and at $L$ they have $\check v$ and $v_b$. Let $L^*>L$ be the strike where $\ell$ vanishes. Then the weight of $K$ in the convex combination
+of $K$ and $L$ that gives $2K$ is
 \[
   \frac{L-2K}{L-K}\le\frac{L^*-2K}{L^*-K}=\frac{\ell(2K)}{\ell(K)}
-  =\frac{C_{v_c}(2K)}{C_{v_d}(K)} .
+  =\frac{C_{v_a}(2K)}{C_{v_b}(K)} .
 \]
-So the convexity of $F$ at the three strikes $K<2K<L$ gives
-\begin{equation}\label{eq:chord-price}
-  C_{m_c}(2K)\le\frac{C_{v_c}(2K)}{C_{v_d}(K)}\,C_{m_d}(K)+C_{v_a}(2K) .
-\end{equation}
-Let $K\to\infty$. By \eqref{eq:tail} the logarithms of $C_s(K)$ and of $C_s(2K)$ are both
-$-(\log K)^2/(2s^2)$, up to a factor that tends to one. As $m_c>v_a$, the last term is in
-the end less than half of the left side. Take logarithms, divide by $\frac12(\log K)^2$ and
-let $K\to\infty$: $-m_c^{-2}\le-v_c^{-2}+v_d^{-2}-m_d^{-2}$. This is \eqref{eq:three}.
-
-\emph{Step 2: one volatility $v_a$.} Fix $v_a$ and write $m(v)=m(v_a,v)$. The set
-$Z=\{v\ge v_a:m(v)=v_a\}$ contains $v_a$. If $v_c\notin Z$ and $v_d>v_c$,
-then $m_d^{-2}\le m_c^{-2}-v_c^{-2}+v_d^{-2}<m_c^{-2}<v_a^{-2}$ by \eqref{eq:three}, so
-$v_d\notin Z$. Hence $Z$ is an interval that starts at $v_a$. Let $v_*\le\infty$ be its
-end.
-
-If $v_*=v_a$, then \eqref{eq:three} holds for all $v_a<v_c<v_d$. As $v_c\to v_a$ also
-$m_c\to v_a$, because $v_a\le m_c\le v_c$, and the right side tends to zero. So $m_d\ge v_d$, and
-thus $m(v)=v$ for all $v$. If $v_*>v_a$, then $m=v_a$ on $[v_a,v_*)$. At a fixed strike the
-volatility increases with the price, so these are the two cases of the theorem.
-
-\emph{Step 3: one volatility $v_a$ and a derivative.} Now let $P$ have a derivative in $c_b$ wherever
-$c_a<c_b$. Since $C_s(K)$ is smooth in $s$ with a positive derivative, $m$ is differentiable on
-$(v_a,\infty)$. Suppose that $v_a<v_*<\infty$. Then $m(v_*)=v_a$ by continuity. Let $v_c$ decrease to
-$v_*$ in \eqref{eq:three}. Then $m_c\to v_a$, and for all $v>v_*$
+As $F(K)=C_{v_b}(K)$ and $F(L)=C_{m(\check v,v_b)}(L)\le C_{m(\check v,v_b)}(2K)$, the convexity of $F$ gives
 \[
-  m(v)\ge\Bigl(\frac1{v_a^2}-\frac1{v_*^2}+\frac1{v^2}\Bigr)^{-1/2} .
+  C_{m(v_a,v_b)}(2K)=F(2K)\le C_{v_a}(2K)+C_{m(\check v,v_b)}(2K) .
 \]
-At $v=v_*$ the right side is $v_a=m(v_*)$, and its derivative is $(v_a/v_*)^3>0$. But
-$m=v_a$ on $[v_a,v_*]$. So $m$ has no derivative at $v_*$, a contradiction.
+By \eqref{eq:tail}, for large $K$ this is possible only if $m(v_a,v_b)\le\max(v_a,m(\check v,v_b))$.
 
-\emph{Step 4: all volatilities $v_a$.} So every $v_a>0$ is of one of two kinds: either
-$m(v_a,v)=v$ for all $v\ge v_a$, or $m(v_a,v)=v_a$ for all $v\ge v_a$. Suppose that both
-kinds occur, at the volatilities $s<t$ in some order. Let $\ell$ be the tangent of $C_t$ at
-some strike. It has the form in \cref{lem:completion}(a), so $C_a=\max(\ell,C_s)$ belongs to
-a smile $V_a\le t$ without butterfly arbitrage. This smile takes both values $s$ and $t$.
-Let $V_b$ be a flat smile with a volatility greater than $t$, with the call prices $C_b$. The
-function $F=P(\cdot,C_a,C_b)$ is convex by (a), so it is continuous, and at each strike it is
-equal to $C_a$ or to $C_b$. So $(F-C_a)/(C_b-C_a)$ is a continuous function of the strike
-with values in $\{0,1\}$ that takes both values. This is impossible. Hence all $v_a$ are of
-the same kind, that is, $P=c_b$ everywhere or $P=c_a$ everywhere.
+As $\check v$ decreases to $0$, $m(\check v,v)$ decreases to a number $H(v)$ with $0\le H(v)\le v$. So $m(v_a,v_b)=\max(v_a,H(v_b))$, also for
+$v_a=v_b$. By \eqref{eq:ratio} we have $H(w)\le\max(1,w/v)\,H(v)$ for all $v$ and $w$. So $H$ is nondecreasing and $H(v)/v$ is nonincreasing, and
+thus $H$ is continuous. If $H$ vanishes somewhere, it vanishes everywhere.
+
+\emph{Step 3: if $H(v_0)=v_0$ for one $v_0$, then $H(v)=v$ for all $v$.} For $v<v_0$ this holds because $H(v)/v$ is nonincreasing and at most one. Let
+$v>v_0$, and let $\check v<v_1<v_0$. For a large strike $K$ let $\ell$ be the line through $(K,C_v(K))$ and $(2K,C_{v_1}(2K))$, and take
+$C_a=C_{\check v}$ and $C_b=\max(\ell,C_{\check v})$. Near $2K$ the second smile follows $\ell$, and its volatility $V_b$ is close to $v_1$. So
+$\check v<H(V_b)=V_b$ there, and $F=C_b=\ell$. A convex function that is equal to a line on an interval lies above this line everywhere. At $K$ this
+says that $\max(\check v,H(v))\ge v$, so $H(v)=v$.
+
+\emph{Step 4: a derivative.} Now let $P$ have a derivative in $c_b$ wherever $c_a<c_b$. Since $C_s(K)$ is smooth in $s$ with a positive derivative,
+$m(v_a,v)$ has a derivative in $v$ for $v>v_a$. Suppose that $0<H(v)<v$ for all $v$. For any $v_0$ take $v_a=H(v_0)$, which is less than $v_0$. As a
+function of $v$, $\max(H(v_0),H(v))$ is constant for $v_a<v\le v_0$ and equal to $H(v)$ for $v\ge v_0$. As it has a derivative at $v_0$, the right derivative of $H$ is zero
+there. A continuous function whose right derivative is zero everywhere is constant. But $0<H(v)<v$ for all $v$, also for small ones, a contradiction.
 \end{proof}
 
-The rule $V=\max(V_a,\lambda V_b)$ with $0<\lambda<1$ satisfies (a) and (b). Indeed, by
+The rule with $H(v)=\lambda v$ and $0<\lambda<1$ satisfies (a) and (b). Indeed, by
 \eqref{eq:durrleman} the smile $\lambda V_b$ has the function
 \[
   \lambda^2g+(1-\lambda^2)\Bigl(\Bigl(1-\frac{kV_b'}{V_b}\Bigr)^2
