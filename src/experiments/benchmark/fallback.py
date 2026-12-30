@@ -16,7 +16,7 @@ priced again.
 import numpy as np
 import pandas as pd
 
-from .rules_report import BASE, RULE, SIZES, VALUE, compare, cycles
+from .rules_report import BASE, RULE, SIZES, compare, cycles
 
 TEST = "white"
 MIXES = {"white-or-rays": RULE, "white-or-rays-log": "rays-log"}
@@ -46,7 +46,7 @@ def mixed(x, g, safe):
   return x[(x.rule == safe) == bad.astype(bool)]
 
 
-def scores(x, g, by, compare=compare, value=VALUE):
+def scores(x, g, by, compare=compare, value="err"):
   """The rules MIXES against `white` and `rays` on the errors x, at each level
   of the columns `by`. `compare` is that of rules_report.py or stocks.py, and
   its columns are named `mix` and `base` here."""

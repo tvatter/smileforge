@@ -385,12 +385,11 @@ def run(load, keys, out, workers=6, make=money, **only):
 def summary(x):
   """By design and product, beyond two weeks, means over days of the means
   over hidden expiries: `half` the spread; the prices of the usual rule and of
-  averages along rays with the power level, the mean of their difference
+  averages along rays, both with the linear level, the mean of their difference
   (`change`) and of its size; the size of the difference between rays and
-  equal strike at that same level (`shape`), and between rays and averages of
-  calls (`blend`); and the distance of each rule to the market, where it has a
-  price. Of the `n` hidden expiries, `none` have no `size`: at least one of its
-  two rules gives no price there."""
+  averages of calls (`blend`); and the distance of each rule to the market,
+  where it has a price. Of the `n` hidden expiries, `none` have no `size`: at
+  least one of its two rules gives no price there."""
   x = x[x["T"] > BEYOND]
   key = ["design", "product", "z", "day", "snapshot", "e"]
   market = x[x.rule == "market"].set_index(key)
@@ -401,15 +400,14 @@ def summary(x):
   )
   half = market.half.reindex(y.index).to_numpy()
   other = near.reindex(y.index.droplevel(["product", "z"])).to_numpy()
-  usual, rays = y["strike linear"], y["rays power"]
+  usual, rays, blend = (y[f"{r} linear"] for r in ("strike", "rays", "blend"))
   parts = {
     "half": np.where(np.isnan(half), other, half),
     "usual": usual,
     "rays": rays,
     "change": rays - usual,
     "size": (rays - usual).abs(),
-    "shape": (rays - y["strike power"]).abs(),
-    "blend": (rays - y["blend power"]).abs(),
+    "blend": (rays - blend).abs(),
   }
   quoted = market.value.reindex(y.index)
   parts |= {f"error {c}": (y[c] - quoted).abs() for c in y}

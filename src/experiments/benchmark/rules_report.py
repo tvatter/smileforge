@@ -29,8 +29,6 @@ from .rules_run import MAIN, SECOND, TABLES
 RULE, BASE = "rays", "strike"
 ORDER = [*RULES]
 DESIGNS = ["one-out", "monthlies", "cycle", "thin-0.4", "thin-0.8"]
-# The other rules that never give arbitrage between free smiles.
-FREE = ("rays-variance", "normal", "quantiles", "greater")
 BOOT, SEED = 10_000, 0
 # Weeks that the resamples draw together. The differences between two rules in
 # neighboring weeks have correlations of about 0.6, so single weeks give
@@ -40,20 +38,11 @@ SHORT = 14.01  # days; 14 days and a rounding margin
 SIZES = (1e-9, 1e-3, 1e-2)  # of the violations that `distinct` counts
 EVEN = 1.5  # exponent of the skew below which RULE beats BASE (`exponents`)
 FLAT = 0.01  # a smaller skew, relative to the median size, counts as zero
-# The columns of the errors by at-the-money level (rules_run.score).
-LEVELS = {"linear": "err", "power": "power", "own": "own"}
-# The level at the money of the main tables, one of LEVELS, and that of the
-# usual rule in them. This is the only place that sets it: with "own" every rule
-# has the hidden expiry's own level, so no rule for the level enters, and the
-# usual rule is BASE. `levels` compares all three.
-LEVEL = "power"
-USUAL = "own" if LEVEL == "own" else "linear"
-VALUE, USUAL_VALUE = LEVELS[LEVEL], LEVELS[USUAL]
-NAMES = {
-  "linear": "linear in time",
-  "power": "a power of time",
-  "own": "the hidden expiry's own",
-}
+# The columns of the errors by at-the-money level (rules_run.score): with the
+# total variance linear in time, where BASE is the usual rule, and with that of
+# the hidden expiry itself. Every table compares rules that have the same level.
+# The runs also have a third column, `power`, which nothing reads.
+LEVELS = {"linear": "err", "own": "own"}
 MATURITY = (
   [0, SHORT, 60, 180, np.inf],
   ["0-14d", "14-60d", "60-180d", ">180d"],
@@ -139,23 +128,25 @@ def table(x, value="err", by=("design",)):
   return out.assign(days=one.day.nunique(), quotes=one.n.sum())
 
 
-def main_table(x, by=("design",)):
-  """`table` with the level of the main tables, and `usual`, which is BASE with
-  the level USUAL."""
-  return table(x, VALUE, by).assign(usual=table(x, USUAL_VALUE, by)[BASE])
+def by_level(make):
+  """The tables make(column) for each of LEVELS, one below the other."""
+  return pd.concat({v: make(c) for v, c in LEVELS.items()}, names=["level"])
 
 
 def far_errors(x):
-  """Errors beyond SHORT with the level of the main tables. `usual` is BASE with
-  the level USUAL; the columns after it compare RULE with it."""
+  """Errors beyond SHORT by level and design. The columns after those of the
+  rules compare RULE with BASE."""
   x = x[x.beyond]
-  c = {
-    design: compare(g, value=VALUE, against=USUAL_VALUE)
-    for design, g in x.groupby("design", observed=True)
-  }
   keep = ["change", "change_lo95", "change_hi95", "better"]
-  out = main_table(x)
-  return out.join(pd.DataFrame(c).T[keep])
+
+  def one(value):
+    c = {
+      design: compare(g, value=value)
+      for design, g in x.groupby("design", observed=True)
+    }
+    return table(x, value).join(pd.DataFrame(c).T[keep])
+
+  return by_level(one)
 
 
 def bootstrap(a, b, block, n=BOOT, seed=SEED):
@@ -253,13 +244,10 @@ def pooled(chains, rule, base, block=WEEKS, n=BOOT, seed=SEED):
   return dict(change=np.expm1(log), change_lo95=low, change_hi95=high)
 
 
-def compare(x, rule=RULE, base=BASE, value="err", against=None, block=WEEKS):
-  """`versus` for two rules on the rows x, both with the level `value`, or the
-  second one with the level `against`."""
-  d = daily(x, value)
-  e = daily(x, against) if against else d
-  a, b = (q.reindex(columns=[r])[r] for q, r in ((d, rule), (e, base)))
-  return versus(a, b, block)
+def compare(x, rule=RULE, base=BASE, value="err", block=WEEKS):
+  """`versus` for two rules on the rows x, both with the errors `value`."""
+  d = daily(x, value).reindex(columns=[rule, base])
+  return versus(d[rule], d[base], block)
 
 
 def overall(x):
@@ -294,50 +282,46 @@ def paired(x, others=(BASE,), value="err", parts=strata):
 
 
 def levels(x, unit=""):
-  """RULE against BASE beyond SHORT by design, both with the same level at the
-  money, for each of LEVELS, and RULE with the power of time against BASE with
-  the linear level (`usual`). unit: "" for half-spreads, "vol_" for
-  points of volatility, "in_" for the share of the quotes whose spread
-  contains the price."""
-  pairs = {level: (c, c) for level, c in LEVELS.items()}
-  pairs["usual"] = "power", "err"
+  """RULE against BASE beyond SHORT by design, for each of LEVELS. unit: "" for
+  half-spreads, "vol_" for points of volatility, "in_" for the share of the
+  quotes whose spread contains the price."""
   rows = {
-    (design, level): compare(g, value=unit + a, against=unit + b)
+    (design, level): compare(g, value=unit + c)
     for design, g in x[x.beyond].groupby("design", observed=True)
-    for level, (a, b) in pairs.items()
+    for level, c in LEVELS.items()
   }
   at = pd.MultiIndex.from_tuples(rows, names=["design", "level"])
   return pd.DataFrame(rows.values(), at)
 
 
-def against(x, unit="", level=LEVEL):
-  """RULE against the usual rule (`usual`, BASE with the level USUAL) and
-  against every other rule, by design, beyond and within SHORT. All
-  but the usual rule have the same `level` of LEVELS. unit as in `levels`, or
-  "mid_" for the distance to the mid in half-spreads."""
+def against(x, unit=""):
+  """RULE against every other rule with the same level, for each of LEVELS, by
+  design, beyond and within SHORT. unit as in `levels`, or "mid_" for the
+  distance to the mid in half-spreads."""
   rows = {}
   for (design, far), g in x.groupby(["design", "beyond"], observed=True):
-    errors = daily(g, unit + LEVELS[level])
-    others = {"usual": daily(g, unit + USUAL_VALUE)[BASE]}
-    others |= {r: errors[r] for r in errors if r != RULE}
-    for name, e in others.items():
-      at = design, "beyond 14d" if far else "within 14d", name
-      rows[at] = versus(errors[RULE], e.rename("base"))
-  names = pd.MultiIndex.from_tuples(rows, names=["design", "span", "against"])
-  return pd.DataFrame(rows.values(), names)
+    span = "beyond 14d" if far else "within 14d"
+    for level, c in LEVELS.items():
+      errors = daily(g, unit + c)
+      for r in errors.columns.drop(RULE):
+        at = level, design, span, r
+        rows[at] = versus(errors[RULE], errors[r].rename("base"))
+  names = ["level", "design", "span", "against"]
+  at = pd.MultiIndex.from_tuples(rows, names=names)
+  return pd.DataFrame(rows.values(), at).sort_index()
 
 
 def gains(x, block=WEEKS):
-  """RULE with the level of the main tables (`rays`), against the usual rule
-  (`usual`: `change`, `better`) and against BASE with the same level (`strike`:
-  `same`, `same_better`)."""
-  a = compare(x, value=VALUE, against=USUAL_VALUE, block=block)
-  b = compare(x, value=VALUE, block=block)
-  out = dict(usual=a[BASE], strike=b[BASE], rays=a[RULE])
-  for name, better, c in (("change", "better", a), ("same", "same_better", b)):
-    ends = {f"{name}_{end}": c[f"change_{end}"] for end in ("lo95", "hi95")}
-    out |= {name: c["change"], **ends, better: c["better"]}
-  return out | dict(days=a["days"], blocks=a["weeks"])
+  """RULE against BASE for each of LEVELS: the columns have the name of the
+  level, as in `linear` for the change, with its interval in `linear_lo95` and
+  `linear_hi95`, and `strike_linear`, `rays_linear` and `better_linear`."""
+  out = {}
+  for level, value in LEVELS.items():
+    c = compare(x, value=value, block=block)
+    out |= {level: c["change"]}
+    out |= {f"{level}_{end}": c[f"change_{end}"] for end in ("lo95", "hi95")}
+    out |= {f"{r}_{level}": c[r] for r in (BASE, RULE, "better")}
+  return out | dict(days=c["days"], blocks=c["weeks"])
 
 
 def one_each(x):
@@ -506,32 +490,32 @@ def unpriced(x):
 
 
 def every_rule(x, g):
-  """One row a rule: its errors beyond SHORT by design, with the level of the
-  main tables, after `usual`, BASE with the level USUAL; the hidden expiries
-  behind them that are `unpriced`; and its `densities` over the pairs g. The
-  usual rule's are those of BASE."""
-  far = far_errors(x)
-  out = far[["usual", *(r for r in ORDER if r in far)]].T
-  out = out[[d for d in DESIGNS if d in out]].rename_axis("rule")
-  lost = unpriced(x[x.beyond])[VALUE].groupby("rule").sum()
-  out["unpriced"] = lost.reindex(out.index, fill_value=0)
+  """By level, one row a rule: its errors beyond SHORT by design; the hidden
+  expiries behind them that are `unpriced`; and its `densities` over the pairs
+  g."""
+  x = x[x.beyond]
   bad = densities(g)
-  if len(bad):
-    out = out.join(pd.concat([bad.loc[[BASE]].rename({BASE: "usual"}), bad]))
-  return out
+
+  def one(value):
+    out = daily(x, value, ["design"]).groupby("design", observed=True).mean().T
+    out = out[[d for d in DESIGNS if d in out]].rename_axis("rule")
+    lost = unpriced(x)[value].groupby("rule").sum()
+    out["unpriced"] = lost.reindex(out.index, fill_value=0)
+    return out.join(bad) if len(bad) else out
+
+  return by_level(one)
 
 
 def level_errors(x):
-  """Error of the at-the-money volatility of the held-out expiries, in
-  percent, under the two levels: mean, mean size and share above the
-  market's, over expiries."""
+  """Error of the at-the-money volatility of the held-out expiries, in percent,
+  if the total variance is linear in time: mean, mean size and share above the
+  market's, over expiries, by maturity and beyond SHORT."""
   one = x[x.rule == RULE].drop_duplicates(["snapshot", "part", "e"])
-  parts = {}
-  for name, col in (("linear", "level"), ("power", "power_level")):
-    e = 50 * np.log(one[col] / one.own_level)
-    parts |= {f"{name}_mean": e, f"{name}_size": e.abs(), f"{name}_high": e > 0}
-  g = one.assign(**parts).groupby(["design", "maturity"], observed=True)
-  return g[list(parts)].mean().assign(expiries=g.size())
+  e = 50 * np.log(one.level / one.own_level)
+  one = one.assign(mean=e, size=e.abs(), high=e > 0)
+  one = pd.concat([one, one[one.beyond].assign(maturity="beyond 14d")])
+  g = one.groupby(["design", "maturity"], observed=True, sort=False)
+  return g[["mean", "size", "high"]].mean().assign(expiries=g.size())
 
 
 def skewed(s, fit=MAIN):
@@ -703,10 +687,11 @@ def main(results, datasets, dest=None, tex=None):
   for fit in (MAIN, SECOND):
     tab = each(lambda ds, x, g, f, s, fit=fit: table(main_rows(x, fit)))
     put(f"Error at held-out expiries, {fit}", tab, f"accuracy_{fit}")
+  by = ("design", "maturity")
   tab = each(
-    lambda ds, x, g, f, s: table(main_rows(x), by=("design", "maturity"))
+    lambda ds, x, g, f, s: by_level(lambda v: table(main_rows(x), v, by))
   )
-  put("Error by maturity", tab, "maturity")
+  put("Error by maturity and level", tab, "maturity")
   tab = each(lambda ds, x, g, f, s: paired(main_rows(x)))
   tab = tab.reset_index("data").reset_index(drop=True)
   put(f"{RULE} minus {BASE}", tab, "paired", False)
@@ -725,17 +710,8 @@ def main(results, datasets, dest=None, tex=None):
   tab = each(lambda ds, x, g, f, s: paired(main_rows(x), value="own"))
   tab = tab.reset_index("data").reset_index(drop=True)
   put(f"{RULE} minus {BASE}, own level", tab, "paired_shape", False)
-  level = f"the level {NAMES[LEVEL]}"
-  tab = each(lambda ds, x, g, f, s: main_table(main_rows(x)))
-  put(f"Error, {level}", tab, "main")
-  by = ("design", "maturity")
-  tab = each(lambda ds, x, g, f, s: main_table(main_rows(x), by))
-  put(f"Error by maturity, {level}", tab, "main_maturity")
-  far = each(lambda ds, x, g, f, s: far_errors(main_rows(x)))
-  put(f"Error beyond 14 days, {level}", far, "main_far")
-  tab = each(lambda ds, x, g, f, s: paired(main_rows(x), value=VALUE))
-  tab = tab.reset_index("data").reset_index(drop=True)
-  put(f"{RULE} minus {BASE}, both that level", tab, "paired_main", False)
+  tab = each(lambda ds, x, g, f, s: far_errors(main_rows(x)))
+  put("Error beyond 14 days, by level", tab, "far")
   tab = each(lambda ds, x, g, f, s: level_errors(main_rows(x)))
   put("Error of the at-the-money volatility, in percent", tab, "level")
   tab = each(lambda ds, x, g, f, s: exponents(s))
@@ -778,7 +754,7 @@ def main(results, datasets, dest=None, tex=None):
       names=["fit"],
     )
   )
-  put("Level and coordinate, beyond 14 days", tab, "levels")
+  put(f"{RULE} and {BASE} beyond 14 days, by level", tab, "levels")
   units = [ds for ds, (x, *_) in data.items() if "vol_err" in x]
   if units:
     tab = each(lambda ds, x, g, f, s: levels(main_rows(x), "vol_"), among=units)
@@ -787,17 +763,13 @@ def main(results, datasets, dest=None, tex=None):
     tab = tab[[BASE, RULE, "diff", "lo95", "hi95", "days", "weeks"]]
     put("The same, share of the quotes inside the spread", tab, "levels_inside")
   tab = each(lambda ds, x, g, f, s: against(main_rows(x)))
-  put(f"{RULE} against every rule, {level}", tab, "against")
-  for at, name in NAMES.items():
-    if at != LEVEL:
-      tab = each(lambda ds, x, g, f, s, at=at: against(main_rows(x), level=at))
-      put(f"The same, the level {name}", tab, f"against_{at}")
+  put(f"{RULE} against every rule, by level", tab, "against")
   mids = [ds for ds, (x, *_) in data.items() if "mid_err" in x]
   if mids:
     tab = each(lambda ds, x, g, f, s: against(main_rows(x), "mid_"), among=mids)
     put("The same, distance to the mid in half-spreads", tab, "against_mid")
   tab = each(lambda ds, x, g, f, s: every_rule(main_rows(x), g))
-  put("Every rule: errors beyond 14 days, negative densities", tab, "rules")
+  put("Every rule by level: errors, negative densities", tab, "rules")
   pairs = {ds: g for ds, (_, g, *_) in data.items() if f"g_{BASE}" in g}
   if pairs:
     parts = {
@@ -830,7 +802,7 @@ def main(results, datasets, dest=None, tex=None):
           names=["fit"],
         )
       )
-      put(f"White's rule with a test, {level}", tab, "tested")
+      put("White's rule with a test, the linear level", tab, "tested")
       at = ["fit", "design"]
       tab = each(lambda ds, x, g, f, s: fallback.days(g, at))
       put("How often it fails, and changes overnight", tab, "tested_days")
@@ -860,9 +832,11 @@ def main(results, datasets, dest=None, tex=None):
     tab = each(lambda ds, *_: levels(sizes(local[ds])), among=local)
     put("Error of the local volatility, in points", tab, "local")
     tab = each(lambda ds, *_: far_errors(sizes(local[ds])), among=local)
-    put(f"The same, every rule, {level}", tab, "local_rules")
+    put("The same, every rule", tab, "local_rules")
     by = ("design", "z")
-    tab = each(lambda ds, *_: main_table(local[ds], by), among=local)
+    tab = each(
+      lambda ds, *_: by_level(lambda v: table(local[ds], v, by)), among=local
+    )
     put("The same with its sign, by strike", tab, "local_signed")
   money = {ds: results / f"rules-money-{ds}.parquet" for ds in data}
   money = {

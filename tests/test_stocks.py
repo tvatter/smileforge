@@ -380,11 +380,6 @@ def test_means_over_snapshots_and_blocks_of_weeks():
   np.testing.assert_allclose(d.rays, [1.0, 0.5, 0.5])
   np.testing.assert_allclose(d.strike, [1.0, 1.5, 0.25])
   c = stocks.compare(x, block=1)
-  # The same rule with other errors, as between two levels.
-  y = x.assign(other=x.own.where(x.rule == "strike", 1e9))
-  pd.testing.assert_series_equal(
-    pd.Series(stocks.compare(y, against="other", block=1)), pd.Series(c)
-  )
   assert (c["snapshots"], c["announcements"], c["better"]) == (3, 2, 1)
   assert c["weeks"] == 2
   assert c["rays"] == pytest.approx(2 / 3)
@@ -467,14 +462,14 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   assert (n.failed == 0).all()
   files = {p.stem for p in out.glob("*.csv")}
   assert files >= {"rules", "points", "inside", "regions", "names", "gaps"}
-  assert files >= {"distinct", "levels", "levels_mid", "rules_power"}
+  assert files >= {"distinct", "levels", "levels_mid", "rules_linear"}
   errors = pd.read_parquet(out / "errors.parquet")
   errors = errors[(errors.window == "ordinary") & (errors.design == "ends")]
   tab = pd.read_csv(out / "levels.csv")
   tab = tab.set_index(["level", "fit", "window", "design"])
-  for level, a, b in (("power", "power", "power"), ("usual", "power", "err")):
+  for level, col in (("linear", "err"), ("own", "own")):
     r = tab.loc[(level, "cvi", "ordinary", "ends")]
-    for got, rule, col in ((r.rays, "rays", a), (r.base, "strike", b)):
+    for got, rule in ((r.rays, "rays"), (r.base, "strike")):
       y = errors[(errors.fit == "cvi") & (errors.rule == rule)]
       each = y.groupby("announcement")[[col, "n"]].sum()
       assert got == pytest.approx((each[col] / each.n).mean(), rel=1e-12)
@@ -482,8 +477,7 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   assert set(c.loc["strike-event"].index) == {"across"}
   assert "strike-event" in (out / "STOCKS.md").read_text()
 
-  # The rows of the paper's tables. The closes have 4 and 3 expiries.
-  assert (tmp_path / "tex" / "data-stocks.tex").read_text() == "4 & 4\n"
+  # The rows of the paper's tables.
 
   def cells(name):
     lines = (tmp_path / "tex" / f"{name}.tex").read_text().splitlines()
@@ -505,35 +499,16 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
       r = c.loc[("strike", design, fit, window)]
       assert row[i : i + 2] == [f"{r.base:.3f}", f"{r.rays:.3f}"]
       assert row[i + 2].startswith(f"${100 * r.change:+.0f}$ [$")
-  row = cells("stocks-levels")[3]
-  want = [
-    tab.loc[(level, MAIN, "ordinary", "ends")]
-    for level in ("linear", "power", "own", "usual")
-  ]
-  assert len(row) == 12
-  for i, r in enumerate(want[:3]):
-    assert row[2 + 3 * i : 4 + 3 * i] == [f"{r.base:.3f}", f"{r.rays:.3f}"]
-  assert row[-1] == rules_tex.change(want[3])
-  # The complete rules, before results and on ordinary days.
-  rows = cells("stocks-usual")
-  assert [r[1] for r in rows[:4]] == [r[1] for r in cells("stocks-levels")[:4]]
-  r = want[3]
-  assert rows[3][2:] == [
-    "2",
-    f"{r.base:.3f}",
-    f"{r.rays:.3f}",
-    rules_tex.change(r),
-  ]
   # The local volatility at the hidden expiries of `monthly`.
   v = pd.read_parquet(out / "local.parquet")
   assert set(v.design) == {"monthly"}
   assert set(v.rule) == {*RULES_LOCAL}
   assert np.isfinite(v[["full", "err", "power", "own"]]).all(axis=None)
   r = pd.read_csv(out / "local.csv")
-  r = r[(r.level == "power") & (r.window == "before") & (r.fit == MAIN)]
+  r = r[(r.level == "linear") & (r.window == "before") & (r.fit == MAIN)]
   r = r.iloc[0]
   y = v[(v.window == "before") & (v.rule == "rays") & (v.fit == MAIN)]
-  each = y.power.abs().groupby(y.announcement).mean()
+  each = y.err.abs().groupby(y.announcement).mean()
   assert r.rays == pytest.approx(each.mean())
   got = {" & ".join(r[:-10]): r[-10:] for r in cells("stocks-rules")}
   labels = {r: x for block in rules_tex.RULES for r, x in block.items()}

@@ -15,9 +15,10 @@ without their value of early exercise.
 
 `designs` says which expiries are hidden from a fit. The others are fitted, and
 every rule prices the quotes of a hidden expiry from its two neighbors with the
-three levels of rules_run.py: linear in time, a power of it, and the hidden
-expiry's own at-the-money variance, cut to the range of theirs, since time does
-not know the size of an event. The design `monthly` stands for a stock without
+levels of rules_run.py. The tables have two of them (rules_report.LEVELS): that
+of a total variance linear in time, and the hidden expiry's own at-the-money
+variance, cut to the range of theirs, since time does not know the size of an
+event. The design `monthly` stands for a stock without
 weekly expiries. The rule EVENT is `strike` after the event is taken out
 (`without_event`). The errors are those of rules_run.py.
 
@@ -450,14 +451,13 @@ def daily(x, value="own"):
   return (g[value] / g[n]).unstack("rule")
 
 
-def compare(x, base=BASE, value="own", against=None, block=rules_report.WEEKS):
-  """RULE against the rule `base` on the rows x, both with the errors `value`,
-  or the second one with the errors `against`: means over the snapshots that
-  both price, and intervals that resample blocks of `block` whole weeks of
-  announcements, since many companies report in the same week. `better` counts
-  the announcements on which RULE has the smaller error."""
-  both = (RULE, value), (base, against or value)
-  d = pd.concat([daily(x[x.rule == r], c) for r, c in both], axis=1).dropna()
+def compare(x, base=BASE, value="own", block=rules_report.WEEKS):
+  """RULE against the rule `base` on the rows x, both with the errors `value`:
+  means over the snapshots that both price, and intervals that resample blocks
+  of `block` whole weeks of announcements, since many companies report in the
+  same week. `better` counts the announcements on which RULE has the smaller
+  error."""
+  d = daily(x, value).reindex(columns=[RULE, base]).dropna()
   if d.empty:  # the rest is nan
     return dict(snapshots=0, announcements=0, better=0)
   a, b = d[RULE].to_numpy(), d[base].to_numpy()
@@ -482,17 +482,10 @@ def by(x, columns, **what):
 
 
 def levels(x, unit=""):
-  """`compare` with BASE, both with the same level, for each of the three, and
-  RULE with the power of time against BASE with the linear level
-  (`usual`), as in rules_report.levels, by fit, window and design."""
-  pairs = {level: (c, c) for level, c in rules_report.LEVELS.items()}
-  pairs["usual"] = "power", "err"
+  """`compare` with BASE for each of rules_report.LEVELS, by fit, window and
+  design."""
   at = ["fit", "window", "design"]
-  parts = {
-    level: by(x, at, value=unit + a, against=unit + b)
-    for level, (a, b) in pairs.items()
-  }
-  return pd.concat(parts, names=["level"])
+  return rules_report.by_level(lambda c: by(x, at, value=unit + c))
 
 
 def others(x, value="own"):
@@ -601,7 +594,7 @@ def report(out, tex=None):
   }
   if "monthly" in c:
     tables["monthly"] = "Closes of the design `monthly`", left_out(c)
-  if "power" in x:  # the run has the levels that time gives
+  if "err" in x:  # the run has the level that time gives
     tables |= {
       "levels": ("With each level at the money", levels(x)),
       "levels_mid": (
@@ -612,24 +605,18 @@ def report(out, tex=None):
         f"{RULE} against every other rule, the level linear in time",
         others(x, "err"),
       ),
-      "rules_power": (
-        f"{RULE} against every other rule, the level a power of time",
-        others(x, "power"),
-      ),
       "rules_mid": (
         "The same, distance to the mid in half-spreads",
-        others(main, "mid_power"),
+        others(main, "mid_err"),
       ),
     }
     if f"growth_{fallback.TEST}" in g:
-      each = {
-        level: fallback.scores(x, g, ["fit", *at], compare, c)
-        for level, c in rules_report.LEVELS.items()
-      }
       tables |= {
         "tested": (
           "White's rule with a test",
-          pd.concat(each, names=["level"]),
+          rules_report.by_level(
+            lambda c: fallback.scores(x, g, ["fit", *at], compare, c)
+          ),
         ),
         "tested_days": (
           "How often it fails, and changes overnight",
@@ -641,9 +628,8 @@ def report(out, tex=None):
     tables |= {
       "local": ("Error of the local volatility, in points", levels(v)),
       "local_rules": (
-        f"The same, {RULE} against every other rule, the level "
-        f"{rules_report.NAMES[rules_report.LEVEL]}",
-        others(v, rules_report.VALUE),
+        f"The same, {RULE} against every other rule",
+        rules_report.by_level(lambda c: others(v, c)),
       ),
     }
   md = [
@@ -661,12 +647,7 @@ def report(out, tex=None):
   (out / "STOCKS.md").write_text("\n".join(md))
   print(f"wrote {out}")
   if tex:
-    close = ["symbol", "day"]
-    used = c[c.use & (c.options == "calls")]
-    used = used.merge(main[close].drop_duplicates()).groupby(close).size()
-    level = tables["levels"][1] if "levels" in tables else None
-    tested = [tables[k][1] for k in ("tested", "tested_days") if k in tables]
-    rules_tex.write_stocks(tables["rules"][1], used, tex, level, tested)
+    rules_tex.write_stocks(tables["rules"][1], tex)
     print(f"wrote {tex}")
 
 
