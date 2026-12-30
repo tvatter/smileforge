@@ -36,12 +36,11 @@ Numbers with the letters SM belong to this supplement, all others to the article
 section opens with the question that it answers and with the section of the article that
 it belongs to.
 
-% HOLD: the names of the levels and of the rules, and which level each table has.
 \paragraph{Names.} A rule has a \emph{guarantee} if it excludes static arbitrage between two smiles. For some rules this
-takes a condition on each smile. The \emph{level} of a rule is its volatility at the money between two expiries. The \emph{usual rule} averages $V^2$ at equal strike with the \emph{linear} level, the
-interpolated volatility at the money \eqref{A-eq:linear} of the article. All other averages have the level
-\eqref{eq:level-rule}, a \emph{power of time}, unless a table says otherwise. The \emph{hidden} level is the observed volatility
-at the money of the article, that of the hidden expiry. \emph{Equal strike} stands for averages of $V^2$ at equal strike and \emph{rays} for averages of
+takes a condition on each smile. As in the article, all rules of a table or of a panel have the same volatility at the money between
+two expiries: the \emph{interpolated} one, \eqref{A-eq:linear} of the article, or the \emph{observed} one, that of the hidden expiry, cut to
+the range of its two neighbors. \emph{Equal strike} stands for averages of $V^2$ at equal strike, which with the interpolated volatility at
+the money are the \emph{usual rule}, and \emph{rays} for averages of
 $V$ along rays. \emph{White's rule} averages $\log V$ at equal $k/\sqrt T$, and averages of the \emph{shape} are those of
 $V^2/V(0)^2$ at equal $k/V(0)$. In the tables an average is named as in the article, by the coordinate and the quantity averaged.
 
@@ -54,77 +53,6 @@ the bid--ask spread in half-spreads, at hidden expiries more than two weeks away
 change means a smaller error along rays. Brackets hold 95\% intervals from a bootstrap
 that resamples blocks of four weeks.
 
-\section{The volatility at the money}\label{sec:level}
-
-\question{Why does a linear level fail, and how good are other ones?}{Sections~\ref{A-sec:surface}
-and~\ref{A-sec:design}}%
-Besides the linear level one can take the \emph{power of time}: at an expiry $T$ between $T_i$ and
-$T_{i+1}$,
-\begin{equation}\label{eq:level-rule}
-  V_T(0)=V_i(0)^{1-s}\,V_{i+1}(0)^{s},\qquad
-  s=\frac{\log(T/T_i)}{\log(T_{i+1}/T_i)} .
-\end{equation}
-The total variance at the money is then a power of time between the two expiries. This level increases with time, and it is
-exact if the implied volatility at the money is constant between the two expiries. It has no parameter, but it depends on the
-date from which time is counted, here that of the quotes. The linear level does not depend on this date.
-\citet[footnote~4]{ulrich2020option} suggest a volatility that is linear in $\log T$, which is close to the power of time.
-
-% HOLD: all numbers of this section, for the calendar results.
-The two levels differ where the listed expiries are far apart. For the S\&P~500, between expiries that are spaced by a factor of
-at least five, the linear level misses the volatility at the money by \nLevelLinearFive\% of its value on average, and the power
-of time by \nLevelPowerFive\%. Between distant expiries the linear level is too high. \Cref{tab:atm} compares it with others on the S\&P~500.
-The power of time is the best of the five levels that use the two
-neighbors only, or within $0.02$ percentage points of the best. Six smooth curves through all kept expiries are mostly a
-little better on the sparse chains and worse on the full one.
-
-% atm.tex of make_numbers.py.
-\begin{table}[tbp]
-\centering\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lcccc@{}}
-\toprule
-level between two expiries & full & monthly & factor $2.2$ & factor $5$\\
-\midrule
-\rows{atm}
-\bottomrule
-\end{tabular}
-\caption{Mean size of the error of the volatility at the money, in percent of it, at
-hidden expiries of the S\&P~500 more than two weeks away. The levels and the curves use the volatilities at the money of the kept expiries, from the smiles
-fitted to all expiries by CVI. The curves are monotone cubics, a cubic spline and Akima's curve, in several coordinates.}
-\label{tab:atm}
-\end{table}
-
-With the linear level, averages along rays gain little over the usual rule on the two sparse chains of the S\&P~500. Their
-errors are \nLinearTwo\% and \nLinearFive\% lower, and neither difference is significant. This level is too high at
-\nLevelHighTwo\% and \nLevelHighFive\% of the hidden expiries there, by $\nLevelOffTwo$\% and $\nLevelOffFive$\% of the
-volatility on average. The usual rule hides a part
-of this error behind another one. It makes the skew too flat, which lowers the prices of
-the puts, and most of the quotes are puts. Along rays the error of the skew is smaller, and
-that of the level shows. A rule therefore gains little or loses if it corrects only one of the
-two.
-
-\Cref{tab:power} has the rules of Table~\ref{A-tab:usual} of the article with the power of time. In every row and with either fit, averages of $V$ and of $V^2$ along rays are closer to the quotes with the power of time.
-With the linear level, averages of $V$ along rays are still closer than the usual rule on the Nasdaq-100 and the Russell~2000,
-but farther on the cycle and the monthly chain of the S\&P~500.
-
-% power.tex of make_numbers.py.
-\begin{table}[tbp]
-\centering\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lcccccc@{}}
-\toprule
- & \multicolumn{3}{c}{CVI} & \multicolumn{3}{c}{raw SVI}\\
-\cmidrule(lr){2-4}\cmidrule(l){5-7}
-chain & $k$, $V^2$ & $k/V$, $V^2$ & $k/V$, $V$ & $k$, $V^2$ & $k/V$, $V^2$ & $k/V$, $V$\\
-\midrule
-\rows{power}
-\bottomrule
-\end{tabular}
-\caption{Averages of $V^2$ at equal strike and averages along rays, all with the power of time: errors and standard errors as in
-Table~\ref{A-tab:usual} of the article. The asterisks and the bold numbers compare the three rules with the same fit.}
-\label{tab:power}
-\end{table}
-
 \section{All rules on the full chains}\label{sec:rules}
 
 \question{Does the choice of the rule matter if few expiries are
@@ -135,29 +63,30 @@ of call prices have larger ones. The tables of the
 article and \cref{tab:loose,tab:loose-second} have the other chains.
 
 \Cref{tab:intervals} compares averages of $V$ along rays with those of $V^2$ and with the five published rules that exclude
-arbitrage. Against averages of $V^2$ every interval is below zero, and so it is against four of the published rules. Against
-averages of strikes at equal probability all intervals on the sparse chains are below zero, but these averages are closer
-than ours by \nMonSpx\% on the monthly chain of the S\&P~500 and by \nProbRutLo\% to \nProbRutHi\% on the cycle and the
-monthly chain of the Russell~2000. Only the first of these intervals is above zero.
+arbitrage. With the observed volatility at the money, all intervals against averages of $V^2$ and four of the published rules are below
+zero, and so are those against averages of strikes at equal probability on the sparse chains. With the interpolated one there are three exceptions:
+averages of $V^2$ on the sparse chain of the Nasdaq-100 with the factor $2.2$, a local volatility constant in time on the monthly chain of
+the S\&P~500, and averages at equal probability on its sparse chain with the factor $5$.
 
 These intervals and the asterisks in the tables of the article can disagree if there are few blocks. The intervals are
 percentiles of the resamples, and the asterisks come from the test of Section~\ref{A-sec:design}, with Student's $t$. In
-\nTestApart{} of the \nTestPairs{} comparisons of \cref{tab:intervals,tab:changes} the interval excludes zero, but the
-difference has no asterisk. The reverse does not occur.
+\nTestApart{} of the \nTestPairs{} comparisons of \cref{tab:intervals,tab:changes} only one of the two finds a difference.
 
 % rules-full.tex of make_numbers.py.
 \begin{table}[tbp]
 \centering\footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lccc@{}}
+\begin{tabular}{@{}lcccccc@{}}
 \toprule
-rule & S\&P 500 & Nasdaq-100 & Russell 2000\\
+ & \multicolumn{3}{c}{interpolated volatility at the money} & \multicolumn{3}{c}{observed volatility at the money}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+rule & S\&P 500 & Nasdaq-100 & Russell 2000 & S\&P 500 & Nasdaq-100 & Russell 2000\\
 \midrule
-\multicolumn{4}{@{}l}{\emph{Rules that exclude arbitrage}}\\
+\multicolumn{7}{@{}l}{\emph{Rules that exclude arbitrage}}\\
 \rows{rules-full}
 \bottomrule
 \end{tabular}
-\caption{Errors of all rules on the full chains. All rules but the usual one have the level \eqref{eq:level-rule}. The first two rows exclude arbitrage under the
+\caption{Errors of all rules on the full chains, with either volatility at the money. The first two rows exclude arbitrage under the
 condition \eqref{A-eq:condition} on each smile, the others of the
 upper part without a condition. The rules of the lower part have no guarantee. The local volatility constant in time, the implicit step and the Bass martingale give no price at some
 hidden expiries, and their errors leave out the days of these (\cref{sec:models}).}
@@ -178,32 +107,32 @@ options on, & $k/V$, & equal & local & implicit & & call\\
 \rows{intervals}
 \bottomrule
 \end{tabular}
-\caption{Averages of $V$ along rays against the other rules of Table~\ref{A-tab:free} of the article, which exclude arbitrage, too: the paired changes, with 95\% intervals. A negative change means a smaller error along rays.}
+\caption{Averages of $V$ along rays against the other rules of Table~\ref{A-tab:free} of the article, which exclude arbitrage, too: the paired changes, with 95\% intervals, in two panels for the two volatilities at the money. A negative change means a smaller error along rays.}
 \label{tab:intervals}
 \end{table}
 
 \section{The rules without a guarantee}\label{sec:loose}
 
 \question{How much closer to the quotes are the rules without a guarantee, and is the difference more than chance?}{Section~\ref{A-sec:cost}}%
-On the sparse chains the errors of White's rule and of averages of the shape are up to \nCloseBest\% below ours. Only on
-the Nasdaq-100 at the factor $2.2$ are they slightly above. Averages at equal $d_1$ or $d_2$ are between \nDeltaBest\% closer and \nDeltaWorst\% farther.
-On the cycle the best rule without a guarantee has errors
-\nCycleCostSpx\% below those of $V$ along rays on the S\&P~500 and \nCycleCostRut\% on the
-Russell~2000, and on the Nasdaq-100 none of them is closer. \Cref{tab:changes} has the changes from the usual rule and from
-three rules without a guarantee to ours, with intervals, and \cref{tab:loose,tab:loose-second} have the errors of the rules
-without a guarantee, with either fit.
+% HOLD
+\Cref{tab:changes} has the changes from equal strike and from three rules without a guarantee to ours, with intervals, and
+\cref{tab:loose,tab:loose-second} have the errors of the rules without a guarantee, with either fit. The rule that is most often close to
+ours, or closer, is the one with averages of the shape. With the observed volatility at the money its errors are between \nShapeBestObs\% below
+ours and \nShapeWorstObs\% above.
 
-\paragraph{All rows together.} Over the \nRows{} rows, the geometric mean of the ratios of the errors is \nPoolWhite\% above
-one against White's rule (95\% interval from \nPoolWhiteLo\% to \nPoolWhiteHi\%) and \nPoolShape\% against averages of the shape
-(\nPoolShapeLo\% to \nPoolShapeHi\%). It is \nPoolOne\% below one at equal $d_1$ (\nPoolOneLo\% to \nPoolOneHi\%) and
-\nPoolTwo\% below at equal $d_2$ (\nPoolTwoLo\% to \nPoolTwoHi\%). With raw SVI these four numbers are \nPoolWhiteSecond\%,
-\nPoolShapeSecond\%, \nPoolOneSecond\% and \nPoolTwoSecond\%. With either fit only the interval at equal $d_1$ contains zero.
+\paragraph{All rows together.} Over the \nRows{} rows, and with the observed volatility at the money, the geometric mean of the ratios of our
+error to that of another rule is \nPoolStrikeObs\% below one against equal strike (95\% interval from \nPoolStrikeLoObs\% to
+\nPoolStrikeHiObs\%) and \nPoolWhiteObs\% below one against White's rule (\nPoolWhiteLoObs\% to \nPoolWhiteHiObs\%).
+Against the other three the change is \nPoolOneSignObs\% at equal $d_1$ (from \nPoolOneLoObs\% to \nPoolOneHiObs\%), \nPoolTwoSignObs\% at equal $d_2$
+(\nPoolTwoLoObs\% to \nPoolTwoHiObs\%) and \nPoolShapeSignObs\% against averages of the shape (\nPoolShapeLoObs\% to
+\nPoolShapeHiObs\%). With raw SVI these five changes are \nPoolStrikeSignSecondObs\%, \nPoolWhiteSignSecondObs\%,
+\nPoolOneSignSecondObs\%, \nPoolTwoSignSecondObs\% and \nPoolShapeSignSecondObs\%.
 All rows count alike, although they share days and markets. The intervals take
 this into account, because the blocks of the calendar are drawn for all rows together.
 
 \paragraph{The skew of these rules.} In Table~\ref{A-tab:factors} of the article, White's rule has the factor $(\gamma-1)^2$, if
-the implied volatility at the money is the same at all expiries. Averages of the shape have the same factor: with the weight $s$
-of \eqref{eq:level-rule} they put the points $(\log V(0),\,V'(0))$ on a chord. At equal delta the factor is that of averages of
+the implied volatility at the money is the same at all expiries. Averages of the shape have the same factor, if their weight is the position $\mu$ of \eqref{A-eq:skew}, that is,
+$\log\bigl(V_T(0)/V_a(0)\bigr)/\log\bigl(V_b(0)/V_a(0)\bigr)$: then they put the points $(\log V(0),\,V'(0))$ on a chord. At equal delta the factor is that of averages of
 $V$ along rays, to leading order.
 
 % changes.tex of make_numbers.py.
@@ -214,12 +143,12 @@ $V$ along rays, to leading order.
 \toprule
  & & \multicolumn{4}{c}{change (\%) of the error to $k/V$, $V$ from}\\
 \cmidrule(l){3-6}
-options on & chain & usual rule & $d_1$, $V$ & $d_2$, $V$ & $k/\sqrt T$, $\log V$\\
+options on & chain & $k$, $V^2$ & $d_1$, $V$ & $d_2$, $V$ & $k/\sqrt T$, $\log V$\\
 \midrule
 \rows{changes}
 \bottomrule
 \end{tabular}
-\caption{Averages of $V$ along rays against the usual rule and three rules without a guarantee: the paired changes for Tables~\ref{A-tab:usual} and~\ref{A-tab:cost} of the article, with 95\% intervals. A
+\caption{Averages of $V$ along rays against those of $V^2$ at equal strike and three other rules without a guarantee: the paired changes for Tables~\ref{A-tab:usual} and~\ref{A-tab:cost} of the article, with 95\% intervals, in two panels for the two volatilities at the money. A
 negative change means a smaller error along rays.}
 \label{tab:changes}
 \end{table}
@@ -228,25 +157,25 @@ negative change means a smaller error along rays.}
 \begin{table}[tbp]
 \centering\footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}llccccccc@{}}
+\begin{tabular}{@{}llcccccc@{}}
 \toprule
- & & $k/V$, & usual & $k$, & $k/\sqrt T$, & $d_1$, & $d_2$, & $k/V(0)$,\\
-options on & chain & $V$ & rule & $V^2$ & $\log V$ & $V$ & $V$ & $V^2/V(0)^2$\\
+ & & $k/V$, & $k$, & $k/\sqrt T$, & $d_1$, & $d_2$, & $k/V(0)$,\\
+options on & chain & $V$ & $V^2$ & $\log V$ & $V$ & $V$ & $V^2/V(0)^2$\\
 \midrule
 \rows{loose}
 \bottomrule
 \end{tabular}
-\caption{Our rule, the usual rule and the rules without a guarantee, with CVI: errors in half-spreads beyond two weeks. The smallest error of each row is in bold.}
+\caption{Our rule and the rules without a guarantee, with CVI: errors in half-spreads beyond two weeks, in two panels for the two volatilities at the money. The smallest error of each row is in bold.}
 \label{tab:loose}
 \end{table}
 
 \begin{table}[tbp]
 \centering\footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}llccccccc@{}}
+\begin{tabular}{@{}llcccccc@{}}
 \toprule
- & & $k/V$, & usual & $k$, & $k/\sqrt T$, & $d_1$, & $d_2$, & $k/V(0)$,\\
-options on & chain & $V$ & rule & $V^2$ & $\log V$ & $V$ & $V$ & $V^2/V(0)^2$\\
+ & & $k/V$, & $k$, & $k/\sqrt T$, & $d_1$, & $d_2$, & $k/V(0)$,\\
+options on & chain & $V$ & $V^2$ & $\log V$ & $V$ & $V$ & $V^2/V(0)^2$\\
 \midrule
 \rows{loose-second}
 \bottomrule
@@ -285,7 +214,8 @@ Over all chains and both fits, the usual rule fails for \nBadUsual{} of \nPairs{
 basis points the implied volatility at the later date is too low. Between all expiries of an index the median is at most $\nFallsMedian$ basis points with
 CVI and $\nFallsMedianSecond$ with raw SVI. On the cycle and the sparse chains it is larger, at most $\nFallsFewMedian$ and $\nFallsFewMedianSecond$ basis points.
 Over all chains the largest fall is \nFallsLargest{} basis points with CVI and \nFallsLargestSecond{} with
-raw SVI. None is larger than half the bid--ask spread at the same place (\cref{tab:falls,tab:falls-second}). They are too small to trade on. They matter for a local volatility, whose square is
+raw SVI. Only on \nFallsAbove{} pairs of expiries, both of the S\&P~500 with raw SVI, is the fall larger than half the bid--ask spread at the same place, and there only
+slightly (\cref{tab:falls,tab:falls-second}). The falls are too small to trade on. They matter for a local volatility, whose square is
 negative where the total variance decreases.
 
 We also asked
@@ -314,15 +244,15 @@ lower. The coordinate $k/V$ moves only as fast as the volatility grows, and aver
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}llcccccc@{}}
 \toprule
- & & $k/V$, & usual & $k/\sqrt T$, & $d_1$, & $d_2$, & $k/V(0)$,\\
-options on & expiries kept & $V$ & rule & $\log V$ & $V$ & $V$ & $V^2/V(0)^2$\\
+ & & $k/V$, & $k$, & $k/\sqrt T$, & $d_1$, & $d_2$, & $k/V(0)$,\\
+options on & expiries kept & $V$ & $V^2$ & $\log V$ & $V$ & $V$ & $V^2/V(0)^2$\\
 \midrule
 \rows{surfaces}
 \bottomrule
 \end{tabular}
 \caption{Share of the days (\%) on which the rule fails at some date between the first and
 the last kept expiry: a negative density, or a total variance that decreases in time at some
-strike. All smiles are fitted by CVI. The
+strike. This does not depend on the volatility at the money, because the rules average with all weights. All smiles are fitted by CVI. The
 rows of the cycle are means over its three cases. \Cref{tab:tested} has White's rule on the other chains.}
 \label{tab:surfaces}
 \end{table}
@@ -331,7 +261,7 @@ rows of the cycle are means over its three cases. \Cref{tab:tested} has White's 
 between the quotes, neither $g$ nor the growth of the total variance in time is below $-10^{-9}$. For
 the other pairs, averages of $V$ along rays take its place.
 
-\Cref{tab:tested} has the results with CVI. The errors are within \nTestedWhite\% of those of White's rule. The rows of the cycle
+\Cref{tab:tested} has the results with CVI and the interpolated volatility at the money. The errors are within \nTestedWhite\% of those of White's rule. The rows of the cycle
 are means over its three cases. The last two columns show how often the test decides: the share of the days on which at least one pair fails it, and the share of the nights on which at least one pair changes its rule.
 For the nights we follow each pair of expiries that are neighbors on two consecutive days, at most four calendar days apart.
 With raw SVI the errors are within \nTestedWhiteSecond\%.
@@ -353,7 +283,7 @@ options on & chain & $\log V$ & test & $V$ & from $k/V$, $V$ & failure (\%) & a 
 \rows{tested}
 \bottomrule
 \end{tabular}
-\caption{White's rule, used where it passes the test, and averages of $V$ along rays elsewhere: errors in
+\caption{White's rule, used where it passes the test, and averages of $V$ along rays elsewhere, with the interpolated volatility at the money: errors in
 half-spreads beyond two weeks, with 95\% intervals for the change from averages along rays alone, the share of the
 days on which a pair fails the test, and the share of the nights on which a pair changes its rule.}
 \label{tab:tested}
@@ -365,8 +295,8 @@ days on which a pair fails the test, and the share of the nights on which a pair
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}llcccccc@{}}
 \toprule
- & & $k/V$, & usual & $k/\sqrt T$, & $d_1$, & $d_2$, & $k/V(0)$,\\
-options on & expiries kept & $V$ & rule & $\log V$ & $V$ & $V$ & $V^2/V(0)^2$\\
+ & & $k/V$, & $k$, & $k/\sqrt T$, & $d_1$, & $d_2$, & $k/V(0)$,\\
+options on & expiries kept & $V$ & $V^2$ & $\log V$ & $V$ & $V$ & $V^2/V(0)^2$\\
 \midrule
 \rows{surfaces-second}
 \bottomrule
@@ -413,74 +343,16 @@ options on & chain & pairs & that fall & fall & fall & spread & above (\%) & quo
 \label{tab:falls-second}
 \end{table}
 
-\section{The level and the coordinate}\label{sec:all-data}
-
-\question{How much of the gain over the usual rule comes from the level, and how much from the
-rays?}{Section~\ref{A-sec:maturity}}%
-Both matter. \Cref{tab:levels} has the
-errors on all chains for three levels.
-\Cref{tab:same} gives the change from equal strike to rays at each level.
-\begin{itemize}
-\item On the full chains of the indexes all these errors are small, and the choice of the
-  rule hardly matters.
-\item On the monthly chains the rays with the power of time are closer to the quotes than equal strike and the usual
-  rule on all three indexes. With the linear level they are farther than the usual rule on the S\&P~500.
-\item With the hidden level only the error in the shape of the smile is left. This is the
-  cleanest comparison of the two coordinates, and there the rays have the smaller error on
-  every chain of every index.
-\end{itemize}
-
-% levels-DATA of rules_tex.py.
-\begin{table}[tbp]
-\centering\footnotesize
-\setlength{\tabcolsep}{1.9pt}
-\begin{tabular}{@{}llcccccccc@{}}
-\toprule
-\levelshead
-\midrule
-\rows{levels-spx}
-\rows{levels-ndx}
-\rows{levels-rut}
-\bottomrule
-\end{tabular}
-\caption{Errors of averages of $V^2$ at equal strike and of $V$ along rays for three levels.
-The first column of errors is the usual rule. The last two columns are for rays with the
-power of time: the change of their error from that of equal strike with the same level, and
-from that of the usual rule.}
-\label{tab:levels}
-\end{table}
-
-% same-DATA of rules_tex.py.
-\begin{table}[tbp]
-\centering\footnotesize
-\setlength{\tabcolsep}{5pt}
-\begin{tabular}{@{}llccc@{}}
-\toprule
- & & \multicolumn{3}{c}{change (\%) from $k$, $V^2$ to $k/V$, $V$, by the level}\\
-\cmidrule(l){3-5}
-data & chain & linear & power of time & hidden\\
-\midrule
-\rows{same-spx}
-\rows{same-ndx}
-\rows{same-rut}
-\bottomrule
-\end{tabular}
-\caption{The change of the error from averages of $V^2$ at equal strike to averages of $V$
-along rays, both with the same level.}
-\label{tab:same}
-\end{table}
-
 \section{Other ways to compare}\label{sec:robust}
 
 \question{Do the results depend on the fit, on the weights, on the strikes or on the unit of the error?}{Sections~\ref{A-sec:design}
 and~\ref{A-sec:maturity}}%
-No. \Cref{tab:robust} repeats the two main comparisons on the sparse chains with other choices: one weight for each hidden
+% HOLD
+With the observed volatility at the money they do not. \Cref{tab:robust} repeats the main comparison, of averages of $V$ along rays with those of $V^2$ at equal strike, on the sparse chains with other choices: one weight for each hidden
 expiry instead of one for each quote, intervals from single weeks or from blocks of 13 weeks, smiles fitted by raw SVI, or no
-fit at all, only straight lines through the middle of the quoted spreads. With every choice the rays are closer to the quotes
-than both rules, and no interval contains zero.
-
-\Cref{tab:robust-cycle} has the same choices for the cycle. With raw SVI, without a fit and with one weight for each
-hidden expiry, the errors along rays are \nCycleOtherLo\% to \nCycleOtherHi\% below those of the usual rule.
+fit at all, only straight lines through the middle of the quoted spreads. With every choice and the observed volatility at the money the rays are closer to the quotes,
+and no interval contains zero. With the interpolated one the changes are smaller, and some intervals contain zero.
+\Cref{tab:robust-cycle} has the same choices for the cycle.
 
 % robust-cycle.tex of make_numbers.py (robust.csv of rules-report).
 \begin{table}[tbp]
@@ -493,8 +365,8 @@ hidden expiry, the errors along rays are \nCycleOtherLo\% to \nCycleOtherHi\% be
 \rows{robust-cycle}
 \bottomrule
 \end{tabular}
-\caption{The cycle: the change (\%) of the error along rays with other choices, from the usual rule, with 95\%
-intervals in brackets.}
+\caption{The cycle: the change (\%) of the error from $V^2$ at equal strike to $V$ along rays with other choices, in two panels for the two
+volatilities at the money, with 95\% intervals in brackets.}
 \label{tab:robust-cycle}
 \end{table}
 
@@ -514,16 +386,16 @@ At every strike each of the \nSviSmiles{} smiles of the indexes satisfies one
 of the two conditions of Theorem~\ref{A-thm:rays}, already for averages of $V$, and also the weaker condition \eqref{A-eq:weaker} for
 averages of $V^2$. The theorem asks both smiles of a pair for the same condition on a ray.
 Between the quotes all pairs satisfy it, but far beyond them not all do. \Cref{tab:usual-second} is Table~\ref{A-tab:usual} of
-the article with this fit. On the cycle of the
-indexes the errors of averages of $V$ along rays are \nSviCycleLo\% to
-\nSviCycleHi\% below those of the usual rule, and on their sparse chains \nSviSparseLo\% to \nSviSparseHi\%. For averages of $V^2$ along
-rays these numbers are \nSviSquareCycleLo\% to \nSviSquareCycleHi\% and \nSviSquareSparseLo\% to \nSviSquareSparseHi\%. On the same
-chains the rules with a local volatility constant in time, one implicit step, the Bass martingale or averages of call prices have \nSviFreeLo{} to
-\nSviFreeHi{} times the errors of the usual rule. The Bass martingale gives no price at some hidden expiry on up to
+the article with this fit.
+
+% HOLD
+With the observed volatility at the money the errors of averages of $V$ along rays are \nSviCycleLoObs\% to
+\nSviCycleHiObs\% below those at equal strike on the cycle of the indexes, and \nSviSparseLoObs\% to \nSviSparseHiObs\% on their sparse chains. For averages of $V^2$ along
+rays these numbers are \nSviSquareCycleLoObs\% to \nSviSquareCycleHiObs\% and \nSviSquareSparseLoObs\% to \nSviSquareSparseHiObs\%. On the same
+chains the rules with a local volatility constant in time, one implicit step, the Bass martingale or averages of call prices have \nSviFreeLoObs{} to
+\nSviFreeHiObs{} times the errors at equal strike. The Bass martingale gives no price at some hidden expiry on up to
 \nSviBassNone\% of the days of a chain, and the local volatility constant in time on up to \nSviDiffusionNone\%. Their errors
-leave these days out. Over all rows of the table, the errors of averages of $V$ along rays are
-about those at equal $d_1$, \nPoolTwoSecond\% below those at equal $d_2$ and \nPoolWhiteSecond\% above those of White's rule.
-Where they differ significantly from another rule of the article's tables with CVI, they never differ significantly in the other
+leave these days out. Where averages of $V$ along rays differ significantly from another rule of the article's tables with CVI, they never differ significantly in the other
 direction with raw SVI.
 
 % usual-second.tex of make_numbers.py.
@@ -543,28 +415,26 @@ options on, & \multicolumn{3}{c}{interpolated volatility at the money} & \multic
 \label{tab:usual-second}
 \end{table}
 
-\Cref{tab:regions} splits the quotes by $|k|/V(0)$, the distance of their strike from the
-money in standard deviations, with the $V(0)$ of the hidden expiry. On the S\&P~500 and the
-Nasdaq-100 the gain over the usual rule is greatest within one standard deviation,
-where it comes mostly, or to about half, from the level. The gain over equal strike grows with the distance
-from the money, where the coordinate matters. \Cref{tab:monthly} does the same on the
-monthly chains. There the rays are closer than the usual rule, too, in all but two of the nine classes: beyond $2.5$ standard
-deviations on the S\&P~500 and within one on the Nasdaq-100 the usual rule is slightly closer, and both intervals contain
-zero.
+% HOLD
+\paragraph{By strike.} \Cref{tab:regions} splits the quotes by $|k|/V(0)$, the distance of their strike from the
+money in standard deviations, with the $V(0)$ of the hidden expiry. With the observed volatility at the money the rays are closer than equal strike in every
+class on the sparse chains, and in all nine classes of the monthly chains (\cref{tab:monthly}). With the interpolated one the error
+of the volatility at the money is the same for both rules. It is the largest part of the error near the money, so there the two rules differ least.
 
-\Cref{tab:points} has the errors in points of implied volatility. Measured to the middle of the spread instead, the errors along rays on the two sparse chains of the S\&P~500 are
-\nMidTwo\% and \nMidFive\% below those of the usual rule.
+\paragraph{Other units.} \Cref{tab:points} has the errors in points of implied volatility, and the share of the quotes whose spread contains the
+price of the rule. Measured to the middle of the spread instead, and with the observed volatility at the money, the errors along rays on the two sparse chains of the S\&P~500 are
+\nMidTwo\% and \nMidFive\% below those at equal strike.
 
 % robust-DATA of rules_tex.py.
 \begin{table}[tbp]
 \centering\footnotesize
-\setlength{\tabcolsep}{4pt}
+\setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
- & \multicolumn{2}{c}{factor $2.2$, change (\%) from} &
- \multicolumn{2}{c}{factor $5$, change (\%) from}\\
+ & \multicolumn{2}{c}{factor $2.2$, volatility at the money} &
+ \multicolumn{2}{c}{factor $5$, volatility at the money}\\
 \cmidrule(lr){2-3}\cmidrule(l){4-5}
- & usual rule & $k$, $V^2$ & usual rule & $k$, $V^2$\\
+ & interpolated & observed & interpolated & observed\\
 \midrule
 \multicolumn{5}{@{}l}{\emph{S\&P 500}}\\
 \rows{robust-spx}
@@ -576,8 +446,7 @@ zero.
 \rows{robust-rut}
 \bottomrule
 \end{tabular}
-\caption{The change of the error along rays with other choices, from the
-usual rule and from equal strike.}
+\caption{The change (\%) of the error from $V^2$ at equal strike to $V$ along rays with other choices, with 95\% intervals in brackets.}
 \label{tab:robust}
 \end{table}
 
@@ -587,10 +456,10 @@ usual rule and from equal strike.}
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
- & \multicolumn{2}{c}{factor $2.2$, change (\%) from} &
- \multicolumn{2}{c}{factor $5$, change (\%) from}\\
+ & \multicolumn{2}{c}{factor $2.2$, volatility at the money} &
+ \multicolumn{2}{c}{factor $5$, volatility at the money}\\
 \cmidrule(lr){2-3}\cmidrule(l){4-5}
- & usual rule & $k$, $V^2$ & usual rule & $k$, $V^2$\\
+ & interpolated & observed & interpolated & observed\\
 \midrule
 \multicolumn{5}{@{}l}{\emph{S\&P 500}}\\
 \rows{regions-spx}
@@ -611,35 +480,37 @@ from the money.}
 \begin{table}[tbp]
 \centering\footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lccccc@{}}
+\begin{tabular}{@{}lcccccc@{}}
 \toprule
- & \multicolumn{3}{c}{error} & \multicolumn{2}{c}{change (\%) to $k/V$, $V$ from}\\
-\cmidrule(lr){2-4}\cmidrule(l){5-6}
- & usual rule & $k$, $V^2$ & $k/V$, $V$ & usual rule & $k$, $V^2$\\
+ & \multicolumn{3}{c}{interpolated volatility at the money} & \multicolumn{3}{c}{observed volatility at the money}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+ & $k$, $V^2$ & $k/V$, $V$ & change (\%) & $k$, $V^2$ & $k/V$, $V$ & change (\%)\\
 \midrule
-\multicolumn{6}{@{}l}{\emph{S\&P 500}}\\
+\multicolumn{7}{@{}l}{\emph{S\&P 500}}\\
 \rows{monthly-spx}
 \addlinespace
-\multicolumn{6}{@{}l}{\emph{Nasdaq-100}}\\
+\multicolumn{7}{@{}l}{\emph{Nasdaq-100}}\\
 \rows{monthly-ndx}
 \addlinespace
-\multicolumn{6}{@{}l}{\emph{Russell 2000}}\\
+\multicolumn{7}{@{}l}{\emph{Russell 2000}}\\
 \rows{monthly-rut}
 \bottomrule
 \end{tabular}
-\caption{The monthly chains by the distance of the strike from the money.}
+\caption{The monthly chains by the distance of the strike from the money: errors in half-spreads, and the change from the first to the second rule.}
 \label{tab:monthly}
 \end{table}
 
 % points-DATA of rules_tex.py.
 \begin{table}[tbp]
 \centering\footnotesize
-\begin{tabular}{@{}llcccccc@{}}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llcccccccc@{}}
 \toprule
- & & \multicolumn{3}{c}{error (points)} & \multicolumn{3}{c}{inside the spread
+ & & \multicolumn{4}{c}{error (points)} & \multicolumn{4}{c}{inside the spread
  (\%)}\\
-\cmidrule(lr){3-5}\cmidrule(l){6-8}
-data & chain & usual rule & $k$, $V^2$ & $k/V$, $V$ & usual rule & $k$, $V^2$ & $k/V$, $V$\\
+\cmidrule(lr){3-6}\cmidrule(l){7-10}
+ & & \multicolumn{2}{c}{interpolated} & \multicolumn{2}{c}{observed} & \multicolumn{2}{c}{interpolated} & \multicolumn{2}{c}{observed}\\
+data & chain & $k$, $V^2$ & $k/V$, $V$ & $k$, $V^2$ & $k/V$, $V$ & $k$, $V^2$ & $k/V$, $V$ & $k$, $V^2$ & $k/V$, $V$\\
 \midrule
 \rows{points-spx}
 \rows{points-ndx}
@@ -647,8 +518,7 @@ data & chain & usual rule & $k$, $V^2$ & $k/V$, $V$ & usual rule & $k$, $V^2$ & 
 \bottomrule
 \end{tabular}
 \caption{Mean distance to the bid--ask spread in points of implied volatility, and the share
-of the hidden quotes whose spread contains the price of the rule, for the usual rule, equal
-strike and rays.}
+of the hidden quotes whose spread contains the price of the rule, with either volatility at the money.}
 \label{tab:points}
 \end{table}
 
@@ -660,8 +530,8 @@ The chains of single stocks are sparse by themselves at short maturities. Their 
 a week apart, so the second one is usually at least twice as far away as the first. Every
 quarter the company announces its results, and the smiles of all later expiries contain the
 variance of this event \citep[equation~(3)]{dubinsky2019option}. The time to expiry says nothing about its size. So in \cref{tab:stocks,tab:stock-rules} every
-rule has the hidden level, which nobody knows in practice, and the errors compare the
-coordinates only. Table~\ref{A-tab:stock-levels} of the article has the errors with the levels that can be computed.
+rule has the observed volatility at the money, and the errors compare only how the rules carry over the shape of the
+smiles. Table~\ref{A-tab:stock-levels} of the article also has the interpolated one.
 
 % typed in the next two paragraphs: the announcements of the run on stocks.
 \paragraph{Names.} We took the members of the S\&P~500 or the Nasdaq-100 on June 1, 2023,
@@ -714,7 +584,7 @@ days & expiries & closes & $k$, $V^2$ & $k/V$, $V$ & change (\%) & $k$, $V^2$ & 
 \end{tabular}
 \caption{Single stocks, with the number of closes with calls, that is, of
 days of one company: errors of equal strike and of rays at the hidden expiries, both with
-the hidden level. The intervals resample blocks of four weeks of announcements. Left: calls at all
+the observed volatility at the money. The intervals resample blocks of four weeks of announcements. Left: calls at all
 strikes. Right: puts below and calls above the price of the stock,
 the puts without their value of early exercise. On the right the number of closes differs by at most \nClosesApart{} from the one printed.}
 \label{tab:stocks}
@@ -729,23 +599,13 @@ event moves the price by the same factor whatever the expiry. But a rule that ta
 variance of the event out of the later smile, averages the rest at equal strike and adds the
 variance back has \nWithoutEventLo{} to \nWithoutEventHi{} times the error of equal strike.
 
-\paragraph{The level.} Table~\ref{A-tab:stock-levels} of the article has the errors with a level that can be
-computed. There the choice of the level matters more than that of the coordinate. If both have the same level, the rays gain less over equal strike than with the hidden
-level. Before announcements and with the power of time they even lose, if
-the second expiry or all between the first and the last are hidden: their errors are \nLevelPowerLo\% to \nLevelPowerHi\% above those at equal strike on calls and \nLevelPowerOtmLo\% to \nLevelPowerOtmHi\% above them on the options out of the money.
-
-That table leaves out the design with the event in between. If the announcement lies between the two kept
-expiries, averages along rays have errors \nLinearAcross\% above those of the usual rule with the linear
-level (from \nLinearAcrossLow\% to \nLinearAcrossHigh\%), and \nCompleteAcross\% above them with the power
-of time (from \nCompleteAcrossLow\% to \nCompleteAcrossHigh\%). The two smiles do not show on which
-day the variance of the event enters.
+% HOLD
+With the interpolated volatility at the money the errors along rays are here \nAcrossInt\% above those of the usual rule (95\% interval from
+\nAcrossLowInt\% to \nAcrossHighInt\%). The two smiles do not show on which day the variance of the event enters.
 
 \paragraph{The local volatility.} \Cref{tab:stock-local} compares the local volatility between the monthly expiries with that of the smiles
-fitted to all expiries, as \cref{sec:products} does for the indexes. At the same level the two coordinates come about equally close to it: no change is larger than $\nLocalStockSame$\%. Before
-announcements averages along rays with the power of time are \nLocalStockPower\% farther from it than the usual rule, because
-of the level. On ordinary days all intervals contain zero. With raw SVI no change at the same level is larger than
-\nLocalStockSameSecond\% either, and before announcements averages along rays with the power of time are
-\nLocalStockPowerSecond\% farther from it than the usual rule.
+fitted to all expiries, as \cref{sec:products} does for the indexes. With the same volatility at the money the two rules come about equally close to it: no change is larger than $\nLocalStockSame$\%
+with CVI or \nLocalStockSameSecond\% with raw SVI.
 
 % stocks-local.tex of make_numbers.py (local.csv of the report on stocks).
 \begin{table}[tbp]
@@ -755,13 +615,13 @@ of the level. On ordinary days all intervals contain zero. With raw SVI no chang
 \toprule
  & \multicolumn{3}{c}{before results} & \multicolumn{3}{c}{ordinary days}\\
 \cmidrule(lr){2-4}\cmidrule(l){5-7}
-level & $k$, $V^2$ & $k/V$, $V$ & change (\%) & $k$, $V^2$ & $k/V$, $V$ & change (\%)\\
+volatility at the money & $k$, $V^2$ & $k/V$, $V$ & change (\%) & $k$, $V^2$ & $k/V$, $V$ & change (\%)\\
 \midrule
 \rows{stocks-local}
 \bottomrule
 \end{tabular}
 \caption{Single stocks with the monthly expiries kept: mean distance of the local volatility of equal strike and of rays from that of the smiles fitted
-to all expiries, in points. In the last row equal strike has the linear level, as in the usual rule, and rays have the power of time.}
+to all expiries, in points.}
 \label{tab:stock-local}
 \end{table}
 
@@ -780,9 +640,9 @@ bid nor its ask has an implied volatility.
 \setlength{\tabcolsep}{1.3pt}
 \begin{tabular}{@{}llcccccccccc@{}}
 \toprule
- & & & \multicolumn{5}{c}{CVI} & \multicolumn{5}{c}{raw SVI}\\
-\cmidrule(lr){4-8}\cmidrule(l){9-13}
- & & & \multicolumn{2}{c}{before results} & \multicolumn{2}{c}{ordinary} & event
+ & & \multicolumn{5}{c}{CVI} & \multicolumn{5}{c}{raw SVI}\\
+\cmidrule(lr){3-7}\cmidrule(l){8-12}
+ & & \multicolumn{2}{c}{before results} & \multicolumn{2}{c}{ordinary} & event
  & \multicolumn{2}{c}{before results} & \multicolumn{2}{c}{ordinary} & event\\
 rule & proof & second & all & second & all & between & second & all
  & second & all & between\\
@@ -790,7 +650,7 @@ rule & proof & second & all & second & all & between & second & all
 \rows{stocks-rules}
 \bottomrule
 \end{tabular}
-\caption{Single stocks: errors of all rules on calls with the hidden level, when the second
+\caption{Single stocks: errors of all rules on calls with the observed volatility at the money, when the second
 expiry after the announcement is hidden, or all between the first and the last. The column
 ``proof'' says whether the rule excludes arbitrage for smiles with straight wings, under a
 condition on each smile ($k/V$, $V$ and $k/V$, $V^2$) or without one. The second rule takes the variance of the event out of
@@ -814,11 +674,11 @@ two weeks the points of the three indexes are close to a line in $V(0)$ and far 
 lines fit about equally well, and the second is a little closer on most days.
 
 By the exponent, the rays should be closer than equal strike where it is below $3/2$, and farther where it is above. On the
-S\&P~500 (Table~\ref{A-tab:maturity} of the article) this holds in all four classes of maturity and on both sparse chains. On
-the two other indexes (\cref{tab:maturity-indexes}) it fails in three of the eight classes. For the Russell~2000 the
-exponent is \nGammaRutMonth{} between 14 and 60 days, but there the rays have the smaller error on both chains. Within two
-weeks it is \nGammaNdxShort{} on the Nasdaq-100 and \nGammaRutShort{} on the Russell~2000, which is wrong on one of the two
-chains, by at most \nGammaWrong\% of the error. In two of the three classes the interval of the exponent contains $3/2$.
+S\&P~500 (Table~\ref{A-tab:maturity} of the article) this holds beyond two weeks on both sparse chains, with the observed volatility at the money. On
+the two other indexes (\cref{tab:maturity-indexes}) there is one exception, the Russell~2000 between 14 and 60 days: the
+exponent is \nGammaRutMonth, but the rays have the smaller error on both chains. Within two weeks the exponent of the S\&P~500 is slightly above $3/2$,
+and the rays are closer on one of the two chains. In all, the favored rule is the farther one on at
+least one sparse chain in \nGammaWrong{} of the 12 classes.
 
 % lines-DATA of rules_tex.py.
 \begin{table}[tbp]
@@ -865,8 +725,8 @@ equal strike where it is below $3/2$.
 \bottomrule
 \end{tabular}
 \caption{The two other indexes by maturity of the hidden expiry: the exponent $\gamma$ of the skew,
-the mean size of the relative error of the skew with the hidden level, and the errors of the
-prices. The article has the same table for the S\&P~500. Expiries at which $V'(0)$ is smaller than 1\% of its median size on
+the mean size of the relative error of the skew with the observed volatility at the money, and the errors of the
+prices with either one. The article has the same table for the S\&P~500. Expiries at which $V'(0)$ is smaller than 1\% of its median size on
 the index are left out. The errors of the skew also leave out those at which $V'(0)$, there or at a neighbor, is not
 negative, and those at which $V(0)$ is not between its values at the neighbors. In all these are \nSkewNoneSpx{} of the
 \nSkewAllSpx{} hidden expiries of the S\&P~500, \nSkewNoneNdx{} of the \nSkewAllNdx{} of the Nasdaq-100 and \nSkewNoneRut{} of the
@@ -882,33 +742,32 @@ At every hidden expiry of the full chain and the sparse chain with the factor $2
 call, or rather the call spread between two neighboring strikes per unit of their distance; a
 variance swap; a call that starts at the money at the hidden expiry and ends at the next one
 that is kept, under the local volatility of the surface; and this local volatility itself.
-\Cref{tab:money} shows how far three rules are from averages along rays.
+\Cref{tab:money} shows how far the usual rule and averages of call prices are from averages of $V$ along rays, all with the interpolated volatility at the money.
 
+% HOLD
 A product that pays at one date hardly depends on the rule if volatilities are averaged, even on the sparse
 chain. Averages of call prices move a variance swap by more than half its spread. For a
 digital call the usual rule and averages along rays differ on average by at most $\nDigital$
 percentage points, and for a variance swap by less than half its spread. A product that
 depends on two dates does depend on the rule. The volatility of the call that starts at the
-hidden expiry changes by about half the spread of an option at the money, mostly because of
-the level. The local volatility changes by more than that, and away from the money the
-coordinate alone changes it about as much. On the full chain the changes of these two products
+hidden expiry changes by about half the spread of an option at the money, and the local volatility by more than that, most of all away from the money. On the full chain the changes of these two products
 are \nProductsLo{} to \nProductsHi{} times smaller.
 
 % money-DATA of rules_tex.py.
 \begin{table}[tbp]
 \centering\footnotesize
-\begin{tabular}{@{}lcccccc@{}}
+\begin{tabular}{@{}lccccc@{}}
 \toprule
- & \multicolumn{2}{c}{full chain} & \multicolumn{4}{c}{factor $2.2$}\\
-\cmidrule(lr){2-3}\cmidrule(l){4-7}
- & half & usual & half & usual & $k$, & call\\
- & spread & rule & spread & rule & $V^2$ & prices\\
+ & \multicolumn{2}{c}{full chain} & \multicolumn{3}{c}{factor $2.2$}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-6}
+ & half & usual & half & usual & call\\
+ & spread & rule & spread & rule & prices\\
 \midrule
 \rows{money-spx}
 \bottomrule
 \end{tabular}
-\caption{The S\&P~500: mean size of the difference between averages of $V$ along rays and three other
-rules, next to half the bid--ask spread, in percentage points (of probability for the digital
+\caption{The S\&P~500: mean size of the difference between averages of $V$ along rays and two other
+rules, all with the interpolated volatility at the money, next to half the bid--ask spread, in percentage points (of probability for the digital
 call, of volatility for the rest); s.d.\ stands for standard deviations from the money. The
 digital's spread is that of two calls at neighboring strikes, divided by the distance of
 these strikes, so it is wide. The variance swap's comes from the bids and the asks of its
@@ -922,7 +781,7 @@ next kept expiry. Where one of the two rules that we compare does not have it, w
 \paragraph{Which local volatility is right?} The market does not quote it, but the smiles
 fitted to all expiries give one. \Cref{tab:local} compares the sparse chains with it, at the
 hidden expiries, on average over the strikes at $0$, $\pm1$ and $\pm2$ standard deviations.
-Averages along rays are closer to it than the usual rule on every sparse chain. The local
+Averages of $V$ along rays are closer to it than equal strike on every sparse chain, with either volatility at the money. The local
 variance is $\partial_T(V^2)/g$, with $g$ from the smile at the hidden expiry. The derivative
 in time is a difference at equal strike between two dates: the closest expiry of the full
 chain that is at least 15\% later, and the closest one at least 13\% earlier. For
@@ -932,11 +791,12 @@ are what it gives at the same three dates between the two kept neighbors.
 % local-DATA of rules_tex.py.
 \begin{table}[tbp]
 \centering\footnotesize
-\begin{tabular}{@{}llccccl@{}}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llcccccc@{}}
 \toprule
- & & \multicolumn{3}{c}{error (points)} & change (\%) to $k/V$, $V$ & days on which\\
-\cmidrule(lr){3-5}
-data & chain & usual rule & $k$, $V^2$ & $k/V$, $V$ & from the usual rule & rays are closer\\
+ & & \multicolumn{3}{c}{interpolated volatility at the money} & \multicolumn{3}{c}{observed volatility at the money}\\
+\cmidrule(lr){3-5}\cmidrule(l){6-8}
+data & chain & $k$, $V^2$ & $k/V$, $V$ & change (\%) & $k$, $V^2$ & $k/V$, $V$ & change (\%)\\
 \midrule
 \rows{local-spx}
 \rows{local-ndx}
@@ -982,7 +842,7 @@ we compute them?}{Section~\ref{A-sec:guarantee}}%
 All rules start from the same two fitted smiles, here $V_a$ and $V_b$, with their
 wings beyond the quotes. The call prices $C_a$ and $C_b$ are known at every strike $K=e^k$. Let $t$ run from
 $1$ at the first expiry, with the prices $C_a$, to $2$ at the second one, with $C_b$. We
-solve each of the first three models once for a pair, and take its prices at the $t$ at which the volatility at the money is \eqref{eq:level-rule}.
+solve each of the first three models once for a pair, and take its prices at the $t$ at which the volatility at the money is the one that all rules have.
 
 \paragraph{Local volatility constant in time.} The prices solve $\partial_tC=D(K)\,\partial_{KK}C$ from $C_a$ on.
 We change $D$ until they meet $C_b$ at $t=2$, up to $10^{-7}$ of the volatility where the price is above
@@ -1006,7 +866,7 @@ order of the rules in every row of that table is the same. Appendix~\ref{A-app:s
 neither this rule nor the implicit step.
 
 \paragraph{Averages of call prices.} These are $(1-s)\,C_a+s\,C_b$, with one $s$ for all strikes that
-gives \eqref{eq:level-rule} at the money. They need no grid, and they bend flat smiles
+gives this volatility at the money. They need no grid, and they bend flat smiles
 (Appendix~\ref{A-app:strike}).
 
 % typed: numbers/refine.py.
@@ -1023,7 +883,7 @@ again with grids twice as fine. No error at the 175 hidden expiries changed by m
   factor by interpolation in time.
 \item[Chains.] The full chain hides every third expiry from the third one on, but never the last. A chain needs at least three kept
   expiries and one hidden one, so the chains of a market can have different days.
-\item[The hidden level.] It is interpolated linearly between the quoted volatilities next to $k=0$. For the errors of
+\item[Observed volatility at the money.] It is interpolated linearly between the quoted volatilities next to $k=0$ of the hidden expiry. For the errors of
   the skew it comes from the smiles fitted to all expiries.
 \item[Means and intervals.] A change is the ratio of two means over days, minus one, and not a mean of daily ratios.
   The intervals are percentiles of 10,000 resamples of blocks of four calendar weeks, counted from the first day of the comparison, and a
@@ -1033,7 +893,7 @@ again with grids twice as fine. No error at the 175 hidden expiries changed by m
   of one sign.
 \item[Local volatility.] It counts as zero where there is none, because the total variance decreases in time or the density
   is negative. In the smiles fitted to all expiries this is so at \nLocalNone{} of the \nLocalPoints{} points of the three indexes with CVI
-  and at \nLocalNoneSecond{} with raw SVI. On the sparse chains it is so at \nLocalNoneFew{} points or fewer with the usual rule and averages of $V$
+  and at \nLocalNoneSecond{} with raw SVI. On the sparse chains it is so at \nLocalNoneFew{} points or fewer with averages of $V^2$ at equal strike and of $V$
   along rays with CVI, and at \nLocalNoneFewSecond{} or fewer with raw SVI.
 \end{description}
 
