@@ -1,8 +1,8 @@
 """The slope at the money of an average of two smiles (prop:chord, app:skews).
 
-With a = V(0) and b = V(0) V'(0), the script proves that the average of V along
-rays averages (a, b), that of V^2 at equal strike (a^2, b) and that of V^2 along
-rays (a^2, a b), always with the weight of the average. It then proves the
+With a = V(0) and b = V(0) V'(0), the script proves that the average of V^r
+along rays averages (a^r, a^(r - 1) b) and that of V^2 at equal strike (a^2, b),
+always with the weight of the average. It then proves the
 factors of the error when b is a function b(a) (eq:skew), for all rules of
 tab:factors, and compares them with the numbers in this table. The factor of
 averages at equal delta is proved for smiles that are linear in k. Those of the
@@ -37,18 +37,22 @@ prove(
   slope * (a1 - a0),
   b0 * (a1 - mean) + b1 * (mean - a0),
 )
+# On the ray 0, n = v^r has the derivative r n v'/v, so n b/a = a^(r-1) b.
+r, n0, n1 = var("r n0 n1")
+c0, c1 = n0 * b0 / a0, n1 * b1 / a1
+prove("(v^r)' = r v^r v'/v", (v**r).diff(v) * p, r * v**r * p / v)
+mean = (1 - u) * n0 + u * n1
+prove(
+  "V^r along rays: a^(r-1) b is linear in a^r",
+  ((1 - u) * c0 + u * c1) * (n1 - n0),
+  c0 * (n1 - mean) + c1 * (mean - n0),
+)
 square = (1 - u) * a0**2 + u * a1**2
 half = (1 - u) * b0 + u * b1  # half the slope of V^2 at equal strike
 prove(
   "V^2 at equal strike: b is linear in a^2",
   half * (a1**2 - a0**2),
   b0 * (a1**2 - square) + b1 * (square - a0**2),
-)
-both = (1 - u) * a0 * b0 + u * a1 * b1  # half of d(v^2)/dy, V^2 along rays
-prove(
-  "V^2 along rays: a b is linear in a^2",
-  both * (a1**2 - a0**2),
-  a0 * b0 * (a1**2 - square) + a1 * b1 * (square - a0**2),
 )
 
 # The error of a rule with f linear in s, along a chord in s: divided by f it is
@@ -80,6 +84,11 @@ for name, s, f, factor in (
   ("local volatility", a**4, a**2 * B, g**2 - 4),
 ):
   prove(f"error, {name}", constant(s, f), factor + g1)
+prove(
+  "V^r along rays: the factor for p = r - 1 and q = r",
+  ((g + p) * (g + p - q)).subs({p: r - 1, q: r}),
+  (g - 1) * (g + r - 1),
+)
 
 # V at equal y = k/V + th V, for smiles V = a + (B/a) k. To the order x^2 the
 # average is v + (1/2) l (1 - l) x^2 (v_ss + c v_s) at a fixed y, with s = log a
@@ -110,15 +119,18 @@ prove(
 
 # The numbers of tab:factors.
 at = sp.Rational(6, 5)
-# The two rules along rays and equal strike (sec:skew), by the squares of their
-# factors: for g > 0 the skew of averages of V^2 along rays is farther than that
-# of averages of V, except at g = 1, and closer than equal strike for g between
+# Averages along rays and equal strike (sec:skew), by the squares of their
+# factors: for g > 0, except at g = 1, the error of averages of V^r along rays
+# grows with r, and for r = 2 it is smaller than at equal strike for g between
 # 1/2 and (1 + 3^(1/2)) / 2 = 1.37.
 volatility, variance, strike = g * (g - 1), g**2 - 1, g * (g - 2)
+power = (g - 1) * (g + r - 1)
+prove("V^r along rays, r = 1", power.subs(r, 1), volatility)
+prove("V^r along rays, r = 2", power.subs(r, 2), variance)
 prove(
-  "V^2 and V along rays",
-  variance**2 - volatility**2,
-  (g - 1) ** 2 * (2 * g + 1),
+  "V^r along rays: the square grows with r",
+  (power**2).diff(r),
+  2 * (g - 1) ** 2 * (g + r - 1),
 )
 root = (1 + sp.sqrt(3)) / 2
 prove(

@@ -1,9 +1,10 @@
 """Random averages of powers of V along a ray (thm:rays).
 
 At one ray y, the average of V^r for two or three smiles without negative
-density has no negative density if all satisfy the condition of the theorem for
-the power r, or if all satisfy k (V^2)' >= 0 and 2 g >= (V^2)'' >= 0, the
-condition for the wings. Here the values and derivatives (v, v', v'') on the ray
+density has no negative density if all satisfy V^2 - k V V' <= 12 (r + 1), or if
+all satisfy k (V^2)' >= 0 and 2 g >= (V^2)'' >= 0, the condition for the wings.
+For r >= 2 the first condition is replaced by the weaker one (eq:weaker), which
+follows from it. Here the values and derivatives (v, v', v'') on the ray
 are random numbers at the edge of what each condition allows. For averages of V
 and of V^2 they are rational and every sign is decided exactly. Other powers
 are irrational, and floats have to do. The proof does not rest on this script:
@@ -20,8 +21,8 @@ rng = random.Random(24)
 
 
 def allowed(r, w, h):
-  """The condition eq:power for w = V^2 and h = 1 - k V' / V."""
-  if 1 < r < 2:
+  """eq:condition, or eq:weaker for r >= 2, with h = 1 - k V' / V, w = V^2."""
+  if r < 2:
     return w * h <= 12 * (r + 1)
   return w * (h + (r - 1) * (2 - 3 / h)) <= 4 * (r + 1) * (r + 2)
 

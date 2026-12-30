@@ -1,16 +1,18 @@
-"""The bounds for averages of powers of V along rays are sharp (thm:constant).
+"""The bound for averages of powers of V along rays is sharp (thm:constant).
 
-Averages of V^r along rays are safe where V^2 (h + (r - 1) (2 - 3 / h)) with
-h = 1 - k V' / V is at most 4 (r + 1) (r + 2), for r = 1 and for r >= 2. The
-script proves how tau = V^2 h changes along a line of call prices.
-Then it builds the smiles of the theorem for several powers and levels of the
-volatility: on a ray far from the money it takes the point where the bound is
-exceeded by 0.1, and next to it two points of zero density whose averages have a
-negative one; each smile follows the tangents of its call prices at these points
-and is flat elsewhere. It checks the level and tau along both lines, and
-prices butterflies of negative value on three averages. At a point 0.1 below
-the bound, the same smiles give butterflies of positive value. The last part has
-90 digits.
+Averages of V^r along rays are safe where V^2 h with h = 1 - k V' / V is at
+most 12 (r + 1). For r >= 2 it is enough that V^2 (h + (r - 1) (2 - 3 / h)) is
+at most 4 (r + 1) (r + 2). At h = 3 both say the same. The script proves this,
+and how tau = V^2 h changes along a line of call prices.
+Then it builds the smiles of prop:beyond for several powers and levels of the
+volatility: on a ray far from the money it takes the point where the second
+bound is exceeded by 0.1, and next to it two points of zero density whose
+averages have a negative one; each smile follows the tangents of its call prices
+at these points and is flat elsewhere. It checks the level and tau along both
+lines, and prices butterflies of negative value on three averages. At a point
+0.1 below the bound, the same smiles give butterflies of positive value. At the
+level V^2 = 4 (r + 1), where h = 3, these are the smiles of the theorem: tau
+exceeds 12 (r + 1) by less than 0.2. The last part has 90 digits.
 """
 
 from functools import partial
@@ -32,6 +34,12 @@ from tools import (
   var,
 )
 
+r, w = var("r w")
+prove(
+  "at h = 3 the two bounds are the same",
+  4 * (r + 1) * (r + 2) - w * (3 + (r - 1) * (2 - 1)),
+  (r + 2) / 3 * (12 * (r + 1) - 3 * w),
+)
 v, p, z = var("v p z")
 J = v + z * p  # dk/dz on the ray k = z V, where v' = p
 bend = 2 * p**2 / v - J * (1 - p**2 / 4)  # v'' if the density vanishes
@@ -108,6 +116,10 @@ def check(r, level, shift, eps, y):
     values.append(butterfly(ray * V, V)[0] / call(y * V[1], V[1]))
   if any((value < 0) != (shift > 0) for value in values):
     raise SystemExit("FAILED: the sign of a butterfly on an average")
+  if abs(level**2 - 4 * (r + 1)) < mpf("1e-60") and abs(
+    largest - 12 * (r + 1)
+  ) > mpf("0.2"):
+    raise SystemExit("FAILED: V^2 - k V V' is not close to 12 (r + 1)")
   print(
     f"V^{nstr(r, 2)} at V = {nstr(level, 4)}, the bound",
     f"{'+' if shift > 0 else '-'} 0.1: V^2 - k V V' is up to",
@@ -124,8 +136,12 @@ for r, level, y in (
   (2, "0.2", 12),
   (2, "2", 12),
   (2, "7", 40),
-  (3, "4", 24),
   (1.5, "2", 12),
+  (1, mp.sqrt(8), 24),
+  (1.5, mp.sqrt(10), 24),
+  (2, mp.sqrt(12), 24),
+  (3, "4", 24),
+  (4, mp.sqrt(20), 24),
 ):
   for shift in ("0.1", "-0.1"):
     check(mpf(r), mpf(level), mpf(shift), mpf("0.2"), y)

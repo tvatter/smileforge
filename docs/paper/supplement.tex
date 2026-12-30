@@ -151,7 +151,7 @@ average of & at equal & 2023--24 & 2026 & 2023--26 & 2023--26\\
 \end{tabular}
 \caption{Errors of all rules on the full chains. All rules but the usual one, the row
 ``$V^2$, linear in time'', have the level \eqref{A-eq:level-rule}. The first two rows exclude arbitrage under the
-condition \eqref{A-eq:condition} or \eqref{A-eq:variance} on each smile, the others of the
+condition \eqref{A-eq:condition} on each smile, the others of the
 upper part without a condition. The rules of the lower part have no guarantee. The local volatility constant in time, the implicit step and the Bass martingale give no price at some
 hidden expiries, and their errors leave out the days of these (\cref{sec:models}).}
 \label{tab:rules}
@@ -529,8 +529,9 @@ the smile is inside the spread for \nSviInside\% of the quotes, against \nSviIns
 rules differ less.
 
 But the conclusions are the same.
-At every strike each of the \nSviSmiles{} smiles of the indexes satisfies the condition of Theorem~\ref{A-thm:rays} for averages of $V^2$, and one
-of the two conditions there for averages of $V$. The theorem asks both smiles of a pair for the same condition on a ray.
+At every strike each of the \nSviSmiles{} smiles of the indexes satisfies one
+of the two conditions of Theorem~\ref{A-thm:rays}, already for averages of $V$, and also the weaker condition \eqref{A-eq:weaker} for
+averages of $V^2$. The theorem asks both smiles of a pair for the same condition on a ray.
 Between the quotes all pairs satisfy it, but far beyond them not all do. \Cref{tab:usual-second} is Table~\ref{A-tab:usual} of
 the article with this fit. On the cycle of the
 indexes the errors of averages of $V$ along rays are \nSviCycleLo\% to
@@ -1018,26 +1019,26 @@ full chain, in points of volatility.}
 
 \question{How can the condition on a fitted smile be checked at every
 strike?}{Section~\ref{A-sec:condition}}%
-Conditions \eqref{A-eq:condition} and \eqref{A-eq:variance} are inequalities at every strike. For a smile whose total variance is a cubic spline with straight wings, they
+Condition \eqref{A-eq:condition} is an inequality at every strike. For a smile whose total variance is a cubic spline with straight wings, it
 can be decided exactly. Let $V(k)^2=a^2f(k/a)$, where $a>0$ is a scale and $f$ is a cubic
 spline, linear beyond its first and last knots, with the money in between. With $z=k/a$,
 \[
-  k(V^2)'=a^2z\,f'(z),\qquad
-  V^2-kVV'=a^2\bigl(f(z)-\tfrac12z\,f'(z)\bigr).
+  V^2-kVV'=a^2\bigl(f(z)-\tfrac12z\,f'(z)\bigr)\qquad\text{and}\qquad
+  k(V^2)'=a^2z\,f'(z) .
 \]
-Between two knots, \eqref{A-eq:variance} and \eqref{A-eq:condition} are thus cubic
-inequalities in $z$, which can be decided in rational arithmetic. On the wings
-$V^2=\alpha+\beta|k|$ with $\beta\ge0$, since $V^2>0$, and \eqref{A-eq:variance} holds.
-For averages of $V^2$ the test of a smile is therefore one cubic inequality for
-each interval between knots.
+Between two knots, \eqref{A-eq:condition} is thus a cubic
+inequality in $z$, which can be decided in rational arithmetic.
 
-For averages of $V$ nothing has to be tested on the rays that meet both
+On the wings $V^2=\alpha+\beta|k|$ with $\beta\ge0$, since $V^2>0$. Nothing has to be tested on the rays that meet both
 smiles on their wings. Before the second wing starts, both smiles must satisfy
-\eqref{A-eq:condition}. If a smile satisfies it at its last knot, it does so on the whole
-wing if $\beta=0$, and otherwise up to $|k|=(48-2\alpha)/\beta$. There the wing meets the ray
-with $y^2=(48-2\alpha)^2/(\beta^2(48-\alpha))$. So in addition to the cubic inequalities,
+\eqref{A-eq:condition}. Let $c=12(\rho+1)$ be its bound. If a smile satisfies it at its last knot, it does so on the whole
+wing if $\beta=0$, and otherwise up to $|k|=2(c-\alpha)/\beta$. There the wing meets the ray
+with $y^2=4(c-\alpha)^2/(\beta^2(2c-\alpha))$. So in addition to the cubic inequalities,
 this number has to be at least the value of $y^2=k^2/V^2$ at the last knot of the other
-smile. Both numbers are rational if the data are.
+smile. Both numbers are rational if the data and $\rho$ are.
+
+For averages of $V^2$ there is a shorter test, \eqref{A-eq:variance}. It is a cubic inequality between two knots, too, and it
+always holds on the wings.
 
 \section{How four rules are computed}\label{sec:models}
 

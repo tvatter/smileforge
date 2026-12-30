@@ -96,8 +96,8 @@ check(
 )
 check(
   "article",
-  "allows an implied volatility of up to $490\\%$ at one year, and "
-  "\\eqref{eq:variance} always holds",
+  "At the money, and with $\\rho=1$, it allows an implied volatility of up "
+  "to $490\\%$ at one year",
   round(top[0], -1) == 490,
   top[0],
 )
@@ -130,8 +130,8 @@ check(
 )
 g = 1.2
 for rule, form, v in (
-  ("averages of $V$ along rays", "\\gamma(\\gamma-1)", g * (g - 1)),
-  ("averages of $V^2$ along rays", "\\gamma^2-1", g * g - 1),
+  ("$\\rho=1$, averages of $V$", "\\gamma(\\gamma-1)", g * (g - 1)),
+  ("$\\rho=2$, averages of $V^2$", "\\gamma^2-1", g * g - 1),
   ("local volatility constant in time", "\\gamma^2-4", g * g - 4),
   (
     "averages of call prices",
@@ -153,8 +153,8 @@ for rule, form, v in (
   check("article", f"{rule} & ${form}$ & ${v:.2f}$ &", True, v)
 check(
   "article",
-  "For $\\gamma$ between $0.5$ and about $1.37$ it is smaller than at equal "
-  "strike",
+  "With $\\rho=2$ the error along rays is still smaller than at equal strike "
+  "for a constant $\\gamma$ between $0.5$ and about $1.37$",
   round((1 + math.sqrt(3)) / 2, 2) == 1.37,
   (1 + math.sqrt(3)) / 2,
 )
@@ -514,10 +514,11 @@ every = pd.concat(g.values())
 stocks = pd.read_parquet(root / "stocks" / "gaps.parquet")
 check(
   "article",
-  "So on these rays all smiles satisfy \\eqref{eq:both}",
+  "So on these rays all smiles satisfy \\eqref{eq:condition} for every "
+  "$\\rho\\ge1$",
   every.ok_quoted.all()
   and stocks.ok_quoted.all()
-  and max(every.reach_quoted.max(), stocks.reach_quoted.max()) < 12,
+  and max(every.reach_quoted.max(), stocks.reach_quoted.max()) < 24,
   [len(every), len(stocks)],
 )
 low = {
