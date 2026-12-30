@@ -13,13 +13,12 @@ the money have wide spreads, so an error at a low strike counts little. As a
 check, the fits FIT-otm get the options out of the money instead, the puts
 without their value of early exercise.
 
-`designs` says which expiries are hidden from a fit. The others are fitted in
-trading time, and every rule prices the quotes of a hidden expiry from its two
-neighbors with the three levels of rules_run.py. The claims take the hidden
-expiry's own at-the-money variance, cut to the range of theirs, since no clock
-knows the size of an event. The other two levels are linear in the clock
-and a power of it. The design `monthly` stands for a stock without weekly
-expiries. The rule EVENT is `strike` after the event is taken out
+`designs` says which expiries are hidden from a fit. The others are fitted, and
+every rule prices the quotes of a hidden expiry from its two neighbors with the
+three levels of rules_run.py: linear in time, a power of it, and the hidden
+expiry's own at-the-money variance, cut to the range of theirs, since time does
+not know the size of an event. The design `monthly` stands for a stock without
+weekly expiries. The rule EVENT is `strike` after the event is taken out
 (`without_event`). The errors are those of rules_run.py.
 
 `run` writes five tables into a new directory: errors (a row per hidden
@@ -28,8 +27,8 @@ pair of neighbors and fit, with the checks of rules.py), fits (a row per fit,
 failed ones included), chains (a row per expiry, with its forward) and local
 (a row per hidden expiry of `monthly`, strike and rule, with the local
 volatility as in rules_money.local).
-`report` makes tables and the claims from them, and with --tex the rows of the
-paper's tables (rules_tex.py).
+`report` makes tables from them, and with --tex the rows of the paper's tables
+(rules_tex.py).
 
     python -m experiments.benchmark.stocks run [--out DIR] [--workers N]
     python -m experiments.benchmark.stocks report [--out DIR] [--tex DIR]
@@ -56,7 +55,7 @@ from ..collect.theta_stock import (
 )
 from . import black, fallback, rules_report, rules_tex
 from .models import _train
-from .prep import build_market, prepare, trading_time
+from .prep import build_market, prepare
 from .report import fmt
 from .rules import (
   RULES,
@@ -67,7 +66,7 @@ from .rules import (
   weight,
 )
 from .rules_money import BEYOND, local_expiry
-from .rules_report import BASE, GAIN, RULE
+from .rules_report import BASE, RULE
 from .rules_run import (
   MAIN,
   SECOND,
@@ -158,7 +157,11 @@ def prepared(df, options="calls"):
   """The calls of a snapshot, prepared with prices in units of the discounted
   forward, and a row per expiry with its forward. With the options `otm`, puts
   replace the calls below the closing price, without the value of their early
-  exercise."""
+  exercise.
+
+  A quote whose mid has a volatility but neither its bid nor its ask is left
+  out, and `dropped` counts them: such a call far in the money bounds nothing,
+  and the fits refuse a chain that has one."""
   day = df.snapshot_utc.iloc[0].tz_convert(NY).date()
   r = RATES.loc[: str(day)].iloc[-1] / 100 * 365 / 360  # continuous
   # Without a spot, prep takes the call at every strike.
@@ -182,7 +185,13 @@ def prepared(df, options="calls"):
   if g.empty:
     raise ValueError("No expiry with a forward")
   mk = replace(mk, forward_units=True, expiries=x, groups=g)
-  return prepare(mk, np.ones(len(g), bool)), x
+  prep = prepare(mk, np.ones(len(g), bool))
+  t = prep.t
+  loose = t.mid_iv.notna() & t.iv_bid.isna() & t.iv_ask.isna()
+  x = x.assign(dropped=loose.groupby(t.e).sum().reindex(x.index, fill_value=0))
+  keep = ~loose.to_numpy()
+  mk = replace(mk, groups=g[keep])
+  return replace(prep, market=mk, train=prep.train[keep], t=t[keep]), x
 
 
 def standard(days):
@@ -236,8 +245,8 @@ def without_event(lo, hi, growth, level, k):
   """Fixed strike between a smile lo before an event and a smile hi after it,
   at a date after it with the at-the-money variance `level`.
 
-  Without the event, the at-the-money variance would grow linearly in trading
-  time, by the factor `growth` from lo to hi. What hi has beyond that is the
+  Without the event, the at-the-money variance would grow linearly in time, by
+  the factor `growth` from lo to hi. What hi has beyond that is the
   event's. It is taken out of hi, and added back to the average. It is at least
   0 and at most what the level has beyond lo. Between two dates after the
   event, this rule would be `strike`."""
@@ -249,22 +258,22 @@ def without_event(lo, hi, growth, level, k):
   return black.otm(k, w + jump)
 
 
-def score_expiry(prep, e, lo, hi, tau, event):
+def score_expiry(prep, e, lo, hi, T, event):
   """Error sums of every rule and region at the hidden expiry e, between the
-  smiles lo and hi, in the columns of rules_run.score_expiry. tau has the
-  trading times of lo, e and hi, and `event` says whether the announcement
+  smiles lo and hi, in the columns of rules_run.score_expiry. T has the times of
+  lo, e and hi, and `event` says whether the announcement
   lies between lo and e."""
   t = prep.t
   idx = np.flatnonzero((t.e == e) & np.isfinite(t.mid_iv))
   k = t.k.to_numpy()[idx]
   w0, w1 = lo.atm**2, hi.atm**2
-  own = prep.sigma_star[e] ** 2 * prep.T[e]
-  linear, power = level_between(w0, w1, tau[[0, 2]], tau[1])
-  u = (tau[1] - tau[0]) / (tau[2] - tau[0])
+  own = prep.sigma_star[e] ** 2 * T[1]
+  linear, power = level_between(w0, w1, T[[0, 2]], T[1])
+  u = (T[1] - T[0]) / (T[2] - T[0])
 
   def price(rule, level):
     if rule == EVENT:
-      return without_event(lo, hi, tau[2] / tau[0], level, k)
+      return without_event(lo, hi, T[2] / T[0], level, k)
     try:
       return RULES[rule](lo, hi, u, level, k)
     except ArithmeticError:  # it does not converge
@@ -278,15 +287,14 @@ def score_expiry(prep, e, lo, hi, tau, event):
   return [row | at for row in totals(prep, e, idx, rules, o)]
 
 
-def local(prep, e, tau, kept, hidden, smiles, fit):
+def local(prep, e, kept, hidden, smiles, fit):
   """The rows of rules_money.local_expiry at the `hidden` ones beyond two weeks
   of the expiries e, all after the announcement, between the `smiles` that `fit`
-  gives on the `kept` ones. The full chain is the same fit on all e. tau: their
-  trading times."""
+  gives on the `kept` ones. The full chain is the same fit on all e."""
   t = _train(prep)
   q = t[t.e.isin(e)]
   try:
-    full = smiles_of(fit, q, pd.Series(tau, e).loc[q.e].to_numpy())
+    full = smiles_of(fit, q)
   except (ValueError, ArithmeticError) as error:
     print(f"No local volatility: {reason(error)}", flush=True)
     return []
@@ -295,7 +303,7 @@ def local(prep, e, tau, kept, hidden, smiles, fit):
     if prep.T[e[h]] > BEYOND:
       i = int(np.searchsorted(kept, h))
       ends = kept[i - 1 : i + 1]
-      new = local_expiry(full, tau, h, ends, smiles[i - 1 : i + 1])
+      new = local_expiry(full, prep.T[e], h, ends, smiles[i - 1 : i + 1])
       T = dict(zip(("T0", "T", "T1"), prep.T[e[[ends[0], h, ends[1]]]]))
       rows += [T | row for row in new]
   return rows
@@ -310,12 +318,11 @@ def score(df, a, window):
 
 def chains(df, a, window, options):
   """What a close gives on one set of options: the prepared snapshot, its
-  quotes, the trading times, the rows x of the table chains, the columns that
-  name the close, and the designs, as positions in the expiries that are
-  used."""
+  quotes, the rows x of the table chains, the columns that name the close, and
+  the designs, as positions in the expiries that are used."""
   prep, x = prepared(df, options)
   close = df.snapshot_utc.iloc[0]
-  t, tau = _train(prep), trading_time(prep.market)
+  t = _train(prep)
   day = x.expiry_utc.dt.tz_convert(NY).dt.date.to_numpy("datetime64[D]")
   quotes = t.groupby("e").size().reindex(x.index, fill_value=0)
   # An expiry on the day of the next announcement may come after it.
@@ -326,7 +333,6 @@ def chains(df, a, window, options):
     announcement=f"{a['symbol']} {a['day']}",
     window=window,
     day=f"{close:%Y%m%d}",
-    clock="trading",
   )
   first = last_closes(a["day"], a["session"], LAST)[0]
   last = window == "ordinary" or np.datetime64(f"{close:%Y-%m-%d}") >= first
@@ -342,12 +348,12 @@ def chains(df, a, window, options):
   x, found = x.drop(columns="expiry_utc"), chosen(x)
   if not last:
     found = {name: y for name, y in found.items() if name == "across"}
-  return prep, t, tau, x, head, found
+  return prep, t, x, head, found
 
 
 def score_options(df, a, window, options):
   """`score` for the fits on one set of options."""
-  prep, t, tau, x, head, found = chains(df, a, window, options)
+  prep, t, x, head, found = chains(df, a, window, options)
   used, before = x.use.to_numpy(), x.before.to_numpy()
   rows = [dict(head, **row) for row in x.to_dict("records")]
   e = np.flatnonzero(used)
@@ -359,7 +365,7 @@ def score_options(df, a, window, options):
     fits.append(row)
     q = t[t.e.isin(e[kept])]
     try:  # a ValueError if the solver stops without a solution
-      s = smiles_of(fit, q, tau[q.e])
+      s = smiles_of(fit, q)
     except (ValueError, ArithmeticError) as error:
       row["error"] = reason(error)
       continue
@@ -368,10 +374,9 @@ def score_options(df, a, window, options):
       for j in hidden:
         i = int(np.searchsorted(kept, j))
         near = e[[kept[i - 1], j, kept[i]]]
-        T = dict(zip(("T0", "T", "T1"), prep.T[near]))
-        sums = score_expiry(
-          prep, e[j], s[i - 1], s[i], tau[near], design == "across"
-        )
+        T = prep.T[near]
+        sums = score_expiry(prep, e[j], s[i - 1], s[i], T, design == "across")
+        T = dict(zip(("T0", "T", "T1"), T))
         new += [dict(at, **T, **row) for row in sums]
       for (lo, l), (hi, h) in pairwise(zip(s, e[kept])):
         seen = conditions(lo, hi) | violations(lo, hi) | densities(lo, hi)
@@ -384,7 +389,7 @@ def score_options(df, a, window, options):
     gaps += pairs
     if (design, options) == ("monthly", "calls"):
       n = int(before[used].sum())
-      new = local(prep, e[n:], tau[e[n:]], kept - n, hidden - n, s, fit)
+      new = local(prep, e[n:], kept - n, hidden - n, s, fit)
       volatilities += [dict(at, **row) for row in new]
   return errors, gaps, fits, rows, volatilities
 
@@ -453,7 +458,7 @@ def compare(x, base=BASE, value="own", against=None, block=rules_report.WEEKS):
   the announcements on which RULE has the smaller error."""
   both = (RULE, value), (base, against or value)
   d = pd.concat([daily(x[x.rule == r], c) for r, c in both], axis=1).dropna()
-  if d.empty:  # the rest is nan, and no claim passes
+  if d.empty:  # the rest is nan
     return dict(snapshots=0, announcements=0, better=0)
   a, b = d[RULE].to_numpy(), d[base].to_numpy()
   name = d.index.get_level_values("announcement")  # it ends with the day
@@ -476,17 +481,9 @@ def by(x, columns, **what):
   return pd.DataFrame(parts).T.rename_axis(columns)
 
 
-def claims(x):
-  """The four claims, by fit: before announcements and on ordinary days, with
-  `next` and `ends`, RULE is GAIN better than BASE."""
-  x, at = x[x.design.isin(["next", "ends"])], ["fit", "window", "design"]
-  c = by(x, at, block=rules_report.CLAIM_WEEKS)
-  return c.assign(passed=(c.change <= -GAIN) & (c.hi95 < 0))
-
-
 def levels(x, unit=""):
   """`compare` with BASE, both with the same level, for each of the three, and
-  RULE with the power of the clock against BASE with the linear level
+  RULE with the power of time against BASE with the linear level
   (`usual`), as in rules_report.levels, by fit, window and design."""
   pairs = {level: (c, c) for level, c in rules_report.LEVELS.items()}
   pairs["usual"] = "power", "err"
@@ -569,7 +566,6 @@ def report(out, tex=None):
   pairs = {"all": g, **dict(iter(g.groupby("fit")))}
   distinct = {fit: rules_report.distinct(p) for fit, p in pairs.items()}
   tables = {
-    "claims": ("The claims", claims(x)),
     "rules": (f"{RULE} against every other rule", others(x)),
     "points": ("In points of volatility", by(main, at, value="vol_own")),
     "inside": (
@@ -605,7 +601,7 @@ def report(out, tex=None):
   }
   if "monthly" in c:
     tables["monthly"] = "Closes of the design `monthly`", left_out(c)
-  if "power" in x:  # the run has the levels that a clock gives
+  if "power" in x:  # the run has the levels that time gives
     tables |= {
       "levels": ("With each level at the money", levels(x)),
       "levels_mid": (
@@ -656,14 +652,13 @@ def report(out, tex=None):
     "hidden quotes of a snapshot, then over snapshots, with the hidden "
     f"expiry's own at-the-money variance. diff and change: {RULE} against the "
     f"rule in the column base, {BASE} if no other is named, with 95% intervals "
-    f"over resamples of blocks of {rules_report.WEEKS} weeks of announcements, "
-    "and of single weeks for the claims.\n",
+    f"over resamples of blocks of {rules_report.WEEKS} weeks of "
+    "announcements.\n",
   ]
   for name, (title, table) in tables.items():
     table.to_csv(out / f"{name}.csv")
     md += [f"## {title}\n", fmt(table), "\n"]
   (out / "STOCKS.md").write_text("\n".join(md))
-  print(fmt(tables["claims"][1]))
   print(f"wrote {out}")
   if tex:
     close = ["symbol", "day"]

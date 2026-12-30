@@ -148,7 +148,7 @@ def test_the_interface_of_the_rules():
   k = np.linspace(-0.6, 0.35, 40)
   q = quotes(equity(), TIMES, k)
   t = pd.DataFrame(q, columns=["T", "k", "mid_iv", "iv_bid", "iv_ask"])
-  s = rules_run.smiles_of("svi", t.assign(e=t["T"]), q[:, 0])
+  s = rules_run.smiles_of("svi", t.assign(e=t["T"]))
   assert len(s) == len(TIMES)
   lo, hi = s[:2]
   np.testing.assert_allclose(lo.quoted, k[[0, -1]])

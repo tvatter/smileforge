@@ -36,7 +36,7 @@ def mixed(x, g, safe):
   x = x[x.rule.isin([TEST, safe])]
   key = x.assign(design=x.part) if "part" in x else x
   at = [c for c in ("snapshot", "announcement", "window") if c in g]
-  at += ["day", "clock", "fit", "design", "T0", "T1"]
+  at += ["day", "fit", "design", "T0", "T1"]
   bad = pd.Series(fails(g).to_numpy(), pd.MultiIndex.from_frame(g[at]))
   if bad.index.has_duplicates:
     raise ValueError("A pair has two checks")
@@ -102,7 +102,7 @@ def days(g, by):
   each["before"] = each.groupby("name")["at"].shift()
   gap = each["at"].dt.normalize() - each.before.dt.normalize()
   g = g.merge(each[gap <= NIGHT], how="left", on=["name", "at"])
-  same = ["name", "clock", "fit", "design", "first", "last"]
+  same = ["name", "fit", "design", "first", "last"]
   old = g[[*same, "at", "bad"]].rename(columns=dict(at="before", bad="old"))
   g = g.merge(old, how="left", on=[*same, "before"], validate="m:1")
   g["held"] = g.old.notna()

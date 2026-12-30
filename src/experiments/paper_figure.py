@@ -42,7 +42,6 @@ import pandas as pd
 
 from . import REPO
 from .benchmark import black
-from .benchmark.prep import trading_time
 from .benchmark.rules import average, strike
 from .benchmark.rules_report import (
   BASE,
@@ -77,10 +76,9 @@ LOOK = {
 DOTS = dict(lw=0.8, ls=(0, (1, 1.6)))
 
 
-def smiles(t, e, tau):
-  """The smiles fitted to the expiries e, at the clock times tau."""
-  q = t[t.e.isin(e)]
-  return smiles_of(MAIN, q, pd.Series(tau, e).loc[q.e].to_numpy())
+def smiles(t, e):
+  """The smiles fitted to the expiries e."""
+  return smiles_of(MAIN, t[t.e.isin(e)])
 
 
 def money(smile):
@@ -93,15 +91,15 @@ def between(kept, held, T):
   return [(j, np.searchsorted(kept, j) - 1) for j in held if 365 * T[j] > SHORT]
 
 
-def between_levels(ends, own, times, tau):
-  """The three LEVELS of V(0)^2 at tau, from those of the kept expiries `ends`
-  at `times`, and the hidden expiry's own, cut to their range as in
+def between_levels(ends, own, times, T):
+  """The three LEVELS of V(0)^2 at the time T, from those of the kept expiries
+  `ends` at `times`, and the hidden expiry's own, cut to their range as in
   rules_run.score."""
   cut = min(max(own, ends[0]), ends[1])
-  return dict(zip(LEVELS, (*level_between(*ends, times, tau), cut)))
+  return dict(zip(LEVELS, (*level_between(*ends, times, T), cut)))
 
 
-def distances(prep, t, e, tau, designs, atm):
+def distances(prep, t, e, designs, atm):
   """For every hidden expiry of CYCLES and class of BINS, sums over its quotes:
   the distances of the two rules from the mid and the half-spread, in basis
   points, and the numbers of quotes with a mid, of all quotes, and of those with
@@ -111,12 +109,12 @@ def distances(prep, t, e, tau, designs, atm):
     if name not in designs:
       continue
     kept, held = designs[name]
-    few = smiles(t, e[kept], tau[kept])
+    few = smiles(t, e[kept])
     for j, i in between(kept, held, T):
-      ends, times = few[i : i + 2], tau[kept[i : i + 2]]
-      u = (tau[j] - times[0]) / (times[1] - times[0])
+      ends, times = few[i : i + 2], T[kept[i : i + 2]]
+      u = (T[j] - times[0]) / (times[1] - times[0])
       w = [s.atm**2 for s in ends]
-      w = between_levels(w, atm[j] ** 2, times, tau[j])
+      w = between_levels(w, atm[j] ** 2, times, T[j])
       q = t[t.e == e[j]]
       k, bid, ask = q[["k", "iv_bid", "iv_ask"]].to_numpy().T
       row = dict(half=BPS * (ask - bid) / 2, mids=np.isfinite(bid + ask))
@@ -131,7 +129,7 @@ def distances(prep, t, e, tau, designs, atm):
   return out
 
 
-def errors(every, T, tau, kept, held):
+def errors(every, T, kept, held):
   """The relative error of the skew in percent at the hidden expiries of SPARSE,
   under each rule and each of LEVELS, and their position between the two kept
   expiries on the scale of log V(0). An expiry whose level is not between those
@@ -143,7 +141,7 @@ def errors(every, T, tau, kept, held):
     if not (a0 < a < a1 and m < 0):
       continue
     row = dict(at=np.log(a / a0) / np.log(a1 / a0))
-    levels = *level_between(a0**2, a1**2, tau[ends], tau[j]), a * a
+    levels = *level_between(a0**2, a1**2, T[ends], T[j]), a * a
     for name, w in zip(LEVELS, levels):
       got = chords(np.sqrt(w), a0, a1, a0 * m0, a1 * m1)
       row |= {f"{r}_{name}": 100 * (got[r] / m - 1) for r in LOOK}
@@ -152,20 +150,16 @@ def errors(every, T, tau, kept, held):
 
 
 def day(key):
-  """The rows of both figures from one snapshot, none if two of its expiries are
-  at one trading time."""
+  """The rows of both figures from one snapshot."""
   market = load(key)
   prep, t, e, designs = chains(market)
-  tau = trading_time(market)[e]
-  if (np.diff(tau) <= 0).any():  # the benchmark leaves such a day out, too
-    return [], pd.DataFrame()
-  every = [money(s) for s in smiles(t, e, tau)]
+  every = [money(s) for s in smiles(t, e)]
   date = f"{market.snapshot:%Y%m%d}"
-  skews = errors(every, prep.T[e], tau, *designs.get(SPARSE, ((), ())))
+  skews = errors(every, prep.T[e], *designs.get(SPARSE, ((), ())))
   return (
     [
       x.assign(day=date)
-      for x in distances(prep, t, e, tau, designs, [a for a, _ in every])
+      for x in distances(prep, t, e, designs, [a for a, _ in every])
     ],
     skews.assign(day=date),
   )

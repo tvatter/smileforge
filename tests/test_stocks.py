@@ -118,13 +118,17 @@ def test_a_window_fits_in_one_request():
 
 def test_the_list_of_announcements():
   a = theta_stock.announcements()
-  assert len(a) == 257
-  assert a.symbol.nunique() == 19
+  assert len(a) == 282
+  assert a.symbol.nunique() == 20
   assert not a.duplicated(["symbol", "day"]).any()
   assert a.day.between("2023-06-01", "2026-12-31").all()
   assert set(a.session) == {"before", "after"}
   gap = (pd.to_datetime(a["next"]) - pd.to_datetime(a.day)).dt.days
   assert gap.between(63, 127).all()
+  # None is missing between the first and the last one of a name.
+  after = a.groupby("symbol").day.shift(-1)
+  assert (after.isna() | (after == a["next"])).all()
+  assert a.groupby("symbol").day.min().max() < "2023-09-01"
   assert (a.checked.str.startswith("https://") | (a.checked == "volume")).all()
 
 
@@ -257,6 +261,28 @@ def test_options_out_of_the_money():
   assert off[put].max() < 0.25  # it would be above 3 with it
 
 
+def test_calls_far_in_the_money_without_a_volatility_at_bid_or_ask():
+  after = ["2024-02-02", "2024-02-09", "2024-02-16", "2024-03-15"]
+  df = chain("2024-01-24", after)
+  # A strike of a dollar: the bid is below the least value of the call and the
+  # ask above the price of the stock, as for NFLX in 2026.
+  at = (df.option_type == "C") & (df.expiry_utc == df.expiry_utc.unique()[1])
+  row = df[at].iloc[[0]].assign(strike=1.0, bid=198.0, ask=200.1)
+  more = pd.concat([df, row], ignore_index=True)
+  (a, x), (b, y) = stocks.prepared(df), stocks.prepared(more)
+  assert x.dropped.tolist() == [0] * 4
+  assert y.dropped.tolist() == [0, 1, 0, 0]
+  pd.testing.assert_frame_equal(a.t, b.t.reset_index(drop=True))
+  assert len(b.train) == len(b.market.groups) == len(b.t)
+  # The fits refuse a chain that has it, and without it nothing changes.
+  old, new = (
+    [pd.DataFrame(t) for t in stocks.score(d, CASE, "ordinary")]
+    for d in (df, more)
+  )
+  assert new[2].ok.all()
+  pd.testing.assert_frame_equal(old[0], new[0])
+
+
 def test_the_rules_on_a_made_up_chain():
   after = ["2024-02-02", "2024-02-09", "2024-02-16", "2024-02-23", "2024-03-15"]
   df = chain("2024-01-24", ["2024-01-26", *after, "2024-03-28"], after[3:4])
@@ -380,13 +406,12 @@ def test_means_over_snapshots_and_blocks_of_weeks():
     return x.assign(own=x.own.mask(rows & (x.rule == "strike")))
 
   assert stocks.compare(lost(x.region == "wing"))["snapshots"] == 2
-  # Without any price there is nothing to compare, and no claim passes.
+  # Without any price there is nothing to compare.
   x = x.assign(fit=MAIN, window="before", design="next")
   x = pd.concat([x, lost(x.n > 0).assign(design="ends")])
-  c = stocks.claims(x).droplevel(["fit", "window"])
+  c = stocks.by(x, "design")
   assert c.snapshots.to_dict() == {"next": 3, "ends": 0}
   assert np.isnan(c.change["ends"])
-  assert not c.passed["ends"]
 
 
 def test_run_and_report(monkeypatch, tmp_path, capfd):
@@ -418,8 +443,9 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   with pytest.raises(FileExistsError):  # results are never overwritten
     stocks.run(out, workers=1)
   stocks.main(["report", "--out", str(out), "--tex", str(tmp_path / "tex")])
-  c = pd.read_csv(out / "claims.csv", index_col=["fit", "window", "design"])
-  assert len(c) == 16
+  c = pd.read_csv(out / "levels.csv").set_index("level").loc["own"]
+  c = c.set_index(["fit", "window", "design"]).sort_index()
+  assert {*c.index.unique("fit")} == {"cvi", "svi", "cvi-otm", "svi-otm"}
   assert (c[["snapshots", "announcements"]] == 2).all(axis=None)
   # With three expiries both designs hide the same one.
   one, other = (c.xs(d, level="design") for d in ("next", "ends"))
@@ -427,7 +453,6 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   cvi = c.loc["cvi", "ordinary", "ends"]
   assert cvi.rays == 0 < 1 < cvi.base
   assert cvi.change == cvi.change_hi95 == -1
-  assert cvi.passed
   # There is an expiry between the monthly ones of 16 February and 15 March.
   # On 13 February the first of these has eight quotes only.
   n = pd.read_csv(out / "monthly.csv", index_col=["options", "window"])

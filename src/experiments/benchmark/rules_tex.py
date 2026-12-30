@@ -73,7 +73,7 @@ For several data sets, if the report has them all:
   change along rays from the usual rule. It has rows for MONTHLY too;
 - stocks-tested: the closes and the columns of tested-DATA, over closes. It has
   rows for MONTHLY too;
-- stocks-usual: the complete rules, with levels that a clock gives, before
+- stocks-usual: the complete rules, with levels that time gives, before
   results next to the ordinary days: closes, the usual rule, rays with the
   power of time, and the change. It has rows for MONTHLY too.
 
@@ -148,7 +148,6 @@ CASES = {
   "blocks of 13 weeks": "Blocks of 13 weeks",
   "second fit": "Smiles of raw SVI",
   "no fit": "Smiles without a fit",
-  "other clock": "Calendar time",
 }
 REGIONS = {
   "core": "Up to 1 standard deviation",
@@ -397,7 +396,7 @@ def tested(errors, days):
 
 def with_test(tab, days, label):
   """tab, days: rules_report.main's tables tested and tested_days, for a data
-  set in its main clock and a fit."""
+  set and a fit."""
   yield cells(label, "nothing hidden", *tested(None, days.loc["all"]))
   for design, start in chains(tab, ""):
     r = tab.loc[(design, "beyond 14d")]
@@ -558,12 +557,10 @@ def write(tabs, out):
         put(f"mid-{ds}", mid(part["against_mid"], label))
     if "surfaces" in part:
       t = part["surfaces"].xs((MAIN, "all"), level=("fit", "design"))
-      clock = t.index.unique("clock")[-1]  # trading time, if the data has it
-      put(f"surfaces-{ds}", surfaces(t.loc[clock]))
+      put(f"surfaces-{ds}", surfaces(t))
     if "tested" in part:
       t = part["tested"].loc[MAIN].sort_index()
-      d = part["tested_days"]
-      d = d.loc[(d.index.unique("clock")[-1], MAIN)]
+      d = part["tested_days"].loc[MAIN]
       put(f"tested-{ds}", with_test(t, d, label))
     if {*FREE} <= {*part["against"].index.unique("against")}:
       put(f"free-{ds}", free(part["against"], label))

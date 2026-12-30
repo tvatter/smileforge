@@ -2,11 +2,10 @@
 
 A smile is the total volatility V(k) = sigma(k) sqrt(T) of one expiry at the
 log-strike k = log(K/F). A rule takes the smiles of two adjacent expiries, the
-at-the-money total variance at a date between them, which comes from the
-clock, and strikes. It returns out-of-the-money prices in units of the
-discounted forward. That variance sets the weight of every rule, so all of
-them agree at the money and only the shape of the smile tells them apart:
-
+at-the-money total variance at a date between them, and strikes. It returns
+out-of-the-money prices in units of the discounted forward. That variance sets
+the weight of every rule, so all of them agree at the money and only the shape
+of the smile tells them apart:
 - rays: V averaged at equal k / V, along the rays from the origin of the
   (k, V) plane; rays-variance and rays-log average V^2 and log V there;
 - strike: V^2 averaged at equal k, total variance linear in time;
@@ -74,8 +73,8 @@ class Smile:
   """Total volatility V(k) = a sqrt(f(k/a)) of a slice w(k) = a^2 f(k/a).
 
   `quoted` holds the first and the last strike of the quotes behind it, the
-  end knots if not given, and `time` is that of its expiry on the clock of the
-  fit, which only the rule `white` needs."""
+  end knots if not given, and `time` is that of its expiry, which only the rule
+  `white` needs."""
 
   def __init__(self, family, row, quoted=None, time=None):
     self.family, self.time = family, time
@@ -305,14 +304,12 @@ def shape(lo, hi, u, level, k):
 
 def white(lo, hi, u, level, k):
   """log V^2 averaged at equal k / sqrt(t) with a weight that is linear in
-  log t, where t is the time on the clock between the times of lo and hi, with
-  the weight u.
+  log t, where t is the time between those of lo and hi with the weight u.
 
   White (2012), Local Volatility, Section 3.1, puts a natural cubic spline
   through four expiries; this is the straight line between two. At the money
   it is a power of time, `level_between` of rules_run.py. For another `level`
-  the weight is the one that gives it, and the times stay those of the
-  clock."""
+  the weight is the one that gives it, and the times stay the same."""
   t = (1 - u) * lo.time + u * hi.time
   s = np.log(t / lo.time) / np.log(hi.time / lo.time)
   s = weight(np.log(lo.atm), np.log(hi.atm), np.log(level) / 2, s)

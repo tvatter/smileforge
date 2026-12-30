@@ -1,18 +1,17 @@
 """Score the rules between expiries (rules.py) at expiries hidden from a fit.
 
-For each snapshot, clock, design (splits.between) and fit: fit the kept
-expiries, then price the quotes of every held-out expiry from the fitted
-smiles of its two neighbors, under every rule and three times: with the
-at-the-money total variance linear in the clock (err), a power of the clock
-(power), and that of the held-out expiry itself, cut to the range of its
-neighbors (own), which leaves the error in the shape of the smile only. The
-error of a quote is its distance outside the spread, in half-spreads, the
-half-spread at least half a tick. The columns mid_ have the distance to the
-mid price instead, also in half-spreads; the columns vol_ the distance outside
-the spread in points of volatility, over the n_vol quotes whose bid has an
-implied volatility; and the columns in_ the number of quotes inside the
-spread. A rule that does not converge has nan for the quotes concerned, and so
-in its sums.
+For each snapshot, design (splits.between) and fit: fit the kept expiries, then
+price the quotes of every held-out expiry from the fitted smiles of its two
+neighbors, under every rule and three times: with the at-the-money total
+variance linear in time (err), a power of time (power), and that of the held-out
+expiry itself, cut to the range of its neighbors (own), which leaves the error
+in the shape of the smile only. The error of a quote is its distance outside the
+spread, in half-spreads, the half-spread at least half a tick. The columns mid_
+have the distance to the mid price instead, also in half-spreads; the columns
+vol_ the distance outside the spread in points of volatility, over the n_vol
+quotes whose bid has an implied volatility; and the columns in_ the number of
+quotes inside the spread. A rule that does not converge has nan for the quotes
+concerned, and so in its sums.
 
 A held-out expiry keeps its own forward and discount, as if they were quoted:
 the rules interpolate volatility, not forwards.
@@ -24,16 +23,13 @@ join the mids of each kept expiry (rules.Lines), and only `rays` and `strike`
 are scored, at the quotes that both read between the quotes of the two
 neighbors.
 
-The indexes and the coins run on two clocks: first trading time, in which
-closed days count nothing for an index and weekends count less for a coin,
-then calendar time, for an index with the design one-out only. Other markets
-run on calendar time. The design `all` fits every expiry and holds out
-none; it gives V and its first two derivatives at the money. For every gap
-between kept expiries, of every fit but `none`, the run stores the theorem's
-conditions, the least density of the rule `rays` in between, and the negative
-densities and the falls of the total variance of all rules that average at a
-common coordinate, each only where the two smiles have no arbitrage of their
-own (rules.conditions, rules.violations, rules.densities).
+Time is the calendar time to an expiry, in years of 365 days. The design `all`
+fits every expiry and holds out none; it gives V and its first two derivatives
+at the money. For every gap between kept expiries, of every fit but `none`, the
+run stores the theorem's conditions, the least density of the rule `rays` in
+between, and the negative densities and the falls of the total variance of all
+rules that average at a common coordinate, each only where the two smiles have
+no arbitrage of their own (rules.conditions, rules.violations, rules.densities).
 
 A run can be restricted to some of the rules, which saves most of its time, and
 to some of the fits and designs. MAIN is the fit of the paper's results, and
@@ -60,7 +56,7 @@ import smileforge.cvi
 
 from . import black
 from .models import _train
-from .prep import COINS, INDEXES, premium, prepare, trading_time, weekend_time
+from .prep import INDEXES, premium, prepare
 from .rules import (
   RULES,
   Lines,
@@ -108,21 +104,11 @@ LEVELS = ("err", "power", "own")
 TABLES = ("errors", "gaps", "fits", "smiles")
 
 
-def clocks(market):
-  """Time to each expiry under each clock, the main one first."""
-  calendar = market.expiries["T"].to_numpy()
-  if market.underlying in INDEXES:
-    return {"trading": trading_time(market), "calendar": calendar}
-  if market.underlying in COINS:
-    return {"trading": weekend_time(market), "calendar": calendar}
-  return {"calendar": calendar}
-
-
-def level_between(w0, w1, times, tau):
-  """At-the-money total variance at the clock time tau between w0 and w1 at
-  the two `times`: linear in the clock, and a power of it."""
-  u = (tau - times[0]) / (times[1] - times[0])
-  s = np.log(tau / times[0]) / np.log(times[1] / times[0])
+def level_between(w0, w1, times, T):
+  """At-the-money total variance at the time T between w0 and w1 at the two
+  `times`: linear in time, and a power of it."""
+  u = (T - times[0]) / (times[1] - times[0])
+  s = np.log(T / times[0]) / np.log(times[1] / times[0])
   return (1 - u) * w0 + u * w1, w0 ** (1 - s) * w1**s
 
 
@@ -184,18 +170,18 @@ def totals(prep, e, idx, rules, o):
   ]
 
 
-def score_expiry(prep, e, lo, hi, times, tau, rules=None):
+def score_expiry(prep, e, lo, hi, times, rules=None):
   """Error sums of the rules, by default all, and of every region at the
-  held-out expiry e, at clock time tau, between the smiles lo and hi of the
-  clock times `times`. Two smiles without a model have `rays` and `strike`
-  only, at the quotes that both rules read between those of lo and hi."""
+  held-out expiry e, between the smiles lo and hi of the two `times`. Two smiles
+  without a model have `rays` and `strike` only, at the quotes that both rules
+  read between those of lo and hi."""
   t = prep.t
   idx = np.flatnonzero((t.e == e) & np.isfinite(t.mid_iv))
   k = t.k.to_numpy()[idx]
-  w0, w1 = lo.atm**2, hi.atm**2
-  u = (tau - times[0]) / (times[1] - times[0])
-  own = prep.sigma_star[e] ** 2 * prep.T[e]
-  linear, power = level_between(w0, w1, times, tau)
+  w0, w1, T = lo.atm**2, hi.atm**2, prep.T[e]
+  u = (T - times[0]) / (times[1] - times[0])
+  own = prep.sigma_star[e] ** 2 * T
+  linear, power = level_between(w0, w1, times, T)
 
   def price(rule, level):
     try:
@@ -216,14 +202,12 @@ def score_expiry(prep, e, lo, hi, times, tau, rules=None):
   return [row | at for row in totals(prep, e, idx, rules, o)]
 
 
-def smiles_of(fit, q, times):
-  """The smile that a fit gives each expiry of the quotes q, at the clock times
-  `times`."""
+def smiles_of(fit, q):
+  """The smile that a fit gives each expiry of the quotes q."""
   solve, cols = FITS[fit]
   if solve is None:
     return [Lines(x.k, x.mid_iv * x["T"] ** 0.5) for _, x in q.groupby("e")]
-  scale = np.sqrt(q["T"].to_numpy() / times)[:, None]
-  smiles = solve(np.c_[times, q.k, q[cols].to_numpy() * scale])
+  smiles = solve(q[["T", "k", *cols]].to_numpy())
   for smile, (_, x) in zip(smiles, q.groupby("e"), strict=True):
     smile.quoted = np.array([x.k.min(), x.k.max()])
   return smiles
@@ -263,7 +247,7 @@ def score(market, key, rules=None, fits=None, designs=None):
   fits and designs or all."""
   prep, t, e, parts = chains(market)
   parts = {k: x for k, x in parts.items() if k in (designs or parts)}
-  T, index = prep.T[e], market.underlying in INDEXES
+  T = prep.T[e]
   head = dict(
     snapshot=key,
     day=f"{market.snapshot:%Y%m%d}",
@@ -271,57 +255,44 @@ def score(market, key, rules=None, fits=None, designs=None):
   )
   fits = fits or [*FITS]
   errors, gaps, found, smiles = [], [], [], []
-  for c, (clock, time_to) in enumerate(clocks(market).items()):
-    tau = time_to[e]
-    tied = bool((np.diff(tau) <= 0).any())
-    for (design, (kept, held)), fit in product(parts.items(), fits):
-      if c and index and (design != "one-out" or fit not in (MAIN, SECOND)):
-        continue
-      if (design, fit) == ("all", "none"):
-        continue
-      at = dict(head, clock=clock, design=design, fit=fit)
-      row = dict(at, kept=len(kept), held=len(held), ok=False, error="")
-      found.append(row)
-      if tied:
-        row["error"] = "two expiries at one time"
-        continue
-      q = t[t.e.isin(e[kept])]
-      times = pd.Series(tau, e).loc[q.e].to_numpy()
-      t0 = time.perf_counter()
-      try:  # a ValueError if the solver stops without a solution
-        s = smiles_of(fit, q, times)
-      except (ValueError, ArithmeticError) as error:
-        row["error"] = reason(error)
-        continue
-      row["ms"] = (time.perf_counter() - t0) * 1e3
-      new, checks = [], []
-      try:
-        for j in held:
-          i = int(np.searchsorted(kept, j))
-          ends = kept[i - 1 : i + 1]
-          where = dict(at, e=int(e[j]), T=T[j], T0=T[ends[0]], T1=T[ends[1]])
-          new += [
-            dict(where, **x)
-            for x in score_expiry(
-              prep, e[j], s[i - 1], s[i], tau[ends], tau[j], rules
-            )
-          ]
-        if fit != "none":
-          for lo, hi, a, b in zip(s, s[1:], T[kept], T[kept][1:]):
-            seen = conditions(lo, hi) | violations(lo, hi)
-            seen |= densities(lo, hi, rules or RULES)
-            checks.append(dict(at, T0=a, T1=b, **seen))
-      except ArithmeticError as error:  # a check that does not converge
-        row["error"] = reason(error)
-        continue
-      row.update(ok=True)
-      errors += new
-      gaps += checks
-      if design == "all":
-        for i, smile in enumerate(s):
-          jet = np.concatenate(smile(np.zeros(1), True))
-          jet = dict(zip(("atm", "slope", "curve"), jet))
-          smiles.append(dict(at, e=int(e[i]), T=T[i], tau=tau[i], **jet))
+  for (design, (kept, held)), fit in product(parts.items(), fits):
+    if (design, fit) == ("all", "none"):
+      continue
+    at = dict(head, design=design, fit=fit)
+    row = dict(at, kept=len(kept), held=len(held), ok=False, error="")
+    found.append(row)
+    q = t[t.e.isin(e[kept])]
+    t0 = time.perf_counter()
+    try:  # a ValueError if the solver stops without a solution
+      s = smiles_of(fit, q)
+    except (ValueError, ArithmeticError) as error:
+      row["error"] = reason(error)
+      continue
+    row["ms"] = (time.perf_counter() - t0) * 1e3
+    new, checks = [], []
+    try:
+      for j in held:
+        i = int(np.searchsorted(kept, j))
+        ends = T[kept[i - 1 : i + 1]]
+        where = dict(at, e=int(e[j]), T=T[j], T0=ends[0], T1=ends[1])
+        sums = score_expiry(prep, e[j], s[i - 1], s[i], ends, rules)
+        new += [dict(where, **x) for x in sums]
+      if fit != "none":
+        for lo, hi, a, b in zip(s, s[1:], T[kept], T[kept][1:]):
+          seen = conditions(lo, hi) | violations(lo, hi)
+          seen |= densities(lo, hi, rules or RULES)
+          checks.append(dict(at, T0=a, T1=b, **seen))
+    except ArithmeticError as error:  # a check that does not converge
+      row["error"] = reason(error)
+      continue
+    row.update(ok=True)
+    errors += new
+    gaps += checks
+    if design == "all":
+      for i, smile in enumerate(s):
+        jet = np.concatenate(smile(np.zeros(1), True))
+        jet = dict(zip(("atm", "slope", "curve"), jet))
+        smiles.append(dict(at, e=int(e[i]), T=T[i], **jet))
   return errors, gaps, found, smiles
 
 

@@ -127,9 +127,7 @@ def test_exponents_of_the_skew():
   for day, g in (("20260105", 1.2), ("20260106", 1.8)):
     v = 0.2 * np.sqrt(T)
     rows.append(dict(day=day, T=T, atm=v, slope=-0.3 * v ** (g - 1)))
-  s = pd.concat(map(pd.DataFrame, rows)).assign(
-    underlying="SPX", clock="trading", fit=MAIN
-  )
+  s = pd.concat(map(pd.DataFrame, rows)).assign(underlying="SPX", fit=MAIN)
   s["maturity"] = pd.cut(s["T"] * 365, MATURITY[0], labels=MATURITY[1])
   out = exponents(s).loc["SPX"]
   assert list(out.index) == MATURITY[1]
@@ -162,7 +160,7 @@ def test_skew_between_two_expiries():
   # the chord.
   g, T = 1.8, np.geomspace(0.02, 2, 9)
   v = 0.2 * np.sqrt(T)
-  day = dict(snapshot="A", clock="trading", fit=MAIN)
+  day = dict(snapshot="A", fit=MAIN)
   s = pd.DataFrame(dict(day, T=T, atm=v, slope=-0.3 * v ** (g - 1)))
   x = pd.DataFrame(
     dict(day, design="thin", e=[3, 5], T=T[[3, 5]], T0=T[[2, 4]], T1=T[[4, 6]])
@@ -204,7 +202,6 @@ def write_run(results, name, underlying, days):
   index = "monthlies", "cycle-1", "cycle-2", "cycle-3"
   levels = dict(
     day=days,
-    clock=["trading", "calendar"],
     design=["one-out", "thin-0.4", "thin-0.8"] + [*index] * (not coin),
     fit=[MAIN, SECOND, "none"],
     e=[6, 12, 18],
@@ -220,7 +217,7 @@ def write_run(results, name, underlying, days):
   same = x.groupby([*levels, "region"]).ngroup().to_numpy()
   n = rng.integers(1, 30, same.max() + 1)[same]
   n_vol = np.maximum(n - 2, 0)
-  # Averages along rays with the power of the clock are the best ones.
+  # Averages along rays with the power of time are the best ones.
   scale = np.where(
     x.rule == "rays", 0.4, 0.8 + 0.01 * x.groupby("rule").ngroup()
   )
@@ -248,14 +245,14 @@ def write_run(results, name, underlying, days):
     g[f"growth_inner_{rule}"] = g[f"growth_{rule}"] + 0.03
   g.loc[g.g_d2.idxmax(), "g_d2"] = -np.inf
 
-  f = g.drop_duplicates(["day", "clock", "design", "fit"])
+  f = g.drop_duplicates(["day", "design", "fit"])
   f = f.assign(kept=9, held=3, ok=True, error="", ms=1.0)
   e = range(len(TIMES))
-  s = pd.MultiIndex.from_product([days, levels["clock"], [MAIN], e])
-  s = s.set_names(["day", "clock", "fit", "e"]).to_frame(index=False)
+  s = pd.MultiIndex.from_product([days, [MAIN], e])
+  s = s.set_names(["day", "fit", "e"]).to_frame(index=False)
   T = TIMES[s.e]
   atm = 0.2 * np.sqrt(T) * (1 + 0.01 * rng.random(len(s)))
-  s = s.assign(**{"T": T}, tau=T, atm=atm, slope=0.02 - 0.02 / atm, curve=1)
+  s = s.assign(**{"T": T}, atm=atm, slope=0.02 - 0.02 / atm, curve=1)
   s = s.assign(snapshot=f"{name}/" + s.day, underlying=underlying, design="all")
 
   out = results / f"rules-{name}"
@@ -300,7 +297,7 @@ def test_levels_and_robustness(run):
     assert report.blocks(days, size).tolist() == want
 
   x = run[0]
-  main = x[(x.clock == "trading") & (x.fit == MAIN)]
+  main = x[x.fit == MAIN]
   far = main[main["T"] > 14 / 365]
   assert set(far.e) == {12, 18}
   for unit, n in (("", "n"), ("vol_", "n_vol"), ("in_", "n")):
@@ -337,16 +334,15 @@ def test_levels_and_robustness(run):
         assert (r.rays, r.base) == pytest.approx((a, b), rel=1e-12)
         assert r.change_lo95 < r.change == pytest.approx(a / b - 1, rel=1e-9)
 
-  tab = report.robust(x, "trading")
+  tab = report.robust(x)
   assert list(tab.index.unique("design")) == report.DESIGNS
   every = x[(x.design == "thin-0.4") & (x["T"] > 14 / 365)]
-  first, main = every.fit == MAIN, every.clock == "trading"
+  first = every.fit == MAIN
   for case, y in {
-    "as scored": every[first & main],
-    "single weeks": every[first & main],
-    "second fit": every[(every.fit == SECOND) & main],
-    "no fit": every[(every.fit == "none") & main],
-    "other clock": every[first & ~main],
+    "as scored": every[first],
+    "single weeks": every[first],
+    "second fit": every[every.fit == SECOND],
+    "no fit": every[every.fit == "none"],
   }.items():
     r = tab.loc[("thin-0.4", case)]
     usual, strike = mean(y, "strike", "err"), mean(y, "strike", "power")
@@ -356,15 +352,12 @@ def test_levels_and_robustness(run):
     np.testing.assert_allclose(got, want, rtol=1e-9)
     assert r.change_lo95 < r.change < r.change_hi95
   # An expiry has one weight: the mean of the means over the expiries.
-  y = every[first & main & (every.rule == "rays")]
+  y = every[first & (every.rule == "rays")]
   each = y.groupby(["day", "e"])[["power", "n"]].sum()
   r = tab.loc[("thin-0.4", "one weight per expiry")]
   assert r.rays == pytest.approx((each.power / each.n).mean(), rel=1e-12)
   blocks = tab.loc["thin-0.4"].blocks
   assert blocks["single weeks"] == 4 * blocks["as scored"] == 16
-  # The intervals of the claims draw single weeks.
-  for tab in (report.claims(x, run[1]), report.second(x, run[1])):
-    assert set(tab.weeks.dropna()) == {16}
 
 
 RAYS_D2 = "rays", "d2"
@@ -374,7 +367,7 @@ def test_negative_densities(run):
   from experiments.benchmark import rules_report as report
 
   x, g, *_ = run
-  main = x[(x.clock == "trading") & (x.fit == MAIN)]
+  main = x[x.fit == MAIN]
   tab, far = report.every_rule(main, g), main[main["T"] > 14 / 365]
   assert list(tab.index) == ["usual", *report.ORDER]
   assert tab.negative["rays"] == 0
@@ -438,7 +431,7 @@ def test_a_quote_without_a_price_is_no_error_of_zero(run):
   from experiments.benchmark import rules_report as report
 
   x, g, *_ = run
-  main = x[(x.clock == "trading") & (x.fit == MAIN)]
+  main = x[x.fit == MAIN]
   assert not len(report.unpriced(main))
   lost, thin = DAYS[3:5], main.design == "thin-0.8"
   gone = main.day.isin(lost) & (main.rule == "d2") & thin
@@ -467,7 +460,7 @@ def test_a_quote_without_a_price_is_no_error_of_zero(run):
   assert got == pytest.approx(tuple(want), rel=1e-12)
   # The tables say how many expiries have no price.
   tab = report.unpriced(y)
-  assert list(tab.index) == [("trading", MAIN, "thin-0.8", "d2")]
+  assert list(tab.index) == [(MAIN, "thin-0.8", "d2")]
   assert tab.iloc[0].to_dict() == dict(err=0, power=2, own=0)
   tab = report.every_rule(y, g).unpriced
   assert tab.to_dict() == dict.fromkeys(["usual", *report.ORDER], 0) | {"d2": 2}
@@ -483,7 +476,7 @@ def test_straight_line_of_the_skew(run):
   # the correlation gives the distance from the one in V(0)^2.
   np.testing.assert_allclose(tab.rays, 0, atol=1e-10)
   assert (tab.closer == 1).all()
-  far, want = s[(s["T"] > 14 / 365) & (s.clock == "trading")], []
+  far, want = s[s["T"] > 14 / 365], []
   for _, q in far.groupby("day"):
     b = q.atm * q.slope
     miss = b.var(ddof=0) * (1 - np.corrcoef(q.atm**2, b)[0, 1] ** 2)
@@ -510,63 +503,6 @@ def write_local(results, name, days):
   return v
 
 
-def test_claims_of_the_fourth_round(run, tmp_path):
-  """Each line compares the columns that its claim is about."""
-  from experiments.benchmark import rules_report as report
-
-  x, g, *_ = run
-  v = write_local(tmp_path, "ndx", DAYS)
-  local = report.sizes(report.load_local(tmp_path, "ndx"))
-  main = x[(x.clock == "trading") & (x.fit == MAIN)]
-  far, v = main[main["T"] > 14 / 365], v.assign(**v[["err", "power"]].abs())
-  tab = report.fourth(x, g, local)
-  want = []
-  for design in ("thin-0.4", "thin-0.8"):
-    want.append(("4a", far[far.design == design], "power", "err"))
-  for col in ("power", "own"):
-    for design in ("thin-0.4", "thin-0.8"):
-      want.append(("4b", far[far.design == design], col, col))
-  want.append(("4c", main[main.design == "one-out"], "power", "err"))
-  want.append(("4d", None, None, None))
-  for design in ("thin-0.4", "thin-0.8"):
-    want.append(("4e", v[v.design == design], "power", "err"))
-  assert len(tab) == len(want)
-  for r, (claim, y, a, b) in zip(tab.itertuples(), want):
-    assert r.claim == claim
-    assert r.passed
-    if y is not None:
-      got = mean(y, "rays", a), mean(y, "strike", b)
-      assert (r.rays, r.strike) == pytest.approx(got, rel=1e-12)
-      assert r.days == len(DAYS)
-  assert not tab.duplicated(["claim", "on"]).any()
-  # A gain below 10% fails, and so does one average with a negative density.
-  y = x.assign(own=x.own.where(x.rule != "rays", x.own * 2.4))
-  bad = g.inner_rays.where(g.index != 7, -1)
-  tab = report.fourth(y, g.assign(inner_rays=bad), local)
-  assert tab.on[~tab.passed].str.contains("own level|gaps").all()
-  assert (~tab.passed).sum() == 3
-  # Without local volatilities of the second fit its claim on them fails.
-  tab = report.fourth(x, g, local, SECOND).set_index("claim")
-  assert (tab.days["4e"] == 0).all()
-  assert not tab.passed["4e"].any()
-
-
-def test_a_claim_without_data_does_not_pass(run):
-  """Development data of the coins have no hidden expiry within two weeks on
-  the full chain, on which the claim (3a) is."""
-  from experiments.benchmark import rules_report as report
-
-  x, g, *_ = run
-  want = report.third(x, g)
-  tab = report.third(x[x.beyond | (x.design != "one-out")], g)
-  assert list(tab.claim) == ["3a", "3b", "3b", "3c", "3c", "3d"]
-  assert want.days[0] == len(DAYS)
-  assert (tab.days[0], tab.passed[0]) == (0, False)
-  assert tab.loc[0, ["rays", "strike", "change", "hi95"]].isna().all()
-  assert tab.passed[1:].all()
-  pd.testing.assert_frame_equal(tab[2::2], want[2::2])
-
-
 def test_days_with_a_violation(run):
   """A surface fails if one of its pairs does, which a loop counts here."""
   from experiments.benchmark import rules_report as report
@@ -576,8 +512,8 @@ def test_days_with_a_violation(run):
   names = {"g": "density everywhere", "inner": "density inner"}
   names |= {"growth": "growth everywhere", "growth_inner": "growth inner"}
   for rule in ("d1", "white"):
-    for (clock, fit, design), part in g.groupby(["clock", "fit", "design"]):
-      r = tab.loc[(clock, fit, design, rule)]
+    for (fit, design), part in g.groupby(["fit", "design"]):
+      r = tab.loc[(fit, design, rule)]
       assert r.days == len(DAYS)
       for col, name in names.items():
         for size, text in ((1e-9, "1e-09"), (1e-3, "0.001")):
@@ -602,10 +538,10 @@ def test_whites_rule_with_a_test(run):
   from experiments.benchmark import fallback
 
   x, g, *_ = run
-  x = x[(x.clock == "trading") & (x.fit == SECOND)]
+  x = x[x.fit == SECOND]
   bad = {
     (r.day, r.design, r.T0, r.T1)
-    for r in g[(g.clock == "trading") & (g.fit == SECOND)].itertuples()
+    for r in g[g.fit == SECOND].itertuples()
     if min(r.inner_white, r.growth_inner_white) < -1e-9
   }
   tab = fallback.table(x, g)
@@ -652,7 +588,7 @@ def test_the_rule_of_a_pair_from_one_day_to_the_next():
           **dict(inner_white=1.0, growth_inner_white=-b),
         )
       )
-  g = pd.DataFrame(rows).assign(clock="trading", fit=MAIN, design="all")
+  g = pd.DataFrame(rows).assign(fit=MAIN, design="all")
   want = dict(chains=4, chains_fail=0.75, pairs=8, pairs_fail=0.5)
   want |= dict(followed=4, changed=0.5, nights=2, nights_changed=1.0)
   by = ["fit", "design"]
@@ -705,7 +641,7 @@ def reported(tmp_path_factory):
   write_local(out, "btc-test", days)
   write_money(out, "ndx", days)
   tabs = {}
-  data = ["ndx", "btc-test:calendar", "btc-test"]
+  data = ["ndx", "btc-test"]
   with pytest.MonkeyPatch.context() as patch:
     patch.setattr(rules_tex, "write", lambda t, tex: tabs.update(t))
     rules_report.main(out, data, out / "report", out / "tables")
@@ -714,28 +650,20 @@ def reported(tmp_path_factory):
 
 def test_report_on_runs_with_all_columns(reported):
   folder, _, (x, g, *_), (_, h, *_), v = reported
-  tab = {
-    f.stem: pd.read_csv(f, dtype={"since": str}) for f in folder.glob("*.csv")
-  }
-  # The fourth round is on the new market only, on all days and on late ones.
-  t = tab["fourth"]
-  assert set(t.data) == {"ndx"}
-  late = t[t.since == "20250701"]
-  assert len(late) == 10
-  assert len(t) == 20
+  tab = {f.stem: pd.read_csv(f) for f in folder.glob("*.csv")}
+  t = tab["main_far"].set_index(["data", "design"]).loc[("ndx", "thin-0.4")]
   thin = main_rows(x, "thin-0.4")
-  thin = thin[(thin.clock == "trading") & (thin.day >= "20250701")]
-  assert late.rays.iloc[0] == pytest.approx(mean(thin, "rays", "power"))
-  assert late.days.iloc[0] == thin.day.nunique() == 5
+  assert t.rays == pytest.approx(mean(thin, "rays", "power"))
+  assert t.usual == pytest.approx(mean(thin, "strike", "err"))
+  assert t.days == thin.day.nunique() == 10
 
-  # One data set is a part of another one: the pairs count once.
   t = tab["densities_all"].set_index("Unnamed: 0")
   assert (t.pairs == len(g) + len(h)).all()
   assert t.negative["strike"] == (g.g_strike < 0).sum() + (h.g_strike < 0).sum()
   t = tab["reach"].set_index(["data", "fit"])
-  part = h[(h.clock == "calendar") & (h.fit == SECOND)]
+  part = h[h.fit == SECOND]
   cols = ["near", "reach", "reach_quoted"]
-  got = t.loc[("btc-test:calendar", SECOND)]
+  got = t.loc[("btc-test", SECOND)]
   np.testing.assert_allclose(got[cols], part[cols].max())
   assert got.pairs == len(part)
 
@@ -774,7 +702,7 @@ def test_rows_have_the_numbers_of_the_report(reported, tmp_path):
 
   _, tabs, (x, *_), *_ = reported
   tex.write(tabs, tmp_path)
-  main = x[(x.clock == "trading") & (x.fit == MAIN)]
+  main = x[x.fit == MAIN]
   far, thin = main[main.beyond], main[main.design == "thin-0.8"]
   file = tmp_path / "data-ndx.tex"
   assert file.read_text() == f"{main.day.nunique()} & {len(TIMES)}\n"
@@ -877,7 +805,7 @@ def test_every_table_that_the_paper_reads(reported, tmp_path):
   got = {" & ".join(r[:-6]): r[-6:] for r in cells(tmp_path, "rules")}
   labels = {r: label for block in tex.RULES for r, label in block.items()}
   assert set(got) == {labels[r] for r in ("usual", *RULES)}
-  far = x[x.beyond & (x.fit == MAIN) & (x.clock == "trading")]
+  far = x[x.beyond & (x.fit == MAIN)]
   pairs = pd.concat([g, h])
   for name, rule, col in (("usual", "strike", "err"), ("d1", "d1", "power")):
     bad = pairs[pairs[f"g_{rule}"] < 0]
@@ -899,7 +827,7 @@ def test_the_level_of_the_main_tables_is_one_setting(reported, monkeypatch):
   from experiments.benchmark import rules_report as report
 
   _, _, (x, *_), *_ = reported
-  main = x[(x.clock == "trading") & (x.fit == MAIN)]
+  main = x[x.fit == MAIN]
   thin = main[main.beyond & (main.design == "thin-0.8")]
   for value, usual in (("power", "err"), ("own", "own")):
     monkeypatch.setattr(report, "VALUE", value)
@@ -990,19 +918,20 @@ def test_rules_run_and_report(tmp_path):
   )
   assert tab.loc["one-out", "days"] == 1
   rules_report.main(tmp_path, ["synthetic"])
-  c = pd.read_csv(tmp_path / "rules-report" / "claims.csv")
-  assert list(c.claim) == ["a", "b", "c"]  # (d) needs both clocks
-  assert c.passed[2] == (
-    g[g.fit == MAIN].ok.all() and (g[g.fit == MAIN].g > -1e-9).all()
-  )
-  # The second round: the usual rule has the linear level, rays the other.
-  c = pd.read_csv(tmp_path / "rules-report" / "second.csv")
-  assert list(c.claim) == ["2a", "2b", "2c", "2d"]
+  c = pd.read_csv(tmp_path / "rules-report" / "gaps.csv", index_col="fits")
+  assert c.gaps.to_dict() == g.fit.value_counts().to_dict()
+  assert c.any_condition[MAIN] == (~g[g.fit == MAIN].ok).sum()
+  # The usual rule has the linear level, rays the other one.
+  c = pd.read_csv(tmp_path / "rules-report" / "main_far.csv")
+  c = c.set_index("design").loc["thin-0.8"]
   thin = main_rows(x, "thin-0.8")
-  for i, col in enumerate(("err", "power")):
-    for rule, value in (("rays", "power"), ("strike", col)):
-      r = thin[thin.rule == rule]
-      assert c[rule][i] == pytest.approx(r[value].sum() / r.n.sum())
+  for name, rule, col in (
+    ("rays", "rays", "power"),
+    ("strike", "strike", "power"),
+    ("usual", "strike", "err"),
+  ):
+    r = thin[thin.rule == rule]
+    assert c[name] == pytest.approx(r[col].sum() / r.n.sum())
   # The level's error in volatility, half of that in total variance.
   level = pd.read_csv(tmp_path / "rules-report" / "level.csv")
   first = level[level.design == "thin-0.8"].iloc[-1]
@@ -1014,21 +943,6 @@ def test_rules_run_and_report(tmp_path):
     assert first[f"{name}_mean"] == pytest.approx(want.mean())
     assert first[f"{name}_size"] == pytest.approx(want.abs().mean())
   assert (tmp_path / "rules-report" / "RULES.md").exists()
-  assert not (tmp_path / "rules-report" / "claims_year.csv").exists()
-  # A run over two calendar years is also judged year by year.
-  two = tmp_path / "rules-two"
-  two.mkdir()
-  for name in ("errors", "gaps", "fits", "smiles"):
-    d = pd.read_parquet(tmp_path / "rules-synthetic" / f"{name}.parquet")
-    d.loc[d.snapshot == keys[0], "day"] = "20240105"
-    d.to_parquet(two / f"{name}.parquet")
-  rules_report.main(tmp_path, ["two"], tmp_path / "two-report")
-  y = pd.read_csv(tmp_path / "two-report" / "claims_year.csv")
-  assert list(y.claim) == ["a", "b", "c"] * 2
-  assert y.year.nunique() == 2
-  assert (y.days.dropna() == 1).all()
-  both = pd.read_csv(tmp_path / "two-report" / "claims.csv")
-  assert y.rays[y.claim == "b"].mean() == pytest.approx(both.rays[1])
 
 
 def test_products_on_flat_smiles():
@@ -1292,8 +1206,8 @@ def test_local_volatility_at_hidden_expiries(tmp_path):
 
 
 def test_products_leave_out_what_the_evaluation_does(monkeypatch):
-  """A day with two expiries at one time and a fit without a solution
-  give no price, and a negative density gives none to its own rule."""
+  """A fit without a solution gives no price, and a negative density gives none
+  to its own rule."""
   from experiments.benchmark import rules_money as money
   from experiments.benchmark.__main__ import load
 
@@ -1313,7 +1227,3 @@ def test_products_leave_out_what_the_evaluation_does(monkeypatch):
   with monkeypatch.context() as m:
     m.setattr(money, "smiles_of", fails(Rejected("refused")))
     assert money.money(market, key) == money.local(market, key) == []
-  time = next(iter(money.clocks(market).values())).copy()
-  time[1] = time[0]
-  monkeypatch.setattr(money, "clocks", lambda _: {"trading": time})
-  assert money.money(market, key) == money.local(market, key) == []

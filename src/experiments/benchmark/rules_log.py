@@ -1,8 +1,7 @@
 """The smiles of the runs once more, for what a run does not store.
 
-`run` fits every chain again as rules_run.py and stocks.py do, in the main
-clock of the data set, and writes a row for each pair of neighboring smiles
-into RESULTS/rules-log-DATASET.parquet:
+`run` fits every chain again as rules_run.py and stocks.py do, and writes a row
+for each pair of neighboring smiles into RESULTS/rules-log-DATASET.parquet:
 
 - `log`, the `condition` for averages of log V along rays, and `reach_quoted`
   and `ok_quoted` of rules.conditions, that for averages of V, all on the rays
@@ -48,7 +47,7 @@ from .rules import (
   strikes_on,
 )
 from .rules_report import SIZES, cycles
-from .rules_run import MAIN, SECOND, chains, clocks, smiles_of
+from .rules_run import MAIN, SECOND, chains, smiles_of
 
 FITS = (MAIN, SECOND)
 FAR = np.geomspace(1, 60, 500)  # beyond the last knot, in multiples of it
@@ -259,28 +258,23 @@ def slowest(lo, hi, at=None):
 
 
 class Rule:
-  """V of the rule `white` between two expiries with the clock times `times`
-  and the calendar times T, from their V as functions of k, at the weight s of
-  the second one and a fixed strike k."""
+  """V of the rule `white` between the times T of two expiries, from their V as
+  functions of k, at the weight s of the second one and a fixed strike k."""
 
-  def __init__(self, times, T, v0, v1):
-    self.times, self.T, self.both = times, T, (v0, v1)
+  def __init__(self, T, v0, v1):
+    self.T, self.both = T, (v0, v1)
+
+  def root(self, s):
+    """The square root of the time at s."""
+    return np.sqrt(self.T[0] ** (1 - s) * self.T[1] ** s)
 
   def strikes(self, s, k):
     """The strikes at which it reads the two expiries."""
-    t = self.times[0] ** (1 - s) * self.times[1] ** s
-    return [k * np.sqrt(x / t) for x in self.times]
+    return [k * np.sqrt(x) / self.root(s) for x in self.T]
 
   def __call__(self, s, k):
     a, b = (np.log(v(x)) for v, x in zip(self.both, self.strikes(s, k)))
     return np.exp((1 - s) * a + s * b)
-
-  def root(self, s):
-    """The square root of the calendar time at s, which is taken to be linear
-    in the clock between the two expiries."""
-    t0, t1 = self.times
-    u = (t0 ** (1 - s) * t1**s - t0) / (t1 - t0)
-    return np.sqrt((1 - u) * self.T[0] + u * self.T[1])
 
 
 def lines(q, T, side):
@@ -295,7 +289,7 @@ def lines(q, T, side):
   return at
 
 
-def falls(lo, hi, T, quotes, at=None):
+def falls(lo, hi, quotes, at=None):
   """The largest fall of the total variance of `white` between two dates of the
   gap at a fixed strike, in points of volatility at the later date:
   (V(t, k) - V(t', k)) / sqrt(t') for t < t', where the smiles are `clean` and
@@ -309,9 +303,9 @@ def falls(lo, hi, T, quotes, at=None):
   if known). The search takes every x of their grid at which the variance can
   fall as the start of a path, 16 of the dates t at which it does and 25
   lengths of the path, then comes closer to the largest falls."""
-  times = lo.time, hi.time
-  rule = Rule(times, T, *(lambda k, q=q: q.jet(k)[0] for q in (lo, hi)))
-  length = np.log(times[1] / times[0])
+  T = lo.time, hi.time
+  rule = Rule(T, *(lambda k, q=q: q.jet(k)[0] for q in (lo, hi)))
+  length = np.log(T[1] / T[0])
   x, part = places(lo, hi) if at is None else at
   if not len(x):
     return {}
@@ -330,7 +324,7 @@ def falls(lo, hi, T, quotes, at=None):
     with np.errstate(divide="ignore"):
       most = np.minimum(1 - s, 2 * np.log(np.abs(x) / near) / length)
     end = s + share * most
-    k = x * np.sqrt(times[0]) * np.exp(s * length / 2)
+    k = x * np.sqrt(T[0]) * np.exp(s * length / 2)
     return (rule(s, k) - rule(end, k)) / rule.root(end), k, end
 
   use = falling(x) & (x != 0)
@@ -377,14 +371,14 @@ def falls(lo, hi, T, quotes, at=None):
   drop, k, end = drop[i], k[i], end[i]
   z = k / rule(end, np.zeros(1))
   ask, bid = (
-    Rule(times, T, *(lines(q, x, side) for q, x in zip(quotes, T)))
+    Rule(T, *(lines(q, x, side) for q, x in zip(quotes, T)))
     for side in ("iv_ask", "iv_bid")
   )
   half = 50 * (ask(end, k) - bid(end, k)) / rule.root(end)
   return dict(fall=100 * drop[0], fall_z=z[0], half=half[0])
 
 
-def forced(times, T, quotes):
+def forced(T, quotes):
   """The largest fall, in the unit of `falls`, that remains with the rule at the
   bid at the earlier date and at the ask at the later one, positive if every
   pair of smiles between bid and ask has one. One date is that of an expiry
@@ -393,10 +387,10 @@ def forced(times, T, quotes):
   the other expiry between its quotes, by straight lines. -inf without such
   strikes."""
   bid, ask = (
-    Rule(times, T, *(lines(q, x, side) for q, x in zip(quotes, T)))
+    Rule(T, *(lines(q, x, side) for q, x in zip(quotes, T)))
     for side in ("iv_bid", "iv_ask")
   )
-  length, best = np.log(times[1] / times[0]), -np.inf
+  length, best = np.log(T[1] / T[0]), -np.inf
   for end, q in enumerate(quotes):
     for side in (-1, 1):
       k = q.k.to_numpy()[side * q.k.to_numpy() > 0]
@@ -416,9 +410,9 @@ def forced(times, T, quotes):
 
 
 def pairs(smiles, T, quotes):
-  """A row for each pair of neighbors in `smiles`, whose expiries are the
-  calendar times T away and have the frames `quotes`, with `falls` and `forced`
-  where `white` fails."""
+  """A row for each pair of neighbors in `smiles`, whose expiries are the times
+  T away and have the frames `quotes`, with `falls` and `forced` where `white`
+  fails."""
   rows = []
   for i, (lo, hi) in enumerate(pairwise(smiles)):
     ends, two = T[i : i + 2], quotes[i : i + 2]
@@ -431,21 +425,21 @@ def pairs(smiles, T, quotes):
     if row["growth"] < -SIZES[0]:
       two = [q[(q.iv_bid > 0) & (q.iv_ask > 0)].sort_values("k") for q in two]
       if min(map(len, two)) > 1:
-        row |= falls(lo, hi, ends, two, at)
-        row["forced"] = forced((lo.time, hi.time), ends, two)
+        row |= falls(lo, hi, two, at)
+        row["forced"] = forced(ends, two)
     rows.append(row)
   return rows
 
 
-def fitted(t, tau, T, designs, fits, head):
+def fitted(t, T, designs, fits, head):
   """The rows of `pairs` for the chains `designs`, {name: expiries kept}, from
-  the quotes t, the clock times tau and the calendar times T by expiry."""
+  the quotes t and the times T by expiry."""
   rows, quotes = [], dict(iter(t.groupby("e")))
   for design, e in designs.items():
     q = t[t.e.isin(e)]
     for fit in fits:
       try:
-        s = smiles_of(fit, q, tau[q.e])
+        s = smiles_of(fit, q)
       except (ValueError, ArithmeticError):  # without a solution, as in the run
         continue
       at = head | dict(design=design, fit=fit)
@@ -457,25 +451,21 @@ def fitted(t, tau, T, designs, fits, head):
 def score(market, key):
   """The rows of a snapshot of an index or a coin."""
   prep, t, e, designs = chains(market)
-  clock, tau = next(iter(clocks(market).items()))
-  if (np.diff(tau[e]) <= 0).any():  # two expiries at one time
-    return []
   head = dict(
     snapshot=key,
     day=f"{market.snapshot:%Y%m%d}",
     underlying=market.underlying,
-    clock=clock,
   )
   designs = {name: e[kept] for name, (kept, _) in designs.items()}
-  return fitted(t, tau, prep.T, designs, FITS, head)
+  return fitted(t, prep.T, designs, FITS, head)
 
 
 def score_stock(df, a, window):
   """The rows of a close of a single stock, with the calls."""
-  prep, t, tau, x, head, designs = stocks.chains(df, a, window, "calls")
+  prep, t, x, head, designs = stocks.chains(df, a, window, "calls")
   e = np.flatnonzero(x.use)
   designs = {name: e[kept] for name, (kept, _) in designs.items()}
-  return fitted(t, tau, prep.T, designs, FITS, head)
+  return fitted(t, prep.T, designs, FITS, head)
 
 
 def _worker(job):
@@ -590,8 +580,8 @@ def agree(g, old):
   pairs on which `white` fails in g and in `old`: the search of
   rules.densities is the coarser one."""
   at = [c for c in ("snapshot", "symbol", "announcement", "window") if c in g]
-  at += ["day", "clock", "design", "fit", "T0", "T1"]
-  old = old[old.fit.isin(g.fit.unique()) & old.clock.isin(g.clock.unique())]
+  at += ["day", "design", "fit", "T0", "T1"]
+  old = old[old.fit.isin(g.fit.unique())]
   what = "reach_quoted"
   both = g[[*at, what, "growth"]].merge(
     old[[*at, what, "growth_inner_white"]],

@@ -16,8 +16,6 @@ It writes RESULTS/smiles-DATA.csv for each data set, with a row for each fit:
   basis points of volatility (off) and the share of the quotes with the smile
   inside the spread (inside), on the chain that hides nothing, at expiries more
   than two weeks away.
-
-Times count in the main clock.
 """
 
 import argparse
@@ -63,16 +61,12 @@ def day(key):
   the distances and places of the quotes by fit."""
   market = load(key)
   _, t, e, designs = rules_run.chains(market)
-  tau = next(iter(rules_run.clocks(market).values()))[e]
   fits, smiles, quotes = [], [], {fit: [] for fit in FITS}
-  if (np.diff(tau) <= 0).any():
-    return fits, smiles, quotes
   for design, (kept, _) in designs.items():
     q = t[t.e.isin(e[kept])]
-    times = pd.Series(tau, e).loc[q.e].to_numpy()
     for fit in FITS:
       try:
-        found = rules_run.smiles_of(fit, q, times)
+        found = rules_run.smiles_of(fit, q)
       except (ValueError, ArithmeticError):  # rules_run counts these
         fits.append(dict(fit=fit, failed=True))
         continue

@@ -213,7 +213,7 @@ check(
 
 # the tables of the three indexes, whose rows the text describes in words
 v = pd.read_csv(report / "robust.csv")
-v = v[v.design.isin(WIDER) & v.case.ne("other clock")]
+v = v[v.design.isin(WIDER)]
 check(
   "supplement",
   "With every choice the rays are closer to the quotes than both rules, and no "
@@ -400,7 +400,7 @@ check(
   and f"{v[SECOND]:.0f}" == macro("FallsLargestSecond"),
   v.to_dict(),
 )
-v = x[x.design.eq("all") & x.clock.eq("trading")]
+v = x[x.design.eq("all")]
 v = 100 * v.growth.lt(-1e-9).groupby(v.fit).mean()
 check(
   "article",
