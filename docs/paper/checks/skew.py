@@ -168,6 +168,17 @@ for name, f, value in (
   prove(
     f"on the scale of a: {name}, up to a factor 1 + O(a^2)", start(f), value
   )
+# The same if b is of a greater order than a^2: b = a^(6/5) with a = e^5.
+e = var("e")[0]
+steep = {a: e**5, r: e**-4}
+third = 6 * a**2 * (r * a**2) + 3 * a**4
+for name, f, value in (
+  ("P(S > 1 + x) is N(-z)", (N(d2) - phi(d2) * r * a).subs(steep), N(-z)),
+  ("the mean of x^2", sp.cancel((mean(x**2) / a**2).subs(steep)), 1),
+  ("the mean of x^3", sp.cancel((mean(x**3) / third).subs(steep)), 1),
+):
+  f = sp.series(f, e, 0, 2).removeO()
+  prove(f"b = a^1.2: {name}, up to smaller terms", f, value)
 
 
 def dates(a, c, n=200):

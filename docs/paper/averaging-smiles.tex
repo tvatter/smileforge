@@ -465,12 +465,13 @@ Along a ray the corresponding term is $v^{\rho-1}J$, which is
 linear, so nothing is lost there, and the condition makes the other terms concave. The same proof covers averages of any
 number of smiles.
 
-\paragraph{Why $24$.} Formula \eqref{eq:squares} holds for every power $\rho$, if $X=\log v$ stands for the power $0$. At the
+\paragraph{Why $24$.} Formula \eqref{eq:squares} holds for every power $\rho\ne-2$, if $X=\log v$ stands for the power $0$. At the
 money $h=1$. There the factor of $\omega^2/6$ is not negative as long as
 \begin{equation}\label{eq:money}
   V^2\le\frac{4(\rho+1)(\rho+2)}{2-\rho}\qquad\text{for }-1<\rho<2 .
 \end{equation}
-This is $24$ for averages of $V$ and $4$ for those of $\log V$. From $\rho=2$ on there is no bound at the money.
+This is $24$ for averages of $V$ and $4$ for those of $\log V$. From $\rho=2$ on there is no bound at the money. For
+$1<\rho<2$ condition \eqref{eq:power} is stronger than this, because \eqref{eq:convex-set} needs $\rho\ge2$.
 \Cref{thm:constant} shows that the conditions of both rules cannot be weakened.
 
 \paragraph{Which of the two?} We recommend averages of $V$, because they are closer to the quotes (\cref{sec:guarantee}).
@@ -683,9 +684,9 @@ equal strike and $v'$ along rays. In the average of $f(V)$ with equal weights th
   \qquad\text{and}\qquad
   \Psi=\delta^2\Bigl(\frac v4+\frac2v+\frac{f''(v)}{f'(v)}\Bigr) ,
 \end{equation}
-the first at equal strike and the second along rays. At equal strike and far from the money, a slope of either sign adds
-density, and where the two slopes cancel, this density is lost. For averages of $V^2$ the density is negative from about one
-standard deviation on, $|k|/V>(1+V^2/4)^{1/2}$. Along rays a slope costs density in averages of $\log V$ and of every power from $-1$ on, so these averages gain some. At equal delta
+the first at equal strike and the second along rays. At equal strike and far from the money, two opposite slopes add
+density on average, and where they cancel, this density is lost. For averages of $V^2$ the density is negative from about one
+standard deviation on, $|k|/V>(1+V^2/4)^{1/2}$. Along rays they cost density, so averages of $\log V$ and of every power from $-1$ on gain some. At equal delta
 and at market volatilities, two opposite slopes do harm only far from the money. But for averages of a power or of the
 logarithm of $V$, a small difference in value together with a much smaller one in slope is enough for a negative density at
 any delta.
@@ -740,7 +741,7 @@ costs about $e^{-k^2/(2v^2)}$ there. In the limit of large strikes, convexity be
 at different volatilities. It leaves only $m=\max(V_a,H(V_b))$, and this can leave $V_a$ only with a kink.
 
 So at equal strike one has to give something up. Averages of the call prices bend flat smiles. Averages of $V$ or of $V^2$
-need more than a bound on the value and the slope. The third case does occur: $H(v)=\lambda v$ with $0<\lambda<1$ satisfies (a) and
+need more than a bound on the value and the slope. The third case does occur, though not with every such $H$: $H(v)=\lambda v$ with $0<\lambda<1$ satisfies (a) and
 (b) (\cref{app:sharp}). But the smile can have a kink where $V_a=\lambda V_b$.
 
 Along rays one gives up little: averages of $V$ or of $V^2$ are smooth, keep flat smiles flat, and need only the condition of
@@ -1576,7 +1577,7 @@ For $r>0$ let $\kappa(r)$ be the log-strike of the call that has this price at
 the constant volatility $r$, let $x(r)=\kappa/r+r/2$ be the value of $-d_2$,
 and let $P(r)=e^\kappa N(-x)$. So $P(s)=\psi(C_1(K))$, and at $r=V(k)$ we
 have $\kappa=k$ and $P=K\,N(d_2)$. As $N(r-x)-P$ does not depend on $r$,
-$\kappa'=\mu$ with $\mu=\varphi(x)/N(-x)$, and $(rP)'=P\,(1+x\mu-\mu^2)$. The last factor is the variance of a standard normal variable given
+$\kappa'=\varphi(x)/N(-x)$ and $(rP)'=P\,(1+x\kappa'-\kappa'^2)$. The last factor is the variance of a standard normal variable given
 that it exceeds $x$. So $rP(r)$ increases, and together with Step 1,
 \begin{equation}\label{eq:exercise}
   \Prob(S_1>K)\le\frac{V(k)}s\,N(d_2) .
@@ -1640,7 +1641,7 @@ We also use that, for a fixed $s>0$,
 On a ray $y$ let $X=v^\rho/\rho$, or $X=\log v$ for $\rho=0$, and let $E$ be the function in \eqref{eq:energy}. Take a point on this ray with the
 volatility $\bar v$ and a slope $V'\ne0$ whose line $\bar\ell$ in \eqref{eq:tangent} has $\bar\ell(0)<1$ and $\bar\ell'<0$. Suppose that $D^2E>0$ there in some direction. Then there
 are smiles $V_a\le V_b$ without butterfly arbitrage, constant outside a compact set, whose averages of $V^\rho$, or of $\log V$, along
-rays have $g<0$ on the ray $y$ for every $0<u<1$. At every strike the price of each is that of a flat smile $\check v<\bar v$ or lies on one of two lines
+rays have $g<0$ on all rays close to $y$, for every $0<u<1$. At every strike the price of each is that of a flat smile $\check v<\bar v$ or lies on one of two lines
 $\ell_a$ and $\ell_b$. These can be chosen as close to $\bar v$ and to $\bar\ell$ as we like.
 \end{lemma}
 
@@ -1652,7 +1653,7 @@ $\Psi<0$.
 
 Where $\Psi=0$, the second derivative of the call price in the strike is zero. So the two points with these derivatives belong to
 their tangents $\ell_a$ and $\ell_b$, which are close to $\bar\ell$ for small $\delta$. \Cref{lem:completion}(b) with a $\check v<v_a$ close to $v_a$ gives two
-smiles that follow these lines near the two points.
+smiles that follow these lines near the two points. There $v$ is smooth for both, so $\Psi<0$ for the average on all rays close to $y$.
 \end{proof}
 
 \begin{proof}[Proof of \cref{thm:constant}]
@@ -1984,13 +1985,13 @@ logarithm.
 
 \begin{proposition}[at the money]\label{prop:money}
 Let $\rho<1$, and average $V^\rho$ along rays. If $\rho>-1$ and two smooth smiles without butterfly arbitrage satisfy \eqref{eq:money}
-at the money, then their average has $g\ge0$ there. For every $\bar v$ above this bound, and for every $\bar v>0$ if $\rho\le-1$,
+at the money, then their average has $g\ge0$ there. For every $\bar v>0$ with $\bar v^2$ above this bound, and for every $\bar v>0$ if $\rho\le-1$,
 there are two smiles $V_a\le V_b$ without butterfly arbitrage, as close to $\bar v$ as we like in value and slope, whose
 average has $g<0$ at the money for all $0<u<1$.
 \end{proposition}
 
 \begin{proof}
-Let $X=v^\rho/\rho$, or $X=\log v$ for $\rho=0$. On the ray $y=0$ we have $h=1$, and \eqref{eq:squares} is
+Let $X=v^\rho/\rho$, or $X=\log v$ for $\rho=0$. On the ray $y=0$ we have $h=1$, and \eqref{eq:squares} becomes, also for $\rho=-2$,
 \begin{equation}\label{eq:money-form}
   -v^\rho D^2E[\xi,\eta]=\frac{\rho+2}2\,v^2\zeta^2+2v^2\zeta\,\omega+\Bigl(2(\rho+1)+\frac{v^2}2\Bigr)\omega^2 .
 \end{equation}
@@ -2086,8 +2087,8 @@ For Black's formula these are $2N(a/2)-1$ and $-N(-a/2)+\varphi(a/2)V'(0)$. So
   B(0)=\sqrt{2\pi}\,\bigl(2N(a/2)-1\bigr),\qquad B'(0)=\tfrac12B(0)+e^{-a^2/8}\,V'(0) .
 \]
 As in \cref{prop:chord}, averages of $B$ along
-rays put the points $(B(0),B(0)B'(0))$ on a chord. To leading order these are the points $(a,z)$ with
-$z=b+\frac12a^2$, up to $a^3$ and to $a^2|b|+a^4$. With derivatives in $\log a$ we have
+rays put the points $(B(0),B(0)B'(0))$ on a chord. Up to terms of order $a^3$ and $a^2|b|+a^4$ these are the points
+$(a,z)$ with $z=b+\frac12a^2$. With derivatives in $\log a$ we have
 $z''-z'=(\gamma(\gamma-1)+a\gamma')\,b+a^2$, and the factor is
 \begin{equation}\label{eq:normal-factor}
   \gamma(\gamma-1)+a\gamma'+\frac{a^2}b .
@@ -2095,12 +2096,13 @@ $z''-z'=(\gamma(\gamma-1)+a\gamma')\,b+a^2$, and the factor is
 For a negative skew the last term is negative, and its size grows with the maturity as the skew
 decays. At $\gamma=1$, where averages of $V$ along rays are exact, it makes the skew too flat.
 
-For the other two rules we assume that the smile is linear in $k$ on the scale of $a$: that $b$ is of order $a^2$ and that
-$V(k)=a+(b/a)k$ for $k$ of order $a$, up to terms of smaller order than $a^2$, also after a derivative in $k/a$ and in the moments below. A
-small slope is not enough for this, because a smile can also bend on this scale.
+For the other two rules we assume that the smile is linear in $k$ on the scale of $a$. As $a\to0$ along the curve, let $b/a$ tend to zero
+and $a^2/b$ stay bounded, and let $V(k)=a+(b/a)k$ for $k$ of order $a$, up to terms of smaller order than $b$. We also assume
+this precision for the moments below, and after a derivative in $k/a$ and two in $\log a$. A small slope is not enough, because a smile
+can also bend on this scale.
 
 \paragraph{Equal probability.} The strike that is exceeded with the
-probability $N(z)$ is $1-az+(b+\frac12a^2)(z^2-1)$ up to terms of smaller order than $a^2$. Averages of strikes at equal
+probability $N(z)$ is $1-az+(b+\frac12a^2)(z^2-1)$ up to terms of smaller order than $b$. Averages of strikes at equal
 probability take the same weights for $a$ and $b+\frac12a^2$, so they have the factor \eqref{eq:normal-factor} too.
 
 \paragraph{A local volatility that is constant in time.} Let the local variance of $S$ be proportional
