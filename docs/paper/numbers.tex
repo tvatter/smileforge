@@ -1,402 +1,377 @@
-% Results 723e4f07b277 (evidence-2023-2026-reports), evaluation code bc361b8. Written by numbers/make_numbers.py, do not edit.
-% level, power of time from the best: 0.001
-% closer than rays: spx monthlies: normal -5.9%, quantiles -6.1%
-% closer than rays: rut cycle: normal -0.8%, quantiles -1.2%
-% closer than rays: rut monthlies: normal -1.2%, quantiles -1.6%
-% cycle, spx: closest with a guarantee: {'quantiles': 0.08010860980346868, 'diffusion': 2.8403672765060115, 'implicit': 4.192579733382274, 'bass': 5.34631603587555, 'blend': 5.414881995089857}
-% cycle, spx: closer without one: {'white': 0.06588942863569514, 'd1': 0.018418068132132204, 'd2': -0.044940410433309985, 'shape': 0.07109721118214773}
-% cycle, ndx: closest with a guarantee: {'quantiles': 0.10990672382957989, 'diffusion': 1.928847006638013, 'implicit': 2.7704066034336363, 'bass': 2.82892308102355, 'blend': 4.924506967929798}
-% cycle, ndx: closer without one: {'white': -0.03550498638296884, 'd1': -0.0045580886115750285, 'd2': -0.0008883415920941662, 'shape': -0.025520937362504492}
-% cycle, rut: closest with a guarantee: {'quantiles': -0.012073306739028511, 'diffusion': 0.8193698805644802, 'implicit': 1.3524246882931408, 'bass': 1.020759976672497, 'blend': 4.549914550881896}
-% cycle, rut: closer without one: {'white': 0.034376881055510844, 'd1': 0.009354737762645615, 'd2': -0.014298982961221673, 'shape': 0.04617981900970214}
-% sparse chains of 6 on which a rule is closer than rays: {'white': 5, 'shape': 5}
-% closest and farthest: (('spx', 'thin-0.8'), 'white'), (('rut', 'thin-0.8'), 'd2')
-% weekly differences: correlation 0.60 with the week before, standard errors from single weeks 0.65 of those from four
-% largest share of days without a price: {'rays': 0.0, 'rays-variance': 0.0, 'quantiles': 0.0, 'diffusion': 0.004530011325028313, 'implicit': 0.0, 'bass': 0.05555555555555555, 'blend': 0.0}
-% rays not closer: spx monthlies quantiles $+6.5$ [$+4.3$, $+8.7$]
-% rays not closer: ndx monthlies quantiles $-2.7$ [$-5.5$, $+0.2$]
-% rays not closer: rut cycle quantiles $+1.2$ [$-1.2$, $+3.2$]
-% rays not closer: rut monthlies quantiles $+1.7$ [$-0.2$, $+3.2$]
-% rays not closer: spx monthlies normal $+6.3$ [$+4.3$, $+8.4$]
-% rays not closer: ndx monthlies normal $-2.5$ [$-5.2$, $+0.3$]
-% rays not closer: rut cycle normal $+0.8$ [$-1.5$, $+2.6$]
-% rays not closer: rut monthlies normal $+1.3$ [$-0.5$, $+2.6$]
-% test, V^2 along rays and usual: closer in 8 rows, farther in 0 [], no difference: [('ndx', 'monthlies'), ('rut', 'cycle'), ('rut', 'monthlies'), ('spx', 'monthlies')]
-% test, V^2 along rays and strike: closer in 9 rows, farther in 0 [], no difference: [('rut', 'cycle'), ('rut', 'monthlies'), ('spx', 'monthlies')]
-% test, V^2 along rays and quantiles: closer in 4 rows, farther in 4 [('rut', 'cycle'), ('rut', 'monthlies'), ('spx', 'cycle'), ('spx', 'monthlies')], no difference: [('ndx', 'cycle'), ('ndx', 'monthlies'), ('rut', 'thin-0.4'), ('rut', 'thin-0.8')]
-% test, V^2 along rays and diffusion: closer in 12 rows, farther in 0 [], no difference: []
-% test, V^2 along rays and implicit: closer in 12 rows, farther in 0 [], no difference: []
-% test, V^2 along rays and bass: closer in 12 rows, farther in 0 [], no difference: []
-% test, V^2 along rays and blend: closer in 12 rows, farther in 0 [], no difference: []
-% test, V^2 along rays and d1: closer in 0 rows, farther in 12 [('ndx', 'cycle'), ('ndx', 'monthlies'), ('ndx', 'thin-0.4'), ('ndx', 'thin-0.8'), ('rut', 'cycle'), ('rut', 'monthlies'), ('rut', 'thin-0.4'), ('rut', 'thin-0.8'), ('spx', 'cycle'), ('spx', 'monthlies'), ('spx', 'thin-0.4'), ('spx', 'thin-0.8')], no difference: []
-% test, V^2 along rays and d2: closer in 0 rows, farther in 12 [('ndx', 'cycle'), ('ndx', 'monthlies'), ('ndx', 'thin-0.4'), ('ndx', 'thin-0.8'), ('rut', 'cycle'), ('rut', 'monthlies'), ('rut', 'thin-0.4'), ('rut', 'thin-0.8'), ('spx', 'cycle'), ('spx', 'monthlies'), ('spx', 'thin-0.4'), ('spx', 'thin-0.8')], no difference: []
-% test, V^2 along rays and white: closer in 0 rows, farther in 9 [('ndx', 'thin-0.8'), ('rut', 'cycle'), ('rut', 'monthlies'), ('rut', 'thin-0.4'), ('rut', 'thin-0.8'), ('spx', 'cycle'), ('spx', 'monthlies'), ('spx', 'thin-0.4'), ('spx', 'thin-0.8')], no difference: [('ndx', 'cycle'), ('ndx', 'monthlies'), ('ndx', 'thin-0.4')]
-% all rows, V^2 along rays from rays: $+12.5$ [$+10.1$, $+15.3$]
-% all rows, V^2 along rays from usual: $-22.4$ [$-27.7$, $-16.8$]
-% all rows, V^2 along rays from quantiles: $-3.2$ [$-6.0$, $-0.2$]
-% all rows, V^2 along rays from d1: $+12.1$ [$+9.6$, $+15.2$]
-% all rows, V^2 along rays from d2: $+11.9$ [$+9.8$, $+14.3$]
-% all rows, V^2 along rays from white: $+17.4$ [$+13.6$, $+22.4$]
-% all rows, cvi, from d1: $-0.3$ [$-0.7$, $+0.1$]
-% all rows, svi, from d1: $0.0$ [$-0.2$, $+0.3$]
-% all rows, cvi, from d2: $-0.5$ [$-1.1$, $-0.1$]
-% all rows, svi, from d2: $-0.7$ [$-1.0$, $-0.4$]
-% all rows, cvi, from white: $+4.4$ [$+2.7$, $+6.4$]
-% all rows, svi, from white: $+2.2$ [$+1.3$, $+3.3$]
-% all rows, cvi, from shape: $+4.4$ [$+3.0$, $+6.1$]
-% all rows, svi, from shape: $+2.1$ [$+1.4$, $+3.0$]
-% rays closer than White's rule beyond chance: [('ndx', 'cycle'), ('ndx', 'monthlies')]
-% farther beyond chance: [('ndx', 'thin-0.8'), ('rut', 'cycle'), ('rut', 'monthlies'), ('rut', 'thin-0.4'), ('rut', 'thin-0.8'), ('spx', 'cycle'), ('spx', 'monthlies'), ('spx', 'thin-0.4'), ('spx', 'thin-0.8')]
-% SVI, a significant difference of the other sign: []
-% smiles: cvi, 19,379 fits, 0 without a solution, 280,122 smiles, 41 with neither condition at some strike; svi, 19,379 fits, 0 without a solution, 280,122 smiles, 0 with neither condition at some strike
-% test, usual: rays closer in 10 rows, farther in 0, no difference in 2 (farther: none; no difference: ndx monthlies, rut monthlies)
-% test, strike: rays closer in 12 rows, farther in 0, no difference in 0 (farther: none; no difference: none)
-% test, quantiles: rays closer in 8 rows, farther in 1, no difference in 3 (farther: spx monthlies; no difference: ndx monthlies, rut cycle, rut monthlies)
-% test, diffusion: rays closer in 12 rows, farther in 0, no difference in 0 (farther: none; no difference: none)
-% test, implicit: rays closer in 12 rows, farther in 0, no difference in 0 (farther: none; no difference: none)
-% test, bass: rays closer in 12 rows, farther in 0, no difference in 0 (farther: none; no difference: none)
-% test, blend: rays closer in 12 rows, farther in 0, no difference in 0 (farther: none; no difference: none)
-% test, d1: rays closer in 4 rows, farther in 6, no difference in 2 (farther: rut cycle, rut monthlies, rut thin-0.4, rut thin-0.8, spx cycle, spx monthlies; no difference: ndx cycle, ndx monthlies)
-% test, d2: rays closer in 6 rows, farther in 4, no difference in 2 (farther: ndx thin-0.4, ndx thin-0.8, spx thin-0.4, spx thin-0.8; no difference: ndx cycle, ndx monthlies)
-% test, white: rays closer in 2 rows, farther in 9, no difference in 1 (farther: ndx thin-0.8, rut cycle, rut monthlies, rut thin-0.4, rut thin-0.8, spx cycle, spx monthlies, spx thin-0.4, spx thin-0.8; no difference: ndx thin-0.4)
-% test, rays-variance: rays closer in 12 rows, farther in 0, no difference in 0 (farther: none; no difference: none)
-% test, normal: rays closer in 8 rows, farther in 1, no difference in 3 (farther: spx monthlies; no difference: ndx monthlies, rut cycle, rut monthlies)
-% interval without zero, but no asterisk: [('ndx', 'monthlies', 'usual'), ('rut', 'monthlies', 'usual')]
-% surfaces cvi spx all: 883 days
-% surfaces cvi spx cycle: 882 days
-% surfaces cvi spx thin-0.4: 883 days
-% surfaces cvi ndx all: 881 days
-% surfaces cvi ndx cycle: 878 days
-% surfaces cvi ndx thin-0.4: 881 days
-% surfaces cvi rut all: 882 days
-% surfaces cvi rut cycle: 875 days
-% surfaces cvi rut thin-0.4: 882 days
-% surfaces svi spx all: 883 days
-% surfaces svi spx cycle: 882 days
-% surfaces svi spx thin-0.4: 883 days
-% surfaces svi ndx all: 881 days
-% surfaces svi ndx cycle: 878 days
-% surfaces svi ndx thin-0.4: 881 days
-% surfaces svi rut all: 882 days
-% surfaces svi rut cycle: 875 days
-% surfaces svi rut thin-0.4: 882 days
-% days with a failure of White's rule between all expiries, White: spx 0.901, ndx 0.497, rut 0.412
-% days with a failure of White's rule between all expiries, Second: spx 0.992, ndx 0.455, rut 0.201
-% days with a failure of White's rule where few expiries are kept over those between all: spx 0.15, ndx 0.13, rut 0.01
-% days with a failure of White's rule where few expiries are kept over those between all: spx 0.22, ndx 0.05, rut 0.04
+% Results 0d5c2bd9fc45 (evidence-calendar-reports), evaluation code e687591. Written by numbers/make_numbers.py, do not edit.
+% test Int, V along rays and blend: closer in 12 rows, farther in 0 (none), no difference: none
+% test Int, V along rays and strike: closer in 5 rows, farther in 2 (spx cycle, spx monthlies), no difference: ndx cycle, ndx monthlies, rut cycle, rut monthlies, spx thin-0.8
+% test Int, V along rays and shape: closer in 1 rows, farther in 9 (ndx cycle, ndx monthlies, ndx thin-0.8, rut cycle, rut monthlies, rut thin-0.8, spx cycle, spx monthlies, spx thin-0.8), no difference: rut thin-0.4, spx thin-0.4
+% test Int, V along rays and bass: closer in 12 rows, farther in 0 (none), no difference: none
+% test Int, V along rays and d2: closer in 11 rows, farther in 0 (none), no difference: ndx thin-0.4
+% test Int, V along rays and normal: closer in 4 rows, farther in 6 (ndx cycle, ndx monthlies, rut cycle, rut monthlies, spx cycle, spx monthlies), no difference: rut thin-0.4, spx thin-0.8
+% test Int, V along rays and diffusion: closer in 11 rows, farther in 0 (none), no difference: spx monthlies
+% test Int, V along rays and white: closer in 8 rows, farther in 0 (none), no difference: ndx monthlies, rut cycle, rut monthlies, spx monthlies
+% test Int, V along rays and quantiles: closer in 5 rows, farther in 6 (ndx cycle, ndx monthlies, rut cycle, rut monthlies, spx cycle, spx monthlies), no difference: spx thin-0.8
+% test Int, V along rays and implicit: closer in 12 rows, farther in 0 (none), no difference: none
+% test Int, V along rays and rays-variance: closer in 11 rows, farther in 0 (none), no difference: ndx thin-0.4
+% test Int, V along rays and d1: closer in 1 rows, farther in 11 (ndx cycle, ndx monthlies, ndx thin-0.8, rut cycle, rut monthlies, rut thin-0.4, rut thin-0.8, spx cycle, spx monthlies, spx thin-0.4, spx thin-0.8), no difference: none
+% test Int, V^2 along rays and strike: closer in 5 rows, farther in 2 (spx cycle, spx monthlies), no difference: ndx cycle, ndx monthlies, rut cycle, rut monthlies, spx thin-0.8
+% test Int, V^2 along rays and quantiles: closer in 1 rows, farther in 7 (ndx cycle, ndx monthlies, rut cycle, rut monthlies, spx cycle, spx monthlies, spx thin-0.8), no difference: ndx thin-0.8, rut thin-0.4, rut thin-0.8, spx thin-0.4
+% test Int, V^2 along rays and diffusion: closer in 11 rows, farther in 1 (spx monthlies), no difference: none
+% test Int, V^2 along rays and implicit: closer in 11 rows, farther in 0 (none), no difference: spx monthlies
+% test Int, V^2 along rays and bass: closer in 11 rows, farther in 0 (none), no difference: spx monthlies
+% test Int, V^2 along rays and blend: closer in 12 rows, farther in 0 (none), no difference: none
+% test Int, V^2 along rays and d1: closer in 0 rows, farther in 11 (ndx cycle, ndx monthlies, ndx thin-0.8, rut cycle, rut monthlies, rut thin-0.4, rut thin-0.8, spx cycle, spx monthlies, spx thin-0.4, spx thin-0.8), no difference: ndx thin-0.4
+% test Int, V^2 along rays and d2: closer in 0 rows, farther in 10 (ndx cycle, ndx monthlies, ndx thin-0.8, rut cycle, rut monthlies, rut thin-0.8, spx cycle, spx monthlies, spx thin-0.4, spx thin-0.8), no difference: ndx thin-0.4, rut thin-0.4
+% test Int, V^2 along rays and white: closer in 3 rows, farther in 3 (rut cycle, spx cycle, spx monthlies), no difference: ndx cycle, ndx monthlies, ndx thin-0.8, rut monthlies, rut thin-0.4, rut thin-0.8
+% all rows, PoolStrikeInt: strike to rays $-4.9$ [$-7.8$, $-2.3$]
+% all rows, PoolWhiteInt: white to rays $-4.9$ [$-6.0$, $-3.7$]
+% all rows, PoolProbInt: rays to quantiles $+0.6$ [$-0.9$, $+2.1$]
+% all rows, PoolSquareInt: rays to rays-variance $+6.5$ [$+5.4$, $+7.7$]
+% all rows, PoolSquareStrikeInt: strike to rays-variance $+1.3$ [$-2.2$, $+4.8$]
+% all rows, PoolShapeInt: shape to rays $+4.0$ [$+3.0$, $+5.1$]
+% all rows, PoolOneInt: d1 to rays $+1.3$ [$+1.0$, $+1.7$]
+% all rows, PoolSquareOneInt: d1 to rays-variance $+8.0$ [$+6.5$, $+9.5$]
+% all rows, PoolTwoInt: d2 to rays $-2.2$ [$-2.6$, $-1.8$]
+% all rows, PoolSquareTwoInt: d2 to rays-variance $+4.2$ [$+3.5$, $+5.0$]
+% test Obs, V along rays and blend: closer in 12 rows, farther in 0 (none), no difference: none
+% test Obs, V along rays and strike: closer in 12 rows, farther in 0 (none), no difference: none
+% test Obs, V along rays and shape: closer in 2 rows, farther in 4 (ndx cycle, ndx monthlies, rut thin-0.8, spx monthlies), no difference: ndx thin-0.8, rut cycle, rut monthlies, rut thin-0.4, spx cycle, spx thin-0.4
+% test Obs, V along rays and bass: closer in 12 rows, farther in 0 (none), no difference: none
+% test Obs, V along rays and d2: closer in 8 rows, farther in 4 (ndx thin-0.4, ndx thin-0.8, spx thin-0.4, spx thin-0.8), no difference: none
+% test Obs, V along rays and normal: closer in 8 rows, farther in 2 (ndx monthlies, spx monthlies), no difference: rut cycle, rut monthlies
+% test Obs, V along rays and diffusion: closer in 12 rows, farther in 0 (none), no difference: none
+% test Obs, V along rays and white: closer in 12 rows, farther in 0 (none), no difference: none
+% test Obs, V along rays and quantiles: closer in 8 rows, farther in 2 (ndx monthlies, spx monthlies), no difference: rut cycle, rut monthlies
+% test Obs, V along rays and implicit: closer in 12 rows, farther in 0 (none), no difference: none
+% test Obs, V along rays and rays-variance: closer in 12 rows, farther in 0 (none), no difference: none
+% test Obs, V along rays and d1: closer in 5 rows, farther in 4 (ndx cycle, ndx monthlies, rut thin-0.8, spx monthlies), no difference: rut cycle, rut monthlies, rut thin-0.4
+% test Obs, V^2 along rays and strike: closer in 10 rows, farther in 0 (none), no difference: ndx monthlies, spx monthlies
+% test Obs, V^2 along rays and quantiles: closer in 5 rows, farther in 4 (ndx cycle, ndx monthlies, rut monthlies, spx monthlies), no difference: rut cycle, rut thin-0.4, spx cycle
+% test Obs, V^2 along rays and diffusion: closer in 12 rows, farther in 0 (none), no difference: none
+% test Obs, V^2 along rays and implicit: closer in 12 rows, farther in 0 (none), no difference: none
+% test Obs, V^2 along rays and bass: closer in 12 rows, farther in 0 (none), no difference: none
+% test Obs, V^2 along rays and blend: closer in 12 rows, farther in 0 (none), no difference: none
+% test Obs, V^2 along rays and d1: closer in 0 rows, farther in 11 (ndx cycle, ndx monthlies, ndx thin-0.8, rut cycle, rut monthlies, rut thin-0.4, rut thin-0.8, spx cycle, spx monthlies, spx thin-0.4, spx thin-0.8), no difference: ndx thin-0.4
+% test Obs, V^2 along rays and d2: closer in 0 rows, farther in 12 (ndx cycle, ndx monthlies, ndx thin-0.4, ndx thin-0.8, rut cycle, rut monthlies, rut thin-0.4, rut thin-0.8, spx cycle, spx monthlies, spx thin-0.4, spx thin-0.8), no difference: none
+% test Obs, V^2 along rays and white: closer in 11 rows, farther in 0 (none), no difference: rut thin-0.8
+% all rows, PoolStrikeObs: strike to rays $-56.3$ [$-61.1$, $-52.2$]
+% all rows, PoolWhiteObs: white to rays $-52.2$ [$-58.8$, $-46.9$]
+% all rows, PoolProbObs: rays to quantiles $+40.5$ [$+35.4$, $+46.7$]
+% all rows, PoolSquareObs: rays to rays-variance $+30.9$ [$+25.6$, $+39.5$]
+% all rows, PoolSquareStrikeObs: strike to rays-variance $-42.8$ [$-48.6$, $-36.9$]
+% all rows, PoolShapeObs: shape to rays $+5.4$ [$+0.7$, $+10.6$]
+% all rows, PoolOneObs: d1 to rays $-1.7$ [$-2.6$, $-0.6$]
+% all rows, PoolSquareOneObs: d1 to rays-variance $+28.6$ [$+22.8$, $+38.3$]
+% all rows, PoolTwoObs: d2 to rays $-0.3$ [$-1.8$, $+0.7$]
+% all rows, PoolSquareTwoObs: d2 to rays-variance $+30.4$ [$+26.0$, $+37.5$]
+% largest share of days without a price: {'rays': 0.0, 'rays-variance': 0.0, 'quantiles': 0.0, 'diffusion': 0.0045045045045045045, 'implicit': 0.0, 'bass': 0.0552423900789177, 'blend': 0.0}
+% the interval and the test do not agree: [('own', 'rut', 'cycle', 'quantiles')]
+% interval not below zero Int: ndx cycle d1, ndx cycle quantiles, ndx cycle strike, ndx monthlies d1, ndx monthlies quantiles, ndx monthlies strike, ndx monthlies white, ndx thin-0.4 d2, ndx thin-0.4 rays-variance, ndx thin-0.8 d1, rut cycle d1, rut cycle quantiles, rut cycle strike, rut cycle white, rut monthlies d1, rut monthlies quantiles, rut monthlies strike, rut monthlies white, rut thin-0.4 d1, rut thin-0.8 d1, spx cycle d1, spx cycle quantiles, spx cycle strike, spx monthlies d1, spx monthlies diffusion, spx monthlies quantiles, spx monthlies strike, spx monthlies white, spx thin-0.4 d1, spx thin-0.8 d1, spx thin-0.8 quantiles, spx thin-0.8 strike
+% interval not below zero Obs: ndx cycle d1, ndx monthlies d1, ndx monthlies quantiles, ndx thin-0.4 d2, ndx thin-0.8 d2, rut cycle d1, rut monthlies d1, rut monthlies quantiles, rut thin-0.4 d1, rut thin-0.8 d1, spx monthlies d1, spx monthlies quantiles, spx thin-0.4 d2, spx thin-0.8 d2
+% weekly differences: correlation 0.56 with the week before, standard errors from single weeks 0.67 of those from four
+% all rows, PoolStrikeSecondObs: strike to rays $-26.2$ [$-29.6$, $-23.0$]
+% all rows, PoolWhiteSecondObs: white to rays $-22.8$ [$-27.1$, $-19.0$]
+% all rows, PoolOneSecondObs: d1 to rays $-0.3$ [$-0.5$, $+0.1$]
+% all rows, PoolTwoSecondObs: d2 to rays $-0.7$ [$-1.2$, $-0.3$]
+% all rows, PoolShapeSecondObs: shape to rays $+2.7$ [$+1.6$, $+4.0$]
+% SVI, linear: rays closer than equal strike in 5 rows, farther in 2 (spx cycle, spx monthlies), no difference: ndx cycle, ndx monthlies, rut cycle, rut monthlies, spx thin-0.8
+% SVI, own: rays closer than equal strike in 11 rows, farther in 0 (none), no difference: ndx monthlies
+% smiles: cvi, 19,489 fits, 0 without a solution, 281,746 smiles, 41 with neither condition at some strike; svi, 19,489 fits, 0 without a solution, 281,746 smiles, 0 with neither condition at some strike
+% surfaces cvi spx all: 888 days
+% surfaces cvi spx cycle: 887 days
+% surfaces cvi spx thin-0.4: 888 days
+% surfaces cvi ndx all: 886 days
+% surfaces cvi ndx cycle: 883 days
+% surfaces cvi ndx thin-0.4: 886 days
+% surfaces cvi rut all: 887 days
+% surfaces cvi rut cycle: 880 days
+% surfaces cvi rut thin-0.4: 887 days
+% surfaces svi spx all: 888 days
+% surfaces svi spx cycle: 887 days
+% surfaces svi spx thin-0.4: 888 days
+% surfaces svi ndx all: 886 days
+% surfaces svi ndx cycle: 883 days
+% surfaces svi ndx thin-0.4: 886 days
+% surfaces svi rut all: 887 days
+% surfaces svi rut cycle: 880 days
+% surfaces svi rut thin-0.4: 887 days
+% days with a failure of White's rule between all expiries, White: spx 0.920, ndx 0.479, rut 0.417
+% days with a failure of White's rule between all expiries, Second: spx 0.990, ndx 0.465, rut 0.214
+% days with a failure of White's rule where few expiries are kept over those between all: spx 0.15, ndx 0.15, rut 0.03
+% days with a failure of White's rule where few expiries are kept over those between all: spx 0.22, ndx 0.09, rut 0.06
 % largest fall over the chains all, cycle, monthlies, one-out, thin-0.4, thin-0.8, falls: ndx thin-0.8
-% largest fall over the chains all, cycle, monthlies, one-out, thin-0.4, thin-0.8, falls_svi: spx thin-0.8
-% the exponent favors the farther rule: ndx 0-14d (exponent 1.48, change to rays -0.1%, +3.8%); rut 0-14d (exponent 1.66, change to rays +0.6%, -1.5%); rut 14-60d (exponent 1.62, change to rays -6.3%, -14.9%)
-% stocks BeforeNext: other rules that exclude arbitrage, from rays: rays-variance -2.9%, normal -4.1%, quantiles -3.6%
-% stocks BeforeEnds: other rules that exclude arbitrage, from rays: rays-variance -10.2%, normal -10.5%, quantiles -3.7%
-% points without a local volatility: {'cvi': {'points': 628965, 'all': 13, 'strike': 1, 'rays': 4}, 'svi': {'points': 628965, 'all': 2434, 'strike': 213, 'rays': 213}}
-\newcommand{\nLevelHighTwo}{76}
-\newcommand{\nLevelOffTwo}{0.6}
-\newcommand{\nLevelHighFive}{85}
-\newcommand{\nLevelOffFive}{2.3}
-\newcommand{\nFreeProbLo}{3}
-\newcommand{\nFreeProbHi}{65}
-\newcommand{\nFreeRestLo}{2.0}
-\newcommand{\nFreeRestHi}{8.2}
-\newcommand{\nMoreLo}{1.5}
-\newcommand{\nMoreHi}{7.2}
-\newcommand{\nMonSpx}{6}
-\newcommand{\nCycleLo}{22}
-\newcommand{\nCycleHi}{44}
-\newcommand{\nMonthlyLo}{16}
-\newcommand{\nMonthlyHi}{21}
-\newcommand{\nPointsCycleUsualLo}{5}
-\newcommand{\nPointsCycleUsualHi}{6}
-\newcommand{\nPointsCycleRaysLo}{3}
-\newcommand{\nPointsCycleRaysHi}{4}
-\newcommand{\nMidCycleLo}{12}
-\newcommand{\nMidCycleHi}{28}
-\newcommand{\nProbRutLo}{1}
-\newcommand{\nProbRutHi}{2}
-\newcommand{\nCycleFreeSpx}{8}
-\newcommand{\nCycleCostSpx}{7}
-\newcommand{\nCycleFreeNdx}{11}
-\newcommand{\nCycleCostRut}{5}
-\newcommand{\nUsualSpxLo}{41}
-\newcommand{\nUsualSpxHi}{57}
-\newcommand{\nMidTwo}{25}
-\newcommand{\nMidFive}{45}
-\newcommand{\nFullIndex}{0.008}
-\newcommand{\nOwnLo}{28}
-\newcommand{\nOwnHi}{74}
-\newcommand{\nCloseBest}{11}
-\newcommand{\nDeltaBest}{4}
-\newcommand{\nDeltaWorst}{5}
-\newcommand{\nLinearTwo}{4.3}
-\newcommand{\nLinearFive}{1.8}
-\newcommand{\nLevelLinearFive}{2.8}
-\newcommand{\nLevelPowerFive}{1.4}
-\newcommand{\nRestNone}{1}
+% largest fall over the chains all, cycle, monthlies, one-out, thin-0.4, thin-0.8, falls_svi: rut all
+% the exponent favors the farther rule: rut 14-60d (exponent 1.61, change to rays -16.4%, -46.7%); spx 0-14d (exponent 1.59, change to rays -3.9%, +29.2%)
+% stocks BeforeNext: other rules that exclude arbitrage, from rays: rays-variance -5.2%, normal -5.6%, quantiles -4.5%
+% stocks BeforeEnds: other rules that exclude arbitrage, from rays: rays-variance -12.3%, normal -16.2%, quantiles -9.4%
+% points without a local volatility: {'cvi': 42, 'svi': 2803} of {'cvi': 636465, 'svi': 636465}, on the sparse chains {'cvi': {('err', 'rays'): 6, ('err', 'strike'): 1, ('own', 'rays'): 3, ('own', 'strike'): 1}, 'svi': {('err', 'rays'): 219, ('err', 'strike'): 219, ('own', 'rays'): 226, ('own', 'strike'): 226}}
 \newcommand{\nRows}{12}
-\newcommand{\nNormalCloser}{3}
-\newcommand{\nNormalBest}{6}
-\newcommand{\nNormalWorst}{56}
-\newcommand{\nSquareCycleLo}{15}
-\newcommand{\nSquareCycleHi}{32}
-\newcommand{\nSquareMonthlyLo}{6}
-\newcommand{\nSquareMonthlyHi}{13}
-\newcommand{\nSquareStrikeLo}{6}
-\newcommand{\nSquareStrikeHi}{44}
-\newcommand{\nCycleRestLo}{1.8}
-\newcommand{\nCycleRestHi}{6.4}
-\newcommand{\nSquareRestLo}{1.7}
-\newcommand{\nSquareRestHi}{5.7}
-\newcommand{\nSquareLinearBest}{1}
-\newcommand{\nSquareLinearWorst}{35}
-\newcommand{\nSquareUsualOurs}{8}
-\newcommand{\nSquareStrikeOurs}{9}
-\newcommand{\nSquareProbOurs}{4}
-\newcommand{\nSquareProbOther}{4}
-\newcommand{\nPoolSquare}{12}
-\newcommand{\nPoolSquareProb}{3}
-\newcommand{\nPoolSquareOne}{12}
-\newcommand{\nPoolSquareTwo}{12}
-\newcommand{\nPoolSquareWhite}{17}
-\newcommand{\nPoolOne}{0.3}
-\newcommand{\nPoolOneLo}{\ensuremath{-}0.1}
-\newcommand{\nPoolOneHi}{0.7}
-\newcommand{\nPoolOneSecond}{0.0}
-\newcommand{\nPoolTwo}{0.5}
-\newcommand{\nPoolTwoLo}{0.1}
-\newcommand{\nPoolTwoHi}{1.1}
-\newcommand{\nPoolTwoSecond}{0.7}
-\newcommand{\nPoolWhite}{4.4}
-\newcommand{\nPoolWhiteLo}{2.7}
-\newcommand{\nPoolWhiteHi}{6.4}
-\newcommand{\nPoolWhiteSecond}{2.2}
-\newcommand{\nPoolShape}{4.4}
-\newcommand{\nPoolShapeLo}{3.0}
-\newcommand{\nPoolShapeHi}{6.1}
-\newcommand{\nPoolShapeSecond}{2.1}
-\newcommand{\nCostDeltaBest}{5}
-\newcommand{\nCostDeltaWorst}{4}
-\newcommand{\nCostWhiteMost}{12}
-\newcommand{\nSviCycleLo}{15}
-\newcommand{\nSviCycleHi}{17}
-\newcommand{\nSviSquareCycleLo}{11}
-\newcommand{\nSviSquareCycleHi}{12}
-\newcommand{\nSviSparseLo}{12}
-\newcommand{\nSviSparseHi}{43}
-\newcommand{\nSviSquareSparseLo}{8}
-\newcommand{\nSviSquareSparseHi}{36}
-\newcommand{\nSviFreeLo}{1.3}
-\newcommand{\nSviFreeHi}{5.3}
+\newcommand{\nGainRowsHiInt}{18}
+\newcommand{\nTestStrikeOursInt}{5}
+\newcommand{\nTestProbOursInt}{5}
+\newcommand{\nTestProbOtherInt}{6}
+\newcommand{\nTestOneOtherInt}{11}
+\newcommand{\nTestWhiteOursInt}{8}
+\newcommand{\nSquareFartherInt}{11}
+\newcommand{\nRestHiInt}{5.6}
+\newcommand{\nFreeProbLoInt}{1}
+\newcommand{\nFreeProbHiInt}{13}
+\newcommand{\nPoolStrikeInt}{4.9}
+\newcommand{\nPoolWhiteInt}{4.9}
+\newcommand{\nPoolProbInt}{0.6}
+\newcommand{\nPoolSquareInt}{6.5}
+\newcommand{\nPoolShapeInt}{4.0}
+\newcommand{\nPoolOneInt}{1.3}
+\newcommand{\nPoolSquareOneInt}{8.0}
+\newcommand{\nPoolTwoInt}{2.2}
+\newcommand{\nPoolSquareTwoInt}{4.2}
+\newcommand{\nGainRowsLoObs}{28}
+\newcommand{\nGainRowsHiObs}{73}
+\newcommand{\nGainCycleLoObs}{41}
+\newcommand{\nGainCycleHiObs}{72}
+\newcommand{\nGainSquareRowsLoObs}{12}
+\newcommand{\nGainSquareRowsHiObs}{65}
+\newcommand{\nGainSquareCycleLoObs}{31}
+\newcommand{\nGainSquareCycleHiObs}{61}
+\newcommand{\nTestStrikeOursObs}{12}
+\newcommand{\nTestProbOursObs}{8}
+\newcommand{\nTestProbOtherObs}{2}
+\newcommand{\nTestWhiteOursObs}{12}
+\newcommand{\nSquareStrikeOursObs}{10}
+\newcommand{\nRestLoObs}{3.8}
+\newcommand{\nRestHiObs}{27.9}
+\newcommand{\nFreeProbLoObs}{12}
+\newcommand{\nFreeProbHiObs}{158}
+\newcommand{\nNormalCloserObs}{2}
+\newcommand{\nNormalBestObs}{22}
+\newcommand{\nNormalWorstObs}{129}
+\newcommand{\nShapeBestObs}{23}
+\newcommand{\nShapeWorstObs}{6}
+\newcommand{\nMoreLoObs}{2.4}
+\newcommand{\nMoreHiObs}{19.1}
+\newcommand{\nPoolStrikeObs}{56}
+\newcommand{\nPoolStrikeLoObs}{52}
+\newcommand{\nPoolStrikeHiObs}{61}
+\newcommand{\nPoolWhiteObs}{52}
+\newcommand{\nPoolWhiteLoObs}{47}
+\newcommand{\nPoolWhiteHiObs}{59}
+\newcommand{\nPoolProbObs}{40}
+\newcommand{\nPoolSquareObs}{31}
+\newcommand{\nPoolShapeSignObs}{5.4}
+\newcommand{\nPoolShapeLoObs}{0.7}
+\newcommand{\nPoolShapeHiObs}{10.6}
+\newcommand{\nPoolShapeObs}{5.4}
+\newcommand{\nPoolOneSignObs}{\ensuremath{-}1.7}
+\newcommand{\nPoolOneLoObs}{\ensuremath{-}2.6}
+\newcommand{\nPoolOneHiObs}{\ensuremath{-}0.6}
+\newcommand{\nPoolOneObs}{1.7}
+\newcommand{\nPoolSquareOneObs}{29}
+\newcommand{\nPoolTwoSignObs}{\ensuremath{-}0.3}
+\newcommand{\nPoolTwoLoObs}{\ensuremath{-}1.8}
+\newcommand{\nPoolTwoHiObs}{0.7}
+\newcommand{\nPoolTwoObs}{0.3}
+\newcommand{\nPoolSquareTwoObs}{30}
+\newcommand{\nLossCycleSpxInt}{14}
+\newcommand{\nLossMonthlySpxInt}{16}
+\newcommand{\nLossDeltaSpxLoInt}{10}
+\newcommand{\nLossDeltaSpxHiInt}{19}
+\newcommand{\nFullMost}{0.005}
+\newcommand{\nRestNone}{1}
+\newcommand{\nCostDeltaBest}{13}
+\newcommand{\nCostDeltaWorst}{17}
+\newcommand{\nTestPairs}{240}
+\newcommand{\nTestApart}{1}
+\newcommand{\nSviGainRowsLoObs}{4}
+\newcommand{\nSviGainRowsHiObs}{58}
+\newcommand{\nSviCycleLoObs}{15}
+\newcommand{\nSviCycleHiObs}{20}
+\newcommand{\nSviSquareCycleLoObs}{7}
+\newcommand{\nSviSquareCycleHiObs}{19}
+\newcommand{\nSviSparseLoObs}{11}
+\newcommand{\nSviSparseHiObs}{58}
+\newcommand{\nSviSquareSparseLoObs}{3}
+\newcommand{\nSviSquareSparseHiObs}{51}
+\newcommand{\nSviFreeLoObs}{1.5}
+\newcommand{\nSviFreeHiObs}{9.1}
 \newcommand{\nSviBassNone}{36}
-\newcommand{\nSviDiffusionNone}{19}
-\newcommand{\nSviSmiles}{280{,}122}
+\newcommand{\nSviDiffusionNone}{18}
+\newcommand{\nPoolStrikeSignSecondObs}{\ensuremath{-}26}
+\newcommand{\nPoolWhiteSignSecondObs}{\ensuremath{-}23}
+\newcommand{\nPoolOneSignSecondObs}{\ensuremath{-}0.3}
+\newcommand{\nPoolTwoSignSecondObs}{\ensuremath{-}0.7}
+\newcommand{\nPoolShapeSignSecondObs}{2.7}
+\newcommand{\nSviSmiles}{281{,}746}
 \newcommand{\nSviOff}{15}
 \newcommand{\nSviInside}{45}
 \newcommand{\nSviOffMain}{1}
 \newcommand{\nSviInsideMain}{99.9}
 \newcommand{\nSviInsideNdx}{85}
 \newcommand{\nSviInsideRut}{93}
-\newcommand{\nTestUsualOurs}{10}
-\newcommand{\nTestStrikeOurs}{12}
-\newcommand{\nTestProbOurs}{8}
-\newcommand{\nTestWhiteOurs}{2}
-\newcommand{\nTestWhiteOther}{9}
-\newcommand{\nTestPairs}{120}
-\newcommand{\nTestApart}{2}
-\newcommand{\nPairs}{193{,}512}
+\newcommand{\nPointsCycleStrikeLoObs}{2}
+\newcommand{\nPointsCycleStrikeHiObs}{5}
+\newcommand{\nPointsCycleRaysLoObs}{1}
+\newcommand{\nPointsCycleRaysHiObs}{2}
+\newcommand{\nInsideRaysObs}{87}
+\newcommand{\nInsideStrikeObs}{68}
+\newcommand{\nMidTwo}{47}
+\newcommand{\nMidFive}{61}
+\newcommand{\nMoneyHighCycle}{71}
+\newcommand{\nMoneyOffCycle}{16}
+\newcommand{\nGreaterLeast}{3}
+\newcommand{\nPairs}{194{,}201}
 \newcommand{\nBadUsual}{76}
-\newcommand{\nBadDelta}{5}
+\newcommand{\nBadDelta}{6}
 \newcommand{\nReachFirst}{0.5}
 \newcommand{\nReachSecond}{0.6}
-\newcommand{\nDaysWhiteLo}{41}
-\newcommand{\nDaysWhiteHi}{90}
-\newcommand{\nDaysWhiteSpx}{90}
-\newcommand{\nDaysSecondLo}{20}
+\newcommand{\nDaysWhiteLo}{42}
+\newcommand{\nDaysWhiteHi}{92}
+\newcommand{\nDaysWhiteSpx}{92}
+\newcommand{\nDaysSecondLo}{21}
 \newcommand{\nDaysSecondHi}{99}
 \newcommand{\nDaysSecondSpx}{99}
 \newcommand{\nDaysUsual}{3}
-\newcommand{\nPairShareWhite}{5}
+\newcommand{\nPairShareWhite}{6}
 \newcommand{\nPairShareWhiteSecond}{12}
-\newcommand{\nTestedWhiteSecond}{0.2}
-\newcommand{\nDaysWhiteCycleMost}{0.6}
-\newcommand{\nDaysWhiteSparseMost}{6.6}
-\newcommand{\nDaysWhiteMonthlyMost}{13.7}
-\newcommand{\nNightsAllLo}{44}
-\newcommand{\nNightsAllHi}{95}
+\newcommand{\nTestedWhiteSecond}{0.1}
+\newcommand{\nDaysWhiteCycleMost}{0.8}
+\newcommand{\nDaysWhiteSparseMost}{13.1}
+\newcommand{\nDaysWhiteMonthlyMost}{13.6}
+\newcommand{\nNightsAllLo}{45}
+\newcommand{\nNightsAllHi}{96}
 \newcommand{\nNightsCycleLo}{0}
 \newcommand{\nNightsCycleHi}{1}
-\newcommand{\nDaysWhiteCycleMostSecond}{2.2}
-\newcommand{\nDaysWhiteSparseMostSecond}{5.9}
+\newcommand{\nDaysWhiteCycleMostSecond}{2.4}
+\newcommand{\nDaysWhiteSparseMostSecond}{7.8}
 \newcommand{\nDaysWhiteMonthlyMostSecond}{22.0}
-\newcommand{\nNightsAllSecondLo}{28}
-\newcommand{\nNightsAllSecondHi}{100}
+\newcommand{\nNightsAllSecondLo}{29}
+\newcommand{\nNightsAllSecondHi}{99}
 \newcommand{\nNightsCycleSecondLo}{1}
 \newcommand{\nNightsCycleSecondHi}{4}
 \newcommand{\nTestedWhite}{0.1}
+\newcommand{\nFallsAbove}{2}
 \newcommand{\nFallsMedian}{0.01}
-\newcommand{\nFallsFewMedian}{22}
-\newcommand{\nFallsLargest}{41}
-\newcommand{\nFallsShareIndex}{3.1}
-\newcommand{\nFallsForced}{4}
+\newcommand{\nFallsFewMedian}{7}
+\newcommand{\nFallsLargest}{128}
+\newcommand{\nFallsShareIndex}{3.4}
 \newcommand{\nFallsMedianSecond}{0.00}
-\newcommand{\nFallsFewMedianSecond}{5}
-\newcommand{\nFallsLargestSecond}{70}
-\newcommand{\nFallsShareIndexSecond}{5.7}
-\newcommand{\nFallsForcedSecond}{4}
-\newcommand{\nFallsMost}{70}
-\newcommand{\nFallsStock}{191}
+\newcommand{\nFallsFewMedianSecond}{6}
+\newcommand{\nFallsLargestSecond}{101}
+\newcommand{\nFallsShareIndexSecond}{5.9}
+\newcommand{\nFallsMost}{128}
+\newcommand{\nFallsStock}{298}
 \newcommand{\nFallsStockMedian}{1}
-\newcommand{\nSkewRaysOwn}{4.1}
-\newcommand{\nSkewStrikeOwn}{9.0}
-\newcommand{\nSkewRaysPower}{4.2}
-\newcommand{\nSkewStrikePower}{8.8}
-\newcommand{\nSkewRaysLinear}{4.7}
-\newcommand{\nSkewStrikeLinear}{8.3}
-\newcommand{\nGammaShort}{1.59}
+\newcommand{\nSkewRaysObs}{4.1}
+\newcommand{\nSkewStrikeObs}{9.0}
+\newcommand{\nSkewRaysInt}{4.7}
+\newcommand{\nSkewStrikeInt}{8.4}
+\newcommand{\nGammaShort}{1.6}
 \newcommand{\nGammaLong}{1.0}
-\newcommand{\nGammaNdxShort}{1.48}
-\newcommand{\nGammaRutShort}{1.66}
-\newcommand{\nGammaRutMonth}{1.62}
-\newcommand{\nGammaWrong}{4}
+\newcommand{\nGammaRutMonth}{1.61}
+\newcommand{\nGammaWrong}{2}
+\newcommand{\nLongLoObs}{71}
+\newcommand{\nLongHiObs}{83}
 \newcommand{\nSkewNoneSpx}{23}
-\newcommand{\nSkewAllSpx}{41{,}050}
-\newcommand{\nSkewNoneNdx}{30}
-\newcommand{\nSkewAllNdx}{33{,}336}
+\newcommand{\nSkewAllSpx}{41{,}292}
+\newcommand{\nSkewNoneNdx}{32}
+\newcommand{\nSkewAllNdx}{33{,}520}
 \newcommand{\nSkewNoneRut}{772}
-\newcommand{\nSkewAllRut}{20{,}457}
+\newcommand{\nSkewAllRut}{20{,}577}
 \newcommand{\nLineRaysSpx}{5.0}
 \newcommand{\nLineStrikeSpx}{19.7}
 \newcommand{\nLineDaysSpx}{100}
-\newcommand{\nShortSameLo}{7}
-\newcommand{\nShortSameHi}{16}
-\newcommand{\nShortWhite}{18}
-\newcommand{\nShortFree}{10}
-\newcommand{\nShortCycleLo}{25}
-\newcommand{\nShortCycleHi}{33}
-\newcommand{\nLongSameLo}{57}
-\newcommand{\nLongSameHi}{67}
-\newcommand{\nLongUsualLo}{42}
-\newcommand{\nLongUsualHi}{70}
-\newcommand{\nClockCalendar}{1.05}
-\newcommand{\nClockTrading}{0.30}
-\newcommand{\nCycleOtherLo}{15}
-\newcommand{\nCycleOtherHi}{45}
-\newcommand{\nGreaterLo}{6}
-\newcommand{\nGreaterHi}{17}
-\newcommand{\nLocalGainLo}{7}
-\newcommand{\nLocalGainHi}{30}
-\newcommand{\nLocalShapeLo}{1}
-\newcommand{\nLocalShapeHi}{6}
-\newcommand{\nLocalCycleLo}{9}
-\newcommand{\nLocalCycleHi}{17}
-\newcommand{\nLocalPointsUsualTwo}{64}
-\newcommand{\nLocalPointsRaysTwo}{54}
+\newcommand{\nShortBestInt}{8}
+\newcommand{\nShortWorstInt}{18}
+\newcommand{\nShortOthersInt}{11}
+\newcommand{\nShortBestObs}{43}
+\newcommand{\nShortWorstObs}{29}
+\newcommand{\nShortProbObs}{30}
+\newcommand{\nLocalCycleLoInt}{2}
+\newcommand{\nLocalCycleHiInt}{4}
+\newcommand{\nLocalSparseLoInt}{3}
+\newcommand{\nLocalSparseHiInt}{13}
+\newcommand{\nLocalCycleLoObs}{19}
+\newcommand{\nLocalCycleHiObs}{31}
+\newcommand{\nLocalSparseLoObs}{13}
+\newcommand{\nLocalSparseHiObs}{41}
+\newcommand{\nLocalPointsStrikeTwoObs}{49}
+\newcommand{\nLocalPointsRaysTwoObs}{37}
 \newcommand{\nReachStock}{0.7}
 \newcommand{\nReachStockSecond}{0.9}
 \newcommand{\nReachMost}{0.9}
 \newcommand{\nBeforeEndsSecond}{18}
-\newcommand{\nOrdinaryNextSecond}{8}
-\newcommand{\nOrdinaryEndsSecond}{21}
-\newcommand{\nStockAnn}{257}
-\newcommand{\nStockNames}{19}
-\newcommand{\nStockBefore}{1{,}013}
-\newcommand{\nStockOrdinary}{761}
-\newcommand{\nBeforeNext}{10}
-\newcommand{\nBeforeNextRest}{4}
-\newcommand{\nBeforeEnds}{26}
-\newcommand{\nBeforeEndsRest}{8}
-\newcommand{\nOrdinaryNext}{22}
-\newcommand{\nOrdinaryNextRest}{21}
-\newcommand{\nOrdinaryEnds}{39}
-\newcommand{\nOrdinaryEndsRest}{40}
+\newcommand{\nOrdinaryNextSecond}{10}
+\newcommand{\nOrdinaryEndsSecond}{23}
+\newcommand{\nStockAnn}{282}
+\newcommand{\nStockNames}{20}
+\newcommand{\nStockBefore}{1{,}122}
+\newcommand{\nStockOrdinary}{841}
+\newcommand{\nBeforeNextObs}{11}
+\newcommand{\nBeforeNextRest}{6}
+\newcommand{\nBeforeEndsObs}{24}
+\newcommand{\nBeforeEndsRest}{9}
+\newcommand{\nOrdinaryNextObs}{22}
+\newcommand{\nOrdinaryNextRest}{22}
+\newcommand{\nOrdinaryEndsObs}{38}
+\newcommand{\nOrdinaryEndsRest}{41}
 \newcommand{\nBeforeProbLo}{4}
-\newcommand{\nBeforeProbHi}{4}
-\newcommand{\nBeforeSquareLo}{3}
-\newcommand{\nBeforeSquareHi}{10}
-\newcommand{\nLinearRestLo}{3}
-\newcommand{\nLinearRestHi}{4}
-\newcommand{\nCompleteAcross}{21}
-\newcommand{\nCompleteAcrossLow}{18}
-\newcommand{\nCompleteAcrossHigh}{24}
-\newcommand{\nLinearAcross}{3}
-\newcommand{\nLinearAcrossLow}{2}
-\newcommand{\nLinearAcrossHigh}{4}
-\newcommand{\nLocalStockPower}{12}
-\newcommand{\nLocalStockPowerSecond}{2}
-\newcommand{\nLocalStockSame}{2}
-\newcommand{\nLocalStockSameSecond}{1}
-\newcommand{\nLevelPowerLo}{3}
-\newcommand{\nLevelPowerHi}{3}
-\newcommand{\nLevelPowerOtmLo}{4}
-\newcommand{\nLevelPowerOtmHi}{6}
-\newcommand{\nOtherSquareLo}{3}
-\newcommand{\nOtherSquareHi}{10}
-\newcommand{\nOtherBeforeMost}{4}
+\newcommand{\nBeforeProbHi}{9}
+\newcommand{\nBeforeSquareLo}{5}
+\newcommand{\nBeforeSquareHi}{12}
+\newcommand{\nInterpolatedRestLo}{4}
+\newcommand{\nInterpolatedRestHi}{5}
+\newcommand{\nInterpolatedLo}{4}
+\newcommand{\nInterpolatedHi}{10}
+\newcommand{\nAcrossInt}{3}
+\newcommand{\nAcrossLowInt}{2}
+\newcommand{\nAcrossHighInt}{4}
+\newcommand{\nAcrossObs}{29}
+\newcommand{\nLocalStockMost}{1}
+\newcommand{\nOtherSquareLo}{5}
+\newcommand{\nOtherSquareHi}{12}
+\newcommand{\nOtherBeforeMost}{9}
 \newcommand{\nOtherMonthlyMost}{5}
-\newcommand{\nOtherOrdinaryLo}{42}
-\newcommand{\nOtherOrdinaryHi}{50}
-\newcommand{\nWithoutEventLo}{1.4}
-\newcommand{\nWithoutEventHi}{1.8}
-\newcommand{\nClosesApart}{10}
-\newcommand{\nStockChains}{6{,}675}
-\newcommand{\nStockChainsNone}{51}
-\newcommand{\nStockClosesNone}{26}
-\newcommand{\nClosesNoneNormal}{147}
-\newcommand{\nClosesNoneLocal}{119}
-\newcommand{\nClosesNoneBass}{543}
-\newcommand{\nClosesNoneStep}{5}
-\newcommand{\nClosesNoneCall}{4}
-\newcommand{\nWhiteStockAboveHalf}{1}
-\newcommand{\nWhiteStockForced}{3}
-\newcommand{\nWhiteStockAboveHalfSecond}{6}
-\newcommand{\nWhiteStockForcedSecond}{1}
-\newcommand{\nWhiteStockHalf}{145}
-\newcommand{\nWhiteStockSecond}{7}
-\newcommand{\nWhiteStockSecondBefore}{9}
+\newcommand{\nOtherOrdinaryLo}{35}
+\newcommand{\nOtherOrdinaryHi}{42}
+\newcommand{\nWithoutEventLo}{1.2}
+\newcommand{\nWithoutEventHi}{1.5}
+\newcommand{\nClosesApart}{7}
+\newcommand{\nStockCalls}{1.47}
+\newcommand{\nStockCallsNone}{91}
+\newcommand{\nClosesNoneNormal}{204}
+\newcommand{\nClosesNoneLocal}{125}
+\newcommand{\nClosesNoneBass}{571}
+\newcommand{\nClosesNoneStep}{6}
+\newcommand{\nClosesNoneCall}{5}
+\newcommand{\nClosesNoneProb}{1}
+\newcommand{\nWhiteStockAboveHalf}{3}
+\newcommand{\nWhiteStockForced}{14}
+\newcommand{\nWhiteStockAboveHalfSecond}{17}
+\newcommand{\nWhiteStockForcedSecond}{13}
+\newcommand{\nWhiteStockHalf}{242}
+\newcommand{\nWhiteStockSecond}{8}
+\newcommand{\nWhiteStockSecondBefore}{11}
 \newcommand{\nWhiteStockSecondOrdinary}{4}
-\newcommand{\nWhiteStockBelow}{803}
-\newcommand{\nWhiteStockBelowOtm}{800}
-\newcommand{\nWhiteStockBelowBoth}{23}
-\newcommand{\nWhiteStockAbove}{130}
-\newcommand{\nWhiteStockAboveBoth}{102}
-\newcommand{\nWhiteStockFail}{933}
+\newcommand{\nWhiteStockBelow}{920}
+\newcommand{\nWhiteStockBelowOtm}{917}
+\newcommand{\nWhiteStockBelowBoth}{33}
+\newcommand{\nWhiteStockAbove}{224}
+\newcommand{\nWhiteStockAboveBoth}{191}
+\newcommand{\nWhiteStockFail}{1{,}144}
 \newcommand{\nWhiteStockShare}{7}
-\newcommand{\nWhiteStockBefore}{7}
+\newcommand{\nWhiteStockBefore}{8}
 \newcommand{\nWhiteStockOrdinary}{6}
 \newcommand{\nBassNoneSpx}{1{,}067}
-\newcommand{\nBassNoneNdx}{330}
+\newcommand{\nBassNoneNdx}{328}
 \newcommand{\nBassNoneRut}{6}
-\newcommand{\nBassNoneAll}{1{,}403}
-\newcommand{\nHidden}{164{,}453}
-\newcommand{\nLocalPoints}{628{,}965}
-\newcommand{\nLocalNone}{13}
-\newcommand{\nLocalNoneFew}{4}
-\newcommand{\nLocalNoneSecond}{2{,}434}
-\newcommand{\nLocalNoneFewSecond}{213}
+\newcommand{\nBassNoneAll}{1{,}401}
+\newcommand{\nHidden}{165{,}472}
+\newcommand{\nLocalPoints}{636{,}465}
+\newcommand{\nLocalNone}{42}
+\newcommand{\nLocalNoneFew}{6}
+\newcommand{\nLocalNoneSecond}{2{,}803}
+\newcommand{\nLocalNoneFewSecond}{226}
 \newcommand{\nHalfSpread}{16}
 \newcommand{\nSwapHalf}{39}
-\newcommand{\nSwap}{9}
-\newcommand{\nForwardNoneFull}{28}
+\newcommand{\nSwap}{13}
+\newcommand{\nForwardNoneFull}{29}
 \newcommand{\nForwardNoneTwo}{11}
-\newcommand{\nProductsLo}{3}
-\newcommand{\nProductsHi}{7}
+\newcommand{\nProductsLo}{4}
+\newcommand{\nProductsHi}{10}
 \newcommand{\nDigital}{0.3}
-\newcommand{\nCycleFreeOld}{??}
-\newcommand{\nCycleLinearOld}{??}
-\newcommand{\nCycleLinearSpx}{??}
-\newcommand{\nMonNdx}{??}
-\newcommand{\nMonSpxHi}{??}
-\newcommand{\nMonSpxLo}{??}
-\newcommand{\nRutYearCycle}{??}
-\newcommand{\nRutYearMonthly}{??}
-\newcommand{\nRutYearSparseHi}{??}
-\newcommand{\nRutYearSparseLo}{??}
-\newcommand{\nShortSparseBest}{??}
-\newcommand{\nShortSparseWorst}{??}
-\newcommand{\nSpxLevelBest}{??}
-\newcommand{\nSpxLevelWorst}{??}
-\newcommand{\nSquareIndexHi}{??}
-\newcommand{\nSquareIndexLo}{??}
-\newcommand{\nSquareMonthlyOld}{??}
-\newcommand{\nSquareStrikeOld}{??}
-\newcommand{\nUsualIndexAllHi}{??}
-\newcommand{\nUsualIndexAllLo}{??}
