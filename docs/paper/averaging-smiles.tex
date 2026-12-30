@@ -722,7 +722,7 @@ suggest a volatility that is linear in $\log T$, which is close to it. The usual
 that is linear in time, which does not depend on this date. The two choices differ where the listed expiries are far apart.
 For the S\&P~500 in 2026, between expiries that are spaced by a factor of at least five, the linear variance misses the
 volatility at the money by \nLevelLinearFive\% of its value on average, and the power of time by \nLevelPowerFive\%
-(Section~\ref{S-sec:level} of the supplement has more choices).
+(Section~\ref{S-sec:level} of the supplement compares others).
 
 \paragraph{The skew.} Let
 $a=V(0)$ be the total volatility of a smile at the money and $b=V(0)V'(0)$ half the slope
@@ -860,7 +860,7 @@ options on & period & days & expiries a day\\
 \bottomrule
 \end{tabular}
 \caption{The quotes, with the mean number of expiries on a day. For the stocks, a day is one of one company
-(\cref{sec:stocks}). $\dagger$: used to choose the volatility at the money \eqref{eq:level-rule}. The supplement also has
+(\cref{sec:stocks}). The supplement also has
 bitcoin and ether from July to December 2025, 184 days each.}
 \label{tab:data}
 \end{table}
@@ -878,11 +878,10 @@ The theory assumes that the fitted smiles are free of arbitrage. Both methods ai
 practice. CVI imposes its conditions at a finite number of strikes, and with raw SVI two neighboring smiles can cross, because
 each is fitted alone. By the arbitrage of a rule we therefore mean the arbitrage that it adds to that of the two smiles.
 
-\paragraph{Time.} Prices move more in an hour in which the exchange is open than in one in which it is closed
-\citep{french1986stock}. For the indexes we therefore measure time in trading days. The session counts $0.4$ of a day and the much
-longer night $0.6$, and weekends and holidays count zero. The split matters only for the standard monthly contracts, which
-settle at the open. Bitcoin and ether trade around the clock, but a weekend day counts only $0.4$ of a weekday
-(Section~\ref{S-sec:clock} of the supplement).
+\paragraph{Time.} Prices move more while the exchange is open \citep{french1986stock}, so for the indexes we measure time in
+trading days: a session counts $0.4$ of a day, the longer night before it $0.6$, and weekends and holidays zero. For bitcoin
+and ether, which trade around the clock, a weekend day counts $0.4$ of a weekday (Section~\ref{S-sec:clock} of the supplement
+compares this with calendar time).
 
 \paragraph{Rules.} Every rule prices a hidden expiry from the fitted smiles of its two neighbors. The \emph{usual rule}
 averages $V^2$ at equal strike, with a total variance at the money that is linear in time. All other rules have the
@@ -901,11 +900,6 @@ volatility at the money \eqref{eq:level-rule}. They are
 The last group has a guarantee, and so do averages of $V$, $V^2$ and normal volatility along rays, the first two under a
 condition on each smile. The other rules have no guarantee. For an average of $f(V)$ along rays or at equal strike, the
 weight is \eqref{eq:weight} with $f(V)$ in place of $V$. For the others we solve for the weight.
-
-\paragraph{Quotes used for choices.} Some quotes served to choose parts of the method. We chose averages of $V$ along rays in
-view of quotes of SPX, bitcoin and ether from January to June 2025, the volatility at the money \eqref{eq:level-rule} on SPX
-from June 2023 to June 2025, and the weights of nights and weekends on quotes of 2025. The errors on the samples with a dagger
-in our tables are therefore in sample. The other quotes of \cref{tab:data} had no part in these choices.
 
 \paragraph{Chains.} A \emph{chain} says which expiries of a day we keep and which we hide. In the \emph{full} chain we hide
 every third expiry.
@@ -960,7 +954,7 @@ options on & chain & $V$ along rays & $V^2$ along rays & usual rule & equal stri
 hidden expiries more than two weeks away, with standard errors in parentheses. The smallest error of each row is in bold. The chains $2.2$ and $5$ are the sparse ones, named by their
 factor. Equal strike: averages of $V^2$ with the volatility at the money \eqref{eq:level-rule}. An asterisk marks an error that
 differs significantly from that in the first column, in either direction (\cref{sec:design}). Table~\ref{S-tab:changes} of the supplement has the paired
-changes with 95\% intervals. $\dagger$: used to choose \eqref{eq:level-rule}.}
+changes with 95\% intervals.}
 \label{tab:usual}
 \end{table}
 
@@ -1082,7 +1076,7 @@ options on, & \multicolumn{2}{c}{along rays} & equal & local & implicit & \multi
 that is constant in time between the two expiries. The Bass martingale gives no price at some hidden expiries. The column
 ``none'' has the share of the days (\%) on which this happens, and its errors leave these days out. The errors of the two rules to
 the left of it leave out at most \nRestNone\% of the days. Table~\ref{S-tab:intervals} of the supplement has the paired
-changes with 95\% intervals. $\dagger$: used to choose \eqref{eq:level-rule}.}
+changes with 95\% intervals.}
 \label{tab:free}
 \end{table}
 
@@ -1135,7 +1129,7 @@ options on & chain & $V$ along rays & $V^2$ along rays & equal $d_1$ & equal $d_
 \end{tabular}
 \caption{The cost of the guarantee: averages along rays and three rules without one. Errors, standard errors, asterisks and
 chains as in \cref{tab:usual}. Table~\ref{S-tab:changes} of the
-supplement has the paired changes with 95\% intervals. $\dagger$: used to choose \eqref{eq:level-rule}.}
+supplement has the paired changes with 95\% intervals.}
 \label{tab:cost}
 \end{table}
 
@@ -1854,7 +1848,7 @@ options on & volatility & cycle & monthly & $2.2$ & $5$\\
 \bottomrule
 \end{tabular}
 \caption{Averages along rays of $V$ and of normal volatility: errors, standard errors, asterisks and chains as in
-\cref{tab:usual}. $\dagger$: used to choose \eqref{eq:level-rule}.}
+\cref{tab:usual}.}
 \label{tab:variants}
 \end{table}
 

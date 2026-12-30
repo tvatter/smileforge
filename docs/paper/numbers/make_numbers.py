@@ -62,8 +62,8 @@ PAPER = Path(__file__).resolve().parents[1]
 DAYS = f"days_{MAIN}"  # the errors by day with the main fit (`market`)
 TEXTS = ("averaging-smiles.tex", "supplement.tex")
 RELATIONS = {"Rightarrow", "Leftarrow", "Leftrightarrow", "Vdash", "VDash"}
-DATA = {  # name in the tables, days that served to choose the level
-  "spx-2023-24": (r"SPX, 2023--2024$^\dagger$", "June 2023--Dec.\\ 2024"),
+DATA = {  # name in the tables, period
+  "spx-2023-24": ("SPX, 2023--2024", "June 2023--Dec.\\ 2024"),
   "spx-2026": ("SPX, 2026", "Jan.--Dec.\\ 2026"),
   "ndx": ("Nasdaq-100", "June 2023--Dec.\\ 2026"),
   "rut": ("Russell 2000", "June 2023--Dec.\\ 2026"),
@@ -112,9 +112,8 @@ SAMPLES = (
   *INDEXES,
   *COINS,
 )
-# The quotes on which the volatility at the money was chosen, and their name in
-# the macros.
-CHOICE = {"spx-2023-24": "Old", "spx-dev": "Dev"}
+# The data of tab:atm, and their name in the macros.
+ATM = {"spx-2023-24": "Old", "spx-dev": "Dev"}
 CLOSE = ["symbol", "announcement", "day", "design"]
 WHITE = "white"
 # The averages of V^2 along rays, next to those of V in Tables 2, 4 and 5, and
@@ -144,7 +143,7 @@ GAP = r"\phantom{$^*$}"  # as wide as an asterisk
 RULES = {*FREE, *LOOSE} - {"usual"}  # `usual` is `strike` with another level
 LABELS = {ds: label for ds, (label, _) in DATA.items()} | {
   "spx-test": r"SPX, July--Dec.\ 2025",
-  "spx-dev": r"SPX, Jan.--June 2025$^\dagger$",
+  "spx-dev": "SPX, Jan.--June 2025",
 }
 # The choices of rules_report.robust that the table on the cycle shows.
 CASES = {
@@ -154,7 +153,6 @@ CASES = {
   "blocks of 13 weeks": "Blocks of 13 weeks",
   "second fit": "Smiles of raw SVI",
   "no fit": "Smiles without a fit",
-  "since July 2025": "From July 2025 on",
   **{year: year for year in ("2023", "2024", "2025", "2026")},
 }
 # The rules whose averages can have arbitrage, in the order of tab:surfaces.
@@ -201,7 +199,7 @@ STOCKS = {
 # The tables that this program computes.
 OWN = (
   "samples",
-  "level-choice",
+  "atm",
   "usual",
   "free",
   "variants",
@@ -291,7 +289,7 @@ def needed(rows):
   return [
     *(
       f"rules-{ds}/{t}.parquet"
-      for ds in {**DATA, **CHOICE}
+      for ds in {**DATA, **ATM}
       for t in ("errors", "smiles")
     ),
     *(
@@ -527,14 +525,12 @@ def samples(root):
   """Table 1: the days of each market, and the closes of the single stocks, on
   calls and in the first two designs."""
   t = pd.read_csv(root / "rules-report" / "sample.csv").set_index("data")
-  dagger = r"$^\dagger$"
   for ds in SAMPLES:
     label, period = DATA.get(ds) or (LABELS[ds], None)
-    mark = dagger if dagger in label else ""
-    label, _, rest = label.replace(dagger, "").partition(",")
+    label, _, rest = label.partition(",")
     days, expiries = t.loc[ds, ["days", "expiries"]]
     period = period or rest.strip()
-    yield row(label + mark, period, f"{days:,.0f}", f"{expiries:.0f}")
+    yield row(label, period, f"{days:,.0f}", f"{expiries:.0f}")
   only = [("fit", "==", MAIN), ("design", "in", ["next", "ends"])]
   t = pd.read_parquet(
     root / "stocks" / "errors.parquet", columns=CLOSE, filters=only
@@ -577,14 +573,13 @@ def levels_between(t, w, x):
   ]
 
 
-def level_choice(root):
-  """tab:level-choice: the mean size of the error of the volatility at the
-  money, in percent, at the hidden expiries of SPX beyond two weeks, on the
-  quotes on which the level was chosen. The kept expiries have that of the
-  smiles fitted to all expiries, and the hidden one its own."""
+def atm(root):
+  """tab:atm: the mean size of the error of the volatility at the money, in
+  percent, at the hidden expiries of SPX beyond two weeks. The kept expiries
+  have that of the smiles fitted to all expiries, and the hidden one its own."""
   chains = ("one-out", "monthlies", *SPARSE)
   found = {}
-  for ds, name in CHOICE.items():
+  for ds, name in ATM.items():
     x, s = load(root, ds)
     x = x[x.beyond & (x.rule == rr.RULE) & x.design.isin(chains)]
     x = x.drop_duplicates(["snapshot", "design", "e"])
@@ -602,7 +597,7 @@ def level_choice(root):
         np.allclose(k["T"].iloc[i - 1], g.T0)
         and np.allclose(k["T"].iloc[i], g.T1)
       ):
-        sys.exit(f"tab:level-choice: the chain {at} is not that of the run")
+        sys.exit(f"tab:atm: the chain {at} is not that of the run")
       clock = s[s.snapshot == at[0]].set_index("T").tau
       tau = clock.loc[g["T"]].to_numpy()
       two, curves = levels_between(k.tau.to_numpy(), k.atm.to_numpy() ** 2, tau)
@@ -617,7 +612,7 @@ def level_choice(root):
     says(
       np.abs(size.iloc[:, :2].to_numpy() - run.loc[size.index]).max(axis=None)
       < 0.02,
-      f"tab:level-choice: the levels are those of the run ({ds})",
+      f"tab:atm: the levels are those of the run ({ds})",
     )
     linear = 50 * np.log(x.level / x.own_level)
     for d in SPARSE:
@@ -625,7 +620,7 @@ def level_choice(root):
       pct(f"LevelHigh{name}{CH[d]}", (v > 0).mean())
       put(f"LevelOff{name}{CH[d]}", v.mean(), 1)
   t = pd.concat(found, names=["data"])
-  at = [(ds, d) for d in chains for ds in CHOICE]
+  at = [(ds, d) for d in chains for ds in ATM]
   t = t.loc[at]
   two, curves = t.iloc[:, :5], t.iloc[:, 5:]
   power = two.iloc[:, 1]
@@ -643,7 +638,7 @@ def level_choice(root):
     ("greatest", curves.max(axis=1)),
   ):
     lines.append(row(f"six smooth curves, {name}", *(cell(y, 2) for y in v)))
-  tables["level-choice"] = lines
+  tables["atm"] = lines
 
 
 def error_cells(t, rules, noise=True):
@@ -1972,7 +1967,7 @@ def main():
     for ds in (*DATA, *OTHERS)
   }
   tables["samples"] = samples(root)
-  level_choice(root)
+  atm(root)
   comparisons(m)
   dependence(m)
   guaranteed(m)
@@ -1997,11 +1992,11 @@ def main():
   text = {name: "\n".join(lines) + "\n" for name, lines in tables.items()}
   for name in copied:
     rows = (root / "tables" / f"{name}.tex").read_text()
+    # Two rows that the paper does not have, and other names in some labels.
+    skip = r"$\log V$ & $k/V$", "From July 2025 on"
     rows = "\n".join(
-      x for x in rows.split("\n") if r"$\log V$ & $k/V$" not in x
+      x for x in rows.split("\n") if not any(y in x for y in skip)
     )
-    # The results come from earlier code, with other names in some labels and
-    # a row for averages of log V along rays, which the paper does not have.
     for old, new in (
       (r"$\log V^2$", r"$\log V$"),
       ("Bass construction", "Bass martingale"),

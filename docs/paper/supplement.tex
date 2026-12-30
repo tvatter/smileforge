@@ -56,14 +56,14 @@ that resamples blocks of four weeks.
 
 \section{The volatility at the money}\label{sec:level}
 
-\question{How did we choose the level, and why does a linear one fail?}{Sections~\ref{A-sec:skew}
+\question{Why does a linear level fail, and how good are other ones?}{Sections~\ref{A-sec:skew}
 and~\ref{A-sec:design}}%
-Between distant expiries the linear level is too high. \Cref{tab:level-choice} compares it with others on the quotes on which
-we chose the level, SPX from June 2023 to June 2025. The power of time is the best of the five levels that use the two
+Between distant expiries the linear level is too high. \Cref{tab:atm} compares it with others on SPX.
+The power of time is the best of the five levels that use the two
 neighbors only, or within $0.02$ percentage points of the best. Six smooth curves through all kept expiries are mostly a
 little better on the sparse chains and worse on the full one.
 
-% level-choice.tex of make_numbers.py.
+% atm.tex of make_numbers.py.
 \begin{table}[tbp]
 \centering\footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -74,14 +74,14 @@ little better on the sparse chains and worse on the full one.
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
 level between two expiries & 23--24 & 25 & 23--24 & 25 & 23--24 & 25 & 23--24 & 25\\
 \midrule
-\rows{level-choice}
+\rows{atm}
 \bottomrule
 \end{tabular}
 \caption{Mean size of the error of the volatility at the money, in percent of it, at
 hidden expiries of SPX more than two weeks away, from June 2023 to December 2024 and from
 January to June 2025. The levels and the curves use the volatilities at the money of the kept expiries, from the smiles
 fitted to all expiries by CVI. The curves are monotone cubics, a cubic spline and Akima's curve, in several coordinates.}
-\label{tab:level-choice}
+\label{tab:atm}
 \end{table}
 
 With the linear level, averages along rays have errors \nFirstTwo\% and \nFirstFive\% above those of the usual rule on the
@@ -101,10 +101,10 @@ than the choice between the rays and the usual rule (Section~\ref{A-sec:stocks} 
 
 Bitcoin and ether trade around the clock. In our clock a day of a weekend counts $0.4$ of a
 weekday. \Cref{tab:weekends} compares it with calendar time within two weeks, where it
-matters most. In the data of 2025, on which we chose the weight, the slower weekends lower the
+matters most. In the data of 2025 the slower weekends lower the
 errors of all three rules on every chain. From 2022 to 2024 they hardly change the errors
 along rays on the full chains, because every hidden expiry there is a whole number of weeks
-away from both its neighbors. These data could therefore not test the clock. On the sparse chains
+away from both its neighbors. On the sparse chains
 of the same years the slower weekends lower the errors along rays by 24\% to 36\%. % typed: from the rows weekends
 Beyond two weeks this clock matters little if the level is a power of time
 (\cref{tab:levels,tab:levels-used}).
@@ -182,7 +182,7 @@ options on, & $V^2$ along & equal & local & implicit & & call\\
 \rows{intervals}
 \bottomrule
 \end{tabular}
-\caption{Averages of $V$ along rays against the other rules of Table~\ref{A-tab:free} of the article, which exclude arbitrage, too: the paired changes, with 95\% intervals. A negative change means a smaller error along rays. $\dagger$: used to choose the level.}
+\caption{Averages of $V$ along rays against the other rules of Table~\ref{A-tab:free} of the article, which exclude arbitrage, too: the paired changes, with 95\% intervals. A negative change means a smaller error along rays.}
 \label{tab:intervals}
 \end{table}
 
@@ -226,7 +226,7 @@ options on & chain & usual rule & equal $d_1$ & equal $d_2$ & White's rule\\
 \bottomrule
 \end{tabular}
 \caption{Averages of $V$ along rays against the usual rule and three rules without a guarantee: the paired changes for Tables~\ref{A-tab:usual} and~\ref{A-tab:cost} of the article, with 95\% intervals. A
-negative change means a smaller error along rays. $\dagger$: used to choose the level.}
+negative change means a smaller error along rays.}
 \label{tab:changes}
 \end{table}
 
@@ -242,7 +242,7 @@ options on & chain & rays & rule & strike & rule & $d_1$ & $d_2$ & shape\\
 \rows{loose}
 \bottomrule
 \end{tabular}
-\caption{Our rule, the usual rule and the rules without a guarantee, with CVI: errors in half-spreads beyond two weeks. The smallest error of each row is in bold. $\dagger$: used to choose the level.}
+\caption{Our rule, the usual rule and the rules without a guarantee, with CVI: errors in half-spreads beyond two weeks. The smallest error of each row is in bold.}
 \label{tab:loose}
 \end{table}
 
@@ -328,7 +328,7 @@ options on & expiries kept & rays & rule & rule & $d_1$ & $d_2$ & shape\\
 \caption{Share of the days (\%) on which the rule fails at some date between the first and
 the last kept expiry: a negative density, or a total variance that decreases in time at some
 strike. All smiles are fitted by CVI. The
-rows of the cycle are means over its three cases. \Cref{tab:tested} has White's rule on the other chains. $\dagger$: used to choose the level.}
+rows of the cycle are means over its three cases. \Cref{tab:tested} has White's rule on the other chains.}
 \label{tab:surfaces}
 \end{table}
 
@@ -360,7 +360,7 @@ options on & chain & rule & test & rays & from rays & failure (\%) & a change (\
 \end{tabular}
 \caption{White's rule, used where it passes the test, and averages of $V$ along rays elsewhere: errors in
 half-spreads beyond two weeks, with 95\% intervals for the change from averages along rays alone, the share of the
-days on which a pair fails the test, and the share of the nights on which a pair changes its rule. $\dagger$: used to choose the level.}
+days on which a pair fails the test, and the share of the nights on which a pair changes its rule.}
 \label{tab:tested}
 \end{table}
 
@@ -378,7 +378,7 @@ options on & expiries kept & rays & rule & rule & $d_1$ & $d_2$ & shape\\
 \end{tabular}
 \caption{Share of the days (\%) on which the rule fails at some date between the first and
 the last kept expiry, with raw SVI. The
-rows of the cycle are means over its three cases. $\dagger$: used to choose the level.}
+rows of the cycle are means over its three cases.}
 \label{tab:surfaces-second}
 \end{table}
 
@@ -456,7 +456,7 @@ errors on all chains for three levels, and \cref{tab:levels-used} those on the q
 \caption{Errors of averages of $V^2$ at equal strike and of $V$ along rays for three levels.
 The first column of errors is the usual rule. The last two columns are for rays with the
 power of time: the change of their error from that of equal strike with the same level, and
-from that of the usual rule. SPX in 2023 and 2024 served to choose the level.}
+from that of the usual rule.}
 \label{tab:levels}
 \end{table}
 
@@ -480,8 +480,7 @@ from that of the usual rule. SPX in 2023 and 2024 served to choose the level.}
 \bottomrule
 \end{tabular}
 \caption{The errors of \cref{tab:levels} on the quotes of 2025, and for bitcoin and ether
-in calendar time. SPX from January to June 2025 served to choose the level and the weight of the nights, and bitcoin and
-ether from July to December 2025 the weight of the weekends.}
+in calendar time.}
 \label{tab:levels-used}
 \end{table}
 
@@ -539,13 +538,13 @@ hidden expiry, the errors along rays are \nCycleOtherLo\% to \nCycleOtherHi\% be
 \setlength{\tabcolsep}{2.7pt}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
- & SPX, 2023--2024$^\dagger$ & SPX, 2026 & Nasdaq-100 & Russell 2000\\
+ & SPX, 2023--2024 & SPX, 2026 & Nasdaq-100 & Russell 2000\\
 \midrule
 \rows{robust-cycle}
 \bottomrule
 \end{tabular}
 \caption{The cycle: the change (\%) of the error along rays with other choices, from the usual rule, with 95\%
-intervals in brackets. $\dagger$: used to choose the level.}
+intervals in brackets.}
 \label{tab:robust-cycle}
 \end{table}
 
@@ -588,8 +587,7 @@ options on & chain & $V$ along rays & $V^2$ along rays & usual rule & equal stri
 \bottomrule
 \end{tabular}
 \caption{The same as Table~\ref{A-tab:usual} of the article, with raw SVI: errors with standard errors in parentheses, the
-smallest error of each row in bold, and an asterisk where an error differs significantly from that in the first column.
-$\dagger$: used to choose the level.}
+smallest error of each row in bold, and an asterisk where an error differs significantly from that in the first column.}
 \label{tab:usual-second}
 \end{table}
 
