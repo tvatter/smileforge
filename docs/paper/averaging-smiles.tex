@@ -27,8 +27,7 @@ Such a surface should be free of static arbitrage and accurate.
 To build it, one can either parametrize the full surface, or use a slice parametrization along with a rule to interpolate in time.
 Because the former is slow to calibrate, lacks flexibility, or both, trading desks often use the latter, and interpolate the total variance linearly in time at equal strike.
 While this \emph{usual rule} is free of calendar arbitrage, it does not exclude butterfly arbitrage, and we show that it is also inaccurate.
-Alternative rules, such as those that measure
-the strike in units of the volatility, at equal delta or equal $k/\sqrt T$ with the log-moneyness $k$, are accurate, but
+Alternative rules, such as those at equal delta or at equal $k/\sqrt T$ with the log-moneyness $k$, are accurate, but
 again fail to exclude arbitrage.
 Conversely, most rules that exclude it, such as averages of call prices, one implicit step of the forward equation, a local volatility constant in time, or the Bass martingale, are even less accurate than the usual rule.
 In this paper, we propose to average the total volatility $V=\sigma\sqrt T$ or the total variance $V^2$ of two neighboring smiles along \emph{rays}, that is, at equal $k/V$. We prove that this excludes
@@ -95,8 +94,8 @@ it is rare: between the quotes, we found it for \nBadUsual{} of the \nPairs{} pa
 indexes, bitcoin and ether (\cref{sec:cost}). Accuracy is the larger problem. The usual rule makes the skew too flat in between, so its
 volatility is too low at small strikes and too high at large ones (\cref{fig:quotes}).
 
-Some rules are accurate, but nothing excludes arbitrage. They measure the strike in units of the volatility: at equal
-delta, as is common on currency markets \citep[p.~2]{lucic2022normalizing}, at equal $k/\sqrt T$ (\emph{White's rule},
+Some rules are accurate, but nothing excludes arbitrage. They let the strike move away from the money as the expiry grows: at
+equal delta, as is common on currency markets \citep[p.~2]{lucic2022normalizing}, at equal $k/\sqrt T$ (\emph{White's rule},
 \citealt{daglish2007volatility,white2012local}), or at equal strike relative to the volatility at the money
 \citep{ore2026stddevs}. The surface of OptionMetrics, which many empirical studies use, averages volatilities of options
 with similar deltas and maturities \citep[footnote~1 and Section~2.2]{ulrich2023implied}. With White's rule an option can
