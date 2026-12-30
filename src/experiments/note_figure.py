@@ -1,18 +1,21 @@
-"""Figure of the method note: certified fits against bid-ask quotes.
+"""Figure of the method note: certified fits, and a density between expiries.
 
     uv run python -m experiments.note_figure [--iv] [OUT]
 
-OUT defaults to docs/figures/note-smiles.pdf. The y-axis is total
-variance w = T sigma^2, or implied volatility with --iv. Every fit uses every
-two-sided quote (no held-out split), on knots that cover the quoted
-moneyness: fit's defaults throughout, the coverage grid included. Panels:
-- a synthetic earnings smile: a 3-day expiry whose terminal law is a power-law
-  SSVI smile (benchmark.synthetic.ssvi_w) scaled by an equiprobable jump of
-  -8% or +8%, quoted with a fixed premium spread and tick (see earnings);
-  one slice (its truth sets the axis limits but is not drawn);
+OUT defaults to docs/figures/note-smiles.pdf. The y-axis of a smile is total
+variance w = T sigma^2, or implied volatility with --iv. Panels:
+- the smiles of a stock at two expiries, 21 and 42 days away: a company
+  reports before the first one and a court rules between the two (REPORT,
+  RULING), on top of lognormal returns. LSCW fits them where the option out
+  of the money is worth more than 2e-4 of the forward, on knots 0.25 apart,
+  without coupling or smoothing;
+- the density halfway between these two slices, under total variance linear in
+  time at equal strike (the usual rule) and along rays;
 - SPX, 15 Sep 2025, ThetaData end of day: the whole surface; a few expiries
   and a subsample of their quotes are drawn;
 - BTC, 15 Sep 2025, 12:00 UTC: the whole surface; every expiry is drawn.
+The fits to SPX and BTC use every two-sided quote (no held-out split) and
+fit_lscw's defaults throughout, the coverage grid included.
 
 The SPX and BTC snapshots must be under $SMILEFORGE_DATA/snapshots.
 """
@@ -23,13 +26,14 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 import pandas as pd
+from scipy.interpolate import CubicSpline
 
 from smileforge import fit_lscw
 
 from . import DATA, REPO
 from .benchmark import black
 from .benchmark.prep import build_market, prepare
-from .benchmark.synthetic import ssvi_w
+from .benchmark.stages import Slices
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -65,14 +69,65 @@ def style():
   )
 
 
-def earnings_iv(T, k, jump=0.08):
-  """Black IV of a power-law SSVI law scaled by a jump of -/+ jump."""
-  c = 0.0
-  for j in (1 - jump, 1 + jump):
-    kk = k - np.log(j)
-    c = c + 0.5 * j * black.call(kk, ssvi_w(T, kk))
-  otm = c - np.maximum(-np.expm1(k), 0)
-  return np.sqrt(black.implied_w(k, otm) / T)
+# The moves of the two events, (probability, factor), with mean one.
+REPORT = ((1 / 4, 0.8), (3 / 4, 16 / 15))
+RULING = ((3 / 5, 0.88), (2 / 5, 1.18))
+
+
+def event_w(k, v, moves):
+  """Total variance of a price with these moves on top of lognormal returns
+  of total volatility v."""
+  c = sum(p * m * black.call(k - np.log(m), v * v) for p, m in moves)
+  return black.implied_w(k, c - np.maximum(-np.expm1(k), 0))
+
+
+def rays_w(s, k):
+  """Total variance halfway between the two slices of s, averaged along rays.
+  To be replaced by s.iv once Surface has this rule. Splines on fine grids of
+  log-strikes g and of rays y, wide enough for the figure."""
+  g = np.linspace(-10, 10, 200001)
+  w = [t * s.iv(t, g) ** 2 for t in s.times]
+  y = np.linspace(-9, 9, 180001)
+  w = sum(CubicSpline(g / np.sqrt(v), v)(y) for v in w) / 2
+  return CubicSpline(y * np.sqrt(w), w)(k)
+
+
+def density(k, w):
+  """The density of k, the slope of the distribution function 1 + dc/dx, at
+  k[1:-1]."""
+  slope = np.diff(black.call(k, w)) / np.diff(np.exp(k))
+  return np.diff(slope) / np.diff((k[1:] + k[:-1]) / 2)
+
+
+def events(days=(21, 42), vols=(0.02, 0.03), strikes=81):
+  """Two certified slices around two events, and the density halfway."""
+  both = [(p * q, m * n) for p, m in REPORT for q, n in RULING]
+  T, truth, rows = np.array(days) / 365, [], []
+  for t, v, moves in zip(T, vols, (REPORT, both)):
+    a = np.sqrt(event_w(np.zeros(1), v, moves)[0])
+    k = np.linspace(-4 * a, 3 * a, strikes)
+    w = event_w(k, v, moves)
+    k = k[black.otm(k, w) > 2e-4]
+    iv = np.sqrt(event_w(k, v, moves) / t)
+    truth.append((k, iv))
+    rows.append(np.c_[np.full(len(k), t), k, iv, 0.003 * iv])
+  s = fit_lscw(
+    np.concatenate(rows),
+    grid=np.arange(-4, 3.01, 0.25),
+    term_sd=np.inf,
+    roughness_sd=np.inf,
+  ).surface
+  k = np.linspace(-0.45, 0.4, 3401)
+  t = T.mean()
+  usual = t * Slices(np.array(s.times), s.parameters, s.family).iv(t, k) ** 2
+  return dict(
+    surface=s,
+    T=T,
+    truth=truth,
+    k=k[1:-1],
+    usual=density(k, usual),
+    rays=density(k, rays_w(s, k)),
+  )
 
 
 def inside(surface, prep):
@@ -83,49 +138,6 @@ def inside(surface, prep):
     m = (t.e == e).to_numpy()
     iv[m] = surface.iv(prep.T[e], t.k.to_numpy()[m])
   return np.asarray((iv >= t.iv_bid) & (iv <= t.iv_ask))
-
-
-def earnings(days=3, strikes=61, tick=1e-5, spread=0.004, seed=0):
-  """A quoted 3-day earnings smile. Premiums are in forward units; the
-  half-spread is fixed in premium, `spread` ATM vegas plus half a tick, so
-  IV spreads widen in the wings as vega falls; bid and ask round outward to
-  the tick. Quotes with a zero bid are drawn but not fitted."""
-  T = days / 365
-  a = float(earnings_iv(T, np.zeros(1))[0]) * np.sqrt(T)
-  k = a * np.linspace(-3.2, 2.4, strikes)
-  truth = earnings_iv(T, k)
-  price = black.otm(k, T * truth**2)
-  half = spread * black.vega(0.0, a * a, T) + tick / 2
-  noise = 0.3 * half * np.random.default_rng(seed).normal(size=len(k))
-  bid = np.floor((price + noise - half) / tick) * tick
-  ask = np.ceil((price + noise + half) / tick) * tick
-  two = bid > 0
-
-  def iv(p):
-    return np.sqrt(black.implied_w(k[two], p[two]) / T)
-
-  lo = np.full(len(k), np.nan)
-  hi = np.sqrt(black.implied_w(k, ask) / T)
-  lo[two] = iv(bid)
-  mid = iv((bid + ask) / 2)
-  err = np.maximum(
-    (ask - bid)[two] / 2 / black.vega(k[two], T * mid**2, T), 1e-4
-  )
-  s = fit_lscw(np.c_[np.full(two.sum(), T), k[two], mid, err]).surface
-  grid = np.linspace(k[0], k[-1], 600)
-  f = s.iv(T, k[two])
-  return dict(
-    title=f"Synthetic earnings, {days} days",
-    T=T,
-    k=k,
-    lo=lo,
-    hi=hi,
-    grid=grid,
-    fit=s.iv(T, grid),
-    truth=earnings_iv(T, grid),
-    quotes=int(two.sum()),
-    inside=float(np.mean((f >= lo[two]) & (f <= hi[two]))),
-  )
 
 
 def surface(path, days=None, per_slice=40, xlim=None):
@@ -171,7 +183,7 @@ def build():
   spx["title"] = "SPX, 15 Sep 2025"
   btc = surface("snapshots/btc/BTC_ome-cache_20250915T120000Z.parquet")
   btc["title"] = "BTC, 15 Sep 2025"
-  return earnings(), spx, btc
+  return events(), spx, btc
 
 
 def draw(panels, out, variance=True):
@@ -181,36 +193,22 @@ def draw(panels, out, variance=True):
     return T * np.asarray(iv) ** 2 if variance else 100 * np.asarray(iv)
 
   style()
-  fig, ax = plt.subplots(
-    1, 3, figsize=(6.9, 2.55), gridspec_kw=dict(wspace=0.3)
+  fig, axes = plt.subplots(
+    2, 2, figsize=(7.7, 3.9), gridspec_kw=dict(wspace=0.17, hspace=0.45)
   )
-  for a in ax:
+  ax = axes.ravel()
+  names = [p["title"] for p in panels[1:]]
+  titles = ["Two events", "Density halfway", *names]
+  for a, title in zip(ax, titles):
     a.axvline(0, color="#cccccc", lw=0.5, zorder=0)
     a.spines[["top", "right"]].set_visible(False)
     a.tick_params(length=2.5, pad=2)
-    a.set_xlabel("$k=\\log(K/F)$")
-  ax[0].set_ylabel(
-    "total variance $w$" if variance else "implied volatility (%)"
-  )
+    a.set_xlabel("$k=\\log(K/F)$", labelpad=2)
+    a.set_title(title, fontsize=8.5, color=TEXT, pad=4)
+    a.set_ylabel("total variance $w$" if variance else "implied volatility (%)")
 
-  e = panels[0]
-  T = e["T"]
-  truth = y(T, e["truth"])
-  span = truth.max() - truth.min()
-  bottom, top = truth.min() - 0.25 * span, truth.max() + 0.25 * span
-  # A zero bid has no implied volatility: its bar runs off the axis.
-  lo = np.where(np.isfinite(e["lo"]), y(T, e["lo"]), bottom - span)
-  ax[0].vlines(e["k"], lo, y(T, e["hi"]), color=QUOTE, lw=0.7)
-  ax[0].plot(e["grid"], y(T, e["fit"]), color=FIT, lw=1.0)
-  ax[0].set_xlim(e["grid"][0], e["grid"][-1])
-  ax[0].set_ylim(bottom, top)
-  ax[0].set_title(e["title"], fontsize=8.5, color=TEXT, pad=4)
-  ax[0].plot([], [], color=QUOTE, lw=0.7, label="bid-ask")
-  ax[0].plot([], [], color=FIT, lw=1.0, label="fit")
-  ax[0].legend(frameon=False, fontsize=7, loc="lower center", handlelength=2)
-
-  # One maturity scale for both surfaces, light to dark; the lightest steps
-  # of the ramp are too pale on white.
+  # One maturity scale for all smiles, light to dark; the lightest steps of
+  # the ramp are too pale on white.
   days = np.array([s["T"] * 365 for p in panels[1:] for s in p["slices"]])
   norm = LogNorm(days.min(), days.max())
   cmap = ListedColormap(plt.get_cmap("Blues")(np.linspace(0.4, 0.95, 256)))
@@ -218,16 +216,41 @@ def draw(panels, out, variance=True):
   def color(T):
     return cmap(norm(T * 365))
 
-  for a, p in zip(ax[1:], panels[1:]):
+  e = panels[0]
+  k = e["k"]
+  for a in ax[:2]:
+    a.set_xlim(k[0], k[-1])
+  a = ax[0]
+  for t, (at, iv) in zip(e["T"], e["truth"]):
+    grid = np.linspace(at[0], at[-1], 600)
+    a.plot(grid, y(t, e["surface"].iv(t, grid)), color=color(t), lw=1.1)
+    a.plot(at, y(t, iv), ".", color=TEXT, ms=2.6, mew=0, zorder=3)
+    a.annotate(
+      f"{365 * t:.0f} days",
+      (at[-1], y(t, iv[-1])),
+      xytext=(3, 3),
+      textcoords="offset points",
+      fontsize=7,
+      color=TEXT,
+    )
+
+  a = ax[1]
+  a.axhline(0, color="#cccccc", lw=0.5, zorder=0)
+  a.plot(k, e["usual"], color=TRUTH, lw=1.0, label="at equal strike")
+  a.plot(k, e["rays"], color=FIT, lw=1.0, label="along rays")
+  a.fill_between(k, np.minimum(e["usual"], 0), color=TRUTH, lw=0, alpha=0.5)
+  a.set_ylabel("density of $k$")
+  a.legend(frameon=False, fontsize=7, loc="upper left", handlelength=1.5)
+
+  for a, p in zip(ax[2:], panels[1:]):
     for s in p["slices"]:
       q = s["q"]
       c = color(s["T"])
       lo, hi = y(s["T"], q.iv_bid), y(s["T"], q.iv_ask)
       a.vlines(q.k, lo, hi, color=c, lw=0.6, zorder=3)
       a.plot(s["k"], y(s["T"], s["fit"]), color=c, lw=0.9)
-    a.set_title(p["title"], fontsize=8.5, color=TEXT, pad=4)
   sm = plt.cm.ScalarMappable(norm=norm, cmap=cmap)
-  bar = fig.colorbar(sm, ax=ax, fraction=0.02, pad=0.015, aspect=30)
+  bar = fig.colorbar(sm, ax=ax, fraction=0.02, pad=0.015, aspect=40)
   ticks = [
     d for d in (3, 10, 30, 100, 300, 1000) if days.min() <= d <= days.max()
   ]
@@ -236,7 +259,7 @@ def draw(panels, out, variance=True):
   bar.outline.set_linewidth(0.4)
   bar.ax.tick_params(labelsize=7, length=2, pad=1)
   bar.set_label("days to expiry", fontsize=7, color=TEXT, labelpad=2)
-  fig.align_xlabels(ax)
+  fig.align_labels(ax)
   out.parent.mkdir(parents=True, exist_ok=True)
   fig.savefig(out, bbox_inches="tight", pad_inches=0.02)
 
@@ -260,10 +283,20 @@ def main(argv=None):
   out = Path(argv[0]) if argv else REPO / "docs/figures/note-smiles.pdf"
   panels = build()
   e, spx, btc = panels
-  print(
-    f"{e['title']}: {e['quotes']} two-sided quotes,"
-    f" {100 * e['inside']:.0f}% inside the spread"
+  error = max(
+    abs(e["surface"].iv(t, k) - iv).max()
+    for t, (k, iv) in zip(e["T"], e["truth"])
   )
+  print(f"Two events: the fits are within {100 * error:.2f} vol points")
+  k = e["k"]
+  for rule in ("usual", "rays"):
+    low = np.minimum(e[rule], 0)
+    print(
+      f"Halfway, {rule}: probability {100 * low.sum() * (k[1] - k[0]):.2f}% at"
+      f" the negative densities, K/F in {np.exp(k[low < 0][[0, -1]]).round(3)}"
+      if low.any()
+      else f"Halfway, {rule}: no negative density"
+    )
   for p in (spx, btc):
     print(
       f"{p['title']}: {p['expiries']} expiries, {p['quotes']} quotes,"
