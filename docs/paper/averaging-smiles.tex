@@ -544,7 +544,7 @@ So each pair of expiries can have its own average, of $V$ or of $V^2$.
 
 In practice one chooses the total volatility at the money $V_T(0)$. Let it be positive and nondecreasing on $(0,\infty)$, and
 equal to the fitted values at the listed expiries. It fixes the functions $\lambda$ and $\delta$ and, by \eqref{eq:weight}, the
-weight between two expiries. If $V_i(0)=V_{i+1}(0)$, every nondecreasing weight will do. As long as the fitted smiles stay the same, a
+weight between two expiries. If $V_i(0)=V_{i+1}(0)$, every nondecreasing weight will do. If $\lambda(T)\to0$ as $T\to0$, the surface starts at today's price. As long as the fitted smiles stay the same, a
 trader can change the volatility at the money without a new test. It can even jump, to place the variance of a scheduled
 event on its date.
 
@@ -587,7 +587,7 @@ $\partial_TC=\frac12\sigma_{\mathrm{loc}}^2K^2C''$ becomes
 \end{equation}
 wherever $\Psi>0$, with $v_T$ and its derivatives on the ray $y=k/V_T(k)$. The first form is eq.~(2.11) of
 \citet{lucic2022normalizing} in other terms \citep[see also][Proposition~6.3]{sun2026gaussian}, and
-\citet[Proposition~6.1]{sun2026gaussian} has the second one for normal volatility. At a listed expiry the local volatility jumps, as at equal strike.
+\citet[Proposition~6.1]{sun2026gaussian} has the second one for normal volatility. At a listed expiry the local volatility can jump, as at equal strike.
 
 \section{Why rays}\label{sec:sharp}
 
@@ -685,7 +685,7 @@ equal strike and $v'$ along rays. In the average of $f(V)$ with equal weights th
 \end{equation}
 the first at equal strike and the second along rays. At equal strike and far from the money, a slope of either sign adds
 density, and where the two slopes cancel, this density is lost. For averages of $V^2$ the density is negative from about one
-standard deviation on, $|k|/V>(1+V^2/4)^{1/2}$. Along rays a slope costs density, so the average gains some. At equal delta
+standard deviation on, $|k|/V>(1+V^2/4)^{1/2}$. Along rays a slope costs density in averages of $\log V$ and of every power from $-1$ on, so these averages gain some. At equal delta
 and at market volatilities, two opposite slopes do harm only far from the money. But for averages of a power or of the
 logarithm of $V$, a small difference in value together with a much smaller one in slope is enough for a negative density at
 any delta.
@@ -818,9 +818,10 @@ $a=a_i^{1-\mu}a_{i+1}^\mu$ in between, the relative errors of $b$, and thus of t
   \bigl(\gamma(\gamma-2)+a\gamma'\bigr)
 \end{equation}
 up to terms of order $x^3$, for averages of $V$ along rays and of $V^2$ at equal strike
-(\cref{app:skews}). Let $b$ be a power of $a$, so that $\gamma$ is constant. Unless $\gamma=0$, the error along rays is
+(\cref{app:skews}). Let $b$ be a power of $a$, so that $\gamma$ is constant. To this order, and unless $\gamma=0$, the error along rays is
 smaller than at equal
-strike if and only if $\gamma<3/2$. In terms of maturity, when the volatility at the money is about constant, the slope
+strike if and only if $\gamma<3/2$. Halfway between two volatilities that differ by a factor of $4$, the exact bound is $1.46$, and it
+is closer to $3/2$ for closer expiries. In terms of maturity, when the volatility at the money is about constant, the slope
 $\partial_k\sigma(0,T)$ decays like $T^{\gamma/2-1}$. So averages along rays are better when it decays
 faster than $T^{-1/4}$. For the S\&P~500 it does at longer maturities: \citet[Figure~1.2]{gatheral2018volatility} find $T^{-0.4}$, or
 $\gamma=1.2$, and \citet{guyon2022term} find that a power fits well beyond one month but not at shorter maturities.
@@ -1525,13 +1526,11 @@ $\lambda$ unless the smile is flat. The proposition also shows that a flat smile
 averaged with every smile $V_b$ without butterfly arbitrage, at any volatility. If $v_a$ is
 constant, then $(1-u)v_a+u\,v_b$ is $u\,v_b$ plus a constant.
 
-After the last expiry one can add a constant on every ray, without any condition. It keeps $V(0)V'(0)$ fixed, so the slope of
-the implied volatility at the money decays like $1/T$, which is faster than on the market (\cref{sec:skew}). A factor $c>1$ on
+After the last expiry one can add a constant on every ray, without any condition. It keeps $V(0)V'(0)$ fixed. So if the implied
+volatility at the money is constant, its slope there decays like $1/T$, which is faster than on the market (\cref{sec:skew}). A factor $c>1$ on
 every ray keeps $V'(0)$ fixed, which is closer to the market. But as we have just seen, $c$ cannot be arbitrarily large unless
-the smile is flat. \Cref{thm:black} tells how far one can go. The
-smile $V_n$ with the factor $c$ is $cV_n(k/c)$ in strikes. If it is free of butterfly arbitrage and satisfies the condition of
-\cref{thm:black} together with $V_n$, then so do all factors between $1$ and $c$, because they are the averages of these two
-smiles along rays. At equal strike, a constant added to $V^2$ needs a check
+the smile is flat. In strikes the smile $V_n$ with the factor $c$ is $cV_n(k/c)$. If it is free of butterfly arbitrage, then by
+\cref{prop:ends}, applied to this smile, so are those with all smaller factors. At equal strike, a constant added to $V^2$ needs a check
 \citep[Proposition~3 and Corollary~3]{lefloch2026linear}.
 
 \begin{lemma}[events]\label{lem:events}
@@ -1577,14 +1576,8 @@ For $r>0$ let $\kappa(r)$ be the log-strike of the call that has this price at
 the constant volatility $r$, let $x(r)=\kappa/r+r/2$ be the value of $-d_2$,
 and let $P(r)=e^\kappa N(-x)$. So $P(s)=\psi(C_1(K))$, and at $r=V(k)$ we
 have $\kappa=k$ and $P=K\,N(d_2)$. As $N(r-x)-P$ does not depend on $r$,
-$\kappa'=\varphi(x)/N(-x)$ and
-\[
-  (rP)'=\frac{e^\kappa}{N(-x)}
-  \bigl(N(-x)^2+x\,\varphi(x)N(-x)-\varphi(x)^2\bigr)
-  =\frac{e^\kappa}{N(-x)}\bigl(c'(x)^2-c(x)\,c''(x)\bigr)
-\]
-with the function $c(x)=\varphi(x)-xN(-x)=\int_x^\infty N(-t)\,dt$. As the integral of a
-log-concave function it is log-concave, so $rP(r)$ is nondecreasing. Together with Step 1,
+$\kappa'=\mu$ with $\mu=\varphi(x)/N(-x)$, and $(rP)'=P\,(1+x\mu-\mu^2)$. The last factor is the variance of a standard normal variable given
+that it exceeds $x$. So $rP(r)$ increases, and together with Step 1,
 \begin{equation}\label{eq:exercise}
   \Prob(S_1>K)\le\frac{V(k)}s\,N(d_2) .
 \end{equation}
@@ -1978,7 +1971,10 @@ nondecreasing in $u$, and so is $B(x)$.
 
 The proof uses only that $G$ is a mean which is concave, increasing and homogeneous. So it
 also covers averages of $B^\rho$ along rays for every $\rho\ge-1$, for instance those of
-the normal variance. If $S\ge0$ for both smiles, the underlying of the average is
+the normal variance. No smaller power works. Let $S-F$ be $\pm1$ with equal probabilities for one smile, and $-1$ and $2$ with the
+probabilities $\frac23$ and $\frac13$ for the other. Their call prices $\frac12(1-x)$ and $\frac13(2-x)$ are ordered, and \eqref{eq:projective} maps them to
+the lines $Z=2+W$ and $Z=\frac12(3+W)$. For $\rho<-1$ the average has the mean of order $-\rho>1$ of these two lines, which is strictly convex in
+$W$, so its call prices are strictly concave. If $S\ge0$ for both smiles, the underlying of the average is
 nonnegative too, because $d\,\beta(d)\ge\min_i d\,\beta_i(d)\ge-F$ for $d<0$.
 
 \subsection{Small powers and the logarithm of the volatility}\label{sec:log}
@@ -2085,10 +2081,13 @@ factor to leading order for small $a$.
 
 \paragraph{Normal volatility.} Let $B$ be the normal smile \eqref{eq:bachelier} with the prices of
 $V$. At the money the price is $B/\sqrt{2\pi}$ with the slope $-\frac12+B'/\sqrt{2\pi}$ in the strike.
-For Black's formula these are $2N(a/2)-1$ and $-N(-a/2)+\varphi(a/2)V'(0)$. So $B$ is $a$ and $BB'$ is
-$b+\frac12a^2$, up to relative errors of order $a^2$. As in \cref{prop:chord}, averages of $B$ along
-rays take the same weights for $B$ and for $BB'$ at the money. So they put the points $(a,z)$ with
-$z=b+\frac12a^2$ on a chord. With derivatives in $\log a$ we have
+For Black's formula these are $2N(a/2)-1$ and $-N(-a/2)+\varphi(a/2)V'(0)$. So
+\[
+  B(0)=\sqrt{2\pi}\,\bigl(2N(a/2)-1\bigr),\qquad B'(0)=\tfrac12B(0)+e^{-a^2/8}\,V'(0) .
+\]
+As in \cref{prop:chord}, averages of $B$ along
+rays put the points $(B(0),B(0)B'(0))$ on a chord. To leading order these are the points $(a,z)$ with
+$z=b+\frac12a^2$, up to $a^3$ and to $a^2|b|+a^4$. With derivatives in $\log a$ we have
 $z''-z'=(\gamma(\gamma-1)+a\gamma')\,b+a^2$, and the factor is
 \begin{equation}\label{eq:normal-factor}
   \gamma(\gamma-1)+a\gamma'+\frac{a^2}b .
@@ -2096,14 +2095,18 @@ $z''-z'=(\gamma(\gamma-1)+a\gamma')\,b+a^2$, and the factor is
 For a negative skew the last term is negative, and its size grows with the maturity as the skew
 decays. At $\gamma=1$, where averages of $V$ along rays are exact, it makes the skew too flat.
 
-\paragraph{Equal probability.} If a smile is nearly flat, the strike that is exceeded with the
-probability $N(z)$ is $1-az+(b+\frac12a^2)(z^2-1)$ to leading order. Averages of strikes at equal
+For the other two rules we assume that the smile is linear in $k$ on the scale of $a$: that $b$ is of order $a^2$ and that
+$V(k)=a+(b/a)k$ for $k$ of order $a$, up to terms of smaller order than $a^2$, also after a derivative in $k/a$ and in the moments below. A
+small slope is not enough for this, because a smile can also bend on this scale.
+
+\paragraph{Equal probability.} The strike that is exceeded with the
+probability $N(z)$ is $1-az+(b+\frac12a^2)(z^2-1)$ up to terms of smaller order than $a^2$. Averages of strikes at equal
 probability take the same weights for $a$ and $b+\frac12a^2$, so they have the factor \eqref{eq:normal-factor} too.
 
 \paragraph{A local volatility that is constant in time.} Let the local variance of $S$ be proportional
 to $1+c(S-1)$ near the money. Then the variance $m_2$ of $S$ grows at a constant rate, and its third
-central moment $m_3$ at the rate $3cm_2$ times this one. So $m_3$ is affine in $m_2^2$. For a nearly
-flat smile $m_2=a^2$ and $m_3=6a^2b+3a^4$ to leading order, so $a^2b$ is affine in $a^4$. By
+central moment $m_3$ at the rate $3cm_2$ times this one. So $m_3$ is affine in $m_2^2$. To leading
+order $m_2=a^2$ and $m_3=6a^2b+3a^4$, so $a^2b$ is affine in $a^4$. By
 \eqref{eq:factor} with $p=2$ and $q=4$ the factor is $\gamma^2-4+a\gamma'$. For a constant $\gamma=1.2$
 it is $-2.6$ (equal strike: $-0.96$).
 

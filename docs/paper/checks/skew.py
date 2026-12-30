@@ -1,16 +1,16 @@
 """The slope at the money of an average of two smiles (prop:chord, app:skews).
 
 With a = V(0) and b = V(0) V'(0), the script proves that the average of V along
-rays averages (a, b), that of V^2 at equal strike (a^2, b) and that of V^2
-along rays (a^2, a b), always with the weight of the average. It then proves
-the factors of the error when b is a function b(a) (eq:skew), for these rules
-and for the others in the text (eq:factor, eq:normal-factor). The last two rest
-on expansions of nearly flat smiles, where a is small and b of the order of a^2:
-of their normal volatility, their strikes at a given probability, and their
-moments. Then the script solves the forward equation for a local variance that
-does not change in time, and finds a^2 b on its chord in a^4, with an error of
-the order of a^2. Last, it averages the strikes of two flat smiles at equal
-probability, for the example in the text (sec:guarantee).
+rays averages (a, b), that of V^2 at equal strike (a^2, b) and that of V^2 along
+rays (a^2, a b), always with the weight of the average. It then proves the
+factors of the error when b is a function b(a) (eq:skew), for these rules and
+for the others in the text (eq:factor, eq:normal-factor). The last two rest on
+expansions of smiles that are linear on the scale of a, where a is small and b
+of the order of a^2: of their normal volatility, their strikes at a given
+probability, and their moments. Then the script solves the forward equation for
+a local variance that does not change in time, and finds a^2 b on its chord in
+a^4, with an error of the order of a^2. Last, it averages the strikes of two
+flat smiles at equal probability, for the example in the text (sec:guarantee).
 """
 
 import numpy as np
@@ -101,7 +101,29 @@ three = [f"{float(f.subs(g, at)):.2f}" for f in (volatility, variance, strike)]
 if [*three, f"{float(root):.2f}"] != ["0.24", "0.44", "-0.96", "1.37"]:
   raise SystemExit("FAILED: the factors at gamma = 1.2")
 
-# Nearly flat smiles: V = a + r a k, so that b = r a^2.
+# With b = a^g the errors halfway are equal at g = 3/2 only to leading order.
+
+
+def halfway(ratio, g, q):
+  """The relative error of a^g halfway on a chord in a^q."""
+  a = np.array([ratio**-0.5, ratio**0.5])
+  u = (1 - a[0] ** q) / (a[1] ** q - a[0] ** q)
+  return (1 - u) * a[0] ** g + u * a[1] ** g - 1
+
+
+equal = [
+  float(
+    solve(
+      lambda g, c=c: abs(halfway(c, g, 1)) - abs(halfway(c, g, 2)), 1.2, 1.7
+    )
+  )
+  for c in (4, 5**0.5, 1.1)
+]
+print("equal errors at gamma =", *(f"{g:.3f}" for g in equal))
+if f"{equal[0]:.2f}" != "1.46" or not equal[0] < equal[1] < equal[2] < 1.5:
+  raise SystemExit("FAILED: the exact bound for gamma")
+
+# Smiles that are linear on the scale of a: V = a + r a k, so that b = r a^2.
 r, z = var("r z")
 half = sp.Rational(1, 2)
 
@@ -129,6 +151,9 @@ def mean(f):
 # slope n1 the slope -1/2 + n1 / sqrt(2 pi) of the price in the strike.
 n = sp.sqrt(2 * sp.pi) * (2 * N(a / 2) - 1)
 n1 = sp.sqrt(2 * sp.pi) * (half - N(-a / 2) + phi(a / 2) * r * a)
+prove(
+  "n1 is n / 2 + exp(-a^2/8) V'(0)", n1, n / 2 + sp.exp(-(a**2) / 8) * r * a
+)
 # The strike 1 + x, and the variable d2 of the smile there.
 x = a * z + (r + half) * a**2 * (z**2 - 1)
 k = start(sp.log(1 + x), 3)
@@ -140,7 +165,9 @@ for name, f, value in (
   ("the mean of x^2 is a^2", mean(x**2) / a**2, 1),
   ("the mean of x^3 is 6 a^2 b + 3 a^4", mean(x**3) / a**4, 6 * r + 3),
 ):
-  prove(f"nearly flat: {name}, up to a factor 1 + O(a^2)", start(f), value)
+  prove(
+    f"on the scale of a: {name}, up to a factor 1 + O(a^2)", start(f), value
+  )
 
 
 def dates(a, c, n=200):

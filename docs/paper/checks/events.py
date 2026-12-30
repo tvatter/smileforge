@@ -41,6 +41,12 @@ prove(
   s * n * f / n + along(s * n, s=1, n=-f * along(x, s=1, c=f / n)),
   (n**2 - f * (f - x * n)) / n,
 )
+m = f / n
+prove(
+  "which is e^c n (1 + x m - m^2) with m = f / n",
+  (n**2 - f * (f - x * n)) / n,
+  n * (1 + x * m - m**2),
+)
 
 
 class Law:
