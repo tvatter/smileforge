@@ -24,7 +24,7 @@ Everything is read from and written to `$SMILEFORGE_DATA`, which defaults to the
 
 - `snapshots/{spx,ndx,rut,btc,eth}/*.parquet`, and a folder for each single stock: frozen snapshots, one file each, never overwritten;
 - `manifest.csv`: each snapshot with its SHA-256 (tracked in git);
-- `announcements.csv`: the quarterly results of the round on single stocks, with the source of each date and how it was checked (tracked in git);
+- `announcements.csv`: every quarterly result of the 20 single stocks from June 2023 to December 2026, with the source of each date and how it was checked (tracked in git);
 - `results/DATASET-SPEC/`: the tables of a run, three files per snapshot; `results/timing/`, `results/stability/`, `results/thin/`: one table per data set; `results/report/`: the tables of the note. The commands on the rules between expiries, below, name their own.
 
 `snapshots/` and `results/` are not tracked. The harness reads snapshots and never fetches data itself.

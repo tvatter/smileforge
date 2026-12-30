@@ -118,13 +118,17 @@ def test_a_window_fits_in_one_request():
 
 def test_the_list_of_announcements():
   a = theta_stock.announcements()
-  assert len(a) == 257
-  assert a.symbol.nunique() == 19
+  assert len(a) == 282
+  assert a.symbol.nunique() == 20
   assert not a.duplicated(["symbol", "day"]).any()
   assert a.day.between("2023-06-01", "2026-12-31").all()
   assert set(a.session) == {"before", "after"}
   gap = (pd.to_datetime(a["next"]) - pd.to_datetime(a.day)).dt.days
   assert gap.between(63, 127).all()
+  # None is missing between the first and the last one of a name.
+  after = a.groupby("symbol").day.shift(-1)
+  assert (after.isna() | (after == a["next"])).all()
+  assert a.groupby("symbol").day.min().max() < "2023-09-01"
   assert (a.checked.str.startswith("https://") | (a.checked == "volume")).all()
 
 
