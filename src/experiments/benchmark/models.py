@@ -135,12 +135,12 @@ def tuning():
     Model(f"P-splines/{x}", partial(p_splines, penalty=x))
     for x in (1, 0.1, 0.3, 3, 10)
   ]
-  scales = 0.35, 0.125, 0.25, 0.5, 1
+  scales = 1, 0.25, 0.5, 2
   for x in (0.005, 0.05, 0.0005):
     for s in scales:
       run = partial(cvi_optimized, smoothing=x, term_sd=s)
       out.append(Model(f"CVI-optimized/{x}/{s}", run))
-  for x in (0.7, 0.5, 1, 1.4):
+  for x in (0.7, 0.35, 0.5, 1):
     for s in scales:
       run = partial(lscw, roughness_sd=x, term_sd=s)
       out.append(Model(f"LSCW/{x}/{s}", run))

@@ -28,8 +28,12 @@ function, but passing proves nothing between the points. The record has:
   quotes (*_quoted), beyond which nothing trades. An inversion is short one
   option of an expiry and long as many of the next as have the same
   discounted forward;
-- bound, the largest w - k w' / 2 between the end knots, which the averages
-  along rays need below 24.
+- for a certified surface, the strikes where its slices, joined halfway by
+  the usual rule (total variance linear in time at equal strike), have a
+  negative density: over all strikes (usual), and between the outermost quotes
+  of both expiries (usual_quoted, out of gaps);
+- bound, the largest -k w' between the end knots, which the averages along
+  rays need below 24.
 """
 
 import numpy as np
@@ -73,6 +77,9 @@ def audit(s, prep):
   r["local"] = int(none.sum() + (both & (w[1:] < w[:-1] - ZERO)).sum())
   r["strikes"], r["gaps"] = int(quoted.sum() + both.sum()), int(both.sum())
   if certified:
+    halfway = [(x[1:] + x[:-1]) / 2 for x in (w, w1, w2)]
+    bad = density(k, *halfway) < -ZERO
+    r["usual"], r["usual_quoted"] = int(bad.sum()), int((bad & both).sum())
     r["above4"] = int(sum(above(s, i, k[q]).sum() for i, q in enumerate(both)))
     spline = _exact(s.family)
     clear = [proven(spline, *_form(spline, row)) for row in s.parameters]
@@ -98,10 +105,8 @@ def audit(s, prep):
     r["inversion" + name] = float(np.nanmax(np.where(two, ratio, 0), initial=0))
 
   z = np.linspace(s.family.knots[0], s.family.knots[-1], 4001)
-  f, d1 = s.family.at(z)
   a, b = np.split(np.asarray(s.parameters), [1], axis=1)
-  f = s.family.constant + b @ (f - z[:, None] * d1 / 2).T
-  r["bound"] = float((a * a * f).max())
+  r["bound"] = float((-a * a * z * (b @ s.family.at(z)[1].T)).max())
   return r
 
 

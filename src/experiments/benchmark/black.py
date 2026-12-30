@@ -44,7 +44,7 @@ def vega(k, w, T):
   return np.sqrt(T) * np.exp(-d1 * d1 / 2) / SQRT2PI
 
 
-def implied_w(k, price, iterations=200):
+def implied_w(k, price, iterations=70):
   """Total variance of an OTM normalized price by bisection in log w.
 
   Returns NaN where the price is not strictly inside the arbitrage bounds

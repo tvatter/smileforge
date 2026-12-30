@@ -1,7 +1,6 @@
 """Multi-expiry synthetic markets with known, arbitrage-free truth.
 
 Truth families (all static-arbitrage free):
-- flat: SSVI with flat 50% ATM vol (calendar constraints nearly bind).
 - smooth: SSVI with power-law phi (eta = 1, gamma = 1/2, rho = -0.35), which
   meets the Gatheral-Jacquier sufficient conditions.
 - skew: SSVI with rho = -0.7, eta = 1.1, an index-like steep put skew.
@@ -55,8 +54,6 @@ class Truth:
     k = np.asarray(k, float)
     if self.kind == "smooth":
       return np.sqrt(ssvi_w(T, k) / T)
-    if self.kind == "flat":
-      return np.sqrt(ssvi_w(T, k, sigma=(0.5, 0.0)) / T)
     if self.kind == "skew":
       return np.sqrt(ssvi_w(T, k, sigma=(0.22, 0.02), rho=-0.7, eta=1.1) / T)
     if self.kind == "event":

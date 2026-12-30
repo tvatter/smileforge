@@ -476,38 +476,27 @@ def test_the_rule_against_a_calculation_by_hand(tmp_path):
     checks = {m: [("", ""), ("wing", "")] for m in names}
     checks["A/3"] = [("wing", "wing"), ("wing", "")]
     f = pd.concat(fitted(key, m, checks[m], (9, 1, 2, 3)) for m in names)
-    folder = tmp_path / f"{dataset}-dev-tuning"
+    folder = tmp_path / f"{dataset}-2023-tuning"
     folder.mkdir(exist_ok=True)
     tables = dict(errors=scored(key, values), fits=f, audits=f[["model"]])
     for name, x in tables.items():
       x.to_parquet(folder / f"{key}.{name}.parquet")
 
-  run("spx", "20250106", wing=(2, 1, 1, 50, 60), expiry=(1, 0.5, 3, 1, 1))
+  run("spx", "20230605", wing=(2, 1, 1, 50, 60))
   # A/3 has no price at the second expiry, because its fit was refused: this
   # one counts with the largest error of A/1 and A/2, 6, and not with B's.
   wing = ([2, 6], [1, 1], [0, np.nan], [50, 99], [60, 60])
-  run("spx", "20250107", wing=wing, expiry=(3, 1.5, 3, 1, 1))
-  for coin, day, x in (("btc", "01", 4), ("eth", "01", 2), ("btc", "15", 1)):
-    run(
-      "crypto",
-      f"{coin}_202501{day}",
-      wing=(1, 1.5, 1, 1, 1),
-      strike_block=(1, 3, 1, 1, 1),
-      expiry=(5, x, 5, 1, 1),
-    )
+  run("spx", "20230606", wing=wing)
+  for day in ("20230101", "20230115"):
+    run("btc", day, wing=(1, 1.5, 1, 1, 1), strike_block=(1, 3, 1, 1, 1))
 
   t = report.settings(tmp_path)
   a = t.loc[names[:3]]
   assert list(a.spx_wing) == [3, 1, 2]
-  assert list(a.crypto_wing) == [1, 1.5, 1]
-  assert list(a.crypto_strike_block) == [1, 3, 1]
+  assert list(a.btc_wing) == [1, 1.5, 1]
+  assert list(a.btc_strike_block) == [1, 3, 1]
   assert list(a.worst_ratio) == [3, 3, 2]
   assert list(t.index[t.chosen]) == ["A/3", "B/2"]
-  # The mean and the standard error of the daily differences to A/1: -0.5
-  # and -1.5 on SPX, the mean of -1 and -3 and then -4 on the coins.
-  b = t.loc["A/2"]
-  assert (b.spx_expiry_diff, b.spx_expiry_se) == (-1, 0.5)
-  assert (b.crypto_expiry_diff, b.crypto_expiry_se) == (-3, 1)
   assert list(a.spx_before) == [50, 50, 0]
   assert list(a.spx_after) == [100, 100, 50]
   assert (t.spx_steps_ms == 6).all()
@@ -547,9 +536,10 @@ def test_note_tables_against_a_calculation_by_hand():
   )
   time = [fitted("x", m, [ok], t) for m, x in zip(error, ms) for t in x]
   time[3:6] = [t.assign(solve_ms=60.0) for t in time[3:6]]
-  shape = dict(strikes=200, gaps=100, above4=1, bound=2.0)
+  shape = dict(strikes=200, gaps=100, above4=1, bound=2.0, usual=3)
   shape |= dict(cells=9, exact_cells=1, misfit=0.5, inside=90.0)
   shape |= dict.fromkeys(("butterfly_quoted", "inversion_quoted"), 0.0)
+  shape["usual_quoted"] = 0
   a = pd.DataFrame(
     [
       dict(model=m, stage="fit", flagged=x[0], local=x[1], butterfly=x[2])
@@ -569,15 +559,18 @@ def test_note_tables_against_a_calculation_by_hand():
   tables = {}
   for dataset, key, unit in (
     ("synthetic", "syn/smooth/base/%d", 1000),
-    ("btc-test", "btc_202501%02dT080000Z", 1),
+    ("btc-2024-25", "btc_202501%02dT080000Z", 1),
   ):
     x = errors(key, unit)
     acc = report.stage_accuracy(x, f)
     tables[dataset] = acc, report.steps(pd.concat(time)), report.audits(a, f)
-  aud = tables["btc-test"][2]
+  aud = tables["btc-2024-25"][2]
   assert aud.misfit_fit.eq(0.5).all()
   assert list(aud.misfit_final) == [1, 3, 1, 3]
   assert aud.inside_final.eq(90).all()
+  assert aud.usual.eq(6).all()
+  assert aud.usual_surfaces.eq(2).all()
+  assert aud.usual_quoted_surfaces.eq(0).all()
   # Peaks: 0, 0, 1 and 90 of 200 slices with five quotes, none of 800 with ten.
   thin = pd.DataFrame(
     dict(
@@ -587,7 +580,9 @@ def test_note_tables_against_a_calculation_by_hand():
       [report.THIN, error], names=["kept", "model"]
     ),
   ).assign(slices=[200] * 4 + [800] * 4)
-  text = report.note_tables(tables, {"btc-test": thin, "spx-test": thin * 2})
+  text = report.note_tables(
+    tables, {"btc-2024-25": thin, "spx-2024-25": thin * 2}
+  )
   # The root of the mean over all quotes, (10 v + 40 3 v) / 50 = 2.6 v.
   for row in (
     r"Synthetic & P-splines & 28 & 20 & 88 & 62 & \textbf{102} & \textbf{72} "
@@ -616,7 +611,7 @@ def test_note_tables_against_a_calculation_by_hand():
   # No tables with a refused fit to all quotes, and no audit if a certified
   # surface has a violation.
   one = f.assign(refused=["wing"] + [""] * (len(f) - 1))
-  tables["btc-test"] = *tables["btc-test"][:2], report.audits(a, one)
+  tables["btc-2024-25"] = *tables["btc-2024-25"][:2], report.audits(a, one)
   with pytest.raises(SystemExit, match="BTC: a fit to all"):
     report.note_tables(tables)
   a.iloc[-1, a.columns.get_loc("local")] = 1
