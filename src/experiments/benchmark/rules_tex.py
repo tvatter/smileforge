@@ -705,9 +705,7 @@ def falls(tab):
   """tab: the sizes of the falls of rules_log.py."""
   data = [ds for ds in NAMES if ds.startswith(("spx", "ndx", "rut"))]
   rows = {(ds, "all"): (NAMES[ds], "nothing hidden") for ds in data}
-  rows |= {
-    (ds, d): ("", CHAINS[d]) for ds in data for d in ("cycle", *SPARSE)
-  }
+  rows |= {(ds, d): ("", CHAINS[d]) for ds in data for d in ("cycle", *SPARSE)}
   rows["stocks", "each pair"] = "Single stocks", "all"
   for ds in [*data, "stocks"]:
     for at, start in rows.items():
