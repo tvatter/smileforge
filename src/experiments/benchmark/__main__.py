@@ -81,21 +81,30 @@ EARLY_CLOSE = (
   *("20230703", "20231124", "20240703", "20241129", "20241224"),
   *("20250703", "20251128", "20251224", "20261127", "20261224"),
 )
-# Days on which no expiry of an index has enough quotes for a forward.
-NO_FORWARD = {"ndx": ("20240425",), "rut": ()}
+# The first and the last day of the paper on rules between expiries, for the
+# indexes and the single stocks (stocks.py). A data set has whatever days there
+# are.
+PERIOD = "20230601", "20261231"
+# Its indexes, with the days on which no expiry has enough quotes for a forward.
+PAPER = {"spx": (), "ndx": ("20240425",), "rut": ()}
 # Whole ISO weeks on each side, like the weekly blocks of the bootstrap.
 SPX_TEST_FROM = pd.Timestamp("2025-06-30")  # Monday of ISO week 2025-W27
 
 
-def spx(snap, *years):
-  """ThetaData SPX end-of-day chains of the years, early-close days
+def day(path):
+  """The day of a snapshot, as in PERIOD, from the name of its file."""
+  return path.stem.split("_")[-1][:8]
+
+
+def in_period(day):
+  return PERIOD[0] <= day <= PERIOD[1]
+
+
+def chains(snap, index, year=""):
+  """ThetaData end-of-day chains of an index, in a year or all, early-close days
   excluded."""
-  return [
-    p
-    for year in years
-    for p in (snap / "spx").glob(f"*thetadata_{year}*")
-    if p.stem.split("_")[-1][:8] not in EARLY_CLOSE
-  ]
+  files = (snap / index).glob(f"*thetadata_{year}*")
+  return [p for p in files if day(p) not in EARLY_CLOSE]
 
 
 def dev(p):
@@ -103,10 +112,12 @@ def dev(p):
   every trading day; test: ISO weeks from 27 on (2025-06-30..12-31). As for
   crypto, the first half of the year is for development, the second for
   the test; the split falls between ISO weeks."""
-  return pd.Timestamp(p.stem.split("_")[-1][:8]) < SPX_TEST_FROM
+  return pd.Timestamp(day(p)) < SPX_TEST_FROM
 
 
 def keys(dataset):
+  """The snapshots of a data set: `synthetic`, one of PAPER, or one of those of
+  the note on certified surfaces, whose days are fixed (SIZES)."""
   if dataset == "synthetic":
     return [f"syn/{k}/{m}/{s}" for k in KINDS for m in MODES for s in range(5)]
   snap = ROOT / "snapshots"
@@ -114,59 +125,36 @@ def keys(dataset):
   def rel(ps):
     return sorted(str(p.relative_to(ROOT)) for p in ps)
 
-  if dataset in ("spx-dev", "spx-test"):
-    return rel(p for p in spx(snap, 2025) if (dataset == "spx-dev") == dev(p))
-  if dataset == "spx-2023-24":  # from June 2023 on, where the source starts
-    return rel(spx(snap, 2023, 2024))
-  # Chains of 21 December 2026 on were looked at before the protocol's second
-  # round, so its data stop on the Friday before.
-  if dataset == "spx-2026":
-    return rel(
-      p for p in spx(snap, 2026) if p.stem.split("_")[-1][:8] <= "20261218"
-    )
-  # From 2 June 2023, after the day that tested the access to the source.
-  if dataset in ("ndx", "rut"):
+  if dataset in PAPER:
     return rel(
       p
-      for p in (snap / dataset).glob("*thetadata_*")
-      if "20230602" <= (d := p.stem.split("_")[-1][:8]) <= "20261218"
-      and d not in (*EARLY_CLOSE, *NO_FORWARD[dataset])
+      for p in chains(snap, dataset)
+      if in_period(day(p)) and day(p) not in PAPER[dataset]
     )
-  coin, _, part = dataset.partition("-")
-  coins = {"btc": ["btc"], "eth": ["eth"], "crypto": ["btc", "eth"]}
-  if coin in ("btc", "eth") and part == "2022-24":  # every day
-    return rel((snap / coin).glob("*ome-cache_202[234]*"))
-  if coin not in coins or part not in ("dev", "test"):
+  if dataset in ("spx-dev", "spx-test"):
+    files = chains(snap, "spx", 2025)
+    return rel(p for p in files if (dataset == "spx-dev") == dev(p))
+  if dataset == "spx-2026":
+    return rel(p for p in chains(snap, "spx", 2026) if day(p) <= "20261218")
+  if dataset == "btc-2022-24":  # every day
+    return rel((snap / "btc").glob("*ome-cache_202[234]*"))
+  coins = {
+    "btc-dev": ["btc"],
+    "crypto-dev": ["btc", "eth"],
+    "btc-test": ["btc"],
+  }
+  if dataset not in coins:
     raise SystemExit(f"Unknown dataset {dataset}")
-  files = [p for c in coins[coin] for p in (snap / c).glob("*ome-cache_2025*")]
-
-  def day(p):
-    return pd.Timestamp(p.stem.split("_")[-1])
-
-  if part == "dev":  # January to June, every 14th day
-    return rel(
-      p for p in files if day(p).month <= 6 and (day(p).dayofyear - 1) % 14 == 0
-    )
-  return rel(p for p in files if day(p).month >= 7)  # July to December
-
-
-DATASETS = (
-  "synthetic",
-  "btc-dev",
-  "btc-test",
-  "eth-dev",
-  "eth-test",
-  "crypto-dev",
-  "crypto-test",
-  "btc-2022-24",
-  "eth-2022-24",
-  "spx-dev",
-  "spx-test",
-  "spx-2023-24",
-  "spx-2026",
-  "ndx",
-  "rut",
-)
+  files = [
+    p for c in coins[dataset] for p in (snap / c).glob("*ome-cache_2025*")
+  ]
+  if dataset == "btc-test":  # July to December
+    return rel(p for p in files if day(p) >= "20250701")
+  return rel(  # January to June, every 14th day
+    p
+    for p in files
+    if (d := pd.Timestamp(day(p))).month <= 6 and (d.dayofyear - 1) % 14 == 0
+  )
 
 
 def check_manifest(keys):
@@ -179,7 +167,7 @@ def check_manifest(keys):
     raise SystemExit(f"Not the snapshots of data/manifest.csv: {bad[:3]} ...")
 
 
-# The snapshots that a complete data set has.
+# The snapshots that a complete data set of the note has.
 SIZES = {
   "synthetic": 60,
   "btc-dev": 13,
