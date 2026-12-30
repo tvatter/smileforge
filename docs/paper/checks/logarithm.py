@@ -1,4 +1,4 @@
-"""Averages of log V along rays (prop:log).
+"""Averages of log V and of small powers along rays (prop:log, prop:money).
 
 With X = log V on a ray, r = X' and j = 1 + y r, the density factor divided by
 V is X'' + E(X, r). The script proves the determinant of the second derivatives
@@ -7,10 +7,12 @@ logarithm is concave up to j = 1, where its tangent is log 4 + 1 - j. Then it
 averages random smiles on a ray, in floats: two with the first condition, which
 is this bound and the tangent, or two with the second one, for the wings.
 
-Two examples show what goes wrong without the conditions. Just above V = 2, two
-smiles next to a flat one have an average with a negative density at the money.
-And straight wings do not suffice: the smiles V1^2 = 0.9 k - 1.4 and
-V2^2 = 1.9 k + 1.8 for k >= 5.9 have V = 2 and V = 6 on the ray k = 3 V. In
+Two examples show what goes wrong without the conditions. At the money, averages
+of V^c with c < 1 are safe up to V^2 = 4 (c + 1) (c + 2) / (2 - c), and never
+if c <= -1 (prop:money). Just above this level two smiles next to a flat one
+have an average with a negative density at the money, and just below they do
+not. And straight wings do not suffice for log V: the smiles V1^2 = 0.9 k - 1.4
+and V2^2 = 1.9 k + 1.8 for k >= 5.9 have V = 2 and V = 6 on the ray k = 3 V. In
 exact arithmetic both have a positive density at all these strikes, the density
 of the average of log V with equal weights is negative on the ray, and those of
 V and V^2 are not. Both pairs are completed to whole smiles by tangents and flat
@@ -222,13 +224,37 @@ for name, V in (("log V", sqrt(v[0] * v[1])), ("V", (v[0] + v[1]) / 2)):
   if (price < 0) != (name == "log V") or (g < 0) != (name == "log V"):
     raise SystemExit(f"FAILED: averages of {name}")
 
-# At the money: two points with density zero, at (log V, r) = (log flat, tilt)
-# -+ size (-1 / tilt, 1), and the tangents through them. There V' = r.
-tilt = mpf("0.01")
-for flat, sign in ((mpf("2.1"), -1), (mpf("1.9"), 1)):
-  size, jets = mpf("1e-7"), []
-  for side in (1, -1):  # the lower volatility first
-    jets.append((flat * mp.exp(-side * size / tilt), tilt + side * size))
+# At the money, for averages of V^c, or of log V if c = 0: two points with
+# density zero next to the value `flat` and the slope V' = X' / V^c = tilt. They
+# differ in the direction with omega = 1 and zeta = z in eq:money-form.
+tilt, size = mpf("0.01"), mpf("1e-7")
+
+
+def money(c, z, w):
+  """The quadratic form at (zeta, omega) = (z, 1)."""
+  return (c + 2) / 2 * w * z**2 + 2 * w * z + 2 * (c + 1) + w / 2
+
+
+def shift(c, flat, z, step):
+  """The value and the slope of the point at this step in the direction."""
+  grow = z * step / tilt
+  if c == 0:
+    return flat * mp.exp(grow), tilt + step
+  return (
+    flat * (1 + c * grow) ** (1 / c),
+    (tilt + step * (1 + c * z)) / (1 + c * grow),
+  )
+
+
+cases = [
+  (c, share * mp.sqrt(4 * (c + 1) * (c + 2) / (2 - c)), -2 / (c + 2))
+  for c in map(mpf, ("0.5", "0", "-0.5"))
+  for share in (mpf("1.05"), mpf("0.95"))
+]
+# From -1 down no volatility is safe.
+cases += [(mpf(c), mpf("0.2"), mpf(-2)) for c in (-1, -2)]
+for c, flat, z in cases:
+  jets = sorted(shift(c, flat, z, side * size) for side in (1, -1))
   lines = [tangent(mpf(0), *jet) for jet in jets]
   low = jets[0][0] * (1 - mpf("1e-6"))
   both = polygon(low, lines[0]), polygon(low, *lines)
@@ -236,7 +262,10 @@ for flat, sign in ((mpf("2.1"), -1), (mpf("1.9"), 1)):
   v = [meet(f, lambda V, y=ray: y * V, flat / 2, 2 * flat) for f in both]
   most, least = -mp.inf, mp.inf
   for u in map(mpf, ("0.02", "0.5", "0.98")):
-    V = v[0] ** (1 - u) * v[1] ** u
+    if c == 0:
+      V = v[0] ** (1 - u) * v[1] ** u
+    else:
+      V = ((1 - u) * v[0] ** c + u * v[1] ** c) ** (1 / c)
     k = ray * V
     g = density(k[1], V[1], *(d[0] for d in slopes(k, V))) / (u * (1 - u))
     if (butterfly(k, V)[0] < 0) != (g < 0):
@@ -246,19 +275,20 @@ for flat, sign in ((mpf("2.1"), -1), (mpf("1.9"), 1)):
   k = np.linspace(-1, 1, 4001)
   floats = [tuple(map(float, line)) for line in lines]
   both = polygon(float(low), floats[0]), polygon(float(low), *floats)
-  V = [meet(f, lambda V, k=k: k, 1.0, 4.0) for f in both]
-  far = max(abs(x / float(flat) - 1).max() for x in V)
+  level = float(flat)
+  V = [meet(f, lambda V, k=k: k, level / 2, 2 * level) for f in both]
+  far = max(abs(x / level - 1).max() for x in V)
   steep = max(abs(slopes(k, x)[0]).max() for x in V)
-  print(f"log V at the money, next to V = {nstr(flat, 2)}: g / (u (1 - u)) is")
+  print(f"power {nstr(c, 2)} at the money, next to V = {nstr(flat, 4)}:")
   print(
-    f"  {nstr(least, 4)} to {nstr(most, 4)}, |V / flat - 1| <= {far:.1g},",
-    end=" ",
+    f"  g / (u (1 - u)) is {nstr(least, 4)} to {nstr(most, 4)},",
+    f"|V / flat - 1| <= {far:.1g}, |V'| <= {steep:.2g}",
   )
-  print(f"|V'| <= {steep:.2g}")
-  want = -2 * size**2 * (flat**2 / 2 - 2)
+  want = 2 * size**2 * money(c, z, flat**2)
   if max(abs(most / want - 1), abs(least / want - 1)) > mpf("0.01"):
     raise SystemExit("FAILED: the density at the money")
-  if (most < 0) != (sign < 0) or min(V[1] - V[0]) < -1e-12:
-    raise SystemExit("FAILED: averages of log V at the money")
+  safe = c > -1 and flat**2 < 4 * (c + 1) * (c + 2) / (2 - c)
+  if (most < 0) == safe or min(V[1] - V[0]) < -1e-12:
+    raise SystemExit("FAILED: averages of small powers at the money")
   if far > 1e-3 or steep > 0.02:
     raise SystemExit("FAILED: the smiles are not close to a flat one")
