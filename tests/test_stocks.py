@@ -257,6 +257,25 @@ def test_options_out_of_the_money():
   assert off[put].max() < 0.25  # it would be above 3 with it
 
 
+def test_calls_far_in_the_money_without_a_volatility_at_bid_or_ask():
+  after = ["2024-02-02", "2024-02-09", "2024-02-16", "2024-03-15"]
+  df = chain("2024-01-24", after)
+  # A strike of a dollar: the bid is below the least value of the call and the
+  # ask above the price of the stock, as for NFLX in 2026.
+  at = (df.option_type == "C") & (df.expiry_utc == df.expiry_utc.unique()[1])
+  row = df[at].iloc[[0]].assign(strike=1.0, bid=198.0, ask=200.1)
+  more = pd.concat([df, row], ignore_index=True)
+  (a, x), (b, y) = stocks.prepared(df), stocks.prepared(more)
+  assert x.dropped.tolist() == [0] * 4
+  assert y.dropped.tolist() == [0, 1, 0, 0]
+  pd.testing.assert_frame_equal(a.t, b.t.reset_index(drop=True))
+  assert len(b.train) == len(b.market.groups) == len(b.t)
+  # The fits refuse a chain that has it, and without it nothing changes.
+  old, new = (stocks.score(d, CASE, "ordinary") for d in (df, more))
+  assert pd.DataFrame(new[2]).ok.all()
+  pd.testing.assert_frame_equal(*(pd.DataFrame(z[0]) for z in (old, new)))
+
+
 def test_the_rules_on_a_made_up_chain():
   after = ["2024-02-02", "2024-02-09", "2024-02-16", "2024-02-23", "2024-03-15"]
   df = chain("2024-01-24", ["2024-01-26", *after, "2024-03-28"], after[3:4])

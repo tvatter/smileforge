@@ -59,27 +59,24 @@ rows = []
 for data, closes in CLOSES.items():
   stored = pd.read_parquet(
     Path(sys.argv[1]).expanduser() / f"rules-{data}" / "errors.parquet",
-    columns=["snapshot", "clock", "design", "e", "rule", "n", VALUE],
+    columns=["snapshot", "design", "e", "rule", "n", VALUE],
     filters=[("fit", "==", rules_run.MAIN), ("rule", "in", MODELS)],
   )
   for close in closes:
     key = next(k for k in stored.snapshot.unique() if close in k)
     market = load(key)
     prep, t, e, designs = rules_run.chains(market)
-    clock, time_to = next(iter(rules_run.clocks(market).items()))
-    tau = time_to[e]
-    was = stored[(stored.snapshot == key) & (stored.clock == clock)]
+    was = stored[stored.snapshot == key]
     for design in ("thin-0.4", "thin-0.8"):
       kept, hidden = designs[design]
       q = t[t.e.isin(e[kept])]
-      times = pd.Series(tau, e).loc[q.e].to_numpy()
-      smiles = rules_run.smiles_of(rules_run.MAIN, q, times)
+      smiles = rules_run.smiles_of(rules_run.MAIN, q)
       for j in hidden:
         if 365 * prep.T[e[j]] <= 14:
           continue
         i = int(np.searchsorted(kept, j))
-        ends = tau[kept[i - 1 : i + 1]]
-        pair = prep, e[j], smiles[i - 1], smiles[i], ends, tau[j]
+        ends = prep.T[e[kept[i - 1 : i + 1]]]
+        pair = prep, e[j], smiles[i - 1], smiles[i], ends
         now = errors(*pair)
         rules_run.RULES = fine.RULES
         try:

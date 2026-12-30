@@ -28,7 +28,7 @@ def rules(run, name, days, value, fits=("cvi", "svi")):
   folder = run / f"rules-{name}"
   for t in ("errors", "gaps", "smiles"):
     write(folder / f"{t}.parquet", "snapshot", snapshots, value)
-  x = pd.DataFrame(dict(snapshot=snapshots, clock="trading", ok=True, error=""))
+  x = pd.DataFrame(dict(snapshot=snapshots, ok=True, error=""))
   x = pd.concat([x.assign(fit=fit) for fit in fits])
   x.to_parquet(folder / "fits.parquet", index=False)
   x = pd.DataFrame(dict(fit=fits, fits=len(days), failed=0))

@@ -1,5 +1,5 @@
 """Tests of the rules between expiries (experiments/benchmark/rules.py and
-rules_run.py), and of their clocks and designs. Skipped without the benchmark
+rules_run.py), and of their designs. Skipped without the benchmark
 dependencies."""
 
 import contextlib
@@ -45,30 +45,6 @@ def test_trading_time_counts_sessions_and_nights():
     np.testing.assert_allclose(252 * trading_time(mk), [n], rtol=1e-14)
   with pytest.raises(ValueError, match="close"):
     trading_time(close_market("2024-03-28T12:00Z", ["2024-04-05T20:00Z"]))
-
-
-def test_weekends_run_slower_on_the_clock_of_the_coins():
-  from experiments.benchmark.prep import WEEKEND, weekend_time, weekends
-
-  # From Friday noon: to Saturday 08:00, Sunday noon, Monday 08:00 and a week.
-  mk = close_market(
-    "2024-03-29T12:00Z",
-    [
-      "2024-03-30T08:00Z",
-      "2024-03-31T12:00Z",
-      "2024-04-01T08:00Z",
-      "2024-04-05T12:00Z",
-    ],
-  )
-  c, week = WEEKEND, 5 + 2 * WEEKEND
-  want = [0.5 + c / 3, 0.5 + 1.5 * c, 0.5 + 2 * c + 1 / 3, week]
-  got = weekend_time(mk) * 365 * week / 7
-  np.testing.assert_allclose(got, want, rtol=1e-11)  # days since 1970
-  # Against the sum over the hours of four years.
-  t = pd.date_range("2022-01-01", "2026-01-01", freq="h", tz="UTC")
-  slow = np.r_[0, np.cumsum(t[:-1].day_of_week >= 5)] / 24
-  got = weekends(t.to_series()).to_numpy()
-  np.testing.assert_allclose(got - got[0], slow, atol=1e-9)
 
 
 def test_exchange_holidays_match_the_published_list():
@@ -1071,19 +1047,13 @@ def test_root_ends_the_cycles_of_newton():
   np.testing.assert_allclose(x, 0, atol=1e-12)
 
 
-def test_rules_are_scored_on_both_clocks_for_spx(monkeypatch):
-  from dataclasses import replace
-
+def test_rules_are_scored_in_calendar_time(monkeypatch):
   from experiments.benchmark import rules_run
-  from experiments.benchmark.prep import trading_time
 
   def refuse(_):
     raise Rejected("refused")
 
-  # A market at New York's close.
-  df = market("skew", "outliers", n=8, when="2025-03-03T21:00Z")[0]
-  # Its strikes are no contracts of the index, which would leave them out.
-  mk = replace(build_market(df), underlying="SPX")
+  mk = build_market(market("skew", "outliers", n=8)[0])
   cvi = (refuse, rules_run.FITS["cvi"][1])
   monkeypatch.setitem(rules_run.FITS, "cvi", cvi)
   e, _, f, _ = map(pd.DataFrame, rules_run.score(mk, "SPX_test"))
@@ -1092,32 +1062,25 @@ def test_rules_are_scored_on_both_clocks_for_spx(monkeypatch):
   assert f[f.fit != "cvi"].ok.all()
   assert list(f.error[~f.ok]) == ["Rejected: refused"] * (f.fit == "cvi").sum()
   assert (f.fit == "cvi").sum() > 0
-  second = f[f.clock == "calendar"]
-  both = [("one-out", fit) for fit in ("cvi", "svi")]
-  assert list(zip(second.design, second.fit)) == both
   # A part of the run has the same rows.
   only = dict(rules=["strike"], fits=["svi"], designs=["one-out"])
   part = pd.DataFrame(rules_run.score(mk, "SPX_test", **only)[0])
-  assert [*part.clock.unique()] == ["trading", "calendar"]
   same = (e.design == "one-out") & (e.fit == "svi") & (e.rule == "strike")
   pd.testing.assert_frame_equal(part, e[same].reset_index(drop=True))
-  # The clock moves the at-the-money level of a held-out expiry: linear in
-  # its own time between the fitted ones or a power of it, for quotes of the
-  # same variance.
+  # The at-the-money level of a held-out expiry is linear in time between the
+  # fitted ones or a power of it.
   prep = prepare(mk, np.ones(len(mk.groups), bool))
   kept, held = splits.between(prep.T)["one-out"]
-  q = prep.t[prep.t.e.isin(kept)]
-  for clock, time in (("trading", trading_time(mk)), ("calendar", prep.T)):
-    s = rules_run.smiles_of("svi", q, time[q.e])
-    times, atm = [x.time for x in s], [x.atm**2 for x in s]
-    np.testing.assert_array_equal(times, time[kept])
-    x = e[(e.clock == clock) & (e.design == "one-out") & (e.fit == "svi")]
-    level = x.groupby("e")[["level", "power_level"]].first()
-    assert list(level.index) == list(held)
-    want = np.interp(time[held], times, atm)
-    np.testing.assert_allclose(level["level"], want, rtol=1e-12)
-    want = np.interp(np.log(time[held]), np.log(times), np.log(atm))
-    np.testing.assert_allclose(np.log(level.power_level), want, atol=1e-12)
+  s = rules_run.smiles_of("svi", prep.t[prep.t.e.isin(kept)])
+  times, atm = [x.time for x in s], [x.atm**2 for x in s]
+  np.testing.assert_array_equal(times, prep.T[kept])
+  x = e[(e.design == "one-out") & (e.fit == "svi")]
+  level = x.groupby("e")[["level", "power_level"]].first()
+  assert list(level.index) == list(held)
+  want = np.interp(prep.T[held], times, atm)
+  np.testing.assert_allclose(level["level"], want, rtol=1e-12)
+  want = np.interp(np.log(prep.T[held]), np.log(times), np.log(atm))
+  np.testing.assert_allclose(np.log(level.power_level), want, atol=1e-12)
 
 
 def test_the_smiles_are_those_of_the_fits():
@@ -1132,22 +1095,20 @@ def test_the_smiles_are_those_of_the_fits():
   errors = np.random.default_rng(0).normal(1, 0.05, len(t))
   for name in ("mid_iv", "iv_bid", "iv_ask"):
     t[name] *= errors
-  times = 1.3 * t["T"].to_numpy()
-  cols = t[["mid_iv", "iv_bid", "iv_ask"]].to_numpy()
-  quotes = np.c_[times, t.k, cols * np.sqrt(t["T"] / times).to_numpy()[:, None]]
+  quotes = t[["T", "k", "mid_iv", "iv_bid", "iv_ask"]].to_numpy()
   trace = {}
   with contextlib.suppress(Rejected):
     smileforge.fit_cvi(quotes, trace=trace)
-  smiles = rules_run.smiles_of("cvi", t, times)
-  assert [x.time for x in smiles] == list(np.unique(times))
+  smiles = rules_run.smiles_of("cvi", t)
+  assert [x.time for x in smiles] == list(t["T"].unique())
   np.testing.assert_array_equal([[x.a, *x.b] for x in smiles], trace["fitted"])
   np.testing.assert_array_equal(smiles[0].family.knots, trace["family"].knots)
   # The library would have changed these.
   assert trace["fitted_check"]
-  got = rules_run.smiles_of("svi", t, times)
+  got = rules_run.smiles_of("svi", t)
   assert [x.raw for x in got] == [x.raw for x in svi.fit_svi(quotes)]
   # Each expiry has its own fit, so another one does not matter to it.
-  last = quotes[times == times.max()]
+  last = quotes[t.e == t.e.max()]
   assert svi.fit_svi(last)[0].raw == pytest.approx(got[-1].raw, rel=1e-6)
   ends = t.groupby("e").k.agg(["min", "max"]).to_numpy()
   for some in (smiles, got):
@@ -1240,7 +1201,7 @@ def test_errors_are_sums_over_the_quotes_of_a_region():
   # Two flat smiles, whose averages are flat under both rules.
   ivs = 0.3, 0.7
   lo, hi = (Lines([-9, 9], [s * a**0.5] * 2) for s, a in zip(ivs, T[[1, 3]]))
-  rows = score_expiry(prep, 2, lo, hi, T[[1, 3]], T[2])
+  rows = score_expiry(prep, 2, lo, hi, T[[1, 3]])
   got = pd.DataFrame(rows).set_index(["rule", "region"])
   w, own = np.square(ivs) * T[[1, 3]], prep.sigma_star[2] ** 2 * T[2]
   power = np.interp(np.log(T[2]), np.log(T[[1, 3]]), np.log(w))
@@ -1284,17 +1245,14 @@ def few(monkeypatch):
   return rules_run
 
 
-def test_coins_run_on_both_clocks_with_every_design_and_fit(few):
-  df = market("smooth", n=7, strikes=16)[0].assign(underlying="BTC")
-  e, g, f, s = map(pd.DataFrame, few.score(build_market(df), "BTC_test"))
+def test_every_design_and_fit(few):
+  mk = build_market(market("smooth", n=7, strikes=16)[0])
+  e, g, f, _ = map(pd.DataFrame, few.score(mk, "A"))
   assert f.ok.all()
   designs = {"one-out", "thin-0.4", "thin-0.8"}
   runs = {("all", "cvi"), *product(designs, ("cvi", "none"))}
-  for clock in ("trading", "calendar"):
-    x = f[f.clock == clock]
-    assert sorted(zip(x.design, x.fit)) == sorted(runs)
-    assert set(e.design[e.clock == clock]) == designs
-  assert set(s.clock) == {"trading", "calendar"}
+  assert sorted(zip(f.design, f.fit)) == sorted(runs)
+  assert set(e.design) == designs
   # Without a model there are two rules, at the quotes that both can read,
   # and no gaps to check.
   assert set(g.fit) == {"cvi"}
@@ -1322,22 +1280,17 @@ def test_a_run_with_some_rules_has_the_numbers_of_the_whole_one():
   pd.testing.assert_frame_equal(g[h.columns], h)
 
 
-def test_other_indexes_have_a_trading_clock_and_monthlies(few):
+def test_the_monthlies_of_another_index(few):
   # In hours; three of the expiries are at ten in the morning in New York.
   hours = 24 * np.array([4, 18, 25, 53, 67, 109, 200]) - [0, 7, 0, 7, 0, 7, 0]
   times = hours / (24 * 365)
   df = market("skew", when="2025-03-03T21:00Z", times=times, strikes=16)[0]
   df["strike"] = 5 * np.round(4000 * df.strike)
   df[["spot", "future"]] *= 20_000
-  for name in ("NDX", "RUT"):
-    mk = build_market(df.assign(underlying=name))
-    assert list(few.clocks(mk)) == ["trading", "calendar"]
+  mk = build_market(df.assign(underlying="RUT"))
   _, _, f, _ = map(pd.DataFrame, few.score(mk, "RUT_test"))
-  row = f[(f.design == "monthlies") & (f.fit == "cvi")]
-  assert list(row.clock) == ["trading"]
-  assert (row.kept.item(), row.held.item()) == (3, 1)
-  x = f[f.clock == "calendar"]
-  assert list(zip(x.design, x.fit)) == [("one-out", "cvi")]
+  (row,) = f[(f.design == "monthlies") & (f.fit == "cvi")].itertuples()
+  assert (row.kept, row.held) == (3, 1)
 
 
 def test_a_run_counts_failed_rules_and_stops_at_a_bug(

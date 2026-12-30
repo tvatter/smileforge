@@ -18,8 +18,7 @@ stocks, in
 
 A snapshot that several runs have is taken from the first of them. It prints how
 many snapshots each table has, and the first ones that it has not: no run has
-them, or they have no rows there, as a day on which two expiries have the same
-trading time.
+them, or they have no rows there.
 """
 
 import argparse
@@ -103,8 +102,7 @@ def smiles(out, name, runs):
   """Copy smiles-NAME.csv from the first of the runs that has it for the fits of
   the run in out, with as many without a solution. Returns its path, or None."""
   f = pd.read_parquet(out / f"rules-{name}" / "fits.parquet")
-  f = f[(f.clock == "trading") & f.fit.isin((rules_run.MAIN, rules_run.SECOND))]
-  f = f[f.error != "two expiries at one time"]
+  f = f[f.fit.isin((rules_run.MAIN, rules_run.SECOND))]
   want = f.groupby("fit").ok.agg(["size", lambda ok: (~ok).sum()])
   for run in runs:
     path = run / f"smiles-{name}.csv"

@@ -133,8 +133,8 @@ def test_falls_next_to_a_crossing(gaps, c, ratio):
   T = lo.time, hi.time
   k = np.linspace(*lo.quoted, 81)
   quotes = [pd.DataFrame(dict(k=k, iv_bid=0.2, iv_ask=0.2)) for _ in T]
-  found = rules_log.falls(lo, hi, T, quotes)["fall"]
-  rule = rules_log.Rule(T, T, *(lambda k, q=q: q.jet(k)[0] for q in (lo, hi)))
+  found = rules_log.falls(lo, hi, quotes)["fall"]
+  rule = rules_log.Rule(T, *(lambda k, q=q: q.jet(k)[0] for q in (lo, hi)))
   s, worst = 1 - 0.12 * np.linspace(1, 0, 401) ** 2, 0
   t = lo.time * ratio**s
   x = x[growth < 0]
@@ -165,27 +165,25 @@ def test_an_interval_between_two_points_of_the_grid(gaps, monkeypatch):
 
 
 def slow_pair(gaps):
-  """Two smiles whose expiries are so far apart on the clock that the total
-  variance hardly grows, and the quotes that lie on them exactly."""
+  """Two smiles whose expiries are so far apart that the total variance hardly
+  grows, and the quotes that lie on them exactly."""
   lo, hi = gaps[1][2]
   hi = rules.Smile(hi.family, [hi.a, *hi.b], hi.quoted, 40 * lo.time)
-  T = 1.5 * lo.time, 50 * lo.time
   quotes = []
-  for q, t in zip((lo, hi), T):
+  for q in (lo, hi):
     k = np.linspace(*q.quoted, 81)
-    iv = q(k)[0] / np.sqrt(t)
+    iv = q(k)[0] / np.sqrt(q.time)
     quotes.append(pd.DataFrame(dict(k=k, iv_bid=iv, iv_ask=iv)))
-  return lo, hi, T, quotes
+  return lo, hi, quotes
 
 
 def test_the_size_of_a_fall(gaps):
   """The falls of the rule's own prices on a coarse grid."""
-  lo, hi, T, quotes = slow_pair(gaps)
-  r = rules_log.falls(lo, hi, T, quotes)
+  lo, hi, quotes = slow_pair(gaps)
+  r = rules_log.falls(lo, hi, quotes)
   s = np.linspace(0, 1, 33)
   t = lo.time * (hi.time / lo.time) ** s
   u = (t - lo.time) / (hi.time - lo.time)
-  years = (1 - u) * T[0] + u * T[1]
   k = np.linspace(-1.5, 1.5, 401)
   level = lo.atm ** (2 * (1 - s)) * hi.atm ** (2 * s)
   at = zip(u, level, strict=True)
@@ -198,7 +196,7 @@ def test_the_size_of_a_fall(gaps):
   ]
   use = inside[0] & inside[1]
   worst = max(
-    100 * np.nanmax(np.where(use[i] & use[j], v[i] - v[j], 0)) / years[j] ** 0.5
+    100 * np.nanmax(np.where(use[i] & use[j], v[i] - v[j], 0)) / t[j] ** 0.5
     for j in range(1, 33)
     for i in range(j)
   )
@@ -209,17 +207,17 @@ def test_the_size_of_a_fall(gaps):
   wide = [
     q.assign(iv_bid=0.9 * q.iv_bid, iv_ask=1.1 * q.iv_ask) for q in quotes
   ]
-  s = rules_log.falls(lo, hi, T, wide)
+  s = rules_log.falls(lo, hi, wide)
   assert s["fall"] == r["fall"]
   root = s["half"] / 10  # the volatility there, in units of 1
   assert 0 < root < 5
 
 
 def test_a_fall_that_the_quotes_force(gaps):
-  lo, hi, T, quotes = slow_pair(gaps)
-  times, r = (lo.time, hi.time), rules_log.falls(lo, hi, T, quotes)
+  lo, hi, quotes = slow_pair(gaps)
+  T, r = (lo.time, hi.time), rules_log.falls(lo, hi, quotes)
   # Quotes without a spread are the smiles, up to the lines between them.
-  exact = rules_log.forced(times, T, quotes)
+  exact = rules_log.forced(T, quotes)
   assert 0.5 * r["fall"] < exact < 1.05 * r["fall"]
   best = -np.inf
   for size in (0.001, 0.01, 0.5):
@@ -227,7 +225,7 @@ def test_a_fall_that_the_quotes_force(gaps):
       q.assign(iv_bid=(1 - size) * q.iv_bid, iv_ask=(1 + size) * q.iv_ask)
       for q in quotes
     ]
-    found = rules_log.forced(times, T, wide)
+    found = rules_log.forced(T, wide)
     assert found < exact
     exact, best = found, max(best, found)
   assert exact < 0 < best
@@ -237,7 +235,7 @@ def test_a_fall_that_the_quotes_force(gaps):
   quotes = [
     quotes[0].assign(iv_bid=lambda q: 0.2, iv_ask=lambda q: 0.2) for _ in T
   ]
-  assert rules_log.forced(T, T, quotes) < 1e-9
+  assert rules_log.forced(T, quotes) < 1e-9
 
 
 def test_a_run_and_its_smiles_again(tmp_path, monkeypatch, capfd):
