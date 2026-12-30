@@ -2,7 +2,7 @@
 
 The first part proves the identities by exact algebra: scaling before the
 first expiry and adding a constant on every ray after the last one
-(prop:ends), the local variance (eq:local), and the rational numbers that
+(prop:ends), the local variance (sec:surface), and the rational numbers that
 decide the two conditions for a smile whose total variance is a spline with
 straight wings. The second part checks the formula for the local variance
 against Dupire's equation, with option prices of 40 digits at nearby times and

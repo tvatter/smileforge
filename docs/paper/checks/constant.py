@@ -1,14 +1,14 @@
 """The bounds for averages of powers of V along rays are sharp (thm:constant).
 
-Averages of V^r along rays are safe where V^2 h with h = 1 - k V' / V is at most
-12 (r + 1) + (r - 1) / (r + 2) V^2 (3 - h)^2 / h, for r = 1 and for r >= 2. The
-script proves how tau = V^2 h changes along a line of call prices (eq:line).
+Averages of V^r along rays are safe where V^2 (h + (r - 1) (2 - 3 / h)) with
+h = 1 - k V' / V is at most 4 (r + 1) (r + 2), for r = 1 and for r >= 2. The
+script proves how tau = V^2 h changes along a line of call prices.
 Then it builds the smiles of the theorem for several powers and levels of the
 volatility: on a ray far from the money it takes the point where the bound is
 exceeded by 0.1, and next to it two points of zero density whose averages have a
 negative one; each smile follows the tangents of its call prices at these points
-and is flat elsewhere. It checks the level and the bound along both lines, and
-prices butterflies of negative value on three averages. Where tau is 0.1 below
+and is flat elsewhere. It checks the level and tau along both lines, and
+prices butterflies of negative value on three averages. At a point 0.1 below
 the bound, the same smiles give butterflies of positive value. The last part has
 90 digits.
 """
@@ -65,11 +65,10 @@ def point(r, level, y, h, size):
 
 
 def steepest(r, level, shift):
-  """The h at which tau exceeds the bound by shift."""
-  c, w = (r - 1) / (r + 2), level**2
-  top = 12 * (r + 1) + shift
-  a, b = (1 - c) * w, 6 * c * w - top
-  return (-b + mp.sqrt(b * b + 36 * a * c * w)) / (2 * a)
+  """The h at which the left side of the condition is the right plus shift."""
+  w = level**2
+  b = 2 * (r - 1) * w - 4 * (r + 1) * (r + 2) - shift
+  return (-b + mp.sqrt(b * b + 12 * (r - 1) * w * w)) / (2 * w)
 
 
 def check(r, level, shift, eps, y):
@@ -110,8 +109,9 @@ def check(r, level, shift, eps, y):
   if any((value < 0) != (shift > 0) for value in values):
     raise SystemExit("FAILED: the sign of a butterfly on an average")
   print(
-    f"V^{nstr(r, 2)} at V = {nstr(level, 4)}: V^2 - k V V' is up to",
-    f"{nstr(largest, 6)}, the bound {'+' if shift > 0 else '-'} 0.1;",
+    f"V^{nstr(r, 2)} at V = {nstr(level, 4)}, the bound",
+    f"{'+' if shift > 0 else '-'} 0.1: V^2 - k V V' is up to",
+    f"{nstr(largest, 6)};",
     f"V within {nstr(far, 2)};",
     f"butterflies {nstr(min(values), 2)} to {nstr(max(values), 2)}",
   )

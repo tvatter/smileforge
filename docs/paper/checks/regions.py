@@ -19,10 +19,11 @@ from tools import draw, points, psi
 rng = random.Random(24)
 
 
-def bound(r, w, h):
-  """The right side of eq:power."""
-  extra = (r - 1) * w * (3 - h) ** 2 / h / (r + 2) if r >= 2 else 0
-  return 12 * (r + 1) + extra
+def allowed(r, w, h):
+  """The condition eq:power for w = V^2 and h = 1 - k V' / V."""
+  if 1 < r < 2:
+    return w * h <= 12 * (r + 1)
+  return w * (h + (r - 1) * (2 - 3 / h)) <= 4 * (r + 1) * (r + 2)
 
 
 def rest(r, y, n, X1, v2):
@@ -40,7 +41,7 @@ def power(r, v, p, q):
 def near(r, y, v, p):
   """The point of density zero, or None if the condition fails."""
   J = v + y * p
-  if v * J <= 0 or v**3 / J > bound(r, v * v, v / J):
+  if v * J <= 0 or not allowed(r, v * v, v / J):
     return None
   return v, p, -psi(y, v, p, 0)
 
@@ -92,7 +93,7 @@ for r in (1.25, 1.5, 1.9, 2.5, 3, 5):
     J = v + y * p
     with np.errstate(all="ignore"):
       if name == "near":
-        good = (J > 0) & (v**3 / J <= bound(r, v * v, v / J))
+        good = (J > 0) & allowed(r, v * v, v / J)
         q = -psi(y, v, p, 0)
       else:
         good = v**2 * (1 - p**2 / 4) >= p**2

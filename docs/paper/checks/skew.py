@@ -3,10 +3,12 @@
 With a = V(0) and b = V(0) V'(0), the script proves that the average of V along
 rays averages (a, b), that of V^2 at equal strike (a^2, b) and that of V^2 along
 rays (a^2, a b), always with the weight of the average. It then proves the
-factors of the error when b is a function b(a) (eq:skew), for these rules and
-for the others in the text (eq:factor, eq:normal-factor). The last two rest on
-expansions of smiles that are linear on the scale of a, where a is small and b
-of the order of a^2: of their normal volatility, their strikes at a given
+factors of the error when b is a function b(a) (eq:skew), for all rules of
+tab:factors, and compares them with the numbers in this table. The factor of
+averages at equal delta is proved for smiles that are linear in k. Those of the
+other rules that are exact for small a only rest on expansions of smiles that
+are linear on the scale of a, where a is small and b of the order of a^2: of
+their price at the money, their normal volatility, their strikes at a given
 probability, and their moments. Then the script solves the forward equation for
 a local variance that does not change in time, and finds a^2 b on its chord in
 a^4, with an error of the order of a^2. Last, it averages the strikes of two
@@ -72,15 +74,42 @@ for name, s, f, factor in (
   ("V^2 at equal strike", a**2, B, g * (g - 2)),
   ("V^2 along rays", a**2, a * B, g**2 - 1),
   ("a^p b linear in a^q", a**q, a**p * B, (g + p) * (g + p - q)),
-  ("log V along rays", sp.log(a), B / a, (g - 1) ** 2),
+  ("White's rule", sp.log(a), B / a, (g - 1) ** 2),
   ("normal volatility", a, B + a**2 / 2, g * (g - 1) + a**2 / B),
+  ("call prices", a, B / a + a / 2, (g - 1) * (g - 2)),
   ("local volatility", a**4, a**2 * B, g**2 - 4),
 ):
   prove(f"error, {name}", constant(s, f), factor + g1)
-# The example at gamma = 1.2: a local volatility that is constant in time.
+
+# V at equal y = k/V + th V, for smiles V = a + (B/a) k. To the order x^2 the
+# average is v + (1/2) l (1 - l) x^2 (v_ss + c v_s) at a fixed y, with s = log a
+# and the c that keeps the volatility at the money. At a fixed k the change of v
+# counts v/J times, with J = dk/dy.
+th, c = var("th c")
+smile = v - a - B / a * (y * v - th * v**2)
+v1 = -smile.diff(y) / smile.diff(v)
+vs = -rate(smile) / smile.diff(v)
+change = (rate(vs) + vs.diff(v) * vs + c * vs) * v
+change /= v + (y - 2 * th * v) * v1
+
+
+def at_money(f):
+  """The value at k = 0, where y = th a."""
+  return sp.cancel(f.subs(v, a).subs(y, th * a))
+
+
+level = sp.solve(at_money(change), c)[0]
+size = along(change, y=1, v=v1) / (v + (y - 2 * th * v) * v1) * a / B
+size = at_money(size.subs(c, level))
+prove("error, V at equal y, th = 0 (rays)", size.subs(th, 0), g * (g - 1) + g1)
+prove(
+  "error, V at equal y, up to terms of order b^2",
+  sp.series(size, B, 0, 2).removeO(),
+  g * (g - 1) + g1 - 4 * th * (2 * g - 1) * B,
+)
+
+# The numbers of tab:factors.
 at = sp.Rational(6, 5)
-if f"{float((g**2 - 4).subs(g, at)):.1f}" != "-2.6":
-  raise SystemExit("FAILED: the example for the local volatility")
 # The two rules along rays and equal strike (sec:skew), by the squares of their
 # factors: for g > 0 the skew of averages of V^2 along rays is farther than that
 # of averages of V, except at g = 1, and closer than equal strike for g between
@@ -97,9 +126,21 @@ prove(
   strike**2 - variance**2,
   4 * (g - sp.Rational(1, 2)) * (root - g) * (g - 1 + root),
 )
-three = [f"{float(f.subs(g, at)):.2f}" for f in (volatility, variance, strike)]
-if [*three, f"{float(root):.2f}"] != ["0.24", "0.44", "-0.96", "1.37"]:
-  raise SystemExit("FAILED: the factors at gamma = 1.2")
+prices, white, local = (g - 1) * (g - 2), (g - 1) ** 2, g**2 - 4
+rules = (volatility, variance, local, prices, strike, white)
+for value, typed in (
+  (at, ["0.24", "0.44", "-2.56", "-0.16", "-0.96", "0.04"]),
+  (1, ["0.00", "0.00", "-3.00", "0.00", "-1.00", "0.00"]),
+):
+  if [f"{float(f.subs(g, value)):.2f}" for f in rules] != typed:
+    raise SystemExit(f"FAILED: the factors at gamma = {value}")
+if f"{float(root):.2f}" != "1.37":
+  raise SystemExit("FAILED: the bound for averages of V^2 along rays")
+prove(
+  "White's rule and V along rays: closer for g > 1/2",
+  volatility**2 - white**2,
+  (g - 1) ** 2 * (2 * g - 1),
+)
 
 # With b = a^g the errors halfway are equal at g = 3/2 only to leading order.
 
@@ -147,6 +188,15 @@ def mean(f):
   return sum(c * sp.factorial2(n - 1) for (n,), c in terms if n % 2 == 0)
 
 
+# The price at the money and its slope in the strike, times sqrt(2 pi).
+price = sp.sqrt(2 * sp.pi) * (2 * N(a / 2) - 1)
+slope = sp.sqrt(2 * sp.pi) * (half - N(-a / 2) + phi(a / 2) * r * a)
+prove("the price at the money is a (1 + O(a^2))", start(price / a), 1)
+prove(
+  "1/2 plus its slope is (b/a + a/2) (1 + O(a^2))",
+  start(slope / a),
+  r + half,
+)
 # The normal volatility n gives the price n / sqrt(2 pi) at the money, and its
 # slope n1 the slope -1/2 + n1 / sqrt(2 pi) of the price in the strike.
 n = sp.sqrt(2 * sp.pi) * (2 * N(a / 2) - 1)

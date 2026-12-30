@@ -53,8 +53,8 @@ prove("V^r: v^(r-1) J = r X + y X'", L, n + y * n * p / v)
 
 
 def room(h, w):
-  """The factor of omega^2 / 6: the right side of eq:power minus the left."""
-  return 12 * (r + 1) + (r - 1) / (r + 2) * w * (3 - h) ** 2 / h - w * h
+  """The factor of omega^2: the right side of eq:power minus the left."""
+  return 4 * (r + 1) * (r + 2) - w * (h + (r - 1) * (2 - 3 / h))
 
 
 def dX(f):
@@ -69,12 +69,12 @@ first = (r + 2) * v**2 / (2 * H) * (zeta + (3 - H) / (r + 2) * omega) ** 2
 prove(
   "V^r: the second derivative of E is a sum of two squares",
   dX(dX(E)) * xi**2 + 2 * dX(E.diff(X1)) * xi * eta + E.diff(X1, 2) * eta**2,
-  -(first + omega**2 / 6 * room(H, v**2)) / n,
+  -(first + omega**2 / (2 * (r + 2)) * room(H, v**2)) / n,
 )
 prove(
-  "V^r: the condition in another form",
-  room(h, w) * (r + 2) / 3,
-  4 * (r + 1) * (r + 2) - w * (h + (r - 1) * (2 - 3 / h)),
+  "V^r: V^2 h <= 12 (r + 1) is enough, as the last term is not negative",
+  room(h, w),
+  (r + 2) / 3 * (12 * (r + 1) - w * h) + (r - 1) / 3 * w * (3 - h) ** 2 / h,
 )
 prove(
   "V^r: it bounds a convex function on the ray (eq:convex-set)",
@@ -83,23 +83,9 @@ prove(
 )
 prove("V^r: V^2 h = V^r V^2 / L", v**2 * v / J, n * v**2 / L)
 prove(
-  "V^r at the money: 4 (r + 1) (r + 2) / (2 - r)",
-  room(1, w) * (r + 2) / 3,
+  "V^r at the money: (2 - r) V^2 <= 4 (r + 1) (r + 2)",
+  room(h, w).subs(h, 1),
   4 * (r + 1) * (r + 2) - (2 - r) * w,
-)
-a, b = var("a b")
-form = -n * (
-  dX(dX(E)) * xi**2 + 2 * dX(E.diff(X1)) * xi * eta + E.diff(X1, 2) * eta**2
-).subs(y, 0).subs({xi: a * n / X1, eta: b + r * a})
-prove(
-  "V^r at the money: the quadratic form (eq:money-form)",
-  form,
-  (r + 2) / 2 * v**2 * a**2 + 2 * v**2 * a * b + (2 * r + 2 + v**2 / 2) * b**2,
-)
-prove(
-  "V^r at the money: its determinant",
-  form.diff(a, 2) * form.diff(b, 2) - form.diff(a, b) ** 2,
-  4 * v**2 * ((r + 1) * (r + 2) - (2 - r) * v**2 / 4),
 )
 
 # The condition in strikes, and the wings (eq:wing) on a ray (eq:far).
