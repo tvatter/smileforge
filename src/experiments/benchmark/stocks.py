@@ -552,6 +552,7 @@ def report(out, tex=None):
   the rows of the paper's tables in the directory tex."""
   out = Path(out)
   x, g, f, c = (pd.read_parquet(out / f"{name}.parquet") for name in TABLES[:4])
+  g = rules_report.finer(g, out.parent / "rules-log-stocks.parquet")
   main, at = x[x.fit == MAIN], ["window", "design"]
   negative = {
     fit: rules_report.densities(pairs) for fit, pairs in g.groupby("fit")

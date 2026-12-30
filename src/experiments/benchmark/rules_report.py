@@ -48,6 +48,7 @@ CLOCK = 0.5  # (d) full SPX chain: trading over calendar time
 SHORT = 14.01  # days; 14 days and a rounding margin
 SIZES = (1e-9, 1e-3, 1e-2)  # of the violations that `distinct` counts
 EVEN = 1.5  # exponent of the skew below which RULE beats BASE (`exponents`)
+FLAT = 0.01  # a smaller skew, relative to the median size, counts as zero
 # The fourth round: its markets, and the day from which on its claims have to
 # hold as well, since nothing was chosen on later days.
 NEW, SINCE = ("NDX", "RUT"), "20250701"
@@ -72,10 +73,26 @@ def cycles(x):
   return x.assign(part=x.design, design=name)
 
 
+def finer(g, path):
+  """The checks g of neighboring smiles with the falls of the total variance of
+  the rule `white` that rules_log.py has found, if its file `path` exists. The
+  search of rules.densities misses some of those next to a strike where two
+  smiles meet."""
+  if not Path(path).exists():
+    return g
+  at = ["snapshot", "symbol", "announcement", "window", "day", "clock"]
+  at = [c for c in (*at, "design", "fit", "T0", "T1") if c in g]
+  log = pd.read_parquet(path, columns=[*at, "growth"]).set_index(at).growth
+  low = log.reindex(pd.MultiIndex.from_frame(g[at])).to_numpy()
+  names = [c for c in ("growth_white", "growth_inner_white") if c in g]
+  return g.assign(**{c: np.fmin(g[c], low) for c in names})
+
+
 def load(results, dataset):
-  """The tables errors, gaps, fits and smiles of a data set's run."""
+  """The tables errors, gaps (`finer`), fits and smiles of a data set's run."""
   d = Path(results) / f"rules-{dataset}"
   x, g, f, s = (pd.read_parquet(d / f"{name}.parquet") for name in TABLES)
+  g = finer(g, Path(results) / f"rules-log-{dataset}.parquet")
   x = cycles(x)
   for t in (x, s):
     t["maturity"] = pd.cut(t["T"] * 365, *MATURITY[:1], labels=MATURITY[1])
@@ -655,6 +672,15 @@ def level_errors(x):
   return g[list(parts)].mean().assign(expiries=g.size())
 
 
+def skewed(s, fit=MAIN):
+  """The smiles s of a fit in the main clock, without those whose skew V'(0) is
+  practically zero: less than FLAT times its median size over all of them. An
+  error relative to such a skew says nothing, and neither does its logarithm."""
+  s = s[(s.clock == main_clock(s)) & (s.fit == fit)]
+  size = s.slope.abs()
+  return s[size >= FLAT * size.median()]
+
+
 def exponent(t):
   """The slope of log |V V'(0)| against log V(0) over the smiles t, or nan
   with fewer than four of them or slopes of both signs."""
@@ -666,10 +692,10 @@ def exponent(t):
 
 def exponents(s, fit=MAIN):
   """The exponent g in V V'(0) ~ V(0)^g across the expiries of a day, by
-  class of maturity (`exponent`), averaged over days. At the money and for a
-  narrow gap, RULE has the smaller error in the slope of the smile if
-  g < EVEN, and BASE if g > EVEN."""
-  s = s[(s.clock == main_clock(s)) & (s.fit == fit)]
+  class of maturity (`exponent`), averaged over days, from the smiles that have
+  a skew (`skewed`). At the money and for a narrow gap, RULE has the smaller
+  error in the slope of the smile if g < EVEN, and BASE if g > EVEN."""
+  s = skewed(s, fit)
   by = ["underlying", "maturity", "day"]
   d = s.groupby(by, observed=True)[["atm", "slope"]].apply(exponent)
   d = d.dropna().rename("g").reset_index()
@@ -697,14 +723,21 @@ def skews(x, s, fit=MAIN):
   their own level: median and mean size, by design and maturity. The smiles
   come from the fit to every expiry. `_curve` is the median that a smooth
   curve predicts, the quadratic of log |b| in log V(0) over the day's
-  expiries, with b = V V'(0) (`chords`)."""
-  s = s[(s.clock == main_clock(s)) & (s.fit == fit) & (s.slope < 0)]
+  expiries, with b = V V'(0) (`chords`).
+
+  All this over `expiries` of the hidden ones. The others, `without`, are left
+  out because their own skew or that of a neighbor is not negative or is
+  practically zero (`skewed`), or because V(0) is not between those of the
+  neighbors."""
+  s = skewed(s, fit)
+  s = s[s.slope < 0]
   curve = {}
   for key, t in s.groupby("snapshot"):
     if len(t) > 6:
       a = np.log(t.atm)
       curve[key] = np.polyfit(a, a + np.log(-t.slope), 2)
   one = x[x.rule == RULE].drop_duplicates(["snapshot", "part", "e"])
+  every = one.groupby(["design", "maturity"], observed=True)
   one = one[one.snapshot.isin(curve.keys())]
   at = s.set_index(["snapshot", "T"])[["atm", "slope"]]
   ends = [
@@ -726,7 +759,11 @@ def skews(x, s, fit=MAIN):
   inside = (a0 < a) & (a < a1)
   g = one.assign(**parts)[inside].groupby(["design", "maturity"], observed=True)
   size = g[[BASE, RULE]].agg(lambda e: e.abs().mean()).add_suffix("_size")
-  return g[list(parts)].median().join(size).assign(expiries=g.size())
+  out = g[list(parts)].median().join(size).assign(expiries=g.size())
+  size = every.size()
+  out = out.reindex(size.index).fillna(dict(expiries=0))
+  out = out.assign(without=size - out.expiries)
+  return out.astype(dict(expiries=int, without=int))
 
 
 def off_line(a, b):

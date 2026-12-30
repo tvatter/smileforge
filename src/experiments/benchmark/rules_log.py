@@ -18,7 +18,8 @@ into RESULTS/rules-log-DATASET.parquet:
 of the falls, and the counts of the pairs of single stocks on which `white`
 fails, into RESULTS/rules-log, and with --tex the rows of the paper's tables.
 If RESULTS has the run of a data set too, both must have the same pairs with
-the same `reach_quoted` (`agree`).
+the same `reach_quoted`, and all falls of the run have to be found (`agree`).
+The reports on the run then count the falls of this file (rules_report.finer).
 
     python -m experiments.benchmark.rules_log run DATASET ... [--workers N]
         [--out RESULTS] [--limit N]
@@ -43,7 +44,6 @@ from .report import fmt
 from .rules import (
   around,
   conditions,
-  in_order,
   shared_rays,
   strike_at,
   strikes_on,
@@ -138,13 +138,18 @@ def g_of(smile, k):
   return (1 - k * p / v) ** 2 - (v * p) ** 2 / 4 + v * c
 
 
+def margins(lo, hi, strikes):
+  """What a rule that reads lo at the first and hi at the second of the
+  `strikes` has left before it finds arbitrage of the smiles there: V of hi
+  minus that of lo at both strikes, and g of each smile at its own. Without
+  arbitrage all four are at least zero (`clean`, as in rules.densities)."""
+  rows = [hi.jet(k)[0] - lo.jet(k)[0] for k in strikes]
+  return np.array([*rows, g_of(lo, strikes[0]), g_of(hi, strikes[1])])
+
+
 def clean(lo, hi, strikes):
-  """Whether a rule that reads lo at the first and hi at the second of the
-  `strikes` finds no arbitrage of the smiles there: no negative density, and hi
-  not below lo at either of the two (rules.densities)."""
-  k0, k1 = strikes
-  free = (g_of(lo, k0) >= 0) & (g_of(hi, k1) >= 0)
-  return free & in_order(lo, hi, strikes)
+  """Whether the smiles have no arbitrage at the `strikes` (`margins`)."""
+  return (margins(lo, hi, strikes) >= 0).all(axis=0)
 
 
 def growth(x, lo, hi):
@@ -172,26 +177,43 @@ def places(lo, hi):
   """The x = k / sqrt(t) at which the rule `white` reads both smiles between
   their quotes and `clean`, in increasing order: a dense grid, with both ends
   of every interval of such x up to rounding. A fall is often confined to a
-  thin sliver next to such an end, where the two smiles meet. Returns x and
-  the number of the interval that each belongs to."""
+  thin sliver next to such an end, where the two smiles meet. An interval can
+  also lie between two points of the grid, if one of the `margins` becomes
+  positive and another one negative there, so every change of sign counts.
+  Returns x and the number of the interval that each belongs to."""
   root = [np.sqrt(q.time) for q in (lo, hi)]
   first, last = np.array([q.quoted / r for q, r in zip((lo, hi), root)]).T
   first, last = first.max(), last.min()
   if first > last:
     return np.zeros(0), np.zeros(0, int)
 
-  def use(x):
-    return clean(lo, hi, [x * r for r in root])
+  def signs(x):
+    return margins(lo, hi, [x * r for r in root]) >= 0
 
   x = np.concatenate([grid(q) / r for q, r in zip((lo, hi), root)])
   x = np.r_[x[(x > first) & (x < last)], np.linspace(first, last, 801)]
   x = np.unique(x)
-  ok = use(x)
+  yes = signs(x)
+  which, i = np.nonzero(yes[:, 1:] != yes[:, :-1])
+  here = yes[which, i]
+  ends = edges(
+    lambda x: signs(x)[which, np.arange(len(x))],
+    np.where(here, x[i], x[i + 1]),
+    np.where(here, x[i + 1], x[i]),
+  )
+  # These ends, on the side where the margin is positive, and a point between
+  # each two neighbors.
+  x = np.union1d(x, ends)
+  j = np.searchsorted(x, ends)
+  sides = [(x[k - 1] + x[k]) / 2 for k in (j[j > 0], j[j < len(x) - 1] + 1)]
+  x = np.unique(np.concatenate([x, *sides]))
+  ok = signs(x).all(axis=0)
   part = np.cumsum(~ok)  # the same for all clean x without another in between
   i = np.flatnonzero(ok[1:] != ok[:-1])
   good, bad = np.where(ok[i], [x[i], x[i + 1]], [x[i + 1], x[i]])
   ends = part[np.where(ok[i], i, i + 1)]
-  x, part = np.r_[x[ok], edges(use, good, bad)], np.r_[part[ok], ends]
+  good = edges(lambda x: signs(x).all(axis=0), good, bad)
+  x, part = np.r_[x[ok], good], np.r_[part[ok], ends]
   x, i = np.unique(x, return_index=True)
   return x, part[i]
 
@@ -560,22 +582,32 @@ def sides(g, old):
 
 
 def agree(g, old):
-  """Stop unless the pairs g are those of the run that stored the checks `old`.
-  The solver behind both fits stops at an accuracy, so the smiles depend a
-  little on the machine: returns the largest relative difference of
-  `reach_quoted`."""
+  """Stop unless the pairs g are those of the run that stored the checks `old`,
+  and unless `white` fails on all pairs on which it does there. The solver
+  behind both fits stops at an accuracy, so the smiles depend a little on the
+  machine.
+
+  Returns the largest relative difference of `reach_quoted`, and the number of
+  pairs on which `white` fails in g and in `old`: the search of
+  rules.densities is the coarser one."""
   at = [c for c in ("snapshot", "symbol", "announcement", "window") if c in g]
   at += ["day", "clock", "design", "fit", "T0", "T1"]
   old = old[old.fit.isin(g.fit.unique()) & old.clock.isin(g.clock.unique())]
   what = "reach_quoted"
-  both = g[[*at, what]].merge(
-    old[[*at, what]], on=at, how="outer", suffixes=("", "_old")
+  both = g[[*at, what, "growth"]].merge(
+    old[[*at, what, "growth_inner_white"]],
+    on=at,
+    how="outer",
+    suffixes=("", "_old"),
   )
   off = (both[what] / both[f"{what}_old"] - 1).abs()
   if off.isna().any():
     n = f"{off.isna().sum()} of {len(both)}"
     raise ValueError(f"{n} pairs differ from those of the run")
-  return off.max()
+  new, run = (both[c] < -SIZES[0] for c in ("growth", "growth_inner_white"))
+  if (run & ~new).any():
+    raise ValueError(f"{(run & ~new).sum()} falls of the run are not found")
+  return off.max(), int(new.sum()), int(run.sum())
 
 
 def report(out, tex=None):
@@ -587,8 +619,11 @@ def report(out, tex=None):
     folder = out / ("stocks" if ds == "stocks" else f"rules-{ds}")
     if (folder / "gaps.parquet").exists():
       old = pd.read_parquet(folder / "gaps.parquet")
-      off = agree(g, old)
-      print(f"{ds}: the {len(g)} pairs of the run, within {off:.1%}")
+      off, new, run = agree(g, old)
+      print(
+        f"{ds}: the {len(g)} pairs of the run, within {off:.1%}; the total "
+        f"variance of `white` falls on {new}, {run} of them in the run"
+      )
       if ds == "stocks":
         g = classes(one_each(g[g.fit == MAIN]))
         tables["stocks_sides"] = sides(g, old)

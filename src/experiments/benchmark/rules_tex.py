@@ -87,12 +87,12 @@ For several data sets, if the report has them all:
   condition for averages of V along rays, then a column per chain with the share
   that satisfies the one for averages of log V;
 - falls, and falls-second with the second fit: for each index the chain that
-  hides nothing, `cycle` and the denser of the sparse chains, then the single
-  stocks with each pair of expiries once: the pairs of neighbors; those on which
-  the total variance of White's rule falls in time between quoted strikes, the
-  median and the largest fall in basis points, half the spread there,
-  the share of the falls in percent that are larger, and the pairs on which the
-  quotes force a fall;
+  hides nothing, `cycle` and the two sparse chains, then the single stocks
+  with each pair of expiries once: the pairs of neighbors; those on which the
+  total variance of White's rule falls in time between quoted strikes, the
+  median and the largest fall in basis points, half the spread there, the share
+  of the falls in percent that are larger, and the pairs on which the quotes
+  force a fall;
 - stocks-growth: the pairs of single stocks by theta, the growth of the total
   variance at the money. Before results, then on ordinary days: the pairs, and
   those on which the total variance of White's rule falls between quoted
@@ -706,7 +706,7 @@ def falls(tab):
   data = [ds for ds in NAMES if ds.startswith(("spx", "ndx", "rut"))]
   rows = {(ds, "all"): (NAMES[ds], "nothing hidden") for ds in data}
   rows |= {
-    (ds, d): ("", CHAINS[d]) for ds in data for d in ("cycle", SPARSE[0])
+    (ds, d): ("", CHAINS[d]) for ds in data for d in ("cycle", *SPARSE)
   }
   rows["stocks", "each pair"] = "Single stocks", "all"
   for ds in [*data, "stocks"]:

@@ -120,7 +120,9 @@ def transition(price, times, k):
   Each step is implicit (Andreasen and Huge, 2011): from a node, the chain
   moves to its neighbors at rates that keep it a martingale. A call struck at
   this node then grows by the rate up, times the width of the cell above,
-  times the probability of the node at the end of the step."""
+  times the probability of the node at the end of the step. There is no such
+  chain, and FloatingPointError, if a density or a rate is negative: if the
+  surface has arbitrage on the grid."""
   K, put = np.exp(k), k < 0
   cell = np.diff(K)
   n = len(k)
@@ -141,6 +143,8 @@ def transition(price, times, k):
   P = np.eye(n)
   for m in reversed(range(1, len(times))):
     up = (mid[m] - mid[m - 1]) / (law[m] * cell[1:])
+    if (up < 0).any():
+      raise FloatingPointError("A price that falls in time on the grid")
     down = up * cell[1:] / cell[:-1]
     bands = np.zeros((3, n))
     bands[0, 2:], bands[2, :-2] = -up, -down
@@ -232,7 +236,7 @@ def price_expiry(prep, e, lo, hi, times, tau):
         atm = np.sqrt(w[LEVELS.index(level)]), hi.atm
         try:
           v = forward_start(price, (tau, times[1]), atm)
-        except FloatingPointError:  # a negative density: no such chain
+        except FloatingPointError:  # arbitrage on the grid: no such chain
           v = np.nan
         add(rule, level, "forward", 0, v / np.sqrt(times[1] - tau))
   return rows
@@ -392,7 +396,8 @@ def summary(x):
   (`change`) and of its size; the size of the difference between rays and
   equal strike at that same level (`shape`), and between rays and averages of
   calls (`blend`); and the distance of each rule to the market, where it has a
-  price."""
+  price. Of the `n` hidden expiries, `none` have no `size`: at least one of its
+  two rules gives no price there."""
   x = x[x["T"] > BEYOND]
   key = ["design", "product", "z", "day", "snapshot", "e"]
   market = x[x.rule == "market"].set_index(key)
@@ -415,5 +420,7 @@ def summary(x):
   }
   quoted = market.value.reindex(y.index)
   parts |= {f"error {c}": (y[c] - quoted).abs() for c in y}
-  days = pd.DataFrame(parts, y.index).groupby(key[:4]).mean()
-  return days.groupby(key[:3]).mean()
+  parts = pd.DataFrame(parts, y.index)
+  tab = parts.groupby(key[:4]).mean().groupby(key[:3]).mean()
+  size = parts["size"].groupby(key[:3])
+  return tab.assign(n=size.size(), none=size.size() - size.count())

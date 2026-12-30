@@ -110,6 +110,10 @@ done
 for d in spx-2023-24 spx-2026; do
   bench rules-money $d --workers 34   # what the choice of rule is worth
 done
+# The smiles of all runs once more, for what no run stores, and a finer search
+# for falls of the total variance of White's rule, which both reports take:
+# results/rules-log-DATASET.
+uv run python -m experiments.benchmark.rules_log run $sets stocks --workers 34
 # results/rules-report, and the rows of the paper's tables. The coins are also
 # reported in calendar time.
 calendar="btc-test:calendar eth-test:calendar btc-2022-24:calendar eth-2022-24:calendar"
@@ -123,8 +127,6 @@ The round on single stocks has an evaluation of its own, `benchmark/stocks.py`: 
 ```sh
 uv run python -m experiments.benchmark.stocks run --workers 34   # results/stocks
 uv run python -m experiments.benchmark.stocks report --tex docs/paper/tables
-# the smiles of all runs once more, for what no run stores: results/rules-log-DATASET
-uv run python -m experiments.benchmark.rules_log run $sets stocks --workers 34
 uv run python -m experiments.benchmark.rules_log report --tex docs/paper/tables
 # the conditions on each smile, and its distance from the quotes: results/smiles-DATASET.csv
 PYTHONPATH=src uv run python docs/paper/numbers/smiles.py $sets --workers 34 --out data/results

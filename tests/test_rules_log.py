@@ -10,7 +10,12 @@ from scipy.optimize import brentq
 pd = pytest.importorskip("pandas", reason="benchmark group not installed")
 pytest.importorskip("clarabel", reason="benchmark group not installed")
 
-from experiments.benchmark import rules, rules_log, rules_run  # noqa: E402
+from experiments.benchmark import (  # noqa: E402
+  rules,
+  rules_log,
+  rules_report,
+  rules_run,
+)
 from experiments.benchmark.rules_run import MAIN, SECOND  # noqa: E402
 
 
@@ -142,6 +147,23 @@ def test_falls_next_to_a_crossing(gaps, c, ratio):
   assert found == pytest.approx(worst, rel=0.05)
 
 
+def test_an_interval_between_two_points_of_the_grid(gaps, monkeypatch):
+  """One condition starts to hold and another one stops, so near to each other
+  that no point of the grid has both."""
+  lo, hi = gaps[1][2]
+  root = np.sqrt(lo.time)
+
+  def margins(lo, hi, strikes):
+    x = strikes[0] / root
+    return np.array([x - 0.1234561, 0.1234562 - x, 1 + 0 * x, 1 + 0 * x])
+
+  monkeypatch.setattr(rules_log, "margins", margins)
+  x, part = rules_log.places(lo, hi)
+  assert len(x) >= 3
+  assert (part == part[0]).all()
+  np.testing.assert_allclose(x[[0, -1]], [0.1234561, 0.1234562], rtol=1e-12)
+
+
 def slow_pair(gaps):
   """Two smiles whose expiries are so far apart on the clock that the total
   variance hardly grows, and the quotes that lie on them exactly."""
@@ -252,7 +274,19 @@ def test_a_run_and_its_smiles_again(tmp_path, monkeypatch, capfd):
     assert sizes.fail == (part.growth < -1e-9).sum()
   # It says by how much the smiles differ, and stops if it has other pairs.
   old.loc[old.fit == "cvi", "reach_quoted"] *= 1.001
-  assert rules_log.agree(g, old) == pytest.approx(1 - 1 / 1.001)
+  off, new, run = rules_log.agree(g, old)
+  assert off == pytest.approx(1 - 1 / 1.001)
+  assert 0 <= run <= new == (g.growth < -1e-9).sum()
+  # The reports take its falls, and it has to have all of those in the run.
+  fine = rules_report.finer(old, tmp_path / "rules-log-btc-test.parquet")
+  assert (fine.growth_inner_white < -1e-9).sum() == new
+  assert rules_report.finer(old, tmp_path / "none.parquet") is old
+  row = old.growth_inner_white.idxmax()
+  worse = old.assign(
+    growth_inner_white=old.growth_inner_white.where(old.index != row, -1)
+  )
+  with pytest.raises(ValueError, match="not found"):
+    rules_log.agree(g, worse)
   old[1:].to_parquet(path)
   with pytest.raises(ValueError, match="differ"):
     rules_log.report(tmp_path)

@@ -140,6 +140,11 @@ def test_exponents_of_the_skew():
   out = exponents(s).loc["SPX"]
   assert out.days[">180d"] == 1
   assert out.g[">180d"] == pytest.approx(1.2)
+  # An expiry without a skew does not count.
+  s = s[s.slope < 0]
+  flat = s.assign(slope=s.slope.where(s["T"] < 1.9, -1e-9))
+  want = exponents(s[s["T"] < 1.9]).loc["SPX"]
+  pd.testing.assert_frame_equal(exponents(flat).loc["SPX"], want)
   # Chains with at most three expiries in every class have none at all.
   assert exponents(s[::8]).index.names == ["underlying", "maturity"]
   assert not len(exponents(s[::8]))
@@ -171,7 +176,16 @@ def test_skew_between_two_expiries():
     assert out[f"{r}_curve"] == pytest.approx(100 * e)
     assert out[f"{r}_size"] == pytest.approx(100 * abs(e))
   assert out.rays > 0 > out.strike
-  assert out.expiries == 2
+  assert (out.expiries, out.without) == (2, 0)
+  # An expiry without a skew has no relative error, nor has the one next to it.
+  got = skews(x, s.assign(slope=-s.slope)).iloc[0]
+  assert np.isnan(got.rays)
+  assert (got.expiries, got.without) == (0, 2)
+  for flat in (-1e-9, 1e-9, 0.1):
+    y = s.assign(slope=s.slope.where(s.index != 3, flat))
+    got = skews(x, y).iloc[0]
+    assert (got.expiries, got.without) == (1, 1)
+    assert got.rays == pytest.approx(out.rays, rel=1e-6)
 
 
 TIMES = np.geomspace(3, 700, 24) / 365  # the expiries of `write_run`
@@ -1303,6 +1317,11 @@ def test_products_on_flat_smiles():
   local = money.local_variance(price, 0.9, k, 0.15, times)
   w = 0.01 * (0.9 / 0.5) ** p
   np.testing.assert_allclose(local, p * w / 0.9, rtol=1e-3)
+  # Without arbitrage only: here the variance falls in time.
+  price = money.surface("rays", hi, lo, times, "linear")
+  assert np.isfinite(price(0.9, k)).all()
+  with pytest.raises(FloatingPointError, match="falls in time"):
+    money.transition(price, np.array([0.9, 1.2, 1.5]), np.linspace(-1, 1, 9))
   # A narrow call spread is a digital, and a dense strip the variance.
   k = np.linspace(-2, 2, 4001)
   o = black.otm(k, 0.04)
@@ -1496,6 +1515,13 @@ def test_products_at_a_hidden_expiry(monkeypatch):
   both = pd.concat([x, x.assign(snapshot="B", value=x.value + 1)])
   double = money.summary(both)
   np.testing.assert_allclose(double.rays, tab.rays + 0.5)
+  assert (tab.none == 0).all()
+  assert (double.n == 2 * tab.n).all()
+  # The nearest hidden expiries have no price along rays.
+  lost = x.e.isin(x[x["T"] > 14 / 365].groupby("design").e.min())
+  lost = money.summary(x.assign(value=x.value.mask(lost & (x.rule == "rays"))))
+  assert (lost.none > 0).all()
+  assert (lost.n == tab.n).all()
   np.testing.assert_allclose(double["size"], tab["size"])
 
 
