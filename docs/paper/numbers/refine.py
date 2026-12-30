@@ -1,5 +1,5 @@
-"""The sparse chains of six closes again, with grids twice as fine for the local
-volatility that is constant in time, the implicit step and the Bass model.
+"""The sparse chains of five closes again, with grids twice as fine for the
+local volatility that is constant in time, the implicit step and the Bass model.
 
   PYTHONPATH=SRC python -B docs/paper/numbers/refine.py RESULTS
 
@@ -28,7 +28,6 @@ CLOSES = {
   "spx-2026": ["20260213T210000Z", "20260625T200000Z", "20261019T200000Z"],
   "ndx": ["20250612T200000Z"],
   "rut": ["20250612T200000Z"],
-  "btc-2022-24": ["20230301T120000Z"],
 }
 FINER = {
   "int(100 * np.arcsinh(x / unit))": "int(200 * np.arcsinh(x / unit))",

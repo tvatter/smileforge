@@ -227,6 +227,7 @@ check(
 )
 
 # single years
+FOUR = "spx-2023-24", "spx-2026", "ndx", "rut"
 b = pd.read_csv(report / "robust.csv").set_index(["data", "design", "case"])
 
 
@@ -264,39 +265,10 @@ check(
   "no choice and no year turns a gain into a loss",
   (lambda z: z.change.max() < 0 and z.same.max() < 0)(
     b.reset_index()[
-      lambda z: (
-        z.design.isin(["thin-0.4", "thin-0.8"])
-        & ~z.data.isin(["spx-dev", "crypto-dev"])
-      )
+      lambda z: z.design.isin(["thin-0.4", "thin-0.8"]) & z.data.isin(FOUR)
     ]
   ),
   "largest change and same below zero",
-)
-
-z = y[y.design.isin(["thin-0.4", "thin-0.8"])]
-z = z[z.data.isin(["spx-2023-24", "ndx", "rut", "btc-2022-24", "eth-2022-24"])]
-none = {
-  (over, r.data, r.design, r.case)
-  for over, hi in (("usual", "change_hi95"), ("strike", "same_hi95"))
-  for r in z[z[hi] > 0].itertuples()
-}
-check(
-  "supplement",
-  "over both rules on the Russell~2000 in 2024 and, at the factor $2.2$, for "
-  "ether in 2022, and at this factor also over equal strike for bitcoin in "
-  "2023",
-  none
-  == {
-    *(
-      (over, "rut", d, "2024")
-      for over in ("usual", "strike")
-      for d in ("thin-0.4", "thin-0.8")
-    ),
-    ("strike", "btc-2022-24", "thin-0.4", "2023"),
-    ("strike", "eth-2022-24", "thin-0.4", "2022"),
-    ("usual", "eth-2022-24", "thin-0.4", "2022"),
-  },
-  sorted(none),
 )
 
 # exponents and the two failures of the prediction
@@ -325,7 +297,6 @@ check(
   [p.rays, p.strike, q.rays, q.strike],
 )
 WIDER = ("thin-0.4", "thin-0.8")
-SIX = ("spx-2023-24", "spx-2026", "ndx", "rut", "btc-2022-24", "eth-2022-24")
 off = {}  # the changes from equal strike to rays that the exponent gets wrong
 for (data, maturity), g in x.g.items():
   if data in ("spx-2023-24", "spx-dev", "spx-test", "ndx", "rut"):
@@ -358,19 +329,6 @@ check(
   len(off["rut", "14-60d"]) == 2 and max(off["rut", "14-60d"]) < 0,
   off["rut", "14-60d"],
 )
-v = [
-  m.loc[(data, d, "0-14d")].rays / m.loc[(f"{data}:calendar", d, "0-14d")].rays
-  for data in ("btc-2022-24", "eth-2022-24")
-  for d in ("one-out", *WIDER)
-]
-v = [100 - 100 * v[i] for i in (1, 2, 4, 5)]  # on the sparse chains
-check(
-  "supplement",
-  "the errors along rays by 24\\% to 36\\%",
-  (round(min(v)), round(max(v))) == (24, 36),
-  v,
-)
-
 
 # single stocks, and what the evaluation leaves out
 v = pd.read_csv(root / "stocks" / "levels.csv")
@@ -394,12 +352,12 @@ check(
   v.tolist(),
 )
 v = pd.read_csv(report / "power_far.csv").set_index(["data", "design"])
-v = v[v.index.isin([(d, c) for d in SIX for c in WIDER])]
+v = v[v.index.isin([(d, c) for d in FOUR for c in WIDER])]
 v = v[["white", "shape"]].div(v.rays, axis=0) - 1
 check(
   "supplement",
   "Only on the Nasdaq-100 at the factor $2.2$ are they slightly above",
-  len(v) == 12
+  len(v) == 8
   and (v.loc[("ndx", "thin-0.4")].between(0, 0.02)).all()
   and (v.drop(("ndx", "thin-0.4")) < 0).all(axis=None),
   v.max(axis=1).round(3).tolist(),
@@ -509,7 +467,7 @@ BETWEEN = ["cycle-1", "cycle-2", "cycle-3"]
 BETWEEN += ["monthlies", "thin-0.4", "thin-0.8"]
 lost = {}
 total = 0
-for data in SIX:
+for data in FOUR:
   x = pd.read_parquet(
     root / f"rules-{data}" / "errors.parquet",
     columns=["snapshot", "clock", "design", "e", "T", "power"],
@@ -531,30 +489,27 @@ for data in SIX:
   total += len(x)
 check(
   "supplement",
-  "at 1,266 of the 147,057 hidden expiries",
+  "at 1,259 of the 141,035 hidden expiries",
   (sum(lost.values()), total) == (1266, 147057),
   [lost, total],
 )
 check(
   "supplement",
-  "732 of SPX in 2026, 192 of SPX in 2023 and 2024, 329 of the Nasdaq-100, 6 "
-  "of the Russell~2000 and 7 of bitcoin and ether",
-  list(lost.values()) == [192, 732, 329, 6, 3, 4],
+  "732 of SPX in 2026, 192 of SPX in 2023 and 2024, 329 of the Nasdaq-100, "
+  "and 6 of the Russell~2000",
+  list(lost.values()) == [192, 732, 329, 6],
   lost,
 )
 # How often the rules fail, and by how much White's rule does: each number over
-# the pairs that its sentence names. INDEXES are all samples of the indexes, and
-# ALL has bitcoin and ether, too.
+# the pairs that its sentence names. INDEXES are all samples of the indexes.
 INDEXES = ["spx-2023-24", "spx-dev", "spx-test", "spx-2026", "ndx", "rut"]
-ALL = [*INDEXES, "btc-2022-24", "eth-2022-24", "btc-test", "eth-test"]
-ALL.append("crypto-dev")
 PAIR = ["underlying", "day", "T0", "T1"]
 g = {
   d: finer(
     pd.read_parquet(root / f"rules-{d}" / "gaps.parquet"),
     root / f"rules-log-{d}.parquet",
   )
-  for d in ALL
+  for d in INDEXES
 }
 every = pd.concat(g.values())
 stocks = pd.read_parquet(root / "stocks" / "gaps.parquet")
@@ -563,8 +518,8 @@ check(
   "So on these rays all smiles satisfy \\eqref{eq:both}",
   every.ok_quoted.all()
   and stocks.ok_quoted.all()
-  and float(macro("ReachMost")) < 12,
-  [len(every), len(stocks), macro("ReachMost")],
+  and max(every.reach_quoted.max(), stocks.reach_quoted.max()) < 12,
+  [len(every), len(stocks)],
 )
 low = {
   r: every[(every[[c for c in every if c in names]] < -1e-9).any(axis=1)]
@@ -659,9 +614,9 @@ check(
   max(map(abs, v[MAIN])) < 3,
   v,
 )
-# the choices of tab:robust and tab:robust-coins whose interval contains zero
+# the choices of tab:robust whose interval contains zero
 v = pd.read_csv(report / "robust.csv", dtype={"case": str})
-v = v[v.data.isin(SIX) & v.design.isin(["thin-0.4", "thin-0.8"])]
+v = v[v.data.isin(FOUR) & v.design.isin(["thin-0.4", "thin-0.8"])]
 zero_ = {
   (r.data, r.case, r.design, name)
   for r in v.itertuples()
@@ -670,22 +625,16 @@ zero_ = {
 }
 check(
   "supplement",
-  "over both rules on the Russell~2000 in 2024 and, at the factor $2.2$, for "
-  "ether in 2022, and at this factor also over equal strike for bitcoin in "
-  "2023 and for ether with raw SVI",
+  "But on the Russell~2000 in 2024 the gain is so small that its interval "
+  "contains zero, over both rules",
   max(v.change.max(), v.same.max()) < 0
   and zero_
-  == {
-    *(("rut", "2024", f"thin-{x}", r) for x in (0.4, 0.8) for r in RIVALS),
-    *(("eth-2022-24", "2022", "thin-0.4", r) for r in RIVALS),
-    ("btc-2022-24", "2023", "thin-0.4", "strike"),
-    ("eth-2022-24", "second fit", "thin-0.4", "strike"),
-  },
+  == {("rut", "2024", f"thin-{x}", r) for x in (0.4, 0.8) for r in RIVALS},
   sorted(zero_),
 )
 none = pd.DataFrame(0, index=[MAIN, SECOND], columns=["n", "all", "usual", "V"])
 at = ["snapshot", "fit", "design", "e", "z"]
-for data in SIX:
+for data in FOUR:
   v = pd.read_parquet(
     root / f"rules-local-{data}.parquet",
     columns=[*at, "rule", "full", "err", "power"],
@@ -701,7 +650,7 @@ for data in SIX:
     none[name] += bad_.groupby(x.fit).sum()
 check(
   "supplement",
-  "at 12 of the 572,875 points of the six samples with CVI and at 2,120 with "
+  "at 12 of the 542,765 points of the four samples with CVI and at 2,120 with "
   "raw SVI. On the sparse chains it is so at 5 points or fewer with the usual "
   "rule and averages of $V$ along rays with CVI, and at 165 with raw SVI.",
   none.n.eq(572875).all()
