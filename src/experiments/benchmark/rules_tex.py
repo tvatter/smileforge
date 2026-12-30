@@ -86,7 +86,7 @@ For several data sets, if the report has them all:
   chain that hides nothing, and the share of them in percent that satisfies the
   condition for averages of V along rays, then a column per chain with the share
   that satisfies the one for averages of log V;
-- falls, and falls-second with the second fit: for each index the chain that
+- falls, and falls-second with raw SVI: for each index the chain that
   hides nothing, `cycle` and the two sparse chains, then the single stocks
   with each pair of expiries once: the pairs of neighbors; those on which the
   total variance of White's rule falls in time between quoted strikes, the
@@ -166,7 +166,7 @@ CASES = {
   "one weight per expiry": "One weight for each hidden expiry",
   "single weeks": "Single weeks",
   "blocks of 13 weeks": "Blocks of 13 weeks",
-  "second fit": "Smiles of the second fit",
+  "second fit": "Smiles of raw SVI",
   "no fit": "Smiles without a fit",
   "other clock": "The other clock",
   "since July 2025": "From July 2025 on",
@@ -188,10 +188,10 @@ RULES = (
     "rays-variance": "$V^2$ & $k/V$ & yes",
     "rays-log": r"$\log V$ & $k/V$ & no",
     "shape": "$V^2/V(0)^2$ & $k/V(0)$ & no",
-    "white": r"$\log V^2$ & $k/\sqrt T$ & no",
+    "white": r"$\log V$ & $k/\sqrt T$ & no",
     "d1": "$V$ & $d_1$ & no",
     "d2": "$V$ & $d_2$ & no",
-    "greater": r"greater of $V_a$, $\lambda V_b$ & $k$ & yes",
+    "greater": r"$\max(V_a,\lambda V_b)$ & $k$ & yes",
     "quantiles": "strikes & probability & yes",
     "normal": "normal volatility & $(K-F)/B$ & yes",
     "blend": "call prices & $k$ & yes",
@@ -200,7 +200,7 @@ RULES = (
     "implicit": r"\multicolumn{2}{@{}l}{one implicit step} & yes",
     "diffusion": r"\multicolumn{2}{@{}l}{local volatility constant in time}"
     " & yes",
-    "bass": r"\multicolumn{2}{@{}l}{Bass construction} & yes",
+    "bass": r"\multicolumn{2}{@{}l}{Bass martingale} & yes",
   },
 )
 # The products of money-DATA, and those of money-short-DATA.
