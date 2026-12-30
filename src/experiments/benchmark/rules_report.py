@@ -4,11 +4,12 @@ Reads the runs results/rules-DATASET (rules_run.py) and writes one CSV per
 table and RULES.md, never into the repository. A claim is a comparison with a
 pass rule, and `claims`, `second`, `third` and `fourth` evaluate four sets of
 them. DATASET:calendar takes the rows in calendar time only. The tables on
-local volatilities and on products need the runs results/rules-local-
-DATASET.parquet and results/rules-money-DATASET.parquet (rules_money.py), and a
-table for which a run has no columns is left out. The tables have the smiles of
-the main fit (rules_run.MAIN), if they do not say otherwise, and those whose
-names end with that of SECOND repeat a table with the second one.
+local volatilities and on products need the runs
+results/rules-local-DATASET.parquet and results/rules-money-DATASET.parquet
+(rules_money.py), and a table for which a run has no columns is left out. The
+tables have the smiles of the main fit (rules_run.MAIN), if they do not say
+otherwise, and those whose names end with that of SECOND repeat a table with
+the second one.
 
 The error of a rule on one day is its mean over the held-out quotes of that
 day, the coins of one date together, and a table averages it over days. A

@@ -1,22 +1,22 @@
-% Results 350e6ed45b45 (evidence-published-2: runs smileforge-data-published-55b8d35, falls 3aee711, products 4117a9d, tables f22f44a), evaluation code c919fbf. Written by numbers/make_numbers.py, do not edit.
+% Results 50646a746f49 (evidence-published-2: runs smileforge-data-published-55b8d35, falls 3aee711, products 4117a9d, tables f22f44a), evaluation code 1e2ed4b. Written by numbers/make_numbers.py, do not edit.
+% level, power of time from the best: 0.014
 % closer than rays: spx-2023-24 cycle: normal -3.0%, quantiles -2.0%
 % closer than rays: spx-2023-24 monthlies: normal -6.0%, quantiles -6.4%
 % closer than rays: spx-2026 monthlies: normal -8.1%, quantiles -8.0%
 % closer than rays: rut cycle: normal -0.8%, quantiles -1.2%
 % closer than rays: rut monthlies: normal -1.2%, quantiles -1.6%
 % cycle, spx-2023-24: closest with a guarantee: {'quantiles': -0.020174661302714503, 'diffusion': 1.7817126117338655, 'implicit': 2.8038549080332085, 'bass': 3.1251593206951993, 'blend': 4.08582731179625}
-% cycle, spx-2023-24: closer without one: {'white': 0.09963389764090569, 'd1': 0.027631335822838166, 'd2': -0.04626549237056454, 'shape': 0.09838258587634519, 'rays-log': 0.10425060990885804}
+% cycle, spx-2023-24: closer without one: {'white': 0.09963389764090569, 'd1': 0.027631335822838166, 'd2': -0.04626549237056454, 'shape': 0.09838258587634519}
 % cycle, spx-2026: closest with a guarantee: {'quantiles': 0.15814442078585378, 'diffusion': 4.343803471339416, 'implicit': 6.087268455483885, 'bass': 8.40226928824096, 'blend': 7.605224716738132}
-% cycle, spx-2026: closer without one: {'white': 0.036536205370412134, 'd1': 0.019636919669625108, 'd2': -0.059333529933630835, 'shape': 0.05723513032470717, 'rays-log': 0.062362578867859675}
+% cycle, spx-2026: closer without one: {'white': 0.036536205370412134, 'd1': 0.019636919669625108, 'd2': -0.059333529933630835, 'shape': 0.05723513032470717}
 % cycle, ndx: closest with a guarantee: {'quantiles': 0.10988170274782338, 'diffusion': 1.927997412379812, 'implicit': 2.768436494997845, 'bass': 2.8268799406049463, 'blend': 4.920873895929383}
-% cycle, ndx: closer without one: {'white': -0.035504754855751886, 'd1': -0.00455745147281883, 'd2': -0.0008890247481510016, 'shape': -0.02551501265604128, 'rays-log': -0.02714394116723451}
+% cycle, ndx: closer without one: {'white': -0.035504754855751886, 'd1': -0.00455745147281883, 'd2': -0.0008890247481510016, 'shape': -0.02551501265604128}
 % cycle, rut: closest with a guarantee: {'quantiles': -0.012116634183740649, 'diffusion': 0.8161796672968216, 'implicit': 1.3475910272103495, 'bass': 1.0161915584729102, 'blend': 4.54689802259962}
-% cycle, rut: closer without one: {'white': 0.034437087734501715, 'd1': 0.009361954380888493, 'd2': -0.01430394151939951, 'shape': 0.046226823934280126, 'rays-log': 0.045228593768498304}
-% sparse chains of 12 on which a rule is closer than rays: {'white': 11, 'shape': 11, 'rays-log': 12}
-% averages of log V along rays are closer than those of V in 18 of 20 rows of tab:loose
+% cycle, rut: closer without one: {'white': 0.034437087734501715, 'd1': 0.009361954380888493, 'd2': -0.01430394151939951, 'shape': 0.046226823934280126}
+% sparse chains of 12 on which a rule is closer than rays: {'white': 11, 'shape': 11}
 % closest and farthest: (('spx-2023-24', 'thin-0.8'), 'white'), (('spx-2026', 'thin-0.8'), 'd1')
 % the same on the coins: -0.022 to +0.046
-% weekly differences: correlation 0.53 with the week before, standard errors from single weeks 0.70 of those from four
+% weekly differences: correlation 0.54 with the week before, standard errors from single weeks 0.69 of those from four
 % largest share of days without a price: {'rays': 0.0, 'rays-variance': 0.0, 'quantiles': 0.0, 'diffusion': 0.004132231404958678, 'implicit': 0.0, 'bass': 0.11983471074380166, 'blend': 0.0}
 % rays not closer: spx-2023-24 cycle quantiles $+2.1$ [$-2.1$, $+6.0$]
 % rays not closer: spx-2023-24 monthlies quantiles $+6.8$ [$+4.7$, $+9.4$]
@@ -54,8 +54,6 @@
 % all rows, svi, from white: $+2.5$ [$+1.7$, $+3.5$]
 % all rows, cvi, from shape: $+4.8$ [$+3.4$, $+6.4$]
 % all rows, svi, from shape: $+2.3$ [$+1.7$, $+3.2$]
-% all rows, cvi, from rays-log: $+5.1$ [$+3.4$, $+6.8$]
-% all rows, svi, from rays-log: $+2.6$ [$+1.9$, $+3.5$]
 % all rows but btc-2022-24, eth-2022-24, from white: $+6.0$ [$+3.9$, $+8.4$]
 % all rows but spx-2023-24, from white: $+3.2$ [$+1.4$, $+5.0$]
 % rays closer than White's rule beyond chance: [('ndx', 'cycle'), ('ndx', 'monthlies')]
@@ -134,6 +132,10 @@
 % stocks BeforeEnds: other rules that exclude arbitrage, from rays: rays-variance -9.9%, normal -15.2%, quantiles -9.9%
 % products, forward: the change on the full chain over that at 2.2: spx-2023-24 0 0.34, spx-2026 0 0.28
 % products, local: the change on the full chain over that at 2.2: spx-2023-24 -2 0.16, spx-2023-24 -1 0.15, spx-2023-24 0 0.15, spx-2023-24 1 0.17, spx-2023-24 2 0.20, spx-2026 -2 0.11, spx-2026 -1 0.12, spx-2026 0 0.14, spx-2026 1 0.16, spx-2026 2 0.20
+\newcommand{\nLevelHighOldTwo}{78}
+\newcommand{\nLevelOffOldTwo}{0.8}
+\newcommand{\nLevelHighOldFive}{89}
+\newcommand{\nLevelOffOldFive}{2.9}
 \newcommand{\nFreeProbLo}{3}
 \newcommand{\nFreeProbHi}{124}
 \newcommand{\nFreeRestLo}{1.9}
@@ -169,25 +171,17 @@
 \newcommand{\nUsualIndexAllHi}{63}
 \newcommand{\nMidTwo}{29}
 \newcommand{\nMidFive}{52}
-\newcommand{\nCoinFullBtc}{7}
-\newcommand{\nCoinFullEth}{8}
 \newcommand{\nFullIndex}{0.008}
 \newcommand{\nSpxLevelBest}{16}
 \newcommand{\nSpxLevelWorst}{14}
 \newcommand{\nOwnLo}{14}
 \newcommand{\nOwnHi}{83}
-\newcommand{\nLogBest}{12}
 \newcommand{\nCloseBest}{15}
 \newcommand{\nCloseCoin}{5}
 \newcommand{\nDeltaBest}{8}
 \newcommand{\nDeltaWorst}{9}
-\newcommand{\nStepCoordLo}{\ensuremath{-}5}
-\newcommand{\nStepCoordHi}{6}
-\newcommand{\nStepLogLo}{\ensuremath{-}3}
-\newcommand{\nStepLogHi}{13}
 \newcommand{\nFirstTwo}{6}
 \newcommand{\nFirstFive}{14}
-\newcommand{\nRutFull}{0.0051}
 \newcommand{\nLevelLinearFive}{2.4}
 \newcommand{\nLevelPowerFive}{1.1}
 \newcommand{\nBlocksSpx}{13}
@@ -239,10 +233,6 @@
 \newcommand{\nPoolShapeLo}{3.4}
 \newcommand{\nPoolShapeHi}{6.4}
 \newcommand{\nPoolShapeSecond}{2.3}
-\newcommand{\nPoolLog}{5.1}
-\newcommand{\nPoolLogLo}{3.4}
-\newcommand{\nPoolLogHi}{6.8}
-\newcommand{\nPoolLogSecond}{2.6}
 \newcommand{\nPoolWhiteIndex}{6.0}
 \newcommand{\nPoolWhiteOut}{3.2}
 \newcommand{\nCostDeltaBest}{8}
@@ -340,8 +330,6 @@
 \newcommand{\nShortSameLo}{2}
 \newcommand{\nShortSameHi}{32}
 \newcommand{\nShortWhite}{22}
-\newcommand{\nShortLog}{23}
-\newcommand{\nShortLogWhite}{4}
 \newcommand{\nShortFree}{11}
 \newcommand{\nShortCycleLo}{7}
 \newcommand{\nShortCycleHi}{38}
@@ -369,8 +357,6 @@
 \newcommand{\nLocalCycleHi}{21}
 \newcommand{\nLocalPointsUsualTwo}{64}
 \newcommand{\nLocalPointsRaysTwo}{53}
-\newcommand{\nLocalClaimNdx}{7}
-\newcommand{\nLocalClaimRut}{9}
 \newcommand{\nReachStock}{0.7}
 \newcommand{\nReachStockSecond}{0.7}
 \newcommand{\nBeforeEndsSecond}{15}
