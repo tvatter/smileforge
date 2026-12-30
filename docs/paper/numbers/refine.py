@@ -18,6 +18,7 @@ import pandas as pd
 
 from experiments.benchmark import rules, rules_run
 from experiments.benchmark.__main__ import load
+from experiments.benchmark.rules_report import VALUE
 
 MOST = 0.003  # half-spreads, in the supplement
 # CVI's solver gives slightly different smiles on another machine, so the finer
@@ -25,7 +26,7 @@ MOST = 0.003  # half-spreads, in the supplement
 AGAIN = 0.001
 MODELS = ["diffusion", "implicit", "bass"]
 CLOSES = {
-  "spx-2026": ["20260213T210000Z", "20260625T200000Z", "20261019T200000Z"],
+  "spx": ["20260213T210000Z", "20260625T200000Z", "20261019T200000Z"],
   "ndx": ["20250612T200000Z"],
   "rut": ["20250612T200000Z"],
 }
@@ -50,15 +51,15 @@ exec(compile(code, "rules_fine", "exec"), fine.__dict__)
 def errors(*pair):
   """The mean error of each model at a hidden expiry."""
   x = pd.DataFrame(rules_run.score_expiry(*pair, MODELS)).groupby("rule")
-  x = x[["power", "n"]].sum(min_count=1)
-  return x.power / x.n
+  x = x[[VALUE, "n"]].sum(min_count=1)
+  return x[VALUE] / x.n
 
 
 rows = []
 for data, closes in CLOSES.items():
   stored = pd.read_parquet(
     Path(sys.argv[1]).expanduser() / f"rules-{data}" / "errors.parquet",
-    columns=["snapshot", "clock", "design", "e", "rule", "n", "power"],
+    columns=["snapshot", "clock", "design", "e", "rule", "n", VALUE],
     filters=[("fit", "==", rules_run.MAIN), ("rule", "in", MODELS)],
   )
   for close in closes:
@@ -86,10 +87,10 @@ for data, closes in CLOSES.items():
         finally:
           rules_run.RULES = rules.RULES
         old = was[(was.design == design) & (was.e == e[j])].groupby("rule")
-        old = old[["power", "n"]].sum(min_count=1)
+        old = old[[VALUE, "n"]].sum(min_count=1)
         rows.append(
           pd.DataFrame(
-            dict(again=now - old.power / old.n, finer=finer - now, error=now)
+            dict(again=now - old[VALUE] / old.n, finer=finer - now, error=now)
           ).assign(data=data)
         )
 x = pd.concat(rows)

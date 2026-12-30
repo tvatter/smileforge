@@ -102,8 +102,8 @@ equal delta, as is common on currency markets \citep[p.~2]{lucic2022normalizing}
 with similar deltas and maturities \citep[footnote~1 and Section~2.2]{ulrich2023implied}. With White's rule an option can
 cost less than one that expires earlier, as \citet[Section~3.1]{white2012local} notes, and between smiles fitted to market
 quotes this happens. Between all listed expiries of the S\&P~500, White's rule adds arbitrage that the two fitted smiles do
-not have on \nDaysWhiteSpxLo\% to \nDaysWhiteSpxHi\% of the days in our samples if the smiles are fitted by CVI, and on
-\nDaysSecondSpxLo\% to \nDaysSecondSpxHi\% with raw SVI (\cref{sec:cost}). These violations are too small to trade on, and
+not have on \nDaysWhiteSpx\% of the days from June 2023 to December 2026 if the smiles are fitted by CVI, and on
+\nDaysSecondSpx\% with raw SVI (\cref{sec:cost}). These violations are too small to trade on, and
 they are much rarer where few expiries are kept. One can test the surface at all dates and strikes, and again whenever the
 smiles change. But where the test finds arbitrage, one still needs a rule that excludes it.
 
@@ -126,8 +126,8 @@ equal probability are even less accurate than the usual rule (\cref{sec:guarante
 \begin{minipage}[c]{0.52\textwidth}
 \caption{The usual rule and the rule that we recommend, averages of $V$ along rays, at expiries of the S\&P~500 that we hid.
 We keep only the four monthly expiries that most underlyings have. Solid colored lines: the interpolated volatility minus
-the middle of the bid--ask spread, on average over the 242 days of our sample of 2026, at the hidden expiries more than two
-weeks away. Dotted colored lines: 95\% confidence intervals of these averages. Black: the observed quotes, with the middle of the
+the middle of the bid--ask spread, on average over the days from June 2023 to December 2026, at the hidden expiries more than
+two weeks away. Dotted colored lines: 95\% confidence intervals of these averages. Black: the observed quotes, with the middle of the
 spread at zero and the median bid and ask dotted. A basis point (bp) is a hundredth of a percentage point of implied
 volatility.}
 \label{fig:quotes}
@@ -430,7 +430,7 @@ straight wings, the condition is a cubic inequality between any two knots, and r
 
 The smiles in our data are far below the bound. We computed $V^2-kVV'$ for all pairs of neighboring smiles, on the rays
 between the quotes of both. On the indexes it is at most $\nReachFirst$ for CVI and $\nReachSecond$
-for raw SVI, the two fits of \cref{sec:design}, and on single stocks at most $\nReachStock$ with either fit. So on
+for raw SVI, the two fits of \cref{sec:design}, and on single stocks at most $\nReachStock$ and $\nReachStockSecond$. So on
 these rays all smiles satisfy \eqref{eq:condition} for every $\rho\ge1$.
 
 Models with events satisfy \eqref{eq:condition} too, as long as the volatility is not extreme. Let a price be lognormal with
@@ -692,7 +692,7 @@ exact if the implied volatility at the money is constant between the two expirie
 time is measured and on the date from which it is counted, here that of the quotes. \citet[footnote~4]{ulrich2020option}
 suggest a volatility that is linear in $\log T$, which is close to it. The usual rule takes a total variance at the money
 that is linear in time, which does not depend on this date. The two choices differ where the listed expiries are far apart.
-For the S\&P~500 in 2026, between expiries that are spaced by a factor of at least five, the linear variance misses the
+For the S\&P~500, between expiries that are spaced by a factor of at least five, the linear variance misses the
 volatility at the money by \nLevelLinearFive\% of its value on average, and the power of time by \nLevelPowerFive\%
 (Section~\ref{S-sec:level} of the supplement compares others).
 
@@ -778,7 +778,7 @@ which is negative on stock indexes. We have no factor for the implicit step and 
 \end{minipage}\hfill
 \begin{minipage}[c]{0.50\textwidth}
 \caption{The relative error of the skew $V'(0)$ between expiries of the S\&P~500, each at least $5$ times as far away as the one before.
-Solid: averages over the 242 days of 2026, at the hidden expiries more than two weeks away. Dotted: their 95\% confidence intervals. Both rules have the volatility
+Solid: averages over the days from June 2023 to December 2026, at the hidden expiries more than two weeks away. Dotted: their 95\% confidence intervals. Both rules have the volatility
 at the money of the hidden expiry, so the usual rule stands here for averages of $V^2$ at equal strike. The horizontal axis is the position $\mu$ of
 \eqref{eq:skew} between the two kept expiries.}
 \label{fig:skew}
@@ -787,11 +787,11 @@ at the money of the hidden expiry, so the usual rule stands here for averages of
 
 \Cref{fig:skew} shows both errors on the S\&P~500. As \eqref{eq:skew} predicts, they are largest halfway between two
 expiries. There averages of $V^2$ at equal strike make the skew too flat by about $12\%$ on average. For averages
-of $V$ along rays the mean error stays within $1\%$ everywhere. The rays make this difference, and the volatility at the
-money hardly matters for it. With that of the hidden expiry itself, the mean size of the error is $2.6\%$ along rays and
-$9.1\%$ at equal strike. With \eqref{eq:level-rule} it is $2.6\%$ and $9.0\%$, and with a linear variance $2.9\%$ and
-$8.7\%$.
-% typed: make paper-figures (means), and check_typed.py from errors.parquet and smiles.parquet of rules-spx-2026.
+of $V$ along rays the mean error stays within $3\%$ everywhere. The rays make this difference, and the volatility at the
+money hardly matters for it. With that of the hidden expiry itself, the mean size of the error is \nSkewRaysOwn\% along rays and
+\nSkewStrikeOwn\% at equal strike. With \eqref{eq:level-rule} it is \nSkewRaysPower\% and \nSkewStrikePower\%, and with a
+linear variance \nSkewRaysLinear\% and \nSkewStrikeLinear\%.
+% typed: make paper-figures (the two means of the figure).
 
 \Cref{tab:factors} compares the rules. With $\rho=2$ the error along rays is still smaller than at equal strike for a constant
 $\gamma$ between $0.5$ and about $1.37$. Averages at equal delta
@@ -802,9 +802,8 @@ At $\gamma=1$ averages of every power of $V$ along rays find the skew exactly, a
 maturities it therefore matters that the strike is scaled by the volatility, and less which power of $V$ is averaged.
 
 For the S\&P~500 we therefore expect a clear gain over equal strike at long maturities. Within the first two weeks we expect
-little: there $\gamma$ is near $3/2$, where averages of $V$ along rays and equal strike have errors of the same size. It is \nGammaShort{} in
-2026 and between \nGammaShortLo{} and \nGammaShortHi{} in three earlier samples
-(Table~\ref{S-tab:maturity-other} of the supplement).
+none: there $\gamma$ is about \nGammaShort{} (\cref{tab:maturity}), slightly above $3/2$, so equal strike should even be a
+little closer.
 
 \section{Tests on hidden expiries}\label{sec:data}
 
@@ -815,19 +814,18 @@ questions of the introduction
 
 \subsection{Design}\label{sec:design}
 
-\paragraph{Quotes.} \Cref{tab:data} lists the quotes. The options are European, except those on single stocks
-(\cref{sec:stocks}). The quotes on the
-S\&P~500 index (SPX), the Nasdaq-100 and the Russell~2000 are the last ones of each day, from ThetaData.
-Each strike gives one quote: that of the put if the strike is below the price of the underlying, and that of the call if it is above. We
+\paragraph{Quotes.} \Cref{tab:data} lists the quotes. They are the last ones of each day from June 2023 to December 2026, from
+ThetaData, on the S\&P~500 index (SPX), the Nasdaq-100, the Russell~2000 and single stocks (\cref{sec:stocks}). The options
+on the indexes are European. Each strike gives one quote: that of the put if the strike is below the price of the underlying, and that of the call if it is above. We
 use the quote if its bid is positive and below its ask. We keep the expiries between two days and three years with at least
 twelve such quotes. Every expiry, hidden or not, has its own forward, because the rules interpolate volatilities and not
 forwards. On the indexes it comes from put--call parity, together with the discount factor.
 
 \begin{table}[t]
 \centering\small
-\begin{tabular}{@{}llrc@{}}
+\begin{tabular}{@{}lrc@{}}
 \toprule
-options on & period & days & expiries a day\\
+options on & days & expiries a day\\
 \midrule
 \rows{samples}
 \bottomrule
@@ -876,7 +874,7 @@ weight is \eqref{eq:weight} with $f(V)$ in place of $V^\rho$. For the others we 
 \paragraph{Chains.} A \emph{chain} says which expiries of a day we keep and which we hide. In the \emph{full} chain we hide
 every third expiry.
 The other four keep fewer expiries. The two \emph{sparse} chains keep the first expiry, then each time the next one whose
-maturity is longer by a factor of at least $e^{0.8}\approx2.2$, or $e^{1.6}\approx5$. For SPX these are about seven and four
+maturity is longer by a factor of at least $e^{0.8}\approx2.2$, or $e^{1.6}\approx5$. For the S\&P~500 these are about seven and four
 expiries. The \emph{monthly} chain keeps the standard monthly contracts, and the
 \emph{cycle} only the four of them that an underlying without weekly expiries has. These are the contracts of the next two
 months, and after them the next two in a fixed sequence of months, one every quarter. The sequence can start in January,
@@ -886,15 +884,13 @@ these four chains we hide every second one of the other expiries.
 \paragraph{Errors.} The error of a price is its distance to the bid--ask spread, and it is zero inside the spread. We give it in
 \emph{half-spreads}, that is, in units of half the spread. A rule is $x\%$ closer to the quotes than another one if its error
 is $x\%$ lower.
-For SPX in 2026 half a spread at the money is about
-$\nHalfSpread$ basis points of volatility on average over the hidden expiries, and about $8$ in the median
+For the S\&P~500 half a spread at the money is about
+$\nHalfSpread$ basis points of volatility on average over the hidden expiries, and about $9$ in the median
 (\cref{fig:quotes}). The error of a day is the mean over its hidden quotes. We report means over days with their standard
 errors, and changes from one rule to another with 95\% intervals. Both come from a
 bootstrap that resamples blocks of four weeks, because the difference between two rules in one week has a
-correlation of about $0.5$ with that in the next. SPX in 2026 has only \nBlocksSpx{} blocks, so its intervals are rough.
+correlation of about $0.6$ with that in the next.
 Unless we say otherwise, the hidden expiries are more than two weeks away.
-\Cref{tab:usual,tab:free,tab:cost,tab:variants} leave out SPX in 2025. Its errors are in Tables~\ref{S-tab:tested}
-and~\ref{S-tab:levels-used} of the supplement, but not those of the other rules of \cref{tab:free,tab:cost}.
 Section~\ref{S-sec:details} of the supplement has further details of the evaluation.
 
 \paragraph{Tests of the differences.} The standard errors do not tell whether two rules differ, because the errors of two
@@ -1222,7 +1218,7 @@ SVI. On ordinary days no change is larger than about 1\% (Table~\ref{S-tab:stock
 
 The choice of the rule matters when listed expiries are far apart and the whole surface between them is needed. On the chain
 of the S\&P~500 with the factor $2.2$, for example, the error of the local volatility is $\nLocalPointsUsualTwo$ basis points
-with the usual rule and $\nLocalPointsRaysTwo$ with ours, on average over 2026. For a price at one date the choice often
+with the usual rule and $\nLocalPointsRaysTwo$ with ours. For a price at one date the choice often
 matters little. On the same chain the two rules differ by $\nSwap$ basis points for a variance swap, when half the spread of
 the options that replicate it is worth $\nSwapHalf$ (Table~\ref{S-tab:money} of the supplement). Where all expiries are listed,
 the choice hardly changes a price.
