@@ -36,13 +36,14 @@ Numbers with the letters SM belong to this supplement, all others to the article
 section opens with the question that it answers and with the section of the article that
 it belongs to.
 
+% HOLD: the names of the levels and of the rules, and which level each table has.
 \paragraph{Names.} A rule has a \emph{guarantee} if it excludes static arbitrage between two smiles. For some rules this
-takes a condition on each smile. The \emph{level} of a rule is its volatility at the money between two expiries. The \emph{usual rule} averages $V^2$ at equal strike with the \emph{linear} level, a total
-variance at the money that is linear in time. All other averages have the level \eqref{A-eq:level-rule}, a \emph{power of
-time}, unless a table says otherwise. The \emph{hidden} level is the volatility at the money of the hidden expiry, cut to the
-range of its two neighbors. \emph{Equal strike} stands for averages of $V^2$ at equal strike and \emph{rays} for averages of
+takes a condition on each smile. The \emph{level} of a rule is its volatility at the money between two expiries. The \emph{usual rule} averages $V^2$ at equal strike with the \emph{linear} level, the
+interpolated volatility at the money \eqref{A-eq:linear} of the article. All other averages have the level
+\eqref{eq:level-rule}, a \emph{power of time}, unless a table says otherwise. The \emph{hidden} level is the observed volatility
+at the money of the article, that of the hidden expiry. \emph{Equal strike} stands for averages of $V^2$ at equal strike and \emph{rays} for averages of
 $V$ along rays. \emph{White's rule} averages $\log V$ at equal $k/\sqrt T$, and averages of the \emph{shape} are those of
-$V^2/V(0)^2$ at equal $k/V(0)$.
+$V^2/V(0)^2$ at equal $k/V(0)$. In the tables an average is named as in the article, by the coordinate and the quantity averaged.
 
 \paragraph{Chains, fits and errors.} The chains are those of Section~\ref{A-sec:design} of the article: the \emph{full} chain,
 the \emph{monthly} chain, the \emph{cycle}, whose errors are means over its three cases, and the two \emph{sparse} chains,
@@ -55,9 +56,23 @@ that resamples blocks of four weeks.
 
 \section{The volatility at the money}\label{sec:level}
 
-\question{Why does a linear level fail, and how good are other ones?}{Sections~\ref{A-sec:skew}
+\question{Why does a linear level fail, and how good are other ones?}{Sections~\ref{A-sec:surface}
 and~\ref{A-sec:design}}%
-Between distant expiries the linear level is too high. \Cref{tab:atm} compares it with others on the S\&P~500.
+Besides the linear level one can take the \emph{power of time}: at an expiry $T$ between $T_i$ and
+$T_{i+1}$,
+\begin{equation}\label{eq:level-rule}
+  V_T(0)=V_i(0)^{1-s}\,V_{i+1}(0)^{s},\qquad
+  s=\frac{\log(T/T_i)}{\log(T_{i+1}/T_i)} .
+\end{equation}
+The total variance at the money is then a power of time between the two expiries. This level increases with time, and it is
+exact if the implied volatility at the money is constant between the two expiries. It has no parameter, but it depends on the
+date from which time is counted, here that of the quotes. The linear level does not depend on this date.
+\citet[footnote~4]{ulrich2020option} suggest a volatility that is linear in $\log T$, which is close to the power of time.
+
+% HOLD: all numbers of this section, for the calendar results.
+The two levels differ where the listed expiries are far apart. For the S\&P~500, between expiries that are spaced by a factor of
+at least five, the linear level misses the volatility at the money by \nLevelLinearFive\% of its value on average, and the power
+of time by \nLevelPowerFive\%. Between distant expiries the linear level is too high. \Cref{tab:atm} compares it with others on the S\&P~500.
 The power of time is the best of the five levels that use the two
 neighbors only, or within $0.02$ percentage points of the best. Six smooth curves through all kept expiries are mostly a
 little better on the sparse chains and worse on the full one.
@@ -88,12 +103,11 @@ the puts, and most of the quotes are puts. Along rays the error of the skew is s
 that of the level shows. A rule therefore gains little or loses if it corrects only one of the
 two.
 
-\Cref{tab:linear} is Table~\ref{A-tab:usual} of the article with the linear level, with which equal strike is the usual rule.
-In every row and with either fit, averages of $V$ and of $V^2$ along rays are closer to the quotes with the power of time.
+\Cref{tab:power} has the rules of Table~\ref{A-tab:usual} of the article with the power of time. In every row and with either fit, averages of $V$ and of $V^2$ along rays are closer to the quotes with the power of time.
 With the linear level, averages of $V$ along rays are still closer than the usual rule on the Nasdaq-100 and the Russell~2000,
 but farther on the cycle and the monthly chain of the S\&P~500.
 
-% linear.tex of make_numbers.py.
+% power.tex of make_numbers.py.
 \begin{table}[tbp]
 \centering\footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -101,15 +115,14 @@ but farther on the cycle and the monthly chain of the S\&P~500.
 \toprule
  & \multicolumn{3}{c}{CVI} & \multicolumn{3}{c}{raw SVI}\\
 \cmidrule(lr){2-4}\cmidrule(l){5-7}
-chain & $V$ along rays & $V^2$ along rays & usual rule & $V$ along rays & $V^2$ along rays & usual rule\\
+chain & $k$, $V^2$ & $k/V$, $V^2$ & $k/V$, $V$ & $k$, $V^2$ & $k/V$, $V^2$ & $k/V$, $V$\\
 \midrule
-\rows{linear}
+\rows{power}
 \bottomrule
 \end{tabular}
-\caption{Averages along rays with the linear level, next to the usual rule: errors, standard errors and asterisks as in
-Table~\ref{A-tab:usual} of the article. The first of the three columns of a fit is the one that its asterisks refer to, and the
-smallest of the three errors is in bold.}
-\label{tab:linear}
+\caption{Averages of $V^2$ at equal strike and averages along rays, all with the power of time: errors and standard errors as in
+Table~\ref{A-tab:usual} of the article. The asterisks and the bold numbers compare the three rules with the same fit.}
+\label{tab:power}
 \end{table}
 
 \section{All rules on the full chains}\label{sec:rules}
@@ -136,16 +149,15 @@ difference has no asterisk. The reverse does not occur.
 \begin{table}[tbp]
 \centering\footnotesize
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}llccc@{}}
+\begin{tabular}{@{}lccc@{}}
 \toprule
-average of & at equal & S\&P 500 & Nasdaq-100 & Russell 2000\\
+rule & S\&P 500 & Nasdaq-100 & Russell 2000\\
 \midrule
-\multicolumn{5}{@{}l}{\emph{Rules that exclude arbitrage}}\\
+\multicolumn{4}{@{}l}{\emph{Rules that exclude arbitrage}}\\
 \rows{rules-full}
 \bottomrule
 \end{tabular}
-\caption{Errors of all rules on the full chains. All rules but the usual one, the row
-``$V^2$, linear in time'', have the level \eqref{A-eq:level-rule}. The first two rows exclude arbitrage under the
+\caption{Errors of all rules on the full chains. All rules but the usual one have the level \eqref{eq:level-rule}. The first two rows exclude arbitrage under the
 condition \eqref{A-eq:condition} on each smile, the others of the
 upper part without a condition. The rules of the lower part have no guarantee. The local volatility constant in time, the implicit step and the Bass martingale give no price at some
 hidden expiries, and their errors leave out the days of these (\cref{sec:models}).}
@@ -158,10 +170,10 @@ hidden expiries, and their errors leave out the days of these (\cref{sec:models}
 \setlength{\tabcolsep}{2pt}
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
- & \multicolumn{6}{c}{change (\%) of the error to averages of $V$ along rays, from}\\
+ & \multicolumn{6}{c}{change (\%) of the error to $k/V$, $V$ from}\\
 \cmidrule(l){2-7}
-options on, & $V^2$ along & equal & local & implicit & & call\\
-\enspace chain & rays & probability & volatility & step & Bass & prices\\
+options on, & $k/V$, & equal & local & implicit & & call\\
+\enspace chain & $V^2$ & probability & volatility & step & Bass & prices\\
 \midrule
 \rows{intervals}
 \bottomrule
@@ -189,11 +201,10 @@ one against White's rule (95\% interval from \nPoolWhiteLo\% to \nPoolWhiteHi\%)
 All rows count alike, although they share days and markets. The intervals take
 this into account, because the blocks of the calendar are drawn for all rows together.
 
-\paragraph{Where the cost comes from.} The skew explains a part of it. In Table~\ref{A-tab:factors} of the article, White's
-rule has the factor $(\gamma-1)^2$ and averages of $V$ along rays $\gamma(\gamma-1)$, so White's rule has the smaller error of
-the skew if $\gamma>\frac12$ and $\gamma\ne1$. Averages of the shape have the same factor as White's rule: with the weight $s$
-of \eqref{A-eq:level-rule} they put the points $(\log V(0),\,V'(0))$ on a chord. At equal delta the factor is that of our
-rule, to leading order, and there the guarantee costs nothing.
+\paragraph{The skew of these rules.} In Table~\ref{A-tab:factors} of the article, White's rule has the factor $(\gamma-1)^2$, if
+the implied volatility at the money is the same at all expiries. Averages of the shape have the same factor: with the weight $s$
+of \eqref{eq:level-rule} they put the points $(\log V(0),\,V'(0))$ on a chord. At equal delta the factor is that of averages of
+$V$ along rays, to leading order.
 
 % changes.tex of make_numbers.py.
 \begin{table}[tbp]
@@ -201,9 +212,9 @@ rule, to leading order, and there the guarantee costs nothing.
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}llcccc@{}}
 \toprule
- & & \multicolumn{4}{c}{change (\%) of the error to averages of $V$ along rays, from}\\
+ & & \multicolumn{4}{c}{change (\%) of the error to $k/V$, $V$ from}\\
 \cmidrule(l){3-6}
-options on & chain & usual rule & equal $d_1$ & equal $d_2$ & White's rule\\
+options on & chain & usual rule & $d_1$, $V$ & $d_2$, $V$ & $k/\sqrt T$, $\log V$\\
 \midrule
 \rows{changes}
 \bottomrule
@@ -219,8 +230,8 @@ negative change means a smaller error along rays.}
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}llccccccc@{}}
 \toprule
- & & $V$ along & usual & equal & White's & equal & equal &\\
-options on & chain & rays & rule & strike & rule & $d_1$ & $d_2$ & shape\\
+ & & $k/V$, & usual & $k$, & $k/\sqrt T$, & $d_1$, & $d_2$, & $k/V(0)$,\\
+options on & chain & $V$ & rule & $V^2$ & $\log V$ & $V$ & $V$ & $V^2/V(0)^2$\\
 \midrule
 \rows{loose}
 \bottomrule
@@ -234,8 +245,8 @@ options on & chain & rays & rule & strike & rule & $d_1$ & $d_2$ & shape\\
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}llccccccc@{}}
 \toprule
- & & $V$ along & usual & equal & White's & equal & equal &\\
-options on & chain & rays & rule & strike & rule & $d_1$ & $d_2$ & shape\\
+ & & $k/V$, & usual & $k$, & $k/\sqrt T$, & $d_1$, & $d_2$, & $k/V(0)$,\\
+options on & chain & $V$ & rule & $V^2$ & $\log V$ & $V$ & $V$ & $V^2/V(0)^2$\\
 \midrule
 \rows{loose-second}
 \bottomrule
@@ -303,8 +314,8 @@ lower. The coordinate $k/V$ moves only as fast as the volatility grows, and aver
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}llcccccc@{}}
 \toprule
- & & $V$ along & usual & White's & equal & equal &\\
-options on & expiries kept & rays & rule & rule & $d_1$ & $d_2$ & shape\\
+ & & $k/V$, & usual & $k/\sqrt T$, & $d_1$, & $d_2$, & $k/V(0)$,\\
+options on & expiries kept & $V$ & rule & $\log V$ & $V$ & $V$ & $V^2/V(0)^2$\\
 \midrule
 \rows{surfaces}
 \bottomrule
@@ -336,8 +347,8 @@ nights with CVI, and on \nNightsAllSecondLo\% to \nNightsAllSecondHi\% with raw 
 \setlength{\tabcolsep}{3.8pt}
 \begin{tabular}{@{}llccccrr@{}}
 \toprule
- & & White's & with the & $V$ along & change (\%), & days with a & nights with\\
-options on & chain & rule & test & rays & from rays & failure (\%) & a change (\%)\\
+ & & $k/\sqrt T$, & with the & $k/V$, & change (\%) & days with a & nights with\\
+options on & chain & $\log V$ & test & $V$ & from $k/V$, $V$ & failure (\%) & a change (\%)\\
 \midrule
 \rows{tested}
 \bottomrule
@@ -354,8 +365,8 @@ days on which a pair fails the test, and the share of the nights on which a pair
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}llcccccc@{}}
 \toprule
- & & $V$ along & usual & White's & equal & equal &\\
-options on & expiries kept & rays & rule & rule & $d_1$ & $d_2$ & shape\\
+ & & $k/V$, & usual & $k/\sqrt T$, & $d_1$, & $d_2$, & $k/V(0)$,\\
+options on & expiries kept & $V$ & rule & $\log V$ & $V$ & $V$ & $V^2/V(0)^2$\\
 \midrule
 \rows{surfaces-second}
 \bottomrule
@@ -445,7 +456,7 @@ from that of the usual rule.}
 \setlength{\tabcolsep}{5pt}
 \begin{tabular}{@{}llccc@{}}
 \toprule
- & & \multicolumn{3}{c}{change from equal strike to rays (\%), by the level}\\
+ & & \multicolumn{3}{c}{change (\%) from $k$, $V^2$ to $k/V$, $V$, by the level}\\
 \cmidrule(l){3-5}
 data & chain & linear & power of time & hidden\\
 \midrule
@@ -518,16 +529,17 @@ direction with raw SVI.
 % usual-second.tex of make_numbers.py.
 \begin{table}[tbp]
 \centering\footnotesize
-\setlength{\tabcolsep}{3.4pt}
-\begin{tabular}{@{}llcccc@{}}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccccc@{}}
 \toprule
-options on & chain & $V$ along rays & $V^2$ along rays & usual rule & equal strike\\
+options on, & \multicolumn{3}{c}{interpolated volatility at the money} & \multicolumn{3}{c}{observed volatility at the money}\\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+\enspace chain & $k$, $V^2$ & $k/V$, $V^2$ & $k/V$, $V$ & $k$, $V^2$ & $k/V$, $V^2$ & $k/V$, $V$\\
 \midrule
 \rows{usual-second}
 \bottomrule
 \end{tabular}
-\caption{The same as Table~\ref{A-tab:usual} of the article, with raw SVI: errors with standard errors in parentheses, the
-smallest error of each row in bold, and an asterisk where an error differs significantly from that in the first column.}
+\caption{The same as Table~\ref{A-tab:usual} of the article, with raw SVI.}
 \label{tab:usual-second}
 \end{table}
 
@@ -552,7 +564,7 @@ zero.
  & \multicolumn{2}{c}{factor $2.2$, change (\%) from} &
  \multicolumn{2}{c}{factor $5$, change (\%) from}\\
 \cmidrule(lr){2-3}\cmidrule(l){4-5}
- & usual rule & equal strike & usual rule & equal strike\\
+ & usual rule & $k$, $V^2$ & usual rule & $k$, $V^2$\\
 \midrule
 \multicolumn{5}{@{}l}{\emph{S\&P 500}}\\
 \rows{robust-spx}
@@ -578,7 +590,7 @@ usual rule and from equal strike.}
  & \multicolumn{2}{c}{factor $2.2$, change (\%) from} &
  \multicolumn{2}{c}{factor $5$, change (\%) from}\\
 \cmidrule(lr){2-3}\cmidrule(l){4-5}
- & usual rule & equal strike & usual rule & equal strike\\
+ & usual rule & $k$, $V^2$ & usual rule & $k$, $V^2$\\
 \midrule
 \multicolumn{5}{@{}l}{\emph{S\&P 500}}\\
 \rows{regions-spx}
@@ -601,10 +613,9 @@ from the money.}
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lccccc@{}}
 \toprule
- & \multicolumn{3}{c}{error} & \multicolumn{2}{c}{change along rays (\%), from}\\
+ & \multicolumn{3}{c}{error} & \multicolumn{2}{c}{change (\%) to $k/V$, $V$ from}\\
 \cmidrule(lr){2-4}\cmidrule(l){5-6}
- & usual & $V^2$ at & $V$ along & usual & equal\\
- & rule & equal strike & rays & rule & strike\\
+ & usual rule & $k$, $V^2$ & $k/V$, $V$ & usual rule & $k$, $V^2$\\
 \midrule
 \multicolumn{6}{@{}l}{\emph{S\&P 500}}\\
 \rows{monthly-spx}
@@ -628,7 +639,7 @@ from the money.}
  & & \multicolumn{3}{c}{error (points)} & \multicolumn{3}{c}{inside the spread
  (\%)}\\
 \cmidrule(lr){3-5}\cmidrule(l){6-8}
-data & chain & usual & strike & rays & usual & strike & rays\\
+data & chain & usual rule & $k$, $V^2$ & $k/V$, $V$ & usual rule & $k$, $V^2$ & $k/V$, $V$\\
 \midrule
 \rows{points-spx}
 \rows{points-ndx}
@@ -648,7 +659,7 @@ have?}{Section~\ref{A-sec:stocks}}%
 The chains of single stocks are sparse by themselves at short maturities. Their expiries are
 a week apart, so the second one is usually at least twice as far away as the first. Every
 quarter the company announces its results, and the smiles of all later expiries contain the
-variance of this event \citep[equation~(3)]{dubinsky2019option}. No measure of time accounts for its size. So in \cref{tab:stocks,tab:stock-rules} every
+variance of this event \citep[equation~(3)]{dubinsky2019option}. The time to expiry says nothing about its size. So in \cref{tab:stocks,tab:stock-rules} every
 rule has the hidden level, which nobody knows in practice, and the errors compare the
 coordinates only. Table~\ref{A-tab:stock-levels} of the article has the errors with the levels that can be computed.
 
@@ -694,7 +705,7 @@ twice as large, and the changes are similar, except in the row with the event in
 \toprule
  & & & \multicolumn{3}{c}{calls} & \multicolumn{3}{c}{options out of the money}\\
 \cmidrule(lr){4-6}\cmidrule(l){7-9}
-days & expiries & closes & strike & rays & change (\%) & strike & rays
+days & expiries & closes & $k$, $V^2$ & $k/V$, $V$ & change (\%) & $k$, $V^2$ & $k/V$, $V$
  & change (\%)\\
 \midrule
 \rows{stocks}
@@ -744,7 +755,7 @@ of the level. On ordinary days all intervals contain zero. With raw SVI no chang
 \toprule
  & \multicolumn{3}{c}{before results} & \multicolumn{3}{c}{ordinary days}\\
 \cmidrule(lr){2-4}\cmidrule(l){5-7}
-level & strike & rays & change (\%) & strike & rays & change (\%)\\
+level & $k$, $V^2$ & $k/V$, $V$ & change (\%) & $k$, $V^2$ & $k/V$, $V$ & change (\%)\\
 \midrule
 \rows{stocks-local}
 \bottomrule
@@ -767,13 +778,13 @@ bid nor its ask has an implied volatility.
 \begin{table}[tbp]
 \centering\footnotesize
 \setlength{\tabcolsep}{1.3pt}
-\begin{tabular}{@{}lllcccccccccc@{}}
+\begin{tabular}{@{}llcccccccccc@{}}
 \toprule
  & & & \multicolumn{5}{c}{CVI} & \multicolumn{5}{c}{raw SVI}\\
 \cmidrule(lr){4-8}\cmidrule(l){9-13}
  & & & \multicolumn{2}{c}{before results} & \multicolumn{2}{c}{ordinary} & event
  & \multicolumn{2}{c}{before results} & \multicolumn{2}{c}{ordinary} & event\\
-average of & at equal & proof & second & all & second & all & between & second & all
+rule & proof & second & all & second & all & between & second & all
  & second & all & between\\
 \midrule
 \rows{stocks-rules}
@@ -782,7 +793,7 @@ average of & at equal & proof & second & all & second & all & between & second &
 \caption{Single stocks: errors of all rules on calls with the hidden level, when the second
 expiry after the announcement is hidden, or all between the first and the last. The column
 ``proof'' says whether the rule excludes arbitrage for smiles with straight wings, under a
-condition on each smile ($V$ and $V^2$ at equal $k/V$) or without one. The second rule takes the variance of the event out of
+condition on each smile ($k/V$, $V$ and $k/V$, $V^2$) or without one. The second rule takes the variance of the event out of
 the later smile, averages the rest at equal strike, and adds the variance back. Without an
 event between the two kept expiries it is the first rule. Over all ten columns, normal volatility gave no price at \nClosesNoneNormal{} closes, the local volatility constant in time at
 \nClosesNoneLocal{}, the Bass martingale at \nClosesNoneBass{},
@@ -795,7 +806,7 @@ $\max(V_a,\lambda V_b)$ has the largest $\lambda\le1$ at which its volatility at
 \section{Maturities}\label{sec:maturities}
 
 \question{At which maturities do the rays help, and does the skew at the money explain
-it?}{Sections~\ref{A-sec:skew}, \ref{A-sec:maturity} and~\ref{A-sec:stocks}}%
+it?}{Sections~\ref{A-sec:skew}, \ref{A-sec:evidence} and~\ref{A-sec:stocks}}%
 The skew at the money explains the gain on the indexes. By
 Proposition~\ref{A-prop:chord}, averages of $V$ along rays find the skew exactly if $V(0)V'(0)$ is an affine function of $V(0)$
 over the expiries, and averages of $V^2$ at equal strike if it is one of $V(0)^2$. \Cref{tab:lines} tests both. Beyond
@@ -890,8 +901,8 @@ are \nProductsLo{} to \nProductsHi{} times smaller.
 \toprule
  & \multicolumn{2}{c}{full chain} & \multicolumn{4}{c}{factor $2.2$}\\
 \cmidrule(lr){2-3}\cmidrule(l){4-7}
- & half & usual & half & usual & $V^2$ at & call\\
- & spread & rule & spread & rule & equal strike & prices\\
+ & half & usual & half & usual & $k$, & call\\
+ & spread & rule & spread & rule & $V^2$ & prices\\
 \midrule
 \rows{money-spx}
 \bottomrule
@@ -914,7 +925,7 @@ hidden expiries, on average over the strikes at $0$, $\pm1$ and $\pm2$ standard 
 Averages along rays are closer to it than the usual rule on every sparse chain. The local
 variance is $\partial_T(V^2)/g$, with $g$ from the smile at the hidden expiry. The derivative
 in time is a difference at equal strike between two dates: the closest expiry of the full
-chain that is at least 15\% later in trading days, and the closest one at least 13\% earlier. For
+chain that is at least 15\% later, and the closest one at least 13\% earlier. For
 the full chain the three smiles are those fitted there, so no rule enters. For a rule they
 are what it gives at the same three dates between the two kept neighbors.
 
@@ -923,9 +934,9 @@ are what it gives at the same three dates between the two kept neighbors.
 \centering\footnotesize
 \begin{tabular}{@{}llccccl@{}}
 \toprule
- & & \multicolumn{3}{c}{error (points)} & change along rays (\%) & days on which\\
+ & & \multicolumn{3}{c}{error (points)} & change (\%) to $k/V$, $V$ & days on which\\
 \cmidrule(lr){3-5}
-data & chain & usual & strike & rays & from the usual rule & rays are closer\\
+data & chain & usual rule & $k$, $V^2$ & $k/V$, $V$ & from the usual rule & rays are closer\\
 \midrule
 \rows{local-spx}
 \rows{local-ndx}
@@ -971,7 +982,7 @@ we compute them?}{Section~\ref{A-sec:guarantee}}%
 All rules start from the same two fitted smiles, here $V_a$ and $V_b$, with their
 wings beyond the quotes. The call prices $C_a$ and $C_b$ are known at every strike $K=e^k$. Let $t$ run from
 $1$ at the first expiry, with the prices $C_a$, to $2$ at the second one, with $C_b$. We
-solve each of the first three models once for a pair, and take its prices at the $t$ at which the volatility at the money is \eqref{A-eq:level-rule}.
+solve each of the first three models once for a pair, and take its prices at the $t$ at which the volatility at the money is \eqref{eq:level-rule}.
 
 \paragraph{Local volatility constant in time.} The prices solve $\partial_tC=D(K)\,\partial_{KK}C$ from $C_a$ on.
 We change $D$ until they meet $C_b$ at $t=2$, up to $10^{-7}$ of the volatility where the price is above
@@ -995,8 +1006,8 @@ order of the rules in every row of that table is the same. Appendix~\ref{A-app:s
 neither this rule nor the implicit step.
 
 \paragraph{Averages of call prices.} These are $(1-s)\,C_a+s\,C_b$, with one $s$ for all strikes that
-gives \eqref{A-eq:level-rule} at the money. They need no grid, and they bend flat smiles
-(Section~\ref{A-sec:strike}).
+gives \eqref{eq:level-rule} at the money. They need no grid, and they bend flat smiles
+(Appendix~\ref{A-app:strike}).
 
 % typed: numbers/refine.py.
 \paragraph{Finer grids.} The large errors do not come from the grids. On the two sparse chains of five closes, we computed the first three models
@@ -1010,11 +1021,8 @@ again with grids twice as fine. No error at the 175 hidden expiries changed by m
   Records of the indexes at strikes that are not multiples of 5 points belong to no contract and are left
   out. An expiry without usable put--call parity gets its forward and its discount
   factor by interpolation in time.
-\item[Chains.] Two days, two weeks, the classes of maturity and the factors $2.2$ and $5$ are in calendar time. The
-  full chain hides every third expiry from the third one on, but never the last. A chain needs at least three kept
+\item[Chains.] The full chain hides every third expiry from the third one on, but never the last. A chain needs at least three kept
   expiries and one hidden one, so the chains of a market can have different days.
-\item[Time.] A contract that settles at the open of the $n$-th trading day is $n-0.4$ days away. The measure of time does
-  not change the quoted total volatilities. It enters the rules by their level.
 \item[The hidden level.] It is interpolated linearly between the quoted volatilities next to $k=0$. For the errors of
   the skew it comes from the smiles fitted to all expiries.
 \item[Means and intervals.] A change is the ratio of two means over days, minus one, and not a mean of daily ratios.
