@@ -118,10 +118,10 @@ def test_a_window_fits_in_one_request():
 
 def test_the_list_of_announcements():
   a = theta_stock.announcements()
-  assert len(a) == 181
+  assert len(a) == 257
   assert a.symbol.nunique() == 19
   assert not a.duplicated(["symbol", "day"]).any()
-  assert a.day.between("2023-06-01", "2025-12-31").all()
+  assert a.day.between("2023-06-01", "2026-12-31").all()
   assert set(a.session) == {"before", "after"}
   gap = (pd.to_datetime(a["next"]) - pd.to_datetime(a.day)).dt.days
   assert gap.between(63, 127).all()

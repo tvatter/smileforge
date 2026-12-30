@@ -99,6 +99,8 @@ RATES = pd.Series(
     "2025-09-18": 4.10,
     "2025-10-30": 3.88,
     "2025-12-11": 3.64,
+    "2026-09-17": 3.88,
+    "2026-12-10": 4.14,
   }
 )
 TABLES = ("errors", "gaps", "fits", "chains", "local")
@@ -397,13 +399,17 @@ def _worker(job):
 
 
 def jobs():
-  """The snapshots of all announcements, with the announcement and the
-  window."""
+  """The snapshots of all announcements in the period of the paper, with the
+  announcement and the window. The closes are in the period, too."""
+  from .__main__ import in_period
+
   every = (
     (str(path(DATA, a["symbol"], day).relative_to(DATA)), a, window)
     for a in announcements().to_dict("records")
+    if in_period(a["day"].replace("-", ""))
     for window, days in windows(a["day"], a["session"]).items()
     for day in days
+    if in_period(f"{day:%Y%m%d}")
   )
   return [job for job in every if (DATA / job[0]).exists()]
 

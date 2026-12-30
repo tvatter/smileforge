@@ -254,18 +254,30 @@ def test_records_of_no_contract_are_left_out(name):
     pd.testing.assert_frame_equal(quotes(got), quotes(want))
 
 
-def test_the_days_of_ndx_and_rut(monkeypatch, tmp_path):
+def test_the_days_of_an_index(monkeypatch, tmp_path):
   main = pytest.importorskip("experiments.benchmark.__main__")
   monkeypatch.setattr(main, "ROOT", tmp_path)
-  folder = tmp_path / "snapshots" / "ndx"
-  folder.mkdir(parents=True)
-  # The access test, two ordinary days with an early close and a day without a
-  # forward between them, and a later day.
-  days = "20230601", "20230602", "20231124", "20240425", "20261218", "20261221"
-  for d in days:
-    (folder / f"NDX_thetadata_{d}T210000Z.parquet").touch()
-  assert main.keys("ndx") == [
-    f"snapshots/ndx/NDX_thetadata_{d}T210000Z.parquet"
-    for d in ("20230602", "20261218")
-  ]
-  assert main.keys("rut") == []
+  first, last = main.PERIOD
+  before, after = (
+    f"{pd.Timestamp(d) + pd.Timedelta(days=n):%Y%m%d}"
+    for d, n in ((first, -1), (last, 1))
+  )
+  # Between two ordinary days an early close, and one without a forward on NDX.
+  every = before, first, "20231124", "20240425", last, after
+  for name in ("spx", "ndx"):
+    folder = tmp_path / "snapshots" / name
+    folder.mkdir(parents=True)
+    for d in every:
+      (folder / f"{name.upper()}_thetadata_{d}T210000Z.parquet").touch()
+  (folder.parent / "spx" / "SPX_yfinance_20240426T200000Z.parquet").touch()
+
+  def days(dataset):
+    return [key[-24:-16] for key in main.keys(dataset)]
+
+  assert days("spx") == [first, "20240425", last]
+  assert days("ndx") == [first, last]
+  assert days("rut") == []
+  monkeypatch.setattr(main, "PERIOD", ("20240101", "20241231"))
+  assert days("spx") == ["20240425"]
+  with pytest.raises(SystemExit, match="Unknown"):
+    main.keys("spx-2023-24")
