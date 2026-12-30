@@ -221,9 +221,9 @@ respectively. We let $V_T(0)$ be a power of time (\cref{sec:skew}), but it remai
 Both rules have a guarantee, under one condition on each fitted
 smile. We recommend the first, averages of $V$, which is nearly as accurate as the rules without a guarantee. The second,
 averages of $V^2$, is the usual rule with rays in place of strikes. It is less accurate, but its condition is
-weaker in the sharp form of \cref{thm:variance}.
+weaker in the sharp form \eqref{eq:level}.
 
-\emph{The guarantee} is \cref{thm:black,thm:variance}. Let the two smiles be ordered in time and free of butterfly
+\emph{The guarantee} is \cref{thm:rays}. Let the two smiles be ordered in time and free of butterfly
 arbitrage. If each of them satisfies
 \begin{align}
   V^2-k\,V\,V'&\le24 &&\text{for averages of $V$, or}\label{eq:condition}\\
@@ -238,7 +238,7 @@ to $490\%$ at one year, and \eqref{eq:variance} always holds. In the wings a sec
 \eqref{eq:condition}, and wings with a total variance that is linear in $k$ always satisfy it. A smile that rises on both
 sides of the money always satisfies \eqref{eq:variance}. On the rays between the quotes of two neighboring smiles, all smiles in
 our data satisfy \eqref{eq:condition} with much room, and this implies the sharp condition for averages of $V^2$: the left side of
-\eqref{eq:condition} is at most $\nReachMost$. The theorems hold because, along a ray and under the condition, the
+\eqref{eq:condition} is at most $\nReachMost$. The theorem holds because, along a ray and under the condition, the
 density is a positive factor times a concave function of the averaged quantity and its derivatives. So where the two fitted
 smiles have nonnegative densities, the one in between has, too.
 
@@ -246,7 +246,7 @@ smiles have nonnegative densities, the one in between has, too.
 like, in value and slope, and a butterfly on their average can still have a negative price. So no bound like
 \eqref{eq:condition} or \eqref{eq:variance} can work there. With White's rule the same can happen at any strike, also at the
 money. And a smooth rule that computes each price from the two prices at the same strike cannot exclude arbitrage, keep flat
-smiles flat, and interpolate (\cref{thm:strike}). The constant 24 in \eqref{eq:condition} cannot be raised either.
+smiles flat, and interpolate (\cref{thm:strike}). The number 24 cannot be raised in either condition (\cref{thm:constant}).
 
 \emph{The rays also explain the accuracy} (\cref{sec:skew}). Averages of $V$ along rays reproduce the skew exactly if, over
 the expiries, $V(0)V'(0)$ is an affine function of $V(0)$. On the S\&P~500 this nearly holds beyond two weeks. At the rate at which
@@ -373,7 +373,7 @@ One theorem covers both rules. It averages a power $V^\rho$ of the total volatil
 $V$ and $\rho=2$ for those of $V^2$. It is about any two smiles $V_a$ and $V_b$ and a fixed weight $u$. \Cref{sec:surface}
 applies it to $V_i$ and $V_{i+1}$ and lets the weight depend on the date.
 
-\begin{theorem}[averages along rays]\label{thm:rays}\label{thm:black}\label{thm:variance}
+\begin{theorem}[averages along rays]\label{thm:rays}
 Let $V_a$ and $V_b$ be two smiles without butterfly arbitrage, let $\rho\ge1$ and $0\le u\le1$, and let
 $v=\bigl((1-u)\,v_a^\rho+u\,v_b^\rho\bigr)^{1/\rho}$ on every ray. Suppose that on almost every ray, at the points where they
 meet it, the two smiles both satisfy
@@ -499,7 +499,7 @@ On the rays between the quotes, the smiles in our data are far below the bound. 
 for all pairs of neighboring smiles, with the two fits of \cref{sec:design}, on the rays between the quotes of both smiles.
 On the indexes and the cryptocurrencies it is at most $\nReachFirst$ with the first fit and $\nReachSecond$ with the second,
 and on single stocks at most $\nReachStock$ and $\nReachStockSecond$. So on these rays all pairs satisfy the condition of
-\cref{thm:black}, and that of \cref{thm:variance}, too.
+\cref{thm:rays} for averages of $V$, and that for averages of $V^2$, too.
 
 Models with events satisfy \eqref{eq:near} too, as long as the volatility is not extreme. Let a price be lognormal with the
 total volatility $s$, apart from some events before the expiry, such as reports or rulings, which are independent of the
@@ -507,8 +507,8 @@ rest. There can be any number of them, of any size, and one can be a default, af
 \cref{lem:events} in the appendix, the smile $V$ of this price satisfies \eqref{eq:near} wherever $V^3\le24\,s$. For an
 expiry in two weeks and a volatility of $20\%$ without the events, this allows an implied volatility of about $500\%$. With a
 default $V$ tends to infinity as $k\to-\infty$, so \eqref{eq:near} holds only down to some strike.
-Far below it \eqref{eq:wing} can fail too, and \cref{thm:black} says nothing about an average of two such smiles there.
-\Cref{thm:variance} still applies as long as both smiles rise away from the money.
+Far below it \eqref{eq:wing} can fail too, and \cref{thm:rays} says nothing about averages of $V$ of two such smiles there.
+For averages of $V^2$ it still applies as long as both smiles rise away from the money.
 
 \subsection{All dates}\label{sec:surface}
 
@@ -756,7 +756,7 @@ are those of \citet[Section~3]{tehranchi2020black}.
 
 \section{The skew between two expiries}\label{sec:skew}
 
-\Cref{thm:black,thm:variance} leave the volatility at the money free. We now choose it, and compute the skew that each rule then
+\Cref{thm:rays} leaves the volatility at the money free. We now choose it, and compute the skew that each rule then
 gives. The result predicts at which maturities the rays help, and \cref{sec:maturity} tests this prediction.
 
 \paragraph{The volatility at the money.} At an expiry $T$ between $T_i$ and $T_{i+1}$ we set
@@ -990,7 +990,7 @@ again. One claim, on the Russell~2000 with CVI, had failed and now passes (Secti
 
 Two more choices came after all results. The first concerns the fits. We had made the claims for another one, a smoothing
 spline of our own, and now use published methods only. The file \texttt{protocol.md} has the results with the spline, with
-which the fifth claim holds. The second concerns arbitrage: we look for it, and check the condition of \cref{thm:black}, only
+which the fifth claim holds. The second concerns arbitrage: we look for it, and check the condition of \cref{thm:rays} for averages of $V$, only
 between the quotes. In this form all other tests have the same outcome with the spline as with CVI. But we had fixed these
 claims for every strike. In that form two more tests fail with CVI, for 9 of the 38,881 pairs of smiles of SPX in 2026 and
 for 52 of the 117,706 pairs of the Nasdaq-100 (Section~\ref{S-sec:claims} of the supplement).
@@ -1213,7 +1213,7 @@ are they significantly closer than any of the three.
 
 \paragraph{What it buys.} We say that a rule \emph{fails} between two neighboring expiries if its prices there have arbitrage
 between the quotes of both smiles, at a place where the two smiles themselves have none. Averages of $V$ and of $V^2$ along
-rays never fail in our data, as \cref{thm:black,thm:variance} say, ray by ray. White's rule does, and one pair of expiries is enough to
+rays never fail in our data, as \cref{thm:rays} says, ray by ray. White's rule does, and one pair of expiries is enough to
 give the whole surface arbitrage. Between all expiries of an index, White's rule fails on \nDaysWhiteLo\% to \nDaysWhiteHi\%
 of the days with the first fit, and on \nDaysSecondLo\% to \nDaysSecondHi\% with the second. Mostly an option then costs less
 than one that expires earlier. On the cycle White's rule fails less often, on at most \nDaysWhiteCycleMost\% of
@@ -1341,13 +1341,13 @@ Our gains on the cycle are evidence for indexes, not for single stocks. Most sin
 expiries of a cycle. An announcement of quarterly results nearly always lies between the last two, which are three months
 apart, and there averages along rays are farther from the quotes than the usual rule (\cref{sec:stocks}).
 
-If one knows the events, their variance belongs on their dates. Let $E(T)$ be the variance of the events scheduled up to $T$,
-estimated for example from the expiries around them. One can take $V_T(0)^2=E(T)+A(T)$, where $A$ is the power of time between
-$V_i(0)^2-E(T_i)$ and $V_{i+1}(0)^2-E(T_{i+1})$. If both values are positive and the second is not below the first, $V_T(0)$ is
-nondecreasing, and our theorems apply as before. We have not tested this choice.
+If one knows the events, their variance belongs on their dates. Let $Q(T)$ be the variance of the events scheduled up to $T$,
+estimated for example from the expiries around them. One can take $V_T(0)^2=Q(T)+R(T)$, where $R$ is the power of time between
+$V_i(0)^2-Q(T_i)$ and $V_{i+1}(0)^2-Q(T_{i+1})$. If both values are positive and the second is not below the first, $V_T(0)$ is
+nondecreasing, and \cref{cor:surface} applies as before. We have not tested this choice.
 
-On the rays between the quotes of two neighboring smiles, all smiles in our data satisfy the condition of \cref{thm:black}
-with much room (\cref{sec:condition}).
+On the rays between the quotes of two neighboring smiles, all smiles in our data satisfy the condition of \cref{thm:rays}
+for averages of $V$ with much room (\cref{sec:condition}).
 Where a smile violates it, averages of $V^2$ along rays, whose
 condition is weaker, can take over between its expiry and the two neighbors. If that condition fails too, one has to fit the
 smile again or to test the surface between the expiries. If two smiles cross, their averages are still free of butterfly

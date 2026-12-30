@@ -104,7 +104,7 @@ July to December 2025 had no part in any choice.}
 \paragraph{The claims.} We call the rays \emph{better} than another rule if their error is
 at least 10\% lower and the 95\% interval of the difference is below zero. \emph{The
 theorem applies} if, on the rays between the quotes of both smiles, every pair of neighboring smiles satisfies the condition
-of Theorem~\ref{A-thm:black} and no average along rays has arbitrage that the two smiles do not have. Every row of \cref{tab:claims,tab:claims-indexes} is a test of its own. The intervals resample
+of Theorem~\ref{A-thm:rays} for averages of $V$ and no average along rays has arbitrage that the two smiles do not have. Every row of \cref{tab:claims,tab:claims-indexes} is a test of its own. The intervals resample
 single weeks, as we had fixed. With blocks of four weeks, as in the other tables, every test has the same outcome.
 \begin{description}[font=\normalfont\itshape,leftmargin=1.2em]
 \item[Set 1, rays with the linear level.] (a)~On sparse chains, beyond two weeks, they are
@@ -624,7 +624,7 @@ options on & chain & pairs & that fall & fall & fall & spread & above (\%) & quo
 \end{table}
 
 \paragraph{The conditions.} \Cref{tab:condition} counts the pairs that satisfy the conditions for averages along rays. That for $V$ is the one of
-Theorem~\ref{A-thm:black}, with straight wings, and that for $\log V$ the one of Proposition~\ref{A-prop:log}.
+Theorem~\ref{A-thm:rays}, with straight wings, and that for $\log V$ the one of Proposition~\ref{A-prop:log}.
 The second is not necessary: between the quotes, averages of $\log V$ have a negative density for none of our pairs.
 
 % condition.tex of rules_tex.py.
@@ -787,8 +787,8 @@ the smile is inside the spread for \nSviInside\% of the quotes, against \nSviIns
 rules differ less.
 
 But the conclusions are the same. We fixed what this means before we ran raw SVI on these data, though after all other results.
-At every strike each of the \nSviSmiles{} smiles of the indexes, bitcoin and ether satisfies the condition of Theorem~\ref{A-thm:variance}, and one of the two of
-Theorem~\ref{A-thm:black}. \Cref{tab:usual-second} is Table~\ref{A-tab:usual} of the article with this fit. On the cycle of the
+At every strike each of the \nSviSmiles{} smiles of the indexes, bitcoin and ether satisfies the condition of Theorem~\ref{A-thm:rays} for averages of $V^2$, and one
+of the two conditions there for averages of $V$. \Cref{tab:usual-second} is Table~\ref{A-tab:usual} of the article with this fit. On the cycle of the
 indexes the errors of averages of $V$ along rays are \nSviCycleLo\% to
 \nSviCycleHi\% below those of the usual rule, and on their sparse chains \nSviSparseLo\% to \nSviSparseHi\%. For averages of $V^2$ along
 rays these numbers are \nSviSquareCycleLo\% to \nSviSquareCycleHi\% and \nSviSquareSparseLo\% to \nSviSquareSparseHi\%. On the same
