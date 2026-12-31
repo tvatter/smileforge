@@ -28,7 +28,7 @@ from smileforge.build import _central
 # Chosen on development data, by report.settings.
 PENALTY = 1  # P-splines: the weight of the squares of f'' at the knots
 SMOOTHING = 0.005  # CVI-optimized: the weight of the total variation of f''
-TERM_SD = 0.5  # CVI-optimized: the scale of the coupling, as in fit_lscw
+TERM_SD = 1  # CVI-optimized: the scale of the coupling, as in fit_lscw
 
 
 def _train(prep):

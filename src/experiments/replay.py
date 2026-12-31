@@ -147,7 +147,7 @@ def main():
     "python": platform.python_version(),
     "numpy": np.__version__,
     "scipy": scipy.__version__,
-    "held_out": {"separate": scores(np.inf), "pooled": scores(0.5)},
+    "held_out": {"separate": scores(np.inf), "pooled": scores(1.0)},
     "synthetic": {},
   }
   for case in ("smooth", "sparse", "event", "outliers"):

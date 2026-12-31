@@ -639,7 +639,7 @@ def test_the_usual_rule_fails_where_rays_do_not():
     rows.append(np.c_[np.full(len(k), T), k, iv, 0.003 * iv])
   grid = np.arange(-4, 3.01, 0.25)
   q = np.concatenate(rows)
-  s = fit_lscw(q, grid, term_sd=np.inf, roughness_sd=3).surface
+  s = fit_lscw(q, grid, term_sd=np.inf, roughness_sd=np.inf).surface
   for T, k, iv, _ in q:
     assert s.iv(T, k) == pytest.approx(iv, abs=0.003)
   k = np.linspace(*rows[0][[0, -1], 1], 2001)

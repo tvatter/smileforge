@@ -115,7 +115,7 @@ The parameters `[level, skew, curv, put1, call1, ...]` are read off the smile: t
 
 - `grid=coverage_grid(quotes)`: the knots, at 0, ±0.5, ±1, then doubling, out to the last quotes, at least to ±2 and at most to ±32.
 - `prior_sd`: standard deviations of the prior, 0.15 on $\log a$ and 30 on the other parameters.
-- `term_sd=0.5`: ties consecutive expiries, with this standard deviation of a parameter's change per square root of a year; `inf` across an event.
+- `term_sd=1`: ties consecutive expiries, with this standard deviation of a parameter's change per square root of a year; `inf` across an event.
 - `roughness_sd=0.7`: keeps a slice from wiggling where its quotes are few and wide: the standard deviation of the change of $f''$ from a knot to the next. A smaller one smooths more.
 - `huber=3`: beyond this many quote errors, a residual counts linearly.
 - `max_steps=30`: at most so many Gauss–Newton steps, halvings included. The fit usually ends after 3 to 7, later where quotes are far off the smile.
@@ -139,7 +139,7 @@ from smileforge import coverage_grid, fit_cvi
 
 T, k, mid_iv, _ = np.transpose(quotes)
 grid = coverage_grid(np.c_[T, k, mid_iv])  # takes no NaN: no bid, no ask
-r = fit_cvi(quotes, knots=grid, smoothing=0.005, term_sd=0.5)
+r = fit_cvi(quotes, knots=grid, smoothing=0.005, term_sd=1)
 ```
 
 ## Evaluating the surface

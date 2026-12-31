@@ -329,7 +329,7 @@ def test_term_scale_grows_with_the_square_root_of_the_gap():
   # bit (every factor is a power of 2); the default term_sd does not.
   q = to_iv(bars())
   q4 = q * [4.0, 1.0, 0.5, 0.5]
-  r, r4 = fit_lscw(q), fit_lscw(q4, term_sd=0.5 / 2)
+  r, r4 = fit_lscw(q), fit_lscw(q4, term_sd=1 / 2)
   assert r4.surface.parameters == r.surface.parameters
   assert r4.surface.times == tuple(4 * np.array(r.surface.times))
   moved = np.array(fit_lscw(q4).surface.parameters) - np.array(

@@ -26,7 +26,6 @@ from pathlib import Path
 import matplotlib
 import numpy as np
 import pandas as pd
-from scipy.interpolate import CubicSpline
 
 from smileforge import fit_lscw
 
@@ -81,17 +80,6 @@ def event_w(k, v, moves):
   return black.implied_w(k, c - np.maximum(-np.expm1(k), 0))
 
 
-def rays_w(s, k):
-  """Total variance halfway between the two slices of s, averaged along rays.
-  To be replaced by s.iv once Surface has this rule. Splines on fine grids of
-  log-strikes g and of rays y, wide enough for the figure."""
-  g = np.linspace(-10, 10, 200001)
-  w = [t * s.iv(t, g) ** 2 for t in s.times]
-  y = np.linspace(-9, 9, 180001)
-  w = sum(CubicSpline(g / np.sqrt(v), v)(y) for v in w) / 2
-  return CubicSpline(y * np.sqrt(w), w)(k)
-
-
 def density(k, w):
   """The density of k, the slope of the distribution function 1 + dc/dx, at
   k[1:-1]."""
@@ -126,7 +114,7 @@ def events(days=(21, 42), vols=(0.02, 0.03), strikes=81):
     truth=truth,
     k=k[1:-1],
     usual=density(k, usual),
-    rays=density(k, rays_w(s, k)),
+    rays=density(k, t * s.iv(t, k) ** 2),
   )
 
 

@@ -35,6 +35,7 @@ from experiments.benchmark.run import (  # noqa: E402
 )
 from experiments.benchmark.stages import STAGES, drafts  # noqa: E402
 from experiments.benchmark.synthetic import market, ssvi_w  # noqa: E402
+from experiments.note_figure import events  # noqa: E402
 from smileforge import (  # noqa: E402
   Clamped,
   Natural,
@@ -359,6 +360,25 @@ def test_local_volatility_agrees_with_dupire():
     assert 0 < seen.sum() < len(k)
 
 
+def test_audit_finds_where_the_usual_rule_fails():
+  # The two certified slices of the note's Figure 2, with a quote near each end.
+  x = events()
+  s, k = x["surface"], [t[0][[0, -1]] for t in x["truth"]]
+  prep = SimpleNamespace(
+    T=np.array(s.times),
+    sigma_star=np.array([s.iv(t, 0.0) for t in s.times]),
+    scale=np.ones(2),
+    t=pd.DataFrame(dict(e=[0, 0, 1, 1], k=np.ravel(k), bid=0.01, ask=0.02)),
+  )
+  r = audit.audit(s, prep)
+  assert not r["flagged"]  # along rays
+  assert 0 < r["usual_quoted"] <= r["usual"]
+  assert 0 < r["bound"] < 1
+  negative = x["k"][x["usual"] < 0]
+  assert negative.min() > k[0][0]
+  assert negative.max() < k[0][1]
+
+
 def test_worst_ratio_against_every_triple_of_strikes():
   rng = np.random.default_rng(0)
   x = np.exp(np.linspace(-0.4, 0.4, 25))
@@ -384,7 +404,7 @@ def test_a_refused_fit_is_counted_and_never_scored(monkeypatch):
   monkeypatch.setattr(
     "smileforge.build._proposal", lambda _, rows, *a: (rows, 0)
   )
-  mk = cli.load("syn/skew/outliers/0")
+  mk = cli.load("syn/smooth/no_call_wing/3")
   r = run_snapshot(mk, [FITS["CVI"], FITS["LSCW"]])
   f = r["fits"].set_index(["model", "split", "fold"])
   assert (f.loc["CVI"].refused == "solver").all()
