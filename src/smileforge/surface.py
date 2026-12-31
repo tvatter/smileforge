@@ -12,7 +12,7 @@ import numpy as np
 from scipy.special import log_ndtr
 
 from .exact import certify
-from .family import Family, Natural, family_of
+from .family import Family
 
 # The steps of _average: those before it keeps a bracket (three are typical
 # on market data), and all of them.
@@ -71,8 +71,7 @@ def _strikes(t, k):
 class Surface:
   """Only certified parameter tuples can construct an instance.
 
-  Each row is a slice w(k) = a^2 f(k/a) of the spline family (family.py);
-  a knot grid means LSCW's natural spline, natural.Natural(grid).
+  Each row is a slice w(k) = a^2 f(k/a) of the spline family (family.py).
   Normalized prices are in units of discounted forward. Supported terms
   start at zero and end at the final expiry. No extrapolation after that.
 
@@ -94,10 +93,9 @@ class Surface:
     self,
     times: Iterable[SupportsFloat],
     parameters: Iterable[Iterable[SupportsFloat]],
-    family: Family | Iterable[SupportsFloat],
+    family: Family,
   ):
     # Any sequences or arrays are accepted; they are stored as float tuples.
-    family = family_of(family)
     times = tuple(map(float, times))
     p = tuple(tuple(map(float, r)) for r in parameters)
     if (
@@ -125,20 +123,6 @@ class Surface:
 
   def __setstate__(self, state):
     Surface.__init__(self, *state)
-
-  @property
-  def grid(self) -> tuple[float, ...]:
-    """The knot grid of a natural-spline (LSCW) surface, family.knots.
-
-    Other families have no grid: for them it raises AttributeError, as a
-    grid means the natural spline wherever a family is expected
-    (Surface(times, parameters, surface.grid) is then the same surface)."""
-    if not isinstance(self.family, Natural):
-      name = type(self.family).__name__
-      raise AttributeError(
-        f"Only a Natural family has a grid, not {name}; use family.knots"
-      )
-    return self.family.knots
 
   def _at(self, i, k):
     a, *b = self.parameters[i]

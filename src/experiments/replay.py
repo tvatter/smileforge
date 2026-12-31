@@ -15,8 +15,8 @@ from . import REPO
 from .demo import synthetic
 
 DATA = REPO / "data" / "fixtures"
-# The knots of the parameter fixtures replay_parameters_*.csv.
-FIXTURE_GRID = (-3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25)
+# The family of the parameter fixtures replay_parameters_*.csv.
+FIXTURE = Natural((-3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25))
 
 
 def bars():
@@ -117,7 +117,7 @@ def timing():
   metric = np.stack([np.diag(1 / SCALES**2)] * len(p))
 
   def fast():
-    return build_surface(dates, p, Natural(FIXTURE_GRID), metric).surface
+    return build_surface(dates, p, FIXTURE, metric).surface
 
   out = {
     "projection_fast": elapsed(fast),

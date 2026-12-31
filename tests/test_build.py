@@ -282,7 +282,7 @@ def test_repair_takes_and_returns_levels():
   P[:, 1:] = P[0, 1:]
   P[:, 0] = np.sqrt(good.times) / 3
   assert (np.exp(np.log(P[:, 0])) != P[:, 0]).any()
-  same, steps = repair(good.grid, P)
+  same, steps = repair(good.family, P)
   assert steps == 0
   assert same.tobytes() == P.tobytes()
   for bad in (-rows, rows * np.nan):
@@ -312,7 +312,7 @@ def test_repair_takes_and_returns_levels():
 
 
 def test_build_surface_reproduces_lscw():
-  # LSCW's repaired slices through the generic function, by family or grid.
+  # LSCW's repaired slices through the generic function.
   _, quotes, _ = synthetic("event")
   trace = {}
   r = fit_lscw(quotes, trace=trace)
@@ -321,5 +321,3 @@ def test_build_surface_reproduces_lscw():
   s = build_surface(r.surface.times, trace["repaired"], family)
   assert s.repairs == 0
   assert s.surface == r.surface
-  grid = build_surface(r.surface.times, trace["repaired"], family.knots)
-  assert grid.surface == r.surface

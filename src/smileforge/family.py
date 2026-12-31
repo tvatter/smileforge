@@ -31,7 +31,7 @@ import numpy as np
 from .bspline import Clamped
 from .natural import Natural, basis
 
-__all__ = ["Clamped", "Family", "Natural", "basis", "family_of"]
+__all__ = ["Clamped", "Family", "Natural", "basis"]
 
 Exact = tuple[int, tuple[int, ...], int, tuple[tuple[int, ...], ...]]
 
@@ -68,8 +68,3 @@ class Family(Protocol):
   def exact(self) -> Exact: ...
 
   def __hash__(self) -> int: ...
-
-
-def family_of(x) -> Family:
-  """x itself if it is a family, otherwise Natural(x) for a knot grid."""
-  return x if hasattr(x, "exact") else Natural(x)

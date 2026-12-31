@@ -6,8 +6,9 @@ from scipy.interpolate import CubicSpline
 from scipy.optimize import least_squares
 from scipy.special import ndtr
 
-from experiments.replay import DATA, FIXTURE_GRID, bars, to_iv
+from experiments.replay import DATA, FIXTURE, bars, to_iv
 from smileforge import (
+  Natural,
   Rejected,
   Surface,
   build_surface,
@@ -81,29 +82,29 @@ def test_ray_identity():
 def test_between_knots():
   first = [0.2] + [0] * 7
   later = [0.2] + [0] * 5 + [0.08, 0.08]
-  s = Surface((1,), [later], FIXTURE_GRID)
-  assert s.iv(1, 0.2 * np.array(FIXTURE_GRID)).min() >= 0.2 - 1e-15
+  s = Surface((1,), [later], FIXTURE)
+  assert s.iv(1, 0.2 * np.array(FIXTURE.knots)).min() >= 0.2 - 1e-15
   assert s.iv(1, -0.376) < 0.2
   with pytest.raises(Rejected, match="Calendar"):
-    Surface((1, 2), [first, later], FIXTURE_GRID)
+    Surface((1, 2), [first, later], FIXTURE)
 
 
 def test_one_ulp():
   rows = [[0.2] + [0.0] * 7, [np.nextafter(0.2, 0.0)] + [0.0] * 7]
   with pytest.raises(Rejected):
-    Surface((0.1, 0.2), rows, FIXTURE_GRID)
-  assert certify(FIXTURE_GRID, rows[::-1])
+    Surface((0.1, 0.2), rows, FIXTURE)
+  assert certify(FIXTURE, rows[::-1])
 
 
 def test_modes():
-  assert certify(FIXTURE_GRID, replay())
+  assert certify(FIXTURE, replay())
   with pytest.raises(Rejected, match="tail slopes"):
-    certify(FIXTURE_GRID, replay("a"))
+    certify(FIXTURE, replay("a"))
   with pytest.raises(Rejected, match="Butterfly"):
-    certify(FIXTURE_GRID, replay("d"))
+    certify(FIXTURE, replay("d"))
   for pg in "abcd":
     p = replay(pg)
-    r = build_surface(np.arange(len(p)) + 1, p, FIXTURE_GRID)
+    r = build_surface(np.arange(len(p)) + 1, p, FIXTURE)
     # Only the certified panel b needs no step, and it comes back as is.
     assert (r.repairs == 0) == (pg == "b")
     if pg == "b":
@@ -115,7 +116,7 @@ def test_basis_vs_independent_scipy():
   rng = np.random.default_rng(31)
   for grid in (
     (-1.0, -0.5, 0.0, 0.5, 1.0),
-    FIXTURE_GRID,
+    FIXTURE.knots,
     (-12.0, -8.0, -4.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0),
     (-2.0, -0.6, 0.0, 0.6, 1.7, 4.0),
   ):
@@ -164,7 +165,7 @@ def test_banded():
 
 
 def test_time_interpolation():
-  s = Surface(range(1, 12), replay(), FIXTURE_GRID)
+  s = Surface(range(1, 12), replay(), FIXTURE)
   k = np.log(np.linspace(0.70, 1.30, 1401))
   prev = s.call(0, k)
   for t in np.linspace(0.05, 11, 33):
@@ -187,7 +188,7 @@ def test_time_interpolation():
 
 
 def test_evaluators_take_one_maturity_and_finite_strikes():
-  s = Surface(range(1, 12), replay(), FIXTURE_GRID)
+  s = Surface(range(1, 12), replay(), FIXTURE)
   for f in (s.iv, s.call, s.otm):
     for t in ([2.0, 3.0], np.array([2.0, 3.0]), np.array([2.0])):
       with pytest.raises(ValueError, match="single maturity"):
@@ -201,7 +202,7 @@ def test_evaluators_take_one_maturity_and_finite_strikes():
 
 def test_immutable_snapshot():
   p = replay()
-  s = Surface(range(1, 12), p, FIXTURE_GRID)
+  s = Surface(range(1, 12), p, FIXTURE)
   p[:] = 0
   assert s.parameters[0][0] > 0.0
   with pytest.raises(AttributeError):
@@ -212,7 +213,7 @@ def test_default_fit_of_the_replay():
   # The default fit puts 99% of the replay quotes within their error.
   q = to_iv(bars())
   r = fit_lscw(q)
-  assert r.surface.grid == coverage_grid(q)
+  assert r.surface.family == Natural(coverage_grid(q))
   assert r.within_error > 0.99
 
 
@@ -226,7 +227,7 @@ def test_fit_matches_independent_least_squares():
   iv = ssvi_iv(T, k) * (1 + 0.003 * np.sin(14 * k))
   r = fit_lscw(np.c_[np.full(30, T), k, iv, np.full(30, 0.002)])
   assert r.repairs == 0
-  g = r.surface.grid
+  g = r.surface.family.knots
   w, err = T * iv**2, 2 * T * iv * 0.002
   start = np.r_[0.5 * np.log(np.interp(0.0, k, w)), np.zeros(len(g) - 1)]
   sd = np.r_[0.15, np.full(len(g) - 1, 30.0)]
@@ -347,7 +348,7 @@ def test_unsmoothed_fit_is_separate_fits(ssvi_rows):
   q = ssvi_rows
   r = fit_lscw(q, term_sd=np.inf)
   assert r.repairs == 0
-  g = r.surface.grid
+  g = r.surface.family.knots
   alone = [
     fit_lscw(q[q[:, 0] == t], grid=g).surface.parameters[0]
     for t in r.surface.times
@@ -369,9 +370,9 @@ def test_invalid_data():
     ):
       fit_lscw(q)
   with pytest.raises(ValueError, match="strictly increasing"):
-    Surface((0.2, 0.1), replay()[:2], FIXTURE_GRID)
+    Surface((0.2, 0.1), replay()[:2], FIXTURE)
   with pytest.raises(Rejected):
-    Surface((0.2,), [[0.4] + [np.nan] * 7], FIXTURE_GRID)
+    Surface((0.2,), [[0.4] + [np.nan] * 7], FIXTURE)
 
 
 def ssvi_iv(T, k, rho=-0.35):
@@ -429,7 +430,7 @@ def test_coverage_grid_knots():
 def test_roughness_adds_up_the_squared_changes_of_curvature():
   rng = np.random.default_rng(12)
   for grid in (
-    FIXTURE_GRID,
+    FIXTURE.knots,
     (-6.0, -4.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0),
     (-12.0, -8.0, -4.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0),
   ):

@@ -69,7 +69,7 @@ T is in years, F the forward of the expiry, and volatilities are decimals. The e
 Slices qualify if they are cubic splines of total or implied variance in $z=k/a$, on the same knots at every expiry and straight beyond the end knots. A spline of the volatility does not: its square is not a cubic. A *family* holds the knots and says what follows $a$ in a row:
 
 - `Clamped(knots)`: the weights of $f$ in cubic B-splines, each end knot repeated four times: `c` in SciPy's `BSpline`. For a spline in another basis, take the weights that give its values at many points: `np.linalg.lstsq(family.at(z)[0], f(z))[0]`.
-- `Natural(knots)`, or the bare knots: the parameters of [LSCW](#lscw), for natural splines with $f(0)=1$.
+- `Natural(knots)`: the parameters of [LSCW](#lscw), for natural splines with $f(0)=1$.
 - Your own, with the interface in the docstring of `smileforge.Family`: for slices whose knots differ between expiries, for example, on the union of these knots.
 
 Knots that are multiples of 1/64 make the exact tests much faster. Two options of `build_surface` describe the fit:

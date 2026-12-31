@@ -17,7 +17,7 @@ from numpy.polynomial import Polynomial
 from experiments.benchmark import audit, black
 from experiments.benchmark.stages import variance
 from experiments.demo import synthetic
-from experiments.replay import DATA, FIXTURE_GRID, bars, to_iv
+from experiments.replay import DATA, FIXTURE, bars, to_iv
 from smileforge import (
   Clamped,
   Inconclusive,
@@ -31,7 +31,8 @@ from smileforge import (
 )
 
 KNOTS = (-3.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0)
-FAMILIES = [Natural(KNOTS), Clamped(KNOTS)]
+NATURAL = Natural(KNOTS)
+FAMILIES = [NATURAL, Clamped(KNOTS)]
 
 
 def shape(family, f):
@@ -49,7 +50,7 @@ def flat(family):
 
 def panel(name):
   rows = np.loadtxt(DATA / f"replay_parameters_{name}.csv", delimiter=",")
-  return build_surface(np.arange(len(rows)) + 1, rows, FIXTURE_GRID).surface
+  return build_surface(np.arange(len(rows)) + 1, rows, FIXTURE).surface
 
 
 def quotes(name):
@@ -211,7 +212,7 @@ WIGGLES = [
 
 
 def test_strikes_where_newton_cycles(monkeypatch):
-  s = Surface((1, 2), WIGGLES, KNOTS)
+  s = Surface((1, 2), WIGGLES, NATURAL)
   k, v = average_on_rays(s, 1, 1.75, np.linspace(-9, 9, 40))
   # In a bracket they settle, and strikes that have settled wait for the
   # others: 10 steps are enough.
@@ -240,7 +241,7 @@ def test_strikes_where_newton_cycles(monkeypatch):
 def test_steps_that_only_nibble_at_the_bracket(monkeypatch, rows, t, points):
   # At these strikes, Newton steps go back and forth between two points next
   # to the ends of the bracket, for ever unless a bisection takes over.
-  s = Surface((1, 2), rows, KNOTS)
+  s = Surface((1, 2), rows, NATURAL)
   k, v = average_on_rays(s, 1, t, np.linspace(*points, 9))
   monkeypatch.setattr("smileforge.surface._STEPS", 15)
   np.testing.assert_allclose(np.sqrt(t) * s.iv(t, k), v, rtol=1e-14)
@@ -250,7 +251,7 @@ def test_one_ulp_from_an_expiry():
   # The average is the slice of this expiry, up to rounding. Before the last
   # one, its weight is 1, and the bracket ends where the ray through a strike
   # meets the first smile at the money.
-  s = Surface((0.3, 1), WIGGLES, KNOTS)
+  s = Surface((0.3, 1), WIGGLES, NATURAL)
   after, before = np.nextafter(0.3, 1), np.nextafter(1, 0)
   assert (before - 0.3) / (1 - 0.3) == 1
   k = np.linspace(-3, 3, 121)
@@ -264,7 +265,7 @@ def test_slices_far_apart_on_a_ray(u):
   # and more. Then 1 - u x has lost half of its digits or more, and a step
   # that is small next to x is not small next to it.
   rows = [[1e-4, 0, 0, 0, 0], [1, 0.5, 0.5, 0.5, 0.5]]
-  s = Surface((1, 2), rows, (-3, -1, 0, 1, 3))
+  s = Surface((1, 2), rows, Natural((-3, -1, 0, 1, 3)))
   t, k = 1 + u, np.r_[np.linspace(0.1, 2, 20), np.arange(20, 101)]
   w = t * s.iv(t, k) ** 2
   one, two = (jet(s, i, k / np.sqrt(w))[0] for i in (0, 1))
@@ -290,7 +291,7 @@ def test_flat_smiles_stay_flat(family):
 
 def test_a_slice_twice():
   # With the same total variances at both expiries, they stay in between.
-  s = Surface((1, 8), WIGGLES[:1] * 2, KNOTS)
+  s = Surface((1, 8), WIGGLES[:1] * 2, NATURAL)
   k = np.linspace(-1, 1, 21)
   np.testing.assert_allclose(np.sqrt(2) * s.iv(2, k), s.iv(1, k), rtol=1e-14)
 
@@ -361,7 +362,7 @@ def test_before_the_first_expiry_the_shape_is_kept(fixture_surface):
 
 def test_a_variance_that_underflows_is_an_error():
   # Not a volatility of zero, nor its price.
-  s = Surface((1,), WIGGLES[:1], KNOTS)
+  s = Surface((1,), WIGGLES[:1], NATURAL)
   for f in (s.iv, s.otm, s.call):
     with pytest.raises(FloatingPointError, match="represent"):
       f(5e-324, 0)
@@ -448,7 +449,7 @@ def test_prices_between_the_expiries(fixture_surface):
 def fall(z):
   """A smile that falls by 1 on each side of the money, between |z| = 1 and 2,
   less its value at the money."""
-  return Natural(KNOTS).at(z)[0] @ (0, 0, 0, 0, -1, -1, 0, 0)
+  return NATURAL.at(z)[0] @ (0, 0, 0, 0, -1, -1, 0, 0)
 
 
 def steepest(family, row):
@@ -586,7 +587,7 @@ def test_the_sharp_bound(y):
 def test_an_undecided_bound_is_refused():
   # -k w' passes 24 by 1e-7, between two points of the finest subdivision:
   # neither a proof nor a witness.
-  family = Natural(KNOTS)
+  family = NATURAL
   smile = shape(family, lambda z: 1 + fall(z) / 10)
   level = np.sqrt((24 + 1e-7) / steepest(family, [1, *smile])[0])
   e = refused(family, [[level, *smile]] * 2)

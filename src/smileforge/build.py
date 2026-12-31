@@ -13,7 +13,6 @@ import numpy as np
 
 from ._repair import _checked, _logged, _measured, _proposal
 from .exact import Rejected
-from .family import family_of
 from .surface import Surface
 
 
@@ -40,9 +39,8 @@ def build_surface(
   """Certified surface from slices fitted by any method.
 
   rows are the slices [level, shape] at the expiries `times`, of a spline
-  family (or of the natural spline on a knot grid). They are certified,
-  and only if they fail repaired together and certified again: slices that
-  certify are published as they are.
+  family. They are certified, and only if they fail repaired together and
+  certified again: slices that certify are published as they are.
 
   metric and fixed_level are those of `repair`: what a move of the slices
   costs, best the Hessian of the fit's objective, by default a
@@ -64,7 +62,6 @@ def build_surface(
   given (fitted), the check that rejects them, "" if they certify
   (fitted_check), the rows after the repair, if any (repaired), and its
   steps (repairs). It changes no result."""
-  family = family_of(family)
   rows = _checked(family, rows)
   return _build(times, rows, _logged(rows), family, metric, fixed_level, trace)
 

@@ -2,8 +2,7 @@
 
 The spline is a slice w(k) = a^2 f(k/a) of a spline family (family.py): f
 a C^1 piecewise cubic on the family's knots with tangent wings, read from
-the family's exact cell coefficients. A bare knot grid means LSCW's
-natural spline, natural.Natural.
+the family's exact cell coefficients.
 
 Integers in the inner loops are Python arbitrary-precision integers. Only the
 density test has a floating-point filter in front of it (filter.py), which
@@ -32,7 +31,6 @@ from itertools import chain, pairwise
 from math import comb, inf, isfinite, lcm
 from operator import mul
 
-from .family import family_of
 from .filter import proven
 
 
@@ -410,17 +408,13 @@ def _bounded(spline, i, a, ad, den, pieces, _):
 def certify(family, parameters):
   """Validate the exact spline slices for the specified binary64 numbers.
 
-  family is a spline family (family.py) or a knot grid, which means LSCW's
-  natural spline (natural.Natural): rows [level, skew, curv, put1, call1,
-  ...], with left and right wings of possibly different lengths. Each row
-  is [level, beta_1, ..., beta_size], the level positive. The same family
-  applies to all maturities. Raises Violation on an exact counterexample,
-  Inconclusive when a sufficient test is unresolved or, with two rows or
-  more, when one of them breaks the bound for the smiles between them, and
-  Rejected on invalid input. All three are Rejected. Caller supplies expiry
-  order.
+  Each row is [level, beta_1, ..., beta_size] of the spline family
+  (family.py), the level positive. The same family applies to all
+  maturities. Raises Violation on an exact counterexample, Inconclusive when
+  a sufficient test is unresolved or, with two rows or more, when one of them
+  breaks the bound for the smiles between them, and Rejected on invalid
+  input. All three are Rejected. Caller supplies expiry order.
   """
-  family = family_of(family)
   spline = _exact(family)
   rows = tuple(tuple(map(float, r)) for r in parameters)
   if not rows or any(

@@ -19,7 +19,6 @@ from scipy.linalg.lapack import dtbtrs  # ty: ignore[missing-module-member] (com
 from scipy.optimize import nnls
 
 from .exact import Rejected, _exact
-from .family import family_of
 
 # Step budget of repair: projections that need more are left to the caller
 # (the fits reject if the certificate then fails).
@@ -85,11 +84,10 @@ def _slopes(family):
 
 def _cuts(family, x, pad, history):
   """Rows of linearized inequalities in (log a, beta), for slices of the
-  spline family (or knot grid, for the natural spline).
+  spline family.
 
   Include local cuts and their active history. A row reads
   A @ step >= 4 * pad - gap, the gap linearized at x."""
-  family = family_of(family)
   c = family.constant
   curved, knots, V, M, C, z, T, H, J, K = _system(family)
   n, dim = x.shape
@@ -352,10 +350,9 @@ def repair(family, rows, metric=None, fixed_level=False):
   sum of several steps need not be the shortest move.
 
   rows are [level, shape], one per expiry in increasing order, of the spline
-  family (or of the natural spline on a knot grid). Returns (rows, steps);
-  zero steps means that the rows came back unchanged. The result is a
-  proposal: only `certify` or `Surface` says whether it is free of
-  arbitrage, and a slice can be beyond repair.
+  family. Returns (rows, steps); zero steps means that the rows came back
+  unchanged. The result is a proposal: only `certify` or `Surface` says
+  whether it is free of arbitrage, and a slice can be beyond repair.
 
   metric measures the moves in (log level, shape) coordinates: one positive
   definite matrix per slice, an array (slices, 1 + size, 1 + size). The
@@ -368,7 +365,6 @@ def repair(family, rows, metric=None, fixed_level=False):
   fixed_level=True holds the level of every slice, for a model whose level
   is data. It needs a metric per slice. Raises Rejected if a projection
   cannot be solved."""
-  family = family_of(family)
   rows = _checked(family, rows)
   metric = _measured(family, rows.shape, metric, fixed_level)
   return _proposal(family, rows, _logged(rows), metric, fixed_level)
@@ -406,15 +402,13 @@ def _repair(family, raw, metric, fixed_level=False):
   consecutive knots by more than 2. A step starts from the last point, not
   from raw: this reaches the conditions sooner, and from further away.
 
-  Rows are [log level, beta] of slices of the spline family (a knot grid
-  means the natural spline, natural.Natural). The metric is that of
-  _measured.
+  Rows are [log level, beta] of slices of the spline family. The metric is
+  that of _measured.
 
   `fixed_level=True` holds the level of every slice (as for a family whose
   level is data, not a parameter): the shapes move in the metric restricted
   to the shape.
   """
-  family = family_of(family)
   x = raw.copy()
   n, d = x.shape
   if fixed_level:
