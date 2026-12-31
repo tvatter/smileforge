@@ -28,8 +28,9 @@ from scipy.optimize import brentq
 from scipy.stats import norm
 
 from experiments.benchmark.__main__ import PAPER
-from experiments.benchmark.rules_report import finer
+from experiments.benchmark.rules_report import SHORT, finer, skew_errors
 from experiments.benchmark.rules_run import MAIN, SECOND
+from experiments.paper_figure import PARTS, SPARSE
 
 if len(sys.argv) != 3:
   sys.exit("usage: check_typed.py RESULTS CBOE (see its docstring)")
@@ -256,6 +257,46 @@ check(
   (v.closer < 0.5).all() and (v.rays / v.strike).between(0.75, 1.33).all(),
   v[["rays", "strike", "closer"]].round(2).to_dict("index"),
 )
+v = pd.read_csv(report / "lines.csv")
+v = v[v.data.eq("spx") & v.maturity.eq("beyond 14d")].iloc[0]
+check(
+  "article",
+  "The first is closer on all days but one on the S\\&P~500",
+  round(v.days * (1 - v.closer)) == 1,
+  [v.days, v.closer],
+)
+
+# the lines of the figure of the skew, from the smiles of the run
+lines = {}
+for ds in PAPER:
+  part = [("fit", "==", MAIN), ("rule", "==", "rays"), ("design", "==", SPARSE)]
+  x = pd.read_parquet(root / f"rules-{ds}" / "errors.parquet", filters=part)
+  x = x[365 * x["T"] > SHORT].drop_duplicates(["snapshot", "e"])
+  x = skew_errors(x, pd.read_parquet(root / f"rules-{ds}" / "smiles.parquet"))
+  day = x.groupby([np.digitize(x["at"], PARTS), "snapshot"])
+  lines[ds] = day[["rays_own", "strike_own"]].mean().groupby(level=0).mean()
+strike, rays = (
+  pd.DataFrame({ds: x[f"{r}_own"] for ds, x in lines.items()})
+  for r in ("strike", "rays")
+)
+half = len(PARTS) // 2  # the class that ends halfway
+least = strike.loc[half : half + 1].mean()
+check(
+  "article",
+  "most of all halfway between two expiries, where the mean error is about "
+  "$9\\%$ to $12\\%$, depending on the index",
+  strike.idxmin().isin([half, half + 1]).all()
+  and [round(-least.max()), round(-least.min())] == [9, 12],
+  strike.round(1).to_dict("list"),
+)
+most = rays.abs().max()
+check(
+  "article",
+  "the mean error stays within $3\\%$ everywhere on the S\\&P~500 and the "
+  "Nasdaq-100, and within about $5\\%$ on the Russell~2000",
+  most[["spx", "ndx"]].max() < 3 and round(most["rut"]) == 5,
+  rays.round(1).to_dict("list"),
+)
 # the announcements of the single stocks
 x = pd.read_parquet(
   root / "stocks" / "errors.parquet",
@@ -351,10 +392,10 @@ falls = x[x.growth < -1e-9]
 v = 100 * falls.fall.max()
 check(
   "article",
-  "On all chains of the indexes and with either fit, the implied volatility at "
-  "the later date is at most \\nFallsMost{} basis points too low. On only "
-  "\\nFallsAbove{} pairs of expiries is this more than half the bid--ask "
-  "spread at the same place",
+  "The largest one of White's rule, over all chains of the indexes and both "
+  "fits, makes the implied volatility at the later date \\nFallsMost{} basis "
+  "points too low. On only \\nFallsAbove{} pairs of expiries is this more than "
+  "half the bid--ask spread at the same place",
   f"{v:.0f}" == macro("FallsMost")
   and len(falls[falls.fall > falls.half].drop_duplicates(PAIR))
   == int(macro("FallsAbove")),
