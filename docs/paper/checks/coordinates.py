@@ -12,7 +12,8 @@ delta, but not along rays. The script finds violations at random points, in
 exact arithmetic. At four levels it builds two whole smiles next to a flat one,
 and finds the negative density of their averages from option prices with 60
 digits. Last, it does so for two smiles with different volatilities at the money
-and the weight that depends on them (eq:weight).
+and the weight that depends on them (eq:weight), at equal strike and at equal
+k/V(0), where it averages V^2 and also the shape V^2/V(0)^2.
 """
 
 import random
@@ -253,3 +254,24 @@ for u in map(mpf, ("0.1", "0.5", "0.9")):
   if g >= 0 or butterfly(x, v)[0] >= 0:
     raise SystemExit("FAILED: the weight that depends on the money")
 print()
+
+# At equal k/V(0) each smile is read at its own strike. The averages still fail
+# if the two volatilities at the money are close enough.
+high = low + mpf("1e-10")
+v0, v1 = volatilities(mpf(0) * np.ones(1))
+if not v0[0] < v1[0]:
+  raise SystemExit("FAILED: two smiles that differ at the money")
+for name in ("V^2", "V^2/V(0)^2"):
+  print(f"{name} at equal k/V(0):", end=" ")
+  for u in map(mpf, ("0.02", "0.5", "0.98")):
+    money = sqrt((1 - u) * v0[0] ** 2 + u * v1[0] ** 2)
+    a, _ = volatilities(x * v0[0] / money)
+    _, b = volatilities(x * v1[0] / money)
+    if name != "V^2":
+      a, b = a * money / v0[0], b * money / v1[0]
+    v = sqrt((1 - u) * a**2 + u * b**2)
+    g = density(k, v[1], *(d[0] for d in slopes(x, v)))
+    print(f"g = {nstr(g, 2)} for the weight {nstr(u, 1)}", end="; ")
+    if g >= 0 or butterfly(x, v)[0] >= 0:
+      raise SystemExit(f"FAILED: {name} at equal k/V(0)")
+  print()

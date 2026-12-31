@@ -6,7 +6,8 @@
 Run it whenever the results change, after make_numbers.py (the first command
 does both), and when a sentence with a typed number changes. No other program
 sees these numbers: a new run changes the macros and the tables, and leaves what
-is typed as it was. It needs the results, so CI cannot run it.
+is typed as it was. It needs the results, so CI cannot run it, and the
+evaluation code on the path, as make_numbers.py does.
 
 RESULTS is the folder of a run, as for make_numbers.py. CBOE has the two lists
 of Cboe's symbol directory, equity_index_options.csv and weeklys_options.csv.
@@ -21,9 +22,15 @@ import re
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from scipy.optimize import brentq
 from scipy.stats import norm
+
+from experiments.benchmark.__main__ import PAPER
+from experiments.benchmark.rules_report import SHORT, finer, skew_errors
+from experiments.benchmark.rules_run import MAIN, SECOND
+from experiments.paper_figure import PARTS, SPARSE
 
 if len(sys.argv) != 3:
   sys.exit("usage: check_typed.py RESULTS CBOE (see its docstring)")
@@ -53,8 +60,14 @@ def check(name, passage, ok, source):
   )
 
 
-def pct(x):
-  return f"{100 * x:+.0f}"
+def macro(name):
+  """The number that make_numbers.py has written for \\nName, as printed."""
+  m = re.search(rf"\\newcommand{{\\n{name}}}{{(.*)}}\n", MACROS)
+  return m[1].replace("{,}", ",").replace(r"\ensuremath{-}", "-")
+
+
+WIDER = ("thin-0.4", "thin-0.8")
+MACROS = (here / "numbers.tex").read_text()
 
 
 report = root / "rules-report"
@@ -75,10 +88,16 @@ check(
 top = [math.sqrt(24) * 100, math.sqrt(24 * 12) * 100]
 check(
   "article",
-  "as high as about $490\\%$, and for one in one month as high as about "
-  "$1{,}700\\%$",
+  "as high as about $490\\%$, and for one in one month about $1{,}700\\%$",
   [round(x, -1) for x in top] == [490, 1700],
   top,
+)
+check(
+  "article",
+  "At the money, and with $\\rho=1$, it allows an implied volatility of up "
+  "to $490\\%$ at one year",
+  round(top[0], -1) == 490,
+  top[0],
 )
 check(
   "article",
@@ -96,7 +115,7 @@ check(
 r = [(24 * x) ** (1 / 3) for x in (0.01, 0.02, 0.04)]
 check(
   "article",
-  "The right side is $0.62$ for $s=1\\%$, $0.78$ for $2\\%$ "
+  "The right side is $0.62$ for $\\nu=1\\%$, $0.78$ for $2\\%$ "
   "and $0.99$ for $4\\%$",
   [round(x, 2) for x in r] == [0.62, 0.78, 0.99],
   r,
@@ -108,13 +127,34 @@ check(
   [math.exp(0.8), math.exp(1.6)],
 )
 g = 1.2
+for rule, form, v in (
+  ("$k/V$, $V$", "\\gamma(\\gamma-1)", g * (g - 1)),
+  ("$k/V$, $V^2$", "\\gamma^2-1", g * g - 1),
+  ("local volatility constant in time", "\\gamma^2-4", g * g - 4),
+  (
+    "call prices",
+    "(\\gamma-1)(\\gamma-2)",
+    (g - 1) * (g - 2),
+  ),
+  (
+    "$k$, $V^2$",
+    "\\gamma(\\gamma-2)",
+    g * (g - 2),
+  ),
+  (
+    "$d_1$ or $d_2$, $V$",
+    "\\gamma(\\gamma-1)",
+    g * (g - 1),
+  ),
+  ("$k/\\sqrt T$, $\\log V$", "(\\gamma-1)^2", (g - 1) ** 2),
+):
+  check("article", f"{rule} & ${form}$ & ${v:.2f}$ &", True, v)
 check(
   "article",
-  "this is $-2.6$, against $-1.0$ for averages of $V^2$ at equal strike "
-  "and $0.2$ for those of $V$ along rays",
-  [round(x, 1) for x in (g * g - 4, g * (g - 2), g * (g - 1))]
-  == [-2.6, -1.0, 0.2],
-  [g * g - 4, g * (g - 2), g * (g - 1)],
+  "With $\\rho=2$ the error along rays is still smaller than at equal strike "
+  "for a constant $\\gamma$ between $0.5$ and about $1.37$",
+  round((1 + math.sqrt(3)) / 2, 2) == 1.37,
+  (1 + math.sqrt(3)) / 2,
 )
 
 
@@ -172,260 +212,298 @@ check(
   prob,
 )
 
-# reach of the condition on single stocks
-q = pd.read_csv(root / "stocks" / "reach.csv")
-first = q[q.fit == "lscw"]
+# the tables of the three indexes, whose rows the text describes in words
+v = pd.read_csv(report / "robust.csv")
+v = v[v.design.isin(WIDER)]
+check(
+  "supplement",
+  "With every choice and the observed volatility at the money the rays are "
+  "closer to the quotes, and no interval contains zero.",
+  v.own_hi95.max() < 0,
+  v.own_hi95.max(),
+)
+check(
+  "supplement",
+  "With the interpolated one the changes are smaller, and some intervals "
+  "contain zero.",
+  (v.linear > v.own).all() and 0 < (v.linear_hi95 > 0).sum() < len(v),
+  [v.linear.min(), v.linear.max(), int((v.linear_hi95 > 0).sum()), len(v)],
+)
+v = pd.read_csv(report / "region_far.csv")
+v = v.set_index(["design", "data", "region"]).sort_index()
+monthly = v.loc["monthlies"]
+v = v.loc[[*WIDER]]
+check(
+  "supplement",
+  "With the observed volatility at the money the rays are closer than equal "
+  "strike in every class on the sparse chains, and in all nine classes of the "
+  "monthly chains",
+  v.own.max() < 0 and monthly.own.max() < 0 and len(monthly) == 9,
+  [v.own.max(), monthly.own.max()],
+)
+w = v.linear.abs().unstack("region")
+check(
+  "supplement",
+  "so there the two rules differ least",
+  (w.idxmin(axis=1) == "core").all(),
+  w.round(2).to_dict("index"),
+)
+v = pd.read_csv(report / "lines.csv")
+v = v[v.maturity.eq("0-14d")].set_index("data")
+check(
+  "supplement",
+  "Within two weeks both lines fit about equally well, and the second is a "
+  "little closer on most days.",
+  (v.closer < 0.5).all() and (v.rays / v.strike).between(0.75, 1.33).all(),
+  v[["rays", "strike", "closer"]].round(2).to_dict("index"),
+)
+v = pd.read_csv(report / "lines.csv")
+v = v[v.data.eq("spx") & v.maturity.eq("beyond 14d")].iloc[0]
 check(
   "article",
-  "On single stocks it is at most $2.5$ with the first",
-  round(first.reach.max(), 1) == 2.5,
-  first.reach.tolist(),
+  "The first is closer on all days but one on the S\\&P~500",
+  round(v.days * (1 - v.closer)) == 1,
+  [v.days, v.closer],
 )
-second = q[q.fit == "cvi"].iloc[0]
-check(
-  "supplement",
-  "at most $3.9$ between the end knots of the smiles and $20.3$ in all",
-  (round(second.near, 1), round(second.reach, 1)) == (3.9, 20.3),
-  [second.near, second.reach],
+
+# the lines of the figure of the skew, from the smiles of the run
+lines = {}
+for ds in PAPER:
+  part = [("fit", "==", MAIN), ("rule", "==", "rays"), ("design", "==", SPARSE)]
+  x = pd.read_parquet(root / f"rules-{ds}" / "errors.parquet", filters=part)
+  x = x[365 * x["T"] > SHORT].drop_duplicates(["snapshot", "e"])
+  x = skew_errors(x, pd.read_parquet(root / f"rules-{ds}" / "smiles.parquet"))
+  day = x.groupby([np.digitize(x["at"], PARTS), "snapshot"])
+  lines[ds] = day[["rays_own", "strike_own"]].mean().groupby(level=0).mean()
+strike, rays = (
+  pd.DataFrame({ds: x[f"{r}_own"] for ds, x in lines.items()})
+  for r in ("strike", "rays")
 )
+half = len(PARTS) // 2  # the class that ends halfway
+least = strike.loc[half : half + 1].mean()
 check(
-  "supplement",
-  "over $9{,}966$ pairs",
-  second.pairs == 9966,
-  int(second.pairs),
+  "article",
+  "most of all halfway between two expiries, where the mean error is about "
+  "$9\\%$ to $12\\%$, depending on the index",
+  strike.idxmin().isin([half, half + 1]).all()
+  and [round(-least.max()), round(-least.min())] == [9, 12],
+  strike.round(1).to_dict("list"),
 )
-f = pd.read_parquet(root / "stocks" / "fits.parquet")
-f = f[f.fit == "cvi"].ok
-for name in FILES:
-  check(
-    name,
-    "in 17 of 4,720 cases",
-    ((~f).sum(), len(f)) == (17, 4720),
-    [int((~f).sum()), len(f)],
-  )
-
-# single years
-b = pd.read_csv(report / "robust.csv").set_index(["data", "design", "case"])
-
-
-def year(data, design, case):
-  x = b.loc[(data, design, case)]
-  return [pct(x.change), pct(x.change_lo95), pct(x.change_hi95)]
-
-
-def fmt(v):
-  return f"${v[0]}\\%$ [${v[1]}$, ${v[2]}$]"
-
-
-for data, design, case, tail in [
-  ("rut", "monthlies", "2023", " on the Russell~2000 in 2023"),
-  ("ndx", "monthlies", "2023", " on the Nasdaq-100 in 2023"),
-  ("spx-2023-24", "monthlies", "2023", " on SPX in 2023"),
-  ("rut", "one-out", "2023", " in 2023"),
-  ("rut", "one-out", "2024", " in 2024"),
-  ("rut", "cycle", "2023", " in 2023"),
-]:
-  v = year(data, design, case)
-  check("supplement", fmt(v) + tail, True, v)
-y = b.reset_index()
-y = y[y.case.str.fullmatch(r"20\d\d")]
-lost = {(r.data, r.design, r.case) for r in y.itertuples() if r.change > 0}
+most = rays.abs().max()
 check(
-  "supplement",
-  "there are losses against the usual rule in single years",
-  len(lost) == 6
-  and all(d in ("monthlies", "one-out", "cycle") for _, d, _ in lost),
-  sorted(lost),
+  "article",
+  "the mean error stays within $3\\%$ everywhere on the S\\&P~500 and the "
+  "Nasdaq-100, and within about $5\\%$ on the Russell~2000",
+  most[["spx", "ndx"]].max() < 3 and round(most["rut"]) == 5,
+  rays.round(1).to_dict("list"),
+)
+# the announcements of the single stocks
+x = pd.read_parquet(
+  root / "stocks" / "errors.parquet",
+  columns=["symbol", "announcement"],
+  filters=[("fit", "==", MAIN), ("rule", "==", "rays")],
+).drop_duplicates()
+names = (
+  "TSLA, AMD, AMZN, NFLX, ADBE, PANW, BRK.B, ABNB, BA, NOW, FSLR, ON, PDD, "
+  "ANET, MELI, ULTA, CMG, ENPH, CRWD and LULU"
 )
 check(
   "supplement",
-  "no choice and no year turns a gain into a loss",
-  (lambda z: z.change.max() < 0 and z.same.max() < 0)(
-    b.reset_index()[
-      lambda z: (
-        z.design.isin(["thin-0.4", "thin-0.8"])
-        & ~z.data.isin(["spx-dev", "crypto-dev"])
-      )
-    ]
+  "Of these we kept the 20 with the largest traded value in May 2023: "
+  f"{names}.",
+  {*x.symbol} == {*re.split(", | and ", names)}
+  and x.symbol.nunique() == 20
+  and str(len(x)) == macro("StockAnn"),
+  [len(x), sorted({*x.symbol})],
+)
+v = pd.read_csv(root / "stocks" / "regions.csv")
+v = v[v.window.eq("before") & v.design.eq("across")]
+v = v.set_index(["fit", "region"]).sort_index()
+check(
+  "supplement",
+  "the rays are closer between one and $2.5$ standard deviations from the "
+  "money. Within one the intervals contain zero. Beyond $2.5$ they contain "
+  "zero for the calls, and for the options out of the money equal strike is "
+  "closer. All this holds with raw SVI, too.",
+  all(
+    x.hi95 < 0
+    if region == "shoulder"
+    else x.lo95 > 0
+    if region == "wing" and fit.endswith("-otm")
+    else x.lo95 < 0 < x.hi95
+    for (fit, region), x in v.iterrows()
   ),
-  "largest change and same below zero",
+  v.change.round(3).to_dict(),
 )
 
-z = y[y.design.isin(["thin-0.4", "thin-0.8"])]
-z = z[z.data.isin(["spx-2023-24", "ndx", "rut", "btc-2022-24", "eth-2022-24"])]
-none = {
-  (over, r.data, r.design, r.case)
-  for over, hi in (("usual", "change_hi95"), ("strike", "same_hi95"))
-  for r in z[z[hi] > 0].itertuples()
+# How often the rules fail, and by how much White's rule does: each number over
+# the pairs that its sentence names.
+PAIR = ["underlying", "day", "T0", "T1"]
+g = {
+  d: finer(
+    pd.read_parquet(root / f"rules-{d}" / "gaps.parquet"),
+    root / f"rules-log-{d}.parquet",
+  )
+  for d in PAPER
+}
+every = pd.concat(g.values())
+stocks = pd.read_parquet(root / "stocks" / "gaps.parquet")
+check(
+  "article",
+  "So on these rays all smiles satisfy \\eqref{eq:condition} for every "
+  "$\\rho\\ge1$",
+  every.ok_quoted.all()
+  and stocks.ok_quoted.all()
+  and max(every.reach_quoted.max(), stocks.reach_quoted.max()) < 24,
+  [len(every), len(stocks)],
+)
+low = {
+  r: every[(every[[c for c in every if c in names]] < -1e-9).any(axis=1)]
+  for r, names in {
+    "usual": ["inner_strike", "growth_inner_strike"],
+    "delta": [f"{x}inner_{r}" for x in ("", "growth_") for r in ("d1", "d2")],
+  }.items()
+}
+v = {r: len(t.drop_duplicates(PAIR)) for r, t in low.items()}
+n = len(every.drop_duplicates(PAIR))
+right = f"{n:,}" == macro("Pairs") and str(v["usual"]) == macro("BadUsual")
+check(
+  "article",
+  "On market smiles it is rare: between the quotes, we found it for "
+  "\\nBadUsual{} of the \\nPairs{} pairs of neighboring smiles",
+  right,
+  [n, v],
+)
+check(
+  "article",
+  "the usual rule fails for \\nBadUsual{}, all with CVI, and averages at equal "
+  "delta for \\nBadDelta{}, with at least one of the two fits",
+  right
+  and {*low["usual"].fit} == {MAIN}
+  and str(v["delta"]) == macro("BadDelta"),
+  {r: t.groupby("fit").size().to_dict() for r, t in low.items()},
+)
+log = {
+  d: pd.read_parquet(root / f"rules-log-{d}.parquet")
+  for d in (*PAPER, "stocks")
+}
+x = pd.concat({d: log[d] for d in PAPER}, names=["data"])
+falls = x[x.growth < -1e-9]
+v = 100 * falls.fall.max()
+check(
+  "article",
+  "The largest one of White's rule, over all chains of the indexes and both "
+  "fits, makes the implied volatility at the later date \\nFallsMost{} basis "
+  "points too low. On only \\nFallsAbove{} pairs of expiries is this more than "
+  "half the bid--ask spread at the same place",
+  f"{v:.0f}" == macro("FallsMost")
+  and len(falls[falls.fall > falls.half].drop_duplicates(PAIR))
+  == int(macro("FallsAbove")),
+  [v, (falls.fall / falls.half).max()],
+)
+v = 100 * falls.groupby("fit").fall.max()
+check(
+  "supplement",
+  "Over all chains the largest fall is \\nFallsLargest{} basis points with CVI "
+  "and \\nFallsLargestSecond{} with raw SVI",
+  f"{v[MAIN]:.0f}" == macro("FallsLargest")
+  and f"{v[SECOND]:.0f}" == macro("FallsLargestSecond"),
+  v.to_dict(),
+)
+v = x[x.design.eq("all")]
+v = 100 * v.growth.lt(-1e-9).groupby(v.fit).mean()
+check(
+  "article",
+  "Between all expiries of the indexes these numbers are \\nFallsShareIndex\\% "
+  "and \\nFallsShareIndexSecond\\%",
+  f"{v[MAIN]:.1f}" == macro("FallsShareIndex")
+  and f"{v[SECOND]:.1f}" == macro("FallsShareIndexSecond"),
+  v.to_dict(),
+)
+# before announcements against ordinary days, drawn by announcement
+own = log["stocks"].sort_values("growth")
+own = own.drop_duplicates(["symbol", "day", "T0", "T1", "fit"])
+v = {}
+for fit, t in own.assign(bad=own.growth < -1e-9).groupby("fit"):
+  t = t.groupby(["window", "announcement"]).bad.agg(["sum", "size"])
+  draw, at = np.random.default_rng(1), []
+  for window in ("before", "ordinary"):
+    y = t.loc[window].to_numpy()
+    y = y[draw.integers(len(y), size=(2000, len(y)))].sum(1)
+    at.append(100 * y[:, 0] / y[:, 1])
+  v[fit] = np.percentile(at[0] - at[1], [2.5, 97.5]).round(1).tolist()
+check(
+  "supplement",
+  "With raw SVI an announcement makes the failures more likely",
+  v[SECOND][0] > 0,
+  v,
+)
+check(
+  "supplement",
+  "With CVI the difference is small",
+  max(map(abs, v[MAIN])) < 3,
+  v,
+)
+# the pairs on which the quotes force a fall. That both have a gap around the
+# money was seen in the quotes, on 24 March 2026 and on 6 February 2025.
+v = pd.concat(log[ds] for ds in PAPER)
+v = v[(v.growth < -1e-9) & (v.forced > 0)]
+v = {
+  fit: {(*x,) for x in t[["underlying", "day"]].values}
+  for fit, t in v.groupby("fit")
 }
 check(
   "supplement",
-  "over both rules on the Russell~2000 in 2024, and at the factor $2.2$ also "
-  "over equal strike for bitcoin in 2023 and for ether in 2022 and 2023",
-  none
+  "This happens for one pair with CVI, and for this pair and another one with "
+  "raw SVI.",
+  v
   == {
-    *(
-      (over, "rut", d, "2024")
-      for over in ("usual", "strike")
-      for d in ("thin-0.4", "thin-0.8")
-    ),
-    ("strike", "btc-2022-24", "thin-0.4", "2023"),
-    ("strike", "eth-2022-24", "thin-0.4", "2022"),
-    ("strike", "eth-2022-24", "thin-0.4", "2023"),
+    MAIN: {("RUT", "20260324")},
+    SECOND: {("RUT", "20260324"), ("SPX", "20250206")},
   },
-  sorted(none),
-)
-
-# exponents and the two failures of the prediction
-x = pd.read_csv(report / "exponents.csv").set_index(["data", "maturity"])
-v = x.loc[("spx-test", "0-14d")]
-check(
-  "supplement",
-  f"it is ${v.g:.2f}$ [${v.lo95:.2f}$, ${v.hi95:.2f}$]",
-  True,
-  v[["g", "lo95", "hi95"]].tolist(),
-)
-v = x.loc[("rut", "14-60d")]
-check("supplement", f"it is ${v.g:.2f}$ between 14 and 60 days", True, v.g)
-m = pd.read_csv(report / "power_maturity.csv").set_index(
-  ["data", "design", "maturity"]
-)
-p, q = (
-  m.loc[("spx-test", "thin-0.4", "0-14d")],
-  m.loc[("spx-test", "thin-0.8", "0-14d")],
-)
-check(
-  "supplement",
-  f"${p.rays:.3f}$ against ${p.strike:.3f}$ at the factor $2.2$ and "
-  f"${q.rays:.3f}$ against ${q.strike:.3f}$ at the factor $5$",
-  p.rays > p.strike and q.rays > q.strike,
-  [p.rays, p.strike, q.rays, q.strike],
-)
-check(
-  "supplement",
-  "there the rays have the smaller error",
-  all(
-    m.loc[("rut", d, "14-60d")].rays < m.loc[("rut", d, "14-60d")].strike
-    for d in ("thin-0.4", "thin-0.8")
-  ),
-  "rut, 14-60d",
-)
-
-# claims, and what the evaluation leaves out
-v = pd.read_csv(report / "fourth_cvi.csv")
-v = v[v.data.eq("rut") & v.claim.eq("4b") & v.since.isna()]
-v = 100 * v[v.on.str.contains("thin-0.4.*new level")].change.item()
-check(
-  "supplement",
-  "where the rule is 10.3\\% better than equal strike",
-  round(v, 1) == -10.3,
   v,
 )
-v = pd.read_csv(report / "fourth.csv")
-v = v[v.data.eq("rut") & v.claim.eq("4c")].set_index("since")["diff"]
+# products, in points of volatility or of probability, on both chains
+v = pd.read_csv(report / "money.csv").set_index("data").loc["spx"]
+v = v.set_index(["design", "product", "z"])
+v = v[~v.index.get_level_values("z").isin([-1, 1]) | v.half.gt(1)]
+full, thin = (v.xs(d, level="design") for d in ("one-out", "thin-0.4"))
+one = thin.xs("digital", level="product")["size"]
+swap = thin.xs("variance", level="product")
 check(
   "supplement",
-  "was $0.0052$ above that of the usual rule",
-  round(v[v.index.isna()].item(), 4) == 0.0052,
-  v.tolist(),
+  "Averages of call prices move a variance swap by more than half its spread. "
+  "For a digital call the usual rule and averages along rays differ on average "
+  "by at most $\\nDigital$ percentage points, and for a variance swap by less "
+  "than half its spread.",
+  (swap.blend > swap.half).all()
+  and f"{one.max():.1f}" == macro("Digital")
+  and (swap["size"] < swap.half).all(),
+  [one.max(), swap[["half", "size", "blend"]].round(3).to_dict("list")],
 )
+call, local = (thin.xs(p, level="product") for p in ("forward", "local"))
+far_ = local[local.index.get_level_values("z") != 0]
+share = (call["size"] / call.half).tolist()
 check(
   "supplement",
-  "From July 2025 on the difference was $0.0009$",
-  round(v[v.index.notna()].item(), 4) == 0.0009,
-  v.tolist(),
+  "At two standard deviations the local volatility changes by more than twice "
+  "the spread of an option at the money. At the money both rules have the same "
+  "volatility at every date. There the local volatility, and that of the call "
+  "that starts at the hidden expiry, change by less than half that spread.",
+  max(share) < 1
+  and (far_["size"] > 4 * far_.half).all()
+  and (local["size"] < local.half).drop(far_.index).all(),
+  [share, local[["half", "size"]].round(2).to_dict("index")],
 )
-v = pd.read_csv(root / "stocks" / "levels.csv")
-v = v[v.level.eq("power") & v.window.eq("before") & v.design.ne("monthly")]
-v = v[v.design.ne("across")].groupby("fit").change
-v = pd.DataFrame({"lo": v.min(), "hi": v.max()}).mul(100).round()
+share = full.xs("forward", level="product")
+share = (share["size"] / share.half).tolist()
 check(
-  "supplement",
-  "their errors are 1\\% to 2\\% above those at equal strike on calls and 4\\% "
-  "to 5\\% above them on the options out of the money",
-  v.loc["lscw"].tolist() == [1, 2] and v.loc["lscw-otm"].tolist() == [4, 5],
-  v.T.to_dict("list"),
-)
-v = pd.read_csv(report / "power_far.csv").set_index(["data", "design"])
-v = v.loc[[("rut", "cycle"), ("rut", "monthlies")]]
-v = 100 * (1 - v["quantiles"] / v.rays)
-check(
-  "supplement",
-  "by 1\\% to 2\\% on the cycle and the monthly chain of the Russell~2000",
-  (round(v.min()), round(v.max())) == (1, 2),
-  v.tolist(),
-)
-v = pd.read_csv(root / "stocks" / "rules.csv")
-v = v[v.fit.eq("lscw") & v.window.eq("before") & v.design.eq("monthly")]
-v = v.set_index("against").change[["quantiles", "normal"]]
-check(
-  "supplement",
-  "the last two are 2\\% farther instead",
-  all(round(100 * x) == -2 for x in v),
-  v.tolist(),
-)
-
-# expiries and closes without a price
-x = pd.read_parquet(
-  root / "stocks" / "errors.parquet",
-  columns=["symbol", "day", "window", "design", "fit", "rule", "own"],
-  filters=[
-    ("rule", "in", ["normal", "bass"]),
-    ("fit", "in", ["lscw", "cvi"]),
-    ("design", "in", ["next", "ends", "across"]),
-  ],
-)
-x = x[x.own.isna()].drop(columns="own").drop_duplicates()
-v = x.groupby("rule").size()
-check(
-  "supplement",
-  "normal volatility gave no price at 38 closes and the Bass model at 41",
-  (v["normal"], v["bass"]) == (38, 41),
-  v.to_dict(),
-)
-BETWEEN = ["cycle-1", "cycle-2", "cycle-3"]
-BETWEEN += ["monthlies", "thin-0.4", "thin-0.8"]
-lost = {}
-total = 0
-for data in (
-  "spx-2023-24",
-  "spx-2026",
-  "ndx",
-  "rut",
-  "btc-2022-24",
-  "eth-2022-24",
-):
-  x = pd.read_parquet(
-    root / f"rules-{data}" / "errors.parquet",
-    columns=["snapshot", "clock", "design", "e", "T", "power"],
-    filters=[
-      ("fit", "==", "lscw"),
-      ("rule", "==", "bass"),
-      (
-        "design",
-        "in",
-        BETWEEN,
-      ),
-    ],
-  )
-  main = "trading" if x.clock.eq("trading").any() else "calendar"
-  x = x[x.clock.eq(main) & (365 * x["T"] > 14)]
-  x = x.groupby(["design", "snapshot", "e"], observed=True).power
-  x = x.agg(lambda t: t.isna().any())
-  lost[data] = int(x.sum())
-  total += len(x)
-check(
-  "supplement",
-  "at 33 of the 147,057 hidden expiries",
-  (sum(lost.values()), total) == (33, 147057),
-  [lost, total],
-)
-check(
-  "supplement",
-  "3 of SPX in 2023 and 2024, 9 of the Nasdaq-100, 12 of bitcoin "
-  "and 9 of ether",
-  list(lost.values()) == [3, 0, 9, 0, 12, 9],
-  lost,
+  "article",
+  "Where all expiries are listed, the choice hardly changes a price.",
+  full.xs("digital", level="product")["size"].max() < 0.05
+  and full.xs("variance", level="product")["size"].max() < 0.01
+  and max(share) < 0.4,
+  share,
 )
 print("wrong:", bad)
 sys.exit(bad > 0)

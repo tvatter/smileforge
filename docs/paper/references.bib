@@ -1,9 +1,8 @@
 % Numbers, titles and dates were checked against arXiv, Crossref, the pages or
-% the documents themselves (December 26, 2026). The passages that the article
-% cites were looked up in the documents, mostly in the preprints, with Claude
-% Code. Two texts were not opened: Andreasen and Huge (2011), known from the
-% abstract and through other papers, and French and Roll (1986), known from the
-% abstract.
+% the documents themselves (December 26 and 30, 2026). The passages that the
+% article cites were looked up in the documents, mostly in the preprints, with
+% Claude Code. One text was not opened: Andreasen and Huge (2011), known from
+% the abstract and through Homescu (2011, Section 6.4), who is cited for it.
 @article{acciaio2025calibration,
   author  = {Acciaio, Beatrice and Marini, Antonio and Pammer, Gudmund},
   title   = {Calibration of the {Bass} local volatility model},
@@ -14,6 +13,17 @@
   year    = {2025},
   doi     = {10.1137/23M1622660},
   note    = {Preprint: arXiv:2311.14567}
+}
+
+@inproceedings{ackerer2020deep,
+  author    = {Ackerer, Damien and Tagasovska, Natasa and Vatter, Thibault},
+  title     = {Deep smoothing of the implied volatility surface},
+  booktitle = {Advances in Neural Information Processing Systems},
+  volume    = {33},
+  pages     = {11552--11563},
+  publisher = {Curran Associates},
+  year      = {2020},
+  url       = {https://proceedings.neurips.cc/paper_files/paper/2020/hash/858e47701162578e5e627cd93ab0938a-Abstract.html}
 }
 
 % Pages as given by Risk itself; other papers print 76-80 or 86-89.
@@ -51,9 +61,6 @@
   howpublished = {Preprint, arXiv:2601.11209, version 4 of May 22},
   year         = {2026}
 }
-
-% Version 1 has the title "In-family arbitrage-free interpolation of mixture
-% densities across expirations". Proposition 2 has the same number in both.
 
 @misc{carr2015game,
   author       = {Carr, Peter and Pelts, Gregory},
@@ -146,6 +153,13 @@
   doi     = {10.1080/14697680601087883}
 }
 
+@misc{demarco2009quasi,
+  author       = {De Marco, Stefano and Martini, Claude},
+  title        = {Quasi-explicit calibration of {Gatheral's} {SVI} model},
+  howpublished = {Zeliade Systems, white paper ZWP-0005},
+  year         = {2009}
+}
+
 @article{deschatres2026convex,
   author  = {Desch{\^a}tres, Fabrice},
   title   = {Convex volatility interpolation},
@@ -177,18 +191,6 @@
   pages   = {646--687},
   year    = {2019},
   doi     = {10.1093/rfs/hhy060}
-}
-
-@article{french1986stock,
-  author  = {French, Kenneth R. and Roll, Richard},
-  title   = {Stock return variances: the arrival of information and the
-             reaction of traders},
-  journal = {Journal of Financial Economics},
-  volume  = {17},
-  number  = {1},
-  pages   = {5--26},
-  year    = {1986},
-  doi     = {10.1016/0304-405X(86)90004-8}
 }
 
 @article{fukasawa2012normalizing,
@@ -270,14 +272,12 @@
   url          = {https://jherekhealy.github.io/blog/post/linear_total_variance_butterfly_arbitrage/}
 }
 
-% Section 6.1 was read in version 3; version 1 is of November 10, 2025.
-
-@misc{jin2025forecasting,
-  author       = {Jin, Chen and Agarwal, Ankush},
-  title        = {Forecasting implied volatility surface with generative
-                  diffusion models},
-  howpublished = {Preprint, arXiv:2511.07571, version 3 of October 22},
-  year         = {2026}
+@misc{homescu2011implied,
+  author       = {Homescu, Cristian},
+  title        = {Implied volatility surface: construction methodologies and
+                  characteristics},
+  howpublished = {Preprint, arXiv:1107.1834},
+  year         = {2011}
 }
 
 @article{kahale2004arbitrage,
@@ -293,10 +293,6 @@
              calibration of the local volatility model''},
   url     = {http://nkahale.free.fr/papers/Interpolation.pdf}
 }
-
-% Volume, number, pages and DOI: Crossref. Read in the accepted manuscript
-% (ssoar.info, document 22137) and in the discussion paper of 2005; the
-% journal's version was not opened.
 
 @misc{klassen2017arbitrage,
   author       = {Klassen, Timothy R.},
@@ -428,18 +424,6 @@
   note    = {Preprint: arXiv:1701.03897}
 }
 
-@article{ulrich2020option,
-  author  = {Ulrich, Maxim and Walther, Simon},
-  title   = {Option-implied information: What's the vol surface got to do
-             with it?},
-  journal = {Review of Derivatives Research},
-  volume  = {23},
-  number  = {3},
-  pages   = {323--355},
-  year    = {2020},
-  doi     = {10.1007/s11147-020-09166-0}
-}
-
 @article{ulrich2023implied,
   author  = {Ulrich, Maxim and Zimmer, Lukas and Merbecks, Constantin},
   title   = {Implied volatility surfaces: a comprehensive analysis using half
@@ -452,21 +436,14 @@
   doi     = {10.1007/s11147-023-09195-5}
 }
 
+% Version 1 has the title "In-family arbitrage-free interpolation of mixture
+% densities across expirations". Proposition 2 has the same number in both.
 @misc{vandenberg2026mixture,
   author       = {van den Berg, Thijs},
   title        = {Mixture-preserving, arbitrage-free interpolation for
                   volatility-surface models},
   howpublished = {Preprint, arXiv:2606.12717, version 2 of June 15},
   year         = {2026}
-}
-
-@misc{vatter2026certified,
-  author       = {Vatter, Thibault},
-  title        = {Fit, repair, certify, interpolate: arbitrage-free implied
-                  volatility surfaces from spline slices},
-  howpublished = {Working paper},
-  year         = {2026},
-  url          = {https://github.com/tvatter/smileforge}
 }
 
 @article{vuletic2024volgan,
@@ -502,4 +479,11 @@
   year    = {2025},
   doi     = {10.1137/24M1713107},
   note    = {Preprint: arXiv:2411.04041}
+}
+
+@misc{zhou2024markov,
+  author       = {Zhou, ShengQuan},
+  title        = {{Markov}-functional models with local drift},
+  howpublished = {Preprint, arXiv:2411.15053},
+  year         = {2024}
 }

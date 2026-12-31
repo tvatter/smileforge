@@ -1,152 +1,276 @@
-"""Figure of the paper on averages along rays: one SPX chain with few expiries.
+"""Figures of the paper on averages along rays, from the quotes of its indexes.
 
-    uv run python -m experiments.paper_figure [OUT]
+    uv run python -m experiments.paper_figure [DIR] [--workers N]
 
-OUT defaults to docs/figures/paper-hidden.pdf. The day is the middle one of
-the 2026 sample, so that nobody picked it, and the chain is `thin-0.8`: each
-kept expiry is at least five times as far as the one before (splits.between).
-Both panels compare averages of V along rays, with the at-the-money level that
-is a power of time, with the usual rule, total variance linear in time at a
-fixed strike:
-- the skew V'(0) at every expiry, from a fit to the whole chain, and what the
-  two rules give between the kept expiries;
-- the quotes of one hidden expiry, the one nearest to the middle of the last
-  gap in log time, and the smiles that the two rules put there.
+DIR defaults to docs/figures. Every close of the data sets PAPER is fitted again
+with the main fit, and the hidden expiries are those of the benchmark more than
+two weeks away (both from rules_run.py). The two rules are averages of V along
+rays and of V^2 at equal strike. Both have the volatility at the money of the
+hidden expiry, cut to the range of its two neighbors, the level `own` of
+rules_report.LEVELS.
 
+- paper-hidden.pdf: how far the two rules are from the middle of the bid-ask
+  spread if only four monthly expiries are kept (splits.cycle, all three
+  cycles), in each of BINS, classes of k / V(0), with a panel for each index.
+  The solid lines are means over days, where a day counts as in the tables of
+  the paper: the mean over its hidden quotes for each cycle, and then over the
+  cycles. The dotted ones are 95% intervals of these means, from the bootstrap
+  of rules_report.py. In black the quotes: 0 is the middle of the spread, and
+  the dotted lines are half a spread away, in the median over the hidden
+  expiries, since a few days with broken quotes at the money dominate its mean.
+  In basis points: 100 of them are one percentage point.
+- paper-skew.pdf: the error of the skew V'(0) between expiries at least five
+  times apart (`thin-0.8`), by the position of the hidden expiry between the two
+  kept ones on the scale of log V(0), with a panel for each index: means over
+  days, where a day counts with the mean over its hidden expiries, and their 95%
+  intervals as above. The smiles are those of the fit to every expiry, and the
+  expiries that have no skew are left out, both by rules_report.skew_errors.
+
+The program prints the numbers that the paper types. It takes a few minutes.
 The snapshots must be under $SMILEFORGE_DATA/snapshots.
 """
 
-import sys
+import argparse
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+from .benchmark.__main__ import (
+  PAPER,
+  keys,
+  load,
+)  # caps the threads, so it is first
+
+# isort: split
 import matplotlib
 import numpy as np
 import pandas as pd
 
-from . import DATA, REPO
+from . import REPO
 from .benchmark import black
-from .benchmark.models import _train
-from .benchmark.prep import build_market, prepare, trading_time
-from .benchmark.rules import Smile, average, strike
-from .benchmark.rules_report import BASE, RULE, chords
-from .benchmark.rules_run import MIN_QUOTES, level_between, lscw
-from .benchmark.splits import between
-from .note_figure import FIT, QUOTE, TEXT, TRUTH, style
+from .benchmark.rules import average, strike
+from .benchmark.rules_report import (
+  BASE,
+  RULE,
+  SHORT,
+  WEEKS,
+  blocks,
+  bootstrap,
+  skew_errors,
+)
+from .benchmark.rules_run import MAIN, chains, smiles_of
+from .benchmark.rules_tex import NAMES
+from .note_figure import FIT, TRUTH, style
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 matplotlib.rcParams["pdf.fonttype"] = 42  # no Type 3 fonts
 
-DESIGN = "thin-0.8"
-DAYS = 252  # trading days in a year of the clock
-TICKS = [2, 5, 10, 20, 50, 100, 200]
+CYCLES = "cycle-1", "cycle-2", "cycle-3"
+SPARSE = "thin-0.8"
+BINS = np.linspace(-3.25, 2, 22)  # of k / V(0)
+PARTS = np.linspace(0, 1, 11)  # of the way between two kept expiries
+LEVELS = "linear", "own"
+BPS = 1e4  # basis points of volatility
+LOOK = {
+  BASE: dict(color=TRUTH, lw=1.2, label="$V^2$ at equal strike"),
+  RULE: dict(color=FIT, lw=1.2, label="$V$ along rays"),
+}
+DOTS = dict(lw=0.8, ls=(0, (1, 1.6)))
 
 
-def chain():
-  """The middle day of 2026: its quotes, the expiries in use and their times
-  on the clock."""
-  days = sorted((DATA / "snapshots/spx").glob("SPX_thetadata_2026*.parquet"))
-  market = build_market(pd.read_parquet(days[len(days) // 2]))
-  prep = prepare(market, np.ones(len(market.groups), bool))
-  t = _train(prep)
-  count = t.groupby("e").size()
-  e = count.index[count >= MIN_QUOTES].to_numpy()
-  return market, prep, t, e, trading_time(market)[e]
-
-
-def fit(t, e, times):
-  """The smiles fitted to the expiries e, at the clock times `times`."""
-  q = t[t.e.isin(e)]
-  at = pd.Series(times, e).loc[q.e].to_numpy()
-  scale = np.sqrt(q["T"].to_numpy() / at)[:, None]
-  s = lscw(np.c_[at, q.k, q[["mid_iv", "err"]] * scale]).surface
-  return [Smile(s.family, p) for p in s.parameters]
+def smiles(t, e):
+  """The smiles fitted to the expiries e."""
+  return smiles_of(MAIN, t[t.e.isin(e)])
 
 
 def money(smile):
   """V(0) and V'(0)."""
-  v, p = smile(np.zeros(1))
-  return float(v[0]), float(p[0])
+  return np.concatenate(smile(np.zeros(1)))
 
 
-def skews(ends, times, tau):
-  """V'(0) at the clock times tau between two smiles: usual rule, rays."""
-  (a0, m0), (a1, m1) = (money(q) for q in ends)
-  linear, power = level_between(a0**2, a1**2, times, tau)
-  b = a0 * m0, a1 * m1
-  usual = chords(np.sqrt(linear), a0, a1, *b)[BASE]
-  return usual, chords(np.sqrt(power), a0, a1, *b)[RULE]
+def neighbors(kept, held, T):
+  """The hidden expiries beyond SHORT, with the place of the kept one before."""
+  return [(j, np.searchsorted(kept, j) - 1) for j in held if 365 * T[j] > SHORT]
+
+
+def distances(prep, t, e, designs, atm):
+  """For every hidden expiry of CYCLES and class of BINS, sums over its quotes:
+  the distances of the two rules from the mid and the half-spread, in basis
+  points, and the numbers of quotes with a mid, of all quotes, and of those with
+  each rule inside the spread. every: V(0) and V'(0) of every expiry e."""
+  T, out = prep.T[e], []
+  for name in CYCLES:
+    if name not in designs:
+      continue
+    kept, held = designs[name]
+    few = smiles(t, e[kept])
+    for j, i in neighbors(kept, held, T):
+      ends, times = few[i : i + 2], T[kept[i : i + 2]]
+      u = (T[j] - times[0]) / (times[1] - times[0])
+      own = min(max(atm[j], ends[0].atm), ends[1].atm)
+      q = t[t.e == e[j]]
+      k, bid, ask = q[["k", "iv_bid", "iv_ask"]].to_numpy().T
+      row = dict(half=BPS * (ask - bid) / 2, mids=np.isfinite(bid + ask))
+      row["quotes"] = np.ones(len(k))
+      for r, rule in (BASE, strike), (RULE, average):
+        v = np.sqrt(black.implied_w(k, rule(*ends, u, own**2, k)) / T[j])
+        row[r] = BPS * (v - (bid + ask) / 2)
+        row[f"in_{r}"] = (bid <= v) & (v <= ask)
+      x = np.digitize(k / own, BINS)
+      g = pd.DataFrame(row).groupby(x).sum()
+      out.append(g.rename_axis("bin").reset_index().assign(cycle=name))
+  return out
+
+
+def day(key):
+  """From one snapshot the rows of the first figure, the smiles of the fit to
+  every expiry, and the hidden expiries of SPARSE with their neighbors."""
+  market = load(key)
+  prep, t, e, designs = chains(market)
+  every = np.array([money(s) for s in smiles(t, e)])
+  date, T = f"{market.snapshot:%Y%m%d}", prep.T[e]
+  hidden = [
+    x.assign(day=date) for x in distances(prep, t, e, designs, every.T[0])
+  ]
+  at = dict(snapshot=key, day=date)
+  fitted = pd.DataFrame(
+    dict(at, fit=MAIN, T=T, atm=every.T[0], slope=every.T[1])
+  )
+  kept, held = designs.get(SPARSE, ((), ()))
+  pairs = [
+    dict(at, T=T[j], T0=T[kept[i]], T1=T[kept[i + 1]])
+    for j, i in neighbors(kept, held, T)
+  ]
+  return hidden, fitted, pd.DataFrame(pairs)
+
+
+def means(daily):
+  """The mean over days of each rule, and its 95% interval: from a table with a
+  row for each class and day and a column for each rule, a table for each rule
+  with the columns mean, lo95 and hi95 and a row for each class."""
+  out = {r: {} for r in LOOK}
+  for b, d in daily.groupby(level=0):
+    for r in LOOK:
+      a = d[r].droplevel(0).dropna()
+      at = blocks(a.index, WEEKS)
+      out[r][b] = bootstrap(a.to_numpy(), np.zeros(len(a)), at)
+  names = {"diff": "mean", "lo95": "lo95", "hi95": "hi95"}
+  return {
+    r: pd.DataFrame(t).T[[*names]].rename(columns=names) for r, t in out.items()
+  }
+
+
+def draw(ax, x, lines, ends=()):
+  """The mean of both rules at x, solid, and its interval, dotted. All of them
+  have the values `ends` at the first and the last x, if there are any."""
+  for r, look in LOOK.items():
+    mean, *interval = (
+      np.r_[ends[:1], t, ends[1:]] for _, t in lines[r].items()
+    )
+    ax.plot(x, mean, **look)
+    for end in interval:
+      ax.plot(x, end, color=look["color"], **DOTS)
+
+
+def trim(ax):
+  ax.spines[["top", "right"]].set_visible(False)
+  ax.tick_params(length=2.5, pad=2)
+
+
+def panel(ax, x):
+  """How far the two rules are from the quotes of one index: x has the rows of
+  `distances` of all days. It returns the greatest height of a line."""
+  inside = x[x.bin.between(1, len(BINS) - 1)]
+  g = inside.groupby(["bin", "day", "cycle"])[[*LOOK, "mids"]].sum()
+  lines = means(g[[*LOOK]].div(g.mids, axis=0).groupby(["bin", "day"]).mean())
+  half = (inside.half / inside.mids).groupby(inside.bin).median()
+  at = (BINS[1:] + BINS[:-1])[half.index - 1] / 2
+  draw(ax, at, lines)
+  ax.plot(at, 0 * at, color="black", lw=0.8, label="observations")
+  for side in (-half, half):
+    ax.plot(at, side, color="black", **DOTS)
+  for r in LOOK:
+    mean, share = lines[r]["mean"], x[f"in_{r}"].sum() / x.quotes.sum()
+    lo, hi = (np.interp(0, at, lines[r][c]) for c in ("lo95", "hi95"))
+    print(
+      f"  {r}: means {mean.min():+.1f} to {mean.max():+.1f} bps from the mid, "
+      f"{np.interp(0, at, mean):+.1f} [{lo:+.1f}, {hi:+.1f}] at the money; "
+      f"{share:.1%} of {x.quotes.sum():,.0f} quotes inside the spread"
+    )
+  print(f"  half-spread: {half.min():.1f} to {half.max():.1f} bps, median")
+
+
+def panels(data, title):
+  """A figure with a panel for each index. The panels have the width of the text
+  together, and one vertical axis."""
+  fig, axes = plt.subplots(1, len(data), figsize=(6.2, 2.2), sharey=True)
+  for ax, ds in zip(axes, data, strict=True):
+    trim(ax)
+    ax.set_title(NAMES[ds].replace("\\&", "&"), fontsize=8)
+  axes[0].set_ylabel(title)
+  return fig, axes
+
+
+def quotes_figure(data, path):
+  """data: for each index the rows of `distances` of all days."""
+  fig, axes = panels(data, "interpolated volatility\nminus mid (bps)")
+  for ax, (ds, x) in zip(axes, data.items(), strict=True):
+    print(f"{ds}: {x.day.nunique()} closes")
+    panel(ax, x)
+    ax.set_xlabel("$k/V(0)$")
+  axes[0].legend(frameon=False, fontsize=7, loc="upper left", handlelength=2)
+  fig.tight_layout(w_pad=0.8)
+  fig.savefig(path, bbox_inches="tight", pad_inches=0.02)
+
+
+def skew_figure(data, path):
+  """data: for each index the smiles and the hidden expiries of all days."""
+  fig, axes = panels(data, "error of the skew (%)")
+  middle = (PARTS[1:] + PARTS[:-1]) / 2
+  for ax, (ds, (fitted, pairs)) in zip(axes, data.items(), strict=True):
+    x = skew_errors(pairs, fitted)
+    own = x[[f"{r}_own" for r in LOOK]].set_axis(list(LOOK), axis=1)
+    lines = means(own.groupby([np.digitize(x["at"], PARTS), x.day]).mean())
+    ax.axhline(0, color="black", lw=0.8)
+    # both rules are exact at the kept expiries
+    draw(ax, np.r_[0, middle, 1], lines, ends=(0, 0))
+    ax.set_xticks([0, 0.5, 1], labels=["0", "1/2", "1"])
+    ax.set_xlabel(r"position $\mu$")
+    print(
+      f"{ds}: {len(x)} of {len(pairs)} hidden expiries on {x.day.nunique()} "
+      "closes"
+    )
+    for r in LOOK:
+      size = ", ".join(f"{x[f'{r}_{n}'].abs().mean():.1f} {n}" for n in LEVELS)
+      mean, lo, hi = (lines[r][c] for c in ("mean", "lo95", "hi95"))
+      print(
+        f"  {r}: mean size of the error of the skew in percent by level: "
+        f"{size}; means {mean.min():+.1f} to {mean.max():+.1f}, at most "
+        f"{(hi - lo).max() / 2:.1f} from the ends of their intervals"
+      )
+  axes[0].set_ylim(top=12)  # room for the legend
+  axes[0].legend(frameon=False, fontsize=7, loc="upper left", handlelength=2)
+  fig.tight_layout(w_pad=0.8)
+  fig.savefig(path, bbox_inches="tight", pad_inches=0.02)
 
 
 def main(argv=None):
-  argv = sys.argv[1:] if argv is None else argv
-  out = Path(argv[0]) if argv else REPO / "docs/figures/paper-hidden.pdf"
-  market, prep, t, e, tau = chain()
-  kept, held = between(prep.T[e])[DESIGN]
-  every, few = fit(t, e, tau), fit(t, e[kept], tau[kept])
-
+  parser = argparse.ArgumentParser(prog="paper_figure")
+  figures = REPO / "docs/figures"
+  parser.add_argument("out", type=Path, nargs="?", default=figures)
+  parser.add_argument("--workers", type=int, default=8)
+  args = parser.parse_args(argv)
+  data, skews = {}, {}
+  with ProcessPoolExecutor(args.workers) as pool:
+    for ds in PAPER:
+      hidden, *sparse = zip(*pool.map(day, keys(ds), chunksize=2))
+      data[ds] = pd.concat([x for d in hidden for x in d])
+      skews[ds] = [pd.concat(x, ignore_index=True) for x in sparse]
   style()
-  fig, (a, b) = plt.subplots(
-    1, 2, figsize=(6.2, 2.5), gridspec_kw=dict(wspace=0.28)
-  )
-  for ax in (a, b):
-    ax.spines[["top", "right"]].set_visible(False)
-    ax.tick_params(length=2.5, pad=2)
-
-  usual = dict(color=TRUTH, lw=1.2, ls=(0, (4, 1.5)))
-  rays = dict(color=FIT, lw=1.2)
-  for i in range(len(kept) - 1):
-    ends, times = few[i : i + 2], tau[kept[i : i + 2]]
-    x = np.geomspace(*times, 200)
-    y = skews(ends, times, x)
-    a.plot(DAYS * x, -y[0], **usual, zorder=2)
-    a.plot(DAYS * x, -y[1], **rays, zorder=2)
-  inside = slice(kept[0], kept[-1] + 1)
-  slope = np.array([-money(q)[1] for q in every])
-  a.plot(DAYS * tau[inside], slope[inside], ".", color=QUOTE, ms=3.5, zorder=3)
-  slope = [-money(q)[1] for q in few]
-  a.plot(DAYS * tau[kept], slope, "o", color=TEXT, ms=3.5, zorder=4)
-  a.set_xscale("log")
-  a.set_xticks(TICKS, labels=[str(x) for x in TICKS])
-  a.minorticks_off()
-  a.set_xlabel("trading days to expiry")
-  a.set_ylabel("skew $-V'(0)$")
-  a.set_title("Skew at the money", fontsize=8.5, color=TEXT, pad=4)
-
-  lo, hi = kept[-2:]
-  held = held[(held > lo) & (held < hi)]
-  middle = np.sqrt(tau[lo] * tau[hi])
-  j = held[np.argmin(np.abs(np.log(tau[held] / middle)))]
-  q = t[t.e == e[j]].sort_values("k")
-  times, T = tau[[lo, hi]], prep.T[e[j]]
-  q = q[q.k > -4 * few[-2].atm]
-  k = np.linspace(q.k.min(), q.k.max(), 400)
-  levels = level_between(few[-2].atm ** 2, few[-1].atm ** 2, times, tau[j])
-  u = (tau[j] - times[0]) / (times[1] - times[0])
-  b.vlines(q.k, 100 * q.iv_bid, 100 * q.iv_ask, color=QUOTE, lw=0.7, zorder=1)
-  for rule, level, look in ((strike, 0, usual), (average, 1, rays)):
-    price = rule(few[-2], few[-1], u, levels[level], k)
-    b.plot(k, 100 * np.sqrt(black.implied_w(k, price) / T), **look, zorder=2)
-  b.set_xlabel("$k=\\log(K/F)$")
-  b.set_ylabel("implied volatility (%)")
-  title = f"A hidden expiry, {365 * T:.0f} days away"
-  b.set_title(title, fontsize=8.5, color=TEXT, pad=4)
-
-  a.plot([], [], "o", color=TEXT, ms=3.5, label="kept expiry")
-  a.plot([], [], ".", color=QUOTE, ms=3.5, label="hidden expiry")
-  a.plot([], [], **usual, label="usual rule")
-  a.plot([], [], **rays, label="$V$ along rays")
-  a.legend(frameon=False, fontsize=7, loc="upper left", handlelength=2.2)
-  b.plot([], [], color=QUOTE, lw=0.7, label="bid-ask")
-  b.plot([], [], **usual, label="usual rule")
-  b.plot([], [], **rays, label="$V$ along rays")
-  b.legend(frameon=False, fontsize=7, loc="upper right", handlelength=2.2)
-  out.parent.mkdir(parents=True, exist_ok=True)
-  fig.savefig(out, bbox_inches="tight", pad_inches=0.02)
-  day = f"{market.snapshot:%Y-%m-%d}"
-  days = np.round(365 * prep.T[e[kept]]).astype(int)
-  print(f"{day}: kept expiries at {days} days; {len(q)} quotes drawn; {out}")
+  args.out.mkdir(parents=True, exist_ok=True)
+  quotes_figure(data, args.out / "paper-hidden.pdf")
+  skew_figure(skews, args.out / "paper-skew.pdf")
 
 
 if __name__ == "__main__":

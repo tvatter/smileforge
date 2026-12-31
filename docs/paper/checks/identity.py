@@ -1,4 +1,4 @@
-"""Identities behind the density along rays and the averages of V along rays.
+"""Identities behind the density along rays and the averages of powers of V.
 
 Each line printed is an identity between rational functions, proved in exact
 arithmetic. Derivatives are taken by the program, so no derivative is typed by
@@ -6,7 +6,6 @@ hand. Notation: y is the ray, (v, p, q) are the smile along the rays and its
 first two derivatives, J = v + y p, and the strike is k = y v.
 """
 
-import sympy as sp
 from tools import along, density, prove, psi, var
 
 y, v, p, q = var("y v p q")
@@ -42,20 +41,49 @@ slope = d(D) - D * d(D) * V1 + d(V1)
 prove("the slope moves at the rate phi(D) v Psi / J^2", slope, v * Psi / J**2)
 prove("and increases with p at the rate phi(D) v / J^2", V1.diff(p), v / J**2)
 
-# Averages of the total volatility (thm:black): minus the second derivative of
-# F in the direction (a, b) is a sum of two squares when v^3 <= 24 J (eq:near).
-a, b = var("a b")
-Fvv, Fvp, Fpp = F.diff(v, 2), F.diff(v, p), F.diff(p, 2)
-second = Fvv * a**2 + 2 * Fvp * a * b + Fpp * b**2
-prove(
-  "determinant of the second derivatives",
-  Fvv * Fpp - Fvp**2,
-  p**2 / 4 * (24 * J / v**3 - 1),
-)
-first = 4 / v**3 * (p * a - (v - v**3 / 8) * b) ** 2
-prove("sum of squares", -second, first + (24 * J - v**3) / 16 * b**2)
+# Averages of V^r (thm:rays). On a ray n = V^r and X = n / r, or X = log V if
+# r = 0, so X' = n v' / v. The derivative of f(v, n) in X is
+# (v f_v + r n f_n) / n.
+n, r, X1, xi, eta, h, w = var("n r X1 xi eta h w")
+X2 = n * q / v + (r - 1) * n * p**2 / v**2
+E = n / v * (J * (1 - p**2 / 4) - (r + 1) * p**2 / v)
+prove("V^r: v^(r-1) Psi = X'' + E(X, X')", n / v * Psi, X2 + E)
+L = n * J / v
+prove("V^r: v^(r-1) J = r X + y X'", L, n + y * n * p / v)
 
-# The condition in strikes, and the wings (eq:wing) on a ray (eq:far).
+
+def room(h, w):
+  """The factor of omega^2: the right side of eq:weaker minus the left."""
+  return 4 * (r + 1) * (r + 2) - w * (h + (r - 1) * (2 - 3 / h))
+
+
+def dX(f):
+  return (v * f.diff(v) + r * n * f.diff(n)) / n
+
+
+E = E.subs(p, X1 * v / n)
+H = (v / J).subs(p, X1 * v / n)
+zeta = X1 * xi / n
+omega = eta - r * zeta
+first = (r + 2) * v**2 / (2 * H) * (zeta + (3 - H) / (r + 2) * omega) ** 2
+prove(
+  "V^r: the second derivative of E is a sum of two squares",
+  dX(dX(E)) * xi**2 + 2 * dX(E.diff(X1)) * xi * eta + E.diff(X1, 2) * eta**2,
+  -(first + omega**2 / (2 * (r + 2)) * room(H, v**2)) / n,
+)
+prove(
+  "V^r: V^2 h <= 12 (r + 1) is enough for the weaker condition",
+  room(h, w),
+  (r + 2) / 3 * (12 * (r + 1) - w * h) + (r - 1) / 3 * w * (3 - h) ** 2 / h,
+)
+prove(
+  "V^r, r >= 2: the weaker condition bounds a convex function",
+  n * (h + (r - 1) * (2 - 3 / h)).subs(h, v / J),
+  n**2 / L + (r - 1) * (2 * n - 3 * L),
+)
+prove("V^r: V^2 h = V^r V^2 / L", v**2 * v / J, n * v**2 / L)
+
+# The condition in strikes, and the wings (eq:wing) on a ray.
 prove("1 - k V'/V = v / J", 1 - k * V1 / v, v / J)
 prove("V^2 - k V V' = v^3 / J", v**2 - k * v * V1, v**3 / J)
 prove("wings: k (V^2)' = 2 y v^2 v' / J", k * w1, 2 * y * v**2 * p / J)
@@ -67,36 +95,19 @@ prove(
   v**2 * Psi / J**3 - w2 / 2,
   (v**2 * (1 - p**2 / 4) - p**2) / J**2,
 )
-# The function chi(p) = p (1 - p^2/4)^(-1/2) has chi' = (1 - p^2/4)^(-3/2),
-# which increases on [0, 2).
-square = p**2 / (1 - p**2 / 4)
+# The lower bound of X'' in eq:wing-ray, where v'^3 / v^2 <= v' (1 - v'^2 / 4).
+X1 = n * p / v
+low = r * X1**2 / n - y * X1 + y / 4 * X1**3 * v**2 / n**2
 prove(
-  "wings: chi'^2 = (1 - p^2/4)^(-3)",
-  square.diff(p) ** 2 / (4 * square),
-  1 / (1 - p**2 / 4) ** 3,
+  "V^r, wings: X'' >= low",
+  n * (line - p**2 / v) / v + r * n * p**2 / v**2 - low,
+  y * n * p / v * (1 - p**2 / 4 - p**2 / v**2),
 )
-
-# Why 24: at the money the density factor is v - v'^2 / R(v) + v'', and the
-# second derivatives of p^2 / R show that it is concave where R'' <= 0.
-R = sp.Function("R")(v)
-E = p**2 / R
 prove(
-  "at the money: p^2 / R is convex where R is concave",
-  E.diff(v, 2) * E.diff(p, 2) - E.diff(v, p) ** 2,
-  -2 * p**2 * R.diff(v, 2) / R**3,
+  "V^r, wings: it gives the density v (1 - v'^2 / 4) - v'^2 / v",
+  low + n / v * (J * (1 - p**2 / 4) - (r + 1) * p**2 / v),
+  n / v * (v * (1 - p**2 / 4) - p**2 / v),
 )
-R = 4 * v / (v**2 + 8)
-prove("at the money, V: R = 4v / (v^2 + 8)", Psi.subs(y, 0), v - p**2 / R + q)
-bend = 8 * v * (v**2 - 24) / (v**2 + 8) ** 3
-prove("at the money, V: R'' has the sign of v^2 - 24", R.diff(v, 2), bend)
-x = sp.Symbol("x")
-R = 8 * x / (x + 12)
-prove(
-  "at the money, V^2: 2 v Psi = 2 w - w'^2 / R + w'' with R = 8w / (w + 12)",
-  2 * v * Psi.subs(y, 0),
-  2 * w - d(w) ** 2 / R.subs(x, w) + d(d(w)),
-)
-prove("at the money, V^2: R'' < 0", R.diff(x, 2), -192 / (x + 12) ** 3)
 
 # Normal volatility (thm:normal) on the ray x = t: Y = 1/b, c(t) = f - t n
 # with f the normal density at t and n = N(-t). In the projective coordinates

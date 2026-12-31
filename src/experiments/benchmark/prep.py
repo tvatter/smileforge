@@ -67,18 +67,9 @@ class Holidays(AbstractHolidayCalendar):
   ]
 
 
-# The one unscheduled closing since 2023, announced on 2024-12-30: a trading
-# day for the snapshots up to that date.
+# The one unscheduled closing since 2023.
 CLOSED = pd.Timestamp("2025-01-09")
-CLOSED_KNOWN = pd.Timestamp("2024-12-31")
-# A trading day is a night and a session; its night counts for this much.
-NIGHT = 0.6
-TRADING_DAYS = 252
-# The coins trade around the clock but move less at weekends: a Saturday or a
-# Sunday, UTC, counts for this much of a weekday.
 INDEXES = ("SPX", "NDX", "RUT")
-COINS = ("BTC", "ETH")
-WEEKEND = 0.4
 
 
 @dataclass
@@ -170,46 +161,6 @@ def build_market(df, min_days=2.0, max_years=3.0, truth=None):
     excluded,
     truth,
   )
-
-
-def trading_time(market):
-  """Trading time to each expiry, in years of TRADING_DAYS, from a snapshot
-  at New York's close.
-
-  Every trading day after the snapshot's counts 1, its night NIGHT and its
-  session the rest; weekends and holidays count 0. An expiry that settles on
-  the opening print has the night of its day but not the session."""
-  ny = "America/New_York"
-  snap = market.snapshot.tz_convert(ny)
-  if snap.hour < 13:
-    raise ValueError("The trading clock starts at a close")
-  day = snap.tz_localize(None).normalize()
-  expiry = market.expiries.expiry_utc.dt.tz_convert(ny).dt.tz_localize(None)
-  closed = Holidays().holidays(day, expiry.max())
-  if day >= CLOSED_KNOWN:
-    closed = closed.append(pd.DatetimeIndex([CLOSED]))
-  days = np.busday_count(
-    np.datetime64(day, "D"),
-    expiry.to_numpy().astype("datetime64[D]"),
-    holidays=closed.to_numpy().astype("datetime64[D]"),
-  )
-  morning = (expiry.dt.hour < 12).to_numpy()
-  return (days - (1 - NIGHT) * morning) / TRADING_DAYS
-
-
-def weekends(t):
-  """Days of weekend, UTC, from Monday, 5 January 1970 to the times t."""
-  d = (t - pd.Timestamp("1970-01-05", tz="UTC")) / pd.Timedelta(days=1)
-  return 2 * (d // 7) + np.maximum(d % 7 - 5, 0)
-
-
-def weekend_time(market):
-  """Time to each expiry of a coin, in years, on a clock that runs at the
-  speed WEEKEND at weekends. A whole week counts as much as on the calendar."""
-  t = market.expiries.expiry_utc
-  days = (t - market.snapshot) / pd.Timedelta(days=1)
-  days -= (1 - WEEKEND) * (weekends(t) - weekends(market.snapshot))
-  return days.to_numpy() / (365 * (5 + 2 * WEEKEND) / 7)
 
 
 def _huber_line(x, y, w, iters=6):

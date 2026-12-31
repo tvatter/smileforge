@@ -2,11 +2,10 @@
 
 A smile is the total volatility V(k) = sigma(k) sqrt(T) of one expiry at the
 log-strike k = log(K/F). A rule takes the smiles of two adjacent expiries, the
-at-the-money total variance at a date between them, which comes from the
-clock, and strikes. It returns out-of-the-money prices in units of the
-discounted forward. That variance sets the weight of every rule, so all of
-them agree at the money and only the shape of the smile tells them apart:
-
+at-the-money total variance at a date between them, and strikes. It returns
+out-of-the-money prices in units of the discounted forward. That variance sets
+the weight of every rule, so all of them agree at the money and only the shape
+of the smile tells them apart:
 - rays: V averaged at equal k / V, along the rays from the origin of the
   (k, V) plane; rays-variance and rays-log average V^2 and log V there;
 - strike: V^2 averaged at equal k, total variance linear in time;
@@ -33,10 +32,13 @@ they have the variance asked for. A rule that does not converge raises an
 ArithmeticError or returns nan.
 
 `conditions` checks what the theorem on the rule `rays` asks of two smiles,
-and `violations` looks for a negative density or a calendar violation of its
-averages on a dense grid. `densities` gives the least density, over all
-weights, of every rule that averages V at a common coordinate, and for the two
-whose total variance can fall in time at a fixed strike, how fast it does.
+and `violations` looks for a negative density of its averages on a dense grid.
+`densities` gives the least density, over all weights, of every rule that
+averages V at a common coordinate, and for the two whose total variance can
+fall in time at a fixed strike, how fast it does. The smiles of a fit can have
+arbitrage of their own. Both functions leave out the places where they do, so
+that what they find comes from the rule. The reports count what lies between
+the quotes of both smiles, which `conditions` and `densities` give as well.
 `Lines` is a smile without a model: the quotes joined by straight lines.
 
 Nothing here comes from smileforge.Surface, so that the two can be compared:
@@ -60,12 +62,19 @@ BOUND = 24.0  # the theorem's bound on V^2 - k V V'
 WEIGHTS = (0.1, 0.3, 0.5, 0.7, 0.9)  # the averages that `violations` checks
 
 
+def volatility(smile, k):
+  """V, and zero at the strikes where the variance is negative (Smile.domain):
+  there the options are worth their intrinsic value, their least price."""
+  v = smile(k)[0]
+  return np.where(np.isnan(v), 0.0, v)
+
+
 class Smile:
   """Total volatility V(k) = a sqrt(f(k/a)) of a slice w(k) = a^2 f(k/a).
 
   `quoted` holds the first and the last strike of the quotes behind it, the
-  end knots if not given, and `time` is that of its expiry on the clock of the
-  fit, which only the rule `white` needs."""
+  end knots if not given, and `time` is that of its expiry, which only the rule
+  `white` needs."""
 
   def __init__(self, family, row, quoted=None, time=None):
     self.family, self.time = family, time
@@ -82,6 +91,21 @@ class Smile:
     if not second:
       return self.a * v, p
     return self.a * v, p, (c[0] @ self.b / 2 - p * p) / (v * self.a)
+
+  @cached_property
+  def domain(self):
+    """The nearest strikes below and above the money at which the variance is
+    zero, or -inf and inf. The program of CVI allows a negative one between the
+    strikes of its constraints, and there the smile has no volatility."""
+    z, base, c = self.cells
+    zeros = [
+      x.real + b
+      for b, lo, hi, p in zip(base, np.r_[-np.inf, z], np.r_[z, np.inf], c.T)
+      for x in np.roots(p[::-1])
+      if not x.imag and lo <= x.real + b <= hi
+    ]
+    x = self.a * np.array([-np.inf, *zeros, np.inf])
+    return x[x < 0].max(), x[x > 0].min()
 
   @cached_property
   def cells(self):
@@ -130,6 +154,8 @@ class Lines:
   is replaced by its running median over five strikes; then the fewest quotes
   go that stand in the way."""
 
+  domain = -np.inf, np.inf
+
   def __init__(self, k, v):
     k, v = np.array(sorted(zip(k, v))).T
     if len(k) >= 25:
@@ -157,6 +183,7 @@ def root(fun, x, lo, hi):
   Newton steps from x; the middle of the bracket where a step leaves it or
   is more than half the step before the last, which ends any cycle. fun(x)
   returns values and slopes."""
+  x = np.clip(x, lo, hi)
   lo, hi = np.full(np.shape(x), lo), np.full(np.shape(x), hi)
   last = before = hi - lo
   for _ in range(200):
@@ -173,14 +200,52 @@ def root(fun, x, lo, hi):
   raise ArithmeticError("The root did not converge")
 
 
-def strike_at(smile, x, k, lam=0.0):
-  """Log-strikes where k / V + lam V = x, searched from k."""
+def strike_at(smile, x, k, lam=0.0, ends=None):
+  """Log-strikes where k / V + lam V = x, searched from k between `ends`, by
+  default those of `around`."""
 
   def fun(k):
     v, p, *_ = smile(k)
     return k / v + lam * v - x, (1 - k * p / v) / v + lam * p
 
-  return root(fun, k, -WIDE, WIDE)
+  return root(fun, k, *(ends or around(smile)))
+
+
+def around(smile):
+  """The bracket of the strikes on the rays of a smile: its part around the
+  money, up to where it has no volatility (Smile.domain)."""
+  first, last = smile.domain
+  return max(-WIDE, first * (1 - 1e-9)), min(WIDE, last * (1 - 1e-9))
+
+
+def quoted_rays(smile):
+  """The first and the last ray k / V between the quotes of a smile. V falls to
+  zero towards an end of its domain. If that lies between the quotes, they meet
+  every ray on that side, and the end is -inf or inf."""
+  with np.errstate(invalid="ignore"):
+    first, last = smile.quoted / smile(smile.quoted)[0]
+  low, high = smile.domain
+  if smile.quoted[0] <= low:
+    first = -np.inf
+  return first, np.inf if smile.quoted[1] >= high else last
+
+
+def shared_rays(lo, hi):
+  """The rays between the quotes of both smiles, from the first to the last, or
+  None if there are none."""
+  (a, b), (c, d) = quoted_rays(lo), quoted_rays(hi)
+  first, last = max(a, c), min(b, d)
+  return (first, last) if first <= last else None
+
+
+def strikes_on(smile, rays):
+  """The strikes of a smile on the first and the last of the `rays`, or next to
+  the end of its domain for one that is infinite."""
+  ends, y = around(smile), np.array(rays)
+  far, x = np.isinf(y), np.array(ends)
+  k = np.clip(y[~far] * smile.atm, *ends)
+  x[~far] = strike_at(smile, y[~far], k, ends=ends)
+  return x
 
 
 def weight(lo, hi, x, u):
@@ -220,36 +285,36 @@ def average(lo, hi, u, level, k, lam=0.0, power=1):
   zero = np.zeros(1)
   ends = [g(q(strike_at(q, lam * a, zero, lam))[0][0]) for q in (lo, hi)]
   s = weight(*ends, g(a), u)
-  k0 = root(fun, k * lo.atm / a, -WIDE, WIDE)
+  k0 = root(fun, k * lo.atm / a, *around(lo))
   return black.otm(k, at(k0)[2] ** 2)
 
 
 def strike(lo, hi, u, level, k):
   s = weight(lo.atm**2, hi.atm**2, level, u)
-  return black.otm(k, (1 - s) * lo(k)[0] ** 2 + s * hi(k)[0] ** 2)
+  v0, v1 = volatility(lo, k), volatility(hi, k)
+  return black.otm(k, (1 - s) * v0**2 + s * v1**2)
 
 
 def shape(lo, hi, u, level, k):
   a = np.sqrt(level)
   s = weight(np.log(lo.atm), np.log(hi.atm), np.log(a), u)
-  f0, f1 = ((q(k * q.atm / a)[0] / q.atm) ** 2 for q in (lo, hi))
+  f0, f1 = ((volatility(q, k * q.atm / a) / q.atm) ** 2 for q in (lo, hi))
   return black.otm(k, level * ((1 - s) * f0 + s * f1))
 
 
 def white(lo, hi, u, level, k):
   """log V^2 averaged at equal k / sqrt(t) with a weight that is linear in
-  log t, where t is the time on the clock between the times of lo and hi, with
-  the weight u.
+  log t, where t is the time between those of lo and hi with the weight u.
 
   White (2012), Local Volatility, Section 3.1, puts a natural cubic spline
   through four expiries; this is the straight line between two. At the money
   it is a power of time, `level_between` of rules_run.py. For another `level`
-  the weight is the one that gives it, and the times stay those of the
-  clock."""
+  the weight is the one that gives it, and the times stay the same."""
   t = (1 - u) * lo.time + u * hi.time
   s = np.log(t / lo.time) / np.log(hi.time / lo.time)
   s = weight(np.log(lo.atm), np.log(hi.atm), np.log(level) / 2, s)
-  x, y = (np.log(q(k * np.sqrt(q.time / t))[0]) for q in (lo, hi))
+  with np.errstate(divide="ignore"):
+    x, y = (np.log(volatility(q, k * np.sqrt(q.time / t))) for q in (lo, hi))
   return black.otm(k, np.exp(2 * ((1 - s) * x + s * y)))
 
 
@@ -262,26 +327,34 @@ def greater(lo, hi, u, level, k):
   kink. At the date of the first smile, the rule gives V0 only where it is
   the greater one."""
   c = np.sqrt(level) / hi.atm
-  return black.otm(k, np.maximum(lo(k)[0], c * hi(k)[0]) ** 2)
+  return black.otm(k, np.maximum(volatility(lo, k), c * volatility(hi, k)) ** 2)
 
 
 def blend(lo, hi, u, level, k):
   c0, c1, c = (black.call(0.0, w) for w in (lo.atm**2, hi.atm**2, level))
   s = weight(c0, c1, c, u)
-  o0, o1 = (black.otm(k, q(k)[0] ** 2) for q in (lo, hi))
+  o0, o1 = (black.otm(k, volatility(q, k) ** 2) for q in (lo, hi))
   return (1 - s) * o0 + s * o1
 
 
 def digital(smile, k):
-  """Risk-neutral probability of a price above the strike, -dC/dK."""
+  """Risk-neutral probability of a price above the strike, -dC/dK. Towards an
+  end of the domain V falls to zero, and no price is beyond it."""
   v, p = smile(k)
   d2 = -k / v - v / 2
-  return ndtr(d2) - np.exp(-d2 * d2 / 2) / black.SQRT2PI * p
+  p = ndtr(d2) - np.exp(-d2 * d2 / 2) / black.SQRT2PI * p
+  first, last = smile.domain
+  return np.where(k >= last, 0.0, np.where(k <= first, 1.0, p))
 
 
 def quantiles(lo, hi, u, level, k):
   """The call at K is the least (1 - s) C0(K0) + s C1(K1) over the strikes
   with (1 - s) K0 + s K1 = K, reached where the two digitals agree."""
+
+  def total(q, k):
+    """V^2, and zero beyond the domain as in `digital`."""
+    first, last = q.domain
+    return np.where((first < k) & (k < last), q(k)[0] ** 2, 0.0)
 
   def split(s, K):
     a, b = np.zeros(K.shape), K / (1 - s)
@@ -295,7 +368,7 @@ def quantiles(lo, hi, u, level, k):
 
   def atm(s):
     k0, k1 = split(s, np.ones(1))
-    c0, c1 = black.call(k0, lo(k0)[0] ** 2), black.call(k1, hi(k1)[0] ** 2)
+    c0, c1 = black.call(k0, total(lo, k0)), black.call(k1, total(hi, k1))
     slope = c1 - c0 + digital(hi, k1) * (np.exp(k1) - np.exp(k0))
     return (1 - s) * c0 + s * c1 - black.call(0.0, level), slope
 
@@ -303,9 +376,9 @@ def quantiles(lo, hi, u, level, k):
   if hi.atm**2 - lo.atm**2 > 1e-9 * hi.atm**2 and 0 < s < 1:
     s = float(root(atm, np.array([s]), 0.0, 1.0)[0])
   if not 0 < s < 1:
-    return black.otm(k, (lo if s <= 0 else hi)(k)[0] ** 2)
+    return black.otm(k, total(lo if s <= 0 else hi, k))
   k0, k1 = split(s, np.exp(k))
-  w0, w1 = lo(k0)[0] ** 2, hi(k1)[0] ** 2
+  w0, w1 = total(lo, k0), total(hi, k1)
   call = (1 - s) * black.call(k0, w0) + s * black.call(k1, w1)
   put = (1 - s) * black.put(k0, w0) + s * black.put(k1, w1)
   return np.where(k < 0, put, call)
@@ -469,7 +542,8 @@ def diffusion(lo, hi, u, level, k, step=False):
 
   def near(k):
     """The log of the rule `strike`, which has the same kink at K = F."""
-    return black.log_otm(k, (1 - s) * lo(k)[0] ** 2 + s * hi(k)[0] ** 2)
+    v0, v1 = volatility(lo, k), volatility(hi, k)
+    return black.log_otm(k, (1 - s) * v0**2 + s * v1**2)
 
   seen = o > 1e-12
   x = m.k[seen]
@@ -632,9 +706,10 @@ RULES = {
 
 
 def _largest(smile, k):
-  """The largest V^2 - k V V' over the strikes k."""
+  """The largest V^2 - k V V' over the strikes k, or infinity if the smile has
+  a negative variance, and so no volatility, at one of them."""
   v, p = smile(k)
-  return float((v * v - k * v * p).max())
+  return float(np.nan_to_num(v * v - k * v * p, nan=np.inf).max())
 
 
 def conditions(lo, hi):
@@ -644,8 +719,10 @@ def conditions(lo, hi):
 
   Returns the largest V^2 - k V V' of both: `near`, between the end knots;
   `reach`, up to the last ray on either side on which a smile is not straight
-  yet; `reach_quoted`, on the rays between the quotes of both, or nan without
-  such a ray; and whether the condition holds, which is `reach` <= BOUND."""
+  yet; and `reach_quoted`, on the rays between the quotes of both, or nan
+  without such a ray. `ok` says whether the condition holds on every ray, which
+  is `reach` <= BOUND, and `ok_quoted` whether the bound does on the rays
+  between the quotes of both."""
 
   def rays(ends):
     return np.array([k / q(k)[0] for q, k in zip((lo, hi), ends)]).T
@@ -663,17 +740,18 @@ def conditions(lo, hi):
   reach = max(
     near, *(_largest(q, strike_at(q, y, y * q.atm)) for q in (lo, hi))
   )
-  out = dict(near=near, reach=reach, reach_quoted=np.nan, ok=reach <= BOUND)
-  first, last = rays([q.quoted for q in (lo, hi)])
-  y = np.array([first.max(), last.min()])
-  if y[0] > y[1]:
+  out = dict(near=near, reach=reach, reach_quoted=np.nan)
+  out |= dict(ok=reach <= BOUND, ok_quoted=True)
+  both = shared_rays(lo, hi)
+  if both is None:
     return out
   inside = []
   for q in (lo, hi):
-    k, z = strike_at(q, y, y * q.atm), q.a * np.asarray(q.family.knots)
+    k, z = strikes_on(q, both), q.a * np.asarray(q.family.knots)
     k = np.r_[np.linspace(*k, 801), z[(z > k[0]) & (z < k[1])]]
     inside.append(_largest(q, k))
-  return out | dict(reach_quoted=max(inside))
+  most = max(inside)
+  return out | dict(reach_quoted=most, ok_quoted=most <= BOUND)
 
 
 def on_rays(smile, y):
@@ -695,8 +773,10 @@ def density(v, p, q, y):
 
 
 def violations(lo, hi):
-  """The least g of the averages along rays, over WEIGHTS and a dense grid
-  of rays on the knots and far into both wings, and the least V1 - V0."""
+  """The least g of the averages along rays, over WEIGHTS and those rays of a
+  dense grid, on the knots and far into both wings, on which neither smile has
+  a negative density; and `order`, the least V1 - V0 on any ray, which is
+  negative if the two smiles cross."""
   rays = []
   for q in (lo, hi):
     z = np.asarray(q.family.knots)
@@ -706,11 +786,16 @@ def violations(lo, hi):
     rays.append(q.a * z / q(q.a * z)[0])
   y = np.unique(np.concatenate(rays))
   a, b = on_rays(lo, y), on_rays(hi, y)
+  free = np.minimum(density(*a, y), density(*b, y)) >= 0
   g = min(
-    float(density(*((1 - u) * s + u * t for s, t in zip(a, b)), y).min())
+    float(
+      density(*((1 - u) * s + u * t for s, t in zip(a, b)), y)[free].min(
+        initial=np.inf
+      )
+    )
     for u in WEIGHTS
   )
-  return dict(g=g, order=float((b[0] - a[0]).min()))
+  return dict(g=g, order=float(np.nanmin(b[0] - a[0])))
 
 
 # The rules that average V^power (log V for power 0) at a common coordinate x:
@@ -791,52 +876,83 @@ def _growth(s, a, b, power, units):
   return _mean(s, *units, 0) * a[0], 1 + rise / h**power
 
 
+def in_order(lo, hi, strikes):
+  """Whether V of hi is not below that of lo at any of the `strikes`, a list of
+  arrays of one shape."""
+  return np.all([hi.jet(k)[0] >= lo.jet(k)[0] for k in strikes], axis=0)
+
+
 def _least(lo, hi, lam, power, units):
-  """For one rule of AVERAGES, over all weights and strikes: `g`, the least g;
-  `z`, its strike over V(0); `quoted`, whether the two strikes averaged there
-  lie between the quotes of their smiles; and `inner`, the least g at such
-  strikes. With units of its own, also `growth`, the least `_growth`, and
-  `growth_inner`, that at such strikes."""
+  """For one rule of AVERAGES, over all weights and all places where neither
+  smile has a negative density: `g`, the least g; `z`, its strike over V(0);
+  `quoted`, whether the two strikes averaged there lie between the quotes of
+  their smiles; and `inner`, the least g at such strikes. With units of its own,
+  also `growth`, the least `_growth` over those of these places where hi is not
+  below lo at either of the two strikes, and `growth_inner`, that between the
+  quotes."""
   pair = (lo, units[0]), (hi, units[1])
-  grids = []  # strikes on the knots, between them and far into both wings
+  # Strikes on the knots, between them and far into both wings, and from the
+  # first quote to the last, both just inside.
+  grids, inside = [], np.linspace(-0.5 + 1e-9, 0.5 - 1e-9, 65)
   for q in (lo, hi):
     z = np.asarray(q.family.knots)
     cells = np.interp(np.arange(32 * len(z) - 31) / 32, np.arange(len(z)), z)
     far = np.geomspace(1, 60, 100)
     z = np.r_[cells, z - 1e-9, z + 1e-9, z[0] * far, z[-1] * far]
-    grids.append(q.a * np.unique(z))
+    k = np.unique(q.a * z)
+    if np.isfinite(q.quoted).all():
+      k = np.union1d(k, q.quoted.mean() + np.ptp(q.quoted) * inside)
+    # A strike is a place on its own. A ray, d1 or d2 is one on the part of the
+    # smile around the money.
+    if lam is None:
+      k = k[np.isfinite(q.jet(k)[0])]
+    else:
+      k = k[(k > around(q)[0]) & (k < around(q)[1])]
+    grids.append(k)
   own = [_jets(q, k, lam, c)[0] for (q, c), k in zip(pair, grids)]
 
   def strikes(x):
     if lam is None:
       return [x * c for c in units]
     starts = [np.interp(x, *table) for table in zip(own, grids)]
-    return [strike_at(q.jet, x, k, lam) for q, k in zip((lo, hi), starts)]
+    return [
+      strike_at(q.jet, x, k, lam, around(q)) for q, k in zip((lo, hi), starts)
+    ]
 
   def jets(x):
-    """The jets of both smiles, and whether both strikes are quoted."""
+    """The jets of both smiles, whether both strikes are quoted, whether
+    neither density is negative there, and whether hi is not below lo as
+    well."""
     ks = strikes(x)
     ends = zip((lo, hi), ks)
     in_lo, in_hi = ((q.quoted[0] <= k) & (k <= q.quoted[1]) for q, k in ends)
     a, b = (_jets(q, k, lam, c) for (q, c), k in zip(pair, ks))
-    return a, b, in_lo & in_hi
+    free = [average(end, a, b)[2] >= 0 for end in (0.0, 1.0)]
+    free = ordered = free[0] & free[1]
+    if units != (1.0, 1.0):
+      ordered = free & in_order(lo, hi, ks)
+    return a, b, in_lo & in_hi, free, ordered
 
   def average(s, a, b):
     return _averaged(s, a, b, lam, power, units)
 
-  # All x that both smiles reach.
-  ends = [_jets(q, np.array([-WIDE, WIDE]), lam, c)[0] for q, c in pair]
+  # All x that both smiles reach: any, where V falls to zero in a wing.
+  ends = [
+    _jets(q, np.array([-WIDE, WIDE] if lam is None else around(q)), lam, c)[0]
+    for q, c in pair
+  ]
   (a0, b0), (a1, b1) = ends
   x = np.unique(np.concatenate(own))
-  x = x[(x >= max(a0, a1)) & (x <= min(b0, b1))]
+  x = x[~((x < np.fmax(a0, a1)) | (x > np.fmin(b0, b1)) | np.isnan(x))]
   s, table = np.linspace(0, 1, 33)[:, None], jets(x)
 
   def lowest(value, inner=False):
     """The least value(s, a, b)[1], its strike, weight and x."""
 
-    def at(s, a, b, quoted):
+    def at(s, a, b, quoted, free, ordered):
       k, g = value(s, a, b)
-      return k, np.where(quoted, g, np.inf) if inner else g
+      use = ordered if value is growth else free
+      return k, np.where(use & quoted if inner else use, g, np.inf)
 
     g = at(s, *table)[1]
     # Zoom in on the lowest dips along x.
@@ -859,6 +975,9 @@ def _least(lo, hi, lam, power, units):
   def dense(s, a, b):
     return average(s, a, b)[::2]
 
+  def growth(s, a, b):
+    return _growth(s, a, b, power, units)
+
   g, k, w, y = lowest(dense)
   at, v, _ = average(w, *table[:2])
   out = dict(
@@ -868,10 +987,6 @@ def _least(lo, hi, lam, power, units):
     inner=lowest(dense, inner=True)[0],
   )
   if units != (1.0, 1.0):
-
-    def growth(s, a, b):
-      return _growth(s, a, b, power, units)
-
     out |= dict(
       growth=lowest(growth)[0], growth_inner=lowest(growth, inner=True)[0]
     )
@@ -880,7 +995,8 @@ def _least(lo, hi, lam, power, units):
 
 def densities(lo, hi, rules=AVERAGES):
   """For each of the `rules` in AVERAGES, over all its weights and strikes, far
-  into both wings:
+  into both wings, but only where the two smiles have no arbitrage of their own
+  at the strikes that are averaged (`_least`):
 
   - `g_`, the least g of its averages, -inf if one of them is no function of
     the strike;

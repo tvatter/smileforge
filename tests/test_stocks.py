@@ -15,6 +15,7 @@ pytest.importorskip("clarabel", reason="benchmark group not installed")
 
 from experiments.benchmark import black, rules_tex, stocks  # noqa: E402
 from experiments.benchmark.rules_money import RULES_LOCAL  # noqa: E402
+from experiments.benchmark.rules_run import MAIN, SECOND  # noqa: E402
 from experiments.collect import theta_stock  # noqa: E402
 
 R = 5.33 / 100 * 365 / 360  # the rate of January 2024
@@ -117,13 +118,17 @@ def test_a_window_fits_in_one_request():
 
 def test_the_list_of_announcements():
   a = theta_stock.announcements()
-  assert len(a) == 181
-  assert a.symbol.nunique() == 19
+  assert len(a) == 282
+  assert a.symbol.nunique() == 20
   assert not a.duplicated(["symbol", "day"]).any()
-  assert a.day.between("2023-06-01", "2025-12-31").all()
+  assert a.day.between("2023-06-01", "2026-12-31").all()
   assert set(a.session) == {"before", "after"}
   gap = (pd.to_datetime(a["next"]) - pd.to_datetime(a.day)).dt.days
   assert gap.between(63, 127).all()
+  # None is missing between the first and the last one of a name.
+  after = a.groupby("symbol").day.shift(-1)
+  assert (after.isna() | (after == a["next"])).all()
+  assert a.groupby("symbol").day.min().max() < "2023-09-01"
   assert (a.checked.str.startswith("https://") | (a.checked == "volume")).all()
 
 
@@ -256,6 +261,28 @@ def test_options_out_of_the_money():
   assert off[put].max() < 0.25  # it would be above 3 with it
 
 
+def test_calls_far_in_the_money_without_a_volatility_at_bid_or_ask():
+  after = ["2024-02-02", "2024-02-09", "2024-02-16", "2024-03-15"]
+  df = chain("2024-01-24", after)
+  # A strike of a dollar: the bid is below the least value of the call and the
+  # ask above the price of the stock, as for NFLX in 2026.
+  at = (df.option_type == "C") & (df.expiry_utc == df.expiry_utc.unique()[1])
+  row = df[at].iloc[[0]].assign(strike=1.0, bid=198.0, ask=200.1)
+  more = pd.concat([df, row], ignore_index=True)
+  (a, x), (b, y) = stocks.prepared(df), stocks.prepared(more)
+  assert x.dropped.tolist() == [0] * 4
+  assert y.dropped.tolist() == [0, 1, 0, 0]
+  pd.testing.assert_frame_equal(a.t, b.t.reset_index(drop=True))
+  assert len(b.train) == len(b.market.groups) == len(b.t)
+  # The fits refuse a chain that has it, and without it nothing changes.
+  old, new = (
+    [pd.DataFrame(t) for t in stocks.score(d, CASE, "ordinary")]
+    for d in (df, more)
+  )
+  assert new[2].ok.all()
+  pd.testing.assert_frame_equal(old[0], new[0])
+
+
 def test_the_rules_on_a_made_up_chain():
   after = ["2024-02-02", "2024-02-09", "2024-02-16", "2024-02-23", "2024-03-15"]
   df = chain("2024-01-24", ["2024-01-26", *after, "2024-03-28"], after[3:4])
@@ -275,7 +302,7 @@ def test_the_rules_on_a_made_up_chain():
   assert chains.carry.abs().max() < 2e-5
   assert 3 < chains.early.max() < 4
   assert fits.ok.all()
-  assert len(fits) == 9
+  assert len(fits) == 12
   T = dict(zip(chains.expiry, chains["T"]))
   hidden = errors.groupby("design")["T"].unique()
   assert set(hidden["next"]) == {T["2024-02-09"]}
@@ -290,7 +317,7 @@ def test_the_rules_on_a_made_up_chain():
   assert (one.in_own == one.n).all()
   assert (one.vol_own == 0).all()
   # With the options out of the money, every quoted strike counts once too.
-  one = errors[(errors.rule == "rays") & (errors.fit == "lscw-otm")]
+  one = errors[(errors.rule == "rays") & (errors.fit == "svi-otm")]
   n = one.groupby(["design", "T"]).n.sum().reset_index("T")
   assert (n.n.to_numpy() == otm.set_index("T").quotes[n["T"]]).all()
   e = errors.groupby(["design", "fit", "rule"])[["own", "n"]].sum()
@@ -302,7 +329,7 @@ def test_the_rules_on_a_made_up_chain():
   # its power of time is below one, so that level is the higher one. In
   # `across` the jump lies between the two smiles, which no clock knows: both
   # levels are too low there, the power more so.
-  one = errors[(errors.rule == "rays") & (errors.fit == "lscw")]
+  one = errors[(errors.rule == "rays") & (errors.fit == "svi")]
   level = one.groupby("design")[["level", "power_level", "own_level"]].mean()
   higher = level.power_level > level["level"]
   assert higher.to_dict() == dict(across=False, ends=True, next=True)
@@ -353,11 +380,6 @@ def test_means_over_snapshots_and_blocks_of_weeks():
   np.testing.assert_allclose(d.rays, [1.0, 0.5, 0.5])
   np.testing.assert_allclose(d.strike, [1.0, 1.5, 0.25])
   c = stocks.compare(x, block=1)
-  # The same rule with other errors, as between two levels.
-  y = x.assign(other=x.own.where(x.rule == "strike", 1e9))
-  pd.testing.assert_series_equal(
-    pd.Series(stocks.compare(y, against="other", block=1)), pd.Series(c)
-  )
   assert (c["snapshots"], c["announcements"], c["better"]) == (3, 2, 1)
   assert c["weeks"] == 2
   assert c["rays"] == pytest.approx(2 / 3)
@@ -379,13 +401,12 @@ def test_means_over_snapshots_and_blocks_of_weeks():
     return x.assign(own=x.own.mask(rows & (x.rule == "strike")))
 
   assert stocks.compare(lost(x.region == "wing"))["snapshots"] == 2
-  # Without any price there is nothing to compare, and no claim passes.
-  x = x.assign(fit="lscw", window="before", design="next")
+  # Without any price there is nothing to compare.
+  x = x.assign(fit=MAIN, window="before", design="next")
   x = pd.concat([x, lost(x.n > 0).assign(design="ends")])
-  c = stocks.claims(x).droplevel(["fit", "window"])
+  c = stocks.by(x, "design")
   assert c.snapshots.to_dict() == {"next": 3, "ends": 0}
   assert np.isnan(c.change["ends"])
-  assert not c.passed["ends"]
 
 
 def test_run_and_report(monkeypatch, tmp_path, capfd):
@@ -416,9 +437,13 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   assert f"{checked[-1]}: No expiry with a forward" in capfd.readouterr().out
   with pytest.raises(FileExistsError):  # results are never overwritten
     stocks.run(out, workers=1)
+  g = pd.read_parquet(out / "gaps.parquet")
+  g = g.assign(growth=g.growth_inner_white)  # the falls of rules_log.py
+  g.to_parquet(tmp_path / "rules-log-stocks.parquet")
   stocks.main(["report", "--out", str(out), "--tex", str(tmp_path / "tex")])
-  c = pd.read_csv(out / "claims.csv", index_col=["fit", "window", "design"])
-  assert len(c) == 12
+  c = pd.read_csv(out / "levels.csv").set_index("level").loc["own"]
+  c = c.set_index(["fit", "window", "design"]).sort_index()
+  assert {*c.index.unique("fit")} == {"cvi", "svi", "cvi-otm", "svi-otm"}
   assert (c[["snapshots", "announcements"]] == 2).all(axis=None)
   # With three expiries both designs hide the same one.
   one, other = (c.xs(d, level="design") for d in ("next", "ends"))
@@ -426,7 +451,6 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   cvi = c.loc["cvi", "ordinary", "ends"]
   assert cvi.rays == 0 < 1 < cvi.base
   assert cvi.change == cvi.change_hi95 == -1
-  assert cvi.passed
   # There is an expiry between the monthly ones of 16 February and 15 March.
   # On 13 February the first of these has eight quotes only.
   n = pd.read_csv(out / "monthly.csv", index_col=["options", "window"])
@@ -441,14 +465,14 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   assert (n.failed == 0).all()
   files = {p.stem for p in out.glob("*.csv")}
   assert files >= {"rules", "points", "inside", "regions", "names", "gaps"}
-  assert files >= {"distinct", "levels", "levels_mid", "rules_power"}
+  assert files >= {"distinct", "levels", "levels_mid", "rules_linear"}
   errors = pd.read_parquet(out / "errors.parquet")
   errors = errors[(errors.window == "ordinary") & (errors.design == "ends")]
   tab = pd.read_csv(out / "levels.csv")
   tab = tab.set_index(["level", "fit", "window", "design"])
-  for level, a, b in (("power", "power", "power"), ("usual", "power", "err")):
+  for level, col in (("linear", "err"), ("own", "own")):
     r = tab.loc[(level, "cvi", "ordinary", "ends")]
-    for got, rule, col in ((r.rays, "rays", a), (r.base, "strike", b)):
+    for got, rule in ((r.rays, "rays"), (r.base, "strike")):
       y = errors[(errors.fit == "cvi") & (errors.rule == rule)]
       each = y.groupby("announcement")[[col, "n"]].sum()
       assert got == pytest.approx((each[col] / each.n).mean(), rel=1e-12)
@@ -456,8 +480,7 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   assert set(c.loc["strike-event"].index) == {"across"}
   assert "strike-event" in (out / "STOCKS.md").read_text()
 
-  # The rows of the paper's tables. The closes have 4 and 3 expiries.
-  assert (tmp_path / "tex" / "data-stocks.tex").read_text() == "4 & 4\n"
+  # The rows of the paper's tables.
 
   def cells(name):
     lines = (tmp_path / "tex" / f"{name}.tex").read_text().splitlines()
@@ -468,45 +491,27 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   c = c.set_index(["fit", "window"], append=True).sort_index()
   at = [
     (design, fit, window)
-    for fit in ("lscw", "cvi")
+    for fit in (MAIN, SECOND)
     for window, design in rules_tex.STOCKS
   ]
   got = dict(zip(rules_tex.STOCKS, cells("stocks"), strict=True))
   for window, design in (("ordinary", "ends"), ("before", "across")):
     row = got[window, design]
     assert row[2] == "2"
-    for i, fit in ((3, "lscw"), (6, "lscw-otm")):
+    for i, fit in ((3, MAIN), (6, f"{MAIN}-otm")):
       r = c.loc[("strike", design, fit, window)]
       assert row[i : i + 2] == [f"{r.base:.3f}", f"{r.rays:.3f}"]
       assert row[i + 2].startswith(f"${100 * r.change:+.0f}$ [$")
-  row = cells("stocks-levels")[3]
-  want = [
-    tab.loc[(level, "lscw", "ordinary", "ends")]
-    for level in ("linear", "power", "own", "usual")
-  ]
-  assert len(row) == 12
-  for i, r in enumerate(want[:3]):
-    assert row[2 + 3 * i : 4 + 3 * i] == [f"{r.base:.3f}", f"{r.rays:.3f}"]
-  assert row[-1] == rules_tex.change(want[3])
-  # The complete rules, before results and on ordinary days.
-  rows = cells("stocks-usual")
-  assert [r[1] for r in rows[:4]] == [r[1] for r in cells("stocks-levels")[:4]]
-  r = want[3]
-  assert rows[3][2:] == [
-    "2",
-    f"{r.base:.3f}",
-    f"{r.rays:.3f}",
-    rules_tex.change(r),
-  ]
   # The local volatility at the hidden expiries of `monthly`.
   v = pd.read_parquet(out / "local.parquet")
   assert set(v.design) == {"monthly"}
   assert set(v.rule) == {*RULES_LOCAL}
   assert np.isfinite(v[["full", "err", "power", "own"]]).all(axis=None)
   r = pd.read_csv(out / "local.csv")
-  r = r[(r.level == "power") & (r.window == "before")].iloc[0]
-  y = v[(v.window == "before") & (v.rule == "rays")]
-  each = y.power.abs().groupby(y.announcement).mean()
+  r = r[(r.level == "linear") & (r.window == "before") & (r.fit == MAIN)]
+  r = r.iloc[0]
+  y = v[(v.window == "before") & (v.rule == "rays") & (v.fit == MAIN)]
+  each = y.err.abs().groupby(y.announcement).mean()
   assert r.rays == pytest.approx(each.mean())
   got = {" & ".join(r[:-10]): r[-10:] for r in cells("stocks-rules")}
   labels = {r: x for block in rules_tex.RULES for r, x in block.items()}
@@ -596,7 +601,7 @@ def test_the_smiles_of_a_close_again():
   old = pd.DataFrame(stocks.score_options(df, CASE, "before", "calls")[1])
   rules_log.agree(g, old)
   assert set(g.design) == set(old.design)
-  old = old[old.fit == "lscw"].reset_index(drop=True)
+  assert g.fit.tolist() == old.fit.tolist()
   np.testing.assert_allclose(g.growth, old.growth_inner_white, atol=1e-3)
   with pytest.raises(ValueError, match="differ"):
     rules_log.agree(g, old[1:])

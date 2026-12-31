@@ -1,4 +1,4 @@
-"""Raw SVI smiles and the wing condition of the main theorem (thm:black).
+"""Raw SVI smiles and the wing condition of the theorem (thm:rays).
 
 A raw SVI smile is V^2 = w(k) = a + b (rho x + (x^2 + c^2)^(1/2)), where x is
 k - m. The script proves that g - w''/2 depends only on k w'/w, w' and 1/w, and

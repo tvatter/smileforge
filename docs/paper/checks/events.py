@@ -1,14 +1,15 @@
 """Independent events before the expiry (lem:events), and the pair of events
-of the introduction.
+in the example of sec:deltas.
 
-A price is lognormal with total volatility s, times an independent factor of
-mean one. Its smile V has V >= s and 1 - k V'/V <= V/s. The script proves the
-identity behind this, and tests the statement on random factors with four
-outcomes, also when one of them is zero, a default. So V^2 - k V V' <= 24 holds
-up to V = (24 s)^(1/3). Factors that tend to a default have smiles that do so.
+A price is lognormal with total volatility s (nu in the article), times an
+independent factor of mean one. Its smile V has V >= s and 1 - k V'/V <= V/s.
+The script proves the identity behind this, and tests the statement on random
+factors with four outcomes, also when one of them is zero, a default. So
+V^2 - k V V' <= 24 holds up to V = (24 s)^(1/3). Factors that tend to a default
+have smiles that do so.
 
-In the introduction a stock rises by 5% or falls by 25% before the first expiry,
-and rises by 24% or falls by 12% between the two. The script checks that the two
+In the example a stock rises by 5% or falls by 25% before the first expiry, and
+rises by 24% or falls by 12% between the two. The script checks that the two
 smiles are ordered and satisfy the bound of 24, and computes the probability
 that averages of V^2 at equal strike, the usual rule halfway between the two,
 give to prices between 77.5% and 84% of the forward. There it prices a butterfly
@@ -40,6 +41,12 @@ prove(
   "s e^c N(-x) moves at the rate e^c (n^2 - f (f - x n)) / n",
   s * n * f / n + along(s * n, s=1, n=-f * along(x, s=1, c=f / n)),
   (n**2 - f * (f - x * n)) / n,
+)
+m = f / n
+prove(
+  "which is e^c n (1 + x m - m^2) with m = f / n",
+  (n**2 - f * (f - x * n)) / n,
+  n * (1 + x * m - m**2),
 )
 
 

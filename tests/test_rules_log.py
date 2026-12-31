@@ -1,6 +1,8 @@
 """Tests of the smiles that are fitted again (rules_log.py). Skipped without
 the benchmark dependencies."""
 
+import copy
+
 import numpy as np
 import pytest
 from scipy.optimize import brentq
@@ -8,7 +10,13 @@ from scipy.optimize import brentq
 pd = pytest.importorskip("pandas", reason="benchmark group not installed")
 pytest.importorskip("clarabel", reason="benchmark group not installed")
 
-from experiments.benchmark import rules, rules_log, rules_run  # noqa: E402
+from experiments.benchmark import (  # noqa: E402
+  rules,
+  rules_log,
+  rules_report,
+  rules_run,
+)
+from experiments.benchmark.rules_run import MAIN, SECOND  # noqa: E402
 
 
 def test_the_steepest_weight():
@@ -37,11 +45,12 @@ def test_the_condition_from_its_definition(gaps):
     return v, t, (w[0] - 2 * w[1] + w[2]) / h**2
 
   s = np.linspace(0, 1, 101)
-  for lo, hi in gaps[1][::2]:
-    z = np.asarray(lo.family.knots)
-    reach = 1.5 * z[-1] * lo.a / lo(np.array([z[-1] * lo.a]))[0][0]
+  for pair in gaps[1][::2]:
+    lo, hi = (copy.copy(q) for q in pair)  # the quotes change below
+    ends = lo.a * np.array([-1.4, 1.2])  # those of hi are further out
+    lo.quoted, hi.quoted = ends, 9 * hi.a / lo.a * ends
     worst = 0.0
-    for y in np.linspace(-reach, reach, 800):
+    for y in np.linspace(*ends / lo(ends)[0], 800):
       (v0, t0, c0), (v1, t1, c1) = (on_ray(q, y) for q in (lo, hi))
       bell = 0.0
       for v, t in ((v0, t0), (v1, t1)):
@@ -57,7 +66,9 @@ def test_the_condition_from_its_definition(gaps):
     assert worst <= got * (1 + 3e-3)
     assert got <= worst * 1.02
     if got <= 1:  # what the condition is for
-      assert rules.densities(lo, hi, ["rays-log"])["g_rays-log"] > -1e-9
+      assert rules.densities(lo, hi, ["rays-log"])["inner_rays-log"] > -1e-9
+    hi.quoted = ends[1] * np.array([100.0, 101])  # no ray in common
+    assert rules_log.condition(lo, hi) == -np.inf
 
 
 def test_where_the_variance_grows_least(gaps):
@@ -83,28 +94,97 @@ def test_where_the_variance_grows_least(gaps):
     assert r["theta"] == pytest.approx(theta)
 
 
-def slow_pair(gaps):
-  """Two smiles whose expiries are so far apart on the clock that the total
-  variance hardly grows, and the quotes that lie on them exactly."""
+def crossing(lo, c, ratio):
+  """A smile at a date later by this ratio that is steeper than lo, with nearly
+  the same V(0), so that the two meet between the quotes."""
+  b = 1.0001 * c * c * lo.b
+  return rules.Smile(lo.family, [lo.a / c, *b], lo.quoted / c, ratio * lo.time)
+
+
+@pytest.mark.parametrize(
+  ("c", "ratio"), [(1.03, 1.1), (1.1, 1.02), (1.2, 1.02)]
+)
+def test_falls_next_to_a_crossing(gaps, c, ratio):
+  """Where two smiles meet, the variance falls only on a sliver of strikes: on
+  at most 1058 of the 400001 here, and on three in the last case."""
+  lo = gaps[1][1][0]
+  hi = crossing(lo, c, ratio)
+  root = np.sqrt([lo.time, hi.time])
+  ends = np.array([lo.quoted / root[0], hi.quoted / root[1]])
+  x = np.linspace(ends[:, 0].max(), ends[:, 1].min(), 400001)
+
+  def falling(x):
+    ok = rules_log.clean(lo, hi, [x * r for r in root])
+    growth = np.add(*rules_log.growth(x, lo, hi)).min(axis=0)
+    return np.where(ok, growth, np.inf), ok
+
+  growth, ok = falling(x)
+  assert 0 < ok.sum() < len(x)
+  bad = np.flatnonzero(growth < 0)
+  assert 0 < len(bad) < 2000
+  x = np.linspace(x[bad[0] - 1], x[bad[-1] + 1], 100001)
+  growth = falling(x)[0]
+  got = rules_log.slowest(lo, hi)["growth"]
+  assert growth.min() * 1.001 < got <= growth.min() + 1e-12
+  assert got <= rules.densities(lo, hi, ["white"])["growth_inner_white"] + 1e-9
+  # The largest fall, from a grid of paths that start on this sliver. The
+  # strike is fixed, so x moves towards the money, here up to the crossing. The
+  # variance falls just before the later date only.
+  T = lo.time, hi.time
+  k = np.linspace(*lo.quoted, 81)
+  quotes = [pd.DataFrame(dict(k=k, iv_bid=0.2, iv_ask=0.2)) for _ in T]
+  found = rules_log.falls(lo, hi, quotes)["fall"]
+  rule = rules_log.Rule(T, *(lambda k, q=q: q.jet(k)[0] for q in (lo, hi)))
+  s, worst = 1 - 0.12 * np.linspace(1, 0, 401) ** 2, 0
+  t = lo.time * ratio**s
+  x = x[growth < 0]
+  for y in np.linspace(x[0], x[-1], 41):
+    k = y * np.sqrt(t)[:, None]  # a row for each start, a column for each end
+    ok = rules_log.clean(lo, hi, rule.strikes(s, k))
+    drop = 100 * (rule(s[:, None], k) - rule(s, k)) / np.sqrt(t)
+    worst = max(worst, np.triu(np.where(ok, drop, 0)).max())
+  assert 0 < worst <= found * (1 + 1e-6)
+  assert found == pytest.approx(worst, rel=0.05)
+
+
+def test_an_interval_between_two_points_of_the_grid(gaps, monkeypatch):
+  """One condition starts to hold and another one stops, so near to each other
+  that no point of the grid has both."""
   lo, hi = gaps[1][2]
-  hi = rules.Smile(hi.family, [hi.a, *hi.b], hi.quoted, 40 * lo.time)
-  T = 1.5 * lo.time, 50 * lo.time
+  root = np.sqrt(lo.time)
+
+  def margins(lo, hi, strikes):
+    x = strikes[0] / root
+    return np.array([x - 0.1234561, 0.1234562 - x, 1 + 0 * x, 1 + 0 * x])
+
+  monkeypatch.setattr(rules_log, "margins", margins)
+  x, part = rules_log.places(lo, hi)
+  assert len(x) >= 3
+  assert (part == part[0]).all()
+  np.testing.assert_allclose(x[[0, -1]], [0.1234561, 0.1234562], rtol=1e-12)
+
+
+def slow_pair(gaps):
+  """Two smiles whose expiries are so far apart that the total variance hardly
+  grows, and the quotes that lie on them exactly."""
+  lo, hi = gaps[1][2]
+  T = lo.time, 40 * lo.time
+  hi = rules.Smile(hi.family, [hi.a, *hi.b], hi.quoted, T[1])
   quotes = []
   for q, t in zip((lo, hi), T):
     k = np.linspace(*q.quoted, 81)
     iv = q(k)[0] / np.sqrt(t)
     quotes.append(pd.DataFrame(dict(k=k, iv_bid=iv, iv_ask=iv)))
-  return lo, hi, T, quotes
+  return lo, hi, quotes
 
 
 def test_the_size_of_a_fall(gaps):
   """The falls of the rule's own prices on a coarse grid."""
-  lo, hi, T, quotes = slow_pair(gaps)
-  r = rules_log.falls(lo, hi, T, quotes)
+  lo, hi, quotes = slow_pair(gaps)
+  r = rules_log.falls(lo, hi, quotes)
   s = np.linspace(0, 1, 33)
   t = lo.time * (hi.time / lo.time) ** s
   u = (t - lo.time) / (hi.time - lo.time)
-  years = (1 - u) * T[0] + u * T[1]
   k = np.linspace(-1.5, 1.5, 401)
   level = lo.atm ** (2 * (1 - s)) * hi.atm ** (2 * s)
   at = zip(u, level, strict=True)
@@ -115,33 +195,30 @@ def test_the_size_of_a_fall(gaps):
     for q in (lo, hi)
     for x in [k * np.sqrt(q.time / t)[:, None]]
   ]
-  everywhere = np.ones(v.shape, bool)
-  for name, use in (("fall_any", everywhere), ("fall", inside[0] & inside[1])):
-    worst = max(
-      100
-      * np.nanmax(np.where(use[i] & use[j], v[i] - v[j], 0))
-      / years[j] ** 0.5
-      for j in range(1, 33)
-      for i in range(j)
-    )
-    assert 0.1 < worst <= r[name] + 1e-6
-    assert r[name] == pytest.approx(worst, rel=0.03)
+  use = inside[0] & inside[1]
+  worst = max(
+    100 * np.nanmax(np.where(use[i] & use[j], v[i] - v[j], 0)) / t[j] ** 0.5
+    for j in range(1, 33)
+    for i in range(j)
+  )
+  assert 0.1 < worst <= r["fall"] + 1e-6
+  assert r["fall"] == pytest.approx(worst, rel=0.03)
   assert r["half"] == pytest.approx(0, abs=1e-9)
   # With a spread, half of it: here a tenth of every volatility.
   wide = [
     q.assign(iv_bid=0.9 * q.iv_bid, iv_ask=1.1 * q.iv_ask) for q in quotes
   ]
-  s = rules_log.falls(lo, hi, T, wide)
+  s = rules_log.falls(lo, hi, wide)
   assert s["fall"] == r["fall"]
   root = s["half"] / 10  # the volatility there, in units of 1
   assert 0 < root < 5
 
 
 def test_a_fall_that_the_quotes_force(gaps):
-  lo, hi, T, quotes = slow_pair(gaps)
-  times, r = (lo.time, hi.time), rules_log.falls(lo, hi, T, quotes)
+  lo, hi, quotes = slow_pair(gaps)
+  T, r = (lo.time, hi.time), rules_log.falls(lo, hi, quotes)
   # Quotes without a spread are the smiles, up to the lines between them.
-  exact = rules_log.forced(times, T, quotes)
+  exact = rules_log.forced(T, quotes)
   assert 0.5 * r["fall"] < exact < 1.05 * r["fall"]
   best = -np.inf
   for size in (0.001, 0.01, 0.5):
@@ -149,7 +226,7 @@ def test_a_fall_that_the_quotes_force(gaps):
       q.assign(iv_bid=(1 - size) * q.iv_bid, iv_ask=(1 + size) * q.iv_ask)
       for q in quotes
     ]
-    found = rules_log.forced(times, T, wide)
+    found = rules_log.forced(T, wide)
     assert found < exact
     exact, best = found, max(best, found)
   assert exact < 0 < best
@@ -159,84 +236,84 @@ def test_a_fall_that_the_quotes_force(gaps):
   quotes = [
     quotes[0].assign(iv_bid=lambda q: 0.2, iv_ask=lambda q: 0.2) for _ in T
   ]
-  assert rules_log.forced(T, T, quotes) < 1e-9
+  assert rules_log.forced(T, quotes) < 1e-9
 
 
 def test_a_run_and_its_smiles_again(tmp_path, monkeypatch, capfd):
   from experiments.benchmark import __main__ as cli
 
   keys = ["syn/skew/base/0", "syn/smooth/base/1"]
-  monkeypatch.setattr(cli, "keys", {"btc-test": keys}.get)
+  monkeypatch.setattr(cli, "keys", {"ndx": keys}.get)
   monkeypatch.setattr(cli, "check_manifest", lambda keys: None)
-  rules_run.run(cli.load, keys, tmp_path / "rules-btc-test", 1, ["white"])
-  rules_log.main(["run", "btc-test", "--out", str(tmp_path), "--workers", "1"])
+  rules_run.run(cli.load, keys, tmp_path / "rules-ndx", 1, rules=["white"])
+  rules_log.main(["run", "ndx", "--out", str(tmp_path), "--workers", "1"])
   with pytest.raises(FileExistsError):  # results are never overwritten
-    rules_log.run("btc-test", tmp_path, 1)
+    rules_log.run("ndx", tmp_path, 1)
   tex = tmp_path / "tex"
   rules_log.main(["report", "--out", str(tmp_path), "--tex", str(tex)])
-  path = tmp_path / "rules-btc-test" / "gaps.parquet"
-  g, old = pd.read_parquet(tmp_path / "rules-log-btc-test.parquet"), path
+  path = tmp_path / "rules-ndx" / "gaps.parquet"
+  g, old = pd.read_parquet(tmp_path / "rules-log-ndx.parquet"), path
   old = pd.read_parquet(old)
-  assert f"btc-test: the {len(old)} pairs of the run," in capfd.readouterr().out
+  assert f"ndx: the {len(old)} pairs of the run," in capfd.readouterr().out
   tab = pd.read_csv(tmp_path / "rules-log" / "condition.csv")
   tab = tab.set_index(["data", "fit", "design"])
   assert tab.pairs.sum() == len(g) == len(old)
-  part = g[(g.fit == "lscw") & (g.design == "all")]
-  r = tab.loc[("btc-test", "lscw", "all")]
+  part = g[(g.fit == MAIN) & (g.design == "all")]
+  r = tab.loc[("ndx", MAIN, "all")]
   assert r.log == (part.log <= 1).mean()
-  assert r.rays == old.ok[(old.fit == "lscw") & (old.design == "all")].mean()
+  same = old[(old.fit == MAIN) & (old.design == "all")]
+  assert r.rays == same.ok_quoted.mean()
   row = (tex / "condition.tex").read_text()[:-3].split(" & ")
   assert row[1:4] == [str(len(part)), "100.0", f"{100 * r.log:.1f}"]
-  for fit, name in (("lscw", "falls"), ("cvi", "falls_cvi")):
+  for fit, name in ((MAIN, "falls"), (SECOND, f"falls_{SECOND}")):
     sizes = pd.read_csv(tmp_path / "rules-log" / f"{name}.csv")
     sizes = sizes.set_index("design").loc["all"]
     part = g[(g.fit == fit) & (g.design == "all")]
     assert sizes.pairs == len(part)
-    assert sizes["any"] == (part.growth_any < -1e-9).sum()
-  # It stops if the smiles are others, but for the accuracy of a solver.
-  old.loc[old.fit == "cvi", "reach"] *= 1.001
-  assert rules_log.agree(g, old) == pytest.approx(1 - 1 / 1.001)
-  old.loc[(old.fit == "lscw").idxmax(), "reach"] *= 1.001
-  old.to_parquet(path)
-  with pytest.raises(ValueError, match="1 of"):
-    rules_log.report(tmp_path)
+    assert sizes.fail == (part.growth < -1e-9).sum()
+  # It says by how much the smiles differ, and stops if it has other pairs.
+  old.loc[old.fit == "cvi", "reach_quoted"] *= 1.001
+  off, new, run = rules_log.agree(g, old)
+  assert off == pytest.approx(1 - 1 / 1.001)
+  assert 0 <= run <= new == (g.growth < -1e-9).sum()
+  # The reports take its falls and need the file. It has to have all falls of
+  # the run.
+  fine = rules_report.finer(old, tmp_path / "rules-log-ndx.parquet")
+  assert (fine.growth_inner_white < -1e-9).sum() == new
+  with pytest.raises(FileNotFoundError):
+    rules_report.finer(old, tmp_path / "none.parquet")
+  row = old.growth_inner_white.idxmax()
+  worse = old.assign(
+    growth_inner_white=old.growth_inner_white.where(old.index != row, -1)
+  )
+  with pytest.raises(ValueError, match="not found"):
+    rules_log.agree(g, worse)
   old[1:].to_parquet(path)
   with pytest.raises(ValueError, match="differ"):
     rules_log.report(tmp_path)
 
 
 def test_the_table_of_the_falls():
-  from experiments.benchmark import additions, rules_tex
+  from experiments.benchmark import rules_tex
 
-  nan = np.nan
   g = pd.DataFrame(
     dict(
       design="all",
-      growth_any=[-0.1, -0.2, -0.3, 0.1],
       growth=[-0.1, -0.2, 0.2, 0.3],
-      fall_any=[1.0, 2.0, 6.0, nan],
-      fall=[0.5, 1.5, 0.0, nan],
-      half=[1.0, 1.0, 3.0, nan],
-      forced=[-np.inf, 0.25, -2.0, nan],
+      fall=[0.5, 1.5, 0.0, np.nan],
+      half=[1.0, 1.0, 3.0, np.nan],
+      forced=[-np.inf, 0.25, -2.0, np.nan],
     )
   )
   tab = rules_log.fall_sizes(g, ["design"])
   assert tab.loc["all"].to_dict() == {
-    **dict(pairs=4, any=3, any_median=2.0, any_max=6.0, inner=2),
-    **dict(
-      inner_median=1.0, inner_max=1.5, half=1.0, above=0.5, asked=2, forced=1
-    ),
+    **dict(pairs=4, fail=2, median=1.0, max=1.5, half=1.0, above=0.5),
+    **dict(asked=2, forced=1),
   }
   tab = pd.concat({"ndx": tab}, names=["data"])
-  row = ["4", "3", "2.000", "6.000", "2", "1.000", "1.500", "1.000", "50", "1"]
+  row = ["4", "2", "100.00", "150.0", "100.0", "50", "1"]
   assert [*rules_tex.falls(tab)] == [
-    " & ".join(["Nasdaq-100, 2023--2026", "nothing hidden", *row]) + r"\\"
-  ]
-  assert [*additions.falls(tab)] == [
-    [
-      *("`ndx`", "`all`", "4", "3", "2.000", "6.000"),
-      *("2", "1.000", "1.500", "1.000", "50.0%", "2", "1"),
-    ]
+    " & ".join(["Nasdaq-100", "nothing hidden", *row]) + r"\\"
   ]
 
 
@@ -284,11 +361,11 @@ def test_counts_on_single_stocks():
     r"above $1$ & 0 & 0 & 0 & 0\\",
   ]
   # The other fit has one of the two pairs, and fails there with one design.
-  old = one[["symbol", "day", "T0", "T1"]][:2].assign(fit="lscw-otm")
+  old = one[["symbol", "day", "T0", "T1"]][:2].assign(fit=f"{MAIN}-otm")
   old = pd.concat([old.assign(growth_inner_white=x) for x in (0.1, -0.1)])
   tab = rules_log.sides(one, old)
   assert tab.loc[("before", "below")].to_dict() == dict(fail=1, otm=1, both=1)
-  tab = rules_log.sides(one, old.assign(fit="lscw"))
+  tab = rules_log.sides(one, old.assign(fit=MAIN))
   assert tab.loc[("before", "below")].to_dict() == dict(fail=1, otm=0, both=0)
   tab = rules_log.failures(one, ["window", "first", "second"])
   assert tab.fail["before", "<=3d", ">30d"] == 1

@@ -2,8 +2,8 @@
 
 The first part proves the identities by exact algebra: scaling before the
 first expiry and adding a constant on every ray after the last one
-(prop:ends), the local variance (eq:local), and the rational numbers that
-decide the two conditions for a smile whose total variance is a spline with
+(prop:ends), the local variance (sec:surface), and the rational numbers that
+decide the condition for a smile whose total variance is a spline with
 straight wings. The second part checks the formula for the local variance
 against Dupire's equation, with option prices of 40 digits at nearby times and
 strikes of a surface between two smiles.
@@ -49,11 +49,15 @@ prove(
   "spline: V^2 - k V V'", a**2 * f - a * z * slope / 2, a**2 * (f - z * fz / 2)
 )
 
-# Wings, V^2 = al + be k, at the point where V^2 - k V V' reaches 24.
-al, be = var("al be")
-k = (48 - 2 * al) / be
-prove("wing: V^2 - k V V' is 24", al + be * k - k * be / 2, 24)
-prove("wing: its ray", k**2 / (al + be * k), k**2 / (48 - al))
+# Wings, V^2 = al + be k, at the point where V^2 - k V V' reaches the bound c.
+al, be, c = var("al be c")
+k = 2 * (c - al) / be
+prove("wing: V^2 - k V V' is c", al + be * k - k * be / 2, c)
+prove(
+  "wing: its ray",
+  k**2 / (al + be * k),
+  4 * (c - al) ** 2 / (be**2 * (2 * c - al)),
+)
 
 mp.dps = 40
 
@@ -83,14 +87,17 @@ class Smile:
 
 
 def average(jets, u, power):
-  """The average of v^power with weight u, for power 1 or 2, as a jet."""
-  (v0, p0, q0), (v1, p1, q1) = jets
-  if power == 1:
-    return [(1 - u) * m + u * n for m, n in zip(*jets)], v1 - v0
-  v = sqrt((1 - u) * v0**2 + u * v1**2)
-  p = ((1 - u) * v0 * p0 + u * v1 * p1) / v
-  q = ((1 - u) * (p0**2 + v0 * q0) + u * (p1**2 + v1 * q1) - p * p) / v
-  return [v, p, q], (v1**2 - v0**2) / (2 * v)
+  """The average of v^power with weight u, as a jet, and its derivative in u."""
+  r = power
+  (n0, a0, b0), (n1, a1, b1) = (
+    (v**r, v ** (r - 1) * p, v ** (r - 1) * q + (r - 1) * v ** (r - 2) * p * p)
+    for v, p, q in jets
+  )
+  n, a, b = ((1 - u) * f0 + u * f1 for f0, f1 in ((n0, n1), (a0, a1), (b0, b1)))
+  v = n ** (1 / mpf(r))
+  p = a / v ** (r - 1)
+  q = (b - (r - 1) * v ** (r - 2) * p * p) / v ** (r - 1)
+  return [v, p, q], (n1 - n0) / (r * v ** (r - 1))
 
 
 def on(ray, u, power):
@@ -112,7 +119,7 @@ pair = [
   Smile("0.012", "0.09", "-0.5", "0.03", "0.15"),
 ]
 u, step = mpf("0.4"), mpf("1e-9")
-for power in (1, 2):
+for power in (1, mpf("1.5"), 2):
   for k in (mpf("-0.2"), mpf("0.05")):
     ray = ray_of(k, u, power)
     (v, p, q), rate = on(ray, u, power)
@@ -126,6 +133,7 @@ for power in (1, 2):
     if abs(dupire / formula - 1) > mpf("1e-12"):
       raise SystemExit("FAILED: local variance")
     print(
-      f"V^{power}, k = {nstr(k, 3)}: local variance per unit of the", end=" "
+      f"V^{nstr(mpf(power), 2)}, k = {nstr(k, 3)}: local variance per unit",
+      end=" ",
     )
-    print(f"weight {nstr(formula, 6)}, from prices {nstr(dupire, 6)}")
+    print(f"of the weight {nstr(formula, 6)}, from prices {nstr(dupire, 6)}")

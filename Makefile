@@ -60,29 +60,33 @@ paper-checks: ## Check the theorems of the paper and the headers of its numbers
 $(PAPER_CHECKS):
 	python $@
 
-# These two need experiments.benchmark.rules_report. On a branch without it, put
-# the src of a checkout that has it on PYTHONPATH. PYTHON is any interpreter with
-# the packages of the group bench. make_numbers.py ends with 3 if the files are
-# written but contradict the text; the other checks run then, too.
+# The one command from a folder of results to the numbers of the paper: reports.py
+# writes the reports to RESULTS-reports if they are not up to date, and
+# make_numbers.py writes what the texts use (DRAFT=--draft: also if a number is
+# missing). PYTHON is any interpreter with this package and the packages of the
+# group bench. make_numbers.py ends with 3 if the files are written but
+# contradict the text; the other checks run then, too.
 PYTHON ?= $(UV) run python
 RESULTS ?=
 CBOE ?=
+DRAFT ?=
+paper-numbers: REPORTS = $(patsubst %/,%,$(RESULTS))-reports
 paper-numbers: ## Write numbers.tex and tables/ of the paper from RESULTS=DIR, a complete run; with CBOE=DIR, check the typed numbers
 	@test -n "$(RESULTS)" || { echo "usage: make paper-numbers RESULTS=<complete run> [CBOE=<Cboe's two lists>]"; exit 2; }
-	@$(PYTHON) -B docs/paper/numbers/make_numbers.py "$(RESULTS)"; bad=$$?; \
+	@$(PYTHON) -B docs/paper/numbers/reports.py "$(RESULTS)" "$(REPORTS)" || exit 1; \
+	$(PYTHON) -B docs/paper/numbers/make_numbers.py "$(REPORTS)" $(DRAFT); bad=$$?; \
 	case $$bad in 0|3) ;; *) exit $$bad ;; esac; \
 	$(PYTHON) -B docs/paper/checks/headers.py || bad=1; \
 	if [ -n "$(CBOE)" ]; then \
-	  $(PYTHON) -B docs/paper/numbers/check_typed.py "$(RESULTS)" "$(CBOE)" || bad=1; \
+	  $(PYTHON) -B docs/paper/numbers/check_typed.py "$(REPORTS)" "$(CBOE)" || bad=1; \
 	else \
 	  echo "The numbers typed in the texts are not checked: this needs CBOE=<folder>, see docs/paper/numbers/check_typed.py"; \
 	fi; exit $$bad
 
-# The figures do not depend on a run: they fit the quotes of one day again.
+# The figures do not depend on a run: they fit the quotes of the three indexes again.
 # numbers/refine.py, which the supplement cites, is run by hand: see its docstring.
 paper-figures: ## Draw the two figures of the paper from the quotes in SMILEFORGE_DATA
-	$(PYTHON) -B -m experiments.paper_figure "$(CURDIR)/docs/figures/paper-hidden.pdf"
-	$(PYTHON) -B docs/paper/numbers/figure.py
+	$(PYTHON) -B -m experiments.paper_figure "$(CURDIR)/docs/figures"
 
 clean: ## Remove build artifacts and caches
 	rm -rf build/ dist/ htmlcov/ .coverage coverage.xml .pytest_cache/ .ruff_cache/
