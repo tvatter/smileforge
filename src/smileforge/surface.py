@@ -149,8 +149,9 @@ class Surface:
     The steps stop at one that moves s_0^2 and s_1^2 by less than 1e-7 of
     their size, or x by less than 1e-13 of its own, close to its rounding.
     The last one enters the result to first order: the error left is of the
-    order of its square. The result is read off slice i, as 1 - u x can lose
-    its digits."""
+    order of its square, times the curvature of the smile, which is large only
+    between knots very close to each other. The result is read off slice i, as
+    1 - u x can lose its digits."""
     knots, a, theta, table = self._pieces
     both = np.array([[i - 1], [i]])
     first, k = both * (len(knots) + 1), k / a[both]
