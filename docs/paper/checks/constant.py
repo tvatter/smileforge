@@ -12,7 +12,9 @@ at these points and is flat elsewhere. It checks the level and tau along both
 lines, and prices butterflies of negative value on three averages. At a point
 0.1 below the bound, the same smiles give butterflies of positive value. At the
 level V^2 = 4 (r + 1), where h = 3, these are the smiles of the theorem: tau
-exceeds 12 (r + 1) by less than 0.2. The last part has 90 digits.
+exceeds 12 (r + 1) by less than 0.2. For r = 2 the last level is V = 35, where
+-k (V^2)' is close to 24 at the bound (eq:variance): it is sharp in the limit of
+high volatilities. The last part has 90 digits, and more at this level.
 """
 
 from functools import partial
@@ -50,7 +52,7 @@ prove(
   v**2 / J * (p + z * v * (1 - p**2 / 4)),
 )
 
-mp.dps, size = 90, mpf("1e-9")
+mp.dps = 90
 
 
 def above(line, flat, k):
@@ -79,8 +81,9 @@ def steepest(r, level, shift):
   return (-b + mp.sqrt(b * b + 12 * (r - 1) * w * w)) / (2 * w)
 
 
-def check(r, level, shift, eps, y):
-  """The theorem at the total volatility `level`."""
+def check(r, level, shift, eps, y, size):
+  """The theorem at the total volatility `level`, with two points about `size`
+  apart. It returns the greatest V^2 - k V V' on the two lines."""
   h = steepest(r, level, shift)
   start, lines = [], []
   for V, V1 in sorted(point(r, level, y, h, s * size) for s in (-1, 1)):
@@ -127,6 +130,7 @@ def check(r, level, shift, eps, y):
     f"V within {nstr(far, 2)};",
     f"butterflies {nstr(min(values), 2)} to {nstr(max(values), 2)}",
   )
+  return largest
 
 
 for r, level, y in (
@@ -144,4 +148,14 @@ for r, level, y in (
   (4, mp.sqrt(20), 24),
 ):
   for shift in ("0.1", "-0.1"):
-    check(mpf(r), mpf(level), mpf(shift), mpf("0.2"), y)
+    check(mpf(r), mpf(level), mpf(shift), mpf("0.2"), y, mpf("1e-9"))
+
+# At high volatilities V^2 - k V V' grows fast along a line, so the two points
+# have to be closer.
+mp.dps, level = 160, mpf(35)
+for shift in ("0.1", "-0.1"):
+  most = check(mpf(2), level, mpf(shift), mpf("0.2"), 60, mpf("1e-15"))
+  fall = 2 * (most - level**2)  # -k (V^2)'
+  print(f"  -k (V^2)' is up to {nstr(fall, 4)}")
+  if not 24 < fall < 24.5:
+    raise SystemExit("FAILED: -k (V^2)' is not close to 24")

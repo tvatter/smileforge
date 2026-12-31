@@ -72,18 +72,18 @@ prove(
   -(first + omega**2 / (2 * (r + 2)) * room(H, v**2)) / n,
 )
 prove(
-  "V^r: V^2 h <= 12 (r + 1) is enough (eq:simple)",
+  "V^r: V^2 h <= 12 (r + 1) is enough for the weaker condition",
   room(h, w),
   (r + 2) / 3 * (12 * (r + 1) - w * h) + (r - 1) / 3 * w * (3 - h) ** 2 / h,
 )
 prove(
-  "V^r, r >= 2: the weaker condition bounds a convex function (eq:convex-set)",
+  "V^r, r >= 2: the weaker condition bounds a convex function",
   n * (h + (r - 1) * (2 - 3 / h)).subs(h, v / J),
   n**2 / L + (r - 1) * (2 * n - 3 * L),
 )
 prove("V^r: V^2 h = V^r V^2 / L", v**2 * v / J, n * v**2 / L)
 
-# The condition in strikes, and the wings (eq:wing) on a ray (eq:far).
+# The condition in strikes, and the wings (eq:wing) on a ray.
 prove("1 - k V'/V = v / J", 1 - k * V1 / v, v / J)
 prove("V^2 - k V V' = v^3 / J", v**2 - k * v * V1, v**3 / J)
 prove("wings: k (V^2)' = 2 y v^2 v' / J", k * w1, 2 * y * v**2 * p / J)
