@@ -147,7 +147,7 @@ r = fit_cvi(quotes, knots=grid, smoothing=0.005, term_sd=0.5)
 
 A surface `s` has `s.iv(T, k)`, `s.call(T, k)` and `s.otm(T, k)`, for one date and any number of log-strikes. Prices are in units of the discounted forward. `otm` is the put for $k<0$ and the call otherwise, precise far in the wings.
 
-Between two expiries, the surface averages total volatilities $V=\sigma\sqrt T$ along rays from the origin: at the same $k/V$, not at the same $k$. At the money, total variance is a power of time: a constant volatility stays constant. Before the first expiry, the smile keeps the shape $f$ and the at-the-money volatility of the first slice.
+Between two expiries, total variance $w=\sigma^2T$ is linear in time along rays from the origin: at the same $k/\sqrt w$, not at the same $k$. At the money, this is the usual rule. Away from it, the usual rule can give a negative density between two slices that have none, as `test_the_usual_rule_fails_where_rays_do_not` in [tests/test_surface.py](tests/test_surface.py) shows, and rays cannot. Before the first expiry, the smile keeps the shape $f$ and the at-the-money volatility of the first slice.
 
 To store a surface, keep `s.times`, `s.parameters` and the knots, unrounded: `Surface(times, parameters, family)` certifies them again.
 
@@ -155,7 +155,8 @@ To store a surface, keep `s.times`, `s.parameters` and the knots, unrounded: `Su
 
 - It covers static arbitrage in European options, under deterministic discounting, proportional carry and positive forwards.
 - It is about the spline that the stored numbers define. Evaluating it adds rounding errors, which are tested, not proved.
-- The certificate can reject a surface without arbitrage. With several expiries, slices that pass the bound $w-\tfrac12kw'\le24$ before both neighbors are on their straight wings (an at-the-money $\sigma\sqrt T$ of about 4.9, less for some shapes) get no surface, and the repair does not aim at it.
+- Between the expiries, it rests on a theorem of the [companion paper](docs/paper/averaging-smiles.tex) on averages of total variance along rays. With several expiries, each slice must meet its condition $-k\,w'(k)\le24$. This always holds at the money and wherever a smile rises away from it. Only a steep fall can break it, far beyond what quotes show: on slices fitted to market quotes, the largest value is below 1.
+- The certificate can reject a surface without arbitrage: slices beyond this bound, for example, which the repair does not aim at.
 - It promises no good fit: a certified surface can be far from the quotes, above all where they are few.
 
 ## Code map

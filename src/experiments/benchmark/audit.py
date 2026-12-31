@@ -28,8 +28,8 @@ function, but passing proves nothing between the points. The record has:
   quotes (*_quoted), beyond which nothing trades. An inversion is short one
   option of an expiry and long as many of the next as have the same
   discounted forward;
-- bound, the largest w - k w' / 2 between the end knots, which the averages
-  along rays need below 24.
+- bound, the largest -k w' between the end knots, which the averages along
+  rays need below 24.
 """
 
 import numpy as np
@@ -98,10 +98,9 @@ def audit(s, prep):
     r["inversion" + name] = float(np.nanmax(np.where(two, ratio, 0), initial=0))
 
   z = np.linspace(s.family.knots[0], s.family.knots[-1], 4001)
-  f, d1 = s.family.at(z)
   a, b = np.split(np.asarray(s.parameters), [1], axis=1)
-  f = s.family.constant + b @ (f - z[:, None] * d1 / 2).T
-  r["bound"] = float((a * a * f).max())
+  slope = b @ s.family.at(z)[1].T
+  r["bound"] = float((-a * a * z * slope).max())
   return r
 
 

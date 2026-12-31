@@ -14,11 +14,14 @@ witness, a point where the polynomial in question is negative, raises
 Violation. Exhausting the subdivision budget without either raises
 Inconclusive. Both are Rejected, and neither may publish a surface.
 
-The obligations 1 to 4 are the conditions of static arbitrage on the slices.
-Obligation 5, for two slices or more, is a bound that keeps every smile
-between two of them free of arbitrage (surface.py; docs/certificate.md).
-The slices themselves do not need it: where it fails, the outcome is
-Inconclusive.
+The obligations 1 to 4 are the conditions of static arbitrage on the slices:
+a positive variance, a nonnegative density on the cells and on the wings, and
+total variances in order. docs/note/certified-surfaces.tex has the proofs.
+Obligation 5, for two slices or more, is the bound -k w'(k) <= 24 on each. It
+keeps every smile between two slices free of arbitrage (surface.py), by the
+theorem on averages of total variance along rays in docs/paper: 24 is enough
+at every volatility. The slices themselves do not need it, nor do the smiles
+before the first expiry: where it fails, the outcome is Inconclusive.
 """
 
 from bisect import bisect_right
@@ -55,8 +58,8 @@ class Violation(Rejected):
 
 class Inconclusive(Rejected):
   """A sufficient test failed without a witness against the surface: it ran
-  out of subdivisions, or the slices are beyond the bound under which the
-  smiles between them are known to be free of arbitrage (the check
+  out of subdivisions, or a slice is beyond the bound under which the smiles
+  between two slices are known to be free of arbitrage (the check
   "interpolation")."""
 
 
@@ -157,18 +160,18 @@ def _mul(a, b):
   return out
 
 
-def _u(p, left, d):
+def _radial(p, left, d):
   # z=(left+d*t)/g, f=p(t)/den.
-  # Return coefficients of 2f - z f' times d den > 0.
+  # Return coefficients of z f' times d den > 0.
   b, c, e = p[1], 2 * p[2], 3 * p[3]
-  return [2 * d * p[0] - left * b, d * b - left * c, -left * e, -d * p[3]]
+  return left * b, d * b + left * c, d * c + left * e, d * e
 
 
 def _density(p, left, d, g, den, a, ad):
   # z=(left+d*t)/g, f=p(t)/den, level=a/ad.
   # Return coefficients of Q times d^2 den^4 ad^2 > 0.
   b, c, e = p[1], 2 * p[2], 3 * p[3]
-  u = _u(p, left, d)
+  u = [2 * d * x - y for x, y in zip(p, _radial(p, left, d))]  # 2f - z f'
   dp2 = [b * b, 2 * b * c, c * c + 2 * b * e, 2 * c * e, e * e]
   pp = _mul(p, p)
   neg = [a * a * x for x in pp]
@@ -416,17 +419,15 @@ def _pair(spline, before, after):
 
 @lru_cache(maxsize=4096)
 def _bounded(spline, row):
-  """Obligation 5 on the cells of a row already proven by _slice:
-  w - k w'/2 <= 24. Returns what _between needs of the put and the call
-  wing, on which w = alpha + beta |k| (beta >= 0): the squares, with their
-  signs, of the ray |k|/V where it starts and, unless beta = 0, of the ray
-  where the bound stops."""
+  """Obligation 5 on a row already proven by _slice: -k w'(k) <= 24, where
+  k w' = a^2 z f'(z). The cells are enough: the outward slope of w is constant
+  on a wing and not negative, so that -k w' does not increase outward."""
   g, ticks = spline.g, spline.ticks
   a, ad, den, pieces, _ = _slice(spline, row)
   for j, p in enumerate(pieces):
     d = ticks[j + 1] - ticks[j]
-    room = [-a * a * x for x in _u(p, ticks[j], d)]
-    room[0] += 48 * d * den * ad * ad
+    room = [a * a * x for x in _radial(p, ticks[j], d)]
+    room[0] += 24 * d * den * ad * ad
 
     def at(t, j=j, d=d):
       return _strike(F(a, ad) * (ticks[j] + d * t) / g)
@@ -434,45 +435,10 @@ def _bounded(spline, row):
     _require(
       _scan(_cubic(room)),
       "interpolation",
-      f"Bound w - k w'/2 <= 24 on interval {j}:",
+      f"Bound -k w' <= 24 on interval {j}:",
       at,
       Inconclusive,
     )
-  wings = []
-  for _, v, dp, h, tick in _ends(ticks, pieces):
-    wing = [F(tick * abs(tick) * den, g * g * v)]
-    if dp:
-      # alpha = A/B, and the bound stops at |k| = (48 - 2 alpha)/beta. At
-      # the end knot it holds and w > 0: alpha < 48, even if the wing
-      # starts on the other side of the money, where |k| counts as negative.
-      A, B, slope = a * a * (v * h - dp * tick), ad * ad * den * h, g * dp
-      n = 48 * B - 2 * A
-      wing.append(F(h * den * n * abs(n), (48 * B - A) * (a * slope) ** 2))
-    wings.append(wing)
-  return wings
-
-
-def _between(spline, rows):
-  """Obligation 5 for rows already proven by _slice: on every ray, two
-  adjacent slices either both meet the bound of _bounded or are both on their
-  wings, where the averages of volatility along rays need no bound
-  (docs/certificate.md)."""
-  slices = [_located(i, _bounded, spline, r) for i, r in enumerate(rows)]
-  for side, wings in zip(("put", "call"), zip(*slices)):
-    for i, pair in enumerate(pairwise(wings)):
-      stops = [(wing[1], j) for j, wing in enumerate(pair) if len(wing) > 1]
-      # A wing that starts before the money needs the bound up to there.
-      if stops and min(stops)[0] < max(0, *(wing[0] for wing in pair)):
-        j = i + min(stops)[1]
-        edge = spline.ticks[-1 if side == "call" else 0]
-        k = _strike(F(rows[j][0]) * F(edge, spline.g))
-        raise Inconclusive(
-          "Bound for the smiles between expiries unresolved on the"
-          f" {side} wing of slice {j} beyond k={k:.6g}",
-          "interpolation",
-          j,
-          k,
-        )
 
 
 def clear_cache():
@@ -491,8 +457,9 @@ def certify(family, parameters):
   is [level, beta_1, ..., beta_size], the level positive. The same family
   applies to all maturities. Raises Violation on an exact counterexample,
   Inconclusive when a sufficient test is unresolved or, with two rows or
-  more, when the bound for the smiles between them fails, and Rejected on
-  invalid input. All three are Rejected. Caller supplies expiry order.
+  more, when one of them breaks the bound for the smiles between them, and
+  Rejected on invalid input. All three are Rejected. Caller supplies expiry
+  order.
   """
   family = family_of(family)
   spline = _exact(family)
@@ -507,5 +474,6 @@ def certify(family, parameters):
     if i:
       _located(i, _pair, spline, rows[i - 1], row)
   if len(rows) > 1:
-    _between(spline, rows)
+    for i, row in enumerate(rows):
+      _located(i, _bounded, spline, row)
   return True

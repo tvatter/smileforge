@@ -54,8 +54,8 @@ def build_surface(
   step of the repair cannot be computed (the check "repair") or if the
   repaired slices fail the certificate, which can happen: a slice that runs
   off where there are no quotes may be beyond repair. The repair does not
-  aim at the bound of 24 that two slices or more must meet
-  (docs/certificate.md): slices beyond it are refused.
+  aim at the bound -k w'(k) <= 24 that two slices or more must meet
+  (exact.py): slices beyond it are refused.
 
   trace, a dict, records for benchmarks the wall time (ms) of the
   certificate of the slices as given (certify_fitted_ms) and, if it rejects
