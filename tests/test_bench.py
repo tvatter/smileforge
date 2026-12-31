@@ -395,6 +395,17 @@ def test_worst_ratio_against_every_triple_of_strikes():
     assert audit.worst_ratio(x, y, half) == pytest.approx(best, rel=1e-12)
 
 
+def test_an_expiry_without_a_two_sided_quote_enters_no_fit():
+  prep = everything(build_market(market("smooth", seed=1)[0]))
+  t = prep.t.copy()
+  t.loc[t.e == 3, "iv_bid"] = np.nan
+  t.loc[t.index[t.e == 5][1:], "iv_bid"] = np.nan  # one is enough
+  for name, model in FITS.items():
+    f = model.fit(replace(prep, t=t))
+    assert not f["refused"], name
+    assert list(f["times"]) == list(np.delete(prep.T, 3))
+
+
 def test_a_refused_fit_is_counted_and_never_scored(monkeypatch):
   def fail(*args):
     raise Rejected("No solution", "solver")

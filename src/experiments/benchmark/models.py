@@ -32,8 +32,12 @@ TERM_SD = 1  # CVI-optimized: the scale of the coupling, as in fit_lscw
 
 
 def _train(prep):
-  """The training quotes, the same for every fit."""
-  return prep.t[prep.train & np.isfinite(prep.t.mid_iv.to_numpy())]
+  """The training quotes, the same for every fit: those of the expiries where
+  at least one has a volatility at its bid and at its ask. A lone quote whose
+  bid is below what the option is worth without volatility says nothing."""
+  t = prep.t[prep.train & np.isfinite(prep.t.mid_iv.to_numpy())]
+  two = np.isfinite(t.iv_ask - t.iv_bid)
+  return t[two.groupby(t.e).transform("any").to_numpy()]
 
 
 def p_splines(t, trace, penalty=PENALTY):
