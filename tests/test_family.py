@@ -21,7 +21,6 @@ from smileforge import (
   repair,
 )
 from smileforge._repair import _repair
-from smileforge.exact import clear_cache
 from smileforge.family import family_of
 from smileforge.natural import Basis, basis_coefficients, parameter_names
 
@@ -31,7 +30,6 @@ def replay(panel):
 
 
 def outcome(family, rows):
-  clear_cache()
   try:
     return certify(family, rows)
   except Rejected as e:

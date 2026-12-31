@@ -10,7 +10,6 @@ import numpy as np
 import scipy
 
 from smileforge import Rejected, certify, fit_lscw, project
-from smileforge.exact import clear_cache
 
 from . import REPO
 from .demo import synthetic
@@ -90,7 +89,6 @@ def elapsed(fn, reps=81):
   fn()  # warm libraries and grid basis coefficients only
   ms = []
   for _ in range(reps):
-    clear_cache()  # time every certificate from scratch
     start = perf_counter_ns()
     fn()
     ms.append((perf_counter_ns() - start) / 1e6)

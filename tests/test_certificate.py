@@ -22,14 +22,7 @@ from smileforge import (
   coverage_grid,
   fit_lscw,
 )
-from smileforge.exact import (
-  _bounded,
-  _pair,
-  _scan,
-  _slice,
-  _tail,
-  clear_cache,
-)
+from smileforge.exact import _scan, _tail
 from smileforge.natural import basis, basis_coefficients, parameter_names
 
 
@@ -102,7 +95,6 @@ def test_outer_cells_are_checked():
     ],
   }
   for k, rows in pairs.items():
-    clear_cache()
     for row in rows:
       certify(FIXTURE_GRID, [row])
     with pytest.raises(Violation) as ctx:
@@ -150,7 +142,6 @@ def test_lee_boundary():
 def test_failure_beyond_binary64_is_still_a_violation(rows, check, k):
   # With a huge level the reported strike a z overflows binary64. The
   # failure must stay a Rejected, which callers catch, located at +-inf.
-  clear_cache()
   with pytest.raises(Violation) as ctx:
     certify(FIXTURE_GRID, rows)
   assert (ctx.value.check, ctx.value.k) == (check, k)
@@ -385,7 +376,7 @@ def test_unsmoothed_event_keeps_calendar():
       fit_lscw(q, roughness_sd=bad)
 
 
-# Cached proofs
+# Reports
 def outcome(rows, grid=FIXTURE_GRID):
   try:
     return certify(grid, rows)
@@ -394,8 +385,6 @@ def outcome(rows, grid=FIXTURE_GRID):
 
 
 def test_fixture_outcomes_pinned():
-  # Recorded with the certificate before per-slice denominators and caching
-  # (one common denominator for all rows): every attribute must match.
   expected = {
     "a": (
       "Violation",
@@ -421,30 +410,16 @@ def test_fixture_outcomes_pinned():
     ),
   }
   for panel, want in expected.items():
-    clear_cache()
     assert outcome(replay(panel)) == want
-    assert outcome(replay(panel)) == want  # with the cache warm
 
 
-def test_clear_cache_forgets_every_proof():
-  proofs = _slice, _pair, _bounded
-  certify(FIXTURE_GRID, replay())
-  assert all(proof.cache_info().currsize for proof in proofs)
-  clear_cache()
-  assert not any(proof.cache_info().currsize for proof in proofs)
-
-
-def test_cached_failures_name_their_position():
-  # A failing row or pair reports the index where it sits in this call.
+def test_failures_name_their_position():
   good, bad = replay("b")[0], replay("d")[0]
-  clear_cache()
-  certify(FIXTURE_GRID, [good])
   _, check, i, k, text = outcome([good, bad])
   assert (check, i) == ("butterfly", 1)
   assert "on slice 1 near" in text
   assert k == outcome([bad])[3]
-  a = replay("a")
-  _, check, i, _, text = outcome(a[2:])
+  _, check, i, _, text = outcome(replay("a")[2:])
   assert (check, i, text) == (
     "tail order",
     3,
@@ -452,15 +427,10 @@ def test_cached_failures_name_their_position():
   )
 
 
-def test_cached_and_fresh_agree():
-  _, q, _ = synthetic("event")
-  s = fit_lscw(q).surface
-  p = np.array(s.parameters)
-  tiny = p.copy()
-  tiny[::7, 3] += 1e-300  # huge per-row denominators
-  for rows in (p[::5], p[3:20], p[::-1], p, tiny, np.r_[p[:9], p[4:]]):
-    certify(s.grid, p)  # warm the cache with every row and pair of p
-    warm = outcome(rows, s.grid)
-    clear_cache()
-    assert outcome(rows, s.grid) == warm
-  assert outcome(tiny, s.grid) is True
+def test_a_slope_of_1e_300_counts():
+  # Next to a level of 0.2 it needs denominators of a thousand bits.
+  row, flat = [0.2, 1e-300, *[0.0] * 6], [0.3, *[0.0] * 7]
+  assert certify(FIXTURE_GRID, [row])
+  assert outcome([row, flat])[1] == "tail order"
+  row[1:4] = 0.0, 0.0, 1e-300  # one call wing falls
+  assert outcome([row])[:2] == ("Violation", "wing")

@@ -10,7 +10,7 @@ import pytest
 
 from experiments.replay import DATA, FIXTURE_GRID
 from smileforge import Clamped, Natural, Rejected, certify, filter
-from smileforge.exact import _density, _exact, _form, _weights, clear_cache
+from smileforge.exact import _density, _exact, _form, _weights
 
 FAMILIES = [
   Natural(FIXTURE_GRID),
@@ -61,7 +61,6 @@ def outcome(family, rows):
   """What the certificate says of the rows, with and without the filter."""
 
   def run():
-    clear_cache()
     try:
       return certify(family, rows)
     except Rejected as e:
@@ -200,5 +199,4 @@ def test_a_settled_cell_still_needs_a_positive_variance():
 
 def test_the_filter_settles_a_fitted_surface(monkeypatch):
   monkeypatch.delattr("smileforge.exact._density")
-  clear_cache()
   assert certify(FIXTURE_GRID, fixture("b"))

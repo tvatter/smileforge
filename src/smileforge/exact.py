@@ -113,23 +113,6 @@ def _cubic(c):
   return (3 * a, 3 * a + b, 3 * a + 2 * b + d, 3 * (a + b + d + e))
 
 
-class _Failure(Exception):
-  """A failed obligation, raised before the caller knows the slice index.
-  The text has {i} (and {prev}) placeholders; _located fills them in."""
-
-  def __init__(self, kind, check, text, k):
-    super().__init__(text)
-    self.kind, self.check, self.text, self.k = kind, check, text, k
-
-
-def _located(i, proof, *args):
-  try:
-    return proof(*args)
-  except _Failure as e:
-    text = e.text.format(i=i, prev=i - 1)
-    raise e.kind(text, e.check, i, e.k) from None
-
-
 def _strike(k):
   # The binary64 nearest to a rational strike, for a report only: no
   # decision reads it. Beyond the binary64 range it is -inf or inf.
@@ -139,17 +122,16 @@ def _strike(k):
     return inf if k > 0 else -inf
 
 
-def _require(scan, check, message, at, witness=Violation):
-  # witness: what an exact counterexample to this condition raises.
+def _require(scan, check, message, i, at, witness=Violation):
+  # i: the slice; at: the strike of a point of the scan; witness: what an
+  # exact counterexample to this condition raises.
   status, t = scan
   if status is True:
     return
   kind = witness if status is False else Inconclusive
   word = "violated" if status is False else "unresolved"
   k = at(t)
-  raise _Failure(
-    kind, check, f"{message} {word} on slice {{i}} near k={k:.6g}", k
-  )
+  raise kind(f"{message} {word} on slice {i} near k={k:.6g}", check, i, k)
 
 
 def _mul(a, b):
@@ -323,32 +305,25 @@ def _ends(ticks, pieces):
   )
 
 
-# Each slice's obligations 1-3, each adjacent pair's obligation 4 and each
-# slice's part of obligation 5 are pure functions of the family's exact
-# coefficients (its _Spline) and of the exact rationals that the binary64
-# inputs denote, so their proofs are cached on those: re-certifying a slice
-# or pair already proven (in a surface rebuilt from the same rows) costs a
-# lookup. Float keys compare exactly; 0.0 == -0.0 denote the same rational.
-# Only proofs are cached: a failed obligation raises and is never stored.
+def _on_cell(spline, level, j):
+  """The strike of the point t of cell j of a slice."""
+  l, r = spline.ticks[j : j + 2]
+  return lambda t: _strike(level * (l + (r - l) * t) / spline.g)
 
 
-@lru_cache(maxsize=4096)
-def _slice(spline, row):
-  """Obligations 1-3 for one row. Returns what the pairs need: its exact
+def _slice(spline, i, row):
+  """Obligations 1-3 for slice i. Returns what the others need: its exact
   form, and the outward edge slopes on the scale of its cell polynomials."""
   g, ticks = spline.g, spline.ticks
   a, ad, den, pieces = _form(spline, row)
-  level = F(a, ad)
   clear = proven(spline, a, ad, den, pieces)
   for j, p in enumerate(pieces):
-
-    def at(t, j=j):
-      return _strike(level * (ticks[j] + (ticks[j + 1] - ticks[j]) * t) / g)
-
+    at = _on_cell(spline, F(a, ad), j)
     _require(
       _scan(_cubic(p), strict=True),
       "positivity",
       f"Positive variance on interval {j}:",
+      i,
       at,
     )
     if clear[j]:
@@ -356,29 +331,27 @@ def _slice(spline, row):
     q = _density(p, ticks[j], ticks[j + 1] - ticks[j], g, den, a, ad)
     bern = [sum(map(mul, q, t)) for t in _weights(10)]
     _require(
-      _scan(bern), "butterfly", f"Butterfly condition on interval {j}:", at
+      _scan(bern), "butterfly", f"Butterfly condition on interval {j}:", i, at
     )
   slopes = []
   for side, v, dp, h, tick in _ends(ticks, pieces):
     # Exact: the tail density is a quadratic along the ray. No bisection.
     if not _tail(v, dp, h, tick, g, den, a, ad):
-      edge = _strike(level * (tick if side == "call" else -tick) / g)
-      raise _Failure(
-        Violation,
+      edge = _strike(F(a, ad) * (tick if side == "call" else -tick) / g)
+      raise Violation(
+        f"Invalid affine {side} wing on slice {i} beyond k={edge:.6g}",
         "wing",
-        f"Invalid affine {side} wing on slice {{i}} beyond k={edge:.6g}",
+        i,
         edge,
       )
     slopes.append(dp)
-  return a, ad, den, pieces, tuple(slopes)
+  return a, ad, den, pieces, slopes
 
 
-@lru_cache(maxsize=4096)
-def _pair(spline, before, after):
-  """Obligation 4 for two adjacent rows, both already proven by _slice."""
+def _pair(spline, i, one, two):
+  """Obligation 4 for the slices i - 1 and i, as _slice returns them."""
   g, ticks = spline.g, spline.ticks
-  one, two = _slice(spline, before), _slice(spline, after)
-  # Bring both rows to common denominators. All of them are powers of two
+  # Bring both slices to common denominators. All of them are powers of two
   # (times the basis divisor), so the larger one is a multiple of each.
   ad, den = max(one[1], two[1]), max(one[2], two[2])
 
@@ -386,17 +359,17 @@ def _pair(spline, before, after):
     a, m = a * (ad // d), den // e
     knots = [a * z for z in ticks]
     pieces = [[x * m for x in p] for p in pieces]
-    # The knot factors g/h of each side are common to both rows and cancel.
+    # The knot factors g/h of each side are common to both and cancel.
     return knots, pieces, a, [a * m * s for s in slopes]
 
   old, pp, aa, oldslopes = common(*one)
   knots, pieces, a, slopes = common(*two)
   if any(v < u for u, v in zip(oldslopes, slopes)):
-    raise _Failure(
-      Violation,
+    raise Violation(
+      f"Unordered tail slopes at pair {i - 1}, {i}",
       "tail order",
-      "Unordered tail slopes at pair {prev}, {i}",
-      float("-inf") if slopes[0] < oldslopes[0] else float("inf"),
+      i,
+      -inf if slopes[0] < oldslopes[0] else inf,
     )
   union = sorted(set(old + knots))
   for l, r in pairwise(union):
@@ -411,41 +384,27 @@ def _pair(spline, before, after):
     _require(
       _scan(_cubic(diff)),
       "calendar",
-      "Calendar condition at pair {prev}, {i}:",
+      f"Calendar condition at pair {i - 1}, {i}:",
+      i,
       at,
     )
-  return True
 
 
-@lru_cache(maxsize=4096)
-def _bounded(spline, row):
-  """Obligation 5 on a row already proven by _slice: -k w'(k) <= 24, where
+def _bounded(spline, i, a, ad, den, pieces, _):
+  """Obligation 5 for slice i, as _slice returns it: -k w'(k) <= 24, where
   k w' = a^2 z f'(z). The cells are enough: the outward slope of w is constant
   on a wing and not negative, so that -k w' does not increase outward."""
-  g, ticks = spline.g, spline.ticks
-  a, ad, den, pieces, _ = _slice(spline, row)
-  for j, p in enumerate(pieces):
-    d = ticks[j + 1] - ticks[j]
-    room = [a * a * x for x in _radial(p, ticks[j], d)]
-    room[0] += 24 * d * den * ad * ad
-
-    def at(t, j=j, d=d):
-      return _strike(F(a, ad) * (ticks[j] + d * t) / g)
-
+  for j, (p, (l, r)) in enumerate(zip(pieces, pairwise(spline.ticks))):
+    room = [a * a * x for x in _radial(p, l, r - l)]
+    room[0] += 24 * (r - l) * den * ad * ad
     _require(
       _scan(_cubic(room)),
       "interpolation",
       f"Bound -k w' <= 24 on interval {j}:",
-      at,
+      i,
+      _on_cell(spline, F(a, ad), j),
       Inconclusive,
     )
-
-
-def clear_cache():
-  """Forget cached proofs, e.g. to time the certificate from scratch."""
-  _slice.cache_clear()
-  _pair.cache_clear()
-  _bounded.cache_clear()
 
 
 def certify(family, parameters):
@@ -469,11 +428,12 @@ def certify(family, parameters):
     for r in rows
   ):
     raise Rejected("Invalid parameters or nonpositive level")
+  slices = []
   for i, row in enumerate(rows):
-    _located(i, _slice, spline, row)
+    slices.append(_slice(spline, i, row))
     if i:
-      _located(i, _pair, spline, rows[i - 1], row)
-  if len(rows) > 1:
-    for i, row in enumerate(rows):
-      _located(i, _bounded, spline, row)
+      _pair(spline, i, *slices[-2:])
+  if len(slices) > 1:
+    for i, x in enumerate(slices):
+      _bounded(spline, i, *x)
   return True
