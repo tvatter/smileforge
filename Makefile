@@ -83,7 +83,7 @@ paper-numbers: ## Write numbers.tex and tables/ of the paper from RESULTS=DIR, a
 	  echo "The numbers typed in the texts are not checked: this needs CBOE=<folder>, see docs/paper/numbers/check_typed.py"; \
 	fi; exit $$bad
 
-# The figures do not depend on a run: they fit the quotes of the S&P 500 again.
+# The figures do not depend on a run: they fit the quotes of the three indexes again.
 # numbers/refine.py, which the supplement cites, is run by hand: see its docstring.
 paper-figures: ## Draw the two figures of the paper from the quotes in SMILEFORGE_DATA
 	$(PYTHON) -B -m experiments.paper_figure "$(CURDIR)/docs/figures"
