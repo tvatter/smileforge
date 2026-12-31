@@ -9,8 +9,8 @@ from .exact import (
   Violation,
   certify,
 )
-from .family import Clamped, Family, Natural, family_of
-from .lscw import coverage_grid, fit_lscw, project
+from .family import Clamped, Family, Natural
+from .lscw import coverage_grid, fit_lscw
 from .surface import Surface
 
 __all__ = [
@@ -26,11 +26,9 @@ __all__ = [
   "build_surface",
   "certify",
   "coverage_grid",
-  "family_of",
   "fit",
   "fit_cvi",
   "fit_lscw",
-  "project",
   "repair",
 ]
 

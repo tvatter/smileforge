@@ -12,14 +12,14 @@ projection itself, on rows [log level, shape].
 
 from contextlib import suppress
 from functools import lru_cache, wraps
-from math import comb
 
 import numpy as np
 from scipy.linalg.lapack import dtbtrs  # ty: ignore[missing-module-member] (compiled)
 from scipy.optimize import nnls
 
 from .exact import Rejected, _exact
-from .family import family_of
+from .filter import M as BERNSTEIN
+from .filter import T as NODES
 
 # Step budget of repair: projections that need more are left to the caller
 # (the fits reject if the certificate then fails).
@@ -42,20 +42,19 @@ def _per_family(f):
 
 @_per_family
 def _system(family):
+  """What _cuts needs of a family, at the knots, for the cubics of the cells
+  and at the filter's nodes: Q is a polynomial of degree 10 on a cell, whose
+  Bernstein coefficients are its values there times BERNSTEIN."""
   z = np.asarray(family.knots)
-  e = np.diff(z)[:, None] / 3
+  h = np.diff(z)[:, None]
+  e = h / 3
   v, d = family.at(z)
   cubic = np.stack(
     [v[:-1], v[:-1] + e * d[:-1], v[1:] - e * d[1:], v[1:]], axis=1
   )
-  # Recover degree-ten Bernstein coefficients from eleven Lobatto samples.
-  t = (1 - np.cos(np.arange(11) * np.pi / 10)) / 2
   # Rounding can put a cell's last node just beyond its right knot: beyond
   # the end knot that is the wing, where f'' = 0 whatever the cell's.
-  nodes = np.minimum(z[:-1, None] + 3 * e * t, z[1:, None])
-  matrix = np.stack(
-    [comb(10, j) * t**j * (1 - t) ** (10 - j) for j in range(11)], axis=1
-  )
+  nodes = np.minimum(z[:-1, None] + h * NODES, z[1:, None])
   # Ends where some basis function curves (from the cell side, exactly):
   # there Q at the end knot differs on the wing side, which needs its own
   # row. Never for the natural spline.
@@ -65,12 +64,10 @@ def _system(family):
   )
   return (
     curved,
-    z,
-    v[[0, -1]],
+    v,
     d[[0, -1]] * np.array([[-1], [1]]),
     cubic,
     nodes,
-    np.linalg.inv(matrix),
     *family.at(nodes, second=True),
   )
 
@@ -85,21 +82,20 @@ def _slopes(family):
 
 def _cuts(family, x, pad, history):
   """Rows of linearized inequalities in (log a, beta), for slices of the
-  spline family (or knot grid, for the natural spline).
+  spline family.
 
   Include local cuts and their active history. A row reads
   A @ step >= 4 * pad - gap, the gap linearized at x."""
-  family = family_of(family)
-  c = family.constant
-  curved, knots, V, M, C, z, T, H, J, K = _system(family)
+  c, knots = family.constant, np.asarray(family.knots)
+  curved, values, M, C, z, H, J, K = _system(family)
+  V = values[[0, -1]]
   n, dim = x.shape
   a, b = np.exp(x[:, 0]), x[:, 1:]
   rows, rhs = [], []
   use = {}
   # The size of f on each slice, 1 for a level near the ATM one, and that of
   # its slope: a smaller f, for a larger level, is steeper by the square root.
-  at_knots = c + b @ family.at(np.asarray(family.knots, float))[0].T
-  unit = np.clip(np.median(abs(at_knots), axis=1), 1e-12, 1)
+  unit = np.clip(np.median(abs(c + b @ values.T), axis=1), 1e-12, 1)
   steep = np.sqrt(unit)
 
   def active(key, bad):
@@ -162,18 +158,19 @@ def _cuts(family, x, pad, history):
   aa = a[:, None, None] ** 2
   u = 2 * f - z * d
   q = 0.25 * u * u - (4 * f + aa * f * f) * d * d / 16 + 0.5 * f * f * dd
-  cert = q @ T.T
+  cert = q @ BERNSTEIN
   i, r, t = active("q", cert < pad * unit[:, None, None] ** 2)
   if i.size:
     qf = u - (4 + 2 * aa * f) * d * d / 16 + f * dd
     qd = -0.5 * z * u - (4 * f + aa * f * f) * d / 8
     qdd = 0.5 * f * f
     qa = -aa * f * f * d * d / 8
+    B = BERNSTEIN.T[t]
     grad = sum(
-      np.einsum("ij,ij,ijk->ik", T[t], w[i, r], b0[r])
+      np.einsum("ij,ij,ijk->ik", B, w[i, r], b0[r])
       for w, b0 in ((qf, H), (qd, J), (qdd, K))
     )
-    add(i, np.c_[np.sum(T[t] * qa[i, r], axis=1), grad], cert[i, r, t], unit**2)
+    add(i, np.c_[np.sum(B * qa[i, r], axis=1), grad], cert[i, r, t], unit**2)
 
   if n > 1:
     # Outward asymptotic slopes must increase with maturity.
@@ -283,12 +280,6 @@ def _checked(family, rows):
   return rows
 
 
-def _logged(rows):
-  out = rows.copy()
-  out[:, 0] = np.log(rows[:, 0])
-  return out
-
-
 def _measured(family, shape, metric, fixed_level):
   """The metric of a repair of (slices, 1 + size) rows as an array, the
   default one if it is None, once the family and the arguments of the repair
@@ -319,17 +310,14 @@ def _measured(family, shape, metric, fixed_level):
         "The metric of a slice is not positive definite, as where no quote "
         "informs a parameter: add a small multiple of the identity"
       ) from None
-  if not isinstance(fixed_level, (bool, np.bool_)):
-    raise TypeError("fixed_level must be a bool")
   if fixed_level and banded:
     raise ValueError("Fixed levels need a per-slice metric")
   return metric
 
 
-def _proposal(family, rows, x, metric, fixed_level):
-  """repair on rows, given also x, the rows with their log levels: a fit in
-  log levels passes its own, as log(exp(x)) can differ from x in the last
-  bit. The metric is that of _measured."""
+def _proposal(family, rows, metric, fixed_level):
+  """repair, once its arguments are checked (_checked, _measured)."""
+  x = np.c_[np.log(rows[:, 0]), rows[:, 1:]]
   try:
     with np.errstate(over="raise", invalid="raise", divide="raise"):
       y, steps = _repair(family, x, metric, fixed_level)
@@ -352,10 +340,9 @@ def repair(family, rows, metric=None, fixed_level=False):
   sum of several steps need not be the shortest move.
 
   rows are [level, shape], one per expiry in increasing order, of the spline
-  family (or of the natural spline on a knot grid). Returns (rows, steps);
-  zero steps means that the rows came back unchanged. The result is a
-  proposal: only `certify` or `Surface` says whether it is free of
-  arbitrage, and a slice can be beyond repair.
+  family. Returns (rows, steps); zero steps means that the rows came back
+  unchanged. The result is a proposal: only `certify` or `Surface` says
+  whether it is free of arbitrage, and a slice can be beyond repair.
 
   metric measures the moves in (log level, shape) coordinates: one positive
   definite matrix per slice, an array (slices, 1 + size, 1 + size). The
@@ -368,10 +355,9 @@ def repair(family, rows, metric=None, fixed_level=False):
   fixed_level=True holds the level of every slice, for a model whose level
   is data. It needs a metric per slice. Raises Rejected if a projection
   cannot be solved."""
-  family = family_of(family)
   rows = _checked(family, rows)
   metric = _measured(family, rows.shape, metric, fixed_level)
-  return _proposal(family, rows, _logged(rows), metric, fixed_level)
+  return _proposal(family, rows, metric, fixed_level)
 
 
 def _least(G, h):
@@ -406,15 +392,13 @@ def _repair(family, raw, metric, fixed_level=False):
   consecutive knots by more than 2. A step starts from the last point, not
   from raw: this reaches the conditions sooner, and from further away.
 
-  Rows are [log level, beta] of slices of the spline family (a knot grid
-  means the natural spline, natural.Natural). The metric is that of
-  _measured.
+  Rows are [log level, beta] of slices of the spline family. The metric is
+  that of _measured.
 
   `fixed_level=True` holds the level of every slice (as for a family whose
   level is data, not a parameter): the shapes move in the metric restricted
   to the shape.
   """
-  family = family_of(family)
   x = raw.copy()
   n, d = x.shape
   if fixed_level:

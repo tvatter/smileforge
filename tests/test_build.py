@@ -208,6 +208,37 @@ def test_conditions_on_a_wing_agree():
   assert tail @ edge > 0.9 * np.linalg.norm(tail) * np.linalg.norm(edge)
 
 
+@pytest.mark.parametrize("family", [Natural(NEAR), Clamped(NEAR)])
+def test_derivatives_of_the_conditions(family):
+  # The margins of all conditions on two slices, against central differences.
+  rng = np.random.default_rng(4)
+  z = np.linspace(-3, 3, 61)
+  smile = np.array([1.4 + 0.2 * z**2, 1.7 + 0.3 * z**2]) - family.constant
+  x = np.zeros((2, 1 + family.size))
+  x[:, 0] = np.log([0.3, 0.47])
+  x[:, 1:] = np.linalg.lstsq(family.at(z)[0], smile.T, rcond=None)[0].T
+  x[:, 1:] += 0.05 * rng.normal(size=(2, family.size))
+  pad = 100  # so wide that every condition counts as violated
+  history = {}
+  A, _ = _cuts(family, x, pad, history)
+  assert all(active.all() for active in history.values())
+  assert ("edge" in history) == isinstance(family, Clamped)
+  # A row is divided by a size that it takes as given. It is 1, as f > 1 at
+  # most knots, but on the last two kinds of rows, where it is a and a^2 of
+  # the second slice.
+  counts = [history[key].sum() for key in ("slope", "cal")]
+  power = np.repeat([0, 1, 2], [len(A) - sum(counts), *counts])
+
+  def margins(step):
+    y = x + step.reshape(x.shape)
+    _, h = _cuts(family, y, pad, {})
+    return (4 * pad - h) * np.exp(power * (y - x)[1, 0])
+
+  e = 1e-5 * np.eye(x.size)
+  slopes = np.array([margins(d) - margins(-d) for d in e]).T / 2e-5
+  np.testing.assert_allclose(A, slopes, rtol=0, atol=1e-6)
+
+
 def test_slices_that_certify_are_published_as_they_are():
   # One shape at two levels a billionth apart certifies, but its calendar
   # gap is below the margin of the repair, which alone moves the slices.
@@ -229,8 +260,6 @@ def test_slices_that_certify_are_published_as_they_are():
   # A wrong argument is an error all the same.
   with pytest.raises(ValueError, match="Expected a metric of shape"):
     build_surface([0.25, 0.5], rows, family, metric=np.eye(12)[None])
-  with pytest.raises(TypeError, match="fixed_level must be a bool"):
-    build_surface([0.25, 0.5], rows, family, fixed_level=[True, True])
 
 
 def test_only_a_rejection_leads_to_a_repair(monkeypatch):
@@ -282,7 +311,7 @@ def test_repair_takes_and_returns_levels():
   P[:, 1:] = P[0, 1:]
   P[:, 0] = np.sqrt(good.times) / 3
   assert (np.exp(np.log(P[:, 0])) != P[:, 0]).any()
-  same, steps = repair(good.grid, P)
+  same, steps = repair(good.family, P)
   assert steps == 0
   assert same.tobytes() == P.tobytes()
   for bad in (-rows, rows * np.nan):
@@ -312,7 +341,7 @@ def test_repair_takes_and_returns_levels():
 
 
 def test_build_surface_reproduces_lscw():
-  # LSCW's repaired slices through the generic function, by family or grid.
+  # LSCW's repaired slices through the generic function.
   _, quotes, _ = synthetic("event")
   trace = {}
   r = fit_lscw(quotes, trace=trace)
@@ -321,5 +350,3 @@ def test_build_surface_reproduces_lscw():
   s = build_surface(r.surface.times, trace["repaired"], family)
   assert s.repairs == 0
   assert s.surface == r.surface
-  grid = build_surface(r.surface.times, trace["repaired"], family.knots)
-  assert grid.surface == r.surface

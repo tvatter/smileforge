@@ -335,7 +335,6 @@ def test_exact_cells_are_those_that_reach_the_exact_test(monkeypatch):
     exact, "_density", lambda *a: seen.append(a) or density(*a)
   )
   monkeypatch.setattr("smileforge.filter.BOUND", 4e-4)  # leaves half the cells
-  exact.clear_cache()
   Surface(s.times, s.parameters, s.family)
   r = audit.audit(s, prep)
   assert r["cells"] == len(s.times) * (len(s.family.knots) - 1)

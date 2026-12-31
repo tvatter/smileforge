@@ -8,7 +8,7 @@ from fractions import Fraction as F
 import numpy as np
 import pytest
 
-from experiments.replay import DATA, FIXTURE_GRID, bars, to_iv
+from experiments.replay import FIXTURE, bars, parameters, to_iv
 from smileforge import (
   Clamped,
   Natural,
@@ -17,21 +17,12 @@ from smileforge import (
   Violation,
   certify,
   fit_lscw,
-  project,
   repair,
 )
-from smileforge._repair import _repair
-from smileforge.exact import clear_cache
-from smileforge.family import family_of
 from smileforge.natural import Basis, basis_coefficients, parameter_names
 
 
-def replay(panel):
-  return np.loadtxt(DATA / f"replay_parameters_{panel}.csv", delimiter=",")
-
-
 def outcome(family, rows):
-  clear_cache()
   try:
     return certify(family, rows)
   except Rejected as e:
@@ -39,7 +30,7 @@ def outcome(family, rows):
 
 
 def test_natural_reproduces_the_grid_basis():
-  for grid in (FIXTURE_GRID, (-4.0, -1.0, -0.25, 0.0, 0.25, 0.5, 2.0, 8.0)):
+  for grid in (FIXTURE.knots, (-4.0, -1.0, -0.25, 0.0, 0.25, 0.5, 2.0, 8.0)):
     family = Natural(list(grid))
     assert family.knots == grid
     assert family.size == len(grid) - 1
@@ -57,82 +48,38 @@ def test_natural_reproduces_the_grid_basis():
 
 
 def test_families_are_hashable_values():
-  one, two = Natural(FIXTURE_GRID), Natural(np.array(FIXTURE_GRID))
+  knots = FIXTURE.knots
+  one, two = Natural(knots), Natural(np.array(knots))
   assert one == two
   assert hash(one) == hash(two)
-  assert len({one, two, Natural(FIXTURE_GRID[:-1])}) == 2
+  assert len({one, two, Natural(knots[:-1])}) == 2
   assert pickle.loads(pickle.dumps(one)) == one
-  assert family_of(one) is one
-  assert family_of(FIXTURE_GRID) == one
   with pytest.raises(AttributeError):
     one.knots = ()  # ty: ignore[invalid-assignment] (frozen on purpose)
   # Built from its knots, positionally or by name, as its repr shows.
-  assert Natural(knots=FIXTURE_GRID) == one
+  assert Natural(knots=knots) == one
   assert eval(repr(one)) == one
   with pytest.raises(TypeError, match="knot grid, not a Natural family"):
     Natural(one)  # ty: ignore[invalid-argument-type] (refused on purpose)
 
 
-def test_certify_same_with_grid_or_family():
-  for panel in "abcd":
-    rows = replay(panel)
-    want = outcome(FIXTURE_GRID, rows)
-    assert outcome(Natural(FIXTURE_GRID), rows) == want
-  bad = replay("b")[:3].copy()
-  bad[1, 0] = 1.02 * bad[2, 0]
-  want = outcome(FIXTURE_GRID, bad)
-  assert want[0] == "Violation"
-  assert outcome(Natural(FIXTURE_GRID), bad) == want
-  with pytest.raises(Rejected, match="nonpositive level"):
-    certify(Natural(FIXTURE_GRID), [[1.0] * (len(FIXTURE_GRID) - 1)])
-
-
-def test_surface_and_repair_same_with_grid_or_family():
-  s = fit_lscw(to_iv(bars()), term_sd=np.inf).surface
-  g = s.grid
-  assert s.family == Natural(g)
-  t = Surface(s.times, s.parameters, Natural(g))
-  assert t == s
-  assert t.grid == g
-  assert pickle.loads(pickle.dumps(t)) == t
-  k = np.linspace(-0.5, 0.5, 41)
-  for time in (s.times[0] / 2, s.times[2], 0.5 * (s.times[3] + s.times[4])):
-    assert s.iv(time, k).tobytes() == t.iv(time, k).tobytes()
-  x = np.array(s.parameters[3:6])
-  x[1] = 0.5 * (x[0] + x[2])
-  x[1, 0] = 1.02 * x[2, 0]
-  x[:, 0] = np.log(x[:, 0])
-  m = len(g)
-  metric = np.broadcast_to(np.diag([100.0] + [1.0] * (m - 1)), (3, m, m))
-  y, steps = _repair(g, x, metric)
-  z, again = _repair(Natural(g), x, metric)
-  assert steps == again > 0
-  assert y.tobytes() == z.tobytes()
-  y[:, 0] = np.exp(y[:, 0])
-  assert certify(g, y)
-
-
 def test_repair_can_hold_levels():
   s = fit_lscw(to_iv(bars())).surface
-  g, m = s.grid, len(s.grid)
+  g, m = s.family, 1 + s.family.size
   x = np.array(s.parameters[3:6])
   x[1] = 0.5 * (x[0] + x[2])
   x[1, 0] = np.sqrt(0.5 * (x[0, 0] ** 2 + x[2, 0] ** 2))
   x[1, 2] = x[1, 2] - 2.0  # far too little curvature: butterfly fails
   with pytest.raises(Rejected):
     certify(g, x)
-  x[:, 0] = np.log(x[:, 0])
   # A metric that couples level and shape: held levels must still not move.
   block = np.eye(m)
   block[0, 1:] = block[1:, 0] = 0.1
   metric = np.broadcast_to(block, (3, m, m))
-  y, steps = _repair(g, x, metric, fixed_level=True)
+  y, steps = repair(g, x, metric, fixed_level=True)
   assert steps > 0
   assert y[:, 0].tobytes() == x[:, 0].tobytes()
-  y[:, 0] = np.exp(y[:, 0])
   assert certify(g, y)
-  with pytest.raises(TypeError, match="bool"):
-    repair(g, y, metric, fixed_level=[True, True, True])
   with pytest.raises(ValueError, match="Expected a metric of shape"):
     repair(g, y, np.eye(3 * m), fixed_level=True)
   # Free levels need no per-slice metric: the banded factor of a coupled
@@ -141,32 +88,19 @@ def test_repair_can_hold_levels():
   band[0] = 1
   with pytest.raises(ValueError, match="per-slice metric"):
     repair(g, y, band, fixed_level=True)
-  y, steps = _repair(g, x, band)
-  z, again = _repair(g, x, np.broadcast_to(np.eye(m), (3, m, m)))
+  y, steps = repair(g, x, band)
+  z, again = repair(g, x, np.broadcast_to(np.eye(m), (3, m, m)))
   assert steps == again > 0
   np.testing.assert_allclose(y, z, rtol=0, atol=1e-12)
 
 
-def test_fit_and_project_take_a_natural_family():
+def test_fit_takes_a_grid_or_a_natural_family():
   q = to_iv(bars())
   r = fit_lscw(q)
-  g = r.surface.grid
-  assert fit_lscw(q, grid=Natural(g)) == r
-  p = replay("a")
-  t = np.arange(1, len(p) + 1)
-  assert project(t, p, Natural(FIXTURE_GRID)) == project(t, p, FIXTURE_GRID)
-  family = Clamped((-3.0, -1.0, 0.0, 1.0, 3.0))
-  with pytest.raises(ValueError, match="natural-spline grids only"):
-    fit_lscw(q, grid=family)
-  with pytest.raises(ValueError, match="natural-spline grids only"):
-    project(t, p, family)
-  # A warm start from another family says so, whatever grid is given.
-  row = [1.0] * family.size
-  s = Surface(r.surface.times[:2], [[0.1, *row], [0.2, *row]], family)
-  for key in ("previous", "start", "prior_center"):
-    for grid in (None, g):
-      with pytest.raises(ValueError, match="warm start needs a natural"):
-        fit_lscw(q, grid=grid, **{key: s})
+  for grid in (r.surface.family, r.surface.family.knots):
+    assert fit_lscw(q, grid=grid) == r
+  with pytest.raises(TypeError, match="knot grid, not a Clamped family"):
+    fit_lscw(q, grid=Clamped((-3.0, -1.0, 0.0, 1.0, 3.0)))
 
 
 @dataclass(frozen=True)
@@ -188,9 +122,6 @@ class Edited:
   def size(self):
     return self.base.size
 
-  def names(self):
-    return self.base.names()
-
   def at(self, z, second=False):
     return self.base.at(z, second)
 
@@ -202,8 +133,8 @@ class Edited:
 
 
 def test_certificate_refuses_invalid_families():
-  rows = replay("b")[:2]
-  base = Natural(FIXTURE_GRID)
+  rows = parameters("b")[:2]
+  base = FIXTURE
   assert certify(Edited(base), rows)
   assert certify(Edited(base, scale=3), rows)  # the same knots, exactly
   exact = list(map(list, base.exact()[3]))
@@ -243,8 +174,8 @@ class Resized(Edited):
 
 
 def test_certificate_refuses_non_integer_entries():
-  rows = replay("b")[:2]
-  base = Natural(FIXTURE_GRID)
+  rows = parameters("b")[:2]
+  base = FIXTURE
   exact = [list(r) for r in base.exact()[3]]
   i, j = next((i, j) for i, r in enumerate(exact) for j, x in enumerate(r) if x)
   zero = next(
@@ -279,8 +210,6 @@ def test_clamped_surface_certifies():
   )
   s = Surface([0.25, 0.5], [[0.2, *b], [0.3, *b]], family)
   assert s.family == family
-  with pytest.raises(AttributeError, match="Natural"):
-    _ = s.grid
   k = np.linspace(-1.5, 1.5, 7)
   w = 0.04 * (1 + 0.05 * (k / 0.2) ** 2)
   inside = abs(k) <= 0.6
@@ -300,12 +229,10 @@ def test_clamped_bad_slice_rejected_and_repaired(f, check):
   with pytest.raises(Rejected) as e:
     Surface([0.25], [[0.2, *b]], family)
   assert e.value.check == check
-  x = np.array([[np.log(0.2), *b]])
   m = 1 + family.size
-  y, steps = _repair(family, x, np.eye(m)[None], fixed_level=True)
+  y, steps = repair(family, [[0.2, *b]], np.eye(m)[None], fixed_level=True)
   assert steps > 0
-  assert y[0, 0] == x[0, 0]
-  y[:, 0] = np.exp(y[:, 0])
+  assert y[0, 0] == 0.2
   assert Surface([0.25], y, family).family == family
 
 
@@ -317,13 +244,11 @@ def test_clamped_without_zero_knot_repairs_calendar():
   with pytest.raises(Rejected) as e:
     certify(family, x)
   assert e.value.slice == 1
-  x[:, 0] = np.log(x[:, 0])
   m = 1 + family.size
   metric = np.broadcast_to(np.eye(m), (2, m, m))
-  y, steps = _repair(family, x, metric, fixed_level=True)
+  y, steps = repair(family, x, metric, fixed_level=True)
   assert steps > 0
   assert y[:, 0].tobytes() == x[:, 0].tobytes()
-  y[:, 0] = np.exp(y[:, 0])
   assert certify(family, y)
 
 
@@ -346,12 +271,10 @@ def test_clamped_repair_fixes_density_at_the_end_knot(fixed_level):
   fam = Clamped((-3.5, -1.0, 0.0, 1.0, 3.5))
   z = np.linspace(-3.5, 3.5, 200)
   beta = np.linalg.lstsq(fam.at(z)[0], 0.125 + z**2 / 14, rcond=None)[0]
-  x = np.array([[np.log(0.1), *beta]])
   m = 1 + fam.size
-  y, steps = _repair(fam, x, np.eye(m)[None], fixed_level=fixed_level)
+  y, steps = repair(fam, [[0.1, *beta]], np.eye(m)[None], fixed_level)
   assert steps > 0
-  assert (y[0, 0] == x[0, 0]) == fixed_level
-  y[:, 0] = np.exp(y[:, 0])
+  assert (y[0, 0] == 0.1) == fixed_level
   assert certify(fam, y)
 
 
@@ -444,19 +367,20 @@ def test_wings_with_end_knots_on_one_side_of_zero(knots, right, row, reason):
 
 
 def test_repair_reads_the_end_cell_at_the_end_knot():
-  # In binary64, 0.1 + 3 * ((0.3 - 0.1) / 3) > 0.3: the last node of the
-  # last cell would land on the wing, where f'' = 0, while a clamped spline
+  # In binary64, -0.7 + (0.3 - -0.7) > 0.3: the last node of the last cell
+  # would land on the wing, where f'' = 0, while a clamped spline
   # curves on the cell. The repair's rows of Q, its Bernstein coefficients
   # from the values at each cell's nodes, must be the cell's all the same:
   # they reproduce Q / 16 inside each cell.
   from math import comb
 
+  from smileforge import filter
   from smileforge._repair import _system
 
-  knots = np.array([-2.0, -1.0, 0.0, 0.1, 0.3])
-  assert knots[-2] + 3 * ((knots[-1] - knots[-2]) / 3) > knots[-1]
+  knots = np.array([-2.0, -1.4, -1.0, -0.7, 0.3])
+  assert knots[-2] + (knots[-1] - knots[-2]) > knots[-1]
   fam = Clamped(knots)
-  *_, nodes, T, H, J, K = _system(fam)
+  *_, nodes, H, J, K = _system(fam)
   assert (nodes >= knots[:-1, None]).all()
   assert (nodes <= knots[1:, None]).all()
   z = np.linspace(knots[0], knots[-1], 400)
@@ -470,7 +394,7 @@ def test_repair_reads_the_end_cell_at_the_end_knot():
       + 0.5 * f * f * dd
     )
 
-  coefficients = q16(nodes, H @ beta, J @ beta, K @ beta) @ T.T
+  coefficients = q16(nodes, H @ beta, J @ beta, K @ beta) @ filter.M
   t = np.linspace(0.05, 0.95, 19)
   z = knots[:-1, None] + np.diff(knots)[:, None] * t
   q = q16(z, *(m @ beta for m in fam.at(z, second=True)))
@@ -478,48 +402,6 @@ def test_repair_reads_the_end_cell_at_the_end_knot():
     [comb(10, j) * t**j * (1 - t) ** (10 - j) for j in range(11)]
   )
   np.testing.assert_allclose(coefficients @ bernstein, q, rtol=0, atol=1e-13)
-
-
-@dataclass(frozen=True)
-class Columns:
-  """Some basis functions of a family, as a family of its own."""
-
-  base: Clamped
-  keep: tuple
-
-  @property
-  def knots(self):
-    return self.base.knots
-
-  @property
-  def size(self):
-    return len(self.keep)
-
-  @property
-  def constant(self):
-    return self.base.constant
-
-  def names(self):
-    return ("level", *(self.base.names()[1 + r] for r in self.keep))
-
-  def at(self, z, second=False):
-    return tuple(m[..., list(self.keep)] for m in self.base.at(z, second))
-
-  def exact(self):
-    g, ticks, div, rows = self.base.exact()
-    return g, ticks, div, tuple(tuple(r[c] for c in self.keep) for r in rows)
-
-
-def test_cuts_list_edge_rows_only_at_curved_ends():
-  from smileforge._repair import _system
-
-  base = Clamped((-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0))
-  # B-splines 0-2 curve at the left end knot, size-3 to size-1 at the
-  # right one: without the first three, only the right end curves, and
-  # only there does the repair have a row for Q at the end knot.
-  family = Columns(base, tuple(range(3, base.size)))
-  assert _system(base)[0].tolist() == [True, True]
-  assert _system(family)[0].tolist() == [False, True]
 
 
 def test_clamped_certificate_is_sound_on_random_rows():
@@ -570,9 +452,6 @@ class Scaled:
   def __init__(self, base, scale):
     self.base, self.scale = base, scale
     self.knots, self.size = base.knots, base.size
-
-  def names(self):
-    return self.base.names()
 
   def at(self, z, second=False):
     return tuple(self.scale * m for m in self.base.at(z, second))

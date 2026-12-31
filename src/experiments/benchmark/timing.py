@@ -2,10 +2,9 @@
 
 Every snapshot of a data set is prepared once, outside the timer. The models
 then take turns in random order, `reps` fits each after one that is not timed.
-Before each fit, exact.clear_cache empties the caches of proofs, so that every
-certificate is proved again; what depends on the knots alone stays (the
-families' exact coefficients and matrices). On new knots a fit takes about
-2 ms more, CVI, which has more knots, 3 to 4 ms.
+What depends on the knots alone (the families' exact coefficients and
+matrices) is computed once. On new knots a fit takes about 2 ms more, CVI,
+which has more knots, 3 to 4 ms.
 
 Run it alone on the machine and pinned to one core, as in taskset -c 2.
 """
@@ -18,8 +17,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-
-from smileforge.exact import clear_cache
 
 from .prep import prepare
 from .report import fmt, steps
@@ -48,7 +45,6 @@ def timing(load, keys, models, path, reps=3):
       m.fit(prep)
     for rep in range(reps):
       for m in rng.sample(models, len(models)):
-        clear_cache()
         f = m.fit(prep)
         row = dict(snapshot=key, model=m.name, rep=rep)
         rows.append(row | {c: f.get(c) for c in KEPT})

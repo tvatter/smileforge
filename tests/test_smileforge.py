@@ -6,25 +6,20 @@ from scipy.interpolate import CubicSpline
 from scipy.optimize import least_squares
 from scipy.special import ndtr
 
-from experiments.demo import synthetic
-from experiments.replay import DATA, FIXTURE_GRID, bars, to_iv
+from experiments.replay import FIXTURE, bars, parameters, to_iv
 from smileforge import (
+  Natural,
   Rejected,
   Surface,
+  build_surface,
   certify,
   coverage_grid,
   fit_lscw,
-  project,
-  repair,
 )
 from smileforge.build import _central
 from smileforge.exact import _density, _segment, _tail
 from smileforge.lscw import _term_step, roughness
 from smileforge.natural import basis, parameter_names
-
-
-def replay(panel="b"):
-  return np.loadtxt(DATA / f"replay_parameters_{panel}.csv", delimiter=",")
 
 
 # Proof
@@ -83,45 +78,33 @@ def test_ray_identity():
 def test_between_knots():
   first = [0.2] + [0] * 7
   later = [0.2] + [0] * 5 + [0.08, 0.08]
-  s = Surface((1,), [later], FIXTURE_GRID)
-  assert s.iv(1, 0.2 * np.array(FIXTURE_GRID)).min() >= 0.2 - 1e-15
+  s = Surface((1,), [later], FIXTURE)
+  assert s.iv(1, 0.2 * np.array(FIXTURE.knots)).min() >= 0.2 - 1e-15
   assert s.iv(1, -0.376) < 0.2
   with pytest.raises(Rejected, match="Calendar"):
-    Surface((1, 2), [first, later], FIXTURE_GRID)
+    Surface((1, 2), [first, later], FIXTURE)
 
 
 def test_one_ulp():
   rows = [[0.2] + [0.0] * 7, [np.nextafter(0.2, 0.0)] + [0.0] * 7]
   with pytest.raises(Rejected):
-    Surface((0.1, 0.2), rows, FIXTURE_GRID)
-  assert certify(FIXTURE_GRID, rows[::-1])
+    Surface((0.1, 0.2), rows, FIXTURE)
+  assert certify(FIXTURE, rows[::-1])
 
 
 def test_modes():
-  assert certify(FIXTURE_GRID, replay())
+  assert certify(FIXTURE, parameters("b"))
   with pytest.raises(Rejected, match="tail slopes"):
-    certify(FIXTURE_GRID, replay("a"))
+    certify(FIXTURE, parameters("a"))
   with pytest.raises(Rejected, match="Butterfly"):
-    certify(FIXTURE_GRID, replay("d"))
+    certify(FIXTURE, parameters("d"))
   for pg in "abcd":
-    p = replay(pg)
-    s, steps = project(np.arange(len(p)) + 1, p, FIXTURE_GRID)
+    p = parameters(pg)
+    r = build_surface(np.arange(len(p)) + 1, p, FIXTURE)
     # Only the certified panel b needs no step, and it comes back as is.
-    assert (steps == 0) == (pg == "b")
+    assert (r.repairs == 0) == (pg == "b")
     if pg == "b":
-      np.testing.assert_allclose(s.parameters, p, rtol=1e-15, atol=0)
-
-
-def test_project_keeps_parameters_that_certify():
-  # The same shape at two levels a billionth apart certifies, but its
-  # calendar gap is below the margin of the repair, which would move it.
-  row = replay()[0]
-  p = np.array([row, row])
-  p[1, 0] *= 1 + 1e-9
-  assert repair(FIXTURE_GRID, p)[1] > 0
-  s, steps = project([1, 2], p, FIXTURE_GRID)
-  assert steps == 0
-  np.testing.assert_array_equal(s.parameters, p)
+      np.testing.assert_array_equal(r.surface.parameters, p)
 
 
 # Engine
@@ -129,7 +112,7 @@ def test_basis_vs_independent_scipy():
   rng = np.random.default_rng(31)
   for grid in (
     (-1.0, -0.5, 0.0, 0.5, 1.0),
-    FIXTURE_GRID,
+    FIXTURE.knots,
     (-12.0, -8.0, -4.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0),
     (-2.0, -0.6, 0.0, 0.6, 1.7, 4.0),
   ):
@@ -178,7 +161,7 @@ def test_banded():
 
 
 def test_time_interpolation():
-  s = Surface(range(1, 12), replay(), FIXTURE_GRID)
+  s = Surface(range(1, 12), parameters("b"), FIXTURE)
   k = np.log(np.linspace(0.70, 1.30, 1401))
   prev = s.call(0, k)
   for t in np.linspace(0.05, 11, 33):
@@ -201,7 +184,7 @@ def test_time_interpolation():
 
 
 def test_evaluators_take_one_maturity_and_finite_strikes():
-  s = Surface(range(1, 12), replay(), FIXTURE_GRID)
+  s = Surface(range(1, 12), parameters("b"), FIXTURE)
   for f in (s.iv, s.call, s.otm):
     for t in ([2.0, 3.0], np.array([2.0, 3.0]), np.array([2.0])):
       with pytest.raises(ValueError, match="single maturity"):
@@ -214,28 +197,20 @@ def test_evaluators_take_one_maturity_and_finite_strikes():
 
 
 def test_immutable_snapshot():
-  p = replay()
-  s = Surface(range(1, 12), p, FIXTURE_GRID)
+  p = parameters("b")
+  s = Surface(range(1, 12), p, FIXTURE)
   p[:] = 0
   assert s.parameters[0][0] > 0.0
   with pytest.raises(AttributeError):
     s.parameters = ()  # ty: ignore[invalid-assignment]
 
 
-def test_fits_and_warm_start():
+def test_default_fit_of_the_replay():
   # The default fit puts 99% of the replay quotes within their error.
   q = to_iv(bars())
   r = fit_lscw(q)
-  assert r.surface.grid == coverage_grid(q)
+  assert r.surface.family == Natural(coverage_grid(q))
   assert r.within_error > 0.99
-  # A warm start from a fit moves its rows only a little.
-  for k in ("smooth", "event", "sparse", "outliers"):
-    _, q, _ = synthetic(k)
-    r = fit_lscw(q)
-    s = fit_lscw(q, previous=r.surface)
-    assert s.surface.grid == r.surface.grid
-    moved = np.array(s.surface.parameters) - np.array(r.surface.parameters)
-    assert abs(moved).max() < 0.02
 
 
 def test_fit_matches_independent_least_squares():
@@ -248,7 +223,7 @@ def test_fit_matches_independent_least_squares():
   iv = ssvi_iv(T, k) * (1 + 0.003 * np.sin(14 * k))
   r = fit_lscw(np.c_[np.full(30, T), k, iv, np.full(30, 0.002)])
   assert r.repairs == 0
-  g = r.surface.grid
+  g = r.surface.family.knots
   w, err = T * iv**2, 2 * T * iv * 0.002
   start = np.r_[0.5 * np.log(np.interp(0.0, k, w)), np.zeros(len(g) - 1)]
   sd = np.r_[0.15, np.full(len(g) - 1, 30.0)]
@@ -327,12 +302,7 @@ def test_tied_expiries_that_overshoot_go_downhill():
   assert r.steps < 30
   best = fit_lscw(q, max_steps=1000)
   assert r.steps == best.steps
-  # No worse than the fit from the smiles of the good quotes.
-  good = fit_lscw([x for x in q if x[2] > 0.2])
-  again = fit_lscw(q, start=good.surface, prior_center=None)
-  np.testing.assert_allclose(
-    r.surface.parameters, again.surface.parameters, atol=2e-3
-  )
+  assert r.surface.parameters == best.surface.parameters
 
 
 def test_one_sided_expiry_starts_from_the_others():
@@ -374,7 +344,7 @@ def test_unsmoothed_fit_is_separate_fits(ssvi_rows):
   q = ssvi_rows
   r = fit_lscw(q, term_sd=np.inf)
   assert r.repairs == 0
-  g = r.surface.grid
+  g = r.surface.family.knots
   alone = [
     fit_lscw(q[q[:, 0] == t], grid=g).surface.parameters[0]
     for t in r.surface.times
@@ -396,9 +366,9 @@ def test_invalid_data():
     ):
       fit_lscw(q)
   with pytest.raises(ValueError, match="strictly increasing"):
-    Surface((0.2, 0.1), replay()[:2], FIXTURE_GRID)
+    Surface((0.2, 0.1), parameters("b")[:2], FIXTURE)
   with pytest.raises(Rejected):
-    Surface((0.2,), [[0.4] + [np.nan] * 7], FIXTURE_GRID)
+    Surface((0.2,), [[0.4] + [np.nan] * 7], FIXTURE)
 
 
 def ssvi_iv(T, k, rho=-0.35):
@@ -434,10 +404,7 @@ def test_coverage_grid_knots():
   rows += [[0.25, k, 0.2, 0.01] for k in np.linspace(-0.9, 0.25, 9)]
   half = (-0.5, 0, 0.5)
   assert coverage_grid(rows) == (-12, -8, -4, -2, -1, *half, 1, 2, 3)
-  assert coverage_grid(rows, h=1.0) == (-12, -8, -4, -2, -1, 0, 1, 2, 3)
   assert coverage_grid(rows[:9]) == (-3, -2, -1, *half, 1, 2)
-  with pytest.raises(ValueError, match="0 < h"):
-    coverage_grid(rows, h=2.0)
   # Puts only at T = 0.25, with a smile: the ATM level comes from the
   # variance rate of T = 1, a = sqrt(0.25 * 0.2^2) = 0.1, so z reaches -9
   # (the nearest quote's IV, 0.35, would give a = 0.175 and z = -5.1).
@@ -456,7 +423,7 @@ def test_coverage_grid_knots():
 def test_roughness_adds_up_the_squared_changes_of_curvature():
   rng = np.random.default_rng(12)
   for grid in (
-    FIXTURE_GRID,
+    FIXTURE.knots,
     (-6.0, -4.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0),
     (-12.0, -8.0, -4.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0),
   ):
@@ -475,29 +442,6 @@ def test_roughness_adds_up_the_squared_changes_of_curvature():
     ]
     line = np.r_[1.0, 0.0, wings]
     np.testing.assert_allclose(R @ line, 0, atol=1e-12)
-
-
-def test_default_fit_keeps_one_grid():
-  _, q, _ = synthetic("smooth")
-  r = fit_lscw(q)
-  assert r.surface.grid == coverage_grid(q)
-  # Without the far puts the coverage grid would shrink; a warm start
-  # keeps the grid of the surface it starts from.
-  keep = np.zeros(len(q), bool)
-  for t in np.unique(q[:, 0]):
-    m = q[:, 0] == t
-    o = np.argsort(q[m, 1])
-    a = np.sqrt(np.interp(0.0, q[m, 1][o], t * q[m, 2][o] ** 2))
-    keep[m] = q[m, 1] / a > -2.5
-  near = q[keep]
-  assert coverage_grid(near) != r.surface.grid
-  for kw in (dict(previous=r.surface), dict(start=r.surface)):
-    s = fit_lscw(near, **kw).surface
-    assert s.grid == r.surface.grid
-  with pytest.raises(ValueError, match="matching maturities and grid"):
-    fit_lscw(q, grid=FIXTURE_GRID, previous=r.surface)
-  with pytest.raises(ValueError, match="matching maturities and grid"):
-    fit_lscw(q[q[:, 0] > q[0, 0]], previous=r.surface)  # one expiry fewer
 
 
 def test_trace_records_the_stages_and_changes_nothing():

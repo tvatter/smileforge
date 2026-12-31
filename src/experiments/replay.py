@@ -9,15 +9,20 @@ from time import perf_counter_ns
 import numpy as np
 import scipy
 
-from smileforge import Rejected, certify, fit_lscw, project
-from smileforge.exact import clear_cache
+from smileforge import Natural, Rejected, build_surface, certify, fit_lscw
 
 from . import REPO
 from .demo import synthetic
 
 DATA = REPO / "data" / "fixtures"
-# The knots of the parameter fixtures replay_parameters_*.csv.
-FIXTURE_GRID = (-3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25)
+# The family of the parameter fixtures replay_parameters_*.csv.
+FIXTURE = Natural((-3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25))
+
+
+def parameters(panel):
+  """The rows of the parameter fixture "a", "b", "c" or "d". Only b is free of
+  arbitrage."""
+  return np.loadtxt(DATA / f"replay_parameters_{panel}.csv", delimiter=",")
 
 
 def bars():
@@ -90,7 +95,6 @@ def elapsed(fn, reps=81):
   fn()  # warm libraries and grid basis coefficients only
   ms = []
   for _ in range(reps):
-    clear_cache()  # time every certificate from scratch
     start = perf_counter_ns()
     fn()
     ms.append((perf_counter_ns() - start) / 1e6)
@@ -101,20 +105,25 @@ def elapsed(fn, reps=81):
   }
 
 
+# What a move of the log level and of the shape costs in a repair.
+SCALES = np.array([0.01] + [0.1] * 7)
+
+
 def comparison(out, base):
   d = out - base
   d[:, 0] = np.log(out[:, 0] / base[:, 0])
-  return float(0.5 * np.sum((d / ([0.01] + [0.1] * 7)) ** 2))
+  return float(0.5 * np.sum((d / SCALES) ** 2))
 
 
 def timing():
   q = to_iv(bars())
   s = fit_lscw(q).surface
-  p = np.loadtxt(DATA / "replay_parameters_a.csv", delimiter=",")
+  p = parameters("a")
   dates = np.arange(1, len(p) + 1)
+  metric = np.stack([np.diag(1 / SCALES**2)] * len(p))
 
   def fast():
-    return project(dates, p, FIXTURE_GRID)[0]
+    return build_surface(dates, p, FIXTURE, metric).surface
 
   out = {
     "projection_fast": elapsed(fast),
