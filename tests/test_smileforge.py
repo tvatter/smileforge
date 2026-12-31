@@ -6,16 +6,14 @@ from scipy.interpolate import CubicSpline
 from scipy.optimize import least_squares
 from scipy.special import ndtr
 
-from experiments.demo import synthetic
 from experiments.replay import DATA, FIXTURE_GRID, bars, to_iv
 from smileforge import (
   Rejected,
   Surface,
+  build_surface,
   certify,
   coverage_grid,
   fit_lscw,
-  project,
-  repair,
 )
 from smileforge.build import _central
 from smileforge.exact import _density, _segment, _tail
@@ -105,23 +103,11 @@ def test_modes():
     certify(FIXTURE_GRID, replay("d"))
   for pg in "abcd":
     p = replay(pg)
-    s, steps = project(np.arange(len(p)) + 1, p, FIXTURE_GRID)
+    r = build_surface(np.arange(len(p)) + 1, p, FIXTURE_GRID)
     # Only the certified panel b needs no step, and it comes back as is.
-    assert (steps == 0) == (pg == "b")
+    assert (r.repairs == 0) == (pg == "b")
     if pg == "b":
-      np.testing.assert_allclose(s.parameters, p, rtol=1e-15, atol=0)
-
-
-def test_project_keeps_parameters_that_certify():
-  # The same shape at two levels a billionth apart certifies, but its
-  # calendar gap is below the margin of the repair, which would move it.
-  row = replay()[0]
-  p = np.array([row, row])
-  p[1, 0] *= 1 + 1e-9
-  assert repair(FIXTURE_GRID, p)[1] > 0
-  s, steps = project([1, 2], p, FIXTURE_GRID)
-  assert steps == 0
-  np.testing.assert_array_equal(s.parameters, p)
+      np.testing.assert_array_equal(r.surface.parameters, p)
 
 
 # Engine
@@ -222,20 +208,12 @@ def test_immutable_snapshot():
     s.parameters = ()  # ty: ignore[invalid-assignment]
 
 
-def test_fits_and_warm_start():
+def test_default_fit_of_the_replay():
   # The default fit puts 99% of the replay quotes within their error.
   q = to_iv(bars())
   r = fit_lscw(q)
   assert r.surface.grid == coverage_grid(q)
   assert r.within_error > 0.99
-  # A warm start from a fit moves its rows only a little.
-  for k in ("smooth", "event", "sparse", "outliers"):
-    _, q, _ = synthetic(k)
-    r = fit_lscw(q)
-    s = fit_lscw(q, previous=r.surface)
-    assert s.surface.grid == r.surface.grid
-    moved = np.array(s.surface.parameters) - np.array(r.surface.parameters)
-    assert abs(moved).max() < 0.02
 
 
 def test_fit_matches_independent_least_squares():
@@ -327,12 +305,7 @@ def test_tied_expiries_that_overshoot_go_downhill():
   assert r.steps < 30
   best = fit_lscw(q, max_steps=1000)
   assert r.steps == best.steps
-  # No worse than the fit from the smiles of the good quotes.
-  good = fit_lscw([x for x in q if x[2] > 0.2])
-  again = fit_lscw(q, start=good.surface, prior_center=None)
-  np.testing.assert_allclose(
-    r.surface.parameters, again.surface.parameters, atol=2e-3
-  )
+  assert r.surface.parameters == best.surface.parameters
 
 
 def test_one_sided_expiry_starts_from_the_others():
@@ -475,29 +448,6 @@ def test_roughness_adds_up_the_squared_changes_of_curvature():
     ]
     line = np.r_[1.0, 0.0, wings]
     np.testing.assert_allclose(R @ line, 0, atol=1e-12)
-
-
-def test_default_fit_keeps_one_grid():
-  _, q, _ = synthetic("smooth")
-  r = fit_lscw(q)
-  assert r.surface.grid == coverage_grid(q)
-  # Without the far puts the coverage grid would shrink; a warm start
-  # keeps the grid of the surface it starts from.
-  keep = np.zeros(len(q), bool)
-  for t in np.unique(q[:, 0]):
-    m = q[:, 0] == t
-    o = np.argsort(q[m, 1])
-    a = np.sqrt(np.interp(0.0, q[m, 1][o], t * q[m, 2][o] ** 2))
-    keep[m] = q[m, 1] / a > -2.5
-  near = q[keep]
-  assert coverage_grid(near) != r.surface.grid
-  for kw in (dict(previous=r.surface), dict(start=r.surface)):
-    s = fit_lscw(near, **kw).surface
-    assert s.grid == r.surface.grid
-  with pytest.raises(ValueError, match="matching maturities and grid"):
-    fit_lscw(q, grid=FIXTURE_GRID, previous=r.surface)
-  with pytest.raises(ValueError, match="matching maturities and grid"):
-    fit_lscw(q[q[:, 0] > q[0, 0]], previous=r.surface)  # one expiry fewer
 
 
 def test_trace_records_the_stages_and_changes_nothing():

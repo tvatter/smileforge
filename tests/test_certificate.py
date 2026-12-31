@@ -325,22 +325,6 @@ def test_far_wings_stay_in_bounds():
 
 
 # Priors
-def test_start_and_prior_separate():
-  _, q, _ = synthetic("smooth")
-  r = fit_lscw(q, term_sd=0.15)
-  both = fit_lscw(q, previous=r.surface, term_sd=0.15).surface
-  split = fit_lscw(
-    q, start=r.surface, prior_center=r.surface, term_sd=0.15
-  ).surface
-  assert both.parameters == split.parameters
-  cold = fit_lscw(q, term_sd=0.15).surface
-  init = fit_lscw(q, start=r.surface, term_sd=0.15).surface
-  assert init.parameters != both.parameters
-  assert cold.parameters == r.surface.parameters
-  with pytest.raises(ValueError, match="not both"):
-    fit_lscw(q, previous=r.surface, start=r.surface)
-
-
 def test_unsmoothed_event_keeps_calendar():
   _, q, _ = synthetic("event")
   n = len(np.unique(q[:, 0]))

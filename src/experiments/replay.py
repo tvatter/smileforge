@@ -9,7 +9,7 @@ from time import perf_counter_ns
 import numpy as np
 import scipy
 
-from smileforge import Rejected, certify, fit_lscw, project
+from smileforge import Natural, Rejected, build_surface, certify, fit_lscw
 
 from . import REPO
 from .demo import synthetic
@@ -99,10 +99,14 @@ def elapsed(fn, reps=81):
   }
 
 
+# What a move of the log level and of the shape costs in a repair.
+SCALES = np.array([0.01] + [0.1] * 7)
+
+
 def comparison(out, base):
   d = out - base
   d[:, 0] = np.log(out[:, 0] / base[:, 0])
-  return float(0.5 * np.sum((d / ([0.01] + [0.1] * 7)) ** 2))
+  return float(0.5 * np.sum((d / SCALES) ** 2))
 
 
 def timing():
@@ -110,9 +114,10 @@ def timing():
   s = fit_lscw(q).surface
   p = np.loadtxt(DATA / "replay_parameters_a.csv", delimiter=",")
   dates = np.arange(1, len(p) + 1)
+  metric = np.stack([np.diag(1 / SCALES**2)] * len(p))
 
   def fast():
-    return project(dates, p, FIXTURE_GRID)[0]
+    return build_surface(dates, p, Natural(FIXTURE_GRID), metric).surface
 
   out = {
     "projection_fast": elapsed(fast),

@@ -17,7 +17,6 @@ from smileforge import (
   Violation,
   certify,
   fit_lscw,
-  project,
   repair,
 )
 from smileforge._repair import _repair
@@ -145,26 +144,13 @@ def test_repair_can_hold_levels():
   np.testing.assert_allclose(y, z, rtol=0, atol=1e-12)
 
 
-def test_fit_and_project_take_a_natural_family():
+def test_fit_takes_a_grid_or_a_natural_family():
   q = to_iv(bars())
   r = fit_lscw(q)
   g = r.surface.grid
   assert fit_lscw(q, grid=Natural(g)) == r
-  p = replay("a")
-  t = np.arange(1, len(p) + 1)
-  assert project(t, p, Natural(FIXTURE_GRID)) == project(t, p, FIXTURE_GRID)
-  family = Clamped((-3.0, -1.0, 0.0, 1.0, 3.0))
-  with pytest.raises(ValueError, match="natural-spline grids only"):
-    fit_lscw(q, grid=family)
-  with pytest.raises(ValueError, match="natural-spline grids only"):
-    project(t, p, family)
-  # A warm start from another family says so, whatever grid is given.
-  row = [1.0] * family.size
-  s = Surface(r.surface.times[:2], [[0.1, *row], [0.2, *row]], family)
-  for key in ("previous", "start", "prior_center"):
-    for grid in (None, g):
-      with pytest.raises(ValueError, match="warm start needs a natural"):
-        fit_lscw(q, grid=grid, **{key: s})
+  with pytest.raises(TypeError, match="knot grid, not a Clamped family"):
+    fit_lscw(q, grid=Clamped((-3.0, -1.0, 0.0, 1.0, 3.0)))
 
 
 @dataclass(frozen=True)

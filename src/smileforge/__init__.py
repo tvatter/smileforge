@@ -10,7 +10,7 @@ from .exact import (
   certify,
 )
 from .family import Clamped, Family, Natural, family_of
-from .lscw import coverage_grid, fit_lscw, project
+from .lscw import coverage_grid, fit_lscw
 from .surface import Surface
 
 __all__ = [
@@ -30,7 +30,6 @@ __all__ = [
   "fit",
   "fit_cvi",
   "fit_lscw",
-  "project",
   "repair",
 ]
 

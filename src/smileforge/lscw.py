@@ -6,57 +6,8 @@ import time
 import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 
-from ._repair import _checked
-from .build import (
-  _build,
-  _central,
-  _lap,
-  _result,
-  _term_weights,
-  build_surface,
-)
-from .family import family_of
+from .build import _build, _central, _lap, _result, _term_weights
 from .natural import Natural, basis, validate_grid
-from .surface import Surface
-
-
-def _decode(x):
-  out = x.copy()
-  out[:, 0] = np.exp(x[:, 0])
-  return out
-
-
-def _grid(grid):
-  """The knots of a natural-spline family or of a bare grid (which means
-  that family). fit_lscw and project only know LSCW's natural spline."""
-  family = family_of(grid)
-  if not isinstance(family, Natural):
-    raise ValueError(
-      "fit_lscw and project support natural-spline grids only, not "
-      + type(family).__name__
-    )
-  return family.knots
-
-
-def project(times, parameters, grid, scale=None):
-  """Certified surface from existing parameters, repaired if need be.
-
-  grid is a knot grid or a Natural family. Parameters that certify are kept
-  as they are; others are repaired, with moves measured in the scales `scale`
-  of the log level and of the shape, and certified again (build_surface).
-  Returns (Surface, number of repair steps). No optimality claim.
-  """
-  grid = _grid(grid)
-  rows = _checked(Natural(grid), parameters)
-  sd = np.broadcast_to(
-    [0.01] + [0.1] * (len(grid) - 1) if scale is None else scale, rows.shape
-  )
-  if np.any(sd <= 0) or not np.isfinite(sd).all():
-    raise ValueError("Invalid projection scale")
-  metric = np.eye(rows.shape[1])[None, :, :] / sd[:, :, None] ** 2
-  r = build_surface(times, rows, grid, metric)
-  return r.surface, r.repairs
-
 
 RUNGS = (2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0)
 
@@ -109,7 +60,7 @@ def roughness(grid):
   """Matrix R with beta @ R @ beta the sum of the squared changes of f'' from
   each knot to the next. CVI adds up their absolute values. f'' is zero at the
   end knots, so only straight lines cost nothing."""
-  B = basis(_grid(grid))
+  B = basis(grid)
   jump = np.diff(B.at(B.z, second=True)[2], axis=0)
   return jump.T @ jump
 
@@ -129,7 +80,7 @@ def _loss(grid, x, idx, k, w, err, split, prior, sd, huber, rough):
   hess = np.stack([Y[l:r].T @ J[l:r] for l, r in zip(split, ends)])
   hess += np.eye(x.shape[1])[None, :, :] / sd[:, :, None] ** 2
   grad = np.add.reduceat(Y * u[:, None], split, axis=0) + (x - prior) / sd**2
-  hess += rough  # on the shape itself, whatever the prior center
+  hess += rough
   grad += x @ rough
   near = np.minimum(abs(u), huber)
   cost = np.sum(near * (2 * abs(u) - near)) + np.sum((x @ rough) * x)
@@ -154,52 +105,23 @@ def _term_step(x, h, g, weight):
   return L, cho_solve_banded((L, True), g.ravel()).reshape(n, d)
 
 
-def _matched(source, grid, times):
-  """Parameters of a Surface or (terms, knots) array, as [log(level), shape]."""
-  if isinstance(source, Surface):
-    if source.family != Natural(grid) or source.times != tuple(times):
-      raise ValueError("Warm start requires matching maturities and grid")
-    source = source.parameters
-  x = np.array(source, dtype=float)
-  if (
-    x.shape != (len(times), len(grid))
-    or not np.isfinite(x).all()
-    or (x[:, 0] <= 0).any()
-  ):
-    raise ValueError(
-      "Expected one finite parameter row per maturity with positive level"
-    )
-  x[:, 0] = np.log(x[:, 0])
-  return x
-
-
 def fit_lscw(
   quotes,
   grid=None,
-  previous=None,
   prior_sd=None,
   max_steps=30,
   huber=3.0,
   term_sd=0.5,
-  start=None,
-  prior_center=None,
   roughness_sd=0.7,
   trace=None,
 ):
   """Fit rows [time in years, log(K/F), Black IV, one-sigma IV error].
 
-  All vols are absolute decimals. grid, a knot grid or a Natural family
-  (fit_lscw only fits natural splines), defaults to the grid of a previous,
-  start or prior_center Surface, so that a sequence of fits keeps one grid,
-  and otherwise to coverage_grid(quotes). The optional previous surface,
-  with identical expiries and grid, supplies the initial parameters and
-  prior center. To separate the two effects pass start (numerical
-  initialization only) or prior_center (prior only) instead; each is a
-  matched Surface or a parameter array. The default for either is the
-  data-based start: interpolated central total variance and a flat shape.
-  An expiry quoted on one side of the forward only takes the central
-  variance rate (w/T) interpolated in time from the expiries quoted on
-  both sides.
+  All vols are absolute decimals. grid is a knot grid or a Natural family, by
+  default coverage_grid(quotes). The fit starts from, and its prior is
+  centered on, the interpolated central total variance and a flat shape. An
+  expiry quoted on one side of the forward only takes the central variance
+  rate (w/T) interpolated in time from the expiries quoted on both sides.
 
   prior_sd broadcasts to (terms, knots) in [log(level), skew, curv, ...]
   coordinates; by default 0.15 on log(level) and 30 on the shape
@@ -243,32 +165,18 @@ def fit_lscw(
     or max_steps < 1
   ):
     raise ValueError("Expected positive Huber threshold and step budget")
-  given = [s for s in (previous, start, prior_center) if isinstance(s, Surface)]
-  if any(not isinstance(s.family, Natural) for s in given):
-    raise ValueError(
-      "A warm start needs a natural-spline surface: fit_lscw only fits Natural"
-    )
   if grid is None:
-    grid = given[0].family.knots if given else coverage_grid(rows)
-  grid = _grid(grid)
+    grid = coverage_grid(rows)
+  family = grid if isinstance(grid, Natural) else Natural(grid)
+  grid = family.knots
   t, k, iv, e = rows[np.lexsort((rows[:, 1], rows[:, 0]))].T
   times, split, idx = np.unique(t, return_index=True, return_inverse=True)
   idx = idx.reshape(-1)
   n, m = len(times), len(grid)
   w, err = t * iv**2, 2 * t * iv * e
-  if previous is not None and (start is not None or prior_center is not None):
-    raise ValueError("Pass previous, or start and prior_center, not both")
-  if previous is None:
-    x = np.zeros((n, m))
-    x[:, 0] = 0.5 * np.log(_central(t, k, w))
-    prior = (
-      x.copy() if prior_center is None else _matched(prior_center, grid, times)
-    )
-    if start is not None:
-      x = _matched(start, grid, times)
-  else:
-    x = _matched(previous, grid, times)
-    prior = x.copy()
+  prior = np.zeros((n, m))
+  prior[:, 0] = 0.5 * np.log(_central(t, k, w))
+  x = prior
   sd = np.broadcast_to(
     [0.15] + [30.0] * (m - 1) if prior_sd is None else prior_sd, x.shape
   )
@@ -306,9 +214,9 @@ def fit_lscw(
       x = x - step / damp[:, None]
       if abs(step).max() < 1e-4:
         break
-    fitted = _decode(x)
+    fitted = np.c_[np.exp(x[:, 0]), x[:, 1:]]
     _lap(trace, "fit_ms", t0)
   # A repair holds the local curvature from the last iteration fixed.
   # It couples the expiries (term smoothing), as a banded factor.
-  built = _build(times, fitted, x, Natural(grid), h, False, trace)
+  built = _build(times, fitted, x, family, h, False, trace)
   return _result(built, iteration, idx, t, k, iv, e)

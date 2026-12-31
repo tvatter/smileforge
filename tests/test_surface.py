@@ -28,7 +28,6 @@ from smileforge import (
   certify,
   fit_cvi,
   fit_lscw,
-  project,
 )
 
 KNOTS = (-3.0, -2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0, 3.0)
@@ -50,7 +49,7 @@ def flat(family):
 
 def panel(name):
   rows = np.loadtxt(DATA / f"replay_parameters_{name}.csv", delimiter=",")
-  return project(np.arange(len(rows)) + 1, rows, FIXTURE_GRID)[0]
+  return build_surface(np.arange(len(rows)) + 1, rows, FIXTURE_GRID).surface
 
 
 def quotes(name):
