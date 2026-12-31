@@ -154,7 +154,7 @@ To store a surface, keep `s.times`, `s.parameters` and the knots, unrounded: `Su
 
 - It covers static arbitrage in European options, under deterministic discounting, proportional carry and positive forwards.
 - It is about the spline that the stored numbers define. Evaluating it adds rounding errors, which are tested, not proved.
-- Between the expiries, it rests on a theorem of the [companion paper](docs/paper/averaging-smiles.tex) on averages of total variance along rays. With several expiries, each slice must meet its condition $-k\,w'(k)\le24$. This always holds at the money and wherever a smile rises away from it. Only a steep fall can break it, far beyond what quotes show: on slices fitted to market quotes, the largest value is below 1.
+- Between the expiries, it rests on a theorem of the [companion paper](docs/paper/averaging-smiles.tex) on averages of total variance along rays. With several expiries, each slice must meet its condition $-k\,w'(k)\le24$. This always holds at the money and wherever a smile rises away from it. Only a steep fall can break it, far beyond what quotes show: on the repaired slices of our tests, the largest value is 0.3.
 - The certificate can reject a surface without arbitrage: slices beyond this bound, for example, which the repair does not aim at.
 - It promises no good fit: a certified surface can be far from the quotes, above all where they are few.
 
