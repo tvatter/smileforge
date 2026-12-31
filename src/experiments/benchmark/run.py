@@ -21,8 +21,6 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 
-from smileforge.exact import clear_cache
-
 from .audit import audit
 from .models import build_models
 from .prep import prepare, price_of
@@ -86,7 +84,6 @@ def run_snapshot(market, models, designs=DESIGNS):
       s = SimpleNamespace(times=(0, np.inf), iv=market.truth.iv)
       truth = predict(s, prep, idx)
     for model in models:
-      clear_cache()  # no fit takes the proofs of another
       f = model.fit(prep)
       row = dict(split=split, fold=fold, model=model.name)
       fits.append(row | dict(quotes=len(idx)) | {c: f.get(c) for c in KEPT})

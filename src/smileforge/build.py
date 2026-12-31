@@ -11,9 +11,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ._repair import _checked, _logged, _measured, _proposal
+from ._repair import _checked, _measured, _proposal
 from .exact import Rejected
-from .family import family_of
 from .surface import Surface
 
 
@@ -31,7 +30,6 @@ class Result(Built):
   steps: int  # Gauss-Newton steps and halvings (fit_lscw), passes (fit_cvi)
   iv_rmse: float
   within_error: float
-  max_error_units: float
 
 
 def build_surface(
@@ -40,9 +38,8 @@ def build_surface(
   """Certified surface from slices fitted by any method.
 
   rows are the slices [level, shape] at the expiries `times`, of a spline
-  family (or of the natural spline on a knot grid). They are certified,
-  and only if they fail repaired together and certified again: slices that
-  certify are published as they are.
+  family. They are certified, and only if they fail repaired together and
+  certified again: slices that certify are published as they are.
 
   metric and fixed_level are those of `repair`: what a move of the slices
   costs, best the Hessian of the fit's objective, by default a
@@ -54,8 +51,8 @@ def build_surface(
   step of the repair cannot be computed (the check "repair") or if the
   repaired slices fail the certificate, which can happen: a slice that runs
   off where there are no quotes may be beyond repair. The repair does not
-  aim at the bound of 24 that two slices or more must meet
-  (docs/certificate.md): slices beyond it are refused.
+  aim at the bound -k w'(k) <= 24 that two slices or more must meet
+  (exact.py): slices beyond it are refused.
 
   trace, a dict, records for benchmarks the wall time (ms) of the
   certificate of the slices as given (certify_fitted_ms) and, if it rejects
@@ -64,9 +61,27 @@ def build_surface(
   given (fitted), the check that rejects them, "" if they certify
   (fitted_check), the rows after the repair, if any (repaired), and its
   steps (repairs). It changes no result."""
-  family = family_of(family)
   rows = _checked(family, rows)
-  return _build(times, rows, _logged(rows), family, metric, fixed_level, trace)
+  # Before the certificate: a wrong argument is an error even if the slices
+  # need no repair.
+  metric = _measured(family, rows.shape, metric, fixed_level)
+  trace = {} if trace is None else trace
+  trace.update(times=np.array(times), fitted=rows, family=family)
+  surface, check, repairs = None, "", 0
+  with _timed(trace, "certify_fitted_ms"):
+    try:
+      surface = Surface(times, rows, family)
+    except Rejected as e:
+      check = e.check
+  trace.update(fitted_check=check)
+  if surface is None:
+    with _timed(trace, "repair_ms"):
+      rows, repairs = _proposal(family, rows, metric, fixed_level)
+  trace.update(repaired=rows, repairs=repairs)
+  if surface is None:
+    with _timed(trace, "certify_repaired_ms"):
+      surface = Surface(times, rows, family)
+  return Built(surface, repairs)
 
 
 def _lap(trace, key, t0):
@@ -82,32 +97,6 @@ def _timed(trace, key):
     yield
   finally:
     _lap(trace, key, t0)
-
-
-def _build(times, rows, x, family, metric, fixed_level, trace):
-  """build_surface, given also x, the rows with log levels (_proposal)."""
-  # Before the certificate: a wrong argument is an error even if the slices
-  # need no repair.
-  metric = _measured(family, x.shape, metric, fixed_level)
-  if trace is not None:
-    trace.update(times=np.array(times), fitted=rows, family=family)
-  surface, check, repairs = None, "", 0
-  with _timed(trace, "certify_fitted_ms"):
-    try:
-      surface = Surface(times, rows, family)
-    except Rejected as e:
-      check = e.check
-  if trace is not None:
-    trace.update(fitted_check=check)
-  if surface is None:
-    with _timed(trace, "repair_ms"):
-      rows, repairs = _proposal(family, rows, x, metric, fixed_level)
-  if trace is not None:
-    trace.update(repaired=rows, repairs=repairs)
-  if surface is None:
-    with _timed(trace, "certify_repaired_ms"):
-      surface = Surface(times, rows, family)
-  return Built(surface, repairs)
 
 
 def _central(t, k, w):
@@ -156,5 +145,4 @@ def _result(built, steps, idx, t, k, iv, err):
     steps=steps,
     iv_rmse=float(np.mean(residual**2) ** 0.5),
     within_error=float(np.mean(abs(residual) <= err)),
-    max_error_units=float(np.max(abs(residual) / err)),
   )

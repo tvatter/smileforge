@@ -19,7 +19,7 @@ For each data set:
   per snapshot, with a 95% percentile interval from BOOT resamples of whole
   ISO weeks (of markets, on synthetic data);
 - audit: the audit (audit.py) of the fits to all quotes before the steps; but
-  local_above4_pct, bound, cells and exact_cells are of the certified
+  local_above4_pct, usual, bound, cells and exact_cells are of the certified
   surfaces, and misfit and inside, how close a surface is to the quotes
   (run.misfit), of both, each a mean over snapshots. There is no report if a
   certified surface has a violation or a strike without a local volatility,
@@ -46,7 +46,7 @@ from .__main__ import SIZES
 from .run import DESIGNS, STEPS
 from .stages import STAGES
 
-DATASETS = ("synthetic", "btc-test", "spx-test", "btc-2022-24", "spx-2026")
+DATASETS = ("synthetic", "btc-2024-25", "spx-2024-25")
 # The fits, with their names in the note.
 FITS = {x: x for x in ("P-splines", "CVI", "CVI-optimized", "LSCW")}
 FITS["CVI-optimized"] = "CVI, optimized"
@@ -261,6 +261,9 @@ def audits(a, f):
       ratio = raw[c + s]
       out[f"{name}_over_cost{s}_max"] = ratio.max()
       out[f"{name}_over_cost{s}_surfaces"] = ratio.agg(lambda v: (v > 1).sum())
+  for c in ("usual", "usual_quoted"):
+    out[c] = done[c].sum()
+    out[f"{c}_surfaces"] = done[c].agg(lambda n: (n > 0).sum())
   out["bound"] = done.bound.max()
   out["cells"], out["exact_cells"] = done.cells.sum(), done.exact_cells.sum()
   return pd.DataFrame(out).reindex(ordered(a.model))
@@ -268,20 +271,18 @@ def audits(a, f):
 
 def settings(results):
   """The rule. A candidate (models.tuning) has three errors after the steps:
-  at the held-out wings of SPX, and at the held-out wings and strikes of BTC
-  and ETH, each a mean per snapshot, then over snapshots. An error is divided
+  at the held-out wings of SPX, and at the held-out wings and strikes of BTC,
+  each a mean per snapshot, then over snapshots. An error is divided
   by the smallest among the candidates of the same fit, and the candidate
   whose largest ratio is smallest wins, the first one if several tie. A
   held-out expiry that a candidate does not price, because its fit was
   refused, counts with the largest error of the others on it, so that a
   refusal never helps.
 
-  Next to it, to see that nothing else is lost, for SPX and for BTC and ETH
-  (crypto): the error at hidden expiries, its mean daily difference to the
-  first candidate and the standard error of this mean; the share of
-  the fits that certify before and after the steps; the median time of the
-  steps in the run (ms); and the most repair steps of a fit."""
-  runs = {m: load(results, f"{m}-dev", "tuning") for m in ("spx", "crypto")}
+  Next to it, for each market: the share of the fits that certify before and
+  after the steps, the median time of the steps in the run (ms), and the most
+  repair steps of a fit."""
+  runs = {m: load(results, f"{m}-2023", "tuning") for m in ("spx", "btc")}
   names = pd.Series(runs["spx"].fits.model.unique())
   fits = names.groupby(names.str.split("/").str[0], sort=False)
   return pd.concat([choose(runs, list(g)) for _, g in fits])
@@ -298,8 +299,8 @@ def choose(runs, names):
   t = pd.DataFrame(index=pd.Index(names, name="candidate"))
   for market, design in (
     ("spx", "wing"),
-    ("crypto", "wing"),
-    ("crypto", "strike_block"),
+    ("btc", "wing"),
+    ("btc", "strike_block"),
   ):
     e, n = errors(market, design)
     e = e.where(e.notna(), e.max(axis=1), axis=0)
@@ -307,11 +308,6 @@ def choose(runs, names):
   t["worst_ratio"] = (t / t.min()).max(axis=1)
   t["chosen"] = t.index == t.worst_ratio.idxmin()
   for market, run in runs.items():
-    e, n = errors(market, "expiry")
-    t[f"{market}_expiry"] = per_snapshot(e, n).mean()
-    d = per_snapshot(e.sub(e[names[0]], axis=0), n)
-    d = d.groupby(day(d.index).to_numpy()).mean()
-    t[f"{market}_expiry_diff"], t[f"{market}_expiry_se"] = d.mean(), d.sem()
     f = run.fits
     ok = 100 * f[["fitted_check", "refused"]].eq("").groupby(f.model).mean()
     t[f"{market}_before"], t[f"{market}_after"] = ok.fitted_check, ok.refused

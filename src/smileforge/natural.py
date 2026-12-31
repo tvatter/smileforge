@@ -138,10 +138,7 @@ def basis(grid):
 class Natural:
   """LSCW's family: the natural cubic spline on a grid that contains 0,
   parametrized by level, skew, curvature and wing slopes
-  (`parameter_names`), with f = 1 + sum_r beta_r phi_r.
-
-  Built from the knot grid itself, Natural(knots), as its repr shows; to
-  take either a grid or a family, use family_of."""
+  (`parameter_names`), with f = 1 + sum_r beta_r phi_r."""
 
   knots: tuple[float, ...]
 

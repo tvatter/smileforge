@@ -48,10 +48,6 @@ class Clamped:
     """Parameters per row, level excluded."""
     return len(self.knots) + 2
 
-  def names(self) -> tuple[str, ...]:
-    """Column names of a parameter row: level, then the weights."""
-    return ("level", *(f"b{r}" for r in range(self.size)))
-
   def at(self, z, second=False):
     """Value and slope (and curvature if second) of every basis function at
     z: arrays of shape z.shape + (size,). Beyond the end knots each one

@@ -2,8 +2,7 @@
 
 The spline is a slice w(k) = a^2 f(k/a) of a spline family (family.py): f
 a C^1 piecewise cubic on the family's knots with tangent wings, read from
-the family's exact cell coefficients. A bare knot grid means LSCW's
-natural spline, natural.Natural.
+the family's exact cell coefficients.
 
 Integers in the inner loops are Python arbitrary-precision integers. Only the
 density test has a floating-point filter in front of it (filter.py), which
@@ -14,11 +13,14 @@ witness, a point where the polynomial in question is negative, raises
 Violation. Exhausting the subdivision budget without either raises
 Inconclusive. Both are Rejected, and neither may publish a surface.
 
-The obligations 1 to 4 are the conditions of static arbitrage on the slices.
-Obligation 5, for two slices or more, is a bound that keeps every smile
-between two of them free of arbitrage (surface.py; docs/certificate.md).
-The slices themselves do not need it: where it fails, the outcome is
-Inconclusive.
+The obligations 1 to 4 are the conditions of static arbitrage on the slices:
+a positive variance, a nonnegative density on the cells and on the wings, and
+total variances in order. docs/note/certified-surfaces.tex has the proofs.
+Obligation 5, for two slices or more, is the bound -k w'(k) <= 24 on each. It
+keeps every smile between two slices free of arbitrage (surface.py), by the
+theorem on averages of total variance along rays in docs/paper: 24 is enough
+at every volatility. The slices themselves do not need it, nor do the smiles
+before the first expiry: where it fails, the outcome is Inconclusive.
 """
 
 from bisect import bisect_right
@@ -29,7 +31,6 @@ from itertools import chain, pairwise
 from math import comb, inf, isfinite, lcm
 from operator import mul
 
-from .family import family_of
 from .filter import proven
 
 
@@ -55,8 +56,8 @@ class Violation(Rejected):
 
 class Inconclusive(Rejected):
   """A sufficient test failed without a witness against the surface: it ran
-  out of subdivisions, or the slices are beyond the bound under which the
-  smiles between them are known to be free of arbitrage (the check
+  out of subdivisions, or a slice is beyond the bound under which the smiles
+  between two slices are known to be free of arbitrage (the check
   "interpolation")."""
 
 
@@ -110,23 +111,6 @@ def _cubic(c):
   return (3 * a, 3 * a + b, 3 * a + 2 * b + d, 3 * (a + b + d + e))
 
 
-class _Failure(Exception):
-  """A failed obligation, raised before the caller knows the slice index.
-  The text has {i} (and {prev}) placeholders; _located fills them in."""
-
-  def __init__(self, kind, check, text, k):
-    super().__init__(text)
-    self.kind, self.check, self.text, self.k = kind, check, text, k
-
-
-def _located(i, proof, *args):
-  try:
-    return proof(*args)
-  except _Failure as e:
-    text = e.text.format(i=i, prev=i - 1)
-    raise e.kind(text, e.check, i, e.k) from None
-
-
 def _strike(k):
   # The binary64 nearest to a rational strike, for a report only: no
   # decision reads it. Beyond the binary64 range it is -inf or inf.
@@ -136,17 +120,16 @@ def _strike(k):
     return inf if k > 0 else -inf
 
 
-def _require(scan, check, message, at, witness=Violation):
-  # witness: what an exact counterexample to this condition raises.
+def _require(scan, check, message, i, at, witness=Violation):
+  # i: the slice; at: the strike of a point of the scan; witness: what an
+  # exact counterexample to this condition raises.
   status, t = scan
   if status is True:
     return
   kind = witness if status is False else Inconclusive
   word = "violated" if status is False else "unresolved"
   k = at(t)
-  raise _Failure(
-    kind, check, f"{message} {word} on slice {{i}} near k={k:.6g}", k
-  )
+  raise kind(f"{message} {word} on slice {i} near k={k:.6g}", check, i, k)
 
 
 def _mul(a, b):
@@ -157,18 +140,18 @@ def _mul(a, b):
   return out
 
 
-def _u(p, left, d):
+def _radial(p, left, d):
   # z=(left+d*t)/g, f=p(t)/den.
-  # Return coefficients of 2f - z f' times d den > 0.
+  # Return coefficients of z f' times d den > 0.
   b, c, e = p[1], 2 * p[2], 3 * p[3]
-  return [2 * d * p[0] - left * b, d * b - left * c, -left * e, -d * p[3]]
+  return left * b, d * b + left * c, d * c + left * e, d * e
 
 
 def _density(p, left, d, g, den, a, ad):
   # z=(left+d*t)/g, f=p(t)/den, level=a/ad.
   # Return coefficients of Q times d^2 den^4 ad^2 > 0.
   b, c, e = p[1], 2 * p[2], 3 * p[3]
-  u = _u(p, left, d)
+  u = [2 * d * x - y for x, y in zip(p, _radial(p, left, d))]  # 2f - z f'
   dp2 = [b * b, 2 * b * c, c * c + 2 * b * e, 2 * c * e, e * e]
   pp = _mul(p, p)
   neg = [a * a * x for x in pp]
@@ -320,32 +303,25 @@ def _ends(ticks, pieces):
   )
 
 
-# Each slice's obligations 1-3, each adjacent pair's obligation 4 and each
-# slice's part of obligation 5 are pure functions of the family's exact
-# coefficients (its _Spline) and of the exact rationals that the binary64
-# inputs denote, so their proofs are cached on those: re-certifying a slice
-# or pair already proven (in a surface rebuilt from the same rows) costs a
-# lookup. Float keys compare exactly; 0.0 == -0.0 denote the same rational.
-# Only proofs are cached: a failed obligation raises and is never stored.
+def _on_cell(spline, level, j):
+  """The strike of the point t of cell j of a slice."""
+  l, r = spline.ticks[j : j + 2]
+  return lambda t: _strike(level * (l + (r - l) * t) / spline.g)
 
 
-@lru_cache(maxsize=4096)
-def _slice(spline, row):
-  """Obligations 1-3 for one row. Returns what the pairs need: its exact
+def _slice(spline, i, row):
+  """Obligations 1-3 for slice i. Returns what the others need: its exact
   form, and the outward edge slopes on the scale of its cell polynomials."""
   g, ticks = spline.g, spline.ticks
   a, ad, den, pieces = _form(spline, row)
-  level = F(a, ad)
   clear = proven(spline, a, ad, den, pieces)
   for j, p in enumerate(pieces):
-
-    def at(t, j=j):
-      return _strike(level * (ticks[j] + (ticks[j + 1] - ticks[j]) * t) / g)
-
+    at = _on_cell(spline, F(a, ad), j)
     _require(
       _scan(_cubic(p), strict=True),
       "positivity",
       f"Positive variance on interval {j}:",
+      i,
       at,
     )
     if clear[j]:
@@ -353,29 +329,27 @@ def _slice(spline, row):
     q = _density(p, ticks[j], ticks[j + 1] - ticks[j], g, den, a, ad)
     bern = [sum(map(mul, q, t)) for t in _weights(10)]
     _require(
-      _scan(bern), "butterfly", f"Butterfly condition on interval {j}:", at
+      _scan(bern), "butterfly", f"Butterfly condition on interval {j}:", i, at
     )
   slopes = []
   for side, v, dp, h, tick in _ends(ticks, pieces):
     # Exact: the tail density is a quadratic along the ray. No bisection.
     if not _tail(v, dp, h, tick, g, den, a, ad):
-      edge = _strike(level * (tick if side == "call" else -tick) / g)
-      raise _Failure(
-        Violation,
+      edge = _strike(F(a, ad) * (tick if side == "call" else -tick) / g)
+      raise Violation(
+        f"Invalid affine {side} wing on slice {i} beyond k={edge:.6g}",
         "wing",
-        f"Invalid affine {side} wing on slice {{i}} beyond k={edge:.6g}",
+        i,
         edge,
       )
     slopes.append(dp)
-  return a, ad, den, pieces, tuple(slopes)
+  return a, ad, den, pieces, slopes
 
 
-@lru_cache(maxsize=4096)
-def _pair(spline, before, after):
-  """Obligation 4 for two adjacent rows, both already proven by _slice."""
+def _pair(spline, i, one, two):
+  """Obligation 4 for the slices i - 1 and i, as _slice returns them."""
   g, ticks = spline.g, spline.ticks
-  one, two = _slice(spline, before), _slice(spline, after)
-  # Bring both rows to common denominators. All of them are powers of two
+  # Bring both slices to common denominators. All of them are powers of two
   # (times the basis divisor), so the larger one is a multiple of each.
   ad, den = max(one[1], two[1]), max(one[2], two[2])
 
@@ -383,17 +357,17 @@ def _pair(spline, before, after):
     a, m = a * (ad // d), den // e
     knots = [a * z for z in ticks]
     pieces = [[x * m for x in p] for p in pieces]
-    # The knot factors g/h of each side are common to both rows and cancel.
+    # The knot factors g/h of each side are common to both and cancel.
     return knots, pieces, a, [a * m * s for s in slopes]
 
   old, pp, aa, oldslopes = common(*one)
   knots, pieces, a, slopes = common(*two)
   if any(v < u for u, v in zip(oldslopes, slopes)):
-    raise _Failure(
-      Violation,
+    raise Violation(
+      f"Unordered tail slopes at pair {i - 1}, {i}",
       "tail order",
-      "Unordered tail slopes at pair {prev}, {i}",
-      float("-inf") if slopes[0] < oldslopes[0] else float("inf"),
+      i,
+      -inf if slopes[0] < oldslopes[0] else inf,
     )
   union = sorted(set(old + knots))
   for l, r in pairwise(union):
@@ -408,93 +382,39 @@ def _pair(spline, before, after):
     _require(
       _scan(_cubic(diff)),
       "calendar",
-      "Calendar condition at pair {prev}, {i}:",
+      f"Calendar condition at pair {i - 1}, {i}:",
+      i,
       at,
     )
-  return True
 
 
-@lru_cache(maxsize=4096)
-def _bounded(spline, row):
-  """Obligation 5 on the cells of a row already proven by _slice:
-  w - k w'/2 <= 24. Returns what _between needs of the put and the call
-  wing, on which w = alpha + beta |k| (beta >= 0): the squares, with their
-  signs, of the ray |k|/V where it starts and, unless beta = 0, of the ray
-  where the bound stops."""
-  g, ticks = spline.g, spline.ticks
-  a, ad, den, pieces, _ = _slice(spline, row)
-  for j, p in enumerate(pieces):
-    d = ticks[j + 1] - ticks[j]
-    room = [-a * a * x for x in _u(p, ticks[j], d)]
-    room[0] += 48 * d * den * ad * ad
-
-    def at(t, j=j, d=d):
-      return _strike(F(a, ad) * (ticks[j] + d * t) / g)
-
+def _bounded(spline, i, a, ad, den, pieces, _):
+  """Obligation 5 for slice i, as _slice returns it: -k w'(k) <= 24, where
+  k w' = a^2 z f'(z). The cells are enough: the outward slope of w is constant
+  on a wing and not negative, so that -k w' does not increase outward."""
+  for j, (p, (l, r)) in enumerate(zip(pieces, pairwise(spline.ticks))):
+    room = [a * a * x for x in _radial(p, l, r - l)]
+    room[0] += 24 * (r - l) * den * ad * ad
     _require(
       _scan(_cubic(room)),
       "interpolation",
-      f"Bound w - k w'/2 <= 24 on interval {j}:",
-      at,
+      f"Bound -k w' <= 24 on interval {j}:",
+      i,
+      _on_cell(spline, F(a, ad), j),
       Inconclusive,
     )
-  wings = []
-  for _, v, dp, h, tick in _ends(ticks, pieces):
-    wing = [F(tick * abs(tick) * den, g * g * v)]
-    if dp:
-      # alpha = A/B, and the bound stops at |k| = (48 - 2 alpha)/beta. At
-      # the end knot it holds and w > 0: alpha < 48, even if the wing
-      # starts on the other side of the money, where |k| counts as negative.
-      A, B, slope = a * a * (v * h - dp * tick), ad * ad * den * h, g * dp
-      n = 48 * B - 2 * A
-      wing.append(F(h * den * n * abs(n), (48 * B - A) * (a * slope) ** 2))
-    wings.append(wing)
-  return wings
-
-
-def _between(spline, rows):
-  """Obligation 5 for rows already proven by _slice: on every ray, two
-  adjacent slices either both meet the bound of _bounded or are both on their
-  wings, where the averages of volatility along rays need no bound
-  (docs/certificate.md)."""
-  slices = [_located(i, _bounded, spline, r) for i, r in enumerate(rows)]
-  for side, wings in zip(("put", "call"), zip(*slices)):
-    for i, pair in enumerate(pairwise(wings)):
-      stops = [(wing[1], j) for j, wing in enumerate(pair) if len(wing) > 1]
-      # A wing that starts before the money needs the bound up to there.
-      if stops and min(stops)[0] < max(0, *(wing[0] for wing in pair)):
-        j = i + min(stops)[1]
-        edge = spline.ticks[-1 if side == "call" else 0]
-        k = _strike(F(rows[j][0]) * F(edge, spline.g))
-        raise Inconclusive(
-          "Bound for the smiles between expiries unresolved on the"
-          f" {side} wing of slice {j} beyond k={k:.6g}",
-          "interpolation",
-          j,
-          k,
-        )
-
-
-def clear_cache():
-  """Forget cached proofs, e.g. to time the certificate from scratch."""
-  _slice.cache_clear()
-  _pair.cache_clear()
-  _bounded.cache_clear()
 
 
 def certify(family, parameters):
   """Validate the exact spline slices for the specified binary64 numbers.
 
-  family is a spline family (family.py) or a knot grid, which means LSCW's
-  natural spline (natural.Natural): rows [level, skew, curv, put1, call1,
-  ...], with left and right wings of possibly different lengths. Each row
-  is [level, beta_1, ..., beta_size], the level positive. The same family
-  applies to all maturities. Raises Violation on an exact counterexample,
-  Inconclusive when a sufficient test is unresolved or, with two rows or
-  more, when the bound for the smiles between them fails, and Rejected on
-  invalid input. All three are Rejected. Caller supplies expiry order.
+  Each row is [level, beta_1, ..., beta_size] of the spline family
+  (family.py), the level positive. The same family applies to all
+  maturities. Raises Violation on an exact counterexample, Inconclusive when
+  a sufficient test is unresolved or, with two rows or more, when one of them
+  breaks the bound for the smiles between them, and Rejected on invalid
+  input. All three are Rejected. Caller supplies expiry order.
   """
-  family = family_of(family)
   spline = _exact(family)
   rows = tuple(tuple(map(float, r)) for r in parameters)
   if not rows or any(
@@ -502,10 +422,12 @@ def certify(family, parameters):
     for r in rows
   ):
     raise Rejected("Invalid parameters or nonpositive level")
+  slices = []
   for i, row in enumerate(rows):
-    _located(i, _slice, spline, row)
+    slices.append(_slice(spline, i, row))
     if i:
-      _located(i, _pair, spline, rows[i - 1], row)
-  if len(rows) > 1:
-    _between(spline, rows)
+      _pair(spline, i, *slices[-2:])
+  if len(slices) > 1:
+    for i, x in enumerate(slices):
+      _bounded(spline, i, *x)
   return True

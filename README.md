@@ -58,7 +58,7 @@ T is in years, F the forward of the expiry, and volatilities are decimals. The e
 
 `build_surface`, with which both fits end, certifies the slices as given and publishes them unchanged if they pass. If not, it repairs them together and certifies the result.
 
-**The certificate** proves that every slice has a positive variance, a nonnegative density and valid wings, that none falls below the one before, and that the averages between them are free of arbitrage. These are the signs of finitely many polynomials. Floating point accepts a density that is clearly positive, under a proven bound on its errors; exact integer arithmetic decides everything else, and only it can reject. [docs/certificate.md](docs/certificate.md) has the conditions and the proofs.
+**The certificate** proves that every slice has a positive variance, a nonnegative density and valid wings, that none falls below the one before, and that the averages between them are free of arbitrage. These are the signs of finitely many polynomials. Floating point accepts a density that is clearly positive, under a proven bound on its errors; exact integer arithmetic decides everything else, and only it can reject. The note has the conditions and the proofs, and the docstring of [filter.py](src/smileforge/filter.py) the one of this bound.
 
 **A rejection** is the exception `Rejected`, raised if the slices fail even after their repair. Keep the last surface then; never publish the slices. `check`, `slice` and `k` say what failed and where, and the class says why: `Violation` if there is arbitrage, `Inconclusive` if there is no proof either way, and `Rejected` itself if a step of the repair or the solver of CVI fails. A wrong argument, such as a missing number or expiries out of order, is a plain `ValueError`.
 
@@ -69,7 +69,7 @@ T is in years, F the forward of the expiry, and volatilities are decimals. The e
 Slices qualify if they are cubic splines of total or implied variance in $z=k/a$, on the same knots at every expiry and straight beyond the end knots. A spline of the volatility does not: its square is not a cubic. A *family* holds the knots and says what follows $a$ in a row:
 
 - `Clamped(knots)`: the weights of $f$ in cubic B-splines, each end knot repeated four times: `c` in SciPy's `BSpline`. For a spline in another basis, take the weights that give its values at many points: `np.linalg.lstsq(family.at(z)[0], f(z))[0]`.
-- `Natural(knots)`, or the bare knots: the parameters of [LSCW](#lscw), for natural splines with $f(0)=1$.
+- `Natural(knots)`: the parameters of [LSCW](#lscw), for natural splines with $f(0)=1$.
 - Your own, with the interface in the docstring of `smileforge.Family`: for slices whose knots differ between expiries, for example, on the union of these knots.
 
 Knots that are multiples of 1/64 make the exact tests much faster. Two options of `build_surface` describe the fit:
@@ -111,12 +111,11 @@ As fitted, these smiles fall to zero beyond the last call. The repair levels the
 
 ### LSCW
 
-The parameters `[level, skew, curv, put1, call1, ...]` are read off the smile: the at-the-money volatility times $\sqrt T$, the slope and the curvature of $f$ around the money, and its outward slopes from knot to knot in the wings. The fit, a robust least squares without constraints, is fast. `project` repairs parameters changed by hand.
+The parameters `[level, skew, curv, put1, call1, ...]` are read off the smile: the at-the-money volatility times $\sqrt T$, the slope and the curvature of $f$ around the money, and its outward slopes from knot to knot in the wings. The fit, a robust least squares without constraints, is fast.
 
 - `grid=coverage_grid(quotes)`: the knots, at 0, ±0.5, ±1, then doubling, out to the last quotes, at least to ±2 and at most to ±32.
-- `previous=None`: a surface for the same expiries, to start from and center the prior on.
 - `prior_sd`: standard deviations of the prior, 0.15 on $\log a$ and 30 on the other parameters.
-- `term_sd=0.5`: ties consecutive expiries, with this standard deviation of a parameter's change per square root of a year; `inf` across an event.
+- `term_sd=1`: ties consecutive expiries, with this standard deviation of a parameter's change per square root of a year; `inf` across an event.
 - `roughness_sd=0.7`: keeps a slice from wiggling where its quotes are few and wide: the standard deviation of the change of $f''$ from a knot to the next. A smaller one smooths more.
 - `huber=3`: beyond this many quote errors, a residual counts linearly.
 - `max_steps=30`: at most so many Gauss–Newton steps, halvings included. The fit usually ends after 3 to 7, later where quotes are far off the smile.
@@ -140,14 +139,14 @@ from smileforge import coverage_grid, fit_cvi
 
 T, k, mid_iv, _ = np.transpose(quotes)
 grid = coverage_grid(np.c_[T, k, mid_iv])  # takes no NaN: no bid, no ask
-r = fit_cvi(quotes, knots=grid, smoothing=0.005, term_sd=0.5)
+r = fit_cvi(quotes, knots=grid, smoothing=0.005, term_sd=1)
 ```
 
 ## Evaluating the surface
 
 A surface `s` has `s.iv(T, k)`, `s.call(T, k)` and `s.otm(T, k)`, for one date and any number of log-strikes. Prices are in units of the discounted forward. `otm` is the put for $k<0$ and the call otherwise, precise far in the wings.
 
-Between two expiries, the surface averages total volatilities $V=\sigma\sqrt T$ along rays from the origin: at the same $k/V$, not at the same $k$. At the money, total variance is a power of time: a constant volatility stays constant. Before the first expiry, the smile keeps the shape $f$ and the at-the-money volatility of the first slice.
+Between two expiries, total variance $w=\sigma^2T$ is linear in time along rays from the origin: at the same $k/\sqrt w$, not at the same $k$. At the money, this is the usual rule. Away from it, the usual rule can give a negative density between two slices that have none, as `test_the_usual_rule_fails_where_rays_do_not` in [tests/test_surface.py](tests/test_surface.py) shows, and rays cannot. Before the first expiry, the smile keeps the shape $f$ and the at-the-money volatility of the first slice.
 
 To store a surface, keep `s.times`, `s.parameters` and the knots, unrounded: `Surface(times, parameters, family)` certifies them again.
 
@@ -155,7 +154,8 @@ To store a surface, keep `s.times`, `s.parameters` and the knots, unrounded: `Su
 
 - It covers static arbitrage in European options, under deterministic discounting, proportional carry and positive forwards.
 - It is about the spline that the stored numbers define. Evaluating it adds rounding errors, which are tested, not proved.
-- The certificate can reject a surface without arbitrage. With several expiries, slices that pass the bound $w-\tfrac12kw'\le24$ before both neighbors are on their straight wings (an at-the-money $\sigma\sqrt T$ of about 4.9, less for some shapes) get no surface, and the repair does not aim at it.
+- Between the expiries, it rests on a theorem of the [companion paper](docs/paper/averaging-smiles.tex) on averages of total variance along rays. With several expiries, each slice must meet its condition $-k\,w'(k)\le24$. This always holds at the money and wherever a smile rises away from it. Only a steep fall can break it, far beyond what quotes show: on the repaired slices of our tests, the largest value is 0.3.
+- The certificate can reject a surface without arbitrage: slices beyond this bound, for example, which the repair does not aim at.
 - It promises no good fit: a certified surface can be far from the quotes, above all where they are few.
 
 ## Code map

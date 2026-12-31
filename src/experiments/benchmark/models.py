@@ -28,12 +28,16 @@ from smileforge.build import _central
 # Chosen on development data, by report.settings.
 PENALTY = 1  # P-splines: the weight of the squares of f'' at the knots
 SMOOTHING = 0.005  # CVI-optimized: the weight of the total variation of f''
-TERM_SD = 0.5  # CVI-optimized: the scale of the coupling, as in fit_lscw
+TERM_SD = 1  # CVI-optimized: the scale of the coupling, as in fit_lscw
 
 
 def _train(prep):
-  """The training quotes, the same for every fit."""
-  return prep.t[prep.train & np.isfinite(prep.t.mid_iv.to_numpy())]
+  """The training quotes, the same for every fit: those of the expiries where
+  at least one has a volatility at its bid and at its ask. A lone quote whose
+  bid is below what the option is worth without volatility says nothing."""
+  t = prep.t[prep.train & np.isfinite(prep.t.mid_iv.to_numpy())]
+  two = np.isfinite(t.iv_ask - t.iv_bid)
+  return t[two.groupby(t.e).transform("any").to_numpy()]
 
 
 def p_splines(t, trace, penalty=PENALTY):
@@ -135,12 +139,12 @@ def tuning():
     Model(f"P-splines/{x}", partial(p_splines, penalty=x))
     for x in (1, 0.1, 0.3, 3, 10)
   ]
-  scales = 0.35, 0.125, 0.25, 0.5, 1
+  scales = 1, 0.25, 0.5, 2
   for x in (0.005, 0.05, 0.0005):
     for s in scales:
       run = partial(cvi_optimized, smoothing=x, term_sd=s)
       out.append(Model(f"CVI-optimized/{x}/{s}", run))
-  for x in (0.7, 0.5, 1, 1.4):
+  for x in (0.7, 0.35, 0.5, 1):
     for s in scales:
       run = partial(lscw, roughness_sd=x, term_sd=s)
       out.append(Model(f"LSCW/{x}/{s}", run))

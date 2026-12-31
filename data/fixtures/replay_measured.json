@@ -11,11 +11,11 @@
       "held_max": 1.709472277050773
     },
     "pooled": {
-      "fit_fraction": 0.9952267303102625,
+      "fit_fraction": 0.9976133651551312,
       "held_n": 410,
       "held_total": 419,
-      "held_mae": 0.30135350811551126,
-      "held_max": 1.7090414380140915
+      "held_mae": 0.30395138384245396,
+      "held_max": 1.7094085824313658
     }
   },
   "synthetic": {
@@ -23,70 +23,70 @@
       "inputs": 732,
       "trials": 20,
       "rejected": 0,
-      "truth_rmse_bp": 12.978103349204693,
-      "mean_repairs": 1.25,
-      "mean_coverage": 0.7232923497267759
+      "truth_rmse_bp": 13.392071536779596,
+      "mean_repairs": 1.65,
+      "mean_coverage": 0.7246584699453551
     },
     "sparse": {
       "inputs": 460,
       "trials": 20,
       "rejected": 0,
-      "truth_rmse_bp": 30.695311246587938,
-      "mean_repairs": 0.45,
-      "mean_coverage": 0.7459782608695653
+      "truth_rmse_bp": 42.579440898256394,
+      "mean_repairs": 1.15,
+      "mean_coverage": 0.7459782608695652
     },
     "event": {
       "inputs": 732,
       "trials": 20,
       "rejected": 0,
-      "truth_rmse_bp": 13.597924692158335,
-      "mean_repairs": 1.45,
-      "mean_coverage": 0.7191256830601092
+      "truth_rmse_bp": 13.96314864589932,
+      "mean_repairs": 1.8,
+      "mean_coverage": 0.7196721311475409
     },
     "outliers": {
       "inputs": 732,
       "trials": 20,
       "rejected": 0,
-      "truth_rmse_bp": 16.553789953699418,
-      "mean_repairs": 1.55,
-      "mean_coverage": 0.6689207650273223
+      "truth_rmse_bp": 17.145016557016774,
+      "mean_repairs": 1.95,
+      "mean_coverage": 0.6686475409836066
     }
   },
   "time_ms": {
     "projection_fast": {
-      "median": 3.754014,
-      "p95": 3.875641,
+      "median": 7.982606,
+      "p95": 8.167023,
       "n": 81
     },
     "fast_cost": 0.4642351412064589,
     "replay_fit": {
-      "median": 13.339886,
-      "p95": 13.566826,
+      "median": 11.81107,
+      "p95": 11.986109,
       "n": 81
     },
     "replay_certify": {
-      "median": 3.060262,
-      "p95": 3.11006,
+      "median": 2.980803,
+      "p95": 3.054047,
       "n": 81
     },
     "smooth12": {
-      "median": 11.946859,
-      "p95": 12.118874,
+      "median": 11.784438,
+      "p95": 11.984206,
       "n": 81
     },
     "sparse12": {
-      "median": 6.511854,
-      "p95": 6.628508,
+      "median": 9.90003,
+      "p95": 10.164749,
       "n": 81
     },
     "event12": {
-      "median": 11.938546,
-      "p95": 12.106071,
+      "median": 11.979421,
+      "p95": 12.283806,
       "n": 81
     },
     "smooth24": {
-      "median": 18.801266,
-      "p95": 18.956842,
+      "median": 19.40454,
+      "p95": 20.109695,
       "n": 81
     }
   }

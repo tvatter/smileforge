@@ -1,18 +1,18 @@
-"""Certified surfaces: spline slices at the expiries and, between them, the
-average of the two total volatilities along rays from the origin."""
+"""Certified surfaces: spline slices at the expiries and, between them, total
+variance linear in time along rays from the origin."""
 
 from bisect import bisect_left
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from itertools import pairwise
-from math import exp, expm1, isfinite, log1p, sqrt
+from math import isfinite, sqrt
 from typing import SupportsFloat
 
 import numpy as np
 from scipy.special import log_ndtr
 
 from .exact import certify
-from .family import Family, Natural, family_of
+from .family import Family
 
 # The steps of _average: those before it keeps a bracket (three are typical
 # on market data), and all of them.
@@ -71,16 +71,17 @@ def _strikes(t, k):
 class Surface:
   """Only certified parameter tuples can construct an instance.
 
-  Each row is a slice w(k) = a^2 f(k/a) of the spline family (family.py);
-  a knot grid means LSCW's natural spline, natural.Natural(grid).
+  Each row is a slice w(k) = a^2 f(k/a) of the spline family (family.py).
   Normalized prices are in units of discounted forward. Supported terms
   start at zero and end at the final expiry. No extrapolation after that.
 
-  Between two expiries, the total volatility V = sqrt(w) is averaged along
-  rays: at the points of the two slices with the same k/V, and at the same
-  k/V, it is (1 - u) V_0 + u V_1, with one weight u for all strikes
-  (`weight`). Before the first expiry it is the same average with V_0 = 0,
-  which keeps the smile's shape: w(t, k) = s w_1(k / sqrt(s)), s = t / T_1.
+  Between two expiries, total variance is linear in time along rays: at the
+  points of the two slices with the same y = k/sqrt(w), and at the same y, it
+  is (1 - u) w_0 + u w_1 with u = (t - T_0) / (T_1 - T_0). At the money this
+  is the usual rule, total variance linear in time at the same strike; away
+  from it, rays keep every date free of arbitrage and strikes do not. Before
+  the first expiry it is the same average with w_0 = 0, which keeps the
+  smile's shape: w(t, k) = s w_1(k / sqrt(s)), s = t / T_1.
   """
 
   times: tuple[float, ...]
@@ -92,10 +93,9 @@ class Surface:
     self,
     times: Iterable[SupportsFloat],
     parameters: Iterable[Iterable[SupportsFloat]],
-    family: Family | Iterable[SupportsFloat],
+    family: Family,
   ):
     # Any sequences or arrays are accepted; they are stored as float tuples.
-    family = family_of(family)
     times = tuple(map(float, times))
     p = tuple(tuple(map(float, r)) for r in parameters)
     if (
@@ -124,53 +124,43 @@ class Surface:
   def __setstate__(self, state):
     Surface.__init__(self, *state)
 
-  @property
-  def grid(self) -> tuple[float, ...]:
-    """The knot grid of a natural-spline (LSCW) surface, family.knots.
-
-    Other families have no grid: for them it raises AttributeError, as a
-    grid means the natural spline wherever a family is expected
-    (Surface(times, parameters, surface.grid) is then the same surface)."""
-    if not isinstance(self.family, Natural):
-      name = type(self.family).__name__
-      raise AttributeError(
-        f"Only a Natural family has a grid, not {name}; use family.knots"
-      )
-    return self.family.knots
-
   def _at(self, i, k):
     a, *b = self.parameters[i]
     family = self.family
     return a * a * (family.constant + family.at(k / a)[0] @ b)
 
-  def _average(self, i, u, x, k):
-    """Total variance V^2 at the strikes k of the average along rays of
-    slices i - 1 and i, with weight u on slice i. x is (V_1 - V_0)/V at the
-    money.
+  def _average(self, i, u, k):
+    """Total variance w at the strikes k of the average along rays of slices
+    i - 1 and i, with weight u on slice i.
 
-    The ray through (k, V) meets the two smiles at the strikes k V_0/V and
-    k V_1/V, that is k s_0 and k s_1 with s_0 = 1 - u x, s_1 = 1 + (1 - u) x
-    and x = (V_1 - V_0)/V. Conversely, the rays through the points of the
-    two smiles at k s_0 and k s_1 are at the heights V_0/s_0 and V_1/s_1 at
-    k, and x is right where these agree: this height is V. On certified
-    slices |k|/V increases with |k|, so that s^2/V_i^2 increases with s, and
-    s_1^2/V_1^2 - s_0^2/V_0^2 with x. It is at most zero at x = 0, for V_0
-    is at most V_1 at each strike, and positive at x = 1/u, where s_0 = 0.
-    Newton steps on it start from the x of the money, exact for smiles of
-    the same shape. They can cycle where a ray is almost tangent to a smile:
-    after a few steps, one that leaves the bracket of the root, or is not
-    half as long as the one before, gives way to a bisection. The steps stop
-    below 1e-7, or 1e-13 x for a large x, whose rounding can exceed 1e-7, and
-    the last one enters the result to first order: the error left is of the
-    order of its square."""
-    knots, a, _, table = self._pieces
+    The ray through (k, sqrt(w)) meets the two smiles where they have the
+    total variances w_0 and w_1, whose average is w: at the strikes k s_0 and
+    k s_1 with s_0^2 = w_0/w = 1 - u x, s_1^2 = w_1/w = 1 + (1 - u) x and
+    x = (w_1 - w_0)/w. Conversely, the rays through the points of the two
+    smiles at k s_0 and k s_1 have the total variances w_0/s_0^2 and
+    w_1/s_1^2 at k, and x is right where these agree: this number is w. On
+    certified slices |k|/sqrt(w) increases with |k|, so that s_1^2/w_1
+    increases with x and s_0^2/w_0 decreases. Their difference is at most
+    zero at x = 0, for w_0 is at most w_1 at each strike, and positive at
+    x = 1/u, where s_0 = 0. Newton steps on it start from the x of the money,
+    exact for smiles of the same shape. They can cycle where a ray is almost
+    tangent to a smile: after a few steps, one that leaves the bracket of the
+    root, or is not half as long as the one before, gives way to a bisection.
+    The steps stop at one that moves s_0^2 and s_1^2 by less than 1e-7 of
+    their size, or x by less than 1e-13 of its own, close to its rounding.
+    The last one enters the result to first order: the error left is of the
+    order of its square, times the curvature of the smile, which is large only
+    between knots very close to each other. The result is read off slice i, as
+    1 - u x can lose its digits."""
+    knots, a, theta, table = self._pieces
     both = np.array([[i - 1], [i]])
     first, k = both * (len(knots) + 1), k / a[both]
     side, share = np.array([[-u], [1 - u]]), np.array([[u], [1 - u]])
     lo, hi, last = 0, 1 / u, np.inf
+    x = (theta[i] - theta[i - 1]) / ((1 - u) * theta[i - 1] + u * theta[i])
     for n in range(_STEPS):
-      s = 1 + side * x
-      z = k * s
+      square = np.maximum(1 + side * x, 0)
+      z = k * np.sqrt(square)
       piece = knots.searchsorted(z, "right") + first
       left, p, q, c, d = table.take(piece, axis=1)
       # w = p + q h + c h^2 + d h^3 at h = z - left, and its slope m.
@@ -180,16 +170,15 @@ class Surface:
       m = q + h * c
       w = p + h * m
       m = m + h * (c + d)
-      # The inverse squares s^2/w of the heights, and their slopes in x (of
-      # the first one, minus the slope).
-      r = s / w
-      (y0, y1), (d0, d1) = s * r, share * r * (2 - k * m * r)
+      # The inverses s^2/w, and their slopes in x (of the first one, minus
+      # the slope).
+      (y0, y1), (d0, d1) = square / w, share * (1 - z * m / (2 * w)) / w
       gap, slope = y0 - y1, d0 + d1
       step = gap / slope
       size = abs(step)
-      done = size < np.maximum(1e-7, 1e-13 * x)
+      done = (size * share < 1e-7 * square).all(axis=0) | (size < 1e-13 * x)
       if done.all():
-        return 1 / (y0 - d0 * step)
+        return 1 / (y1 + d1 * step)
       if n < _FREE:
         x = np.minimum(np.maximum(x + step, lo), hi)
       else:
@@ -210,35 +199,9 @@ class Surface:
     if i == 0:
       s = t / self.times[0]
       return s * self._at(0, k / sqrt(s))
-    u, x = self._money(t, i)
-    if u >= 1:  # within rounding of the expiry: a step could divide by 0
-      return self._at(i, k)
-    return self._average(i, u, x, np.ravel(k)).reshape(np.shape(k))
-
-  def _money(self, t, i):
-    """The weight u of slice i at T_{i-1} < t < T_i (weight), and
-    (V_1 - V_0)/V at the money for the slices i - 1 and i."""
-    (t0, t1), (w0, w1) = self.times[i - 1 : i + 1], map(self.atm, (i - 1, i))
-    s = log1p((t - t0) / t0) / log1p((t1 - t0) / t0)
-    rise = log1p((w1 - w0) / w0) / 2  # log(V_1 / V_0)
-    # V = V_0 exp(s rise) at the money, and u = (V - V_0) / (V_1 - V_0).
-    u = expm1(s * rise) / expm1(rise) if rise else s
-    return u, expm1(rise) / exp(s * rise)
-
-  def atm(self, i):
-    """ATM total variance theta = w(0) = a^2 f(0) of slice i; positive on a
-    certified surface. For LSCW's natural spline f(0) = 1, and theta = a^2."""
-    return self._pieces[2][i]
-
-  def weight(self, t, i):
-    """Weight u of slice i in the averages at T_{i-1} < t < T_i.
-
-    At the money the average is (1 - u) sqrt(theta_{i-1}) + u sqrt(theta_i),
-    theta being the ATM total variance (atm): this u makes it the root of
-    the theta(t) that is a power of t between the two, so that a constant
-    ATM volatility stays constant. Any weight increasing from 0 to 1 in t
-    keeps the surface arbitrage-free."""
-    return self._money(t, i)[0]
+    start, end = self.times[i - 1 : i + 1]
+    u = (t - start) / (end - start)
+    return self._average(i, u, np.ravel(k)).reshape(np.shape(k))
 
   def call(self, t, k):
     """C / (discount * forward), with k = log(K/F(T))."""
