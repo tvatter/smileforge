@@ -1110,20 +1110,20 @@ is by the author of CVI. The paper takes the tightest quotes of the put and the
 call at each strike, also where there is only an ask; here all fits take the
 quotes described above.
 
-% The rule: settings.csv, on the development data of 2023. The candidates
-% before: five penalties, three weights and five couplings for CVI, four and
-% five for LSCW; now 0.25, 0.5, 1 and 2 for the coupling. The other settings
-% (Huber threshold, prior, knots of CVI, metric of CVI) come from January to
-% June 2025, and are checked on 2023 against one smaller and one larger value
-% each.
+% The rule: settings.csv, on the development data of 2023. The other settings
+% (Huber threshold, prior on the shape, knots of CVI, metric of CVI) come from
+% January to June 2025. On the development data, against one smaller and one
+% larger value each (settings/choice.txt of the run tree): the largest gains are
+% 3.7% in the wings of SPX, for CVI with 11 knots, and 2.4% there, for LSCW with
+% a prior of 10.
 The penalty of the P-splines, and the smoothing and the coupling of the
 optimized CVI and of LSCW, were chosen for the smallest errors after the steps
-on the development data, at held-out wings and, for BTC, strikes, among
-\todo{five} penalties, \todo{three} weights and \todo{five} scales for CVI, and
-\todo{four} and \todo{five} for LSCW. The other settings of CVI and LSCW had
-been chosen before, on days of 2025; on the development data, \todo{neither a
-smaller nor a larger value of any of them does better}. Those of LSCW had been
-chosen on the synthetic markets too, where its scores are thus in sample.%
+on the development data, at held-out wings and, for BTC, strikes, among five
+penalties, three weights and four scales for CVI, and four and four for LSCW.
+The other settings of CVI and LSCW had been chosen before, on days of 2025; on
+the development data, no smaller or larger value that we tried lowers any of
+these errors by more than 4\%. Those of LSCW had been chosen on the synthetic
+markets too, where its scores are thus in sample.%
 % Earlier scores: runs spx25-test-aplus, spx25-test, sf-final, sf-first,
 % sf-rays, sf-power, sf-pooled2, sf-adv and sf-smooth, all with days of 2025.
 \footnote{Earlier versions of the fits had been scored on days of 2025.}
