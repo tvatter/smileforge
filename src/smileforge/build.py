@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from ._repair import _checked, _logged, _measured, _proposal
+from ._repair import _checked, _measured, _proposal
 from .exact import Rejected
 from .surface import Surface
 
@@ -30,7 +30,6 @@ class Result(Built):
   steps: int  # Gauss-Newton steps and halvings (fit_lscw), passes (fit_cvi)
   iv_rmse: float
   within_error: float
-  max_error_units: float
 
 
 def build_surface(
@@ -63,7 +62,26 @@ def build_surface(
   (fitted_check), the rows after the repair, if any (repaired), and its
   steps (repairs). It changes no result."""
   rows = _checked(family, rows)
-  return _build(times, rows, _logged(rows), family, metric, fixed_level, trace)
+  # Before the certificate: a wrong argument is an error even if the slices
+  # need no repair.
+  metric = _measured(family, rows.shape, metric, fixed_level)
+  trace = {} if trace is None else trace
+  trace.update(times=np.array(times), fitted=rows, family=family)
+  surface, check, repairs = None, "", 0
+  with _timed(trace, "certify_fitted_ms"):
+    try:
+      surface = Surface(times, rows, family)
+    except Rejected as e:
+      check = e.check
+  trace.update(fitted_check=check)
+  if surface is None:
+    with _timed(trace, "repair_ms"):
+      rows, repairs = _proposal(family, rows, metric, fixed_level)
+  trace.update(repaired=rows, repairs=repairs)
+  if surface is None:
+    with _timed(trace, "certify_repaired_ms"):
+      surface = Surface(times, rows, family)
+  return Built(surface, repairs)
 
 
 def _lap(trace, key, t0):
@@ -79,32 +97,6 @@ def _timed(trace, key):
     yield
   finally:
     _lap(trace, key, t0)
-
-
-def _build(times, rows, x, family, metric, fixed_level, trace):
-  """build_surface, given also x, the rows with log levels (_proposal)."""
-  # Before the certificate: a wrong argument is an error even if the slices
-  # need no repair.
-  metric = _measured(family, x.shape, metric, fixed_level)
-  if trace is not None:
-    trace.update(times=np.array(times), fitted=rows, family=family)
-  surface, check, repairs = None, "", 0
-  with _timed(trace, "certify_fitted_ms"):
-    try:
-      surface = Surface(times, rows, family)
-    except Rejected as e:
-      check = e.check
-  if trace is not None:
-    trace.update(fitted_check=check)
-  if surface is None:
-    with _timed(trace, "repair_ms"):
-      rows, repairs = _proposal(family, rows, x, metric, fixed_level)
-  if trace is not None:
-    trace.update(repaired=rows, repairs=repairs)
-  if surface is None:
-    with _timed(trace, "certify_repaired_ms"):
-      surface = Surface(times, rows, family)
-  return Built(surface, repairs)
 
 
 def _central(t, k, w):
@@ -153,5 +145,4 @@ def _result(built, steps, idx, t, k, iv, err):
     steps=steps,
     iv_rmse=float(np.mean(residual**2) ** 0.5),
     within_error=float(np.mean(abs(residual) <= err)),
-    max_error_units=float(np.max(abs(residual) / err)),
   )

@@ -6,24 +6,25 @@ import time
 import numpy as np
 from scipy.linalg import cho_solve_banded, cholesky_banded
 
-from .build import _build, _central, _lap, _result, _term_weights
+from .build import _central, _lap, _result, _term_weights, build_surface
 from .natural import Natural, basis, validate_grid
 
+# The knots of coverage_grid on one side: the inner ones, and the last one.
+DOUBLING = (0.5, 1.0, 2.0, 4.0, 8.0, 16.0)
 RUNGS = (2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0)
 
 
-def coverage_grid(quotes, h=0.5):
+def coverage_grid(quotes):
   """Knot grid that covers the quoted moneyness.
 
-  Knots at 0 and +-h, then doubling (2h, 4h, ...) out to an outer knot on
+  Knots at 0 and +-0.5, then doubling (1, 2, 4, ...) out to an outer knot on
   each side: the most extreme quoted z = k/a over all expiries, rounded up
   to the next of RUNGS. The outer knot is capped at the last rung, 32:
   quotes beyond z = +-32 lie on the affine wing past it. a is each
   expiry's ATM total standard deviation, estimated as fit_lscw's start does,
   so that an expiry quoted on one side of the forward takes its level from
   the others. Rows are [T, k, IV, ...], as for fit_lscw: finite, with T and IV
-  positive. The default h suits tight, long-dated SPX quotes, whose curvature
-  lies within |z| < 1.
+  positive.
   """
   rows = np.asarray(quotes, float)
   if (
@@ -36,21 +37,13 @@ def coverage_grid(quotes, h=0.5):
     raise ValueError(
       "Expected finite [T, k, IV, ...] rows with T and IV positive"
     )
-  if not (np.isfinite(h) and 0 < h < RUNGS[0]):
-    raise ValueError(f"Expected 0 < h < {RUNGS[0]}")
   t, k, iv = rows[np.lexsort((rows[:, 1], rows[:, 0]))][:, :3].T
   _, idx = np.unique(t, return_inverse=True)
   z = k / np.sqrt(_central(t, k, t * iv**2))[idx.reshape(-1)]
 
   def side(extreme):
     edge = next((r for r in RUNGS if r >= extreme), RUNGS[-1])
-    out, v = [h], 2 * h
-    while v < edge:
-      out.append(v)
-      v *= 2
-    # out[-1] < edge: h < RUNGS[0], and every later v appended was < edge.
-    out.append(edge)
-    return out
+    return [*(h for h in DOUBLING if h < edge), edge]
 
   put, call = side(-z.min()), side(z.max())
   return validate_grid((*(-x for x in put[::-1]), 0.0, *call))
@@ -218,5 +211,5 @@ def fit_lscw(
     _lap(trace, "fit_ms", t0)
   # A repair holds the local curvature from the last iteration fixed.
   # It couples the expiries (term smoothing), as a banded factor.
-  built = _build(times, fitted, x, family, h, False, trace)
+  built = build_surface(times, fitted, family, h, trace=trace)
   return _result(built, iteration, idx, t, k, iv, e)

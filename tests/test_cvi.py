@@ -424,7 +424,6 @@ def test_one_input_format_for_both_models():
   assert r.surface.parameters == fit_cvi(same).surface.parameters
   assert r.surface.parameters == fit_cvi(four).surface.parameters
   assert r.within_error == 1
-  assert r.max_error_units < 1
   assert r.steps == 2
   s = fit(four)
   assert s.surface == fit(four, model="lscw").surface == fit_lscw(four).surface
@@ -433,9 +432,8 @@ def test_one_input_format_for_both_models():
   wide = same.copy()
   wide[:, 4] += 0.004
   r = fit_cvi(wide)
-  at = [r.surface.iv(T, k) for T, k in q[:, :2]]
-  worst = max(abs(np.ravel(at) - q[:, 2])) / 0.006
-  assert r.max_error_units == pytest.approx(worst, rel=1e-9)
+  at = np.ravel([r.surface.iv(T, k) for T, k in q[:, :2]])
+  assert r.within_error == np.mean(abs(at - q[:, 2]) < 0.006)
   # An error at or above the IV leaves no bid: the quote has an ask only.
   four[5, 3], same[5, 3:] = 0.5, (np.nan, q[5, 2] + 0.5)
   r = fit(four, model="cvi")

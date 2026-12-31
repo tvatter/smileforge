@@ -19,7 +19,6 @@ from smileforge import (
   fit_lscw,
   repair,
 )
-from smileforge._repair import _repair
 from smileforge.natural import Basis, basis_coefficients, parameter_names
 
 
@@ -77,18 +76,14 @@ def test_repair_can_hold_levels():
   x[1, 2] = x[1, 2] - 2.0  # far too little curvature: butterfly fails
   with pytest.raises(Rejected):
     certify(g, x)
-  x[:, 0] = np.log(x[:, 0])
   # A metric that couples level and shape: held levels must still not move.
   block = np.eye(m)
   block[0, 1:] = block[1:, 0] = 0.1
   metric = np.broadcast_to(block, (3, m, m))
-  y, steps = _repair(g, x, metric, fixed_level=True)
+  y, steps = repair(g, x, metric, fixed_level=True)
   assert steps > 0
   assert y[:, 0].tobytes() == x[:, 0].tobytes()
-  y[:, 0] = np.exp(y[:, 0])
   assert certify(g, y)
-  with pytest.raises(TypeError, match="bool"):
-    repair(g, y, metric, fixed_level=[True, True, True])
   with pytest.raises(ValueError, match="Expected a metric of shape"):
     repair(g, y, np.eye(3 * m), fixed_level=True)
   # Free levels need no per-slice metric: the banded factor of a coupled
@@ -97,8 +92,8 @@ def test_repair_can_hold_levels():
   band[0] = 1
   with pytest.raises(ValueError, match="per-slice metric"):
     repair(g, y, band, fixed_level=True)
-  y, steps = _repair(g, x, band)
-  z, again = _repair(g, x, np.broadcast_to(np.eye(m), (3, m, m)))
+  y, steps = repair(g, x, band)
+  z, again = repair(g, x, np.broadcast_to(np.eye(m), (3, m, m)))
   assert steps == again > 0
   np.testing.assert_allclose(y, z, rtol=0, atol=1e-12)
 
@@ -130,9 +125,6 @@ class Edited:
   @property
   def size(self):
     return self.base.size
-
-  def names(self):
-    return self.base.names()
 
   def at(self, z, second=False):
     return self.base.at(z, second)
@@ -241,12 +233,10 @@ def test_clamped_bad_slice_rejected_and_repaired(f, check):
   with pytest.raises(Rejected) as e:
     Surface([0.25], [[0.2, *b]], family)
   assert e.value.check == check
-  x = np.array([[np.log(0.2), *b]])
   m = 1 + family.size
-  y, steps = _repair(family, x, np.eye(m)[None], fixed_level=True)
+  y, steps = repair(family, [[0.2, *b]], np.eye(m)[None], fixed_level=True)
   assert steps > 0
-  assert y[0, 0] == x[0, 0]
-  y[:, 0] = np.exp(y[:, 0])
+  assert y[0, 0] == 0.2
   assert Surface([0.25], y, family).family == family
 
 
@@ -258,13 +248,11 @@ def test_clamped_without_zero_knot_repairs_calendar():
   with pytest.raises(Rejected) as e:
     certify(family, x)
   assert e.value.slice == 1
-  x[:, 0] = np.log(x[:, 0])
   m = 1 + family.size
   metric = np.broadcast_to(np.eye(m), (2, m, m))
-  y, steps = _repair(family, x, metric, fixed_level=True)
+  y, steps = repair(family, x, metric, fixed_level=True)
   assert steps > 0
   assert y[:, 0].tobytes() == x[:, 0].tobytes()
-  y[:, 0] = np.exp(y[:, 0])
   assert certify(family, y)
 
 
@@ -287,12 +275,10 @@ def test_clamped_repair_fixes_density_at_the_end_knot(fixed_level):
   fam = Clamped((-3.5, -1.0, 0.0, 1.0, 3.5))
   z = np.linspace(-3.5, 3.5, 200)
   beta = np.linalg.lstsq(fam.at(z)[0], 0.125 + z**2 / 14, rcond=None)[0]
-  x = np.array([[np.log(0.1), *beta]])
   m = 1 + fam.size
-  y, steps = _repair(fam, x, np.eye(m)[None], fixed_level=fixed_level)
+  y, steps = repair(fam, [[0.1, *beta]], np.eye(m)[None], fixed_level)
   assert steps > 0
-  assert (y[0, 0] == x[0, 0]) == fixed_level
-  y[:, 0] = np.exp(y[:, 0])
+  assert (y[0, 0] == 0.1) == fixed_level
   assert certify(fam, y)
 
 
@@ -385,19 +371,20 @@ def test_wings_with_end_knots_on_one_side_of_zero(knots, right, row, reason):
 
 
 def test_repair_reads_the_end_cell_at_the_end_knot():
-  # In binary64, 0.1 + 3 * ((0.3 - 0.1) / 3) > 0.3: the last node of the
-  # last cell would land on the wing, where f'' = 0, while a clamped spline
+  # In binary64, -0.7 + (0.3 - -0.7) > 0.3: the last node of the last cell
+  # would land on the wing, where f'' = 0, while a clamped spline
   # curves on the cell. The repair's rows of Q, its Bernstein coefficients
   # from the values at each cell's nodes, must be the cell's all the same:
   # they reproduce Q / 16 inside each cell.
   from math import comb
 
+  from smileforge import filter
   from smileforge._repair import _system
 
-  knots = np.array([-2.0, -1.0, 0.0, 0.1, 0.3])
-  assert knots[-2] + 3 * ((knots[-1] - knots[-2]) / 3) > knots[-1]
+  knots = np.array([-2.0, -1.4, -1.0, -0.7, 0.3])
+  assert knots[-2] + (knots[-1] - knots[-2]) > knots[-1]
   fam = Clamped(knots)
-  *_, nodes, T, H, J, K = _system(fam)
+  *_, nodes, H, J, K = _system(fam)
   assert (nodes >= knots[:-1, None]).all()
   assert (nodes <= knots[1:, None]).all()
   z = np.linspace(knots[0], knots[-1], 400)
@@ -411,7 +398,7 @@ def test_repair_reads_the_end_cell_at_the_end_knot():
       + 0.5 * f * f * dd
     )
 
-  coefficients = q16(nodes, H @ beta, J @ beta, K @ beta) @ T.T
+  coefficients = q16(nodes, H @ beta, J @ beta, K @ beta) @ filter.M
   t = np.linspace(0.05, 0.95, 19)
   z = knots[:-1, None] + np.diff(knots)[:, None] * t
   q = q16(z, *(m @ beta for m in fam.at(z, second=True)))
@@ -439,9 +426,6 @@ class Columns:
   @property
   def constant(self):
     return self.base.constant
-
-  def names(self):
-    return ("level", *(self.base.names()[1 + r] for r in self.keep))
 
   def at(self, z, second=False):
     return tuple(m[..., list(self.keep)] for m in self.base.at(z, second))
@@ -511,9 +495,6 @@ class Scaled:
   def __init__(self, base, scale):
     self.base, self.scale = base, scale
     self.knots, self.size = base.knots, base.size
-
-  def names(self):
-    return self.base.names()
 
   def at(self, z, second=False):
     return tuple(self.scale * m for m in self.base.at(z, second))

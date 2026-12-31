@@ -408,10 +408,7 @@ def test_coverage_grid_knots():
   rows += [[0.25, k, 0.2, 0.01] for k in np.linspace(-0.9, 0.25, 9)]
   half = (-0.5, 0, 0.5)
   assert coverage_grid(rows) == (-12, -8, -4, -2, -1, *half, 1, 2, 3)
-  assert coverage_grid(rows, h=1.0) == (-12, -8, -4, -2, -1, 0, 1, 2, 3)
   assert coverage_grid(rows[:9]) == (-3, -2, -1, *half, 1, 2)
-  with pytest.raises(ValueError, match="0 < h"):
-    coverage_grid(rows, h=2.0)
   # Puts only at T = 0.25, with a smile: the ATM level comes from the
   # variance rate of T = 1, a = sqrt(0.25 * 0.2^2) = 0.1, so z reaches -9
   # (the nearest quote's IV, 0.35, would give a = 0.175 and z = -5.1).

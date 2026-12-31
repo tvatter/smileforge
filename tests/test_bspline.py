@@ -195,7 +195,6 @@ def test_identity():
   assert all(type(x) is float for x in b.knots)
   assert a.size == 6
   assert a.constant == 0
-  assert a.names() == ("level", "b0", "b1", "b2", "b3", "b4", "b5")
   assert pickle.loads(pickle.dumps(a)) == a
   assert copy.deepcopy(a) == a
   with pytest.raises(AttributeError):

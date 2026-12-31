@@ -14,7 +14,6 @@ surfaces compare it), and provides:
 - `knots`: the knots z_0 < ... < z_n, floats;
 - `size`: parameters per row, the level excluded;
 - `constant`: f's constant term, the integer 0 or 1;
-- `names()`: the column names of a row, level first;
 - `at(z, second=False)`: float matrices (len(z) x size) of the basis
   values and slopes in z (and curvatures if second), tangent beyond the
   end knots;
@@ -60,8 +59,6 @@ class Family(Protocol):
 
   @property
   def constant(self) -> int: ...
-
-  def names(self) -> tuple[str, ...]: ...
 
   def at(self, z: Any, second: bool = False) -> tuple[np.ndarray, ...]: ...
 

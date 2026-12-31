@@ -229,8 +229,6 @@ def test_slices_that_certify_are_published_as_they_are():
   # A wrong argument is an error all the same.
   with pytest.raises(ValueError, match="Expected a metric of shape"):
     build_surface([0.25, 0.5], rows, family, metric=np.eye(12)[None])
-  with pytest.raises(TypeError, match="fixed_level must be a bool"):
-    build_surface([0.25, 0.5], rows, family, fixed_level=[True, True])
 
 
 def test_only_a_rejection_leads_to_a_repair(monkeypatch):
