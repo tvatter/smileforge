@@ -1,0 +1,19 @@
+\begin{lemma}[laws of time at the money]\label{lem:time}
+Let the total variance at the money $w$ have three continuous derivatives in $\log T$, let $\alpha=d\log w/d\log T$ be its
+elasticity in time, and $\alpha'=d\alpha/d\log T$. For $T=T_i^{1-\mu}T_{i+1}^{\mu}$ and $x=\log(T_{i+1}/T_i)$, the relative error
+of an interpolation that is linear in time, and of one that is linear in $\log T$ for $\log w$, is
+\[
+  \frac{\mu(1-\mu)}2\,x^2\,\bigl(\alpha(\alpha-1)+\alpha'\bigr)
+  \qquad\text{and}\qquad
+  \frac{\mu(1-\mu)}2\,x^2\,\alpha' ,
+\]
+up to terms of order $x^3$, with $\alpha$ and $\alpha'$ at $T$.
+\end{lemma}
+
+\begin{proof}
+Let $p,q\in(0,1]$, $P=T^p/p$ and $Z=w^q/q$. Then $dZ/dP=\alpha\,w^qT^{-p}$ and
+$d^2Z/dP^2=(q\alpha^2-p\alpha+\alpha')\,w^qT^{-2p}$. A chord of $Z$ over $P$ exceeds $Z$ by half this second derivative times
+$(P-P_i)(P_{i+1}-P)=\mu(1-\mu)\,x^2\,T^{2p}\,(1+O(x))$, up to terms of order $x^3$. As $dZ=w^q\,d\log w$, the relative error of $w$ is
+$\frac12\mu(1-\mu)x^2(q\alpha^2-p\alpha+\alpha')$. Take $p=q=1$ for the first law. For the second, $P=\log T$ and
+$Z=\log w$ give the same formula with $p=q=0$.
+\end{proof}

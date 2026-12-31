@@ -1,0 +1,35 @@
+\begin{proposition}[one function decides]\label{prop:energy}
+Let $z$ be one of the coordinates $k$, $k/\sqrt T$ and $y_\theta$, let $f$ be smooth with $f'>0$, and write
+$X=f(V)$ as a function of $z$. There is a smooth function $E_z$ such that, wherever $z$ increases with the strike, the
+density of the smile has the sign of $X''+E_z(X,X')$.
+\begin{enumerate}[label=(\roman*)]
+\item Let the points $(X_i,X_i')$ of two smiles at $z$ lie in a convex set on which $E_z$ is concave, and let $z$ increase
+  with the strike along their average, too. If both densities are nonnegative at $z$, so is that of every average of
+  $f(V)$ at equal $z$.
+\item Let the second derivative of $E_z$ be positive in some direction at a point. Then there are two points as close to it as we like,
+  with zero densities, $X_i''=-E_z(X_i,X_i')$, such that every average with $0<u<1$ has a negative density.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+An average takes the same weights for $X$, $X'$ and $X''$. So (i) is the definition of concavity. For (ii), take the two
+points at a small distance on either side, in this direction.
+\end{proof}
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}llccl@{}}
+\toprule
+average of & at equal & $E_z$ at $X'=0$ & $\partial^2E_z/\partial X\,\partial X'$ there & averages\\
+\midrule
+$V$ & $k/V$ & $V$ & $0$ & safe under \eqref{eq:condition}\\
+$V$ & $y_\theta$, $\theta\ne0$ & $V$ & $-4\theta$ & can fail at every $y_\theta$\\
+$V^2$ & $k$ & $2$ & $2k/V^4$ & can fail at every $k\ne0$\\
+$V$ & $k$ & $1/V$ & $4k/V^3$ & can fail at every $k$\\
+$\log\sigma$ & $k/\sqrt T$ & $1/\sigma^2$ & $4k\sqrt T/V^2$ & can fail at every $k$\\
+\bottomrule
+\end{tabular}
+\caption{Why rays. In the first three rows $E_z$ is an affine function of $X$ at $X'=0$, so a mixed derivative that is
+not zero makes it convex in some direction. In the last two rows it is already strictly convex in $X$.}
+\label{tab:energy}
+\end{table}

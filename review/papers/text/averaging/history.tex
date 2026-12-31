@@ -1,0 +1,10 @@
+\paragraph{What we had seen before.} We chose averages of $V$ along rays for \cref{thm:rays}, and with the quotes of the
+S\&P~500 from January to June 2025 in view, which are part of our sample. An earlier version of this article fixed its claims
+and their pass marks before we requested the quotes on which they were tested.\footnote{File
+\texttt{docs/paper/protocol.md} at commit \texttt{38a112d} of the repository of the title page. It also lists the exceptions.}
+Two results matter here. First, with a total variance at the money that is linear in trading time, averages along rays had
+errors 7\% and 13\% above those at equal strike on the two sparse chains of the S\&P~500 in 2023 and 2024, where we had claimed
+lower ones. That volatility was too high. Second, with the volatility at the money of the hidden expiry, we had claimed errors
+at least 10\% lower on the two sparse chains of the Nasdaq-100 and the Russell~2000, and on single stocks. All these claims
+held, with the fit of that version and with CVI. We look at hidden expiries more than two weeks away because at shorter ones the
+rays had lost to equal strike on the quotes from January to June 2025. We added White's rule and the cycle after these tests.

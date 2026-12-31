@@ -1,0 +1,14 @@
+\begin{abstract}
+\noindent
+Spline fits of the implied variance follow option quotes closely and fast, but nothing guarantees that they are free of
+static arbitrage between the strikes where it was checked, or between the expiries. Two steps turn any such fit into a
+certified surface. The first repairs it: small quadratic programs move the smiles of all expiries together, as little as
+possible in the metric of the fit. The second proves from the signs of finitely many polynomials, without rounding
+errors, that the smiles defined by the stored numbers have no butterfly or calendar arbitrage at any strike, or rejects
+the surface. Averages of the total variance along rays then carry the guarantee to every date up to the last expiry. We
+apply the steps to P-splines, to convex volatility interpolation (CVI) with two settings, and to a least-squares fit of
+our own, on 496 days of S\&P~500 options and 731 days of bitcoin options. As fitted, 0.1\% of the S\&P~500 surfaces pass.
+After the repair all do, and no error at held-out strikes or wings rises by more than 0.0001 half-spreads. With CVI the
+repair moves 99\% of the quoted volatilities by at most XX basis points. Repair and certificate together take 50 to
+75\,ms for a chain of some 55 expiries, and 0.7\,s for P-splines.
+\end{abstract}

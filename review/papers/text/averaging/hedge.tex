@@ -1,0 +1,8 @@
+\begin{remark}[hedging in between]\label{rem:hedge}
+Let the option at $k$ be priced from the points $k_i$ and $k_{i+1}$ of \eqref{eq:evaluate}, with $\rho=1$ and a fixed weight. Put
+$h=1-kV'/V$ on each smile at its point. If the two fitted smiles move by small amounts $\delta V_i$ and $\delta V_{i+1}$, then
+\[
+  \delta V_T(k)=(1-u_T)\,\frac{h_T}{h_i}\,\delta V_i(k_i)+u_T\,\frac{h_T}{h_{i+1}}\,\delta V_{i+1}(k_{i+1}) .
+\]
+So the two listed options on the same ray hedge the one in between.
+\end{remark}

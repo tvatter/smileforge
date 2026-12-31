@@ -1,0 +1,16 @@
+\begin{abstract}
+\noindent
+Options are listed at few expiries, but an implied volatility surface is needed at every date, without static
+arbitrage. Trading desks usually interpolate the total variance linearly in time at equal strike. This \emph{usual
+rule} can create butterfly arbitrage. Rules at equal delta have the same defect, and most rules that exclude arbitrage
+are less accurate. We average a power $V^\rho$ of the total volatility $V=\sigma\sqrt T$ of two neighboring smiles
+along \emph{rays}, that is, at equal $k/V$ with the log-moneyness $k$. For every $\rho\ge1$ this excludes static
+arbitrage if the two smiles are ordered in time, free of butterfly arbitrage and satisfy $V^2-kVV'\le12(\rho+1)$. The
+bound is sharp, and market smiles are far below it: for $\rho=1$ it allows a volatility at the money of $490\%$ at one
+year. At equal strike or equal delta no such bound exists: averages of two almost flat smiles can have arbitrage. We
+test the rules by hiding listed expiries of options on the S\&P~500, Nasdaq-100 and Russell~2000 from 2023 to 2026.
+All rules get the same volatility at the money, that of the hidden expiry. If only the four monthly expiries of a
+cycle are kept, averages of $V$ along rays have errors $41\%$ to $72\%$ below those at equal strike, and about as
+large as those at equal delta. On the S\&P~500 they stay closer than equal strike unless the volatility at the money
+is more than about XX basis points too high.
+\end{abstract}

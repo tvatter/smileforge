@@ -1,0 +1,17 @@
+\paragraph{How wrong may the volatility at the money be?} We add the same error to it for both rules (\cref{fig:shift}). On the
+cycle of the S\&P~500, averages of $V$ along rays are closer to the quotes than averages of $V^2$ at equal strike for all errors
+between $-20$ and about $+$XX basis points. If the volatility is higher still, equal strike is closer. Its skew is too flat,
+which lowers the prices of the puts, and this hides a part of the error at the money. The usual interpolation often is that
+high. On this chain it is too high at \nMoneyHighCycle\% of the hidden expiries, by \nMoneyOffCycle{} basis points on average.
+With it, our errors are \nLossCycleSpxInt\% above those of the usual rule there, and \nLossMonthlySpxInt\% on the monthly chain
+of the S\&P~500. These are the only significant losses in the \nRows{} rows, and on average over all rows our errors are
+\nPoolStrikeInt\% lower (Section~SM\,XX of the supplement).
+
+\begin{figure}[t]
+\centering
+\includegraphics{../figures/paper-shift.pdf}
+\caption{The errors of averages of $V^2$ at equal strike and of $V$ along rays if the volatility at the money is that of the
+hidden expiry plus the same error for both, in basis points. S\&P~500, cycle, hidden expiries more than two weeks away. The
+vertical line is the mean error of the volatility at the money that the usual rule interpolates.}
+\label{fig:shift}
+\end{figure}
