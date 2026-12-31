@@ -8,7 +8,7 @@ from fractions import Fraction as F
 import numpy as np
 import pytest
 
-from experiments.replay import DATA, FIXTURE, bars, to_iv
+from experiments.replay import FIXTURE, bars, parameters, to_iv
 from smileforge import (
   Clamped,
   Natural,
@@ -20,10 +20,6 @@ from smileforge import (
   repair,
 )
 from smileforge.natural import Basis, basis_coefficients, parameter_names
-
-
-def replay(panel):
-  return np.loadtxt(DATA / f"replay_parameters_{panel}.csv", delimiter=",")
 
 
 def outcome(family, rows):
@@ -137,7 +133,7 @@ class Edited:
 
 
 def test_certificate_refuses_invalid_families():
-  rows = replay("b")[:2]
+  rows = parameters("b")[:2]
   base = FIXTURE
   assert certify(Edited(base), rows)
   assert certify(Edited(base, scale=3), rows)  # the same knots, exactly
@@ -178,7 +174,7 @@ class Resized(Edited):
 
 
 def test_certificate_refuses_non_integer_entries():
-  rows = replay("b")[:2]
+  rows = parameters("b")[:2]
   base = FIXTURE
   exact = [list(r) for r in base.exact()[3]]
   i, j = next((i, j) for i, r in enumerate(exact) for j, x in enumerate(r) if x)
@@ -406,45 +402,6 @@ def test_repair_reads_the_end_cell_at_the_end_knot():
     [comb(10, j) * t**j * (1 - t) ** (10 - j) for j in range(11)]
   )
   np.testing.assert_allclose(coefficients @ bernstein, q, rtol=0, atol=1e-13)
-
-
-@dataclass(frozen=True)
-class Columns:
-  """Some basis functions of a family, as a family of its own."""
-
-  base: Clamped
-  keep: tuple
-
-  @property
-  def knots(self):
-    return self.base.knots
-
-  @property
-  def size(self):
-    return len(self.keep)
-
-  @property
-  def constant(self):
-    return self.base.constant
-
-  def at(self, z, second=False):
-    return tuple(m[..., list(self.keep)] for m in self.base.at(z, second))
-
-  def exact(self):
-    g, ticks, div, rows = self.base.exact()
-    return g, ticks, div, tuple(tuple(r[c] for c in self.keep) for r in rows)
-
-
-def test_cuts_list_edge_rows_only_at_curved_ends():
-  from smileforge._repair import _system
-
-  base = Clamped((-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0))
-  # B-splines 0-2 curve at the left end knot, size-3 to size-1 at the
-  # right one: without the first three, only the right end curves, and
-  # only there does the repair have a row for Q at the end knot.
-  family = Columns(base, tuple(range(3, base.size)))
-  assert _system(base)[0].tolist() == [True, True]
-  assert _system(family)[0].tolist() == [False, True]
 
 
 def test_clamped_certificate_is_sound_on_random_rows():

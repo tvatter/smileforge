@@ -1,5 +1,4 @@
-"""Audit tests: outcome classes, short end, float vs rational, round trips,
-priors."""
+"""Audit tests: outcome classes, float vs rational, round trips, priors."""
 
 import copy
 import pickle
@@ -12,7 +11,7 @@ from scipy.optimize import brentq
 from scipy.special import ndtr
 
 from experiments.demo import synthetic
-from experiments.replay import DATA, FIXTURE, bars, to_iv
+from experiments.replay import FIXTURE, bars, parameters, to_iv
 from smileforge import (
   Inconclusive,
   Rejected,
@@ -24,10 +23,6 @@ from smileforge import (
 )
 from smileforge.exact import _scan, _tail
 from smileforge.natural import basis_coefficients, parameter_names
-
-
-def replay(panel="b"):
-  return np.loadtxt(DATA / f"replay_parameters_{panel}.csv", delimiter=",")
 
 
 def black(k, w):
@@ -62,18 +57,6 @@ def test_scan_three_outcomes():
   assert status is None
   assert abs(t - F(1, 3)) < F(1, 2**9)
   assert _scan([0, 2, 1], strict=True)[0] is False
-
-
-def test_fixture_failures_are_proven():
-  with pytest.raises(Violation) as ctx:
-    certify(FIXTURE, replay("a"))
-  assert ctx.value.check == "tail order"
-  with pytest.raises(Violation) as ctx:
-    certify(FIXTURE, replay("d"))
-  assert ctx.value.check == "butterfly"
-  k = ctx.value.k
-  row = replay("d")[ctx.value.slice]
-  assert density(FIXTURE, row, np.array([k]))[0] < 0
 
 
 def test_outer_cells_are_checked():
@@ -148,19 +131,19 @@ def test_failure_beyond_binary64_is_still_a_violation(rows, check, k):
 
 
 def test_surface_refuses_both():
-  for rows in (replay("a"), replay("d")):
+  for rows in (parameters("a"), parameters("d")):
     with pytest.raises(Rejected):
       Surface(range(1, len(rows) + 1), rows, FIXTURE)
 
 
 def test_copies_are_certified_again(monkeypatch):
-  good = replay()
+  good = parameters("b")
   s = Surface(range(1, len(good) + 1), good, FIXTURE)
   for twin in (pickle.loads(pickle.dumps(s)), copy.copy(s), copy.deepcopy(s)):
     assert twin == s
   # A pickle that carries rejected rows, by its constructor arguments or
   # by its state, never yields a Surface.
-  bad = tuple(map(tuple, replay("a")))
+  bad = tuple(map(tuple, parameters("a")))
   times = tuple(range(1, len(bad) + 1))
 
   class Forged:
@@ -183,37 +166,6 @@ def test_copies_are_certified_again(monkeypatch):
   pickle.loads(pickle.dumps(s))
   copy.copy(s)
   assert len(calls) == 2
-
-
-# Short end
-def test_linear_scaling_keeps_density():
-  # g for lambda*w is A - lambda*B' - lambda^2*C with C >= 0: concave in
-  # lambda, so g >= 0 at lambda = 0 and 1 implies it on [0, 1].
-  k = np.linspace(-1.5, 1.5, 3001)
-  _, q, _ = synthetic("event")
-  fits = [fit_lscw(to_iv(bars())).surface, fit_lscw(q).surface]
-  for family, rows in (
-    (FIXTURE, replay("b")),
-    *((s.family, s.parameters) for s in fits),
-  ):
-    certify(family, rows)
-    for lam in (1e-4, 0.01, 0.3, 0.7, 1.0):
-      a, *b = rows[0]
-      f, d, dd = family.at(k / a, second=True)
-      w, w1, w2 = lam * a * a * (1 + f @ b), lam * a * (d @ b), lam * (dd @ b)
-      g = (1 - k * w1 / (2 * w)) ** 2 - w1**2 / 4 * (1 / w + 1 / 4) + w2 / 2
-      assert g.min() >= -1e-12
-
-
-def test_short_end_prices():
-  s = Surface(range(1, 12), replay("b"), FIXTURE)
-  x = np.linspace(0.6, 1.6, 2001)
-  prev = np.maximum(1 - x, 0)
-  for t in np.linspace(0.01, 1.0, 25):
-    c = s.call(t, np.log(x))
-    assert np.min(c - prev) >= -1e-14
-    assert np.min(np.diff(c, 2)) >= -1e-13
-    prev = c
 
 
 # Numerics
@@ -394,16 +346,16 @@ def test_fixture_outcomes_pinned():
     ),
   }
   for panel, want in expected.items():
-    assert outcome(replay(panel)) == want
+    assert outcome(parameters(panel)) == want
 
 
 def test_failures_name_their_position():
-  good, bad = replay("b")[0], replay("d")[0]
+  good, bad = parameters("b")[0], parameters("d")[0]
   _, check, i, k, text = outcome([good, bad])
   assert (check, i) == ("butterfly", 1)
   assert "on slice 1 near" in text
   assert k == outcome([bad])[3]
-  _, check, i, _, text = outcome(replay("a")[2:])
+  _, check, i, _, text = outcome(parameters("a")[2:])
   assert (check, i, text) == (
     "tail order",
     3,

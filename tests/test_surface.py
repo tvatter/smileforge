@@ -17,7 +17,7 @@ from numpy.polynomial import Polynomial
 from experiments.benchmark import audit, black
 from experiments.benchmark.stages import variance
 from experiments.demo import synthetic
-from experiments.replay import DATA, FIXTURE, bars, to_iv
+from experiments.replay import FIXTURE, bars, parameters, to_iv
 from smileforge import (
   Clamped,
   Inconclusive,
@@ -49,7 +49,7 @@ def flat(family):
 
 
 def panel(name):
-  rows = np.loadtxt(DATA / f"replay_parameters_{name}.csv", delimiter=",")
+  rows = parameters(name)
   return build_surface(np.arange(len(rows)) + 1, rows, FIXTURE).surface
 
 

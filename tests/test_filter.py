@@ -8,7 +8,7 @@ from operator import mul
 import numpy as np
 import pytest
 
-from experiments.replay import DATA, FIXTURE
+from experiments.replay import FIXTURE, parameters
 from smileforge import Clamped, Natural, Rejected, certify, filter
 from smileforge.exact import _density, _exact, _form, _weights
 
@@ -71,10 +71,6 @@ def outcome(family, rows):
     m.setattr("smileforge.exact.proven", lambda *x: [False] * len(x[-1]))
     assert run() == got
   return got
-
-
-def fixture(panel):
-  return np.loadtxt(DATA / f"replay_parameters_{panel}.csv", delimiter=",")
 
 
 class Traced:
@@ -181,7 +177,7 @@ def test_numbers_out_of_range_get_the_exact_test():
 
 def test_outcomes_are_those_of_the_exact_test():
   rng = np.random.default_rng(3)
-  got = [outcome(FIXTURE, fixture(panel)) for panel in "abcd"]
+  got = [outcome(FIXTURE, parameters(panel)) for panel in "abcd"]
   for family in FAMILIES:
     for spread in (1e-3, 1e-2, 0.1, 1.0):
       got.append(outcome(family, [line(family, rng, spread)(1)]))
@@ -199,4 +195,4 @@ def test_a_settled_cell_still_needs_a_positive_variance():
 
 def test_the_filter_settles_a_fitted_surface(monkeypatch):
   monkeypatch.delattr("smileforge.exact._density")
-  assert certify(FIXTURE, fixture("b"))
+  assert certify(FIXTURE, parameters("b"))

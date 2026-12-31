@@ -19,6 +19,12 @@ DATA = REPO / "data" / "fixtures"
 FIXTURE = Natural((-3.5, -2.25, -1.25, -0.5, 0.0, 0.5, 1.25, 2.25))
 
 
+def parameters(panel):
+  """The rows of the parameter fixture "a", "b", "c" or "d". Only b is free of
+  arbitrage."""
+  return np.loadtxt(DATA / f"replay_parameters_{panel}.csv", delimiter=",")
+
+
 def bars():
   q = np.loadtxt(DATA / "replay_bars.csv", delimiter=",")
   return q[np.lexsort((q[:, 1], q[:, 0]))]
@@ -112,7 +118,7 @@ def comparison(out, base):
 def timing():
   q = to_iv(bars())
   s = fit_lscw(q).surface
-  p = np.loadtxt(DATA / "replay_parameters_a.csv", delimiter=",")
+  p = parameters("a")
   dates = np.arange(1, len(p) + 1)
   metric = np.stack([np.diag(1 / SCALES**2)] * len(p))
 

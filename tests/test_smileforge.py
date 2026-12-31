@@ -6,7 +6,7 @@ from scipy.interpolate import CubicSpline
 from scipy.optimize import least_squares
 from scipy.special import ndtr
 
-from experiments.replay import DATA, FIXTURE, bars, to_iv
+from experiments.replay import FIXTURE, bars, parameters, to_iv
 from smileforge import (
   Natural,
   Rejected,
@@ -20,10 +20,6 @@ from smileforge.build import _central
 from smileforge.exact import _density, _segment, _tail
 from smileforge.lscw import _term_step, roughness
 from smileforge.natural import basis, parameter_names
-
-
-def replay(panel="b"):
-  return np.loadtxt(DATA / f"replay_parameters_{panel}.csv", delimiter=",")
 
 
 # Proof
@@ -97,13 +93,13 @@ def test_one_ulp():
 
 
 def test_modes():
-  assert certify(FIXTURE, replay())
+  assert certify(FIXTURE, parameters("b"))
   with pytest.raises(Rejected, match="tail slopes"):
-    certify(FIXTURE, replay("a"))
+    certify(FIXTURE, parameters("a"))
   with pytest.raises(Rejected, match="Butterfly"):
-    certify(FIXTURE, replay("d"))
+    certify(FIXTURE, parameters("d"))
   for pg in "abcd":
-    p = replay(pg)
+    p = parameters(pg)
     r = build_surface(np.arange(len(p)) + 1, p, FIXTURE)
     # Only the certified panel b needs no step, and it comes back as is.
     assert (r.repairs == 0) == (pg == "b")
@@ -165,7 +161,7 @@ def test_banded():
 
 
 def test_time_interpolation():
-  s = Surface(range(1, 12), replay(), FIXTURE)
+  s = Surface(range(1, 12), parameters("b"), FIXTURE)
   k = np.log(np.linspace(0.70, 1.30, 1401))
   prev = s.call(0, k)
   for t in np.linspace(0.05, 11, 33):
@@ -188,7 +184,7 @@ def test_time_interpolation():
 
 
 def test_evaluators_take_one_maturity_and_finite_strikes():
-  s = Surface(range(1, 12), replay(), FIXTURE)
+  s = Surface(range(1, 12), parameters("b"), FIXTURE)
   for f in (s.iv, s.call, s.otm):
     for t in ([2.0, 3.0], np.array([2.0, 3.0]), np.array([2.0])):
       with pytest.raises(ValueError, match="single maturity"):
@@ -201,7 +197,7 @@ def test_evaluators_take_one_maturity_and_finite_strikes():
 
 
 def test_immutable_snapshot():
-  p = replay()
+  p = parameters("b")
   s = Surface(range(1, 12), p, FIXTURE)
   p[:] = 0
   assert s.parameters[0][0] > 0.0
@@ -370,7 +366,7 @@ def test_invalid_data():
     ):
       fit_lscw(q)
   with pytest.raises(ValueError, match="strictly increasing"):
-    Surface((0.2, 0.1), replay()[:2], FIXTURE)
+    Surface((0.2, 0.1), parameters("b")[:2], FIXTURE)
   with pytest.raises(Rejected):
     Surface((0.2,), [[0.4] + [np.nan] * 7], FIXTURE)
 
