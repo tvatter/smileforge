@@ -19,10 +19,8 @@ docs/paper/numbers/make_numbers.py. For each data set:
   at the money both errors and their change;
 - local-DATA: the same for the local volatility of the chains;
 - lines-DATA: distance of V(0)V'(0) from a line in V(0) and in V(0)^2, in
-  percent, and the share of days on which the first is closer: within two
-  weeks, then beyond;
-- maturity-DATA: exponent of the skew, errors of the skew and of the prices, a
-  column per class of maturity;
+  percent, and the share of the days in percent on which the first is closer:
+  within two weeks, then beyond;
 - surfaces-DATA: on the chain that hides nothing (the design `all`), the share
   of days in percent on which a rule has a negative density for some pair of
   neighbors, everywhere and between the quoted strikes, each below 0 and below
@@ -67,7 +65,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .rules_report import BASE, LEVELS, MATURITY, RULE
+from .rules_report import BASE, LEVELS, RULE
 from .rules_run import MAIN, SECOND
 
 # The data sets of the paper.
@@ -241,30 +239,7 @@ def local(tab, label):
 def lines(tab, label):
   t = tab.reindex(["0-14d", "beyond 14d"])
   parts = zip(t[RULE], t[BASE], 100 * t.closer)
-  row = [c for r, b, n in parts for c in (*fixed((r, b), 1), *fixed([n], 0))]
-  yield cells(label, *row)
-
-
-def maturity(exponents, skew, errors):
-  """errors: rules_report.table by level, design and maturity."""
-  classes = MATURITY[1]
-  own = exponents.reindex(classes)
-  yield cells(r"Exponent $\gamma$", *fixed(own.g, 2))
-  ends = zip(fixed(own.lo95, 2), fixed(own.hi95, 2))
-  yield cells(r"\quad 95\% interval", *(f"[{lo}, {hi}]" for lo, hi in ends))
-  for design in SPARSE:
-    yield SPACE
-    factor = CHAINS[design].removeprefix("factor ")
-    head = rf"\emph{{Expiries spaced by a factor {factor}}}"
-    yield rf"\multicolumn{{{len(classes) + 1}}}{{l}}{{{head}}}\\"
-    size = skew.loc[design].reindex(classes)
-    for rule in (BASE, RULE):
-      label = rf"Skew (\%): {RULE_NAMES[rule]}"
-      yield cells(label, *fixed(size[f"{rule}_size"], 1))
-    for level, name in LEVEL_NAMES.items():
-      error = errors.loc[(level, design)].reindex(classes)
-      for rule in (BASE, RULE):
-        yield cells(f"Prices, {name}: {RULE_NAMES[rule]}", *fixed(error[rule]))
+  yield cells(label, *(c for part in parts for c in fixed(part, 1)))
 
 
 def surfaces(tab):
@@ -370,9 +345,6 @@ def write(tabs, out):
       put(f"local-{ds}", local(part["local_rules"], label))
     if len(part["lines"].index.unique("underlying")) == 1:
       put(f"lines-{ds}", lines(part["lines"].droplevel(0), label))
-      if "exponents" in part and "skew" in part:
-        own = part["exponents"].droplevel(0)
-        put(f"maturity-{ds}", maturity(own, part["skew"], part["maturity"]))
     if "surfaces" in part:
       t = part["surfaces"].xs((MAIN, "all"), level=("fit", "design"))
       put(f"surfaces-{ds}", surfaces(t))

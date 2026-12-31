@@ -134,6 +134,12 @@ def test_exponents_of_the_skew():
   assert list(out.index) == MATURITY[1]
   np.testing.assert_allclose(out.g, 1.5)
   assert (out.below == 0.5).all()
+  assert out.se.max() < 1e-12  # both days are in one block of weeks
+  apart = s.replace({"day": {"20260106": "20260706"}})
+  out = exponents(apart).loc["SPX"]
+  # Two blocks, drawn with equal weights: 1.2, 1.5 (twice) or 1.8.
+  np.testing.assert_allclose(out.se, 0.3 / np.sqrt(2), rtol=0.02)
+  out = exponents(s).loc["SPX"]
   # A class where the slope changes its sign has no exponent on that day.
   s.loc[(s.day == "20260106") & (s["T"] > 1.9), "slope"] = 0.1
   out = exponents(s).loc["SPX"]
@@ -150,7 +156,12 @@ def test_exponents_of_the_skew():
 
 
 def test_skew_between_two_expiries():
-  from experiments.benchmark.rules_report import MATURITY, chords, skews
+  from experiments.benchmark.rules_report import (
+    MATURITY,
+    chords,
+    skew_errors,
+    skews,
+  )
 
   # The chords, exact where b = V V'(0) is affine in V^2 or in V.
   a, a0, a1 = 0.2, 0.15, 0.3
@@ -176,6 +187,13 @@ def test_skew_between_two_expiries():
     assert out[f"{r}_size"] == pytest.approx(100 * abs(e))
   assert out.rays > 0 > out.strike
   assert (out.expiries, out.without) == (2, 0)
+  # The total variance at the money is linear in time here, so both levels are
+  # the same.
+  each = skew_errors(x, s)
+  np.testing.assert_allclose(each["at"], 0.5)
+  for r in ("rays", "strike"):
+    np.testing.assert_allclose(each[f"{r}_own"], out[r])
+    np.testing.assert_allclose(each[f"{r}_linear"], out[r])
   # An expiry without a skew has no relative error, nor has the one next to it.
   got = skews(x, s.assign(slope=-s.slope)).iloc[0]
   assert np.isnan(got.rays)
@@ -260,6 +278,10 @@ def write_run(results, name, underlying, days):
   out.mkdir()
   for table, t in dict(errors=x, gaps=g, fits=f, smiles=s).items():
     t.to_parquet(out / f"{table}.parquet")
+  # the falls of rules_log.py, here those of the run
+  at = ["snapshot", "day", "design", "fit", "T0", "T1"]
+  log = g[at].assign(growth=g.growth_inner_white)
+  log.to_parquet(results / f"rules-log-{name}.parquet")
   return report.load(results, name)
 
 
@@ -524,81 +546,6 @@ def test_days_with_a_violation(run):
   ).all()
 
 
-def test_whites_rule_with_a_test(run):
-  """The errors of White's rule on the pairs that pass and of rays on the
-  others, which a loop puts together here."""
-  from experiments.benchmark import fallback
-
-  x, g, *_ = run
-  x = x[x.fit == SECOND]
-  bad = {
-    (r.day, r.design, r.T0, r.T1)
-    for r in g[g.fit == SECOND].itertuples()
-    if min(r.inner_white, r.growth_inner_white) < -1e-9
-  }
-  tab = fallback.table(x, g)
-  for design in ("thin-0.4", "cycle"):
-    far = x[(x.design == design) & x.beyond]
-    fails = [
-      (r.day, r.part, r.T0, r.T1) in bad for r in far.itertuples(index=False)
-    ]
-    assert 0 < np.mean(fails) < 1
-    for name, safe in (("white-or-rays", "rays"), ("white-or-rays-log", None)):
-      safe = safe or "rays-log"
-      mix = far[far.rule == np.where(fails, safe, "white")].assign(rule="mix")
-      r = tab.loc[(design, "beyond 14d", name)]
-      assert (r.mix.sub(mean(mix, "mix", "err")).abs() < 1e-12).all()
-      for rule in ("white", "rays"):
-        want = mean(far, rule, "err")
-        assert r.base[rule] == pytest.approx(want)
-        assert r.change[rule] == pytest.approx(r.mix[rule] / want - 1)
-  # Every pair with an error needs its check, and one only.
-  with pytest.raises(ValueError, match="no check"):
-    fallback.table(x, g[(g.fit != SECOND) | (g.day != DAYS[0])])
-  with pytest.raises(ValueError, match="two checks"):
-    fallback.table(x, pd.concat([g, g[:1]]))
-
-
-def test_the_rule_of_a_pair_from_one_day_to_the_next():
-  from experiments.benchmark import fallback
-
-  # Three expiries on four days: a Friday, the Monday after it, Tuesday, and a
-  # day more than four days later.
-  ends = [pd.Timestamp(f"2025-{x} 21:00") for x in ("04-17", "05-16", "06-20")]
-  days = ["20250307", "20250310", "20250311", "20250318"]
-  fails = [(1, 0), (0, 0), (0, 1), (1, 1)]
-  rows = []
-  for day, bad in zip(days, fails, strict=True):
-    # The clocks in New York change on 9 March.
-    now = pd.Timestamp(f"{day}T{'21' if day < '20250309' else '20'}1500")
-    T = [(end.value - now.value) / (365 * 86400e9) for end in ends]
-    for i, b in enumerate(bad):
-      rows.append(
-        dict(
-          snapshot=f"snapshots/spx/SPX_thetadata_{now:%Y%m%dT%H%M%S}Z.parquet",
-          **dict(day=day, T0=T[i], T1=T[i + 1]),
-          **dict(inner_white=1.0, growth_inner_white=-b),
-        )
-      )
-  g = pd.DataFrame(rows).assign(fit=MAIN, design="all")
-  want = dict(chains=4, chains_fail=0.75, pairs=8, pairs_fail=0.5)
-  want |= dict(followed=4, changed=0.5, nights=2, nights_changed=1.0)
-  by = ["fit", "design"]
-  r = fallback.days(g, by).loc[(MAIN, "all")]
-  assert r.to_dict() == pytest.approx(want)
-  # Two designs of one chain count as two days each, and other names apart.
-  two = [g.assign(design=f"cycle-{i}") for i in (1, 2)]
-  r = fallback.days(pd.concat(two), by).loc[(MAIN, "cycle")]
-  assert r.to_dict() == pytest.approx(
-    {k: 2 * x if isinstance(x, int) else x for k, x in want.items()}
-  )
-  # An expiry of a stock is a day, whatever the hour of the close in UTC.
-  one = g.drop(columns="snapshot").assign(window="before", announcement="ON 1")
-  other = one.assign(announcement="ON 2", growth_inner_white=0.0)
-  r = fallback.days(pd.concat([one, other]), by).loc[(MAIN, "all")]
-  assert (r.followed, r.changed, r.nights) == (8, 0.25, 4)
-
-
 def write_money(results, name, days):
   """Prices of products, as those of rules_money.money, at random."""
   from experiments.benchmark import rules_money as money
@@ -705,15 +652,9 @@ def test_rows_have_the_numbers_of_the_report(reported, tmp_path):
     assert got[:2] == [f"{strike:.3f}", f"{rays:.3f}"]
     assert got[2].startswith(f"{tex.pct(rays / strike - 1)} [$")
 
-  # The hidden expiries are in three of the four classes of maturity.
-  rows = cells(tmp_path, "maturity-ndx")
-  assert len(rows) == 16
-  for row, (col, rule) in zip(rows[-4:], FOUR):
-    name = tex.LEVEL_NAMES[{"err": "linear", "own": "own"}[col]]
-    assert row[0] == f"Prices, {name}: {tex.RULE_NAMES[rule]}"
-    want = [f"{mean(thin[thin.e == e], rule, col):.3f}" for e in (6, 12, 18)]
-    assert row[1:] == [*want[:2], "--", want[2]]
-
+  (row,), t = cells(tmp_path, "lines-ndx"), tabs["lines"].loc["ndx"]
+  t = t.droplevel("underlying").loc["beyond 14d"]
+  assert row[4:] == [f"{v:.1f}" for v in (t.rays, t.strike, 100 * t.closer)]
   thin = thin[thin.beyond]
   row = [f"{mean(thin, r, f'vol_{c}', 'n_vol'):.2f}" for c, r in FOUR]
   row += [f"{100 * mean(thin, r, f'in_{c}'):.0f}" for c, r in FOUR]
@@ -754,7 +695,7 @@ def test_every_table_that_the_paper_reads(reported, tmp_path):
     return tab
 
   tex.write({name: copied(tab) for name, tab in tabs.items()}, tmp_path)
-  kinds = "points robust regions monthly local lines maturity money"
+  kinds = "points robust regions monthly local lines money"
   want = {f"{kind}-{ds}" for kind in kinds.split() for ds in PAPER}
   assert want <= {f.stem for f in tmp_path.glob("*.tex")}
 
@@ -808,6 +749,9 @@ def test_rules_run_and_report(tmp_path):
   run(load, keys, tmp_path / "rules-synthetic", workers=1)
   with pytest.raises(FileExistsError):  # results are never overwritten
     run(load, keys, tmp_path / "rules-synthetic", workers=1)
+  g = pd.read_parquet(tmp_path / "rules-synthetic" / "gaps.parquet")
+  g = g.assign(growth=g.growth_inner_white)  # the falls of rules_log.py
+  g.to_parquet(tmp_path / "rules-log-synthetic.parquet")
   x, g, f, s = rules_report.load(tmp_path, "synthetic")
   assert f.ok.all()
   # The design that hides nothing gives every smile at the money, once a fit.

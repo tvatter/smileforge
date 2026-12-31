@@ -437,6 +437,9 @@ def test_run_and_report(monkeypatch, tmp_path, capfd):
   assert f"{checked[-1]}: No expiry with a forward" in capfd.readouterr().out
   with pytest.raises(FileExistsError):  # results are never overwritten
     stocks.run(out, workers=1)
+  g = pd.read_parquet(out / "gaps.parquet")
+  g = g.assign(growth=g.growth_inner_white)  # the falls of rules_log.py
+  g.to_parquet(tmp_path / "rules-log-stocks.parquet")
   stocks.main(["report", "--out", str(out), "--tex", str(tmp_path / "tex")])
   c = pd.read_csv(out / "levels.csv").set_index("level").loc["own"]
   c = c.set_index(["fit", "window", "design"]).sort_index()

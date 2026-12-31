@@ -276,10 +276,12 @@ def test_a_run_and_its_smiles_again(tmp_path, monkeypatch, capfd):
   off, new, run = rules_log.agree(g, old)
   assert off == pytest.approx(1 - 1 / 1.001)
   assert 0 <= run <= new == (g.growth < -1e-9).sum()
-  # The reports take its falls, and it has to have all of those in the run.
+  # The reports take its falls and need the file. It has to have all falls of
+  # the run.
   fine = rules_report.finer(old, tmp_path / "rules-log-ndx.parquet")
   assert (fine.growth_inner_white < -1e-9).sum() == new
-  assert rules_report.finer(old, tmp_path / "none.parquet") is old
+  with pytest.raises(FileNotFoundError):
+    rules_report.finer(old, tmp_path / "none.parquet")
   row = old.growth_inner_white.idxmax()
   worse = old.assign(
     growth_inner_white=old.growth_inner_white.where(old.index != row, -1)

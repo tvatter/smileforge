@@ -54,7 +54,7 @@ from ..collect.theta_stock import (
   path,
   windows,
 )
-from . import black, fallback, rules_report, rules_tex
+from . import black, rules_report, rules_tex
 from .models import _train
 from .prep import build_market, prepare
 from .report import fmt
@@ -610,19 +610,6 @@ def report(out, tex=None):
         others(main, "mid_err"),
       ),
     }
-    if f"growth_{fallback.TEST}" in g:
-      tables |= {
-        "tested": (
-          "White's rule with a test",
-          rules_report.by_level(
-            lambda c: fallback.scores(x, g, ["fit", *at], compare, c)
-          ),
-        ),
-        "tested_days": (
-          "How often it fails, and changes overnight",
-          fallback.days(g, ["fit", *at]),
-        ),
-      }
   if (out / "local.parquet").exists():
     v = rules_report.sizes(pd.read_parquet(out / "local.parquet"))
     tables |= {

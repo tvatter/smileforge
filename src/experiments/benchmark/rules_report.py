@@ -1,7 +1,8 @@
 """Tables of the comparison of the rules between expiries.
 
-Reads the runs results/rules-DATASET (rules_run.py) and writes one CSV per
-table and RULES.md, never into the repository. The tables on local volatilities
+Reads the runs results/rules-DATASET (rules_run.py), with the finer search
+results/rules-log-DATASET.parquet (rules_log.py), and writes one CSV per table
+and RULES.md, never into the repository. The tables on local volatilities
 and on products need the runs results/rules-local-DATASET.parquet and
 results/rules-money-DATASET.parquet (rules_money.py), and a table for which a
 run has no columns is left out. The tables have the smiles of the main fit
@@ -64,11 +65,9 @@ def cycles(x):
 
 def finer(g, path):
   """The checks g of neighboring smiles with the falls of the total variance of
-  the rule `white` that rules_log.py has found, if its file `path` exists. The
-  search of rules.densities misses some of those next to a strike where two
-  smiles meet."""
-  if not Path(path).exists():
-    return g
+  the rule `white` that rules_log.py has written to the file `path`. The search
+  of rules.densities misses some of those next to a strike where two smiles
+  meet, so a report without this file would count too few."""
   at = ["snapshot", "symbol", "announcement", "window", "day"]
   at = [c for c in (*at, "design", "fit", "T0", "T1") if c in g]
   log = pd.read_parquet(path, columns=[*at, "growth"]).set_index(at).growth
@@ -539,8 +538,9 @@ def exponent(t):
 def exponents(s, fit=MAIN):
   """The exponent g in V V'(0) ~ V(0)^g across the expiries of a day, by
   class of maturity (`exponent`), averaged over days, from the smiles that have
-  a skew (`skewed`). At the money and for a narrow gap, RULE has the smaller
-  error in the slope of the smile if g < EVEN, and BASE if g > EVEN."""
+  a skew (`skewed`), with its standard error `se`. At the money and for a narrow
+  gap, RULE has the smaller error in the slope of the smile if g < EVEN, and
+  BASE if g > EVEN."""
   s = skewed(s, fit)
   by = ["underlying", "maturity", "day"]
   d = s.groupby(by, observed=True)[["atm", "slope"]].apply(exponent)
@@ -549,7 +549,8 @@ def exponents(s, fit=MAIN):
   for key, t in d.groupby(by[:2], observed=True):
     b = bootstrap(t.g, 0 * t.g, blocks(t.day, WEEKS))
     ends = {k: b[k] for k in ("lo95", "hi95")}
-    rows[key] = dict(g=t.g.mean(), **ends, below=(t.g < EVEN).mean())
+    se = standard_error(t.set_index("day").g)
+    rows[key] = dict(g=t.g.mean(), se=se, **ends, below=(t.g < EVEN).mean())
     rows[key]["days"] = len(t)
   at = pd.MultiIndex.from_tuples(rows, names=by[:2])  # empty on short chains
   return pd.DataFrame(rows.values(), at)
@@ -564,46 +565,59 @@ def chords(a, a0, a1, b0, b1):
   return {r: ((1 - q) * b0 + q * b1) / a for r, q in ((BASE, w), (RULE, u))}
 
 
-def skews(x, s, fit=MAIN):
-  """Error of the skew V'(0) at the held-out expiries, in percent, with
-  their own level: median and mean size, by design and maturity. The smiles
-  come from the fit to every expiry. `_curve` is the median that a smooth
-  curve predicts, the quadratic of log |b| in log V(0) over the day's
-  expiries, with b = V V'(0) (`chords`).
+def skew_errors(x, s, fit=MAIN):
+  """The relative error of the skew V'(0) in percent at hidden expiries, under
+  BASE and RULE with each of LEVELS: the rows x with their snapshot, T, T0 and
+  T1, and the columns RULE_LEVEL. The smiles s come from the fit to every
+  expiry. `atm`, `atm0` and `atm1` are V(0) at the three expiries, and `at` is
+  the position between the two neighbors on the scale of log V(0).
 
-  All this over `expiries` of the hidden ones. The others, `without`, are left
-  out because their own skew or that of a neighbor is not negative or is
-  practically zero (`skewed`), or because V(0) is not between those of the
-  neighbors."""
+  Left out are the expiries whose own skew or that of a neighbor is not negative
+  or is practically zero (`skewed`), and those whose V(0) is not between those
+  of the neighbors."""
   s = skewed(s, fit)
-  s = s[s.slope < 0]
+  s = s[s.slope < 0].set_index(["snapshot", "T"])[["atm", "slope"]]
+  (a, m), (a0, m0), (a1, m1) = (
+    s.reindex(pd.MultiIndex.from_frame(x[["snapshot", t]])).to_numpy().T
+    for t in ("T", "T0", "T1")
+  )
+  u = ((x["T"] - x.T0) / (x.T1 - x.T0)).to_numpy()
+  levels = dict(linear=np.sqrt((1 - u) * a0**2 + u * a1**2), own=a)
+  parts = dict(atm=a, atm0=a0, atm1=a1)
+  with np.errstate(divide="ignore", invalid="ignore"):
+    parts["at"] = np.log(a / a0) / np.log(a1 / a0)
+    for level, v in levels.items():
+      got = chords(v, a0, a1, a0 * m0, a1 * m1)
+      parts |= {f"{r}_{level}": 100 * (got[r] / m - 1) for r in (BASE, RULE)}
+  return x.assign(**parts)[(a0 < a) & (a < a1)]
+
+
+def skews(x, s, fit=MAIN):
+  """`skew_errors` with the expiries' own level: median and mean size, by design
+  and maturity. `_curve` is the median that a smooth curve predicts, the
+  quadratic of log |b| in log V(0) over the day's expiries, with b = V V'(0)
+  (`chords`). All this over `expiries` of the hidden ones, without those that
+  are left out, `without`."""
   curve = {}
-  for key, t in s.groupby("snapshot"):
+  for key, t in skewed(s, fit)[lambda t: t.slope < 0].groupby("snapshot"):
     if len(t) > 6:
       a = np.log(t.atm)
       curve[key] = np.polyfit(a, a + np.log(-t.slope), 2)
   one = x[x.rule == RULE].drop_duplicates(["snapshot", "part", "e"])
   every = one.groupby(["design", "maturity"], observed=True)
-  one = one[one.snapshot.isin(curve.keys())]
-  at = s.set_index(["snapshot", "T"])[["atm", "slope"]]
-  ends = [
-    at.reindex(pd.MultiIndex.from_frame(one[["snapshot", t]])).to_numpy().T
-    for t in ("T", "T0", "T1")
-  ]
-  (a, m), (a0, m0), (a1, m1) = ends
+  one = skew_errors(one[one.snapshot.isin(curve.keys())], s, fit)
   c = np.array([curve[key] for key in one.snapshot]).reshape(-1, 3).T
 
   def smooth(a):
     return -np.exp(np.polyval(c, np.log(a)))
 
-  got = chords(a, a0, a1, a0 * m0, a1 * m1)
+  a, a0, a1 = one[["atm", "atm0", "atm1"]].to_numpy().T
   told = chords(a, a0, a1, smooth(a0), smooth(a1))
   parts = {}
   for r in (BASE, RULE):
-    parts[r] = 100 * (got[r] / m - 1)
+    parts[r] = one[f"{r}_own"]
     parts[f"{r}_curve"] = 100 * (told[r] * a / smooth(a) - 1)
-  inside = (a0 < a) & (a < a1)
-  g = one.assign(**parts)[inside].groupby(["design", "maturity"], observed=True)
+  g = one.assign(**parts).groupby(["design", "maturity"], observed=True)
   size = g[[BASE, RULE]].agg(lambda e: e.abs().mean()).add_suffix("_size")
   out = g[list(parts)].median().join(size).assign(expiries=g.size())
   size = every.size()
@@ -655,8 +669,6 @@ def coverage(x, f):
 def main(results, datasets, dest=None, tex=None):
   """Write the report on the runs `datasets` into the directory dest, and the
   rows of the paper's tables (rules_tex.py) into the directory tex."""
-  from . import fallback  # it needs the names above
-
   results = Path(results)
   dest = Path(dest) if dest else results / "rules-report"
   dest.mkdir(parents=True, exist_ok=True)
@@ -795,17 +807,6 @@ def main(results, datasets, dest=None, tex=None):
       names=["data"],
     )
     put("Share of the days with a violation", tab, "surfaces")
-    if all(f"growth_{fallback.TEST}" in g for g in pairs.values()):
-      tab = each(
-        lambda ds, x, g, f, s: pd.concat(
-          {fit: fallback.table(main_rows(x, fit), g) for fit in g.fit.unique()},
-          names=["fit"],
-        )
-      )
-      put("White's rule with a test, the linear level", tab, "tested")
-      at = ["fit", "design"]
-      tab = each(lambda ds, x, g, f, s: fallback.days(g, at))
-      put("How often it fails, and changes overnight", tab, "tested_days")
     tab = pd.concat({ds: reach(g) for ds, g in pairs.items()}, names=["data"])
     put("Largest V^2 - k V V'", tab, "reach")
   tab = each(lambda ds, x, g, f, s: lines(s))
