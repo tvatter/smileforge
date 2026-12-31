@@ -95,8 +95,8 @@ and fitting method:
 On two years of S\&P 500 chains, almost no surface certifies as fitted;
 once repaired, all do, at almost no cost in accuracy. Across our three
 data sets, with the best settings that we found for CVI, the fit of LSCW is
-\todo{2 to 5} times faster than CVI's solver alone, and its certified surface
-comes \todo{1.4 to 3} times faster and is nearly as accurate.
+2.5 to 4.4 times faster than CVI's solver alone, and its certified surface
+comes 1.4 to 2 times faster and is nearly as accurate.
 \end{abstract}
 
 \section{Introduction} \label{sec:intro}
@@ -198,14 +198,14 @@ add, and LSCW. The data are the daily option chains of 2024 and 2025 on the S\&P
 500 index (SPX) and on bitcoin (BTC), and synthetic markets. As fitted,
 almost no SPX surface certifies; after the steps, all do. The
 repair costs almost no accuracy at held-out quotes. P-splines even gain,
-although their repair takes about \todo{a second} on SPX: in the wings, their
+although their repair takes about 0.65\,s on SPX: in the wings, their
 mean distance outside the bid-ask spread falls from 0.78 to 0.42
 \emph{half-spreads}, halves of that spread. At held-out BTC expiries, averages
 along rays lower the errors by 11 to 13\% against total variance linear
 in time at equal strike; on SPX, they raise them by about 1\%. After the steps,
 LSCW is within 0.03 half-spreads of CVI with optimized settings on market
-data. On SPX, its fit takes \todo{half} the time of CVI's solver alone, and a
-certified surface \todo{103}\,ms in the median, against \todo{141}.
+data. On SPX, its fit takes 40\% of the time of CVI's solver alone, and a
+certified surface 103\,ms in the median, against 145.
 
 \paragraph{Related work} In price space, the conditions are linear in the
 prices. \citet{kahale2004arbitrage} interpolates call prices that are already
@@ -898,32 +898,31 @@ each column within a data set, unless all four are equal.}
 % timing.csv: medians over the fits that take the step, columns fit, cvi_solve,
 % certify_fitted, repair, certify_repaired and total; and p95_total.
 \begin{table}[t]
-\centering\footnotesize\color{red}
+\centering\footnotesize
 \setlength{\tabcolsep}{2pt}
 \begin{tabular}{@{}lrrrrrrr@{}}
 \toprule
 & Fit & Solver & Certify & Repair & Certify & Total & 95\% \\
 \midrule
 \multicolumn{8}{@{}l}{\emph{Synthetic}} \\
-P-splines & 3.1 & -- & 0.4 & 3.1 & 4.1 & 11 & 21 \\
-CVI & 19 & 12 & 6.0 & 4.1 & 6.0 & 26 & 33 \\
-CVI, optimized & 17 & 10 & 4.1 & 4.4 & \textbf{3.7} & 22 & 29 \\
-LSCW & \textbf{2.1} & -- & 2.5 & \textbf{3.0} & 4.1 & \textbf{9.9} & \textbf{15} \\
+P-splines & 3.2 & -- & 0.4 & 3.2 & 4.2 & \textbf{11} & 22 \\
+CVI & 19 & 12 & 6.1 & 4.2 & 6.2 & 27 & 34 \\
+CVI, optimized & 17 & 10 & 3.9 & 3.4 & 4.2 & 23 & 29 \\
+LSCW & \textbf{2.3} & -- & 1.5 & \textbf{3.0} & \textbf{4.1} & 12 & \textbf{16} \\
 \addlinespace
 \multicolumn{8}{@{}l}{\emph{BTC}} \\
-P-splines & 2.8 & -- & 0.4 & 4.6 & 3.7 & 12 & 14 \\
-CVI & 18 & 11 & 1.8 & 2.8 & 4.7 & 25 & 31 \\
-CVI, optimized & 16 & 9.1 & 3.8 & 3.2 & \textbf{1.5} & 21 & 24 \\
-LSCW & \textbf{2.2} & -- & 3.5 & \textbf{2.7} & 3.7 & \textbf{7.0} & \textbf{13} \\
+P-splines & 2.8 & -- & 0.5 & 4.8 & 3.6 & 12 & 16 \\
+CVI & 17 & 11 & 3.3 & 2.8 & 4.8 & 26 & 32 \\
+CVI, optimized & 16 & 8.6 & 3.5 & \textbf{2.7} & \textbf{3.5} & 21 & 27 \\
+LSCW & \textbf{2.3} & -- & 2.9 & 3.0 & 3.7 & \textbf{10} & \textbf{14} \\
 \addlinespace
 \multicolumn{8}{@{}l}{\emph{SPX}} \\
-P-splines & \textbf{18} & -- & 0.5 & 1125 & 24 & 1167 & 2360 \\
-CVI & 102 & 82 & 0.8 & 37 & 29 & 174 & 235 \\
-CVI, optimized & 90 & 67 & 0.7 & \textbf{21} & \textbf{23} & 141 & \textbf{163} \\
-LSCW & 32 & -- & 0.5 & 41 & 24 & \textbf{103} & 178 \\
+P-splines & \textbf{17} & -- & 0.5 & 647 & \textbf{24} & 688 & 2284 \\
+CVI & 104 & 83 & 0.7 & 43 & 29 & 184 & 250 \\
+CVI, optimized & 91 & 68 & 0.6 & \textbf{25} & \textbf{24} & 145 & \textbf{187} \\
+LSCW & 28 & -- & 0.6 & 47 & \textbf{24} & \textbf{103} & 211 \\
 \bottomrule
 \end{tabular}
-\color{black}
 \caption{Median time of each step in milliseconds, over the fits that take it.
 Solver: the part of the fit spent in Clarabel, both passes together. 95\%: the
 95th percentile of the total. The certificate stops at the first test that
@@ -1192,12 +1191,11 @@ is at most $0.4\%$ above that on the harder of the two other truths.
 % timing.csv. 0.1 ms: Surface.iv at 100 strikes and one date, on the hub.
 The repair and the certificate after it take milliseconds on the smaller sets
 and tens of milliseconds on SPX, except the repair of the P-splines there, about
-\todo{1.1\,s}, as they have far more to repair (\cref{tab:time}).
-% timing.csv, p95_total: before, 235 ms for CVI, 163 for CVI-optimized, 178 for
-% LSCW.
+0.65\,s, as they have far more to repair (\cref{tab:time}).
+% timing.csv, p95_total: 250.2 ms for CVI, 187 for CVI-optimized, 211 for LSCW.
 For CVI and LSCW, 95\% of the certified SPX surfaces take less than
-\todo{240\,ms}. Such a surface gives 100 strikes at one date in about
-\todo{$0.1$\,ms}.
+260\,ms. Such a surface gives 100 strikes at one date in about
+$0.1$\,ms.
 
 % Run tree sf-pooled2 (9d3b986), CVI-bern against CVI+layer, on SPX from July to
 % December 2025: SUMMARY.md, cvi_solve, 513 against 155 ms, and the accuracy; 28
@@ -1248,23 +1246,24 @@ error of CVI in the wings of SPX from $0.49$ to $0.16$.
 
 % timing.csv, column fit, CVI-optimized over LSCW, on the three data sets.
 Besides its readable parameters, LSCW brings speed (\cref{tab:time}). Its fit is
-\todo{2.8 to 8.1} times faster than the whole fit of the optimized CVI, and
-\todo{2.1 to 4.8} times faster than the solver alone.
+3.3 to 7.5 times faster than the whole fit of the optimized CVI, and
+2.5 to 4.4 times faster than the solver alone.
 % The raw tables of times, medians over the three fits of a snapshot: fit_ms of
-% LSCW is below solve_ms of both fits of CVI on every one.
-On \todo{every} snapshot, it is faster than the solver alone, in both fits of
+% LSCW is below solve_ms of both fits of CVI on every day, and on all synthetic
+% markets but 1 for CVI and 2 for CVI-optimized.
+On every day of SPX and BTC, it is faster than the solver alone, in both fits of
 CVI.
 % timing.csv, cvi_solve / fit. The paper of CVI: its table of times.
-The solver takes \todo{57 to 80\%} of our fits of CVI; the paper of CVI gives
+The solver takes 55 to 80\% of our fits of CVI; the paper of CVI gives
 only its time, 0.152\,s for 46 SPX expiries and 20 knots, on another processor.
-The certified surface of LSCW comes \todo{1.4 to 3.0} times faster than that of
+The certified surface of LSCW comes 1.4 to 2.0 times faster than that of
 the optimized CVI.
-% timing.csv, columns repair and p95_total; slower_pct, set spx-2024-25. Before,
-% 10% of the days of late 2025.
+% timing.csv, columns repair and p95_total; slower_pct, set spx-2024-25: 67 days
+% of 496, 5 of them in 2024.
 But both fits need the repair, and on SPX that of LSCW takes longer and varies
 more from day to day: the 95th percentile of the total is above that of the
 optimized CVI. From the quotes to the certified surface, that CVI is then faster
-than LSCW on \todo{10\%} of the days.
+than LSCW on 14\% of the days.
 
 % synthetic_stage_accuracy.csv, stage final, strike_block and wing: 53 and 95
 % basis points for LSCW, 84 and 145 for LSCW-squared (huber = inf), 92 and 148
