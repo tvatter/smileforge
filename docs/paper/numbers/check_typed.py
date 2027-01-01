@@ -463,7 +463,7 @@ check(
   },
   v,
 )
-# the days with few expiries, and the median of Table 3
+# the days with the fewest expiries, and the median number
 few = {}
 for ds in ("spx", "ndx"):
   x = pd.read_parquet(

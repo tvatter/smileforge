@@ -830,9 +830,10 @@ again with grids twice as fine. No error at the 175 hidden expiries changed by m
 \question{What else does one need to repeat the tests?}{Section~\ref{A-sec:design}}%
 \begin{description}[style=unboxed,leftmargin=1.2em,font=\normalfont\itshape,itemsep=1pt]
 \item[Quotes.] Half a spread is at least half a tick. Days on which the exchange closes early are left out.
+  % typed: the fitted smiles of the two indexes.
   We keep the few days on which the source has quotes at far fewer expiries than usual, such as 8 on the S\&P~500 on
   December 2, 2024, where the median is 55, and 12 and 16 on the Nasdaq-100 on February 4, 2025, and July 30, 2024,
-  where it is 45. % typed: smiles.parquet of the two indexes.
+  where it is 45.
   Records of the indexes at strikes that are not multiples of 5 points belong to no contract and are left
   out. An expiry without usable put--call parity gets its forward and its discount
   factor by interpolation in time.
