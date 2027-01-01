@@ -152,15 +152,15 @@ def test_rules_at_the_money_and_at_the_expiries(gaps):
           end = np.maximum(end, black.otm(k, (hi(k)[0] * lo.atm / hi.atm) ** 2))
           assert (end > black.otm(k, lo(k)[0] ** 2)).any()
         np.testing.assert_allclose(o, end, rtol=1e-9, err_msg=name)
-  # The library's own interpolation is the rule `rays`, and its variance at
-  # the money is a power of time.
+  # The library's own interpolation is the rule `rays-variance`, and its
+  # variance at the money is linear in time.
   for i, (lo, hi) in enumerate(pairs):
     k = np.r_[0.0, np.linspace(-3, 2, 11) * hi.atm]
     times = np.array(s.times[i : i + 2])
     for u in (0.02, 0.3, 0.9):
       t = (1 - u) * times[0] + u * times[1]
-      level = level_between(lo.atm**2, hi.atm**2, times, t)[1]
-      o = RULES["rays"](lo, hi, u, level, k)
+      level = level_between(lo.atm**2, hi.atm**2, times, t)[0]
+      o = RULES["rays-variance"](lo, hi, u, level, k)
       np.testing.assert_allclose(o, s.otm(t, k), rtol=1e-10)
 
 
@@ -772,20 +772,29 @@ def test_counts_where_a_smile_has_a_negative_variance(last, swap):
     ((2.01, -0.07, 0.15, 0.22, 0.33), (4.91, 0.01, 0.06, 0.13, 0.27), False),
   ],
 )
-def test_the_certificate_asks_for_the_same_condition(lo, hi, ok):
+def test_the_condition_between_and_beyond_the_end_knots(lo, hi, ok):
+  """Between two smiles that the library accepts, against V^2 - k V V' on a
+  fine grid, with V' from differences of V."""
   from experiments.benchmark.rules import conditions
   from smileforge import Natural, Surface
 
-  assert conditions(*natural(lo, hi))["ok"] == ok
-  family = Natural((-2.0, -1.0, 0.0, 1.0, 2.0))
   for row in (lo, hi):
-    Surface([1.0], [row], family)
-  if ok:
-    Surface([1.0, 2.0], [lo, hi], family)
-    return
-  with pytest.raises(Rejected) as error:
-    Surface([1.0, 2.0], [lo, hi], family)
-  assert error.value.check == "interpolation"
+    Surface([1.0], [row], Natural((-2.0, -1.0, 0.0, 1.0, 2.0)))
+  near, curves = 0.0, []
+  for q in natural(lo, hi):
+    k = q.a * np.linspace(-40, 40, 400_001)
+    v = q(k)[0]
+    x, y, inside = v * v - k * v * np.gradient(v, k), k / v, abs(k) <= 2 * q.a
+    near = max(near, x[inside].max())
+    curves.append((x, y, y[inside]))
+  # Up to the last ray on which one of the two smiles is not straight yet.
+  first = min(ends[0] for *_, ends in curves)
+  last = max(ends[-1] for *_, ends in curves)
+  reach = max(x[(y >= first) & (y <= last)].max() for x, y, _ in curves)
+  got = conditions(*natural(lo, hi))
+  assert got["near"] == pytest.approx(near, abs=2e-3)
+  assert got["reach"] == pytest.approx(reach, abs=2e-3)
+  assert got["ok"] == (reach <= 24) == ok
 
 
 def test_averages_of_two_smiles_with_one_level():
