@@ -1184,6 +1184,14 @@ The repair costs almost no accuracy: at strikes and wings, no error rises by
 more than $0.0001$ half-spreads. It even helps the P-splines, which run off
 beyond their last quote: their error in the wings falls by 47\% on SPX,
 where it stays 2.6 times that of the best fit, and by 22\% on BTC.
+% run/move/move-spx-2024-25.csv of the run tree (scripts/move.py), the fits to
+% all 5.19 million quotes: bp99, near99 (|k| below sigma sqrt(T)) and over1. BTC
+% moves less, except for the P-splines, 37 basis points.
+Nor does it move the marks much. On SPX, 99\% of the implied volatilities at the
+quotes move by at most 1.9 basis points for both fits of CVI, 12.4 for LSCW and
+21.4 for the P-splines; within one standard deviation of the money, by at most
+1.6 for every fit. Fewer than $0.04\%$ of the prices move by more than a
+half-spread.
 % spx-2024-25_slices.csv, stage repair, columns strike_block and wing:
 % P-splines, P-splines/slices, and the other fits, also in
 % btc-2024-25_slices.csv; synthetic_slices.csv, certified.
