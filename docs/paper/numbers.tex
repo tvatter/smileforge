@@ -1,16 +1,16 @@
-% Results 682f1f2a1190 (evidence-calendar-reports), evaluation code f402df1. Written by numbers/make_numbers.py, do not edit.
+% Results 36aa665049aa (evidence-2026-12-31-reports), evaluation code 1244140. Written by numbers/make_numbers.py, do not edit.
 % test Int, V along rays and bass: closer in 12 rows, farther in 0 (none), no difference: none
-% test Int, V along rays and white: closer in 8 rows, farther in 0 (none), no difference: ndx monthlies, rut cycle, rut monthlies, spx monthlies
-% test Int, V along rays and strike: closer in 5 rows, farther in 2 (spx cycle, spx monthlies), no difference: ndx cycle, ndx monthlies, rut cycle, rut monthlies, spx thin-0.8
 % test Int, V along rays and d1: closer in 1 rows, farther in 11 (ndx cycle, ndx monthlies, ndx thin-0.8, rut cycle, rut monthlies, rut thin-0.4, rut thin-0.8, spx cycle, spx monthlies, spx thin-0.4, spx thin-0.8), no difference: none
-% test Int, V along rays and blend: closer in 12 rows, farther in 0 (none), no difference: none
-% test Int, V along rays and quantiles: closer in 5 rows, farther in 6 (ndx cycle, ndx monthlies, rut cycle, rut monthlies, spx cycle, spx monthlies), no difference: spx thin-0.8
 % test Int, V along rays and normal: closer in 4 rows, farther in 6 (ndx cycle, ndx monthlies, rut cycle, rut monthlies, spx cycle, spx monthlies), no difference: rut thin-0.4, spx thin-0.8
-% test Int, V along rays and d2: closer in 11 rows, farther in 0 (none), no difference: ndx thin-0.4
-% test Int, V along rays and shape: closer in 1 rows, farther in 9 (ndx cycle, ndx monthlies, ndx thin-0.8, rut cycle, rut monthlies, rut thin-0.8, spx cycle, spx monthlies, spx thin-0.8), no difference: rut thin-0.4, spx thin-0.4
+% test Int, V along rays and strike: closer in 5 rows, farther in 2 (spx cycle, spx monthlies), no difference: ndx cycle, ndx monthlies, rut cycle, rut monthlies, spx thin-0.8
+% test Int, V along rays and quantiles: closer in 5 rows, farther in 6 (ndx cycle, ndx monthlies, rut cycle, rut monthlies, spx cycle, spx monthlies), no difference: spx thin-0.8
 % test Int, V along rays and rays-variance: closer in 11 rows, farther in 0 (none), no difference: ndx thin-0.4
+% test Int, V along rays and blend: closer in 12 rows, farther in 0 (none), no difference: none
 % test Int, V along rays and implicit: closer in 12 rows, farther in 0 (none), no difference: none
+% test Int, V along rays and shape: closer in 1 rows, farther in 9 (ndx cycle, ndx monthlies, ndx thin-0.8, rut cycle, rut monthlies, rut thin-0.8, spx cycle, spx monthlies, spx thin-0.8), no difference: rut thin-0.4, spx thin-0.4
 % test Int, V along rays and diffusion: closer in 11 rows, farther in 0 (none), no difference: spx monthlies
+% test Int, V along rays and white: closer in 8 rows, farther in 0 (none), no difference: ndx monthlies, rut cycle, rut monthlies, spx monthlies
+% test Int, V along rays and d2: closer in 11 rows, farther in 0 (none), no difference: ndx thin-0.4
 % test Int, V^2 along rays and strike: closer in 5 rows, farther in 2 (spx cycle, spx monthlies), no difference: ndx cycle, ndx monthlies, rut cycle, rut monthlies, spx thin-0.8
 % test Int, V^2 along rays and quantiles: closer in 1 rows, farther in 7 (ndx cycle, ndx monthlies, rut cycle, rut monthlies, spx cycle, spx monthlies, spx thin-0.8), no difference: ndx thin-0.8, rut thin-0.4, rut thin-0.8, spx thin-0.4
 % test Int, V^2 along rays and diffusion: closer in 11 rows, farther in 1 (spx monthlies), no difference: none
@@ -21,29 +21,29 @@
 % test Int, V^2 along rays and d2: closer in 0 rows, farther in 10 (ndx cycle, ndx monthlies, ndx thin-0.8, rut cycle, rut monthlies, rut thin-0.8, spx cycle, spx monthlies, spx thin-0.4, spx thin-0.8), no difference: ndx thin-0.4, rut thin-0.4
 % test Int, V^2 along rays and shape: closer in 1 rows, farther in 10 (ndx cycle, ndx monthlies, ndx thin-0.8, rut cycle, rut monthlies, rut thin-0.8, spx cycle, spx monthlies, spx thin-0.4, spx thin-0.8), no difference: rut thin-0.4
 % test Int, V^2 along rays and white: closer in 3 rows, farther in 3 (rut cycle, spx cycle, spx monthlies), no difference: ndx cycle, ndx monthlies, ndx thin-0.8, rut monthlies, rut thin-0.4, rut thin-0.8
-% all rows, PoolStrikeInt: strike to rays $-4.9$ [$-7.8$, $-2.3$]
+% all rows, PoolStrikeInt: strike to rays $-4.9$ [$-7.9$, $-2.3$]
 % all rows, PoolWhiteInt: white to rays $-4.9$ [$-6.0$, $-3.7$]
 % all rows, PoolProbInt: rays to quantiles $+0.6$ [$-0.9$, $+2.1$]
 % all rows, PoolSquareInt: rays to rays-variance $+6.5$ [$+5.4$, $+7.7$]
 % all rows, PoolNormalInt: rays to normal $-0.3$ [$-1.7$, $+1.1$]
-% all rows, PoolSquareStrikeInt: strike to rays-variance $+1.3$ [$-2.2$, $+4.8$]
-% all rows, PoolShapeInt: shape to rays $+4.0$ [$+3.0$, $+5.1$]
+% all rows, PoolSquareStrikeInt: strike to rays-variance $+1.3$ [$-2.3$, $+4.8$]
+% all rows, PoolShapeInt: shape to rays $+4.0$ [$+3.0$, $+5.0$]
 % all rows, PoolOneInt: d1 to rays $+1.3$ [$+1.0$, $+1.7$]
 % all rows, PoolSquareOneInt: d1 to rays-variance $+8.0$ [$+6.5$, $+9.5$]
 % all rows, PoolTwoInt: d2 to rays $-2.2$ [$-2.6$, $-1.8$]
 % all rows, PoolSquareTwoInt: d2 to rays-variance $+4.2$ [$+3.5$, $+5.0$]
 % test Obs, V along rays and bass: closer in 12 rows, farther in 0 (none), no difference: none
-% test Obs, V along rays and white: closer in 12 rows, farther in 0 (none), no difference: none
-% test Obs, V along rays and strike: closer in 12 rows, farther in 0 (none), no difference: none
 % test Obs, V along rays and d1: closer in 5 rows, farther in 4 (ndx cycle, ndx monthlies, rut thin-0.8, spx monthlies), no difference: rut cycle, rut monthlies, rut thin-0.4
-% test Obs, V along rays and blend: closer in 12 rows, farther in 0 (none), no difference: none
-% test Obs, V along rays and quantiles: closer in 8 rows, farther in 2 (ndx monthlies, spx monthlies), no difference: rut cycle, rut monthlies
 % test Obs, V along rays and normal: closer in 8 rows, farther in 2 (ndx monthlies, spx monthlies), no difference: rut cycle, rut monthlies
-% test Obs, V along rays and d2: closer in 8 rows, farther in 4 (ndx thin-0.4, ndx thin-0.8, spx thin-0.4, spx thin-0.8), no difference: none
-% test Obs, V along rays and shape: closer in 2 rows, farther in 4 (ndx cycle, ndx monthlies, rut thin-0.8, spx monthlies), no difference: ndx thin-0.8, rut cycle, rut monthlies, rut thin-0.4, spx cycle, spx thin-0.4
+% test Obs, V along rays and strike: closer in 12 rows, farther in 0 (none), no difference: none
+% test Obs, V along rays and quantiles: closer in 8 rows, farther in 2 (ndx monthlies, spx monthlies), no difference: rut cycle, rut monthlies
 % test Obs, V along rays and rays-variance: closer in 12 rows, farther in 0 (none), no difference: none
+% test Obs, V along rays and blend: closer in 12 rows, farther in 0 (none), no difference: none
 % test Obs, V along rays and implicit: closer in 12 rows, farther in 0 (none), no difference: none
+% test Obs, V along rays and shape: closer in 2 rows, farther in 4 (ndx cycle, ndx monthlies, rut thin-0.8, spx monthlies), no difference: ndx thin-0.8, rut cycle, rut monthlies, rut thin-0.4, spx cycle, spx thin-0.4
 % test Obs, V along rays and diffusion: closer in 12 rows, farther in 0 (none), no difference: none
+% test Obs, V along rays and white: closer in 12 rows, farther in 0 (none), no difference: none
+% test Obs, V along rays and d2: closer in 7 rows, farther in 4 (ndx thin-0.4, ndx thin-0.8, spx thin-0.4, spx thin-0.8), no difference: spx cycle
 % test Obs, V^2 along rays and strike: closer in 10 rows, farther in 0 (none), no difference: ndx monthlies, spx monthlies
 % test Obs, V^2 along rays and quantiles: closer in 5 rows, farther in 4 (ndx cycle, ndx monthlies, rut monthlies, spx monthlies), no difference: rut cycle, rut thin-0.4, spx cycle
 % test Obs, V^2 along rays and diffusion: closer in 12 rows, farther in 0 (none), no difference: none
@@ -54,19 +54,19 @@
 % test Obs, V^2 along rays and d2: closer in 0 rows, farther in 12 (ndx cycle, ndx monthlies, ndx thin-0.4, ndx thin-0.8, rut cycle, rut monthlies, rut thin-0.4, rut thin-0.8, spx cycle, spx monthlies, spx thin-0.4, spx thin-0.8), no difference: none
 % test Obs, V^2 along rays and shape: closer in 1 rows, farther in 11 (ndx cycle, ndx monthlies, ndx thin-0.8, rut cycle, rut monthlies, rut thin-0.4, rut thin-0.8, spx cycle, spx monthlies, spx thin-0.4, spx thin-0.8), no difference: none
 % test Obs, V^2 along rays and white: closer in 11 rows, farther in 0 (none), no difference: rut thin-0.8
-% all rows, PoolStrikeObs: strike to rays $-56.3$ [$-61.1$, $-52.2$]
-% all rows, PoolWhiteObs: white to rays $-52.2$ [$-58.8$, $-46.9$]
-% all rows, PoolProbObs: rays to quantiles $+40.5$ [$+35.4$, $+46.7$]
+% all rows, PoolStrikeObs: strike to rays $-56.3$ [$-61.1$, $-52.3$]
+% all rows, PoolWhiteObs: white to rays $-52.2$ [$-58.8$, $-47.0$]
+% all rows, PoolProbObs: rays to quantiles $+40.5$ [$+35.5$, $+46.8$]
 % all rows, PoolSquareObs: rays to rays-variance $+30.9$ [$+25.6$, $+39.5$]
-% all rows, PoolNormalObs: rays to normal $+35.3$ [$+30.6$, $+41.0$]
+% all rows, PoolNormalObs: rays to normal $+35.3$ [$+30.6$, $+41.1$]
 % all rows, PoolSquareStrikeObs: strike to rays-variance $-42.8$ [$-48.6$, $-36.9$]
 % all rows, PoolShapeObs: shape to rays $+5.4$ [$+0.7$, $+10.6$]
-% all rows, PoolOneObs: d1 to rays $-1.7$ [$-2.6$, $-0.6$]
+% all rows, PoolOneObs: d1 to rays $-1.7$ [$-2.6$, $-0.7$]
 % all rows, PoolSquareOneObs: d1 to rays-variance $+28.6$ [$+22.8$, $+38.3$]
 % all rows, PoolTwoObs: d2 to rays $-0.3$ [$-1.8$, $+0.7$]
 % all rows, PoolSquareTwoObs: d2 to rays-variance $+30.4$ [$+26.0$, $+37.5$]
-% largest share of days without a price: {'rays': 0.0, 'rays-variance': 0.0, 'quantiles': 0.0, 'diffusion': 0.0045045045045045045, 'implicit': 0.0, 'bass': 0.0552423900789177, 'blend': 0.0, 'normal': 0.055304740406320545}
-% the interval and the test do not agree: [('own', 'rut', 'cycle', 'quantiles')]
+% largest share of days without a price: {'rays': 0.0, 'rays-variance': 0.0, 'quantiles': 0.0, 'diffusion': 0.0044943820224719105, 'implicit': 0.0, 'bass': 0.05511811023622047, 'blend': 0.0, 'normal': 0.05518018018018018}
+% the interval and the test do not agree: [('own', 'rut', 'cycle', 'quantiles'), ('own', 'spx', 'cycle', 'd2')]
 % interval not below zero Int: ndx cycle d1, ndx cycle quantiles, ndx cycle shape, ndx cycle strike, ndx monthlies d1, ndx monthlies quantiles, ndx monthlies shape, ndx monthlies strike, ndx monthlies white, ndx thin-0.4 d2, ndx thin-0.4 rays-variance, ndx thin-0.8 d1, ndx thin-0.8 shape, rut cycle d1, rut cycle quantiles, rut cycle shape, rut cycle strike, rut cycle white, rut monthlies d1, rut monthlies quantiles, rut monthlies shape, rut monthlies strike, rut monthlies white, rut thin-0.4 d1, rut thin-0.4 shape, rut thin-0.8 d1, rut thin-0.8 shape, spx cycle d1, spx cycle quantiles, spx cycle shape, spx cycle strike, spx monthlies d1, spx monthlies diffusion, spx monthlies quantiles, spx monthlies shape, spx monthlies strike, spx monthlies white, spx thin-0.4 d1, spx thin-0.4 shape, spx thin-0.8 d1, spx thin-0.8 quantiles, spx thin-0.8 shape, spx thin-0.8 strike
 % interval not below zero Obs: ndx cycle d1, ndx cycle shape, ndx monthlies d1, ndx monthlies quantiles, ndx monthlies shape, ndx thin-0.4 d2, ndx thin-0.8 d2, ndx thin-0.8 shape, rut cycle d1, rut cycle shape, rut monthlies d1, rut monthlies quantiles, rut monthlies shape, rut thin-0.4 d1, rut thin-0.4 shape, rut thin-0.8 d1, rut thin-0.8 shape, spx cycle shape, spx monthlies d1, spx monthlies quantiles, spx monthlies shape, spx thin-0.4 d2, spx thin-0.4 shape, spx thin-0.8 d2
 % weekly differences: correlation 0.56 with the week before, standard errors from single weeks 0.67 of those from four
@@ -77,50 +77,50 @@
 % all rows, PoolShapeSecondObs: shape to rays $+2.7$ [$+1.6$, $+4.0$]
 % SVI, linear: rays closer than equal strike in 5 rows, farther in 2 (spx cycle, spx monthlies), no difference: ndx cycle, ndx monthlies, rut cycle, rut monthlies, spx thin-0.8
 % SVI, own: rays closer than equal strike in 11 rows, farther in 0 (none), no difference: ndx monthlies
-% smiles: cvi, 19,489 fits, 0 without a solution, 281,746 smiles, 41 with neither condition at some strike; svi, 19,489 fits, 0 without a solution, 281,746 smiles, 0 with neither condition at some strike
-% surfaces cvi spx all: 888 days
-% surfaces cvi spx cycle: 887 days
-% surfaces cvi spx monthlies: 887 days
-% surfaces cvi spx thin-0.4: 888 days
-% surfaces cvi spx thin-0.8: 887 days
-% surfaces cvi ndx all: 886 days
-% surfaces cvi ndx cycle: 883 days
-% surfaces cvi ndx monthlies: 886 days
-% surfaces cvi ndx thin-0.4: 886 days
-% surfaces cvi ndx thin-0.8: 886 days
-% surfaces cvi rut all: 887 days
-% surfaces cvi rut cycle: 880 days
-% surfaces cvi rut monthlies: 887 days
-% surfaces cvi rut thin-0.4: 887 days
-% surfaces cvi rut thin-0.8: 887 days
-% surfaces svi spx all: 888 days
-% surfaces svi spx cycle: 887 days
-% surfaces svi spx monthlies: 887 days
-% surfaces svi spx thin-0.4: 888 days
-% surfaces svi spx thin-0.8: 887 days
-% surfaces svi ndx all: 886 days
-% surfaces svi ndx cycle: 883 days
-% surfaces svi ndx monthlies: 886 days
-% surfaces svi ndx thin-0.4: 886 days
-% surfaces svi ndx thin-0.8: 886 days
-% surfaces svi rut all: 887 days
-% surfaces svi rut cycle: 880 days
-% surfaces svi rut monthlies: 887 days
-% surfaces svi rut thin-0.4: 887 days
-% surfaces svi rut thin-0.8: 887 days
-% days with a failure of White's rule between all expiries, White: spx 0.920, ndx 0.479, rut 0.417
+% smiles: cvi, 19,533 fits, 0 without a solution, 282,376 smiles, 41 with neither condition at some strike; svi, 19,533 fits, 0 without a solution, 282,376 smiles, 0 with neither condition at some strike
+% surfaces cvi spx all: 890 days
+% surfaces cvi spx cycle: 889 days
+% surfaces cvi spx monthlies: 889 days
+% surfaces cvi spx thin-0.4: 890 days
+% surfaces cvi spx thin-0.8: 889 days
+% surfaces cvi ndx all: 888 days
+% surfaces cvi ndx cycle: 885 days
+% surfaces cvi ndx monthlies: 888 days
+% surfaces cvi ndx thin-0.4: 888 days
+% surfaces cvi ndx thin-0.8: 888 days
+% surfaces cvi rut all: 889 days
+% surfaces cvi rut cycle: 882 days
+% surfaces cvi rut monthlies: 889 days
+% surfaces cvi rut thin-0.4: 889 days
+% surfaces cvi rut thin-0.8: 889 days
+% surfaces svi spx all: 890 days
+% surfaces svi spx cycle: 889 days
+% surfaces svi spx monthlies: 889 days
+% surfaces svi spx thin-0.4: 890 days
+% surfaces svi spx thin-0.8: 889 days
+% surfaces svi ndx all: 888 days
+% surfaces svi ndx cycle: 885 days
+% surfaces svi ndx monthlies: 888 days
+% surfaces svi ndx thin-0.4: 888 days
+% surfaces svi ndx thin-0.8: 888 days
+% surfaces svi rut all: 889 days
+% surfaces svi rut cycle: 882 days
+% surfaces svi rut monthlies: 889 days
+% surfaces svi rut thin-0.4: 889 days
+% surfaces svi rut thin-0.8: 889 days
+% days with a failure of White's rule between all expiries, White: spx 0.920, ndx 0.480, rut 0.416
 % days with a failure of White's rule between all expiries, Second: spx 0.990, ndx 0.465, rut 0.214
 % largest fall over the chains all, cycle, monthlies, one-out, thin-0.4, thin-0.8, falls: ndx thin-0.8
 % largest fall over the chains all, cycle, monthlies, one-out, thin-0.4, thin-0.8, falls_svi: rut all
-% error of the skew, spx: {'rays_linear': 4.7, 'rays_own': 4.11, 'strike_linear': 8.36, 'strike_own': 8.98}
-% error of the skew, ndx: {'rays_linear': 4.55, 'rays_own': 4.23, 'strike_linear': 9.43, 'strike_own': 9.74}
-% error of the skew, rut: {'rays_linear': 6.3, 'rays_own': 6.2, 'strike_linear': 9.0, 'strike_own': 9.08}
-% the exponent favors the farther rule: rut 14-60d (exponent 1.61, change to rays -16.4%, -46.7%); spx 0-14d (exponent 1.59, change to rays -3.9%, +29.2%)
-% local volatility with raw SVI, change to rays: linear spx cycle $+0.2$ [$-1.1$, $+1.6$]; own spx cycle $-16.4$ [$-19.6$, $-13.5$]; linear spx thin-0.4 $+1.0$ [$-0.4$, $+2.7$]; own spx thin-0.4 $-9.4$ [$-12.9$, $-5.9$]; linear spx thin-0.8 $-1.0$ [$-2.7$, $+0.6$]; own spx thin-0.8 $-27.8$ [$-32.1$, $-23.7$]; linear ndx cycle $-0.2$ [$-1.3$, $+0.9$]; own ndx cycle $-6.6$ [$-9.2$, $-4.3$]; linear ndx thin-0.4 $+2.2$ [$+0.6$, $+3.7$]; own ndx thin-0.4 $-1.6$ [$-4.2$, $+0.8$]; linear ndx thin-0.8 $-2.0$ [$-3.9$, $-0.3$]; own ndx thin-0.8 $-17.2$ [$-21.4$, $-13.3$]; linear rut cycle $-2.2$ [$-4.1$, $-0.3$]; own rut cycle $-9.4$ [$-12.9$, $-6.5$]; linear rut thin-0.4 $-2.6$ [$-4.0$, $-1.3$]; own rut thin-0.4 $-6.5$ [$-9.6$, $-3.9$]; linear rut thin-0.8 $-9.4$ [$-12.1$, $-6.9$]; own rut thin-0.8 $-19.0$ [$-24.1$, $-14.6$]
+% error of the skew, spx: {'rays_linear': 4.69, 'rays_own': 4.1, 'strike_linear': 8.36, 'strike_own': 8.99}
+% error of the skew, ndx: {'rays_linear': 4.55, 'rays_own': 4.22, 'strike_linear': 9.43, 'strike_own': 9.74}
+% error of the skew, rut: {'rays_linear': 6.29, 'rays_own': 6.19, 'strike_linear': 9.0, 'strike_own': 9.08}
+% the exponent favors the farther rule: rut 14-60d (exponent 1.61, change to rays -16.4%, -46.8%); spx 0-14d (exponent 1.59, change to rays -3.7%, +29.5%)
+% local volatility with raw SVI, change to rays: linear spx cycle $+0.2$ [$-1.1$, $+1.6$]; own spx cycle $-16.4$ [$-19.6$, $-13.5$]; linear spx thin-0.4 $+1.2$ [$-0.3$, $+2.9$]; own spx thin-0.4 $-9.2$ [$-12.7$, $-5.7$]; linear spx thin-0.8 $-1.1$ [$-2.7$, $+0.5$]; own spx thin-0.8 $-27.9$ [$-32.1$, $-23.8$]; linear ndx cycle $-0.2$ [$-1.3$, $+0.9$]; own ndx cycle $-6.6$ [$-9.2$, $-4.3$]; linear ndx thin-0.4 $+2.2$ [$+0.7$, $+3.8$]; own ndx thin-0.4 $-1.6$ [$-4.2$, $+0.9$]; linear ndx thin-0.8 $-2.0$ [$-3.9$, $-0.3$]; own ndx thin-0.8 $-17.3$ [$-21.4$, $-13.3$]; linear rut cycle $-1.9$ [$-3.9$, $0.0$]; own rut cycle $-8.9$ [$-12.5$, $-5.8$]; linear rut thin-0.4 $-2.6$ [$-4.0$, $-1.3$]; own rut thin-0.4 $-6.5$ [$-9.6$, $-3.9$]; linear rut thin-0.8 $-9.4$ [$-12.1$, $-6.9$]; own rut thin-0.8 $-19.1$ [$-24.1$, $-14.7$]
 % stocks before announcements with raw SVI and without Tesla: next $+9.0$ [$+1.9$, $+16.1$]; ends $-0.5$ [$-6.5$, $+5.5$]
 % stocks BeforeNext: other rules that exclude arbitrage, from rays: rays-variance -5.2%, normal -5.6%, quantiles -4.5%
 % stocks BeforeEnds: other rules that exclude arbitrage, from rays: rays-variance -12.3%, normal -16.2%, quantiles -9.4%
-% points without a local volatility: {'cvi': 42, 'svi': 2803} of {'cvi': 636465, 'svi': 636465}, on the sparse chains {'cvi': {('err', 'rays'): 6, ('err', 'strike'): 1, ('own', 'rays'): 3, ('own', 'strike'): 1}, 'svi': {('err', 'rays'): 219, ('err', 'strike'): 219, ('own', 'rays'): 226, ('own', 'strike'): 226}}
+% points without a local volatility: {'cvi': 42, 'svi': 2804} of {'cvi': 638090, 'svi': 638090}, on the sparse chains {'cvi': {('err', 'rays'): 6, ('err', 'strike'): 1, ('own', 'rays'): 3, ('own', 'strike'): 1}, 'svi': {('err', 'rays'): 219, ('err', 'strike'): 219, ('own', 'rays'): 226, ('own', 'strike'): 226}}
 \newcommand{\nRows}{12}
 \newcommand{\nGainRowsHiInt}{18}
 \newcommand{\nTestStrikeOursInt}{5}
@@ -144,7 +144,7 @@
 \newcommand{\nPoolTwoInt}{2.2}
 \newcommand{\nPoolSquareTwoInt}{4.2}
 \newcommand{\nGainRowsLoObs}{28}
-\newcommand{\nGainRowsHiObs}{73}
+\newcommand{\nGainRowsHiObs}{74}
 \newcommand{\nGainCycleLoObs}{41}
 \newcommand{\nGainCycleHiObs}{72}
 \newcommand{\nGainSquareRowsLoObs}{12}
@@ -181,7 +181,7 @@
 \newcommand{\nPoolShapeObs}{5.4}
 \newcommand{\nPoolOneSignObs}{\ensuremath{-}1.7}
 \newcommand{\nPoolOneLoObs}{\ensuremath{-}2.6}
-\newcommand{\nPoolOneHiObs}{\ensuremath{-}0.6}
+\newcommand{\nPoolOneHiObs}{\ensuremath{-}0.7}
 \newcommand{\nPoolOneObs}{1.7}
 \newcommand{\nPoolSquareOneObs}{29}
 \newcommand{\nPoolTwoSignObs}{\ensuremath{-}0.3}
@@ -200,7 +200,7 @@
 \newcommand{\nCostDeltaBest}{13}
 \newcommand{\nCostDeltaWorst}{17}
 \newcommand{\nTestPairs}{264}
-\newcommand{\nTestApart}{1}
+\newcommand{\nTestApart}{2}
 \newcommand{\nSviGainRowsLoObs}{4}
 \newcommand{\nSviGainRowsHiObs}{58}
 \newcommand{\nSviCycleLoObs}{15}
@@ -214,14 +214,14 @@
 \newcommand{\nSviFreeLoObs}{1.5}
 \newcommand{\nSviFreeHiObs}{9.1}
 \newcommand{\nSviBassNone}{36}
-\newcommand{\nSviDiffusionNone}{18}
+\newcommand{\nSviDiffusionNone}{19}
 \newcommand{\nPoolStrikeSignSecondObs}{\ensuremath{-}26}
 \newcommand{\nPoolWhiteSignSecondObs}{\ensuremath{-}23}
 \newcommand{\nPoolOneSignSecondObs}{\ensuremath{-}0.3}
 \newcommand{\nPoolTwoSignSecondObs}{\ensuremath{-}0.7}
 \newcommand{\nPoolShapeSignSecondObs}{2.7}
 \newcommand{\nCviWithout}{41}
-\newcommand{\nSviSmiles}{281{,}746}
+\newcommand{\nSviSmiles}{282{,}376}
 \newcommand{\nSviOff}{15}
 \newcommand{\nSviInside}{45}
 \newcommand{\nSviOffMain}{1}
@@ -239,7 +239,7 @@
 \newcommand{\nMoneyHighCycle}{71}
 \newcommand{\nMoneyOffCycle}{16}
 \newcommand{\nGreaterLeast}{3}
-\newcommand{\nPairs}{194{,}201}
+\newcommand{\nPairs}{194{,}637}
 \newcommand{\nBadUsual}{76}
 \newcommand{\nBadDelta}{6}
 \newcommand{\nReachIndex}{0.6}
@@ -254,7 +254,7 @@
 \newcommand{\nDaysUsual}{3}
 \newcommand{\nDaysWhiteCycleMost}{0.8}
 \newcommand{\nDaysWhiteSparseMost}{13.1}
-\newcommand{\nDaysWhiteMonthlyMost}{13.7}
+\newcommand{\nDaysWhiteMonthlyMost}{13.9}
 \newcommand{\nDaysWhiteCycleMostSecond}{2.5}
 \newcommand{\nDaysWhiteSparseMostSecond}{7.8}
 \newcommand{\nDaysWhiteMonthlyMostSecond}{22.0}
@@ -289,14 +289,14 @@
 \newcommand{\nLongLoObs}{24}
 \newcommand{\nLongHiObs}{83}
 \newcommand{\nSkewNoneSpx}{23}
-\newcommand{\nSkewAllSpx}{41{,}292}
+\newcommand{\nSkewAllSpx}{41{,}394}
 \newcommand{\nSkewNoneNdx}{32}
-\newcommand{\nSkewAllNdx}{33{,}520}
+\newcommand{\nSkewAllNdx}{33{,}598}
 \newcommand{\nSkewNoneRut}{772}
-\newcommand{\nSkewAllRut}{20{,}577}
+\newcommand{\nSkewAllRut}{20{,}621}
 \newcommand{\nLineRaysLo}{4.0}
 \newcommand{\nLineRaysHi}{5.5}
-\newcommand{\nLineStrikeLo}{12.8}
+\newcommand{\nLineStrikeLo}{12.9}
 \newcommand{\nLineStrikeHi}{20.4}
 \newcommand{\nLineDaysNdx}{99}
 \newcommand{\nLineDaysRut}{85}
@@ -387,15 +387,15 @@
 \newcommand{\nWhiteStockShare}{7}
 \newcommand{\nWhiteStockBefore}{8}
 \newcommand{\nWhiteStockOrdinary}{6}
-\newcommand{\nBassNoneSpx}{1{,}067}
-\newcommand{\nBassNoneNdx}{328}
+\newcommand{\nBassNoneSpx}{1{,}070}
+\newcommand{\nBassNoneNdx}{329}
 \newcommand{\nBassNoneRut}{6}
-\newcommand{\nBassNoneAll}{1{,}401}
-\newcommand{\nHidden}{165{,}472}
-\newcommand{\nLocalPoints}{636{,}465}
+\newcommand{\nBassNoneAll}{1{,}405}
+\newcommand{\nHidden}{165{,}892}
+\newcommand{\nLocalPoints}{638{,}090}
 \newcommand{\nLocalNone}{42}
 \newcommand{\nLocalNoneFew}{6}
-\newcommand{\nLocalNoneSecond}{2{,}803}
+\newcommand{\nLocalNoneSecond}{2{,}804}
 \newcommand{\nLocalNoneFewSecond}{226}
 \newcommand{\nHalfSpread}{16}
 \newcommand{\nSwapHalf}{39}
