@@ -740,20 +740,24 @@ def comparisons(E):
   for k, t in in_tables(E[MAIN]["own"]).items():
     rules = [OURS, SQUARE, *PUBLISHED]
     lost[k] = t[[*rules, "normal"]].isna().mean()
-    for tabs in E[MAIN].values():
+    for level, tabs in E[MAIN].items():
       t = tabs[k]
-      orders = (
-        tuple(x[rules].mean().sort_values().index)
-        for x in (t, t[t.bass.notna()])
-      )
-      if len({*orders}) > 1:
-        moved.append(k)
+      orders = [
+        x[rules].mean().sort_values().index for x in (t, t[t.bass.notna()])
+      ]
+      swapped = {*orders[0][orders[0] != orders[1]]}
+      if swapped:
+        error = t.loc[t.bass.notna(), [*swapped]].mean()
+        moved.append((level, *k, swapped, error.max() / error.min() < 1.01))
   lost = pd.DataFrame(lost).T
   says(
     not lost[[OURS, SQUARE, "quantiles", "blend"]].any(axis=None),
     "4.4: averages have a price on all days",
   )
-  says(not moved, f"4.4: the order of the rules without these days ({moved})")
+  says(
+    moved == [("own", NDX, "thin-0.4", {"bass", "blend"}, True)],
+    f"S: the order of the rules without these days ({moved})",
+  )
   put("RestNone", up(100 * lost[["diffusion", "implicit"]].max(axis=None)))
   put("NormalNone", up(100 * lost.normal.max()))
   says(

@@ -813,8 +813,9 @@ volatilities are right up to $5\cdot10^{-5}$ of their value. If the result misse
 $0.5\%$ at one of 13 strikes, there is no price. This happens at \nBassNoneAll{} of the \nHidden{} hidden
 expiries on the chains of Table~\ref{A-tab:free}: \nBassNoneSpx{} of the S\&P~500, \nBassNoneNdx{} of the Nasdaq-100
 and \nBassNoneRut{} of the Russell~2000. The means leave out their days. On the days that this rule prices, the
-order of the rules in every row of that table is the same. Appendix~\ref{A-app:skews} covers
-neither this rule nor the implicit step.
+order of the rules is the same in every row of that table but one: on the Nasdaq-100 with the factor $2.2$ and the
+observed volatility at the money, this rule and averages of call prices change places, because their errors are almost
+equal. Appendix~\ref{A-app:skews} covers neither this rule nor the implicit step.
 
 \paragraph{Averages of call prices.} These are $(1-s)\,C_a+s\,C_b$, with one $s$ for all strikes that
 gives this volatility at the money. They need no grid, and they bend flat smiles
@@ -829,6 +830,9 @@ again with grids twice as fine. No error at the 175 hidden expiries changed by m
 \question{What else does one need to repeat the tests?}{Section~\ref{A-sec:design}}%
 \begin{description}[style=unboxed,leftmargin=1.2em,font=\normalfont\itshape,itemsep=1pt]
 \item[Quotes.] Half a spread is at least half a tick. Days on which the exchange closes early are left out.
+  We keep the few days on which the source has quotes at far fewer expiries than usual, such as 8 on the S\&P~500 on
+  December 2, 2024, where the median is 55, and 12 and 16 on the Nasdaq-100 on February 4, 2025, and July 30, 2024,
+  where it is 45. % typed: smiles.parquet of the two indexes.
   Records of the indexes at strikes that are not multiples of 5 points belong to no contract and are left
   out. An expiry without usable put--call parity gets its forward and its discount
   factor by interpolation in time.

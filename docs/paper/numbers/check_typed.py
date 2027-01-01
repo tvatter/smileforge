@@ -463,6 +463,27 @@ check(
   },
   v,
 )
+# the days with few expiries, and the median of Table 3
+few = {}
+for ds in ("spx", "ndx"):
+  x = pd.read_parquet(
+    root / f"rules-{ds}/smiles.parquet",
+    columns=["fit", "design", "day", "T"],
+    filters=[("fit", "==", MAIN), ("design", "==", "all")],
+  )
+  x = x.groupby("day")["T"].nunique().sort_values()
+  few[ds] = (int(x.median()), [*x.head(3).items()])
+check(
+  "supplement",
+  "such as 8 on the S\\&P~500 on December 2, 2024, where the median is 55, and "
+  "12 and 16 on the Nasdaq-100 on February 4, 2025, and July 30, 2024, where "
+  "it is 45.",
+  few["spx"][0] == 55
+  and few["ndx"][0] == 45
+  and few["spx"][1][0] == ("20241202", 8)
+  and few["ndx"][1][:2] == [("20250204", 12), ("20240730", 16)],
+  few,
+)
 # products, in points of volatility or of probability, on both chains
 v = pd.read_csv(report / "money.csv").set_index("data").loc["spx"]
 v = v.set_index(["design", "product", "z"])
