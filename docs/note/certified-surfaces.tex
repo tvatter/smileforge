@@ -215,7 +215,8 @@ everywhere but takes up to seconds for a full surface;
 \citet{roos2026convex} fits all expiries and their wings in one convex program,
 with linear constraints on the B-spline coefficients of the price;
 \citet*{monteiro2008recovering} recover a cubic-spline density that is
-nonnegative everywhere.
+nonnegative everywhere, and \citet{corlay2016bspline} one that is made of
+B-splines relative to a base model.
 
 In implied variance, the conditions are nonlinear. They are analytic for SSVI
 \citep{gatheral2014arbitrage}, for its extension with a correlation per expiry
@@ -227,12 +228,15 @@ conditions \citep{ackerer2020deep}, imposes them between the wings at finitely
 many strikes \citep{deschatres2026convex} or tests each interval of a cubic
 spline from a few values of its density \citep[Section~6]{jackel2014clamping}.
 
-Each step has forerunners. \citet*{cohen2020detecting} repair the quotes before
-a fit, and \citet[Section~7]{jackel2014clamping} a fitted slice, by an
-interpolation of prices where it fails; ours moves all slices together, and they
-stay splines. Interval arithmetic has certified two given SVI slices on a
-bounded range of strikes \citep[Proposition~3.3]{noguer2026mathematics}; our
-certificate covers every strike of a fitted surface. It follows the pattern of
+Each step has forerunners. \citet*{cohen2020detecting} and
+\citet*{chevallier2026optimal} repair finitely many prices, and
+\citet[Section~7]{jackel2014clamping} a fitted slice, by an interpolation of
+prices where it fails; ours moves all slices together, and they stay splines.
+The signs of polynomials in its parameters decide whether one raw SVI slice has
+butterfly arbitrage \citep{martin2026algebraic}, and interval arithmetic has
+certified two given ones on a bounded range of strikes
+\citep[Proposition~3.3]{noguer2026mathematics}; our certificate covers every
+strike and date of a fitted surface of flexible slices. It follows the pattern of
 verified computation \citep{rump2010verification,peyrl2008computing}: floating
 point proposes, a proof on the stored numbers decides. Between expiries,
 averages along rays \citep{vatter2026averaging} take the place of averages at
