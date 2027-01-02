@@ -569,8 +569,10 @@ $T_1<\dots<T_N$ are the quoted expiries. A fit gives one spline slice for each,
 with level $a_i$ and shape vector $\bbeta_i$: the \emph{fitted slices}. They are
 certified first and, if they pass, need no repair. If not, they are repaired
 together and certified again. If that fails too, or if the repair meets a
-program that it cannot solve, the surface is rejected, and none is published.
-Only certified slices are interpolated.
+program that it cannot solve, the surface is rejected, and none is published. A
+desk can then give the shapes of its last certified surface the new levels, and
+certify the result. With the metric of the fit, none of the 66,924 fits of
+\cref{sec:evidence} is rejected. Only certified slices are interpolated.
 
 \paragraph{Repair} The repair moves the parameters of all fitted slices
 together, and least where the quotes say most. Let $\bpsi_i:=(\log
@@ -1219,16 +1221,9 @@ For CVI and LSCW, 95\% of the certified SPX surfaces take less than
 260\,ms. Such a surface gives 100 strikes at one date in about
 $0.1$\,ms.
 
-% Run tree sf-pooled2 (9d3b986), CVI-bern against CVI+layer, on SPX from July to
-% December 2025: SUMMARY.md, cvi_solve, 513 against 155 ms, and the accuracy; 28
-% of the 1,638 fits failed. Not run again.
-Repairing CVI was also cheaper than constraining it further: an earlier version
-of our code, with all the conditions in its program, was about as accurate, but
-its solver took three times longer on SPX, and some fits failed.
-
 % The example: experiments.note_figure; the true smiles, with its event_w and
-% density on K/F in [0.8, 0.9], from 83.1 to 86.2%. The share of strikes: the new audit, the
-% certified slices joined by the usual rule, halfway between two expiries and
+% density on K/F in [0.8, 0.9], from 83.1 to 86.2%. The share of strikes: the
+% new audit, the certified slices joined by the usual rule, halfway between two expiries and
 % between the quotes of both. The errors: *_stage_accuracy.csv, stages repair
 % (the certified slices joined by the usual rule) and final (along rays), column
 % expiry. By maturity: on BTC, a gain of 7 to 18% in every band; on SPX, +6%
