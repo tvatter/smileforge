@@ -1,8 +1,7 @@
 # AGENTS.md
 
-Conventions and invariants for contributors and coding agents. The method and
-its guarantee are in [README.md](README.md) and
-[docs/certificate.md](docs/certificate.md); the evidence is in the note
+Conventions and invariants for contributors and coding agents. The method is in
+[README.md](README.md); its proofs and the evidence are in the note
 [docs/note/certified-surfaces.tex](docs/note/certified-surfaces.tex).
 
 ## Layout
@@ -54,7 +53,7 @@ Add or change a dependency with `uv add` (with `--group` for a group) so that
 - **`src/smileforge/exact.py` stays exact.** It works in Python integers and
   fractions, on coefficients that a family computes in the same way. Floating
   point decides in `filter.py` only: it may accept a sign, under an error bound
-  proved in [docs/certificate.md](docs/certificate.md), and never rejects one.
+  proved in its docstring, and never rejects one.
   A change there needs a new proof.
 - **Numerical changes are deliberate.** Formatting, lint and type fixes must
   not move any number: the non-timing output of `make replay` must stay
